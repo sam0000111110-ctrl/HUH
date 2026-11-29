@@ -34,6 +34,7 @@ import com.example.data.model.PrivateChatMessage
 import com.example.data.model.StreamMessage
 import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
+import com.example.data.model.effectiveAdminRole
 import com.example.calls.CallAudioRouter
 import com.example.calls.CallAdminAlertEntity
 import com.example.calls.CallForegroundService
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -121,6 +123,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _adminEconomyConfig = MutableStateFlow(com.example.data.remote.EconomyConfigDto())
     val adminEconomyConfig: StateFlow<com.example.data.remote.EconomyConfigDto> = _adminEconomyConfig.asStateFlow()
+
+    private val _adminHostApplications = MutableStateFlow<List<com.example.data.remote.BackendUserDto>>(emptyList())
+    val adminHostApplications: StateFlow<List<com.example.data.remote.BackendUserDto>> = _adminHostApplications.asStateFlow()
+
+    private val _adminModerationSamples = MutableStateFlow<List<com.example.data.remote.ModerationSampleDto>>(emptyList())
+    val adminModerationSamples: StateFlow<List<com.example.data.remote.ModerationSampleDto>> = _adminModerationSamples.asStateFlow()
+
+    private val _adminAuditLogs = MutableStateFlow<List<com.example.data.remote.AuditLogItemDto>>(emptyList())
+    val adminAuditLogs: StateFlow<List<com.example.data.remote.AuditLogItemDto>> = _adminAuditLogs.asStateFlow()
 
     val playBillingManager: PlayBillingManager
     val playProductPrices: StateFlow<Map<String, String>>
@@ -1128,8 +1139,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateAgentCommissionFromAdmin(percent: Int) {
-        if (userProfile.value?.isAdmin != true) {
-            _uiNotice.value = "صلاحية تعديل العمولات محصورة بحساب الإدارة."
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
+            _uiNotice.value = "صلاحية تعديل العمولات العامة محصورة بالمدير العام (SUPER_ADMIN)."
             return
         }
         viewModelScope.launch {
@@ -1161,25 +1173,54 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadAdminQueues() {
-        if (userProfile.value?.isAdmin != true) return
+        val profile = userProfile.value ?: return
+        val role = profile.effectiveAdminRole
+        if (role == com.example.data.model.AdminRoleScopes.NONE) return
         viewModelScope.launch {
-            repository.fetchAdminAgeVerifications("PENDING_REVIEW").onSuccess {
-                _adminAgeVerifications.value = it
+            if (com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
+                repository.fetchAdminAgeVerifications("PENDING_REVIEW").onSuccess {
+                    _adminAgeVerifications.value = it
+                }
             }
-            repository.fetchAdminPayouts("ALL").onSuccess {
-                _adminPayouts.value = it
+            if (com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
+                repository.fetchAdminPayouts("ALL").onSuccess {
+                    _adminPayouts.value = it
+                }
             }
-            repository.fetchAdminReports("PENDING_REVIEW").onSuccess {
-                _adminReports.value = it
+            if (com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
+                repository.fetchAdminReports("PENDING_REVIEW").onSuccess {
+                    _adminReports.value = it
+                }
             }
-            repository.fetchEconomyConfigAdmin().onSuccess {
-                _adminEconomyConfig.value = it
+            if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
+                repository.fetchEconomyConfigAdmin().onSuccess {
+                    _adminEconomyConfig.value = it
+                }
+            }
+            if (com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
+                repository.fetchAdminHostApplications("PENDING").onSuccess {
+                    _adminHostApplications.value = it
+                }
+            }
+            if (com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
+                repository.fetchAdminModerationSamples("QUEUE").onSuccess {
+                    _adminModerationSamples.value = it
+                }
+            }
+            if (com.example.data.model.AdminRoleScopes.canReadAuditLogs(role)) {
+                repository.fetchAdminAuditLogs(100).onSuccess {
+                    _adminAuditLogs.value = it
+                }
             }
         }
     }
 
     fun reviewAgeVerificationAdmin(targetUid: String, decision: String, reason: String? = null) {
-        if (userProfile.value?.isAdmin != true) return
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات +18"
+            return
+        }
         viewModelScope.launch {
             val res = repository.reviewAdminAgeVerification(targetUid, decision, reason)
             _uiNotice.value = if (res.isSuccess) {
@@ -1192,7 +1233,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reviewPayoutAdmin(requestId: String, decision: String, note: String? = null, paymentReference: String? = null) {
-        if (userProfile.value?.isAdmin != true) return
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات السحب"
+            return
+        }
         viewModelScope.launch {
             val res = repository.reviewAdminPayout(requestId, decision, note, paymentReference)
             _uiNotice.value = if (res.isSuccess) {
@@ -1209,18 +1254,33 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         isAgent: Boolean?,
         isHost: Boolean?,
         agentCommissionPercent: Int?,
-        agencyName: String?
+        agencyName: String?,
+        isAdmin: Boolean? = null,
+        adminRole: String? = null
     ) {
-        if (userProfile.value?.isAdmin != true) return
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        val editingAdmin = isAdmin != null || adminRole != null
+        val allowed = if (editingAdmin) {
+            com.example.data.model.AdminRoleScopes.canAssignAdminRoles(role)
+        } else {
+            com.example.data.model.AdminRoleScopes.canWriteAgencyRoles(role)
+        }
+        if (!allowed) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية تعديل هذه الرتب"
+            return
+        }
         viewModelScope.launch {
             val res = repository.updateUserRolesAdmin(
                 targetUid = targetUid.trim(),
                 isAgent = isAgent,
                 isHost = isHost,
+                isAdmin = isAdmin,
+                adminRole = adminRole,
                 agentCommissionPercent = agentCommissionPercent,
                 agencyName = agencyName
             )
             _uiNotice.value = if (res.isSuccess) {
+                loadAdminQueues()
                 "تم تحديث صلاحيات الحساب $targetUid بنجاح"
             } else {
                 res.exceptionOrNull()?.message ?: "تعذر تحديث الصلاحيات"
@@ -1228,8 +1288,81 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateUserStatusAdmin(targetUid: String, status: String, reason: String) {
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canManageUserStatus(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية حظر أو تعليق الحسابات"
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.updateUserStatusAdmin(targetUid.trim(), status, reason.trim())
+            _uiNotice.value = if (res.isSuccess) {
+                loadAdminQueues()
+                "تم تحديث حالة الحساب إلى $status وإنهاء جلساته النشطة فوراً"
+            } else {
+                res.exceptionOrNull()?.message ?: "تعذر تحديث حالة الحساب"
+            }
+        }
+    }
+
+    fun reviewHostApplicationAdmin(targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null) {
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات المضيفين"
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.reviewAdminHostApplication(targetUid, decision, hostCommissionPercent, reason)
+            _uiNotice.value = if (res.isSuccess) {
+                loadAdminQueues()
+                "تم تحديث طلب المضيف إلى $decision"
+            } else {
+                res.exceptionOrNull()?.message ?: "تعذر مراجعة طلب المضيف"
+            }
+        }
+    }
+
+    fun reviewModerationSampleAdmin(sampleId: String, decision: String, note: String? = null) {
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة عينات الإشراف الآلي"
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.reviewAdminModerationSample(sampleId, decision, note)
+            _uiNotice.value = if (res.isSuccess) {
+                loadAdminQueues()
+                "تم البت في عينة الفحص الآلي ($decision)"
+            } else {
+                res.exceptionOrNull()?.message ?: "تعذر مراجعة عينة الفحص"
+            }
+        }
+    }
+
+    fun emergencyStopLiveStream(streamId: String, reason: String = "إيقاف طارئ لحماية السلامة (+18)") {
+        viewModelScope.launch {
+            val res = repository.emergencyStopLiveStream(streamId, reason)
+            if (res.isSuccess) {
+                if (_selectedLiveStream.value?.id == streamId) {
+                    _selectedLiveStream.value = null
+                    _activeGiftEffect.value = null
+                    _activeBroadcastIsHost.value = false
+                    runCatching { callLiveKitEngine.disconnect() }
+                }
+                refreshLiveStreams()
+                _uiNotice.value = "تم إيقاف البث فوراً وإحالة الواقعة للإشراف الأمني 🛑"
+            } else {
+                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر تنفيذ الإيقاف الطارئ"
+            }
+        }
+    }
+
     fun resolveReportAdmin(reportId: String, status: String, actionTaken: String) {
-        if (userProfile.value?.isAdmin != true) return
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
+            _uiNotice.value = "دورك الإداري لا يملك صلاحية حسم البلاغات"
+            return
+        }
         viewModelScope.launch {
             val res = repository.resolveAdminReport(reportId, status, actionTaken)
             _uiNotice.value = if (res.isSuccess) {
@@ -2149,7 +2282,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _isSubmittingAgeVerification.value = false
             result.fold(
                 onSuccess = {
-                    _uiNotice.value = "تم إرسال طلب التحقق (+18) بنجاح وهو بانتظار مراجعة الإدارة."
+                    val approvedNow = userProfile.value?.ageVerified == true ||
+                        repository.userProfile.firstOrNull()?.ageVerified == true
+                    _uiNotice.value = if (approvedNow) {
+                        "تم التحقق من العمر (+18) وتفعيل الحساب بنجاح."
+                    } else {
+                        "تم إرسال طلب التحقق (+18) بنجاح وهو بانتظار مراجعة الإدارة."
+                    }
                 },
                 onFailure = { err ->
                     _ageVerificationError.value = err.message ?: "تعذر إرسال طلب التحقق."

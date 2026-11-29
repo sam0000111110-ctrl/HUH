@@ -31,6 +31,10 @@ data class UserProfile(
     val hostStatus: String = "NONE", // NONE, PENDING, APPROVED
     val isAgent: Boolean = false,
     val isAdmin: Boolean = false,
+    val adminRole: String = "NONE", // NONE, SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN, AGENCY_MANAGER
+    val status: String = "ACTIVE", // ACTIVE, SUSPENDED, BANNED
+    val statusReason: String? = null,
+    val underageLocked: Boolean = false,
     val agentCommissionPercent: Int = 20,
     val subAgentsEarningsCoins: Int = 0,
     val subAgentsCount: Int = 0,
@@ -54,6 +58,55 @@ data class UserProfile(
     val profileVisibility: String = "PUBLIC",
     val directMessagePermission: String = "EVERYONE"
 )
+
+val UserProfile.effectiveAdminRole: String
+    get() {
+        val norm = adminRole.trim().uppercase()
+        if (norm in AdminRoleScopes.ASSIGNABLE_ROLES) return norm
+        return if (isAdmin) AdminRoleScopes.SUPER_ADMIN else AdminRoleScopes.NONE
+    }
+
+val UserProfile.hasAnyAdminPrivilege: Boolean
+    get() = effectiveAdminRole != AdminRoleScopes.NONE
+
+val UserProfile.isAccountBlocked: Boolean
+    get() = underageLocked || status.trim().uppercase() in setOf("SUSPENDED", "BANNED")
+
+object AdminRoleScopes {
+    const val NONE = "NONE"
+    const val SUPER_ADMIN = "SUPER_ADMIN"
+    const val FINANCE_ADMIN = "FINANCE_ADMIN"
+    const val MODERATION_ADMIN = "MODERATION_ADMIN"
+    const val AGENCY_MANAGER = "AGENCY_MANAGER"
+
+    val ASSIGNABLE_ROLES = setOf(
+        SUPER_ADMIN,
+        FINANCE_ADMIN,
+        MODERATION_ADMIN,
+        AGENCY_MANAGER
+    )
+
+    fun canReviewAge(role: String): Boolean = role in setOf(SUPER_ADMIN, MODERATION_ADMIN)
+    fun canModerateReports(role: String): Boolean = role in setOf(SUPER_ADMIN, MODERATION_ADMIN)
+    fun canManageUserStatus(role: String): Boolean = role in setOf(SUPER_ADMIN, MODERATION_ADMIN)
+    fun canReviewModerationSamples(role: String): Boolean = role in setOf(SUPER_ADMIN, MODERATION_ADMIN)
+    fun canReviewPayouts(role: String): Boolean = role in setOf(SUPER_ADMIN, FINANCE_ADMIN)
+    fun canReadEconomyConfig(role: String): Boolean = role in setOf(SUPER_ADMIN, FINANCE_ADMIN)
+    fun canWriteEconomyConfig(role: String): Boolean = role == SUPER_ADMIN
+    fun canManageHostApplications(role: String): Boolean = role in setOf(SUPER_ADMIN, AGENCY_MANAGER)
+    fun canWriteAgencyRoles(role: String): Boolean = role in setOf(SUPER_ADMIN, AGENCY_MANAGER)
+    fun canAssignAdminRoles(role: String): Boolean = role == SUPER_ADMIN
+    fun canManageCalls(role: String): Boolean = role in setOf(SUPER_ADMIN, FINANCE_ADMIN)
+    fun canReadAuditLogs(role: String): Boolean = role in ASSIGNABLE_ROLES
+
+    fun displayNameArabic(role: String): String = when (role.trim().uppercase()) {
+        SUPER_ADMIN -> "مدير عام (Super Admin)"
+        FINANCE_ADMIN -> "مراقب مالي (Finance Admin)"
+        MODERATION_ADMIN -> "مشرف سلامة (Moderation Admin)"
+        AGENCY_MANAGER -> "مدير وكالات (Agency Manager)"
+        else -> "مستخدم"
+    }
+}
 
 val UserProfile.currentAgencyLevel: String
     get() = if (agencyLevel.isNotBlank()) agencyLevel else if (isAgent) "Lv.4 الماسي 💎" else "Lv.1 🌟"
@@ -378,6 +431,10 @@ data class FirestoreUserDoc(
     var ageVerificationStatus: String = "UNVERIFIED",
     @get:PropertyName("isAdmin") @set:PropertyName("isAdmin")
     var isAdmin: Boolean = false,
+    var adminRole: String = "NONE",
+    var status: String = "ACTIVE",
+    var statusReason: String? = null,
+    var underageLocked: Boolean = false,
     @get:PropertyName("isAgent") @set:PropertyName("isAgent")
     var isAgent: Boolean = false,
     @get:PropertyName("isHost") @set:PropertyName("isHost")

@@ -99,5 +99,43 @@
 ### توافق تطبيق Android
 - لم تتغير أي مسارات أو DTOs خاصة بتطبيق Android؛ الإضافات في `GET /health` متوافقة عكسياً بالكامل.
 
+---
+
+## WP-4 — بوابة العمر +18، حالة الحساب والحظر الفوري، صلاحيات RBAC الرباعية، والإشراف الآلي (B1–B4)
+
+### نقاط النهاية والعقود الجديدة/المحدثة
+1. **التحقق من العمر +18 وقفل القاصرين وجسر Firebase Auth (B1):**
+   - **محدث `POST /api/age-verification/submit`:** يقبل ترويسة `X-Device-Id` (مجزأة بـ SHA-256)، ويحسب العمر على الخادم بتقويم UTC. عند وجود عمر `< 18` سنة يرفض الخادم الطلب بـ `403 UNDERAGE_LOCKED`، ويُثبّت `underage_locked = true` و`age_verification_status = 'REJECTED_UNDERAGE'` على الحساب وبصمة الجهاز (`underage_device_locks`)، كما يثبّت custom claim عبر Firebase Admin Bridge (`underageLocked: true`) ويوقف أي توثيق لاحق.
+   - **منطق الاعتماد للبالغين (`>= 18`):** يعتمد الحالة `APPROVED` فوراً ما لم يُفعَّل `AGE_VERIFICATION_MANUAL_REVIEW=true`.
+   - **إلزامية Auth Middleware:** عند دخول مستخدم مقفول القاصرين أو محظور أو موقوف تُرفض مسارات التطبيق بـ `403 UNDERAGE_FORBIDDEN` أو `403 ACCOUNT_BANNED` أو `403 ACCOUNT_SUSPENDED` وتُمسح جلساته النشطة.
+
+2. **حالة الحساب والإيقاف/الحظر الفوري + إنهاء الجلسات (B2):**
+   - **حقول المستخدم الجديدة:** `status` (`ACTIVE` | `SUSPENDED` | `BANNED`)، `statusReason`، `adminRole` (`NONE` | `SUPER_ADMIN` | `FINANCE_ADMIN` | `MODERATION_ADMIN` | `AGENCY_MANAGER`)، و`underageLocked`.
+   - **جديد `POST /api/admin/users/:uid/status`:** للأدمن (`SUPER_ADMIN`, `MODERATION_ADMIN`) لتحديث حالة الحساب وإلغاء الرموز (`revokeRefreshTokens`) وإنهاء غرف البث والطابور والمكالمات النشطة فوراً، مع تسجيل تدقيق `UPDATE_USER_STATUS` ومنع تعديل المستخدم لنفسه أو تخفيض آخر `SUPER_ADMIN`.
+
+3. **نظام الصلاحيات الرباعي RBAC وتحمل هوية المنفّذ (B2):**
+   - **تحصين ترويسة `x-admin-key`:** يُلزم إرسال التوكن التعريفي `Authorization: Bearer <token>` أو `x-admin-actor-uid` في الإنتاج (`NODE_ENV=production` أو `ADMIN_ACTOR_REQUIRED=true`) لمنع الانتحال الصامت؛ ولا يقبل الترويسة السرية وحدها كهوية أدمن مجهولة.
+   - **مصفوفة الصلاحيات:**
+     * `SUPER_ADMIN`: صلاحية كاملة بما فيها تعيين أدوار الأدمن وتعديل `PUT /api/admin/economy/config`.
+     * `FINANCE_ADMIN`: مراجعة السحوبات (`GET/POST /api/admin/payouts*`)، قراءة إعدادات الاقتصاد، وإدارة المكالمات ومراقبتها.
+     * `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث.
+     * `AGENCY_MANAGER`: مراجعة طلبات المضيفين وإدارة رتب الوكلاء/المضيفين.
+   - **جديد `GET /api/admin/host-applications`** و**`POST /api/admin/host-applications/:uid/review`**: طابور مراجعة طلبات المضيفين مع اعتماد نسبة عمولة المضيف أو الرفض وإرسال الإشعارات والتدقيق.
+   - **جديد `GET /api/admin/audit-logs`**: استعراض أحدث سجلات التدقيق لأي من الأدوار الإدارية الأربعة.
+   - **محدث `PUT /api/admin/users/:uid/roles`:** يقبل `adminRole` ضمن القيم الأربع (`SUPER_ADMIN` حصراً) مع حماية آخر `SUPER_ADMIN` (`409 LAST_SUPER_ADMIN_PROTECTED`).
+
+4. **الإشراف الآلي بالعينات وسقف التكلفة اليومي والإيقاف الطارئ (B3 & B4):**
+   - **جديد `POST /api/moderation/samples`:** استقبال لقطة/إطار مصنّف من العميل (`STREAM` / `CALL` / `PROFILE`)، وتطبيق سقف التكلفة والكمية اليومي (`MODERATION_DAILY_MAX_SAMPLES=3300` و`MODERATION_DAILY_BUDGET_USD=5`) وفحص المزود الاختياري (`Google Vision SafeSearch` / `Sightengine` / `OpenAI Moderation` أو `local-heuristic` عندما يكون مفتاح المزود غير مضبوط)، مع تصعيد الآثار المخالفة تلقائياً إلى طابور المراجعة وتنبيه الإشراف.
+   - **جديد `GET /api/admin/moderation/samples`** و**`POST /api/admin/moderation/samples/:sampleId/review`**: مراجعة العينات وتنفيذ الإجراء (`APPROVE_SAFE`, `STOP_STREAM`, `SUSPEND_USER`, `BAN_USER`).
+   - **جديد `POST /api/streams/:id/emergency-stop`:** زر إيقاف طارئ فوري للبث متاح للمضيف أو لـ `MODERATION_ADMIN`/`SUPER_ADMIN` مع تقييد البلاغات والتدقيق الفوري (`EMERGENCY_STOP_STREAM`).
+
+5. **تحديث قواعد Firestore:**
+   - تحديث `firestore.rules` لحماية الحقول الحساسة (`status`, `statusReason`, `adminRole`, `underageLocked`, `ageVerified`) ومنع تعديلها أو تخطي الحظر من جهة العميل مباشرة.
+
+### توافق تطبيق Android
+- ترقية قاعدة بيانات Room (`AyerDatabase` الإصدار 10 → 11 عبر `MIGRATION_10_11`) وتحديث `UserProfile` و`UserDao`.
+- إضافة نقاط النهاية وDTOs الجديدة في `BackendPlatformApi.kt` (`AuditLogItemDto`، `ModerationSampleDto`، `UpdateUserStatusResponseDto`، إلخ) ومعالجة أخطاء الحظر والقفل الفوري (`UNDERAGE_LOCKED`, `ACCOUNT_BANNED`, `ACCOUNT_SUSPENDED`) داخل `AyerRepository.kt` وحفظ الحالة فوراً لغلق الجلسة في `MainActivity.kt` و`AgeVerificationGateScreen.kt`.
+- تحديث `AdminPlatformQueuesTab.kt` و`CallAdminDashboardScreen.kt` و`AgenciesScreen.kt` و`AyerViewModel.kt` لتطبيق مصفوفة الأدوار الأربعة وإظهار طوابير المضيفين والإشراف الآلي وسجل التدقيق وإدارة الحظر وتعيين الرتب الإدارية لـ `SUPER_ADMIN` فقط.
+- إضافة زر وتأكيد الإيقاف الطارئ الفوري للبث (`stream_emergency_stop_button`) في `LiveStreamScreen.kt`.
 
 

@@ -65,13 +65,23 @@ fun AgeVerificationGateScreen(
     onSubmitAgeVerification: (dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
+    val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
+    val isBanned = accountStatus == "BANNED"
+    val isSuspended = accountStatus == "SUSPENDED"
+    val isUnderageLocked = userProfile?.underageLocked == true ||
+        userProfile?.ageVerificationStatus == "REJECTED_UNDERAGE" ||
+        ageSubmission?.status == "REJECTED_UNDERAGE"
+
     val effectiveStatus = when {
+        isBanned -> "BANNED"
+        isSuspended -> "SUSPENDED"
+        isUnderageLocked -> "UNDERAGE_LOCKED"
         userProfile?.ageVerified == true ||
             ageSubmission?.status in listOf("APPROVED", "VERIFIED") ||
             userProfile?.ageVerificationStatus in listOf("APPROVED", "VERIFIED") -> "APPROVED"
         ageSubmission?.status == "PENDING_REVIEW" || userProfile?.ageVerificationStatus == "PENDING_REVIEW" -> "PENDING_REVIEW"
-        ageSubmission?.status in listOf("REJECTED", "REJECTED_UNDERAGE") ||
-            userProfile?.ageVerificationStatus in listOf("REJECTED", "REJECTED_UNDERAGE") -> "REJECTED"
+        ageSubmission?.status == "REJECTED" ||
+            userProfile?.ageVerificationStatus == "REJECTED" -> "REJECTED"
         else -> "UNVERIFIED"
     }
 
@@ -81,6 +91,23 @@ fun AgeVerificationGateScreen(
     var localError by remember { mutableStateOf<String?>(null) }
     var showTermsDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+
+    val headerIcon = when (effectiveStatus) {
+        "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" -> Icons.Default.Warning
+        "PENDING_REVIEW" -> Icons.Default.HourglassTop
+        else -> Icons.Default.VerifiedUser
+    }
+    val headerTint = when (effectiveStatus) {
+        "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" -> HuhTheme.colors.error
+        "PENDING_REVIEW" -> AyerGold
+        else -> AyerCyan
+    }
+    val headerTitle = when (effectiveStatus) {
+        "BANNED" -> "الحساب محظور نهائياً"
+        "SUSPENDED" -> "الحساب موقوف مؤقتاً"
+        "UNDERAGE_LOCKED" -> "الوصول مقيد (+18 مطلوب)"
+        else -> "بوابة التحقق من العمر (+18) والامتثال القانوني"
+    }
 
     Box(
         modifier = Modifier
@@ -95,7 +122,14 @@ fun AgeVerificationGateScreen(
                 .widthIn(max = 480.dp),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
-            border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.35f))
+            border = BorderStroke(
+                1.dp,
+                if (effectiveStatus in listOf("BANNED", "SUSPENDED", "UNDERAGE_LOCKED")) {
+                    HuhTheme.colors.error.copy(alpha = 0.55f)
+                } else {
+                    AyerCyan.copy(alpha = 0.35f)
+                }
+            )
         ) {
             Column(
                 modifier = Modifier
@@ -105,16 +139,16 @@ fun AgeVerificationGateScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
-                    imageVector = if (effectiveStatus == "PENDING_REVIEW") Icons.Default.HourglassTop else Icons.Default.VerifiedUser,
-                    contentDescription = "التحقق من العمر +18",
-                    tint = if (effectiveStatus == "PENDING_REVIEW") AyerGold else AyerCyan,
+                    imageVector = headerIcon,
+                    contentDescription = headerTitle,
+                    tint = headerTint,
                     modifier = Modifier.size(48.dp)
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "بوابة التحقق من العمر (+18) والامتثال القانوني",
+                    text = headerTitle,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textPrimary,
@@ -124,7 +158,12 @@ fun AgeVerificationGateScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "مرحباً ${userProfile?.name?.ifBlank { "بك" } ?: "بك"}. حفاظاً على سلامة المجتمع والامتثال لسياسات المتجر، يُشترط التحقق من بلوغ 18 عاماً والموافقة على الشروط قبل استخدام التطبيق.",
+                    text = when (effectiveStatus) {
+                        "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" ->
+                            "مرحباً ${userProfile?.name?.ifBlank { "بك" } ?: "بك"}. تم تقييد الوصول لهذا الحساب وفق سياسات السلامة والامتثال في منصة HUH."
+                        else ->
+                            "مرحباً ${userProfile?.name?.ifBlank { "بك" } ?: "بك"}. حفاظاً على سلامة المجتمع والامتثال لسياسات المتجر، يُشترط التحقق من بلوغ 18 عاماً والموافقة على الشروط قبل استخدام التطبيق."
+                    },
                     fontSize = 13.sp,
                     color = HuhTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -132,7 +171,73 @@ fun AgeVerificationGateScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                if (effectiveStatus == "PENDING_REVIEW") {
+                if (effectiveStatus == "BANNED" || effectiveStatus == "SUSPENDED") {
+                    Surface(
+                        color = HuhTheme.colors.error.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, HuhTheme.colors.error.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("account_status_blocked_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (effectiveStatus == "BANNED") {
+                                    "تم حظر هذا الحساب بشكل دائم 🚫"
+                                } else {
+                                    "تم تعليق هذا الحساب مؤقتاً للمراجعة ⏸️"
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HuhTheme.colors.error,
+                                textAlign = TextAlign.Center
+                            )
+                            val reason = userProfile?.statusReason?.takeIf { it.isNotBlank() }
+                            if (reason != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "السبب: $reason",
+                                    fontSize = 13.sp,
+                                    color = HuhTheme.colors.textPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else if (effectiveStatus == "UNDERAGE_LOCKED") {
+                    Surface(
+                        color = HuhTheme.colors.error.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, HuhTheme.colors.error.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("underage_permanent_lock_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "قيد دائم للقاصرين (+18 مطلوب)",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HuhTheme.colors.error,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = userProfile?.statusReason?.takeIf { it.isNotBlank() }
+                                    ?: "التطبيق مخصص للبالغين 18 عاماً فأكثر فقط. تم قفل الحساب وهذا الجهاز من إعادة التقديم.",
+                                fontSize = 13.sp,
+                                color = HuhTheme.colors.textPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else if (effectiveStatus == "PENDING_REVIEW") {
                     Surface(
                         color = AyerGold.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(16.dp),

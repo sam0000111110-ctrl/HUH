@@ -84,6 +84,8 @@ import com.example.calls.CallMonitoringSnapshot
 import com.example.calls.CallRecordEntity
 import com.example.calls.CallType
 import com.example.calls.UserCallConsumptionSummary
+import com.example.data.model.AdminRoleScopes
+import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -92,6 +94,13 @@ import com.example.ui.theme.HuhTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private enum class CallAdminDashboardTab {
+    MONITORING,
+    LOGS,
+    BUDGET,
+    GOVERNANCE
+}
 
 /**
  * Full "Call Management & Monitoring" Admin Dashboard Screen.
@@ -106,10 +115,29 @@ fun CallAdminDashboardScreen(
     BackHandler { onDismiss() }
 
     val snapshot by viewModel.callMonitoringSnapshot.collectAsStateWithLifecycle()
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val ageQueue by viewModel.adminAgeVerifications.collectAsStateWithLifecycle()
     val payoutsQueue by viewModel.adminPayouts.collectAsStateWithLifecycle()
     val reportsQueue by viewModel.adminReports.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val hostApplicationsQueue by viewModel.adminHostApplications.collectAsStateWithLifecycle()
+    val moderationSamplesQueue by viewModel.adminModerationSamples.collectAsStateWithLifecycle()
+    val auditLogsQueue by viewModel.adminAuditLogs.collectAsStateWithLifecycle()
+
+    val rawRole = userProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
+    val displayRole = if (rawRole == AdminRoleScopes.NONE) AdminRoleScopes.SUPER_ADMIN else rawRole
+    val visibleTabs = remember(displayRole) {
+        buildList {
+            if (AdminRoleScopes.canManageCalls(displayRole)) {
+                add(CallAdminDashboardTab.MONITORING)
+                add(CallAdminDashboardTab.LOGS)
+                add(CallAdminDashboardTab.BUDGET)
+            }
+            add(CallAdminDashboardTab.GOVERNANCE)
+        }
+    }
+    var selectedTab by remember(visibleTabs) { mutableIntStateOf(0) }
+    val safeIndex = selectedTab.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0))
+    val activeTab = visibleTabs.getOrElse(safeIndex) { CallAdminDashboardTab.GOVERNANCE }
 
     LaunchedEffect(Unit) {
         viewModel.loadAdminQueues()
@@ -134,7 +162,7 @@ fun CallAdminDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
@@ -146,7 +174,7 @@ fun CallAdminDashboardScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AdminPanelSettings,
-                                contentDescription = "إدارة المكالمات",
+                                contentDescription = "إدارة المنصة",
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -160,9 +188,10 @@ fun CallAdminDashboardScreen(
                                 fontSize = 15.sp
                             )
                             Text(
-                                text = "إدارة ومراقبة المكالمات والميزانية (LiveKit SFU)",
+                                text = "إدارة ومراقبة المنصة • ${AdminRoleScopes.displayNameArabic(displayRole)}",
                                 color = HuhTheme.colors.textSecondary,
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                modifier = Modifier.testTag("call_admin_role_badge")
                             )
                         }
                     }
@@ -180,69 +209,55 @@ fun CallAdminDashboardScreen(
                 }
 
                 ScrollableTabRow(
-                    selectedTabIndex = selectedTab,
+                    selectedTabIndex = safeIndex,
                     edgePadding = 8.dp,
                     containerColor = HuhTheme.colors.surface,
                     contentColor = HuhTheme.colors.textPrimary,
                     indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = AyerCyan
-                        )
+                        if (safeIndex in tabPositions.indices) {
+                            TabRowDefaults.SecondaryIndicator(
+                                Modifier.tabIndicatorOffset(tabPositions[safeIndex]),
+                                color = AyerCyan
+                            )
+                        }
                     }
                 ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = {
-                            Text(
-                                text = "المراقبة الحية",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedTab == 0) AyerCyan else HuhTheme.colors.textSecondary
-                            )
+                    val pendingTotal = ageQueue.size +
+                        payoutsQueue.count { it.status == "PENDING_REVIEW" } +
+                        reportsQueue.size +
+                        hostApplicationsQueue.size +
+                        moderationSamplesQueue.size
+
+                    visibleTabs.forEachIndexed { idx, tab ->
+                        val isSelected = safeIndex == idx
+                        val title = when (tab) {
+                            CallAdminDashboardTab.MONITORING -> "المراقبة الحية"
+                            CallAdminDashboardTab.LOGS -> "السجل (${snapshot.callLogs.size})"
+                            CallAdminDashboardTab.BUDGET -> "الميزانية والحدود"
+                            CallAdminDashboardTab.GOVERNANCE -> if (pendingTotal > 0) "المراجعات ($pendingTotal)" else "المراجعات والحوكمة"
                         }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = {
-                            Text(
-                                text = "السجل (${snapshot.callLogs.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedTab == 1) AyerCyan else HuhTheme.colors.textSecondary
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        text = {
-                            Text(
-                                text = "الميزانية والحدود",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedTab == 2) AyerCyan else HuhTheme.colors.textSecondary
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTab == 3,
-                        onClick = {
-                            selectedTab = 3
-                            viewModel.loadAdminQueues()
-                        },
-                        text = {
-                            val pendingTotal = ageQueue.size + payoutsQueue.count { it.status == "PENDING_REVIEW" } + reportsQueue.size
-                            Text(
-                                text = if (pendingTotal > 0) "المراجعات ($pendingTotal)" else "المراجعات والحوكمة",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedTab == 3) AyerGold else HuhTheme.colors.textSecondary
-                            )
-                        }
-                    )
+                        Tab(
+                            selected = isSelected,
+                            onClick = {
+                                selectedTab = idx
+                                if (tab == CallAdminDashboardTab.GOVERNANCE) {
+                                    viewModel.loadAdminQueues()
+                                }
+                            },
+                            text = {
+                                Text(
+                                    text = title,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) {
+                                        if (tab == CallAdminDashboardTab.GOVERNANCE) AyerGold else AyerCyan
+                                    } else {
+                                        HuhTheme.colors.textSecondary
+                                    }
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -253,29 +268,51 @@ fun CallAdminDashboardScreen(
                 .padding(padding)
                 .navigationBarsPadding()
         ) {
-            when (selectedTab) {
-                0 -> CallMonitoringTab(
+            when (activeTab) {
+                CallAdminDashboardTab.MONITORING -> CallMonitoringTab(
                     snapshot = snapshot,
                     onAcknowledgeAlert = { viewModel.acknowledgeCallAlert(it) },
                     onToggleUserBlock = { uid, blocked -> viewModel.toggleUserCallBlock(uid, blocked) },
                     onToggleUserVip = { uid, exempt -> viewModel.toggleUserVipExemption(uid, exempt) }
                 )
-                1 -> CallLogsTab(logs = snapshot.callLogs)
-                2 -> CallBudgetControlsTab(
+                CallAdminDashboardTab.LOGS -> CallLogsTab(logs = snapshot.callLogs)
+                CallAdminDashboardTab.BUDGET -> CallBudgetControlsTab(
                     config = snapshot.config,
                     onSaveConfig = { viewModel.updateCallGovernanceConfig(it) }
                 )
-                else -> AdminPlatformQueuesTab(
+                CallAdminDashboardTab.GOVERNANCE -> AdminPlatformQueuesTab(
+                    adminRole = displayRole,
                     ageSubmissions = ageQueue,
                     payouts = payoutsQueue,
                     reports = reportsQueue,
+                    hostApplications = hostApplicationsQueue,
+                    moderationSamples = moderationSamplesQueue,
+                    auditLogs = auditLogsQueue,
                     onRefresh = { viewModel.loadAdminQueues() },
                     onReviewAge = { uid, decision, reason -> viewModel.reviewAgeVerificationAdmin(uid, decision, reason) },
                     onReviewPayout = { id, decision, note, ref -> viewModel.reviewPayoutAdmin(id, decision, note, ref) },
                     onAssignRoles = { uid, isAgent, isHost, pct, agencyName ->
                         viewModel.updateUserRolesAdmin(uid, isAgent, isHost, pct, agencyName)
                     },
-                    onResolveReport = { id, status, action -> viewModel.resolveReportAdmin(id, status, action) }
+                    onAssignAdminRole = { uid, role ->
+                        viewModel.updateUserRolesAdmin(
+                            targetUid = uid,
+                            isAgent = null,
+                            isHost = null,
+                            agentCommissionPercent = null,
+                            agencyName = null,
+                            isAdmin = role != AdminRoleScopes.NONE,
+                            adminRole = role
+                        )
+                    },
+                    onResolveReport = { id, status, action -> viewModel.resolveReportAdmin(id, status, action) },
+                    onUpdateUserStatus = { uid, status, reason -> viewModel.updateUserStatusAdmin(uid, status, reason) },
+                    onReviewHostApplication = { uid, decision, pct, reason ->
+                        viewModel.reviewHostApplicationAdmin(uid, decision, pct, reason)
+                    },
+                    onReviewModerationSample = { id, decision, note ->
+                        viewModel.reviewModerationSampleAdmin(id, decision, note)
+                    }
                 )
             }
         }

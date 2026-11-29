@@ -93,9 +93,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.StreamMessage
+import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
 import com.example.ui.components.AnimatedViewerCountBadge
 import com.example.ui.components.CachedLiveStreamVideoCard
@@ -141,7 +143,11 @@ fun LiveStreamScreen(
         val livekitLocalTrack by viewModel.livekitLocalVideoTrack.collectAsStateWithLifecycle()
         val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
+        val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
         val isFlagged = flaggedStreamIds.contains(selectedStream.id)
+        val canEmergencyStop = isHost || AdminRoleScopes.canModerateReports(
+            currentUserProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
+        )
 
         LiveRoomViewer(
             stream = selectedStream,
@@ -154,6 +160,7 @@ fun LiveStreamScreen(
             activeViewers = activeViewers,
             isFlagged = isFlagged,
             isHost = isHost,
+            showEmergencyStop = canEmergencyStop,
             localVideoTrack = livekitLocalTrack,
             remoteVideoTrack = livekitRemoteTrack,
             liveKitEngine = viewModel.callLiveKitEngine,
@@ -168,6 +175,9 @@ fun LiveStreamScreen(
                     reason = reason,
                     details = details
                 )
+            },
+            onEmergencyStop = { reason ->
+                viewModel.emergencyStopLiveStream(selectedStream.id, reason)
             },
             onBlockUser = { viewModel.blockStreamUser(it) },
             onUnblockUser = { viewModel.unblockStreamUser(it) },
@@ -599,6 +609,7 @@ fun LiveRoomViewer(
     activeViewers: List<String> = emptyList(),
     isFlagged: Boolean = false,
     isHost: Boolean = false,
+    showEmergencyStop: Boolean = false,
     localVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     remoteVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     liveKitEngine: com.example.calls.CallLiveKitEngine? = null,
@@ -606,6 +617,7 @@ fun LiveRoomViewer(
     onToggleVideo: (Boolean) -> Unit = {},
     onSwitchCamera: (Boolean) -> Unit = {},
     onSubmitReport: (reason: String, details: String) -> Unit = { _, _ -> },
+    onEmergencyStop: (reason: String) -> Unit = {},
     onBlockUser: (String) -> Unit = {},
     onUnblockUser: (String) -> Unit = {},
     onAddKeyword: (String) -> Unit = {},
@@ -623,6 +635,8 @@ fun LiveRoomViewer(
     var showEmojiSheet by remember { mutableStateOf(false) }
     var showModerationSheet by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
+    var showEmergencyStopDialog by remember { mutableStateOf(false) }
+    var emergencyStopReason by remember { mutableStateOf("مخالفة جسيمة لسياسة السلامة (+18)") }
     var likeCounter by remember { mutableStateOf(0) }
 
     // Floating reaction animations state
@@ -1126,6 +1140,39 @@ fun LiveRoomViewer(
             }
         }
 
+        if (showEmergencyStop) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 122.dp, start = 16.dp, end = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(
+                    onClick = { showEmergencyStopDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C)),
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .height(36.dp)
+                        .testTag("stream_emergency_stop_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = "إيقاف طارئ فوري للبث",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "إيقاف طارئ",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+
         // Live Chat & Controls at bottom
         Column(
             modifier = Modifier
@@ -1471,6 +1518,48 @@ fun LiveRoomViewer(
                 onSubmitReport(reason, details)
             },
             onDismiss = { showReportDialog = false }
+        )
+    }
+
+    if (showEmergencyStopDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmergencyStopDialog = false },
+            title = { Text("تأكيد الإيقاف الطارئ للبث", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "سيتم إنهاء البث المباشر فوراً لدى جميع المشاهدين وتوثيق الواقعة في سجل التدقيق الأمني.",
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = emergencyStopReason,
+                        onValueChange = { emergencyStopReason = it },
+                        label = { Text("سبب الإيقاف الطارئ") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("emergency_stop_reason_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEmergencyStopDialog = false
+                        isStreaming = false
+                        onEmergencyStop(emergencyStopReason.trim().ifBlank { "إيقاف طارئ لحماية السلامة (+18)" })
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000)),
+                    modifier = Modifier.testTag("confirm_emergency_stop_button")
+                ) {
+                    Text("إيقاف البث فوراً", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmergencyStopDialog = false }) {
+                    Text("إلغاء")
+                }
+            }
         )
     }
 }

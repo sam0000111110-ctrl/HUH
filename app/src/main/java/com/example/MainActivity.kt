@@ -68,7 +68,12 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
             val isSubmittingAge by viewModel.isSubmittingAgeVerification.collectAsStateWithLifecycle()
             val ageError by viewModel.ageVerificationError.collectAsStateWithLifecycle()
 
-            if (userProfile?.ageVerified == true) {
+            val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
+            val canEnterMain = userProfile?.ageVerified == true &&
+                userProfile?.underageLocked != true &&
+                accountStatus !in setOf("SUSPENDED", "BANNED")
+
+            if (canEnterMain) {
                 MainScreen(viewModel = viewModel)
             } else {
                 AgeVerificationGateScreen(

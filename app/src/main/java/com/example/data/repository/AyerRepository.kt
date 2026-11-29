@@ -27,6 +27,7 @@ import com.example.billing.PlayBillingManager
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.ApplyHostRequestDto
+import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.AuthSyncRequestDto
 import com.example.data.remote.BackendLedgerEntryDto
 import com.example.data.remote.BackendPlatformApi
@@ -36,6 +37,8 @@ import com.example.data.remote.BlockUserRequestDto
 import com.example.data.remote.CreatePayoutRequestDto
 import com.example.data.remote.CreateReportRequestDto
 import com.example.data.remote.EconomyConfigDto
+import com.example.data.remote.EmergencyStopStreamRequestDto
+import com.example.data.remote.EmergencyStopStreamResponseDto
 import com.example.data.remote.FeatureFlagsDto
 import com.example.data.remote.FirestoreChatService
 import com.example.data.remote.JoinMatchRequestDto
@@ -44,17 +47,24 @@ import com.example.data.remote.LiveStreamDto
 import com.example.data.remote.MatchJoinPollResponseDto
 import com.example.data.remote.MissionRewardRequestDto
 import com.example.data.remote.ModerationReportDto
+import com.example.data.remote.ModerationSampleDto
 import com.example.data.remote.PayoutRequestDto
 import com.example.data.remote.RecruitSubAgentRequestDto
 import com.example.data.remote.ResolveReportRequestDto
 import com.example.data.remote.ReviewAgeRequestDto
+import com.example.data.remote.ReviewHostApplicationRequestDto
+import com.example.data.remote.ReviewModerationSampleRequestDto
 import com.example.data.remote.ReviewPayoutRequestDto
 import com.example.data.remote.SendGiftRequestDto
 import com.example.data.remote.SpendCoinsRequestDto
 import com.example.data.remote.StartStreamRequestDto
 import com.example.data.remote.StreamSessionResponseDto
 import com.example.data.remote.SubmitAgeVerificationRequestDto
+import com.example.data.remote.SubmitModerationSampleRequestDto
+import com.example.data.remote.SubmitModerationSampleResponseDto
 import com.example.data.remote.UpdateEconomyConfigRequestDto
+import com.example.data.remote.UpdateUserStatusRequestDto
+import com.example.data.remote.UpdateUserStatusResponseDto
 import com.example.data.remote.VerifyPlayPurchaseRequestDto
 import com.example.util.AgePolicyUtils
 import com.example.util.SecurityUtils
@@ -176,6 +186,33 @@ class AyerRepository(
         return token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
     }
 
+    private suspend fun handleSecurityErrorResponse(
+        res: retrofit2.Response<*>,
+        fallback: String
+    ): String {
+        val (code, msg) = BackendPlatformApi.extractErrorInfo(res, fallback)
+        when (code) {
+            "UNDERAGE_LOCKED", "UNDERAGE_FORBIDDEN" -> {
+                val cur = userDao.getUserProfileSync() ?: UserProfile()
+                userDao.insertUser(
+                    cur.copy(
+                        ageVerified = false,
+                        ageVerificationStatus = "REJECTED_UNDERAGE",
+                        underageLocked = true,
+                        statusReason = msg
+                    )
+                )
+            }
+            "ACCOUNT_BANNED" -> {
+                userDao.updateAccountBlockState("BANNED", msg, underageLocked = false)
+            }
+            "ACCOUNT_SUSPENDED" -> {
+                userDao.updateAccountBlockState("SUSPENDED", msg, underageLocked = false)
+            }
+        }
+        return msg
+    }
+
     private suspend fun applyAuthoritativeSummary(
         backendUser: BackendUserDto? = null,
         wallet: BackendWalletDto,
@@ -191,6 +228,10 @@ class AyerRepository(
             ageVerified = backendUser?.ageVerified ?: current.ageVerified,
             ageVerificationStatus = backendUser?.ageVerificationStatus?.ifBlank { current.ageVerificationStatus } ?: current.ageVerificationStatus,
             isAdmin = backendUser?.isAdmin ?: current.isAdmin,
+            adminRole = backendUser?.adminRole?.ifBlank { current.adminRole } ?: current.adminRole,
+            status = backendUser?.status?.ifBlank { current.status } ?: current.status,
+            statusReason = backendUser?.statusReason ?: current.statusReason,
+            underageLocked = backendUser?.underageLocked ?: current.underageLocked,
             isAgent = backendUser?.isAgent ?: current.isAgent,
             isHost = backendUser?.isHost ?: current.isHost,
             hostStatus = backendUser?.hostStatus?.ifBlank { current.hostStatus } ?: current.hostStatus,
@@ -253,6 +294,10 @@ class AyerRepository(
                 hostStatus = remoteDoc.hostStatus,
                 isAgent = remoteDoc.isAgent,
                 isAdmin = remoteDoc.isAdmin,
+                adminRole = remoteDoc.adminRole.ifBlank { localExisting?.adminRole ?: "NONE" },
+                status = remoteDoc.status.ifBlank { localExisting?.status ?: "ACTIVE" },
+                statusReason = remoteDoc.statusReason ?: localExisting?.statusReason,
+                underageLocked = remoteDoc.underageLocked || (localExisting?.underageLocked == true),
                 agentCommissionPercent = remoteDoc.agentCommissionPercent,
                 subAgentsEarningsCoins = remoteDoc.subAgentsEarningsCoins,
                 subAgentsCount = remoteDoc.subAgentsCount,
@@ -308,6 +353,8 @@ class AyerRepository(
                     val body = res.body()!!
                     _featureFlags.value = body.featureFlags
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
+                } else {
+                    handleSecurityErrorResponse(res, "تعذر مزامنة الحساب")
                 }
                 val blocksRes = api.getBlocks(bearer)
                 if (blocksRes.isSuccessful && blocksRes.body() != null) {
@@ -346,6 +393,10 @@ class AyerRepository(
                 ageVerified = doc.ageVerified,
                 ageVerificationStatus = doc.ageVerificationStatus,
                 isAdmin = doc.isAdmin,
+                adminRole = doc.adminRole.ifBlank { current.adminRole },
+                status = doc.status.ifBlank { current.status },
+                statusReason = doc.statusReason ?: current.statusReason,
+                underageLocked = doc.underageLocked || current.underageLocked,
                 isAgent = doc.isAgent,
                 isHost = doc.isHost,
                 hostStatus = doc.hostStatus,
@@ -385,6 +436,41 @@ class AyerRepository(
             return Result.failure(IllegalArgumentException(check.errorMessage ?: "غير مؤهل عمرياً (+18 مطلوب)."))
         }
 
+        val now = System.currentTimeMillis()
+        val api = platformApi
+        val bearer = getBearerHeader()
+        var resolvedVerified = false
+        var resolvedStatus = "PENDING_REVIEW"
+
+        if (api != null && bearer != null) {
+            val backendRes = runCatching {
+                api.submitAgeVerification(
+                    bearerToken = bearer,
+                    body = SubmitAgeVerificationRequestDto(
+                        displayName = displayName,
+                        email = email,
+                        dob = check.normalizedDob,
+                        ageYears = check.ageYears,
+                        acceptedTermsAt = now,
+                        acceptedPrivacyAt = now
+                    ),
+                    deviceId = getInstallDeviceIdHash()
+                )
+            }
+            val httpRes = backendRes.getOrNull()
+            if (httpRes != null) {
+                if (!httpRes.isSuccessful) {
+                    val errMsg = handleSecurityErrorResponse(httpRes, "تعذر التحقق من العمر (+18).")
+                    return Result.failure(IllegalStateException(errMsg))
+                }
+                val sub = httpRes.body()?.submission
+                if (sub != null) {
+                    resolvedStatus = sub.status.ifBlank { "PENDING_REVIEW" }
+                    resolvedVerified = resolvedStatus == "APPROVED"
+                }
+            }
+        }
+
         val remote = firestoreChatService.submitAgeVerification(
             uid = uid,
             displayName = displayName,
@@ -392,36 +478,18 @@ class AyerRepository(
             dob = check.normalizedDob,
             ageYears = check.ageYears
         )
-        if (remote.isFailure) {
+        if (remote.isFailure && api == null) {
             return Result.failure(remote.exceptionOrNull() ?: IllegalStateException("تعذر إرسال طلب التحقق."))
         }
 
-        val now = System.currentTimeMillis()
-        val api = platformApi
-        val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            runCatching {
-                api.submitAgeVerification(
-                    bearer,
-                    SubmitAgeVerificationRequestDto(
-                        displayName = displayName,
-                        email = email,
-                        dob = check.normalizedDob,
-                        ageYears = check.ageYears,
-                        acceptedTermsAt = now,
-                        acceptedPrivacyAt = now
-                    )
-                )
-            }
-        }
-
         userDao.updateAgeVerificationState(
-            ageVerified = false,
-            status = "PENDING_REVIEW",
+            ageVerified = resolvedVerified,
+            status = resolvedStatus,
             dob = check.normalizedDob,
             age = check.ageYears,
             acceptedTermsAt = now,
-            acceptedPrivacyAt = now
+            acceptedPrivacyAt = now,
+            underageLocked = false
         )
         return Result.success(check)
     }
@@ -947,6 +1015,8 @@ class AyerRepository(
         targetUid: String,
         isAgent: Boolean? = null,
         isHost: Boolean? = null,
+        isAdmin: Boolean? = null,
+        adminRole: String? = null,
         agentCommissionPercent: Int? = null,
         hostCommissionPercent: Int? = null,
         agencyName: String? = null
@@ -957,7 +1027,15 @@ class AyerRepository(
             val res = api.updateUserRolesAdmin(
                 bearer,
                 targetUid,
-                AdminUpdateRolesRequestDto(isAgent, isHost, null, agentCommissionPercent, hostCommissionPercent, agencyName)
+                AdminUpdateRolesRequestDto(
+                    isAgent = isAgent,
+                    isHost = isHost,
+                    isAdmin = isAdmin,
+                    adminRole = adminRole,
+                    agentCommissionPercent = agentCommissionPercent,
+                    hostCommissionPercent = hostCommissionPercent,
+                    agencyName = agencyName
+                )
             )
             if (res.isSuccessful && res.body() != null) {
                 refreshWalletFromBackend()
@@ -965,6 +1043,143 @@ class AyerRepository(
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث صلاحيات المستخدم")))
             }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun updateUserStatusAdmin(
+        targetUid: String,
+        status: String,
+        reason: String
+    ): Result<UpdateUserStatusResponseDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.updateUserStatusAdmin(bearer, targetUid, UpdateUserStatusRequestDto(status, reason))
+            if (res.isSuccessful && res.body() != null) {
+                Result.success(res.body()!!)
+            } else {
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث حالة الحساب")))
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result<List<BackendUserDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.listAdminHostApplications(bearer, status)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.applications)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب طلبات المضيفين")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun reviewAdminHostApplication(
+        targetUid: String,
+        decision: String,
+        hostCommissionPercent: Int? = null,
+        reason: String? = null
+    ): Result<BackendUserDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.reviewAdminHostApplication(
+                bearer,
+                targetUid,
+                ReviewHostApplicationRequestDto(decision, hostCommissionPercent, reason)
+            )
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.user)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر مراجعة طلب المضيف")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchAdminAuditLogs(limit: Int = 100): Result<List<AuditLogItemDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.listAdminAuditLogs(bearer, limit)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.logs)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب سجل التدقيق")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun submitModerationSample(
+        streamId: String? = null,
+        sampleType: String = "STREAM_FRAME",
+        imageBase64: String? = null,
+        imageUrl: String? = null,
+        textContent: String = "",
+        clientSignalHint: String? = null
+    ): Result<SubmitModerationSampleResponseDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإشراف غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.submitModerationSample(
+                bearer,
+                SubmitModerationSampleRequestDto(
+                    streamId = streamId,
+                    sampleType = sampleType,
+                    imageBase64 = imageBase64,
+                    imageUrl = imageUrl,
+                    textContent = textContent,
+                    clientSignalHint = clientSignalHint
+                )
+            )
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
+            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res, "تعذر إرسال عينة الفحص")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchAdminModerationSamples(status: String = "QUEUE"): Result<List<ModerationSampleDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.listAdminModerationSamples(bearer, status)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.samples)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب عينات الإشراف الآلي")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun reviewAdminModerationSample(
+        sampleId: String,
+        decision: String,
+        note: String? = null
+    ): Result<ModerationSampleDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.reviewAdminModerationSample(
+                bearer,
+                sampleId,
+                ReviewModerationSampleRequestDto(decision, note)
+            )
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.sample)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر حسم عينة الإشراف")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun emergencyStopLiveStream(streamId: String, reason: String = ""): Result<EmergencyStopStreamResponseDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم البث غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.emergencyStopStream(bearer, streamId, EmergencyStopStreamRequestDto(reason))
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
+            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res, "تعذر تنفيذ الإيقاف الطارئ للبث")))
         } catch (t: Throwable) {
             Result.failure(t)
         }

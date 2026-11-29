@@ -219,6 +219,39 @@ class PhaseBToGIntegrationTest {
     }
 
     @Test
+    fun `AyerDatabase MIGRATION_10_11 adds status statusReason adminRole and underageLocked cleanly`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(app)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(10) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY NOT NULL, uid TEXT NOT NULL DEFAULT '')")
+                    }
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+                })
+                .build()
+        )
+        try {
+            val sqlDb = helper.writableDatabase
+            AyerDatabase.MIGRATION_10_11.migrate(sqlDb)
+            val cols = mutableSetOf<String>()
+            sqlDb.query("PRAGMA table_info(users)").use { cursor ->
+                val nameIdx = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIdx >= 0) cols += cursor.getString(nameIdx)
+                }
+            }
+            assertTrue(cols.contains("status"))
+            assertTrue(cols.contains("statusReason"))
+            assertTrue(cols.contains("adminRole"))
+            assertTrue(cols.contains("underageLocked"))
+        } finally {
+            helper.close()
+        }
+    }
+
+    @Test
     fun `AyerRepository never mints local coins without authoritative server confirmation`() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val db = Room.inMemoryDatabaseBuilder(app, AyerDatabase::class.java)

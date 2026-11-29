@@ -76,8 +76,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.UserProfile
+import com.example.data.model.effectiveAdminRole
+import com.example.data.model.hasAnyAdminPrivilege
 import com.example.ui.AyerViewModel
 import com.example.ui.components.NotificationBellButton
 import com.example.ui.components.NotificationItemCard
@@ -288,7 +291,7 @@ fun AgenciesScreen(
                                     }
                                 }
 
-                                if (userProfile.isAdmin) {
+                                if (AdminRoleScopes.canWriteEconomyConfig(userProfile.effectiveAdminRole)) {
                                     Button(
                                         onClick = { showAdminCommissionModal = true },
                                         colors = ButtonDefaults.buttonColors(containerColor = AyerPrimaryContainer),
@@ -308,7 +311,7 @@ fun AgenciesScreen(
                             }
                         }
 
-                        if (userProfile.isAdmin) {
+                        if (userProfile.hasAnyAdminPrivilege) {
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Button(

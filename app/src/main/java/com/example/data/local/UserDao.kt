@@ -57,7 +57,7 @@ interface UserDao {
         id: Long = 1L
     )
 
-    @Query("UPDATE users SET ageVerified = :ageVerified, ageVerificationStatus = :status, dob = :dob, age = :age, acceptedTermsAt = :acceptedTermsAt, acceptedPrivacyAt = :acceptedPrivacyAt WHERE id = :id")
+    @Query("UPDATE users SET ageVerified = :ageVerified, ageVerificationStatus = :status, dob = :dob, age = :age, acceptedTermsAt = :acceptedTermsAt, acceptedPrivacyAt = :acceptedPrivacyAt, underageLocked = :underageLocked WHERE id = :id")
     suspend fun updateAgeVerificationState(
         ageVerified: Boolean,
         status: String,
@@ -65,6 +65,15 @@ interface UserDao {
         age: Int,
         acceptedTermsAt: Long?,
         acceptedPrivacyAt: Long?,
+        underageLocked: Boolean = false,
+        id: Long = 1L
+    )
+
+    @Query("UPDATE users SET status = :status, statusReason = :statusReason, underageLocked = :underageLocked WHERE id = :id")
+    suspend fun updateAccountBlockState(
+        status: String,
+        statusReason: String?,
+        underageLocked: Boolean,
         id: Long = 1L
     )
 

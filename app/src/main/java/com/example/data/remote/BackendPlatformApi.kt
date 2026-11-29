@@ -36,6 +36,10 @@ data class BackendUserDto(
     val ageVerified: Boolean = false,
     val ageVerificationStatus: String = "UNVERIFIED",
     val isAdmin: Boolean = false,
+    val adminRole: String = "NONE",
+    val status: String = "ACTIVE",
+    val statusReason: String? = null,
+    val underageLocked: Boolean = false,
     val isAgent: Boolean = false,
     val isHost: Boolean = false,
     val hostStatus: String = "NONE",
@@ -190,6 +194,12 @@ data class SubmitAgeVerificationRequestDto(
     val ageYears: Int,
     val acceptedTermsAt: Long,
     val acceptedPrivacyAt: Long
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class SubmitAgeVerificationResponseDto(
+    val submission: AdminAgeVerificationItemDto
 )
 
 @Keep
@@ -353,6 +363,7 @@ data class AdminUpdateRolesRequestDto(
     val isAgent: Boolean? = null,
     val isHost: Boolean? = null,
     val isAdmin: Boolean? = null,
+    val adminRole: String? = null,
     val agentCommissionPercent: Int? = null,
     val hostCommissionPercent: Int? = null,
     val agencyName: String? = null
@@ -362,6 +373,140 @@ data class AdminUpdateRolesRequestDto(
 @JsonClass(generateAdapter = true)
 data class AdminUpdateRolesResponseDto(
     val user: BackendUserDto
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class UpdateUserStatusRequestDto(
+    val status: String,
+    val reason: String = ""
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class TerminatedSessionsDto(
+    val waitingHoldId: String? = null,
+    val endedStreamIds: List<String> = emptyList(),
+    val endedCallIds: List<String> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class UpdateUserStatusResponseDto(
+    val user: BackendUserDto,
+    val terminatedSessions: TerminatedSessionsDto? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class HostApplicationsListResponseDto(
+    val applications: List<BackendUserDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ReviewHostApplicationRequestDto(
+    val decision: String,
+    val hostCommissionPercent: Int? = null,
+    val reason: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AuditLogItemDto(
+    val id: Long = 0L,
+    val actorUid: String = "",
+    val action: String = "",
+    val targetId: String? = null,
+    val createdAtMs: Long = 0L
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AuditLogsListResponseDto(
+    val logs: List<AuditLogItemDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class SubmitModerationSampleRequestDto(
+    val streamId: String? = null,
+    val sampleType: String = "STREAM_FRAME",
+    val imageBase64: String? = null,
+    val imageUrl: String? = null,
+    val textContent: String = "",
+    val clientSignalHint: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ModerationSampleDto(
+    val id: String = "",
+    val streamId: String? = null,
+    val userUid: String = "",
+    val sampleType: String = "STREAM_FRAME",
+    val provider: String = "",
+    val status: String = "CLEAN",
+    val riskScore: Double = 0.0,
+    val labels: List<String> = emptyList(),
+    val estimatedCostUsd: Double = 0.0,
+    val actionTaken: String = "NONE",
+    val reviewerUid: String? = null,
+    val details: String = "",
+    val createdAtMs: Long = 0L,
+    val reviewedAtMs: Long? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ModerationDailyUsageDto(
+    val dayKey: String = "",
+    val sampleCount: Int = 0,
+    val estimatedCostUsd: Double = 0.0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class SubmitModerationSampleResponseDto(
+    val sample: ModerationSampleDto,
+    val shouldTerminateStream: Boolean = false,
+    val streamEnded: Boolean = false,
+    val sampleIntervalSeconds: Int = 30,
+    val dailyUsage: ModerationDailyUsageDto? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ModerationSamplesListResponseDto(
+    val samples: List<ModerationSampleDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ReviewModerationSampleRequestDto(
+    val decision: String,
+    val note: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class ReviewModerationSampleResponseDto(
+    val sample: ModerationSampleDto
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class EmergencyStopStreamRequestDto(
+    val reason: String = ""
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class EmergencyStopStreamResponseDto(
+    val ok: Boolean = false,
+    val streamEnded: Boolean = false,
+    val action: String = "",
+    val stream: LiveStreamDto? = null
 )
 
 @Keep
@@ -576,8 +721,9 @@ interface BackendPlatformApi {
     @POST("api/age-verification/submit")
     suspend fun submitAgeVerification(
         @Header("Authorization") bearerToken: String,
-        @Body body: SubmitAgeVerificationRequestDto
-    ): Response<Unit>
+        @Body body: SubmitAgeVerificationRequestDto,
+        @Header("X-Device-Id") deviceId: String? = null
+    ): Response<SubmitAgeVerificationResponseDto>
 
     @GET("api/agency/dashboard")
     suspend fun getAgencyDashboard(
@@ -677,6 +823,19 @@ interface BackendPlatformApi {
         @Path("id") streamId: String
     ): Response<Unit>
 
+    @POST("api/moderation/samples")
+    suspend fun submitModerationSample(
+        @Header("Authorization") bearerToken: String,
+        @Body body: SubmitModerationSampleRequestDto
+    ): Response<SubmitModerationSampleResponseDto>
+
+    @POST("api/streams/{id}/emergency-stop")
+    suspend fun emergencyStopStream(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") streamId: String,
+        @Body body: EmergencyStopStreamRequestDto
+    ): Response<EmergencyStopStreamResponseDto>
+
     // Admin Endpoints
     @GET("api/admin/age-verifications")
     suspend fun listAdminAgeVerifications(
@@ -711,6 +870,32 @@ interface BackendPlatformApi {
         @Body body: AdminUpdateRolesRequestDto
     ): Response<AdminUpdateRolesResponseDto>
 
+    @POST("api/admin/users/{uid}/status")
+    suspend fun updateUserStatusAdmin(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String,
+        @Body body: UpdateUserStatusRequestDto
+    ): Response<UpdateUserStatusResponseDto>
+
+    @GET("api/admin/host-applications")
+    suspend fun listAdminHostApplications(
+        @Header("Authorization") bearerToken: String,
+        @Query("status") status: String = "PENDING"
+    ): Response<HostApplicationsListResponseDto>
+
+    @POST("api/admin/host-applications/{uid}/review")
+    suspend fun reviewAdminHostApplication(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String,
+        @Body body: ReviewHostApplicationRequestDto
+    ): Response<ApplyHostResponseDto>
+
+    @GET("api/admin/audit-logs")
+    suspend fun listAdminAuditLogs(
+        @Header("Authorization") bearerToken: String,
+        @Query("limit") limit: Int = 100
+    ): Response<AuditLogsListResponseDto>
+
     @GET("api/admin/economy/config")
     suspend fun getEconomyConfigAdmin(
         @Header("Authorization") bearerToken: String
@@ -735,6 +920,19 @@ interface BackendPlatformApi {
         @Body body: ResolveReportRequestDto
     ): Response<Unit>
 
+    @GET("api/admin/moderation/samples")
+    suspend fun listAdminModerationSamples(
+        @Header("Authorization") bearerToken: String,
+        @Query("status") status: String = "QUEUE"
+    ): Response<ModerationSamplesListResponseDto>
+
+    @POST("api/admin/moderation/samples/{sampleId}/review")
+    suspend fun reviewAdminModerationSample(
+        @Header("Authorization") bearerToken: String,
+        @Path("sampleId") sampleId: String,
+        @Body body: ReviewModerationSampleRequestDto
+    ): Response<ReviewModerationSampleResponseDto>
+
     companion object {
         fun create(baseUrl: String): BackendPlatformApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
@@ -756,15 +954,21 @@ interface BackendPlatformApi {
                 .create(BackendPlatformApi::class.java)
         }
 
-        fun extractErrorMessage(response: Response<*>, fallback: String): String {
+        fun extractErrorInfo(response: Response<*>, fallback: String): Pair<String, String> {
             return try {
                 val raw = response.errorBody()?.string().orEmpty()
-                if (raw.isBlank()) return fallback
+                if (raw.isBlank()) return "" to fallback
                 val json = JSONObject(raw)
-                json.optString("message").takeIf { it.isNotBlank() } ?: fallback
+                val code = json.optString("error").orEmpty()
+                val msg = json.optString("message").takeIf { it.isNotBlank() } ?: fallback
+                code to msg
             } catch (_: Throwable) {
-                fallback
+                "" to fallback
             }
+        }
+
+        fun extractErrorMessage(response: Response<*>, fallback: String): String {
+            return extractErrorInfo(response, fallback).second
         }
     }
 }

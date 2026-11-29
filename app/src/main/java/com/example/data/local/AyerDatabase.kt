@@ -22,7 +22,7 @@ import com.example.data.model.UserProfile
         CallGovernanceConfigEntity::class,
         CallAdminAlertEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AyerDatabase : RoomDatabase() {
@@ -54,6 +54,15 @@ abstract class AyerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE'")
+                db.execSQL("ALTER TABLE users ADD COLUMN statusReason TEXT")
+                db.execSQL("ALTER TABLE users ADD COLUMN adminRole TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE users ADD COLUMN underageLocked INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getDatabase(context: Context): AyerDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -61,7 +70,7 @@ abstract class AyerDatabase : RoomDatabase() {
                     AyerDatabase::class.java,
                     "ayer_database"
                 )
-                    .addMigrations(MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .build()
                 INSTANCE = instance
                 instance
