@@ -51,6 +51,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.3.1
+      - name: Placeholder google-services.json (CI only, not a real project)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Lint
