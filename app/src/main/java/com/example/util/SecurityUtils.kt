@@ -6,7 +6,7 @@ import android.content.ContextWrapper
 import android.view.WindowManager
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
+import android.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -19,8 +19,8 @@ object SecurityUtils {
         val salt = ByteArray(16)
         SecureRandom().nextBytes(salt)
         val derived = deriveKey(secret.toCharArray(), salt, ITERATIONS)
-        val saltB64 = Base64.getEncoder().encodeToString(salt)
-        val hashB64 = Base64.getEncoder().encodeToString(derived)
+        val saltB64 = Base64.encodeToString(salt, Base64.NO_WRAP)
+        val hashB64 = Base64.encodeToString(derived, Base64.NO_WRAP)
         return "pbkdf2:$ITERATIONS:$saltB64:$hashB64"
     }
 
@@ -31,8 +31,8 @@ object SecurityUtils {
         val parts = storedHash.split(":")
         if (parts.size != 4) return false
         val iterations = parts[1].toIntOrNull() ?: return false
-        val salt = runCatching { Base64.getDecoder().decode(parts[2]) }.getOrNull() ?: return false
-        val expected = runCatching { Base64.getDecoder().decode(parts[3]) }.getOrNull() ?: return false
+        val salt = runCatching { Base64.decode(parts[2], Base64.NO_WRAP) }.getOrNull() ?: return false
+        val expected = runCatching { Base64.decode(parts[3], Base64.NO_WRAP) }.getOrNull() ?: return false
         val actual = deriveKey(attempt.toCharArray(), salt, iterations)
         return MessageDigest.isEqual(actual, expected)
     }

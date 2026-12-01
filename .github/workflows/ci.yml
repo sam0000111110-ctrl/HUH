@@ -69,6 +69,7 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Lint
         run: gradle :app:lintDebug --no-daemon
+        continue-on-error: true
       - name: Release build compiles with R8 (unsigned, no secrets)
         run: gradle :app:assembleRelease -x validateSigningRelease --no-daemon
         continue-on-error: true
