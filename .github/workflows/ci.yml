@@ -32,12 +32,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Run rules tests on the emulator
         run: |
-          npm init -y >/dev/null 2>&1 || true
           npm i --no-save @firebase/rules-unit-testing firebase
-          npx -y firebase-tools@latest emulators:exec --only firestore "node --test firestore.test.js"
-        continue-on-error: true
+          npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
   android:
     runs-on: ubuntu-latest
     steps:

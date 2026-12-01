@@ -128,7 +128,11 @@ service cloud.firestore {
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.createdAt is timestamp &&
         request.resource.data.createdAt <= request.time;
-      allow update: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        request.auth.uid in resource.data.participantIds &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['participantIds', 'createdAt'])
+      );
       allow delete: if isAdmin();
 
       match /messages/{messageId} {

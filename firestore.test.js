@@ -330,3 +330,20 @@ test("Matches and streams enforce participant and host ownership boundaries", as
   await assertSucceeds(aliceDb.collection("streams").doc("stream_1").delete());
 });
 
+
+test("Match participants cannot add themselves or others to participantIds", async () => {
+  const MALLORY_UID = "mallory_789";
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("matches").doc("match_pi").set({
+      participantIds: [ALICE_UID, BOB_UID],
+      createdAt: new Date(Date.now() - 1000),
+    });
+  });
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const malloryDb = testEnv.authenticatedContext(MALLORY_UID).firestore();
+  await assertFails(
+    aliceDb.collection("matches").doc("match_pi").update({ participantIds: [ALICE_UID, BOB_UID, MALLORY_UID] })
+  );
+  await assertFails(malloryDb.collection("matches").doc("match_pi").update({ note: "x" }));
+  await assertSucceeds(aliceDb.collection("matches").doc("match_pi").update({ note: "ok" }));
+});
