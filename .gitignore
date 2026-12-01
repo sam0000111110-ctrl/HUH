@@ -19,3 +19,18 @@ debug.keystore
 *-debug.log
 backend/node_modules/
 
+
+# Secrets and signing material (never commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+my-upload-key.jks
+google-services.json
+**/service-account*.json
+.env.*
+!.env.example
+backend/.env
+backend/data/
+*.aab
+*.apk
