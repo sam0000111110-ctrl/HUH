@@ -323,7 +323,7 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     return applyConfiguredRoles(user, configuredRoleMap);
   }
 
-  if (env.ALLOW_DEV_AUTH === 'true' && token.startsWith('dev:')) {
+  if (env.ALLOW_DEV_AUTH === 'true' && env.NODE_ENV !== 'production' && token.startsWith('dev:')) {
     const uid = token.slice(4).trim();
     if (!uid) return null;
     return applyConfiguredRoles({

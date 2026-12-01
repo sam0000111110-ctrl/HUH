@@ -9,6 +9,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
+import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 
 async function releaseHoldSafely(activeLedger, holdId, reason) {
   if (!holdId) return null;
@@ -233,11 +234,33 @@ export function createCallServer({
   };
   const featureFlags = resolveFeatureFlags(env);
 
+  const rateLimiter = createRateLimiter(env);
   const server = http.createServer(async (req, res) => {
     try {
+      applySecurityHeaders(res);
       const parsedUrl = new URL(req.url || '/', 'http://localhost');
       const pathname = parsedUrl.pathname;
       const method = req.method || 'GET';
+
+      if (method === 'GET' && pathname === '/live') {
+        return sendJson(res, 200, { status: 'alive' });
+      }
+      if (pathname !== '/health' && pathname !== '/ready') {
+        const verdict = rateLimiter.check(getClientIp(req, env));
+        if (!verdict.allowed) {
+          res.setHeader('Retry-After', String(verdict.retryAfterSec));
+          return sendJson(res, 429, { error: 'RATE_LIMITED', message: 'Too many requests' });
+        }
+      }
+
+      if (method === 'GET' && pathname === '/ready') {
+        try {
+          await Promise.all([getLedger(), getCallStoreAndHydrate()]);
+          return sendJson(res, 200, { status: 'ready' });
+        } catch {
+          return sendJson(res, 503, { status: 'not_ready' });
+        }
+      }
 
       if (method === 'GET' && pathname === '/health') {
         const [activeLedger, activeCallStore] = await Promise.all([
@@ -1320,6 +1343,7 @@ export function createCallServer({
         });
       }
       // Never leak stack traces or API secrets in HTTP responses
+      console.error(JSON.stringify({ level: 'error', msg: 'unhandled_request_error', method: req.method, path: req.url?.split('?')[0], error: err?.message }));
       return sendJson(res, 500, {
         error: 'INTERNAL_ERROR',
         message: 'حدث خطأ داخلي في الخادم'
@@ -1341,6 +1365,11 @@ export function createCallServer({
 // Start server when executed directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
+  const envProblems = validateProductionEnv(process.env);
+  if (envProblems.length > 0) {
+    for (const problem of envProblems) console.error(`[ayer-calls-backend] CONFIG ERROR: ${problem}`);
+    process.exit(1);
+  }
   const envWithDefaultStore = {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
@@ -1366,5 +1395,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   server.listen(port, () => {
     console.log(`[ayer-calls-backend] Listening on port ${port}`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`[ayer-calls-backend] ${signal} received, shutting down`);
+    clearInterval(sweepTimer);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 

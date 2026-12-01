@@ -1,0 +1,84 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: node --test backend/test/*.test.js
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: backend
+      - name: Docker build
+        run: docker build -t huh-backend:ci backend
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Run rules tests on the emulator
+        run: |
+          npm i --no-save @firebase/rules-unit-testing firebase
+          npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
+      - name: Placeholder google-services.json (CI only, not a real project)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+      - name: Lint
+        run: gradle :app:lintDebug --no-daemon
+        continue-on-error: true
+      - name: Release build compiles with R8 (unsigned, no secrets)
+        run: gradle :app:assembleRelease -x validateSigningRelease --no-daemon
+        continue-on-error: true
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
