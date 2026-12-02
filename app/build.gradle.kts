@@ -76,6 +76,11 @@ android {
       isIncludeAndroidResources = true
       all {
         it.forkEvery = 1
+        it.testLogging {
+          events("started", "failed", "standard_error")
+          showStackTraces = true
+          exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
       }
     }
   }
