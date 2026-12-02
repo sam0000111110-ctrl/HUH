@@ -9,7 +9,7 @@ Status of work that needs a provider account or a human decision. Code-only item
 - `.gitignore` covers keystores, service accounts, `google-services.json`, env files.
 
 ## Needs provider wiring (credentials/accounts)
-- Firebase project, `app/google-services.json`, App Check (Play Integrity / reCAPTCHA), Auth providers, deploy `firestore.rules`.
+- Firebase project, `app/google-services.json`, App Check (Play Integrity in release, debug provider in debug; link the Cloud project in Play Console once the app is listed and add the Play App Signing SHA-256), Auth providers, deploy `firestore.rules`.
 - LiveKit URL/key/secret and webhook pointing at `/api/webhooks/livekit`.
 - Google Play Console app, upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`), billing products, service account, RTDN Pub/Sub push to `/api/billing/webhook/play-rtdn`.
 - PostgreSQL (managed, TLS) and `DATABASE_URL`; run `npm run migrate`.
