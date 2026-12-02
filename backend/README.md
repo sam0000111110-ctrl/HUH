@@ -21,7 +21,8 @@ PORT=8080 ALLOW_DEV_AUTH=true LIVEKIT_URL=wss://your-project.livekit.cloud LIVEK
    - `LIVEKIT_URL`
    - `LIVEKIT_API_KEY`
    - `LIVEKIT_API_SECRET`
-   - `FIREBASE_PROJECT_ID`
+   - `FIREBASE_PROJECT_ID` (`huh-2026`)
+   - Firebase Admin credential, either `FIREBASE_SERVICE_ACCOUNT_JSON` (secret env var) or `FIREBASE_SERVICE_ACCOUNT_FILE` / `GOOGLE_APPLICATION_CREDENTIALS` pointing at a secret file mounted into the container (for example Cloud Run secret volume at `/run/secrets/firebase-admin.json`). Never put the key file in the repo or the image.
    - `ADMIN_UIDS`
    - `ADMIN_API_KEY`
    - `ALLOW_DEV_AUTH=false`

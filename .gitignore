@@ -28,6 +28,10 @@ backend/node_modules/
 my-upload-key.jks
 google-services.json
 **/service-account*.json
+*firebase-adminsdk*.json
+*-adminsdk-*.json
+**/serviceAccount*.json
+**/credentials/
 .env.*
 !.env.example
 backend/.env

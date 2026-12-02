@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const IDENTITY_TOOLKIT_SCOPE = 'https://www.googleapis.com/auth/identitytoolkit';
@@ -38,7 +39,18 @@ export class FirebaseAdminBridge {
   }
 
   _resolveServiceAccount() {
-    const raw = this.env.FIREBASE_SERVICE_ACCOUNT_JSON || this.env.GOOGLE_SERVICE_ACCOUNT_JSON || '';
+    let raw = this.env.FIREBASE_SERVICE_ACCOUNT_JSON || this.env.GOOGLE_SERVICE_ACCOUNT_JSON || '';
+    if (!raw) {
+      // Mounted-file option (Docker/Cloud Run secret volume): keep the key out of the image and out of env dumps.
+      const filePath = this.env.FIREBASE_SERVICE_ACCOUNT_FILE || this.env.GOOGLE_APPLICATION_CREDENTIALS || '';
+      if (filePath) {
+        try {
+          raw = fs.readFileSync(filePath, 'utf8');
+        } catch {
+          raw = '';
+        }
+      }
+    }
     const parsed = parseServiceAccountJson(raw);
     if (!parsed || !parsed.client_email || !parsed.private_key) {
       return null;
