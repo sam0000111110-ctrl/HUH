@@ -1,0 +1,4 @@
+body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.6;color:#0f172a;background:#f8fafc}
+h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:1.8rem}
+.todo{background:#fef3c7;border:1px solid #f59e0b;padding:8px 12px;border-radius:6px}
+a{color:#0f766e}
