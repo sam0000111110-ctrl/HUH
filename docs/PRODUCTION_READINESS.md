@@ -1,0 +1,85 @@
+# HUH production readiness: full item list
+
+Status at 2026-12-02, checked against `main` (945fdc6) and the live Firebase project `huh-2026`.
+Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (the owner must do it), PENDING-P (needs a provider account or key), UNVERIFIED (built but only a real device or real traffic can prove it).
+
+## A. Firebase project (huh-2026)
+| Item | State | Who |
+|---|---|---|
+| Android app registered (com.aistudio.ayer.live), google-services.json | LIVE, file stays local at app/google-services.json | owner |
+| Firestore database "(default)", Standard, Native, me-west1 | LIVE | done |
+| firestore.rules deployed to (default) | LIVE (ruleset 015b67d1, from main 945fdc6) | done |
+| firebase.json and the app use "(default)" | DONE (#23) | done |
+| Firebase Auth: sign-in provider enabled | UNVERIFIED. App uses Google Sign-In (needs default_web_client_id from google-services.json, so Google must be enabled in Authentication, Sign-in method) | owner |
+| SHA-1 and SHA-256 of the release keystore added | LIVE (owner added) | done |
+| Play App Signing key SHA-256 added after the Play listing exists | PENDING-U, later | owner |
+| Firebase AI Logic (Gemini translation) enabled for the project | UNVERIFIED. AiTranslationService calls model "gemini-3.8-flash" through Firebase AI Logic; check the model name exists and the API is enabled | owner and worker |
+| Firestore composite indexes (firestore.indexes.json) | NOT DONE. None in repo; the console shows a link on the first failing query. Worker can add after a device test lists the errors | worker after device test |
+| Firestore backups / PITR | PENDING-U (needs billing) | owner |
+| Cloud Messaging (FCM) enabled | LIVE by default with the project | n/a |
+| Crashlytics (release only) | DONE in code, UNVERIFIED on device | owner test |
+| Admin SDK key rotation (key went through chat) | PENDING-U: generate a new key, put it in the host's secret store, delete the old key in Firebase. Worker can vault the new one if sent by vault link | owner |
+
+## B. Security and App Check
+| Item | State | Who |
+|---|---|---|
+| Rules: email and dob owner-only (users/{uid}/private_settings/identity) | DONE (#24), rules deployed, 10 rules tests | done |
+| App Check provider | DONE (#27): Play Integrity in release, debug provider in debug | done |
+| App Check registration in Firebase console (Play Integrity, SHA-256) | PENDING-U | owner |
+| App Check: link Cloud project in Play Console, enforce per product after metrics | PENDING-U, after Play listing | owner |
+| Secret scan, key patterns ignored in git and Docker | DONE | done |
+| Dependabot, npm audit in CI | DONE | done |
+
+## C. Backend (Node, backend/)
+| Item | State | Who |
+|---|---|---|
+| Hardening: headers, rate limit, /live /ready /health, graceful shutdown, env validation, JSON error logs | DONE | done |
+| Dockerfile (non-root, healthcheck) | DONE | done |
+| Hosting and TLS domain (for example Cloud Run in a region near the database) | PENDING-P | owner |
+| PostgreSQL (managed, TLS), DATABASE_URL, PG_SSL=true, then `npm run migrate` (4 migrations) | PENDING-P | owner |
+| Env vars set in the host: LIVEKIT_*, FIREBASE_PROJECT_ID=huh-2026, ADMIN_UIDS, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, Admin SDK JSON as a mounted secret, NODE_ENV=production, TRUST_PROXY=true behind the host's proxy | PENDING-P | owner (worker can write the exact list) |
+| Admin UIDs: Firebase UIDs of the owner(s) after first sign-in | PENDING-U | owner |
+| Rate limiter is per instance (memory) | KNOWN LIMIT: run one instance or add an edge/Redis limit | owner decision |
+| Backups of PostgreSQL, ledger reconcile job (`npm run reconcile`) scheduled | PENDING-P | owner |
+| Monitoring and alerts (uptime check on /ready, error log alerts) | NOT DONE | owner and worker |
+| Backend tests | DONE: 40+ tests, CI green | done |
+
+## D. Features, one by one
+1. **Auth and profile.** Google Sign-In, profile sync (Firestore plus backend /api/auth/sync). Code DONE. Needs: Google provider enabled, CALL_BACKEND_URL, real device test. UNVERIFIED.
+2. **1-on-1 calls (LiveKit).** Backend mints tokens, signals calls, accounts minutes. Needs a LiveKit project (URL, key, secret), the webhook set to POST https://<backend>/api/webhooks/livekit, and a device test with two phones. PENDING-P, UNVERIFIED. TURN is handled by LiveKit Cloud.
+3. **Incoming call and message push (FCM).** The app registers and stores FCM tokens and has a receiving service. **The backend has no code that sends push messages** (no FCM send call anywhere in backend/src). Without it, incoming-call notifications never arrive when the app is closed. NOT IMPLEMENTED. Worker can build it (send through the Firebase Admin SDK on call initiate, with data payload type, call_id, room_name, caller_id) once the Admin key is mounted in the backend. Needs owner yes.
+4. **Random match chat and private chats.** Firestore plus backend /api/match/*; rules tested. Code DONE, UNVERIFIED on device.
+5. **Live streaming.** Backend /api/streams, LiveKit rooms, gifts, reports. Needs LiveKit and a device test. PENDING-P, UNVERIFIED.
+6. **Points, wallet, gifts, daily bonus.** Backend ledger (append-only, tested). Needs PostgreSQL in production. PENDING-P. Mission rewards switch MISSION_REWARDS_ENABLED=false by default.
+7. **Play Billing (coin packs).** Server verifies and acknowledges purchases, handles voided purchases and RTDN. Needs: Play Console app, in-app products ayer_coins_100, _550, _1200, _3000 created with matching prices, a Play service account with API access, RTDN Pub/Sub topic pushing to /api/billing/webhook/play-rtdn, license testers. PENDING-P and PENDING-U, UNVERIFIED.
+8. **Agencies, hosts, payouts.** Disabled by flags (PAYOUTS_ENABLED, AGENCIES_ENABLED, PAID_MEDIA_ENABLED all false). Turning on needs KYC, tax and payment-licence decisions and a payout provider. Keep off for launch unless the owner decides otherwise. PENDING-U (business decision).
+9. **Age verification (18+).** App collects date of birth and sends it to the backend; with no external provider it goes to manual admin review (admin screen and queue exist). No ID image upload or ID-check provider exists in the code. Decide: manual review only, or integrate a provider (PENDING-U/P). Privacy policy must match whichever is chosen.
+10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to manual review. Needs a provider key (Google Vision, Sightengine or OpenAI) or a decision to go manual. In-app report and block exist. Admin screens exist. PENDING-P.
+11. **Account deletion.** In app, backend DELETE /api/account, Firestore data removal, Auth delete; web page exists. DONE in code, UNVERIFIED on device (Auth may ask the user to sign in again first).
+12. **AI translation (Firebase AI / Gemini).** See section A. UNVERIFIED.
+13. **Admin console.** Admin screens inside the Android app (queues, call monitoring), gated by ADMIN_UIDS and claims. Needs the owner's UID in ADMIN_UIDS. PENDING-U.
+
+## E. Google Play release
+| Item | State | Who |
+|---|---|---|
+| Release keystore (C:\keys\huh-release.keystore) and signing config | DONE locally and in repo (#20); keep a backup of the keystore and its passwords | owner |
+| versionCode and versionName (now 1 / 1.0) | raise on every upload | owner/worker |
+| Build AAB: `gradle :app:bundleRelease` (needs CALL_BACKEND_URL https, google-services.json, keystore.properties) | PENDING-U, UNVERIFIED (R8 shrinking can break reflection; only a real release build shows it) | owner |
+| Play Console developer account and app entry | PENDING-U | owner |
+| Play App Signing (recommended) | PENDING-U | owner |
+| Store listing: title, descriptions, icon 512, feature graphic, screenshots | PENDING-U (worker can draft text) | owner |
+| Privacy policy URL (web/privacy.html on Firebase Hosting) with REAL entity, address, contact, retention, legal review | PLACEHOLDERS, PENDING-U | owner |
+| Account deletion URL (web/delete-account.html) | placeholders, PENDING-U | owner |
+| Data safety form | draft in docs/PLAY_DATA_SAFETY.md, PENDING-U to submit | owner |
+| Content rating questionnaire (UGC, live video, chat, purchases) | PENDING-U | owner |
+| Target audience 18+, ads declaration, government/finance declarations | PENDING-U | owner |
+| Foreground service declaration (microphone, camera) with demo video | PENDING-U | owner |
+| UGC policy: report, block, moderation contact | code DONE; listing contact PENDING-U | owner |
+| Testing track (internal, then closed testing: new personal accounts need a closed test with testers for a period before production) | PENDING-U | owner |
+| Hosting for web pages: `firebase deploy --only hosting` to huh-2026 | NOT DONE. Worker can try with the Admin key once placeholders are replaced | owner then worker |
+
+## F. Quality gates still missing
+- Real-device test pass: sign-in, profile, match, call, stream, purchase (license tester), push, delete account, release build with R8. PENDING-U (worker can write the test script).
+- Instrumented and release smoke tests: none in repo.
+- gradlew wrapper files not in repo (CI uses setup-gradle). Optional.
+- firebase-blueprint.json still lists email on UserProfile (stale docs). Minor.
