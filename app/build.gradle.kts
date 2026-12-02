@@ -33,12 +33,26 @@ android {
   }
 
   signingConfigs {
+    // Release signing is local only. Values come from keystore.properties (gitignored, repo root)
+    // or env vars KEYSTORE_PATH, KEYSTORE_ALIAS, STORE_PASSWORD, KEY_PASSWORD. If any is missing,
+    // the release build is left unsigned (CI does this).
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      val props = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+      }
+      fun cfg(prop: String, env: String): String? =
+        props.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+      val ksPath = cfg("storeFile", "KEYSTORE_PATH")
+      val ksAlias = cfg("keyAlias", "KEYSTORE_ALIAS") ?: "huh"
+      val storePass = cfg("storePassword", "STORE_PASSWORD")
+      val keyPass = cfg("keyPassword", "KEY_PASSWORD") ?: storePass
+      if (ksPath != null && storePass != null && file(ksPath).exists()) {
+        storeFile = file(ksPath)
+        storePassword = storePass
+        keyAlias = ksAlias
+        keyPassword = keyPass
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -54,7 +68,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      signingConfigs.getByName("release").takeIf { it.storeFile != null }?.let { signingConfig = it }
     }
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
   }
