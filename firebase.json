@@ -13,5 +13,12 @@
     "ui": {
       "enabled": false
     }
+  },
+  "hosting": {
+    "public": "web",
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ]
   }
 }
