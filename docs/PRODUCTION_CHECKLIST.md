@@ -31,3 +31,4 @@ Status of work that needs a provider account or a human decision. Code-only item
 - Firestore indexes file (`firestore.indexes.json`) once queries that need composite indexes are confirmed on the real project.
 - Review Firestore rules where any signed-in user can read a collection (user email and date of birth).
 - Replace the in-memory rate limiter with an edge/Redis limit before running several instances.
+- App Check enforcement stays off until real traffic is checked in the App Check metrics.
