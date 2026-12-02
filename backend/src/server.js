@@ -9,6 +9,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
+import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 
 async function releaseHoldSafely(activeLedger, holdId, reason) {
@@ -102,6 +103,7 @@ export function createCallServer({
   playBillingConsumer = null,
   firebaseAdminBridge = null,
   moderationService = null,
+  pushService = null,
   moderationProvider = null,
   ageVerificationProvider = null,
   fetchImpl = globalThis.fetch
@@ -113,6 +115,7 @@ export function createCallServer({
 
   const roomClient = new LiveKitRoomClient({ livekitUrl, apiKey, apiSecret });
   const adminBridge = firebaseAdminBridge || new FirebaseAdminBridge({ env, fetchImpl });
+  const push = pushService || new PushService({ env, bridge: adminBridge, fetchImpl });
   const modService = moderationService || new ModerationService({ env, fetchImpl, provider: moderationProvider });
 
   const callEngine = engine || new AuthoritativeCallEngine({
@@ -275,6 +278,7 @@ export function createCallServer({
           callPersistenceMode: activeCallStore.mode,
           realtimeArchitecture: env.REDIS_URL ? 'multi-instance-redis-configured' : 'single-instance',
           playBillingConfigured: Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || env.GOOGLE_PLAY_ACCESS_TOKEN),
+          pushConfigured: push.isConfigured(),
           featureFlags
         });
       }
@@ -965,6 +969,8 @@ export function createCallServer({
           callType: body.callType || 'AUDIO'
         });
         await persistCallMutation({ calls: [result.call] });
+        // Best effort: a failed notification must never fail the call itself.
+        await push.notifyIncomingCall({ call: result.call }).catch(() => {});
         return sendJson(res, 201, result);
       }
 
@@ -987,6 +993,7 @@ export function createCallServer({
           reason: body.reason || 'DECLINED'
         });
         await persistCallMutation({ calls: [result.call] });
+        await push.notifyCallEnded({ call: result.call, actorId: user.uid, reason: body.reason || 'DECLINED' }).catch(() => {});
         return sendJson(res, 200, result);
       }
 
@@ -1021,7 +1028,49 @@ export function createCallServer({
           reason: body.reason || null
         });
         await persistCallMutation({ calls: [result.call] });
+        await push.notifyCallEnded({
+          call: result.call,
+          actorId: user.uid,
+          reason: body.reason || result.call?.failureReason || 'ENDED'
+        }).catch(() => {});
         return sendJson(res, 200, result);
+      }
+
+      // ==========================================================
+      // Push notification fan-out for private chat messages
+      // (the client writes the message to Firestore, then asks the server
+      // to notify the recipient so the app can stay closed).
+      // ==========================================================
+      if (method === 'POST' && pathname === '/api/push/chat-notify') {
+        const body = await readJsonBody(req);
+        const recipientUid = String(body.recipientUid || '').trim();
+        if (!recipientUid || recipientUid === user.uid) {
+          return sendJson(res, 400, {
+            error: 'INVALID_RECIPIENT',
+            message: 'معرّف المستقبل غير صالح'
+          });
+        }
+        // The chat id is the two uids sorted, exactly as the client derives it,
+        // so one user cannot ask the server to notify an unrelated account.
+        const expectedChatId = [String(user.uid), recipientUid].sort().join('_');
+        const chatId = String(body.chatId || expectedChatId).trim();
+        if (chatId !== expectedChatId) {
+          return sendJson(res, 400, {
+            error: 'CHAT_ID_MISMATCH',
+            message: 'معرّف المحادثة لا يطابق طرفي المحادثة'
+          });
+        }
+        const result = await push.notifyChatMessage({
+          senderUid: user.uid,
+          senderName: user.name || '',
+          recipientUid,
+          text: body.text || '',
+          chatId
+        });
+        return sendJson(res, 200, {
+          notified: Boolean(result?.sent),
+          reason: result?.reason || null
+        });
       }
 
       // ==========================================================
@@ -1355,6 +1404,7 @@ export function createCallServer({
     server,
     callEngine,
     realtimeEngine,
+    pushService: push,
     getLedger,
     getCallStore: getCallStoreAndHydrate,
     persistNow: save,

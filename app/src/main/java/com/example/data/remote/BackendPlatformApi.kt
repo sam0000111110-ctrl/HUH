@@ -177,6 +177,14 @@ data class VerifyPlayPurchaseRequestDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class ChatPushNotifyRequestDto(
+    val recipientUid: String,
+    val chatId: String? = null,
+    val text: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class VerifyPlayPurchaseResponseDto(
     val wallet: BackendWalletDto,
     val creditedCoins: Int = 0,
@@ -717,6 +725,12 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Body body: VerifyPlayPurchaseRequestDto
     ): Response<VerifyPlayPurchaseResponseDto>
+
+    @POST("api/push/chat-notify")
+    suspend fun notifyChatMessage(
+        @Header("Authorization") bearerToken: String,
+        @Body body: ChatPushNotifyRequestDto
+    ): Response<Unit>
 
     @POST("api/age-verification/submit")
     suspend fun submitAgeVerification(
