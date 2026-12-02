@@ -1402,6 +1402,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };
+  process.on('unhandledRejection', (reason) => {
+    console.error(JSON.stringify({ level: 'error', msg: 'unhandled_rejection', error: String(reason?.message || reason) }));
+  });
+  process.on('uncaughtException', (err) => {
+    console.error(JSON.stringify({ level: 'fatal', msg: 'uncaught_exception', error: err?.message }));
+    shutdown('uncaughtException');
+  });
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
 }

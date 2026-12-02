@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   MemoryLedgerStore,
   PostgresLedgerStore,
@@ -1077,7 +1078,7 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
   assert.equal(migrations[2].version, '003');
   assert.equal(migrations[3].version, '004');
 
-  const schemaSql = fs.readFileSync(path.resolve('backend/sql/schema.sql'), 'utf8');
+  const schemaSql = fs.readFileSync(fileURLToPath(new URL('../sql/schema.sql', import.meta.url)), 'utf8');
   assert.ok(schemaSql.includes('agency_name TEXT NOT NULL DEFAULT'));
   assert.ok(schemaSql.includes('trg_ledger_entries_immutable'));
   assert.ok(schemaSql.includes('BEFORE UPDATE OR DELETE ON ledger_entries'));
