@@ -347,3 +347,69 @@ test("Match participants cannot add themselves or others to participantIds", asy
   await assertFails(malloryDb.collection("matches").doc("match_pi").update({ note: "x" }));
   await assertSucceeds(aliceDb.collection("matches").doc("match_pi").update({ note: "ok" }));
 });
+
+test("Email and date of birth are private: not on the profile, owner-only in private_settings/identity", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+  const base = {
+    uid: ALICE_UID,
+    displayName: "Alice",
+    isAdmin: false,
+    ageVerified: false,
+    ageVerificationStatus: "UNVERIFIED",
+    pointsBalance: 0,
+    profileVisibility: "PUBLIC",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // Creating a profile that carries email or dob is rejected
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set({ ...base, email: "a@example.com" }));
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set({ ...base, dob: "1998-05-12" }));
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(base));
+
+  // Writing new email or dob onto the profile later is rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({ email: "a@example.com", updatedAt: new Date(Date.now() - 500) })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({ dob: "1998-05-12", updatedAt: new Date(Date.now() - 500) })
+  );
+
+  // Owner can use the private identity document, other users cannot read it
+  const identity = (db, uid) => db.collection("users").doc(uid).collection("private_settings").doc("identity");
+  await assertSucceeds(identity(aliceDb, ALICE_UID).set({ email: "a@example.com", dob: "1998-05-12" }));
+  await assertSucceeds(identity(aliceDb, ALICE_UID).get());
+  await assertFails(identity(bobDb, ALICE_UID).get());
+  await assertFails(identity(bobDb, ALICE_UID).set({ email: "x@example.com" }));
+});
+
+test("Existing profiles with legacy email and dob can remove them", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({
+      uid: ALICE_UID,
+      displayName: "Alice",
+      email: "a@example.com",
+      dob: "1998-05-12",
+      profileVisibility: "PUBLIC",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  const { FieldValue } = require("firebase/compat/app").default.firestore;
+  // Untouched legacy values do not block unrelated updates
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({ bio: "hi", updatedAt: new Date(Date.now() - 500) })
+  );
+  // Removing them is allowed
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      email: FieldValue.delete(),
+      dob: FieldValue.delete(),
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+});

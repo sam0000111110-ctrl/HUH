@@ -67,7 +67,6 @@ class FirestoreChatService(private val context: Context) {
                 val createPayload = hashMapOf<String, Any>(
                     "uid" to uid,
                     "displayName" to safeName,
-                    "email" to email,
                     "ageVerified" to false,
                     "ageVerificationStatus" to "UNVERIFIED",
                     "isAdmin" to false,
@@ -89,14 +88,19 @@ class FirestoreChatService(private val context: Context) {
                     createPayload["photoUrl"] = photoUrl
                 }
                 docRef.set(createPayload).await()
+                savePrivateIdentity(fs, uid, email = email, dob = null)
                 val created = docRef.get().await().toObject(FirestoreUserDoc::class.java)
                     ?: FirestoreUserDoc(id = uid, uid = uid, displayName = safeName, email = email, photoUrl = photoUrl)
                 Result.success(created)
             } else {
                 val updatePayload = hashMapOf<String, Any>(
-                    "email" to email,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
+                // Move email and dob off the readable profile into the private identity document.
+                val legacyDob = snapshot.getString("dob")
+                savePrivateIdentity(fs, uid, email = email, dob = legacyDob)
+                if (snapshot.contains("email")) updatePayload["email"] = FieldValue.delete()
+                if (snapshot.contains("dob")) updatePayload["dob"] = FieldValue.delete()
                 val existingName = snapshot.getString("displayName")
                 if (existingName.isNullOrBlank()) {
                     updatePayload["displayName"] = safeName
@@ -114,6 +118,17 @@ class FirestoreChatService(private val context: Context) {
             handleFirestoreError(e, op, path)
             Result.failure(e)
         }
+    }
+
+    /** Email and date of birth are kept in an owner-only document, not on the readable users/{uid} profile. */
+    private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: String?) {
+        val data = hashMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+        if (email.isNotBlank()) data["email"] = email
+        if (!dob.isNullOrBlank()) data["dob"] = dob
+        fs.collection("users").document(uid)
+            .collection("private_settings").document("identity")
+            .set(data, SetOptions.merge())
+            .await()
     }
 
     fun observeUserDoc(uid: String): Flow<FirestoreUserDoc?> = callbackFlow {
@@ -168,8 +183,9 @@ class FirestoreChatService(private val context: Context) {
                 .set(verificationPayload)
                 .await()
 
+            savePrivateIdentity(fs, uid, email = email.trim(), dob = dob)
+
             val userSafeUpdate = hashMapOf<String, Any>(
-                "dob" to dob,
                 "age" to ageYears,
                 "acceptedTermsAt" to FieldValue.serverTimestamp(),
                 "acceptedPrivacyAt" to FieldValue.serverTimestamp(),
