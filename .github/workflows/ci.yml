@@ -70,8 +70,11 @@ jobs:
       - name: Lint
         run: gradle :app:lintDebug --no-daemon
         continue-on-error: true
-      - name: Release build compiles with R8 (unsigned, no secrets)
-        run: gradle :app:assembleRelease -x validateSigningRelease --no-daemon
+      - name: Lint findings (text)
+        if: always()
+        run: cat app/build/reports/lint-results.txt 2>/dev/null | head -400 || true
+      - name: Release build compiles with R8 (no signing, no secrets)
+        run: gradle :app:minifyReleaseWithR8 --no-daemon
         continue-on-error: true
   secret-scan:
     runs-on: ubuntu-latest
