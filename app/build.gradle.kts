@@ -57,6 +57,10 @@ android {
     }
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
   }
+  lint {
+    textReport = true
+    textOutput = file("build/reports/lint-results.txt")
+  }
   packaging {
     jniLibs {
       useLegacyPackaging = false
