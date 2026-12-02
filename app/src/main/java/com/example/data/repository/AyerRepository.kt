@@ -34,6 +34,7 @@ import com.example.data.remote.BackendPlatformApi
 import com.example.data.remote.BackendUserDto
 import com.example.data.remote.BackendWalletDto
 import com.example.data.remote.BlockUserRequestDto
+import com.example.data.remote.ChatPushNotifyRequestDto
 import com.example.data.remote.CreatePayoutRequestDto
 import com.example.data.remote.CreateReportRequestDto
 import com.example.data.remote.EconomyConfigDto
@@ -1581,8 +1582,36 @@ class AyerRepository(
         friendUid: String,
         message: com.example.data.model.PrivateChatMessage,
         summaryPreview: String
-    ): Result<com.example.data.model.PrivateChatMessage> =
-        firestoreChatService.sendPrivateMessage(friendUid, message, summaryPreview)
+    ): Result<com.example.data.model.PrivateChatMessage> {
+        val result = firestoreChatService.sendPrivateMessage(friendUid, message, summaryPreview)
+        if (result.isSuccess) {
+            notifyPartnerOfNewMessage(friendUid, message)
+        }
+        return result
+    }
+
+    /**
+     * Best-effort fan-out: asks the backend to send an FCM push to the chat partner
+     * so a message reaches them even when their app is closed. Never fails the send itself.
+     */
+    private suspend fun notifyPartnerOfNewMessage(
+        friendUid: String,
+        message: com.example.data.model.PrivateChatMessage
+    ) {
+        val api = platformApi ?: return
+        val senderUid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val bearer = getBearerHeader() ?: return
+        runCatching {
+            api.notifyChatMessage(
+                bearer,
+                ChatPushNotifyRequestDto(
+                    recipientUid = friendUid,
+                    chatId = listOf(senderUid, friendUid).sorted().joinToString("_"),
+                    text = message.text
+                )
+            )
+        }
+    }
 
     suspend fun markPrivateMediaUnlocked(friendUid: String, messageId: String): Result<Unit> =
         firestoreChatService.markPrivateMediaUnlocked(friendUid, messageId)

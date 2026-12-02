@@ -16,7 +16,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Firebase AI Logic (Gemini translation) enabled for the project | UNVERIFIED. AiTranslationService calls model "gemini-3.8-flash" through Firebase AI Logic; check the model name exists and the API is enabled | owner and worker |
 | Firestore composite indexes (firestore.indexes.json) | NOT DONE. None in repo; the console shows a link on the first failing query. Worker can add after a device test lists the errors | worker after device test |
 | Firestore backups / PITR | PENDING-U (needs billing) | owner |
-| Cloud Messaging (FCM) enabled | LIVE by default with the project | n/a |
+| Cloud Messaging (FCM) enabled | LIVE by default with the project; the backend sends through FCM HTTP v1 with the same Admin key (no extra provider) | n/a |
 | Crashlytics (release only) | DONE in code, UNVERIFIED on device | owner test |
 | Admin SDK key rotation (key went through chat) | PENDING-U: generate a new key, put it in the host's secret store, delete the old key in Firebase. Worker can vault the new one if sent by vault link | owner |
 
@@ -47,7 +47,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 ## D. Features, one by one
 1. **Auth and profile.** Google Sign-In, profile sync (Firestore plus backend /api/auth/sync). Code DONE. Needs: Google provider enabled, CALL_BACKEND_URL, real device test. UNVERIFIED.
 2. **1-on-1 calls (LiveKit).** Backend mints tokens, signals calls, accounts minutes. Needs a LiveKit project (URL, key, secret), the webhook set to POST https://<backend>/api/webhooks/livekit, and a device test with two phones. PENDING-P, UNVERIFIED. TURN is handled by LiveKit Cloud.
-3. **Incoming call and message push (FCM).** The app registers and stores FCM tokens and has a receiving service. **The backend has no code that sends push messages** (no FCM send call anywhere in backend/src). Without it, incoming-call notifications never arrive when the app is closed. NOT IMPLEMENTED. Worker can build it (send through the Firebase Admin SDK on call initiate, with data payload type, call_id, room_name, caller_id) once the Admin key is mounted in the backend. Needs owner yes.
+3. **Incoming call and message push (FCM).** DONE in code, UNVERIFIED on device. `backend/src/pushService.js` sends data-only pushes through FCM HTTP v1 with the same Firebase Admin service account: `/api/calls/initiate` pushes `incoming_call` to the callee, reject/end push `call_cancelled`/`call_ended` to the other party, and `POST /api/push/chat-notify` pushes a capped 120-character preview after the app writes the message (the app calls it from `AyerRepository.sendPrivateMessage`). Device tokens come from `users/{uid}/private_settings/notifications.fcmToken`; dead tokens are cleared automatically. Tunables: `PUSH_ENABLED` (default true), `PUSH_TIMEOUT_MS`, `PUSH_CALL_TTL_SECONDS`, `PUSH_CHAT_TTL_SECONDS`, `PUSH_CHAT_PER_MINUTE`. Needs the Admin SDK key mounted in the host and a real device test with the app closed.
 4. **Random match chat and private chats.** Firestore plus backend /api/match/*; rules tested. Code DONE, UNVERIFIED on device.
 5. **Live streaming.** Backend /api/streams, LiveKit rooms, gifts, reports. Needs LiveKit and a device test. PENDING-P, UNVERIFIED.
 6. **Points, wallet, gifts, daily bonus.** Backend ledger (append-only, tested). Needs PostgreSQL in production. PENDING-P. Mission rewards switch MISSION_REWARDS_ENABLED=false by default.

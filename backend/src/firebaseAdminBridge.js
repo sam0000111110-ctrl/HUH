@@ -36,6 +36,7 @@ export class FirebaseAdminBridge {
     this.now = nowProvider;
     this._cachedAccessToken = null;
     this._cachedTokenExpiresAtMs = 0;
+    this._scopedTokens = new Map(); // scope -> { token, expiresAtMs }
   }
 
   _resolveServiceAccount() {
@@ -68,9 +69,32 @@ export class FirebaseAdminBridge {
     return Boolean(sa && this._resolveProjectId(sa));
   }
 
-  async _getAccessToken(serviceAccount) {
+  getProjectId() {
+    return this._resolveProjectId(this._resolveServiceAccount());
+  }
+
+  /**
+   * Access token for a Google API scope other than Identity Toolkit
+   * (Firestore reads and FCM sends in pushService.js).
+   */
+  async getAccessTokenForScope(scope) {
+    if (!scope) throw new Error('A Google API scope is required');
+    const sa = this._resolveServiceAccount();
+    if (!sa) throw new Error('Firebase Admin service account is not configured');
+    return this._getAccessToken(sa, scope);
+  }
+
+  async _getAccessToken(serviceAccount, scope = IDENTITY_TOOLKIT_SCOPE) {
     const nowMs = this.now();
-    if (this._cachedAccessToken && nowMs < this._cachedTokenExpiresAtMs - 60_000) {
+    const cachedScoped = this._scopedTokens.get(scope);
+    if (cachedScoped && nowMs < cachedScoped.expiresAtMs - 60_000) {
+      if (scope === IDENTITY_TOOLKIT_SCOPE) {
+        this._cachedAccessToken = cachedScoped.token;
+        this._cachedTokenExpiresAtMs = cachedScoped.expiresAtMs;
+      }
+      return cachedScoped.token;
+    }
+    if (scope === IDENTITY_TOOLKIT_SCOPE && this._cachedAccessToken && nowMs < this._cachedTokenExpiresAtMs - 60_000) {
       return this._cachedAccessToken;
     }
     const iatSec = Math.floor(nowMs / 1000);
@@ -80,7 +104,7 @@ export class FirebaseAdminBridge {
       iss: serviceAccount.client_email,
       sub: serviceAccount.client_email,
       aud: OAUTH_TOKEN_URL,
-      scope: IDENTITY_TOOLKIT_SCOPE,
+      scope,
       iat: iatSec,
       exp: expSec
     }));
@@ -107,9 +131,13 @@ export class FirebaseAdminBridge {
     if (!json?.access_token) {
       throw new Error('Missing access_token from Google OAuth response');
     }
-    this._cachedAccessToken = json.access_token;
-    this._cachedTokenExpiresAtMs = nowMs + Number(json.expires_in || 3600) * 1000;
-    return this._cachedAccessToken;
+    const expiresAtMs = nowMs + Number(json.expires_in || 3600) * 1000;
+    this._scopedTokens.set(scope, { token: json.access_token, expiresAtMs });
+    if (scope === IDENTITY_TOOLKIT_SCOPE) {
+      this._cachedAccessToken = json.access_token;
+      this._cachedTokenExpiresAtMs = expiresAtMs;
+    }
+    return json.access_token;
   }
 
   async _callAccountsUpdate(payload) {

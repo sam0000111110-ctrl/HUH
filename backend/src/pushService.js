@@ -1,0 +1,367 @@
+import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
+
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
+
+const MAX_PREVIEW_CHARS = 120;
+const CHAT_RATE_WINDOW_MS = 60_000;
+const DEDUPE_PRUNE_AT = 2_000;
+
+/**
+ * Data message types the Android client already understands
+ * (see app/src/main/java/com/example/fcm/AyerFirebaseMessagingService.kt).
+ */
+export const PUSH_TYPES = Object.freeze({
+  INCOMING_CALL: 'incoming_call',
+  CALL_CANCELLED: 'call_cancelled',
+  CALL_ENDED: 'call_ended',
+  CHAT_MESSAGE: 'chat_message'
+});
+
+function parseBoolFlag(value, defaultValue) {
+  if (value === undefined || value === null || String(value).trim() === '') return defaultValue;
+  return String(value).trim().toLowerCase() === 'true';
+}
+
+function parsePositiveInt(value, defaultValue) {
+  const parsed = Number.parseInt(String(value ?? '').trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue;
+}
+
+export function resolvePushConfig(env = process.env) {
+  return {
+    enabled: parseBoolFlag(env.PUSH_ENABLED, true),
+    projectId: String(env.FIREBASE_PROJECT_ID || '').trim(),
+    timeoutMs: parsePositiveInt(env.PUSH_TIMEOUT_MS, 5_000),
+    callTtlSeconds: parsePositiveInt(env.PUSH_CALL_TTL_SECONDS, 60),
+    chatTtlSeconds: parsePositiveInt(env.PUSH_CHAT_TTL_SECONDS, 3_600),
+    chatPerMinutePerSender: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE, 30)
+  };
+}
+
+/** Collapse whitespace and cap the length so a push never carries a whole conversation. */
+export function buildMessagePreview(text, maxChars = MAX_PREVIEW_CHARS) {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  return clean.length > maxChars ? clean.slice(0, maxChars) : clean;
+}
+
+function normalizeData(data = {}) {
+  const out = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined || value === null) continue;
+    const text = String(value);
+    if (!text) continue;
+    out[String(key)] = text;
+  }
+  return out;
+}
+
+/**
+ * Server-side FCM sender for HUH.
+ *
+ * Push is data-only: the Android client builds the notification itself from the
+ * `type` field, so a message is delivered even when the app is closed.
+ *
+ * Device tokens are read from Firestore at
+ * users/{uid}/private_settings/notifications.fcmToken, which is where the app
+ * stores them (FirestoreChatService.saveFcmToken). A token Firebase reports as
+ * unregistered is removed so the next send does not fail the same way.
+ */
+export class PushService {
+  constructor({
+    env = process.env,
+    bridge = null,
+    fetchImpl = globalThis.fetch,
+    nowProvider = () => Date.now(),
+    timeoutMs = null
+  } = {}) {
+    this.env = env;
+    this.config = resolvePushConfig(env);
+    this.bridge = bridge || new FirebaseAdminBridge({ env, fetchImpl });
+    this.fetchImpl = fetchImpl;
+    this.now = nowProvider;
+    this.timeoutMs = timeoutMs || this.config.timeoutMs;
+    this._dedupe = new Map();
+    this._chatWindows = new Map();
+    this.stats = { sent: 0, skipped: 0, failed: 0, deduped: 0, rateLimited: 0, tokensCleared: 0 };
+  }
+
+  get projectId() {
+    if (this.config.projectId) return this.config.projectId;
+    try {
+      return String(this.bridge?.getProjectId?.() || '');
+    } catch {
+      return '';
+    }
+  }
+
+  isEnabled() {
+    return Boolean(this.config.enabled);
+  }
+
+  isConfigured() {
+    if (!this.isEnabled()) return false;
+    if (!this.projectId) return false;
+    try {
+      return Boolean(this.bridge?.isConfigured?.());
+    } catch {
+      return false;
+    }
+  }
+
+  _log(event, fields = {}) {
+    try {
+      console.warn(JSON.stringify({ level: 'warn', component: 'push', event, ...fields }));
+    } catch {
+      // logging must never break a send
+    }
+  }
+
+  _skip(reason) {
+    this.stats.skipped += 1;
+    return { sent: false, skipped: true, reason };
+  }
+
+  async _accessToken(scope) {
+    if (typeof this.bridge?.getAccessTokenForScope === 'function') {
+      return this.bridge.getAccessTokenForScope(scope);
+    }
+    throw new Error('Firebase Admin credentials are not available for push');
+  }
+
+  async _request(url, { method = 'GET', token, body = null } = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const res = await this.fetchImpl(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal
+      });
+      const text = await res.text().catch(() => '');
+      let json = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+      return { ok: Boolean(res.ok), status: res.status, json, text };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  _notificationsDocUrl(uid) {
+    const projectId = encodeURIComponent(this.projectId);
+    const user = encodeURIComponent(String(uid));
+    return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${user}/private_settings/notifications`;
+  }
+
+  /** Reads the device token the app stored for this user, or null when none is registered. */
+  async fetchDeviceToken(uid) {
+    const token = await this._accessToken(FIRESTORE_SCOPE);
+    const res = await this._request(this._notificationsDocUrl(uid), { token });
+    if (!res.ok) {
+      if (res.status !== 404) {
+        this._log('push_token_lookup_failed', { status: res.status });
+      }
+      return null;
+    }
+    const value = res.json?.fields?.fcmToken?.stringValue;
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  }
+
+  /** Removes a dead token so later sends skip this device instead of failing. */
+  async clearDeviceToken(uid) {
+    const token = await this._accessToken(FIRESTORE_SCOPE);
+    const res = await this._request(`${this._notificationsDocUrl(uid)}?updateMask.fieldPaths=fcmToken`, {
+      method: 'PATCH',
+      token,
+      body: { fields: {} }
+    });
+    if (res.ok) {
+      this.stats.tokensCleared += 1;
+      return true;
+    }
+    this._log('push_token_clear_failed', { status: res.status });
+    return false;
+  }
+
+  _allowChatNotification(senderUid) {
+    const limit = this.config.chatPerMinutePerSender;
+    const nowMs = this.now();
+    const recent = (this._chatWindows.get(senderUid) || []).filter((ts) => nowMs - ts < CHAT_RATE_WINDOW_MS);
+    if (recent.length >= limit) {
+      this._chatWindows.set(senderUid, recent);
+      return false;
+    }
+    recent.push(nowMs);
+    this._chatWindows.set(senderUid, recent);
+    return true;
+  }
+
+  _isDeduped(dedupeKey, windowMs) {
+    if (!dedupeKey || !(windowMs > 0)) return false;
+    const nowMs = this.now();
+    const last = this._dedupe.get(dedupeKey);
+    if (last !== undefined && nowMs - last < windowMs) return true;
+    this._dedupe.set(dedupeKey, nowMs);
+    if (this._dedupe.size > DEDUPE_PRUNE_AT) {
+      for (const [key, ts] of this._dedupe) {
+        if (nowMs - ts >= windowMs) this._dedupe.delete(key);
+      }
+    }
+    return false;
+  }
+
+  async _sendFcm({ deviceToken, data, ttlSeconds = 0, collapseKey = null }) {
+    const token = await this._accessToken(FCM_SCOPE);
+    const message = { token: deviceToken, data: normalizeData(data) };
+
+    const android = { priority: 'HIGH' };
+    if (ttlSeconds > 0) android.ttl = `${ttlSeconds}s`;
+    if (collapseKey) android.collapse_key = collapseKey;
+    message.android = android;
+
+    // iOS build is not shipped yet, but keeping the payload correct costs nothing
+    // and avoids a second server change when it is.
+    const apnsHeaders = { 'apns-priority': '10', 'apns-push-type': 'background' };
+    if (ttlSeconds > 0) {
+      apnsHeaders['apns-expiration'] = String(Math.floor(this.now() / 1000) + ttlSeconds);
+    }
+    message.apns = { headers: apnsHeaders, payload: { aps: { 'content-available': 1 } } };
+
+    message.webpush = { headers: { Urgency: 'high', TTL: String(ttlSeconds || this.config.chatTtlSeconds) } };
+
+    const projectId = encodeURIComponent(this.projectId);
+    const res = await this._request(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+      method: 'POST',
+      token,
+      body: { message }
+    });
+    if (res.ok) return res.json;
+
+    const errorCode = res.json?.error?.details?.find?.((detail) => detail?.errorCode)?.errorCode
+      || res.json?.error?.status
+      || `HTTP_${res.status}`;
+    const error = new Error(`FCM send failed (${res.status} ${errorCode})`);
+    error.status = res.status;
+    error.code = errorCode;
+    throw error;
+  }
+
+  _isUnregisteredToken(error) {
+    if (!error) return false;
+    if (error.status === 404) return true;
+    return error.code === 'UNREGISTERED' || error.code === 'NOT_FOUND';
+  }
+
+  /**
+   * Sends one data-only push to a user. Never throws: callers are request paths
+   * where a failed notification must not fail the call or the message.
+   */
+  async sendToUser(uid, { type, data = {}, ttlSeconds = 0, collapseKey = null, dedupeKey = null, dedupeWindowMs = 0 } = {}) {
+    if (!this.isEnabled()) return this._skip('DISABLED');
+    if (!this.isConfigured()) return this._skip('NOT_CONFIGURED');
+    const targetUid = String(uid || '').trim();
+    if (!targetUid) return this._skip('NO_RECIPIENT');
+    if (!type) return this._skip('NO_TYPE');
+    if (this._isDeduped(dedupeKey, dedupeWindowMs)) {
+      this.stats.deduped += 1;
+      return { sent: false, skipped: true, reason: 'DUPLICATE' };
+    }
+
+    let deviceToken = null;
+    try {
+      deviceToken = await this.fetchDeviceToken(targetUid);
+    } catch (err) {
+      this.stats.failed += 1;
+      this._log('push_token_lookup_error', { message: String(err?.message || err).slice(0, 200) });
+      return { sent: false, failed: true, reason: 'TOKEN_LOOKUP_FAILED' };
+    }
+    if (!deviceToken) return this._skip('NO_DEVICE_TOKEN');
+
+    try {
+      await this._sendFcm({ deviceToken, data: { ...data, type }, ttlSeconds, collapseKey });
+      this.stats.sent += 1;
+      return { sent: true };
+    } catch (err) {
+      if (this._isUnregisteredToken(err)) {
+        await this.clearDeviceToken(targetUid).catch(() => false);
+        return this._skip('TOKEN_UNREGISTERED');
+      }
+      this.stats.failed += 1;
+      this._log('push_send_failed', { type, status: err?.status ?? null, code: err?.code ?? null });
+      return { sent: false, failed: true, reason: 'SEND_FAILED' };
+    }
+  }
+
+  /** Incoming call: high priority with a short TTL so a stale ring never arrives late. */
+  async notifyIncomingCall({ call } = {}) {
+    if (!call?.callId || !call?.calleeId) return this._skip('NO_CALL');
+    return this.sendToUser(call.calleeId, {
+      type: PUSH_TYPES.INCOMING_CALL,
+      data: {
+        call_id: call.callId,
+        room_name: call.roomName || `ayer_1on1_${call.callId}`,
+        caller_id: call.callerId,
+        caller_name: call.callerName || call.callerId,
+        call_type: call.callType || 'AUDIO'
+      },
+      ttlSeconds: this.config.callTtlSeconds,
+      collapseKey: `call_${call.callId}`,
+      dedupeKey: `call:${call.callId}`,
+      dedupeWindowMs: 30_000
+    });
+  }
+
+  /** Tells the other party the call is over so the ringing screen clears. */
+  async notifyCallEnded({ call, actorId, reason = 'ENDED' } = {}) {
+    if (!call?.callId) return this._skip('NO_CALL');
+    const actor = String(actorId || '');
+    const targetUid = actor === String(call.callerId) ? call.calleeId : call.callerId;
+    if (!targetUid) return this._skip('NO_RECIPIENT');
+    const cancelled = /DECLIN|REJECT|CANCEL/.test(String(reason || '').toUpperCase());
+    return this.sendToUser(targetUid, {
+      type: cancelled ? PUSH_TYPES.CALL_CANCELLED : PUSH_TYPES.CALL_ENDED,
+      data: {
+        call_id: call.callId,
+        room_name: call.roomName || '',
+        reason: String(reason || '')
+      },
+      collapseKey: `call_${call.callId}`,
+      dedupeKey: `call_end:${call.callId}`,
+      dedupeWindowMs: 30_000
+    });
+  }
+
+  /** New private message: a short preview only, never the full text. */
+  async notifyChatMessage({ senderUid, senderName = '', recipientUid, text = '', chatId = '' } = {}) {
+    const sender = String(senderUid || '').trim();
+    const recipient = String(recipientUid || '').trim();
+    if (!sender || !recipient || sender === recipient) return this._skip('INVALID_PARTICIPANTS');
+    if (!this._allowChatNotification(sender)) {
+      this.stats.rateLimited += 1;
+      return { sent: false, skipped: true, reason: 'RATE_LIMITED' };
+    }
+    const data = {
+      sender_id: sender,
+      sender_name: String(senderName || '').slice(0, 80),
+      partner_id: sender
+    };
+    const preview = buildMessagePreview(text);
+    if (preview) data.message_text = preview;
+    if (chatId) data.chat_id = String(chatId);
+    return this.sendToUser(recipient, {
+      type: PUSH_TYPES.CHAT_MESSAGE,
+      data,
+      ttlSeconds: this.config.chatTtlSeconds,
+      collapseKey: chatId ? `chat_${chatId}` : null
+    });
+  }
+}
