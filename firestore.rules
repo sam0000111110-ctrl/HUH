@@ -27,9 +27,17 @@ service cloud.firestore {
       );
     }
 
+    // Email and date of birth live in users/{uid}/private_settings/identity (owner and admin only),
+    // never on the readable profile document.
+    function profileHasNoNewPii() {
+      return (!('email' in request.resource.data) || request.resource.data.email == resource.data.get('email', null)) &&
+        (!('dob' in request.resource.data) || request.resource.data.dob == resource.data.get('dob', null));
+    }
+
     function isSafeUserSelfCreate(data, userId) {
       return isTokenAccountActive() &&
         data.uid == userId &&
+        !('email' in data) && !('dob' in data) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
         (!('isAdmin' in data) || data.isAdmin == false) &&
         (!('adminRole' in data) || data.adminRole == 'NONE') &&
@@ -75,6 +83,7 @@ service cloud.firestore {
         'createdAt'
       ];
       return isTokenAccountActive() &&
+        profileHasNoNewPii() &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(restrictedFields) &&
         request.resource.data.updatedAt is timestamp &&
         request.resource.data.updatedAt <= request.time;
