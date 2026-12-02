@@ -11,6 +11,25 @@ plugins {
   alias(libs.plugins.firebase.crashlytics)
 }
 
+val callBackendUrl: String = run {
+  val envProps = Properties().apply {
+    val envFile = rootProject.file(".env")
+    if (envFile.exists()) envFile.inputStream().use { load(it) }
+  }
+  (System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: "").replace("\"", "\\\"")
+}
+
+// A shippable build must talk to the real backend over TLS. Debug builds and CI's R8 check are unaffected.
+tasks.configureEach {
+  if (name == "bundleRelease" || name == "assembleRelease") {
+    doFirst {
+      require(callBackendUrl.startsWith("https://")) {
+        "Set CALL_BACKEND_URL to your https:// backend (env var or .env) before building a release."
+      }
+    }
+  }
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -22,12 +41,7 @@ android {
     versionCode = 1
     versionName = "1.0"
 
-    val envProps = Properties().apply {
-      val envFile = rootProject.file(".env")
-      if (envFile.exists()) envFile.inputStream().use { load(it) }
-    }
-    val backendUrl = (System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: "").replace("\"", "\\\"")
-    buildConfigField("String", "CALL_BACKEND_URL", "\"$backendUrl\"")
+    buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

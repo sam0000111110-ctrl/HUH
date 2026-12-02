@@ -20,9 +20,14 @@ Status of work that needs a provider account or a human decision. Code-only item
 - Age-verification: ID image storage, encryption, retention period, provider.
 - Turning on `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `MISSION_REWARDS_ENABLED` (KYC, tax, payment licensing).
 
-## Still to build in code
-- Account deletion: in-app flow plus backend endpoint (Play requires it; must also have a web URL).
-- Gradle wrapper script/jar (`gradlew`) is not in the repo; generate with `gradle wrapper`.
-- Instrumented and release-build smoke tests; Crashlytics dependency; Firestore indexes file.
-- Review Firestore rules where any signed-in user can read a collection.
-- Replace in-memory rate limiter with an edge/Redis limit before running multiple instances.
+## Done since this list was written
+- Account deletion exists: in-app flow (profile screen) calls the backend endpoint, removes Firestore data, then the Auth account. Web page in `web/delete-account.html`.
+- Crashlytics (release only), release signing from local `keystore.properties`, backend reads the Firebase Admin key from a mounted file, release builds refuse a non-https `CALL_BACKEND_URL`.
+- Root `README.md` has build and release steps. `docs/PLAY_DATA_SAFETY.md` has the draft Data safety answers.
+
+## Still to do in code
+- `gradlew` and the wrapper jar are not in the repo (CI uses setup-gradle). Generate with `gradle wrapper` locally and commit if wanted.
+- Instrumented and release-build smoke tests (need a device).
+- Firestore indexes file (`firestore.indexes.json`) once queries that need composite indexes are confirmed on the real project.
+- Review Firestore rules where any signed-in user can read a collection (user email and date of birth).
+- Replace the in-memory rate limiter with an edge/Redis limit before running several instances.
