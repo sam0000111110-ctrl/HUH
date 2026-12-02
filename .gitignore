@@ -34,3 +34,6 @@ backend/.env
 backend/data/
 *.aab
 *.apk
+
+# Local release signing (never commit)
+keystore.properties
