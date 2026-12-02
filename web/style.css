@@ -2,3 +2,5 @@ body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;max-width:720px;margin:0
 h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:1.8rem}
 .todo{background:#fef3c7;border:1px solid #f59e0b;padding:8px 12px;border-radius:6px}
 a{color:#0f766e}
+
+mark.ph{background:#fde68a;color:#7c2d12;padding:0 3px;border-radius:3px;font-weight:600}
