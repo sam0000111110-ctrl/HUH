@@ -16,6 +16,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Firebase AI Logic (Gemini translation) enabled for the project | UNVERIFIED. AiTranslationService calls model "gemini-3.8-flash" through Firebase AI Logic; check the model name exists and the API is enabled | owner and worker |
 | Firestore composite indexes (firestore.indexes.json) | NOT DONE. None in repo; the console shows a link on the first failing query. Worker can add after a device test lists the errors | worker after device test |
 | Firestore backups / PITR | PENDING-U (needs billing) | owner |
+| Firebase Storage bucket for private-chat media (`storage.rules` in the repo) | PENDING-U: enable Storage in the huh-2026 console, then `firebase deploy --only storage`. Until then the app keeps the inline base64 fallback | owner |
 | Cloud Messaging (FCM) enabled | LIVE by default with the project; the backend sends through FCM HTTP v1 with the same Admin key (no extra provider) | n/a |
 | Crashlytics (release only) | DONE in code, UNVERIFIED on device | owner test |
 | Admin SDK key rotation (key went through chat) | PENDING-U: generate a new key, put it in the host's secret store, delete the old key in Firebase. Worker can vault the new one if sent by vault link | owner |
@@ -35,7 +36,9 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 ## C. Backend (Node, backend/)
 | Item | State | Who |
 |---|---|---|
-| Hardening: headers, rate limit, /live /ready /health, graceful shutdown, env validation, JSON error logs | DONE | done |
+| Hardening: headers, rate limit, /live /ready /health, graceful shutdown, env validation | DONE | done |
+| Structured JSON request logs (request id, route, status, latency, redacted fields) and Prometheus /metrics | DONE | done |
+| Scrape /metrics: set `METRICS_TOKEN`, point the monitor at `/metrics` with the `x-metrics-token` header, alert on 5xx rate and p95 latency | PENDING-P | owner (no keys needed) |
 | Dockerfile (non-root, healthcheck) | DONE | done |
 | Hosting and TLS domain (for example Cloud Run in a region near the database) | PENDING-P | owner |
 | PostgreSQL (managed, TLS), DATABASE_URL, PG_SSL=true, then `npm run migrate` (4 migrations) | PENDING-P | owner |
@@ -50,13 +53,13 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 1. **Auth and profile.** Google Sign-In, profile sync (Firestore plus backend /api/auth/sync). Code DONE. Needs: Google provider enabled, CALL_BACKEND_URL, real device test. UNVERIFIED.
 2. **1-on-1 calls (LiveKit).** Backend mints tokens, signals calls, accounts minutes. Needs a LiveKit project (URL, key, secret), the webhook set to POST https://<backend>/api/webhooks/livekit, and a device test with two phones. PENDING-P, UNVERIFIED. TURN is handled by LiveKit Cloud.
 3. **Incoming call and message push (FCM).** DONE in code, UNVERIFIED on device. `backend/src/pushService.js` sends data-only pushes through FCM HTTP v1 with the same Firebase Admin service account: `/api/calls/initiate` pushes `incoming_call` to the callee, reject/end push `call_cancelled`/`call_ended` to the other party, and `POST /api/push/chat-notify` pushes a capped 120-character preview after the app writes the message (the app calls it from `AyerRepository.sendPrivateMessage`). Device tokens come from `users/{uid}/private_settings/notifications.fcmToken`; dead tokens are cleared automatically. Tunables: `PUSH_ENABLED` (default true), `PUSH_TIMEOUT_MS`, `PUSH_CALL_TTL_SECONDS`, `PUSH_CHAT_TTL_SECONDS`, `PUSH_CHAT_PER_MINUTE`. Needs the Admin SDK key mounted in the host and a real device test with the app closed.
-4. **Random match chat and private chats.** Firestore plus backend /api/match/*; rules tested. Code DONE, UNVERIFIED on device.
+4. **Random match chat and private chats.** Firestore plus backend /api/match/*; rules tested. Code DONE, UNVERIFIED on device. Images and voice notes upload to Firebase Storage (`private_chats/{chatId}/{uid}/{messageId}`) and the message document keeps only the download URL; inline base64 stays as the fallback for as long as the Storage bucket is not enabled. Voice playback accepts the https URL as well as a local file.
 5. **Live streaming.** Backend /api/streams, LiveKit rooms, gifts, reports. Needs LiveKit and a device test. PENDING-P, UNVERIFIED.
 6. **Points, wallet, gifts, daily bonus.** Backend ledger (append-only, tested). Needs PostgreSQL in production. PENDING-P. Mission rewards switch MISSION_REWARDS_ENABLED=false by default.
 7. **Play Billing (coin packs).** Server verifies and acknowledges purchases, handles voided purchases and RTDN. Needs: Play Console app, in-app products ayer_coins_100, _550, _1200, _3000 created with matching prices, a Play service account with API access, RTDN Pub/Sub topic pushing to /api/billing/webhook/play-rtdn, license testers. PENDING-P and PENDING-U, UNVERIFIED.
 8. **Agencies, hosts, payouts.** Disabled by flags (PAYOUTS_ENABLED, AGENCIES_ENABLED, PAID_MEDIA_ENABLED all false). Turning on needs KYC, tax and payment-licence decisions and a payout provider. Keep off for launch unless the owner decides otherwise. PENDING-U (business decision).
 9. **Age verification (18+).** App collects date of birth and sends it to the backend; with no external provider it goes to manual admin review (admin screen and queue exist). No ID image upload or ID-check provider exists in the code. Decide: manual review only, or integrate a provider (PENDING-U/P). Privacy policy must match whichever is chosen.
-10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to manual review. Needs a provider key (Google Vision, Sightengine or OpenAI) or a decision to go manual. In-app report and block exist. Admin screens exist. PENDING-P.
+10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to the local keyword heuristic and manual review. The broadcaster now actually sends frames: `StreamModerationSampler` attaches to the host's LiveKit video track, turns a frame into a small JPEG every 45 seconds and posts it to `POST /api/moderation/samples`, and the backend ends the stream on a BLOCKED verdict. Still needed: a provider key (Google Vision, Sightengine or OpenAI) for image scoring, and a CSAM hash-matching provider (PhotoDNA/Cloudflare) which no code path covers yet. In-app report and block exist, admin screens exist. PENDING-P.
 11. **Account deletion.** In app, backend DELETE /api/account, Firestore data removal, Auth delete; web page exists. DONE in code, UNVERIFIED on device (Auth may ask the user to sign in again first).
 12. **AI translation (Firebase AI / Gemini).** See section A. UNVERIFIED.
 13. **Admin console.** Admin screens inside the Android app (queues, call monitoring), gated by ADMIN_UIDS and claims. Needs the owner's UID in ADMIN_UIDS. PENDING-U.

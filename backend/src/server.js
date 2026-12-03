@@ -11,6 +11,7 @@ import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
+import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
 
 function secretsMatch(provided, expected) {
@@ -284,8 +285,29 @@ export function createCallServer({
 
   const rateLimiter = createRateLimiter(env);
   const moneyLimiter = createMoneyRateLimiter(env);
+  const logger = createLogger({ env });
+  const metrics = createMetrics();
+  const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
   const server = http.createServer(async (req, res) => {
+    const startedAtNs = process.hrtime.bigint();
+    const requestId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    const requestPath = String(req.url || '/').split('?')[0];
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAtNs) / 1e6;
+      const route = routeLabel(requestPath);
+      metrics.inc('http_requests_total', { method: req.method || 'GET', route, status: String(res.statusCode) });
+      metrics.observe('http_request_duration_ms', durationMs, { route });
+      logger.info('http_request', {
+        requestId,
+        method: req.method || 'GET',
+        path: requestPath,
+        status: res.statusCode,
+        durationMs: Math.round(durationMs * 10) / 10,
+        ip: getClientIp(req, env)
+      });
+    });
     try {
       applySecurityHeaders(res);
       const parsedUrl = new URL(req.url || '/', 'http://localhost');
@@ -295,9 +317,17 @@ export function createCallServer({
       if (method === 'GET' && pathname === '/live') {
         return sendJson(res, 200, { status: 'alive' });
       }
+      if (method === 'GET' && pathname === '/metrics') {
+        if (!isMetricsAuthorized(env, req.headers)) {
+          return sendJson(res, 403, { error: 'FORBIDDEN', message: 'Metrics are not public' });
+        }
+        res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(metrics.render());
+      }
       if (pathname !== '/health' && pathname !== '/ready') {
         const verdict = rateLimiter.check(getClientIp(req, env));
         if (!verdict.allowed) {
+          countRateLimited();
           res.setHeader('Retry-After', String(verdict.retryAfterSec));
           return sendJson(res, 429, { error: 'RATE_LIMITED', message: 'Too many requests' });
         }
@@ -340,7 +370,11 @@ export function createCallServer({
           livekitConfigured: Boolean(livekitUrl && apiKey && apiSecret),
           storageMode: activeLedger.mode,
           callPersistenceMode: activeCallStore.mode,
-          realtimeArchitecture: env.REDIS_URL ? 'multi-instance-redis-configured' : 'single-instance',
+          // Rate limits, the match queue and live call state are per process. There is
+          // no Redis client in this build, so one instance is the only supported
+          // topology and the health output must not imply otherwise.
+          realtimeArchitecture: 'single-instance',
+          multiInstanceSupported: false,
           playBillingConfigured: Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || env.GOOGLE_PLAY_ACCESS_TOKEN),
           pushConfigured: push.isConfigured(),
           appCheckMode: appCheck.mode,
@@ -1648,7 +1682,13 @@ export function createCallServer({
         });
       }
       // Never leak stack traces or API secrets in HTTP responses
-      console.error(JSON.stringify({ level: 'error', msg: 'unhandled_request_error', method: req.method, path: req.url?.split('?')[0], error: err?.message }));
+      metrics.inc('http_unhandled_errors_total', { route: routeLabel(requestPath) });
+      logger.error('unhandled_request_error', {
+        requestId,
+        method: req.method,
+        path: requestPath,
+        error: err?.message
+      });
       return sendJson(res, 500, {
         error: 'INTERNAL_ERROR',
         message: 'حدث خطأ داخلي في الخادم'
@@ -1729,6 +1769,9 @@ export function createCallServer({
 // Start server when executed directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
+  if (String(process.env.REDIS_URL || '').trim()) {
+    console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits, the match queue and call state stay per process. Run a single instance.');
+  }
   const envProblems = validateProductionEnv(process.env);
   if (envProblems.length > 0) {
     for (const problem of envProblems) console.error(`[ayer-calls-backend] CONFIG ERROR: ${problem}`);

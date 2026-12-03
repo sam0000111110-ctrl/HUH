@@ -89,5 +89,11 @@ export function validateProductionEnv(env = process.env) {
     problems.push('Placeholder values from .env.example are still set');
   }
   if (/ayer_password@localhost/.test(String(env.DATABASE_URL || ''))) problems.push('DATABASE_URL still uses the example credentials');
+  // Everything that must not be duplicated lives in process memory: rate limits, the
+  // match queue and live call state. Two replicas would silently split them.
+  const instances = Number(env.INSTANCE_COUNT || env.REPLICA_COUNT || 1);
+  if (Number.isFinite(instances) && instances > 1) {
+    problems.push('INSTANCE_COUNT > 1 is not supported: rate limits, the match queue and call state are per process');
+  }
   return problems;
 }

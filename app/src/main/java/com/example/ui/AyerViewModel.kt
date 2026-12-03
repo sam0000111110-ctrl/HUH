@@ -51,7 +51,9 @@ import com.example.calls.IncomingCallInvite
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
+import com.example.util.StorageMediaHelper
 import com.example.util.AyerNotificationManager
+import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.webrtc.WebRTCManager
 import org.webrtc.EglBase
@@ -67,12 +69,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Typealias providing direct compatibility for VideoCallViewModel
@@ -238,6 +243,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val incomingCallInvite: StateFlow<IncomingCallInvite?>
 
     val callLiveKitEngine: CallLiveKitEngine by lazy { CallLiveKitEngine(getApplication()) }
+    // Samples the broadcaster's own video for the moderation provider. Idle unless a
+    // live stream is being hosted.
+    private val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
+    private var streamModerationJob: Job? = null
     private val callAudioRouter: CallAudioRouter by lazy { CallAudioRouter(getApplication()) }
     private val callSignalingService: FirestoreCallSignalingService by lazy { FirestoreCallSignalingService(getApplication()) }
 
@@ -906,6 +915,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             onConnectionQualityWeak = {},
                             onDisconnected = {}
                         )
+                        startStreamModerationSampling(room.id)
                     }
                     refreshLiveStreams()
                     _uiNotice.value = "تم بدء البث المباشر بنجاح! 🔴"
@@ -953,6 +963,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeLiveStream() {
         val stream = _selectedLiveStream.value
+        stopStreamModerationSampling()
         val wasHost = _activeBroadcastIsHost.value
         streamChatJob?.cancel()
         streamChatJob = null
@@ -970,6 +981,39 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 refreshLiveStreams()
             }
         }
+    }
+
+    /**
+     * Attaches the moderation sampler to the host's own video track. The track is
+     * published asynchronously by LiveKit, so we wait briefly for it instead of guessing.
+     * Each sample goes to the backend, which owns the provider, the budget and the
+     * decision to end the stream.
+     */
+    private fun startStreamModerationSampling(streamId: String) {
+        stopStreamModerationSampling()
+        streamModerationJob = viewModelScope.launch {
+            val track = withTimeoutOrNull(20_000) {
+                callLiveKitEngine.localVideoTrack.filterNotNull().first()
+            } ?: return@launch
+            streamModerationSampler.start(track) { base64Jpeg ->
+                val result = repository.submitModerationSample(
+                    streamId = streamId,
+                    sampleType = "STREAM_FRAME",
+                    imageBase64 = base64Jpeg
+                )
+                val body = result.getOrNull() ?: return@start
+                if (body.streamEnded) {
+                    _uiNotice.value = "تم إيقاف البث آلياً بعد رصد مخالفة لسياسة المحتوى."
+                    closeLiveStream()
+                }
+            }
+        }
+    }
+
+    private fun stopStreamModerationSampling() {
+        streamModerationJob?.cancel()
+        streamModerationJob = null
+        streamModerationSampler.stop()
     }
 
     fun setBroadcastMuted(muted: Boolean) {
@@ -2628,7 +2672,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val myUid = currentUserUid()
         viewModelScope.launch {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
-            val newMsg = PrivateChatMessage(
+            val pendingMsg = PrivateChatMessage(
                 senderId = myUid.ifBlank { "me" },
                 mediaResId = mediaResId,
                 mediaUri = mediaUri,
@@ -2637,13 +2681,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 unlockProgress = 0f,
                 timestamp = System.currentTimeMillis()
             )
+            // The picture belongs in Firebase Storage, not inside the message document:
+            // a base64 image makes every chat listener download it again and pushes the
+            // document toward the 1 MiB limit. If the bucket is not enabled yet the
+            // upload fails and we keep the inline data URI exactly as before.
+            val uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri)
+            val newMsg = if (uploadedUri != null) pendingMsg.copy(mediaUri = uploadedUri) else pendingMsg
             val res = repository.sendPrivateMessage(
                 friendId,
                 newMsg,
                 "📷 صورة خاصة مغلقة (${newMsg.mediaPriceCoins} نقطة)"
             )
-            if (res.isSuccess && mediaUri.isNotBlank()) {
-                sentPaidMediaCache[newMsg.id] = mediaUri
+            val finalUri = newMsg.mediaUri
+            if (res.isSuccess && !finalUri.isNullOrBlank()) {
+                sentPaidMediaCache[newMsg.id] = finalUri
             }
             _uiNotice.value = if (res.isSuccess) {
                 "تم إرسال الصورة المغلقة مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
@@ -2674,7 +2725,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val myUid = currentUserUid()
         viewModelScope.launch {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
-            val newMsg = PrivateChatMessage(
+            val pendingMsg = PrivateChatMessage(
                 senderId = myUid.ifBlank { "me" },
                 text = "🎤 رسالة صوتية (${durationSec} ثانية)",
                 isVoiceMessage = true,
@@ -2683,6 +2734,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 voiceAudioBase64 = voiceAudioBase64,
                 timestamp = System.currentTimeMillis()
             )
+            // The clip goes to Firebase Storage so the document stays small; the inline
+            // base64 stays as the fallback while Storage is not enabled.
+            val uploadedUrl = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, voiceAudioBase64)
+            val newMsg = if (uploadedUrl != null) {
+                pendingMsg.copy(voiceFilePath = uploadedUrl, voiceAudioBase64 = null)
+            } else {
+                pendingMsg
+            }
             val res = repository.sendPrivateMessage(friendId, newMsg, "🎤 رسالة صوتية (${durationSec}ث)")
             _uiNotice.value = if (res.isSuccess) {
                 "تم إرسال الرسالة الصوتية بنجاح"
@@ -2690,6 +2749,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 res.exceptionOrNull()?.message ?: "تعذر إرسال الرسالة الصوتية."
             }
         }
+    }
+
+    /**
+     * Uploads an inline `data:` payload to Firebase Storage and returns the download URL,
+     * or null when the value is not inline media or the upload fails (no bucket yet, no
+     * network). Callers keep the inline payload in that case.
+     */
+    private suspend fun uploadInlineMediaIfPossible(
+        myUid: String,
+        friendId: String,
+        messageId: String,
+        inlineValue: String?
+    ): String? {
+        if (myUid.isBlank() || !StorageMediaHelper.isDataUri(inlineValue)) return null
+        return StorageMediaHelper.uploadDataUri(
+            chatId = repository.privateChatId(myUid, friendId),
+            uid = myUid,
+            messageId = messageId,
+            dataUri = inlineValue!!
+        ).getOrNull()
     }
 
     fun translatePrivateMessage(friendId: String, messageId: String, text: String) {
