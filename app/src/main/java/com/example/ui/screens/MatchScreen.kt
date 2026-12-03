@@ -111,6 +111,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.MatchCandidate
@@ -270,6 +271,22 @@ val AYER_AVAILABLE_COUNTRIES = listOf(
 )
 
 @Composable
+private fun countryDisplayName(code: String): String = stringResource(
+    when (code) {
+        "SA" -> R.string.country_sa
+        "EG" -> R.string.country_eg
+        "AE" -> R.string.country_ae
+        "KW" -> R.string.country_kw
+        "QA" -> R.string.country_qa
+        "BH" -> R.string.country_bh
+        "OM" -> R.string.country_om
+        "JO" -> R.string.country_jo
+        "MA" -> R.string.country_ma
+        else -> R.string.country_any
+    }
+)
+
+@Composable
 fun CompactTransparentFilterBar(
     selectedChatType: MatchChatType,
     onSelectChatType: (MatchChatType) -> Unit,
@@ -322,9 +339,9 @@ fun CompactTransparentFilterBar(
         ?: AYER_AVAILABLE_COUNTRIES.first()
 
     val currentGenderTitle = when (selectedGender) {
-        "FEMALE" -> "بنات 🌸"
-        "MALE" -> "شباب ⚡"
-        else -> "الكل 🌐"
+        "FEMALE" -> stringResource(R.string.match_gender_female)
+        "MALE" -> stringResource(R.string.match_gender_male)
+        else -> stringResource(R.string.match_gender_all)
     }
 
     // Transparent Background, Single Horizontal Row with 3 dropdown menus (Chat Type, Gender, Country) + Cost Badge
@@ -367,7 +384,7 @@ fun CompactTransparentFilterBar(
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "قائمة نوع الدردشة",
+                        contentDescription = stringResource(R.string.match_gender_menu_cd),
                         tint = AyerCyan,
                         modifier = Modifier
                             .size(17.dp)
@@ -453,7 +470,7 @@ fun CompactTransparentFilterBar(
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "قائمة النوع",
+                        contentDescription = stringResource(R.string.match_type_menu_cd),
                         tint = if (isGenderFiltered) AyerGold else AyerCyan,
                         modifier = Modifier
                             .size(17.dp)
@@ -470,9 +487,9 @@ fun CompactTransparentFilterBar(
                 minWidth = 145.dp
             ) {
                 val genderOptions = listOf(
-                    Triple("ANY", "الكل 🌐", "0🪙"),
-                    Triple("FEMALE", "بنات 🌸", "+2🪙"),
-                    Triple("MALE", "شباب ⚡", "+2🪙")
+                    Triple("ANY", stringResource(R.string.match_gender_all), "0🪙"),
+                    Triple("FEMALE", stringResource(R.string.match_gender_female), "+2🪙"),
+                    Triple("MALE", stringResource(R.string.match_gender_male), "+2🪙")
                 )
                 genderOptions.forEach { (code, title, costStr) ->
                     val isSelected = selectedGender == code
@@ -531,7 +548,7 @@ fun CompactTransparentFilterBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${currentCountryItem.flag} ${currentCountryItem.name}",
+                        text = stringResource(R.string.match_country_chip, currentCountryItem.flag, countryDisplayName(currentCountryItem.code)),
                         fontSize = 11.sp,
                         fontWeight = if (isCountryFiltered) FontWeight.Bold else FontWeight.Medium,
                         color = HuhTheme.colors.textPrimary,
@@ -540,7 +557,7 @@ fun CompactTransparentFilterBar(
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "قائمة الدول",
+                        contentDescription = stringResource(R.string.match_country_menu_cd),
                         tint = if (isCountryFiltered) AyerGold else AyerCyan,
                         modifier = Modifier
                             .size(17.dp)
@@ -701,7 +718,7 @@ fun IdleMatchingView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "👆 انقر على الكرة الأرضية لبدء المطابقة الفورية",
+                    text = stringResource(R.string.match_tap_globe_hint),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = AyerCyan
@@ -728,7 +745,7 @@ fun IdleMatchingView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "🔴 بثات الوكالات المباشرة خلف الكرة • مقطع 4ث",
+                text = stringResource(R.string.match_agency_stream_legend),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AyerGold
@@ -736,7 +753,7 @@ fun IdleMatchingView(
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Default.Movie,
-                contentDescription = "تخصيص مقطع 4 ثوانٍ",
+                contentDescription = stringResource(R.string.match_customize_4s),
                 tint = AyerCyan,
                 modifier = Modifier.size(14.dp)
             )
@@ -745,7 +762,7 @@ fun IdleMatchingView(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "تواصل عشوائي مباشر مع أشخاص حقيقيين 100%",
+            text = stringResource(R.string.match_random_humans),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = HuhTheme.colors.textPrimary,
@@ -753,7 +770,7 @@ fun IdleMatchingView(
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = "فيديو عالي الجودة • ترجمة فورية ذكية • بدون أي حسابات وهمية",
+            text = stringResource(R.string.match_quality_line),
             fontSize = 11.sp,
             color = HuhTheme.colors.textTertiary,
             textAlign = TextAlign.Center
@@ -873,7 +890,7 @@ fun SearchingReal3DGlobeView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "جاري الاتصال والبحث عن شريك متطابق... 🌍",
+                        text = stringResource(R.string.match_searching),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerGold,
@@ -903,13 +920,13 @@ fun SearchingReal3DGlobeView(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "الوجهة: ${destinationCountry.flag} ${destinationCountry.name}",
+                        text = stringResource(R.string.match_destination, destinationCountry.flag, destinationCountry.name),
                         fontSize = 12.sp,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "الفلتر: $selectedGender",
+                        text = stringResource(R.string.match_filter, selectedGender),
                         fontSize = 12.sp,
                         color = AyerCyan
                     )
@@ -927,7 +944,7 @@ fun SearchingReal3DGlobeView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "طابور المطابقة الحقيقي • انتظار ${waitSeconds}ث • المتاحون الآن: ${queueSize.coerceAtLeast(1)}",
+                        text = stringResource(R.string.match_queue, waitSeconds, queueSize.coerceAtLeast(1)),
                         fontSize = 11.sp,
                         color = Color.Gray,
                         textAlign = TextAlign.Center
@@ -945,7 +962,7 @@ fun SearchingReal3DGlobeView(
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
         ) {
-            Text("إلغاء البحث والعودة", color = Color.LightGray, fontSize = 13.sp)
+            Text(stringResource(R.string.match_cancel_search), color = Color.LightGray, fontSize = 13.sp)
         }
     }
 }
@@ -953,7 +970,7 @@ fun SearchingReal3DGlobeView(
 /**
  * Partner Found Globe Zoom View.
  * Matches user's exact specification:
- * "وعندما يجد الشريك يحدث زووم علي مكانه في الكورة الارضيه ثم تفتح المحادثة بين الطرفيين"
+ * وعندما يجد الشريك يحدث زووم على مكانه في الكرة الأرضية ثم تفتح المحادثة بين الطرفين
  */
 @Composable
 fun PartnerFoundGlobeZoomView(
@@ -1090,7 +1107,7 @@ fun PartnerFoundGlobeZoomView(
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "🎯 تم العثور على الشريك وتحديد موقعه بدقة!",
+                            text = stringResource(R.string.match_partner_found),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = AyerGold
@@ -1125,7 +1142,7 @@ fun PartnerFoundGlobeZoomView(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${candidate.age} سنة",
+                                    text = stringResource(R.string.match_years, candidate.age),
                                     fontSize = 13.sp,
                                     color = Color.LightGray
                                 )
@@ -1135,7 +1152,7 @@ fun PartnerFoundGlobeZoomView(
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
-                                        text = "موثق 🛡️",
+                                        text = stringResource(R.string.match_verified),
                                         fontSize = 10.sp,
                                         color = Color(0xFF00E676),
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
@@ -1155,7 +1172,7 @@ fun PartnerFoundGlobeZoomView(
                             Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
-                                text = "🟢 متصل الآن • جاري فتح محادثة ${chatType.title} ${chatType.iconEmoji} المباشرة...",
+                                text = stringResource(R.string.match_opening_chat, chatType.title, chatType.iconEmoji),
                                 fontSize = 11.sp,
                                 color = AyerCyan
                             )
@@ -1294,7 +1311,7 @@ fun ActiveMatchVideoContent(
                 Text(text = "🎥", fontSize = 42.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "بانتظار بث فيديو ${candidate.name} عبر LiveKit...",
+                    text = stringResource(R.string.match_waiting_stream, candidate.name),
                     color = Color.LightGray,
                     fontSize = 13.sp
                 )
@@ -1339,7 +1356,7 @@ fun ActiveMatchVideoContent(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "📍 ${candidate.country} • ${candidate.language} • 🎥 فيديو",
+                    text = stringResource(R.string.match_video_meta, candidate.country, candidate.language),
                     fontSize = 12.sp,
                     color = Color(0xFFDDDDDD)
                 )
@@ -1361,13 +1378,13 @@ fun ActiveMatchVideoContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Videocam,
-                                contentDescription = "مكالمة خاصة WebRTC",
+                                contentDescription = stringResource(R.string.match_private_call_webrtc),
                                 tint = Color.Black,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "مكالمة خاصة 🔒",
+                                text = stringResource(R.string.match_private_call),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
@@ -1389,13 +1406,13 @@ fun ActiveMatchVideoContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Translate,
-                            contentDescription = "الترجمة الفورية",
+                            contentDescription = stringResource(R.string.match_live_translation),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isTranslationEnabled) "الترجمة: تعمل" else "الترجمة: إيقاف",
+                            text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
                             fontSize = 11.sp,
                             color = Color.White
                         )
@@ -1403,8 +1420,9 @@ fun ActiveMatchVideoContent(
                 }
 
                 // Report & Block Partner button
+                val reportPartnerLabel = stringResource(R.string.match_inappropriate_behavior)
                 IconButton(
-                    onClick = { onReportPartner("سلوك غير لائق أثناء المطابقة") },
+                    onClick = { onReportPartner(reportPartnerLabel) },
                     modifier = Modifier
                         .size(36.dp)
                         .background(Color.Red.copy(alpha = 0.3f), CircleShape)
@@ -1412,7 +1430,7 @@ fun ActiveMatchVideoContent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Flag,
-                        contentDescription = "إبلاغ وحظر",
+                        contentDescription = stringResource(R.string.match_report_and_block),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1446,7 +1464,7 @@ fun ActiveMatchVideoContent(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "كاميرتك 🤳",
+                    text = stringResource(R.string.match_your_camera),
                     fontSize = 10.sp,
                     color = Color.LightGray
                 )
@@ -1464,7 +1482,7 @@ fun ActiveMatchVideoContent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,
-                        contentDescription = "تبديل الكاميرا",
+                        contentDescription = stringResource(R.string.match_switch_camera),
                         tint = Color.White,
                         modifier = Modifier
                             .size(18.dp)
@@ -1475,7 +1493,7 @@ fun ActiveMatchVideoContent(
                     )
                     Icon(
                         imageVector = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                        contentDescription = "كتم الصوت",
+                        contentDescription = stringResource(R.string.match_mute_audio),
                         tint = if (isMuted) Color.Red else Color.White,
                         modifier = Modifier
                             .size(18.dp)
@@ -1570,7 +1588,7 @@ fun ActiveMatchVideoContent(
                 OutlinedTextField(
                     value = messageInput,
                     onValueChange = { messageInput = it },
-                    placeholder = { Text("اكتب رسالة مترجمة...", fontSize = 12.sp, color = Color.Gray) },
+                    placeholder = { Text(stringResource(R.string.match_type_translated_msg), fontSize = 12.sp, color = Color.Gray) },
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -1599,7 +1617,7 @@ fun ActiveMatchVideoContent(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "إرسال",
+                        contentDescription = stringResource(R.string.match_send),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1621,9 +1639,9 @@ fun ActiveMatchVideoContent(
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة")
+                    Icon(imageVector = Icons.Default.CallEnd, contentDescription = stringResource(R.string.match_end_call))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("إنهاء")
+                    Text(stringResource(R.string.match_end))
                 }
 
                 // Skip to Next Match (تخطي)
@@ -1636,7 +1654,7 @@ fun ActiveMatchVideoContent(
                         .testTag("skip_match_button")
                 ) {
                     Text(
-                        text = "تخطي ومطابقة جديدة ⏩",
+                        text = stringResource(R.string.match_skip_new),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -1748,7 +1766,7 @@ fun ActiveMatchVoiceContent(
                         AgeVerifiedBadge()
                     }
                     Text(
-                        text = "🎙️ مكالمة صوتية HD • ${candidate.country}",
+                        text = stringResource(R.string.match_voice_meta, candidate.country),
                         fontSize = 12.sp,
                         color = AyerCyan
                     )
@@ -1767,13 +1785,13 @@ fun ActiveMatchVoiceContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Translate,
-                                contentDescription = "ترجمة صوتية",
+                                contentDescription = stringResource(R.string.match_voice_translation),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isTranslationEnabled) "ترجمة: تعمل" else "ترجمة: إيقاف",
+                                text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
                                 fontSize = 11.sp,
                                 color = Color.White
                             )
@@ -1788,7 +1806,7 @@ fun ActiveMatchVoiceContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Flag,
-                            contentDescription = "إبلاغ",
+                            contentDescription = stringResource(R.string.match_report),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1854,7 +1872,7 @@ fun ActiveMatchVoiceContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isMuted) "صوتك مكتوم 🔇" else "الميكروفون نشط 🎙️ • الطرف الآخر يستمع",
+                        text = if (isMuted) stringResource(R.string.match_your_mic_muted) else stringResource(R.string.match_mic_active),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isMuted) Color(0xFFFF5252) else Color.White
@@ -1881,7 +1899,7 @@ fun ActiveMatchVoiceContent(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                            contentDescription = "كتم الميكروفون",
+                            contentDescription = stringResource(R.string.match_mute_mic),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)
                         )
@@ -1901,7 +1919,7 @@ fun ActiveMatchVoiceContent(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isSpeakerOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
-                            contentDescription = "مكبر الصوت",
+                            contentDescription = stringResource(R.string.match_speaker),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)
                         )
@@ -1966,7 +1984,7 @@ fun ActiveMatchVoiceContent(
                 OutlinedTextField(
                     value = messageInput,
                     onValueChange = { messageInput = it },
-                    placeholder = { Text("أرسل رسالة نصية أثناء المكالمة...", fontSize = 12.sp, color = Color.Gray) },
+                    placeholder = { Text(stringResource(R.string.match_type_msg_in_call), fontSize = 12.sp, color = Color.Gray) },
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -1995,7 +2013,7 @@ fun ActiveMatchVoiceContent(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "إرسال",
+                        contentDescription = stringResource(R.string.match_send),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -2016,9 +2034,9 @@ fun ActiveMatchVoiceContent(
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة")
+                    Icon(imageVector = Icons.Default.CallEnd, contentDescription = stringResource(R.string.match_end_call))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("إنهاء المكالمة")
+                    Text(stringResource(R.string.match_end_call))
                 }
 
                 Button(
@@ -2030,7 +2048,7 @@ fun ActiveMatchVoiceContent(
                         .testTag("skip_match_button")
                 ) {
                     Text(
-                        text = "تخطي ومطابقة جديدة ⏩",
+                        text = stringResource(R.string.match_skip_new),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -2124,7 +2142,7 @@ fun ActiveMatchTextContent(
                             AgeVerifiedBadge()
                         }
                         Text(
-                            text = "💬 دردشة كتابية فورية • ${candidate.country}",
+                            text = stringResource(R.string.match_text_meta, candidate.country),
                             fontSize = 11.sp,
                             color = AyerCyan
                         )
@@ -2139,7 +2157,7 @@ fun ActiveMatchTextContent(
                         color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
                     ) {
                         Text(
-                            text = if (isTranslationEnabled) "ترجمة: تعمل" else "ترجمة: إيقاف",
+                            text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
                             fontSize = 10.sp,
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
@@ -2154,7 +2172,7 @@ fun ActiveMatchTextContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CallEnd,
-                            contentDescription = "إنهاء",
+                            contentDescription = stringResource(R.string.match_end),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -2178,7 +2196,7 @@ fun ActiveMatchTextContent(
                     .testTag("match_chat_messages_list")
             ) {
                 items(chatMessages) { msg ->
-                    val isMe = msg.senderName.contains("أنت") || msg.senderName.contains("You")
+                    val isMe = msg.senderName.contains(stringResource(R.string.match_you)) || msg.senderName.contains("You")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2278,7 +2296,7 @@ fun ActiveMatchTextContent(
             OutlinedTextField(
                 value = messageInput,
                 onValueChange = { messageInput = it },
-                placeholder = { Text("اكتب رسالة فورية...", fontSize = 12.sp, color = Color.Gray) },
+                placeholder = { Text(stringResource(R.string.match_type_instant_msg), fontSize = 12.sp, color = Color.Gray) },
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
@@ -2314,7 +2332,7 @@ fun ActiveMatchTextContent(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "إرسال",
+                    contentDescription = stringResource(R.string.match_send),
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
@@ -2334,7 +2352,7 @@ fun ActiveMatchTextContent(
                 .testTag("skip_match_button")
         ) {
             Text(
-                text = "تخطي ومطابقة شريك جديد ⏩",
+                text = stringResource(R.string.match_skip_new_partner),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -2469,7 +2487,7 @@ fun AgencyStreamMotionCard(
                                 .background(Color.White, CircleShape)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text(text = "بث", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = stringResource(R.string.match_broadcast), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
 
@@ -2480,7 +2498,7 @@ fun AgencyStreamMotionCard(
                     border = BorderStroke(0.5.dp, AyerGold.copy(alpha = 0.7f))
                 ) {
                     Text(
-                        text = "💎 ${stream.agencyName?.take(9) ?: "وكالة"}",
+                        text = "💎 ${stream.agencyName?.take(9) ?: stringResource(R.string.match_agency)}",
                         fontSize = 8.sp,
                         color = AyerGold,
                         fontWeight = FontWeight.Bold,
@@ -2618,13 +2636,13 @@ fun MatchScreenBottomActionDeck(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "بدء المطابقة العشوائية ⚡",
+                                text = stringResource(R.string.match_start_random),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
                             )
                             Text(
-                                text = "اتصال مباشر بأشخاص حقيقيين 100%",
+                                text = stringResource(R.string.match_direct_real_people),
                                 fontSize = 10.sp,
                                 color = Color.White.copy(alpha = 0.85f)
                             )
@@ -2664,8 +2682,8 @@ fun MatchScreenBottomActionDeck(
             ModernHorizontalActionCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Mic,
-                title = "صوت فقط",
-                subtitle = "1🪙 سريع",
+                title = stringResource(R.string.match_voice_only),
+                subtitle = stringResource(R.string.match_fast_1coin),
                 accentColor = AyerCyan,
                 onClick = onVoiceMatch
             )
@@ -2674,8 +2692,8 @@ fun MatchScreenBottomActionDeck(
             ModernHorizontalActionCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Diamond,
-                title = "رادار VIP",
-                subtitle = "أولوية 👑",
+                title = stringResource(R.string.match_vip_radar),
+                subtitle = stringResource(R.string.match_priority),
                 accentColor = AyerGold,
                 onClick = onVipMatch
             )
@@ -2684,8 +2702,8 @@ fun MatchScreenBottomActionDeck(
             ModernHorizontalActionCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Movie,
-                title = "مقطع 4ث",
-                subtitle = "تحكم الوكالة",
+                title = stringResource(R.string.match_clip_4s),
+                subtitle = stringResource(R.string.match_agency_control),
                 accentColor = AyerPrimary,
                 onClick = onOpenClipManager
             )
@@ -2761,11 +2779,13 @@ fun AgencyClipManagerDialog(
     onDismiss: () -> Unit
 ) {
     var selectedStream by remember { mutableStateOf(liveStreams.firstOrNull()) }
+    val fallbackClipTitle = stringResource(R.string.match_featured_clip)
+    val fallbackAgencyName = stringResource(R.string.match_agency_name_sample)
     var clipTitle by remember(selectedStream) {
-        mutableStateOf(selectedStream?.previewClipTitle ?: "مقطع بث مميز (4 ثوانٍ)")
+        mutableStateOf(selectedStream?.previewClipTitle ?: fallbackClipTitle)
     }
     var agencyName by remember(selectedStream) {
-        mutableStateOf(selectedStream?.agencyName ?: "وكالة النجوم الدولية")
+        mutableStateOf(selectedStream?.agencyName ?: fallbackAgencyName)
     }
 
     AlertDialog(
@@ -2775,7 +2795,7 @@ fun AgencyClipManagerDialog(
                 Icon(imageVector = Icons.Default.Movie, contentDescription = null, tint = AyerGold)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "إدارة مقطع 4 ثوانٍ (الوكيل والأدمن)",
+                    text = stringResource(R.string.match_manage_4s_clip),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = AyerGold
@@ -2785,13 +2805,13 @@ fun AgencyClipManagerDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "حدد البث وخصّص مقطع المعاينة المتحرك (4 ثوانٍ) الذي يظهر للمستخدمين خلف الكرة الأرضية في شاشة المطابقة:",
+                    text = stringResource(R.string.match_clip_description),
                     fontSize = 11.sp,
                     color = Color.LightGray
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(text = "اختر البث المعني:", fontSize = 11.sp, color = AyerCyan)
+                Text(text = stringResource(R.string.match_pick_stream), fontSize = 11.sp, color = AyerCyan)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
@@ -2821,7 +2841,7 @@ fun AgencyClipManagerDialog(
                 OutlinedTextField(
                     value = clipTitle,
                     onValueChange = { clipTitle = it },
-                    label = { Text("عنوان المقطع 4 ثوانٍ") },
+                    label = { Text(stringResource(R.string.match_clip_title_label)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2837,7 +2857,7 @@ fun AgencyClipManagerDialog(
                 OutlinedTextField(
                     value = agencyName,
                     onValueChange = { agencyName = it },
-                    label = { Text("اسم الوكالة الراعية") },
+                    label = { Text(stringResource(R.string.match_agency_sponsor_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2851,7 +2871,7 @@ fun AgencyClipManagerDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Live 4-second preview inside dialog
-                Text(text = "معاينة حية للمقطع المتحرك (4 ثوانٍ):", fontSize = 11.sp, color = AyerGold)
+                Text(text = stringResource(R.string.match_clip_live_preview), fontSize = 11.sp, color = AyerGold)
                 Spacer(modifier = Modifier.height(4.dp))
                 selectedStream?.let { stream ->
                     Box(
@@ -2876,12 +2896,12 @@ fun AgencyClipManagerDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = AyerGold)
             ) {
-                Text("حفظ وتثبيت في الرادار", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.match_save_pin_radar), color = Color.Black, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = Color.Gray)
+                Text(stringResource(R.string.match_cancel), color = Color.Gray)
             }
         },
         containerColor = AyerSurfaceElevated
@@ -2915,12 +2935,12 @@ private fun MatchChatJumpToBottomButton(
             ) {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "الانتقال لأحدث الرسائل",
+                    contentDescription = stringResource(R.string.match_jump_latest),
                     tint = AyerCyan,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "أحدث الرسائل ↓",
+                    text = stringResource(R.string.match_latest_messages),
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
