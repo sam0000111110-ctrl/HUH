@@ -19,6 +19,100 @@ export const COINS_PER_USD = 250; // $0.0040/coin < net Play proceeds on cheapes
 export const MIN_PAYOUT_COINS = 500;
 export const PAYOUT_HOLD_HOURS = 24;
 export const PAYOUT_HOLD_MS = PAYOUT_HOLD_HOURS * 60 * 60 * 1000;
+
+// ==========================================================
+// Broadcast badges: config-driven levels from broadcast hours + total views
+// ==========================================================
+export const MAX_BADGE_LEVELS = 20;
+export const MAX_BROADCAST_SESSION_SECONDS = 12 * 60 * 60; // anti-abuse cap per single session
+export const MAX_SESSION_JOINS = 1_000_000;
+export const BADGE_ADMIN_USERS_LIMIT = 500;
+
+export const DEFAULT_BADGE_LEVELS = Object.freeze([
+  { level: 1, nameAr: 'موهبة صاعدة', nameEn: 'Rising Talent', minBroadcastSeconds: 18000, minTotalViews: 100 },
+  { level: 2, nameAr: 'مذيع نشيط', nameEn: 'Active Broadcaster', minBroadcastSeconds: 72000, minTotalViews: 500 },
+  { level: 3, nameAr: 'نجم الشاشة', nameEn: 'Screen Star', minBroadcastSeconds: 180000, minTotalViews: 2000 },
+  { level: 4, nameAr: 'محترف البث', nameEn: 'Broadcast Pro', minBroadcastSeconds: 432000, minTotalViews: 5000 },
+  { level: 5, nameAr: 'نجم ذهبي', nameEn: 'Golden Star', minBroadcastSeconds: 1080000, minTotalViews: 15000 },
+  { level: 6, nameAr: 'أسطورة محلية', nameEn: 'Local Legend', minBroadcastSeconds: 2160000, minTotalViews: 40000 },
+  { level: 7, nameAr: 'أيقونة', nameEn: 'Icon', minBroadcastSeconds: 4320000, minTotalViews: 100000 },
+  { level: 8, nameAr: 'سوبر ستار', nameEn: 'Superstar', minBroadcastSeconds: 9000000, minTotalViews: 250000 },
+  { level: 9, nameAr: 'أسطورة عالمية', nameEn: 'Global Legend', minBroadcastSeconds: 18000000, minTotalViews: 600000 },
+  { level: 10, nameAr: 'ملك البث', nameEn: 'Broadcast King', minBroadcastSeconds: 36000000, minTotalViews: 1500000 }
+]);
+
+function toNonNegInt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.floor(n);
+}
+
+export function validateBadgeLevels(levels) {
+  if (!Array.isArray(levels) || levels.length === 0 || levels.length > MAX_BADGE_LEVELS) {
+    throw new CallEngineError('INVALID_BADGE_LEVELS', `عدد مستويات الشارات يجب أن يكون بين 1 و ${MAX_BADGE_LEVELS}`, 400);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const raw of levels) {
+    const level = toNonNegInt(raw?.level);
+    if (!level || level < 1 || level > MAX_BADGE_LEVELS || seen.has(level)) {
+      throw new CallEngineError('INVALID_BADGE_LEVELS', 'أرقام المستويات يجب أن تكون فريدة بين 1 و ' + MAX_BADGE_LEVELS, 400);
+    }
+    seen.add(level);
+    const nameAr = String(raw?.nameAr || '').trim();
+    const nameEn = String(raw?.nameEn || '').trim();
+    if (!nameAr || nameAr.length > 60 || nameEn.length > 60) {
+      throw new CallEngineError('INVALID_BADGE_LEVELS', 'اسم الشارة مطلوب (60 حرف كحد أقصى)', 400);
+    }
+    const minBroadcastSeconds = toNonNegInt(raw?.minBroadcastSeconds);
+    const minTotalViews = toNonNegInt(raw?.minTotalViews);
+    if (minBroadcastSeconds === null || minTotalViews === null) {
+      throw new CallEngineError('INVALID_BADGE_LEVELS', 'حدود المستوى يجب أن تكون أرقاماً صحيحة غير سالبة', 400);
+    }
+    out.push({ level, nameAr, nameEn, minBroadcastSeconds, minTotalViews });
+  }
+  out.sort((a, b) => a.level - b.level);
+  for (let i = 1; i < out.length; i += 1) {
+    const prev = out[i - 1];
+    const cur = out[i];
+    if (cur.minBroadcastSeconds < prev.minBroadcastSeconds || cur.minTotalViews < prev.minTotalViews) {
+      throw new CallEngineError(
+        'INVALID_BADGE_LEVELS',
+        `حدود المستوى ${cur.level} يجب ألا تقل عن حدود المستوى ${prev.level} (ترتيب تصاعدي)`,
+        400
+      );
+    }
+  }
+  return out;
+}
+
+export function computeBadgeLevel({ totalBroadcastSeconds = 0, totalViews = 0 } = {}, levels = DEFAULT_BADGE_LEVELS) {
+  const hoursOk = Number(totalBroadcastSeconds) || 0;
+  const viewsOk = Number(totalViews) || 0;
+  let current = 0;
+  for (const cfg of levels) {
+    if (hoursOk >= cfg.minBroadcastSeconds && viewsOk >= cfg.minTotalViews) {
+      current = Math.max(current, cfg.level);
+    }
+  }
+  return current;
+}
+
+export function badgeProgress({ totalBroadcastSeconds = 0, totalViews = 0 } = {}, levels = DEFAULT_BADGE_LEVELS) {
+  const currentLevel = computeBadgeLevel({ totalBroadcastSeconds, totalViews }, levels);
+  const currentBadge = levels.find((l) => l.level === currentLevel) || null;
+  const nextBadge = levels.filter((l) => l.level > currentLevel).sort((a, b) => a.level - b.level)[0] || null;
+  return {
+    currentLevel,
+    currentBadge: currentBadge ? { ...currentBadge } : null,
+    nextBadge: nextBadge ? { ...nextBadge } : null
+  };
+}
+
+function sanitizePhoneNumber(value) {
+  const digits = String(value || '').replace(/[^0-9+]/g, '').slice(0, 20);
+  return digits;
+}
 export const DAILY_BONUS_COINS = 10;
 export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const DAILY_FREE_REWARD_CAP_COINS = 25;
@@ -254,6 +348,9 @@ export class MemoryLedgerStore {
     this.agencyMemberships = new Map();
     this.payoutRequests = new Map();
     this.ageVerifications = new Map();
+    this.badgeLevels = DEFAULT_BADGE_LEVELS.map((l) => ({ ...l }));
+    this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
+    this.broadcastSessions = new Map(); // streamId -> session record
     this.underageDeviceLocks = new Map(); // deviceHash -> { uid, dobSubmitted, reason, lockedAtMs }
     this.moderationReports = new Map();
     this.moderationSamples = new Map();
@@ -277,7 +374,7 @@ export class MemoryLedgerStore {
     return run;
   }
 
-  _ensureUserSync({ uid, displayName = '', email = '' }) {
+  _ensureUserSync({ uid, displayName = '', email = '', phoneNumber = '' }) {
     const safeUid = String(uid || '').trim();
     if (!safeUid) {
       throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
@@ -289,6 +386,7 @@ export class MemoryLedgerStore {
         uid: safeUid,
         displayName: isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم Ayer'),
         email: email || '',
+        phoneNumber: sanitizePhoneNumber(phoneNumber),
         photoUrl: null,
         bio: '',
         country: '',
@@ -327,6 +425,8 @@ export class MemoryLedgerStore {
     } else {
       if (displayName && !user.displayName) user.displayName = displayName;
       if (email && !user.email) user.email = email;
+      const safePhone = sanitizePhoneNumber(phoneNumber);
+      if (safePhone) user.phoneNumber = safePhone;
     }
 
     if (!this.wallets.has(safeUid)) {
@@ -461,6 +561,128 @@ export class MemoryLedgerStore {
         details: split
       });
       return { ...this.economyConfig };
+    });
+  }
+
+  // ==========================================================
+  // Broadcast badges (Memory store)
+  // ==========================================================
+  async getBadgeLevels() {
+    return this._withLock(() => this.badgeLevels.map((l) => ({ ...l })));
+  }
+
+  async updateBadgeLevels({ reviewerUid, levels }) {
+    return this._withLock(() => {
+      const validated = validateBadgeLevels(levels);
+      this.badgeLevels = validated;
+      for (const stats of this.broadcasterStats.values()) {
+        stats.currentLevel = computeBadgeLevel(stats, this.badgeLevels);
+      }
+      this._auditSync({
+        actorUid: reviewerUid,
+        action: 'UPDATE_BADGE_LEVELS',
+        targetId: 'badge_levels',
+        details: { levels: validated }
+      });
+      return this.badgeLevels.map((l) => ({ ...l }));
+    });
+  }
+
+  _badgeStatusFor(uid) {
+    const stats = this.broadcasterStats.get(uid) || {
+      uid,
+      totalBroadcastSeconds: 0,
+      totalViews: 0,
+      currentLevel: 0
+    };
+    return {
+      stats: { ...stats },
+      ...badgeProgress(stats, this.badgeLevels)
+    };
+  }
+
+  async getMyBadgeStatus(uid) {
+    return this._withLock(() => {
+      this._ensureUserSync({ uid });
+      return this._badgeStatusFor(uid);
+    });
+  }
+
+  async recordBroadcastSession({ streamId, hostUid, startedAtMs, endedAtMs, totalJoins = 0, peakViewers = 0 }) {
+    return this._withLock(() => {
+      const safeStreamId = String(streamId || '').trim();
+      const safeHost = String(hostUid || '').trim();
+      if (!safeStreamId || !safeHost) {
+        throw new CallEngineError('INVALID_BROADCAST_SESSION', 'بيانات جلسة البث غير مكتملة', 400);
+      }
+      if (this.broadcastSessions.has(safeStreamId)) {
+        return { duplicate: true, levelUp: null, ...this._badgeStatusFor(safeHost) };
+      }
+      const start = Number(startedAtMs);
+      const end = Number(endedAtMs);
+      let durationSeconds = Math.floor((end - start) / 1000);
+      if (!Number.isFinite(durationSeconds) || durationSeconds < 0) durationSeconds = 0;
+      if (durationSeconds > MAX_BROADCAST_SESSION_SECONDS) durationSeconds = MAX_BROADCAST_SESSION_SECONDS;
+      const joins = Math.max(0, Math.min(Math.floor(Number(totalJoins) || 0), MAX_SESSION_JOINS));
+      const peak = Math.max(0, Math.min(Math.floor(Number(peakViewers) || 0), MAX_SESSION_JOINS));
+
+      this._ensureUserSync({ uid: safeHost });
+      const session = {
+        id: `bs_${crypto.randomUUID()}`,
+        streamId: safeStreamId,
+        hostUid: safeHost,
+        startedAtMs: Number.isFinite(start) ? start : 0,
+        endedAtMs: Number.isFinite(end) ? end : 0,
+        durationSeconds,
+        totalJoins: joins,
+        peakViewers: peak,
+        createdAtMs: this.now()
+      };
+      this.broadcastSessions.set(safeStreamId, session);
+
+      let stats = this.broadcasterStats.get(safeHost);
+      if (!stats) {
+        stats = { uid: safeHost, totalBroadcastSeconds: 0, totalViews: 0, currentLevel: 0, updatedAtMs: 0 };
+        this.broadcasterStats.set(safeHost, stats);
+      }
+      const prevLevel = stats.currentLevel;
+      stats.totalBroadcastSeconds += durationSeconds;
+      stats.totalViews += joins;
+      stats.currentLevel = computeBadgeLevel(stats, this.badgeLevels);
+      stats.updatedAtMs = this.now();
+      const levelUp = stats.currentLevel > prevLevel
+        ? { fromLevel: prevLevel, toLevel: stats.currentLevel }
+        : null;
+      if (levelUp) {
+        this._auditSync({
+          actorUid: 'system_badges',
+          action: 'BADGE_LEVEL_UP',
+          targetId: safeHost,
+          details: { fromLevel: prevLevel, toLevel: stats.currentLevel, streamId: safeStreamId }
+        });
+      }
+      return { duplicate: false, session: { ...session }, levelUp, ...this._badgeStatusFor(safeHost) };
+    });
+  }
+
+  async listBadgeUsers({ phoneOnly = true } = {}) {
+    return this._withLock(() => {
+      const out = [];
+      for (const user of this.users.values()) {
+        if (user.uid === PLATFORM_TREASURY_UID) continue;
+        if (phoneOnly && !String(user.phoneNumber || '').trim()) continue;
+        const stats = this.broadcasterStats.get(user.uid);
+        out.push({
+          uid: user.uid,
+          displayName: user.displayName,
+          phoneNumber: user.phoneNumber || '',
+          totalBroadcastSeconds: stats?.totalBroadcastSeconds || 0,
+          totalViews: stats?.totalViews || 0,
+          currentLevel: stats?.currentLevel || 0
+        });
+      }
+      out.sort((a, b) => b.totalBroadcastSeconds - a.totalBroadcastSeconds || b.totalViews - a.totalViews);
+      return out.slice(0, BADGE_ADMIN_USERS_LIMIT);
     });
   }
 
@@ -2085,21 +2307,23 @@ export class PostgresLedgerStore {
     }
   }
 
-  async _ensureUserTx(client, { uid, displayName = '', email = '' }) {
+  async _ensureUserTx(client, { uid, displayName = '', email = '', phoneNumber = '' }) {
     const safeUid = String(uid || '').trim();
     if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
     const isTreasury = safeUid === PLATFORM_TREASURY_UID;
     await client.query(
-      `INSERT INTO users (uid, display_name, email, referral_code, is_admin, admin_role)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (uid) DO UPDATE SET
          display_name = CASE WHEN users.display_name = '' THEN EXCLUDED.display_name ELSE users.display_name END,
          email = CASE WHEN users.email = '' THEN EXCLUDED.email ELSE users.email END,
+         phone_number = CASE WHEN EXCLUDED.phone_number <> '' THEN EXCLUDED.phone_number ELSE users.phone_number END,
          updated_at = NOW()`,
       [
         safeUid,
         isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم Ayer'),
         email || '',
+        sanitizePhoneNumber(phoneNumber),
         generateReferralCode(safeUid),
         isTreasury,
         isTreasury ? 'SUPER_ADMIN' : 'NONE'
@@ -2171,6 +2395,7 @@ export class PostgresLedgerStore {
       uid: r.uid,
       displayName: r.display_name,
       email: r.email,
+      phoneNumber: r.phone_number || '',
       photoUrl: r.photo_url,
       bio: r.bio,
       country: r.country,
@@ -2333,6 +2558,159 @@ export class PostgresLedgerStore {
       );
 
       return { ...current, ...split };
+    });
+  }
+
+  // ==========================================================
+  // Broadcast badges (Postgres store)
+  // ==========================================================
+  async _getBadgeLevelsTx(client) {
+    const res = await client.query(`SELECT level, name_ar, name_en, min_broadcast_seconds, min_total_views FROM badge_levels ORDER BY level`);
+    if (res.rowCount === 0) return DEFAULT_BADGE_LEVELS.map((l) => ({ ...l }));
+    return res.rows.map((r) => ({
+      level: Number(r.level),
+      nameAr: r.name_ar,
+      nameEn: r.name_en || '',
+      minBroadcastSeconds: Number(r.min_broadcast_seconds),
+      minTotalViews: Number(r.min_total_views)
+    }));
+  }
+
+  async getBadgeLevels() {
+    return this._withTx((c) => this._getBadgeLevelsTx(c));
+  }
+
+  async updateBadgeLevels({ reviewerUid, levels }) {
+    return this._withTx(async (c) => {
+      const validated = validateBadgeLevels(levels);
+      await c.query(`DELETE FROM badge_levels`);
+      for (const l of validated) {
+        await c.query(
+          `INSERT INTO badge_levels (level, name_ar, name_en, min_broadcast_seconds, min_total_views, updated_by, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,NOW())`,
+          [l.level, l.nameAr, l.nameEn, l.minBroadcastSeconds, l.minTotalViews, reviewerUid]
+        );
+      }
+      // Re-derive every stored level from the new config so levels always match totals + config.
+      const statsRes = await c.query(`SELECT uid, total_broadcast_seconds, total_views, current_level FROM broadcaster_stats FOR UPDATE`);
+      for (const row of statsRes.rows) {
+        const next = computeBadgeLevel(
+          { totalBroadcastSeconds: Number(row.total_broadcast_seconds), totalViews: Number(row.total_views) },
+          validated
+        );
+        if (next !== Number(row.current_level)) {
+          await c.query(`UPDATE broadcaster_stats SET current_level=$2, updated_at=NOW() WHERE uid=$1`, [row.uid, next]);
+        }
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'UPDATE_BADGE_LEVELS','badge_levels',$2)`,
+        [reviewerUid, JSON.stringify({ levels: validated })]
+      );
+      return validated.map((l) => ({ ...l }));
+    });
+  }
+
+  async _badgeStatusForTx(client, uid) {
+    const levels = await this._getBadgeLevelsTx(client);
+    const res = await client.query(
+      `SELECT total_broadcast_seconds, total_views, current_level FROM broadcaster_stats WHERE uid = $1`,
+      [uid]
+    );
+    const r = res.rows[0];
+    const stats = {
+      uid,
+      totalBroadcastSeconds: r ? Number(r.total_broadcast_seconds) : 0,
+      totalViews: r ? Number(r.total_views) : 0,
+      currentLevel: r ? Number(r.current_level) : 0
+    };
+    return { stats, ...badgeProgress(stats, levels) };
+  }
+
+  async getMyBadgeStatus(uid) {
+    return this._withTx(async (c) => {
+      await this._ensureUserTx(c, { uid });
+      return this._badgeStatusForTx(c, uid);
+    });
+  }
+
+  async recordBroadcastSession({ streamId, hostUid, startedAtMs, endedAtMs, totalJoins = 0, peakViewers = 0 }) {
+    return this._withTx(async (c) => {
+      const safeStreamId = String(streamId || '').trim();
+      const safeHost = String(hostUid || '').trim();
+      if (!safeStreamId || !safeHost) {
+        throw new CallEngineError('INVALID_BROADCAST_SESSION', 'بيانات جلسة البث غير مكتملة', 400);
+      }
+      const start = Number(startedAtMs);
+      const end = Number(endedAtMs);
+      let durationSeconds = Math.floor((end - start) / 1000);
+      if (!Number.isFinite(durationSeconds) || durationSeconds < 0) durationSeconds = 0;
+      if (durationSeconds > MAX_BROADCAST_SESSION_SECONDS) durationSeconds = MAX_BROADCAST_SESSION_SECONDS;
+      const joins = Math.max(0, Math.min(Math.floor(Number(totalJoins) || 0), MAX_SESSION_JOINS));
+      const peak = Math.max(0, Math.min(Math.floor(Number(peakViewers) || 0), MAX_SESSION_JOINS));
+
+      await this._ensureUserTx(c, { uid: safeHost });
+      const ins = await c.query(
+        `INSERT INTO broadcast_sessions (id, stream_id, host_uid, started_at_ms, ended_at_ms, duration_seconds, total_joins, peak_viewers)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (stream_id) DO NOTHING RETURNING id`,
+        [`bs_${crypto.randomUUID()}`, safeStreamId, safeHost, Number.isFinite(start) ? start : 0, Number.isFinite(end) ? end : 0, durationSeconds, joins, peak]
+      );
+      if (ins.rowCount === 0) {
+        return { duplicate: true, levelUp: null, ...(await this._badgeStatusForTx(c, safeHost)) };
+      }
+
+      const levels = await this._getBadgeLevelsTx(c);
+      const up = await c.query(
+        `INSERT INTO broadcaster_stats (uid, total_broadcast_seconds, total_views, current_level, updated_at)
+         VALUES ($1,$2,$3,0,NOW())
+         ON CONFLICT (uid) DO UPDATE SET
+           total_broadcast_seconds = broadcaster_stats.total_broadcast_seconds + EXCLUDED.total_broadcast_seconds,
+           total_views = broadcaster_stats.total_views + EXCLUDED.total_views,
+           updated_at = NOW()
+         RETURNING total_broadcast_seconds, total_views, current_level`,
+        [safeHost, durationSeconds, joins]
+      );
+      const prevLevel = Number(up.rows[0].current_level);
+      const totals = {
+        totalBroadcastSeconds: Number(up.rows[0].total_broadcast_seconds),
+        totalViews: Number(up.rows[0].total_views)
+      };
+      const newLevel = computeBadgeLevel(totals, levels);
+      if (newLevel !== prevLevel) {
+        await c.query(`UPDATE broadcaster_stats SET current_level=$2, updated_at=NOW() WHERE uid=$1`, [safeHost, newLevel]);
+      }
+      const levelUp = newLevel > prevLevel ? { fromLevel: prevLevel, toLevel: newLevel } : null;
+      if (levelUp) {
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system_badges','BADGE_LEVEL_UP',$1,$2)`,
+          [safeHost, JSON.stringify({ fromLevel: prevLevel, toLevel: newLevel, streamId: safeStreamId })]
+        );
+      }
+      return { duplicate: false, levelUp, ...(await this._badgeStatusForTx(c, safeHost)) };
+    });
+  }
+
+  async listBadgeUsers({ phoneOnly = true } = {}) {
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `SELECT u.uid, u.display_name, u.phone_number,
+                COALESCE(s.total_broadcast_seconds, 0) AS tbs,
+                COALESCE(s.total_views, 0) AS tv,
+                COALESCE(s.current_level, 0) AS lvl
+         FROM users u
+         LEFT JOIN broadcaster_stats s ON s.uid = u.uid
+         WHERE u.uid <> $1 AND ($2::boolean = false OR u.phone_number <> '')
+         ORDER BY tbs DESC, tv DESC
+         LIMIT $3`,
+        [PLATFORM_TREASURY_UID, Boolean(phoneOnly), BADGE_ADMIN_USERS_LIMIT]
+      );
+      return res.rows.map((r) => ({
+        uid: r.uid,
+        displayName: r.display_name,
+        phoneNumber: r.phone_number || '',
+        totalBroadcastSeconds: Number(r.tbs),
+        totalViews: Number(r.tv),
+        currentLevel: Number(r.lvl)
+      }));
     });
   }
 

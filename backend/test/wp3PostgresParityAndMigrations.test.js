@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import {
   MemoryLedgerStore,
   PostgresLedgerStore,
-  PLATFORM_TREASURY_UID
+  PLATFORM_TREASURY_UID,
+  DEFAULT_BADGE_LEVELS
 } from '../src/ledgerStore.js';
 import { PostgresCallStore } from '../src/callStore.js';
 import {
@@ -59,7 +60,10 @@ function createStatefulPgHarness() {
     callGovernanceConfig: null,
     callSessions: new Map(),
     callAlerts: new Map(),
-    callCompletions: new Map()
+    callCompletions: new Map(),
+    badgeLevels: new Map(),
+    broadcasterStats: new Map(),
+    broadcastSessions: new Map()
   });
 
   let state = freshState();
@@ -89,7 +93,10 @@ function createStatefulPgHarness() {
       callGovernanceConfig: src.callGovernanceConfig ? JSON.parse(JSON.stringify(src.callGovernanceConfig)) : null,
       callSessions: new Map(Array.from(src.callSessions.entries(), ([k, v]) => [k, JSON.parse(JSON.stringify(v))])),
       callAlerts: new Map(Array.from(src.callAlerts.entries(), ([k, v]) => [k, JSON.parse(JSON.stringify(v))])),
-      callCompletions: new Map(Array.from(src.callCompletions.entries(), ([k, v]) => [k, JSON.parse(JSON.stringify(v))]))
+      callCompletions: new Map(Array.from(src.callCompletions.entries(), ([k, v]) => [k, JSON.parse(JSON.stringify(v))])),
+      badgeLevels: new Map(Array.from(src.badgeLevels.entries(), ([k, v]) => [k, { ...v }])),
+      broadcasterStats: new Map(Array.from(src.broadcasterStats.entries(), ([k, v]) => [k, { ...v }])),
+      broadcastSessions: new Map(Array.from(src.broadcastSessions.entries(), ([k, v]) => [k, { ...v }]))
     };
   }
 
@@ -154,6 +161,27 @@ function createStatefulPgHarness() {
       }
       return { rowCount: 0, rows: [] };
     }
+    if (
+      q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number') ||
+      q.includes('CREATE TABLE IF NOT EXISTS badge_levels') ||
+      q.includes('CREATE TABLE IF NOT EXISTS broadcaster_stats') ||
+      q.includes('CREATE TABLE IF NOT EXISTS broadcast_sessions')
+    ) {
+      if (q.includes('INSERT INTO badge_levels')) {
+        for (const l of DEFAULT_BADGE_LEVELS) {
+          if (!state.badgeLevels.has(l.level)) {
+            state.badgeLevels.set(l.level, {
+              level: l.level,
+              name_ar: l.nameAr,
+              name_en: l.nameEn,
+              min_broadcast_seconds: l.minBroadcastSeconds,
+              min_total_views: l.minTotalViews
+            });
+          }
+        }
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('INTENTIONAL_BAD_SQL_FOR_TEST')) {
       const err = new Error('syntax error at or near "INTENTIONAL_BAD_SQL_FOR_TEST"');
       err.code = '42601';
@@ -187,8 +215,8 @@ function createStatefulPgHarness() {
     }
 
     // Users
-    if (q.startsWith('INSERT INTO users (uid, display_name, email, referral_code, is_admin, admin_role)')) {
-      const [uid, display_name, email, referral_code, is_admin, admin_role] = params;
+    if (q.startsWith('INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)')) {
+      const [uid, display_name, email, phone_number, referral_code, is_admin, admin_role] = params;
       if (!state.users.has(uid)) {
         state.users.set(uid, {
           uid,
@@ -217,6 +245,7 @@ function createStatefulPgHarness() {
           host_commission_percent: 50,
           agency_id: '',
           agency_name: '',
+          phone_number: phone_number || '',
           referral_code,
           profile_visibility: 'PUBLIC',
           direct_message_permission: 'EVERYONE',
@@ -228,6 +257,7 @@ function createStatefulPgHarness() {
         const u = state.users.get(uid);
         if (!u.display_name && display_name) u.display_name = display_name;
         if (!u.email && email) u.email = email;
+        if (phone_number) u.phone_number = phone_number;
       }
       return { rowCount: 1, rows: [] };
     }
@@ -789,6 +819,10 @@ function createStatefulPgHarness() {
         [actor_uid, target_id, details] = params; action = 'REVIEW_AGE_VERIFICATION';
       } else if (q.includes("VALUES ($1,'CREATE_PAYOUT_REQUEST',$2,$3)")) {
         [actor_uid, target_id, details] = params; action = 'CREATE_PAYOUT_REQUEST';
+      } else if (q.includes("VALUES ($1,'UPDATE_BADGE_LEVELS','badge_levels',$2)")) {
+        [actor_uid, details] = params; action = 'UPDATE_BADGE_LEVELS'; target_id = 'badge_levels';
+      } else if (q.includes("VALUES ('system_badges','BADGE_LEVEL_UP',$1,$2)")) {
+        actor_uid = 'system_badges'; action = 'BADGE_LEVEL_UP'; [target_id, details] = params;
       } else if (q.includes("VALUES ($1,$2,$3,$4)")) {
         [actor_uid, action, target_id, details] = params;
       } else if (q.includes("VALUES ($1,'ADMIN_UPDATE_USER_ROLES',$2,$3)")) {
@@ -861,6 +895,86 @@ function createStatefulPgHarness() {
         state.callCompletions.set(call_id, JSON.parse(payloadStr));
       }
       return { rowCount: 1, rows: [] };
+    }
+
+    // Broadcast badges (WP-5)
+    if (q.startsWith('SELECT level, name_ar, name_en, min_broadcast_seconds, min_total_views FROM badge_levels ORDER BY level')) {
+      const rows = Array.from(state.badgeLevels.values()).sort((a, b) => a.level - b.level).map((r) => ({ ...r }));
+      return { rowCount: rows.length, rows };
+    }
+    if (q.startsWith('DELETE FROM badge_levels')) {
+      state.badgeLevels.clear();
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('INSERT INTO badge_levels')) {
+      const [level, name_ar, name_en, min_broadcast_seconds, min_total_views, updated_by] = params;
+      state.badgeLevels.set(Number(level), {
+        level: Number(level), name_ar, name_en, min_broadcast_seconds, min_total_views, updated_by: updated_by || null
+      });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.startsWith('SELECT uid, total_broadcast_seconds, total_views, current_level FROM broadcaster_stats FOR UPDATE')) {
+      const rows = Array.from(state.broadcasterStats.values()).map((r) => ({ ...r }));
+      return { rowCount: rows.length, rows };
+    }
+    if (q.startsWith('SELECT total_broadcast_seconds, total_views, current_level FROM broadcaster_stats WHERE uid = $1')) {
+      const r = state.broadcasterStats.get(params[0]);
+      return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
+    }
+    if (q.startsWith('INSERT INTO broadcaster_stats')) {
+      const [uid, addSeconds, addViews] = params;
+      const existing = state.broadcasterStats.get(uid);
+      const prevLevel = existing ? existing.current_level : 0;
+      const next = {
+        uid,
+        total_broadcast_seconds: Number(existing?.total_broadcast_seconds || 0) + Number(addSeconds || 0),
+        total_views: Number(existing?.total_views || 0) + Number(addViews || 0),
+        current_level: prevLevel
+      };
+      state.broadcasterStats.set(uid, next);
+      return {
+        rowCount: 1,
+        rows: [{
+          total_broadcast_seconds: next.total_broadcast_seconds,
+          total_views: next.total_views,
+          current_level: prevLevel
+        }]
+      };
+    }
+    if (q.startsWith('UPDATE broadcaster_stats SET current_level=$2')) {
+      const r = state.broadcasterStats.get(params[0]);
+      if (r) r.current_level = Number(params[1]);
+      return { rowCount: r ? 1 : 0, rows: [] };
+    }
+    if (q.startsWith('INSERT INTO broadcast_sessions')) {
+      const [id, stream_id, host_uid, started_at_ms, ended_at_ms, duration_seconds, total_joins, peak_viewers] = params;
+      if (state.broadcastSessions.has(stream_id)) {
+        return { rowCount: 0, rows: [] };
+      }
+      state.broadcastSessions.set(stream_id, {
+        id, stream_id, host_uid, started_at_ms, ended_at_ms, duration_seconds, total_joins, peak_viewers
+      });
+      return { rowCount: 1, rows: [{ id }] };
+    }
+    if (q.startsWith('SELECT u.uid, u.display_name, u.phone_number,') && q.includes('LEFT JOIN broadcaster_stats')) {
+      const [treasuryUid, phoneOnly, limit] = params;
+      const rows = [];
+      for (const u of state.users.values()) {
+        if (u.uid === treasuryUid) continue;
+        if (phoneOnly && !(u.phone_number || '')) continue;
+        const s = state.broadcasterStats.get(u.uid);
+        rows.push({
+          uid: u.uid,
+          display_name: u.display_name,
+          phone_number: u.phone_number || '',
+          tbs: Number(s?.total_broadcast_seconds || 0),
+          tv: Number(s?.total_views || 0),
+          lvl: Number(s?.current_level || 0)
+        });
+      }
+      rows.sort((a, b) => b.tbs - a.tbs || b.tv - a.tv);
+      const limited = rows.slice(0, Number(limit) || 500);
+      return { rowCount: limited.length, rows: limited };
     }
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
@@ -1077,6 +1191,7 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
   assert.equal(migrations[1].version, '002');
   assert.equal(migrations[2].version, '003');
   assert.equal(migrations[3].version, '004');
+  assert.equal(migrations[4].version, '005');
 
   const schemaSql = fs.readFileSync(fileURLToPath(new URL('../sql/schema.sql', import.meta.url)), 'utf8');
   assert.ok(schemaSql.includes('agency_name TEXT NOT NULL DEFAULT'));
@@ -1117,11 +1232,11 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
       (err) => err instanceof MigrationError && err.code === 'MIGRATION_CHECKSUM_MISMATCH'
     );
 
-    // Failed pending migration rolls back atomically without recording version 005
+    // Failed pending migration rolls back atomically without recording version 006
     fs.writeFileSync(path.join(tmpMigDir, migrations[0].filename), migrations[0].sql, 'utf8');
-    fs.writeFileSync(path.join(tmpMigDir, '005_bad_migration.sql'), 'INTENTIONAL_BAD_SQL_FOR_TEST;', 'utf8');
+    fs.writeFileSync(path.join(tmpMigDir, '006_bad_migration.sql'), 'INTENTIONAL_BAD_SQL_FOR_TEST;', 'utf8');
     await assert.rejects(() => runMigrations(harness.pool, { migrationsDir: tmpMigDir }));
-    assert.equal(harness.getState().schemaMigrations.has('005'), false);
+    assert.equal(harness.getState().schemaMigrations.has('006'), false);
   } finally {
     fs.rmSync(tmpMigDir, { recursive: true, force: true });
   }

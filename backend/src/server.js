@@ -129,7 +129,11 @@ export function createCallServer({
     livekitUrl,
     apiKey,
     apiSecret,
-    roomCloser: (roomName) => roomClient.deleteRoom(roomName)
+    roomCloser: (roomName) => roomClient.deleteRoom(roomName),
+    sessionRecorder: async (session) => {
+      const store = await getLedger();
+      return store.recordBroadcastSession(session);
+    }
   });
 
   let sharedPool = pool || null;
@@ -407,7 +411,8 @@ export function createCallServer({
         await activeLedger.ensureUser({
           uid: user.uid,
           displayName: body.displayName || user.name || '',
-          email: body.email || user.email || ''
+          email: body.email || user.email || '',
+          phoneNumber: body.phoneNumber || ''
         });
         const summary = await activeLedger.getWalletSummary(user.uid, 50);
         if (user.isAdmin && (!summary.user.isAdmin || (user.adminRole !== 'NONE' && summary.user.adminRole !== user.adminRole))) {
@@ -419,6 +424,15 @@ export function createCallServer({
           });
         }
         return sendJson(res, 200, { ...summary, featureFlags });
+      }
+
+      // Broadcast badges: public level config + own progress
+      if (method === 'GET' && pathname === '/api/badges/config') {
+        return sendJson(res, 200, { levels: await activeLedger.getBadgeLevels() });
+      }
+
+      if (method === 'GET' && pathname === '/api/badges/me') {
+        return sendJson(res, 200, await activeLedger.getMyBadgeStatus(user.uid));
       }
 
       if (method === 'GET' && pathname === '/api/wallet/summary') {
@@ -1241,6 +1255,27 @@ export function createCallServer({
             agentCommissionPercent: body.agentCommissionPercent
           });
           return sendJson(res, 200, updatedConfig);
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/badges/levels') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.BADGES_READ);
+          return sendJson(res, 200, { levels: await activeLedger.getBadgeLevels() });
+        }
+
+        if (method === 'PUT' && pathname === '/api/admin/badges/levels') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.BADGES_WRITE);
+          const body = await readJsonBody(req);
+          const levels = await activeLedger.updateBadgeLevels({
+            reviewerUid: user.uid,
+            levels: body.levels
+          });
+          return sendJson(res, 200, { levels });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/badges/users') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.BADGES_READ);
+          const phoneOnly = (parsedUrl.searchParams.get('phoneOnly') || 'true') !== 'false';
+          return sendJson(res, 200, { users: await activeLedger.listBadgeUsers({ phoneOnly }) });
         }
 
         if (method === 'POST' && pathname === '/api/admin/billing/process-voided-purchase') {

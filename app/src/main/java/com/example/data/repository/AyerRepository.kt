@@ -29,6 +29,10 @@ import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.ApplyHostRequestDto
 import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.AuthSyncRequestDto
+import com.example.data.remote.BadgeLevelDto
+import com.example.data.remote.BadgeUserDto
+import com.example.data.remote.MyBadgeStatusDto
+import com.example.data.remote.UpdateBadgeLevelsRequestDto
 import com.example.data.remote.BackendLedgerEntryDto
 import com.example.data.remote.BackendPlatformApi
 import com.example.data.remote.BackendUserDto
@@ -347,7 +351,8 @@ class AyerRepository(
                     bearer,
                     AuthSyncRequestDto(
                         displayName = resolvedProfile.name,
-                        email = resolvedProfile.email
+                        email = resolvedProfile.email,
+                        phoneNumber = resolvedProfile.phoneNumber.trim().takeIf { it.isNotBlank() }
                     )
                 )
                 if (res.isSuccessful && res.body() != null) {
@@ -1218,6 +1223,66 @@ class AyerRepository(
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث إعدادات العمولة العامة")))
             }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchBadgeConfig(): Result<List<BadgeLevelDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("الخادم غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.getBadgeConfig(bearer)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب إعدادات الشارات")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchMyBadgeStatus(): Result<MyBadgeStatusDto> {
+        val api = platformApi ?: return Result.success(MyBadgeStatusDto())
+        val bearer = getBearerHeader() ?: return Result.success(MyBadgeStatusDto())
+        return try {
+            val res = api.getMyBadgeStatus(bearer)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب حالة الشارة")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchBadgeLevelsAdmin(): Result<List<BadgeLevelDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.getBadgeLevelsAdmin(bearer)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب مستويات الشارات")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun updateBadgeLevelsAdmin(levels: List<BadgeLevelDto>): Result<List<BadgeLevelDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.updateBadgeLevelsAdmin(bearer, UpdateBadgeLevelsRequestDto(levels = levels))
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر حفظ مستويات الشارات")))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result<List<BadgeUserDto>> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        return try {
+            val res = api.listAdminBadgeUsers(bearer, phoneOnly)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.users)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب قائمة شارات المستخدمين")))
         } catch (t: Throwable) {
             Result.failure(t)
         }

@@ -60,6 +60,8 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.BackendUserDto
+import com.example.data.remote.BadgeLevelDto
+import com.example.data.remote.BadgeUserDto
 import com.example.data.remote.ModerationReportDto
 import com.example.data.remote.ModerationSampleDto
 import com.example.data.remote.PayoutRequestDto
@@ -79,7 +81,8 @@ private enum class AdminQueueSection(val key: String) {
     HOST_APPS("host_apps"),
     USER_STATUS("user_status"),
     ROLES("roles"),
-    AUDIT_LOGS("audit_logs")
+    AUDIT_LOGS("audit_logs"),
+    BADGES("badges")
 }
 
 @Composable
@@ -99,7 +102,10 @@ fun AdminPlatformQueuesTab(
     onResolveReport: (reportId: String, status: String, actionTaken: String) -> Unit,
     onUpdateUserStatus: (uid: String, status: String, reason: String) -> Unit = { _, _, _ -> },
     onReviewHostApplication: (uid: String, decision: String, hostCommissionPct: Int?, reason: String?) -> Unit = { _, _, _, _ -> },
-    onReviewModerationSample: (sampleId: String, decision: String, note: String?) -> Unit = { _, _, _ -> }
+    onReviewModerationSample: (sampleId: String, decision: String, note: String?) -> Unit = { _, _, _ -> },
+    badgeUsers: List<BadgeUserDto> = emptyList(),
+    badgeLevels: List<BadgeLevelDto> = emptyList(),
+    onSaveBadgeLevels: (List<BadgeLevelDto>) -> Unit = {}
 ) {
     val effectiveRole = if (adminRole in AdminRoleScopes.ASSIGNABLE_ROLES) adminRole else AdminRoleScopes.SUPER_ADMIN
 
@@ -113,6 +119,7 @@ fun AdminPlatformQueuesTab(
             if (AdminRoleScopes.canManageUserStatus(effectiveRole)) add(AdminQueueSection.USER_STATUS)
             if (AdminRoleScopes.canWriteAgencyRoles(effectiveRole)) add(AdminQueueSection.ROLES)
             if (AdminRoleScopes.canReadAuditLogs(effectiveRole)) add(AdminQueueSection.AUDIT_LOGS)
+            if (AdminRoleScopes.canReadBadges(effectiveRole)) add(AdminQueueSection.BADGES)
         }
     }
 
@@ -186,6 +193,7 @@ fun AdminPlatformQueuesTab(
                         AdminQueueSection.USER_STATUS -> "حالة الحسابات"
                         AdminQueueSection.ROLES -> "الوكالات والصلاحيات"
                         AdminQueueSection.AUDIT_LOGS -> "سجل التدقيق (${auditLogs.size})"
+                        AdminQueueSection.BADGES -> "شارات البث (${badgeUsers.size})"
                     }
                     FilterChip(
                         selected = selectedSection == sec,
@@ -716,6 +724,156 @@ fun AdminPlatformQueuesTab(
                             }
                         }
                     }
+                }
+            }
+
+            AdminQueueSection.BADGES -> {
+                item {
+                    BadgeLevelsEditorCard(
+                        levels = badgeLevels,
+                        canEdit = AdminRoleScopes.canWriteBadges(effectiveRole),
+                        onSave = onSaveBadgeLevels
+                    )
+                }
+                if (badgeUsers.isEmpty()) {
+                    item {
+                        EmptyQueueCard(
+                            title = "لا يوجد مستخدمون مسجلون برقم هاتف بعد",
+                            subtitle = "تظهر هنا أسماء وأرقام هواتف المستخدمين المسجلين برقم هاتف مع ساعات بثهم ومشاهداتهم ومستوى شارتهم."
+                        )
+                    }
+                } else {
+                    items(badgeUsers, key = { it.uid }) { bu ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+                            border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.3f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Badge, contentDescription = null, tint = AyerGold, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        bu.displayName.ifBlank { bu.uid },
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        if (bu.currentLevel > 0) "Lv.${bu.currentLevel}" else "بدون شارة",
+                                        color = AyerGold,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                Text("الهاتف: ${bu.phoneNumber}", color = AyerCyan, fontSize = 12.sp)
+                                Text(
+                                    "ساعات البث: ${"%,d".format(bu.totalBroadcastSeconds / 3600)} • المشاهدات: ${"%,d".format(bu.totalViews)}",
+                                    color = HuhTheme.colors.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeLevelsEditorCard(
+    levels: List<BadgeLevelDto>,
+    canEdit: Boolean,
+    onSave: (List<BadgeLevelDto>) -> Unit
+) {
+    var hoursInputs by remember(levels) {
+        mutableStateOf(levels.associate { it.level to (it.minBroadcastSeconds / 3600).toString() })
+    }
+    var viewsInputs by remember(levels) {
+        mutableStateOf(levels.associate { it.level to it.minTotalViews.toString() })
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("badge_levels_editor_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+        border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                "مستويات شارات البث (تُطبَّق فوراً بدون تحديث التطبيق)",
+                color = AyerGold,
+                fontWeight = FontWeight.Black,
+                fontSize = 14.sp
+            )
+            Text(
+                "حدد ساعات البث وإجمالي المشاهدات المطلوبة لكل مستوى. يجب أن تكون الحدود تصاعدية.",
+                color = HuhTheme.colors.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            levels.forEach { lvl ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Lv.${lvl.level}\n${lvl.nameAr}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(86.dp)
+                    )
+                    OutlinedTextField(
+                        value = hoursInputs[lvl.level] ?: "",
+                        onValueChange = { v -> hoursInputs = hoursInputs + (lvl.level to v.filter { c -> c.isDigit() }) },
+                        label = { Text("ساعات", fontSize = 10.sp) },
+                        enabled = canEdit,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("badge_level_hours_input_${lvl.level}")
+                    )
+                    OutlinedTextField(
+                        value = viewsInputs[lvl.level] ?: "",
+                        onValueChange = { v -> viewsInputs = viewsInputs + (lvl.level to v.filter { c -> c.isDigit() }) },
+                        label = { Text("مشاهدات", fontSize = 10.sp) },
+                        enabled = canEdit,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("badge_level_views_input_${lvl.level}")
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            if (canEdit) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = {
+                        val updated = levels.map { lvl ->
+                            lvl.copy(
+                                minBroadcastSeconds = ((hoursInputs[lvl.level] ?: "0").toLongOrNull() ?: 0L) * 3600L,
+                                minTotalViews = (viewsInputs[lvl.level] ?: "0").toLongOrNull() ?: 0L
+                            )
+                        }
+                        onSave(updated)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("badge_levels_save_btn")
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("حفظ مستويات الشارات", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
