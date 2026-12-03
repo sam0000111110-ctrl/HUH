@@ -3,6 +3,7 @@ import fs from 'node:fs';
 
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const IDENTITY_TOOLKIT_SCOPE = 'https://www.googleapis.com/auth/identitytoolkit';
+const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
 
 function parseServiceAccountJson(raw) {
   if (!raw || typeof raw !== 'string') return null;
@@ -26,6 +27,27 @@ function base64UrlEncode(input) {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/g, '');
+}
+
+function toFirestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === 'string') return { stringValue: value };
+  if (typeof value === 'boolean') return { booleanValue: value };
+  if (typeof value === 'number') {
+    return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  }
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(toFirestoreValue) } };
+  if (typeof value === 'object') return { mapValue: { fields: toFirestoreFields(value) } };
+  return { nullValue: null };
+}
+
+function toFirestoreFields(fields) {
+  const out = {};
+  for (const [key, value] of Object.entries(fields || {})) {
+    out[key] = toFirestoreValue(value);
+  }
+  return out;
 }
 
 export class FirebaseAdminBridge {
@@ -164,6 +186,40 @@ export class FirebaseAdminBridge {
       throw new Error(`Firebase Identity Toolkit update failed (${res.status}): ${text.slice(0, 200)}`);
     }
     return { configured: true, ok: true, data: await res.json().catch(() => ({})) };
+  }
+
+  /**
+   * Writes (or merges) one Firestore document with the Admin service account, which
+   * bypasses security rules. Used where the client cannot be trusted to create the
+   * document, e.g. the matches/{matchId} parent doc that the chat rules read.
+   */
+  async setDocument({ path, fields = {}, merge = true } = {}) {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
+    if (!cleanPath) throw new Error('A Firestore document path is required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:setDocument', { path: cleanPath, fields, merge });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const fieldPaths = Object.keys(fields || {});
+    const query = merge && fieldPaths.length > 0
+      ? `?${fieldPaths.map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`).join('&')}`
+      : '';
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}${query}`;
+    const res = await this.fetchImpl(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ fields: toFirestoreFields(fields) })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore write failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true };
   }
 
   async syncUserClaims({ uid, ageVerified = null, status = null, banned = null, adminRole = null }) {
