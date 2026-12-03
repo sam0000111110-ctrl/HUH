@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -79,7 +80,7 @@ fun FriendsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "قائمة الأصدقاء والطلبات",
+                        text = stringResource(R.string.friends_title),
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary,
                         fontSize = 18.sp
@@ -89,7 +90,7 @@ fun FriendsScreen(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "إغلاق",
+                            contentDescription = stringResource(R.string.friends_close),
                             tint = HuhTheme.colors.textPrimary
                         )
                     }
@@ -98,7 +99,7 @@ fun FriendsScreen(
                     IconButton(onClick = { showAddFriendDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.PersonAdd,
-                            contentDescription = "إضافة صديق بالمعرّف",
+                            contentDescription = stringResource(R.string.friends_add_by_id),
                             tint = HuhTheme.colors.primary
                         )
                     }
@@ -133,7 +134,7 @@ fun FriendsScreen(
                     onClick = { selectedTab = 0 },
                     text = {
                         Text(
-                            text = "الأصدقاء (${acceptedFriends.size})",
+                            text = stringResource(R.string.friends_tab_friends, acceptedFriends.size),
                             color = if (selectedTab == 0) HuhTheme.colors.primary else HuhTheme.colors.textSecondary,
                             fontWeight = FontWeight.Bold
                         )
@@ -144,7 +145,7 @@ fun FriendsScreen(
                     onClick = { selectedTab = 1 },
                     text = {
                         Text(
-                            text = "الطلبات (${incomingRequests.size})",
+                            text = stringResource(R.string.friends_tab_requests, incomingRequests.size),
                             color = if (selectedTab == 1) HuhTheme.colors.primary else HuhTheme.colors.textSecondary,
                             fontWeight = FontWeight.Bold
                         )
@@ -163,7 +164,7 @@ fun FriendsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "ليس لديك أصدقاء مضافون حالياً.\nابحث وتعرف على أصدقاء جدد من خلال المطابقة!",
+                            text = stringResource(R.string.friends_empty),
                             color = HuhTheme.colors.textSecondary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
@@ -194,7 +195,7 @@ fun FriendsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "لا توجد طلبات صداقة معلقة في الوقت الحالي.",
+                            text = stringResource(R.string.friends_no_requests),
                             color = HuhTheme.colors.textSecondary,
                             fontSize = 14.sp
                         )
@@ -220,32 +221,35 @@ fun FriendsScreen(
     }
 
     if (showAddFriendDialog) {
+        // Resolved here: remember{} and ifBlank{} are not composable contexts.
+        val worldLabel = stringResource(R.string.friends_world)
+        val unknownUserLabel = stringResource(R.string.friends_unknown_user)
         var targetUid by remember { mutableStateOf("") }
         var targetName by remember { mutableStateOf("") }
-        var targetCountry by remember { mutableStateOf("العالم") }
+        var targetCountry by remember { mutableStateOf(worldLabel) }
         AlertDialog(
             onDismissRequest = { showAddFriendDialog = false },
-            title = { Text("إضافة صديق عبر المعرّف", color = HuhTheme.colors.textPrimary) },
+            title = { Text(stringResource(R.string.friends_add_by_uid_title), color = HuhTheme.colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = targetUid,
                         onValueChange = { targetUid = it.trim() },
-                        label = { Text("معرّف المستخدم (UID)") },
+                        label = { Text(stringResource(R.string.friends_uid_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = targetName,
                         onValueChange = { targetName = it },
-                        label = { Text("الاسم المعروض (اختياري)") },
+                        label = { Text(stringResource(R.string.friends_display_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = targetCountry,
                         onValueChange = { targetCountry = it },
-                        label = { Text("الدولة") },
+                        label = { Text(stringResource(R.string.friends_country_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -256,20 +260,20 @@ fun FriendsScreen(
                     onClick = {
                         viewModel.sendFriendRequest(
                             targetUid = targetUid,
-                            name = targetName.ifBlank { "مستخدم HUH" },
-                            country = targetCountry.ifBlank { "العالم" }
+                            name = targetName.ifBlank { unknownUserLabel },
+                            country = targetCountry.ifBlank { worldLabel }
                         )
                         showAddFriendDialog = false
                     },
                     enabled = targetUid.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
                 ) {
-                    Text("إرسال طلب", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.friends_send_request), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddFriendDialog = false }) {
-                    Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                    Text(stringResource(R.string.friends_cancel), color = HuhTheme.colors.textSecondary)
                 }
             },
             containerColor = HuhTheme.colors.surface
@@ -355,7 +359,7 @@ fun FriendCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.Message,
-                    contentDescription = "فتح المحادثة",
+                    contentDescription = stringResource(R.string.friends_open_chat),
                     tint = HuhTheme.colors.tertiary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -411,7 +415,7 @@ fun FriendRequestCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "يرغب في صداقتك من ${request.country}",
+                    text = stringResource(R.string.friends_request_from, request.country),
                     color = HuhTheme.colors.textSecondary,
                     fontSize = 12.sp
                 )
@@ -428,7 +432,7 @@ fun FriendRequestCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "قبول",
+                        contentDescription = stringResource(R.string.friends_accept),
                         tint = HuhTheme.colors.success,
                         modifier = Modifier.size(18.dp)
                     )
@@ -442,7 +446,7 @@ fun FriendRequestCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "رفض",
+                        contentDescription = stringResource(R.string.friends_reject),
                         tint = HuhTheme.colors.error,
                         modifier = Modifier.size(18.dp)
                     )
