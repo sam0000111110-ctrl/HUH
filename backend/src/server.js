@@ -122,6 +122,7 @@ export function createCallServer({
     livekitUrl,
     apiKey,
     apiSecret,
+    coinsPerMinute: env.CALL_MINUTE_COINS !== undefined ? Number(env.CALL_MINUTE_COINS) : 5,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName)
   });
 
@@ -1435,6 +1436,63 @@ export function createCallServer({
     }
   });
 
+  /**
+   * Charges due call minutes to the CALLER only, from the authoritative acceptedAt
+   * clock. Runs from the runtime sweeper. A failed write is retried on the next
+   * tick with the same idempotency key; an unaffordable minute ends the call.
+   */
+  async function billActiveCallMinutes() {
+    const charges = callEngine.tickBilling();
+    if (!charges || charges.length === 0) return { charged: 0, ended: [] };
+    const ledger = await getLedger();
+    const confirmed = [];
+    const ended = [];
+    for (const charge of charges) {
+      try {
+        await ledger.spendCoins({
+          uid: charge.callerId,
+          amount: charge.amount,
+          entryType: 'CALL_MINUTE_CHARGE',
+          description: `دقيقة ${charge.minuteIndex}`,
+          idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
+          referenceId: charge.callId,
+          metadata: { callId: charge.callId, minuteIndex: charge.minuteIndex },
+          fromClient: false
+        });
+        callEngine.confirmBilled(charge.callId, charge.minuteIndex);
+        confirmed.push(charge);
+      } catch (err) {
+        const code = err && err.code ? err.code : '';
+        if (code === 'INSUFFICIENT_COINS' || code === 'ACCOUNT_HAS_DEBT') {
+          try {
+            const result = await callEngine.endCall({
+              callId: charge.callId,
+              actorId: 'system',
+              finalStatus: 'ENDED',
+              reason: code === 'INSUFFICIENT_COINS' ? 'OUT_OF_COINS' : 'ACCOUNT_HAS_DEBT',
+              systemOverride: true
+            });
+            await persistCallMutation({ calls: [result.call] });
+            ended.push(charge.callId);
+            await push
+              .notifyCallEnded({ call: result.call, actorId: 'system', reason: 'OUT_OF_COINS' })
+              .catch(() => {});
+          } catch {
+            // The call was already ended by someone else; nothing left to close.
+          }
+        }
+        // Any other failure is retried on the next sweep with the same key.
+      }
+    }
+    if (confirmed.length > 0) {
+      const calls = confirmed
+        .map((charge) => callEngine.calls.get(charge.callId))
+        .filter(Boolean);
+      if (calls.length > 0) await persistCallMutation({ calls });
+    }
+    return { charged: confirmed.length, ended };
+  }
+
   return {
     server,
     callEngine,
@@ -1443,7 +1501,8 @@ export function createCallServer({
     getLedger,
     getCallStore: getCallStoreAndHydrate,
     persistNow: save,
-    persistCallMutation
+    persistCallMutation,
+    billActiveCallMinutes: () => billActiveCallMinutes()
   };
 }
 
@@ -1459,7 +1518,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -1471,6 +1530,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (closed.length > 0) {
         await persistCallMutation({ calls: closed });
       }
+      // Server-authoritative call billing: charge due minutes to the caller.
+      await billActiveCallMinutes();
     } catch {
       // non-fatal sweeper tick
     }

@@ -119,8 +119,13 @@ export const DAILY_FREE_REWARD_CAP_COINS = 25;
 
 export const ALLOWED_CLIENT_SPEND_ENTRY_TYPES = new Set([
   'MATCH_SPEND',
-  'CALL_MINUTE_CHARGE',
   'BOOST_PROFILE'
+]);
+
+// Entry types only the server may post. Call minute charges are computed from the
+// authoritative call clock (acceptedAt) and must never be trusted from a client.
+export const SERVER_ONLY_SPEND_ENTRY_TYPES = new Set([
+  'CALL_MINUTE_CHARGE'
 ]);
 
 const SPEND_DESCRIPTIONS = Object.freeze({
@@ -1061,9 +1066,12 @@ export class MemoryLedgerStore {
     });
   }
 
-  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {} }) {
+  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {}, fromClient = true }) {
     return this._withLock(() => {
-      if (!ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)) {
+      const entryTypeAllowed = fromClient
+        ? ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)
+        : (ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType) || SERVER_ONLY_SPEND_ENTRY_TYPES.has(entryType));
+      if (!entryTypeAllowed) {
         throw new CallEngineError('INVALID_ENTRY_TYPE', 'نوع عملية الخصم غير مسموح به', 400, { entryType });
       }
       const spendAmount = Number(amount);
@@ -3060,9 +3068,12 @@ export class PostgresLedgerStore {
     });
   }
 
-  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {} }) {
+  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {}, fromClient = true }) {
     return this._withTx(async (c) => {
-      if (!ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)) {
+      const entryTypeAllowed = fromClient
+        ? ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)
+        : (ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType) || SERVER_ONLY_SPEND_ENTRY_TYPES.has(entryType));
+      if (!entryTypeAllowed) {
         throw new CallEngineError('INVALID_ENTRY_TYPE', 'نوع عملية الخصم غير مسموح به', 400, { entryType });
       }
       const spendAmount = Number(amount);

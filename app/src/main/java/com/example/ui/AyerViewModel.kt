@@ -1610,16 +1610,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             enableVideo = effectiveIsVideo
                         )
                     } else {
-                        // Local preview mode: ring for 1.8s (NEVER counted as call duration), then accept & start connected timer
-                        outgoingRingJob = viewModelScope.launch {
-                            delay(1800)
-                            val current = _activeCallSession.value ?: return@launch
-                            if (current.callId == outcome.callId &&
-                                (current.callState == CallLifecycleState.DIALING || current.callState == CallLifecycleState.RINGING_OUTGOING)
-                            ) {
-                                markOutgoingCallAccepted(outcome.callId, candidate.id)
-                            }
-                        }
+                        // No LiveKit credentials means no media path. Never fake a
+                        // connected call (and never bill one): fail closed.
+                        _uiNotice.value = "تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم."
+                        endCallSession(
+                            targetStatus = CallLifecycleState.FAILED,
+                            reason = "LIVEKIT_NOT_CONFIGURED"
+                        )
                     }
                 }
             }
@@ -1691,7 +1688,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             enableVideo = effectiveIsVideo
                         )
                     } else {
-                        startConnectedCallTimer()
+                        _uiNotice.value = "تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم."
+                        endCallSession(
+                            targetStatus = CallLifecycleState.FAILED,
+                            reason = "LIVEKIT_NOT_CONFIGURED"
+                        )
                     }
                 }
             }
@@ -1844,20 +1845,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     break
                 }
 
-                // Every 60 connected seconds, deduct points per minute
-                if (newSec % 60 == 0) {
-                    val balance = userProfile.value?.pointsBalance ?: 0
-                    if (balance >= current.pointsCostPerMinute) {
-                        repository.spendPointsForMatch(
-                            current.pointsCostPerMinute,
-                            "مكالمة جارية مع ${current.participantName} (دقيقة ${newSec / 60})"
-                        )
-                    } else {
-                        _uiNotice.value = "انتهى رصيد النقاط المخصص للمكالمة. تم إنهاء المكالمة تلقائياً."
-                        endCallSession(targetStatus = CallLifecycleState.ENDED, reason = "OUT_OF_COINS")
-                        break
-                    }
-                }
+                // Call minutes are billed by the server from the authoritative
+                // acceptedAt clock (CALL_MINUTE_CHARGE, caller only). The client only
+                // displays elapsed time; when the balance runs out the server ends the
+                // call and the signaling observer closes it here.
 
                 _activeCallSession.value = current.copy(
                     durationSeconds = newSec
@@ -2094,7 +2085,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 else -> CallLifecycleState.ENDED
             }
             val duration = endedSession.durationSeconds
-            val pointsSpent = (duration / 60) * endedSession.pointsCostPerMinute
+            // Money is owned by the server ledger; the local record keeps 0 here.
+            val pointsSpent = 0
 
             viewModelScope.launch {
                 val finalizedRecord = callGovernanceManager.finalizeCall(

@@ -26,6 +26,25 @@ class CallScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    /**
+     * Seeds an already-active call session. Call start now fails closed when the
+     * server has no media credentials (no fake connected calls), so camera-control
+     * tests seed the session directly instead of going through startCallSession.
+     */
+    private fun startTestCallSession(viewModel: AyerViewModel, candidate: MatchCandidate) {
+        viewModel.setActiveCallSessionForTesting(
+            com.example.data.model.ActiveCallSession(
+                callId = "call_test_session_1",
+                roomName = "ayer_1on1_call_test_session_1",
+                participantId = candidate.id,
+                participantName = candidate.name,
+                isVideo = true,
+                isOutgoing = true,
+                callState = com.example.calls.CallLifecycleState.ACTIVE
+            )
+        )
+    }
+
     @Test
     fun testCallScreenRenderAndControls() {
         var audioToggled = false
@@ -190,7 +209,7 @@ class CallScreenTest {
             bio = "مرحباً بكم في Ayer",
             interests = listOf("تعارف", "موسيقى")
         )
-        viewModel.startCallSession(candidate = testCandidate, isVideo = true)
+        startTestCallSession(viewModel, testCandidate)
 
         val initialSession = viewModel.activeCallSession.value
         assertNotNull("Call session must be active", initialSession)
@@ -239,7 +258,7 @@ class CallScreenTest {
             bio = "Ayer Call Test",
             interests = listOf("فيديو", "دردشة")
         )
-        viewModel.startCallSession(candidate = testCandidate, isVideo = true)
+        startTestCallSession(viewModel, testCandidate)
 
         val initialFront = viewModel.activeCallSession.value?.isFrontCamera ?: true
 
