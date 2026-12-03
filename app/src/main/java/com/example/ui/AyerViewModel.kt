@@ -52,6 +52,7 @@ import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
 import com.example.util.AyerNotificationManager
+import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.webrtc.WebRTCManager
 import org.webrtc.EglBase
@@ -67,12 +68,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Typealias providing direct compatibility for VideoCallViewModel
@@ -238,6 +242,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val incomingCallInvite: StateFlow<IncomingCallInvite?>
 
     val callLiveKitEngine: CallLiveKitEngine by lazy { CallLiveKitEngine(getApplication()) }
+    // Samples the broadcaster's own video for the moderation provider. Idle unless a
+    // live stream is being hosted.
+    private val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
+    private var streamModerationJob: Job? = null
     private val callAudioRouter: CallAudioRouter by lazy { CallAudioRouter(getApplication()) }
     private val callSignalingService: FirestoreCallSignalingService by lazy { FirestoreCallSignalingService(getApplication()) }
 
@@ -906,6 +914,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             onConnectionQualityWeak = {},
                             onDisconnected = {}
                         )
+                        startStreamModerationSampling(room.id)
                     }
                     refreshLiveStreams()
                     _uiNotice.value = "تم بدء البث المباشر بنجاح! 🔴"
@@ -953,6 +962,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeLiveStream() {
         val stream = _selectedLiveStream.value
+        stopStreamModerationSampling()
         val wasHost = _activeBroadcastIsHost.value
         streamChatJob?.cancel()
         streamChatJob = null
@@ -970,6 +980,39 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 refreshLiveStreams()
             }
         }
+    }
+
+    /**
+     * Attaches the moderation sampler to the host's own video track. The track is
+     * published asynchronously by LiveKit, so we wait briefly for it instead of guessing.
+     * Each sample goes to the backend, which owns the provider, the budget and the
+     * decision to end the stream.
+     */
+    private fun startStreamModerationSampling(streamId: String) {
+        stopStreamModerationSampling()
+        streamModerationJob = viewModelScope.launch {
+            val track = withTimeoutOrNull(20_000) {
+                callLiveKitEngine.localVideoTrack.filterNotNull().first()
+            } ?: return@launch
+            streamModerationSampler.start(track) { base64Jpeg ->
+                val result = repository.submitModerationSample(
+                    streamId = streamId,
+                    sampleType = "STREAM_FRAME",
+                    imageBase64 = base64Jpeg
+                )
+                val body = result.getOrNull() ?: return@start
+                if (body.streamEnded) {
+                    _uiNotice.value = "تم إيقاف البث آلياً بعد رصد مخالفة لسياسة المحتوى."
+                    closeLiveStream()
+                }
+            }
+        }
+    }
+
+    private fun stopStreamModerationSampling() {
+        streamModerationJob?.cancel()
+        streamModerationJob = null
+        streamModerationSampler.stop()
     }
 
     fun setBroadcastMuted(muted: Boolean) {
