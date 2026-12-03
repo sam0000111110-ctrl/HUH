@@ -123,7 +123,9 @@ android {
 // JVM dying with exit 1 and no failing test named. The tests still see the production classes;
 // only the reporting backend is absent, and CrashReporter already treats that as silent.
 configurations.configureEach {
-  if (name.startsWith("test") && name.endsWith("RuntimeClasspath")) {
+  // debugUnitTestRuntimeClasspath, releaseUnitTestRuntimeClasspath: the variant name comes
+  // first, so matching on "test" as a prefix never fired.
+  if (name.endsWith("UnitTestRuntimeClasspath")) {
     exclude(group = "com.google.firebase", module = "firebase-crashlytics")
   }
 }
