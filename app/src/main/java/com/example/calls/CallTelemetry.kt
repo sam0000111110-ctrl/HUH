@@ -135,7 +135,11 @@ object CallTelemetry {
                     delay(sampleMs)
                     val local = room.localParticipant.audioLevel
                     val remote = room.remoteParticipants.values.maxOfOrNull { it.audioLevel } ?: 0f
+                    val atMs = System.currentTimeMillis()
                     collector.recordSample(local, remote)
+                    // Same samples answer "is media really flowing" for the honest-connected and
+                    // fast-death flags; both are off by default.
+                    CallMediaHealthRuntime.onSample(local, remote, atMs)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -165,6 +169,7 @@ object CallTelemetry {
         flushJob = null
         val remaining = collector.drain()
         collector.reset()
+        CallMediaHealthRuntime.reset()
         if (!remaining.isEmpty() && !callId.isNullOrBlank()) {
             scope.launch { post(callId, remaining) }
         }
