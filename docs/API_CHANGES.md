@@ -84,7 +84,8 @@
 1. **`GET /health`** *(توافق عكسي — حقول تشخيصية إضافية)*
    - أُضيفت الحقول التشخيصية:
      * `callPersistenceMode`: `"postgres"` عند تفعيل `DATABASE_URL`/`pool`، أو `"json-file"` / `"memory"` محلياً.
-     * `realtimeArchitecture`: `"single-instance"` (تأكيد معمارية النسخة الواحدة الحالية لمحرك البث والمطابقة في الذاكرة) أو `"multi-instance-redis-configured"` عند ضبط `REDIS_URL`.
+     * `realtimeArchitecture`: دايمًا `"single-instance"` — الـ rate limits وطابور المطابقة وحالة المكالمات كلها في ذاكرة العملية، ومفيش Redis client في البناء ده. `REDIS_URL` لو متظبط بيدّي تحذير عند التشغيل بس ومش بيفعّل أي حاجة.
+     * `multiInstanceSupported`: `false` — التشغيل بأكتر من نسخة (`INSTANCE_COUNT` أو `REPLICA_COUNT` أكبر من 1) بيوقف التشغيل في الإنتاج عمدًا.
 2. **توحيد سلوك `PostgresLedgerStore` و`MemoryLedgerStore` (C1):**
    - إضافة عمود `users.agency_name` وإرجاع `agencyName` في `_mapUser` وتحديثه في `adminSetUserRolesAndCommission`.
    - توحيد سجلات التدقيق `audit_logs` في `reviewAgeVerification` (`REVIEW_AGE_VERIFICATION`) و`resolveModerationReport` (`RESOLVE_MODERATION_REPORT`) و`deleteUserAccount` (`ACCOUNT_DELETED` مع حذف `age_verifications` و`user_blocks` فقط دون المساس بالسجلات المالية)، مع دالة `getAuditLogs` موحدة في المخزنين.

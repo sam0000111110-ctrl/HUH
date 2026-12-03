@@ -36,3 +36,20 @@ test('validateProductionEnv accepts a complete configuration', () => {
   };
   assert.deepEqual(validateProductionEnv(env), []);
 });
+
+test('production refuses to start with more than one instance', () => {
+  const env = {
+    NODE_ENV: 'production',
+    LIVEKIT_URL: 'wss://rtc.prod.test',
+    LIVEKIT_API_KEY: 'k1',
+    LIVEKIT_API_SECRET: 's1',
+    FIREBASE_PROJECT_ID: 'huh-prod',
+    DATABASE_URL: 'postgres://u:p@db.prod.test/huh',
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}',
+    INSTANCE_COUNT: '2'
+  };
+  const problems = validateProductionEnv(env);
+  assert.ok(problems.some((p) => p.includes('INSTANCE_COUNT')), JSON.stringify(problems));
+  assert.deepEqual(validateProductionEnv({ ...env, INSTANCE_COUNT: '1' }), []);
+  assert.deepEqual(validateProductionEnv({ ...env, INSTANCE_COUNT: undefined, REPLICA_COUNT: '3' }).filter((p) => p.includes('INSTANCE_COUNT')).length, 1);
+});
