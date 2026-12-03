@@ -157,6 +157,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import androidx.compose.ui.res.stringResource
 import com.example.data.model.PointTransaction
 import com.example.data.model.UserProfile
 import com.example.data.model.currentAgencyLevel
@@ -229,15 +230,15 @@ data class CoverPreset(
  * Real-time User Presence Status
  */
 enum class UserPresenceStatus(
-    val title: String,
-    val description: String,
+    val titleRes: Int,
+    val descriptionRes: Int,
     val color: Color,
     val icon: ImageVector
 ) {
-    ONLINE("متصل الآن", "متاح للدردشة والمطابقة الحية", Color(0xFF10B981), Icons.Default.CheckCircle),
-    STREAMING("في بث مباشر 🔴", "تبث الآن لمتابعيك", Color(0xFFFF2A85), Icons.Default.Videocam),
-    BUSY("مشغول", "وضع عدم الإزعاج", Color(0xFFF59E0B), Icons.Default.Tune),
-    OFFLINE("غير متصل", "تظهر كغير نشط", Color(0xFF9CA3AF), Icons.Default.Close)
+    ONLINE(R.string.up_status_online, R.string.up_status_online_desc, Color(0xFF10B981), Icons.Default.CheckCircle),
+    STREAMING(R.string.up_status_live, R.string.up_status_live_desc, Color(0xFFFF2A85), Icons.Default.Videocam),
+    BUSY(R.string.up_status_busy, R.string.up_status_busy_desc, Color(0xFFF59E0B), Icons.Default.Tune),
+    OFFLINE(R.string.up_status_offline, R.string.up_status_offline_desc, Color(0xFF9CA3AF), Icons.Default.Close)
 }
 
 /**
@@ -263,70 +264,70 @@ data class UserLevelInfo(
         get() = (nextLevelXpEnd - currentPoints).coerceAtLeast(0)
 }
 
-fun calculateUserLevel(pointsBalance: Int): UserLevelInfo {
+fun calculateUserLevel(pointsBalance: Int, context: Context): UserLevelInfo {
     return when {
         pointsBalance < 500 -> UserLevelInfo(
             level = 1,
-            title = "برونزي مبتدئ",
+            title = context.getString(R.string.up_tier_bronze1),
             currentLevelXpStart = 0,
             nextLevelXpEnd = 500,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFCD7F32),
-            perks = listOf("دخول غرف الدردشة العامة", "مطابقات عشوائية أساسية", "10 نقاط يومية مجانية")
+            perks = listOf(context.getString(R.string.up_perk_public_rooms), context.getString(R.string.up_perk_basic_match), context.getString(R.string.up_perk_daily10))
         )
         pointsBalance < 1500 -> UserLevelInfo(
             level = 2,
-            title = "برونزي متقدم",
+            title = context.getString(R.string.up_tier_bronze2),
             currentLevelXpStart = 500,
             nextLevelXpEnd = 1500,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFB87333),
-            perks = listOf("شارة برونزية بجانب الاسم", "إمكانية إرسال هدايا خاصة", "سرعة مطابقة أعلى 1.2x")
+            perks = listOf(context.getString(R.string.up_perk_bronze_badge), context.getString(R.string.up_perk_private_gifts), context.getString(R.string.up_perk_speed12))
         )
         pointsBalance < 3500 -> UserLevelInfo(
             level = 3,
-            title = "فضي متألق",
+            title = context.getString(R.string.up_tier_silver),
             currentLevelXpStart = 1500,
             nextLevelXpEnd = 3500,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFC0C0C0),
-            perks = listOf("أولوية في طابور المطابقة", "شارة فضية براقة", "خصم 5% على الهدايا الفاخرة")
+            perks = listOf(context.getString(R.string.up_perk_queue_priority), context.getString(R.string.up_perk_silver_badge), context.getString(R.string.up_perk_discount5))
         )
         pointsBalance < 7000 -> UserLevelInfo(
             level = 4,
-            title = "ذهبي متميز",
+            title = context.getString(R.string.up_tier_gold),
             currentLevelXpStart = 3500,
             nextLevelXpEnd = 7000,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFFFD700),
-            perks = listOf("دخول غرف VIP الحصرية", "إبراز التعليقات في البث المباشر", "مضاعفة النقاط اليومية")
+            perks = listOf(context.getString(R.string.up_perk_vip_rooms), context.getString(R.string.up_perk_highlight_comments), context.getString(R.string.up_perk_double_daily))
         )
         pointsBalance < 15000 -> UserLevelInfo(
             level = 5,
-            title = "بلاتيني ملكي",
+            title = context.getString(R.string.up_tier_platinum),
             currentLevelXpStart = 7000,
             nextLevelXpEnd = 15000,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFE5E4E2),
-            perks = listOf("إطار ملكي متحرك للبروفايل", "دعم فني خاص مباشر", "خصم 15% على كل الميزات")
+            perks = listOf(context.getString(R.string.up_perk_royal_frame), context.getString(R.string.up_perk_direct_support), context.getString(R.string.up_perk_discount15))
         )
         pointsBalance < 30000 -> UserLevelInfo(
             level = 6,
-            title = "ماسي أسطوري",
+            title = context.getString(R.string.up_tier_diamond),
             currentLevelXpStart = 15000,
             nextLevelXpEnd = 30000,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFF00E5FF),
-            perks = listOf("شارة التاج الماسي", "إمكانية إنشاء غرف بث خاصة VIP", "بث فائق الجودة 1080p")
+            perks = listOf(context.getString(R.string.up_perk_diamond_crown), context.getString(R.string.up_perk_create_vip_rooms), context.getString(R.string.up_perk_hd1080))
         )
         else -> UserLevelInfo(
             level = 7,
-            title = "نجم Ayer الأسطوري 👑",
+            title = context.getString(R.string.up_tier_legend),
             currentLevelXpStart = 30000,
             nextLevelXpEnd = 50000,
             currentPoints = pointsBalance,
             badgeColor = Color(0xFFFF2A85),
-            perks = listOf("أعلى مكانة في المنصة", "ظهور دائم في لوحة الشرف", "تأثيرات دخول أسطورية في كل البثات")
+            perks = listOf(context.getString(R.string.up_perk_top_rank), context.getString(R.string.up_perk_hall_of_fame), context.getString(R.string.up_perk_entry_effects))
         )
     }
 }
@@ -464,20 +465,20 @@ fun UserProfileScreen(
         if (uri != null) {
             customCoverUri = uri.toString()
             showCoverPickerBottomSheet = false
-            Toast.makeText(context, "تم تحديث صورة الغلاف بنجاح ✨", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.up_cover_updated), Toast.LENGTH_SHORT).show()
         }
     }
 
     val presetAvatars = remember {
         listOf(
-            Pair(R.drawable.img_user_avatar, "الافتراضي"),
-            Pair(R.drawable.ic_ayer_logo, "شعار Ayer")
+            Pair(R.drawable.img_user_avatar, context.getString(R.string.up_default)),
+            Pair(R.drawable.ic_ayer_logo, context.getString(R.string.up_ayer_logo))
         )
     }
 
     // Share Profile function opening native Android share sheet
     val onShareProfile: () -> Unit = {
-        val levelInfo = calculateUserLevel(userProfile.pointsBalance)
+        val levelInfo = calculateUserLevel(userProfile.pointsBalance, context)
         val shareText = """
 🌟 بروفايل تطبيق Ayer | التعارف والبث المباشر
 ━━━━━━━━━━━━━━━━━━━━
@@ -498,7 +499,7 @@ https://ayer.app/u/${userProfile.id}
             putExtra(Intent.EXTRA_TEXT, shareText)
             type = "text/plain"
         }
-        val shareChooser = Intent.createChooser(sendIntent, "مشاركة الملف التعريفي لـ ${userProfile.name}")
+        val shareChooser = Intent.createChooser(sendIntent, context.getString(R.string.up_share_profile_of, userProfile.name))
         context.startActivity(shareChooser)
     }
 
@@ -569,7 +570,7 @@ https://ayer.app/u/${userProfile.id}
                         onCopyUserId = { userIdStr ->
                             clipboardManager.setText(AnnotatedString(userIdStr))
                             coroutineScope.launch {
-                                snackbarHostState.showSnackbar("تم نسخ معرّف الحساب (ID: $userIdStr) إلى الحافظة بنجاح 📋")
+                                snackbarHostState.showSnackbar(context.getString(R.string.up_id_copied, userIdStr))
                             }
                         },
                         onReportUserClick = {
@@ -788,12 +789,12 @@ https://ayer.app/u/${userProfile.id}
             ) {
                 Icon(
                     imageVector = Icons.Default.QrCode2,
-                    contentDescription = "مشاركة رمز QR للبروفايل",
+                    contentDescription = stringResource(R.string.up_share_qr_desc),
                     tint = Color.White,
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "رمز QR",
+                    text = stringResource(R.string.up_qr_code),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color.White
@@ -818,7 +819,7 @@ https://ayer.app/u/${userProfile.id}
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "تحديد حالة الظهور والاتصال",
+                        text = stringResource(R.string.up_status_dialog_title),
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary,
                         fontSize = 17.sp
@@ -831,7 +832,7 @@ https://ayer.app/u/${userProfile.id}
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "اختر الحالة التي ستظهر للآخرين أثناء تصفح التطبيق:",
+                        text = stringResource(R.string.up_status_dialog_body),
                         fontSize = 13.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -879,13 +880,13 @@ https://ayer.app/u/${userProfile.id}
 
                                     Column {
                                         Text(
-                                            text = status.title,
+                                            text = stringResource(status.titleRes),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = HuhTheme.colors.textPrimary
                                         )
                                         Text(
-                                            text = status.description,
+                                            text = stringResource(status.descriptionRes),
                                             fontSize = 11.sp,
                                             color = HuhTheme.colors.textTertiary
                                         )
@@ -895,7 +896,7 @@ https://ayer.app/u/${userProfile.id}
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "محدد",
+                                        contentDescription = stringResource(R.string.up_selected),
                                         tint = status.color,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -907,7 +908,7 @@ https://ayer.app/u/${userProfile.id}
             },
             confirmButton = {
                 TextButton(onClick = { showPresenceDialog = false }) {
-                    Text("إغلاق", color = HuhTheme.colors.primary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.up_close), color = HuhTheme.colors.primary, fontWeight = FontWeight.Bold)
                 }
             },
             containerColor = HuhTheme.colors.surfaceElevated
@@ -930,7 +931,7 @@ https://ayer.app/u/${userProfile.id}
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "تعديل الملف الشخصي والصورة",
+                        text = stringResource(R.string.up_edit_profile_title),
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary,
                         fontSize = 17.sp
@@ -970,7 +971,7 @@ https://ayer.app/u/${userProfile.id}
                         if (selectedCustomUri != null) {
                             AsyncImage(
                                 model = selectedCustomUri,
-                                contentDescription = "صورة البروفايل المختارة",
+                                contentDescription = stringResource(R.string.up_selected_avatar),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
@@ -979,7 +980,7 @@ https://ayer.app/u/${userProfile.id}
                         } else {
                             Image(
                                 painter = painterResource(id = selectedAvatarResId),
-                                contentDescription = "صورة البروفايل المختارة",
+                                contentDescription = stringResource(R.string.up_selected_avatar),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
@@ -999,7 +1000,7 @@ https://ayer.app/u/${userProfile.id}
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = "تغيير الصورة",
+                                    contentDescription = stringResource(R.string.up_change_photo),
                                     tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -1028,7 +1029,7 @@ https://ayer.app/u/${userProfile.id}
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "اختيار صورة من الاستوديو 🖼️",
+                            text = stringResource(R.string.up_pick_from_studio),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = HuhTheme.colors.primary
@@ -1041,7 +1042,7 @@ https://ayer.app/u/${userProfile.id}
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "أو اختر رمزاً تعبيرياً / صورة رمزية جاهزة:",
+                            text = stringResource(R.string.up_pick_emoji_avatar),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HuhTheme.colors.textSecondary
@@ -1122,7 +1123,7 @@ https://ayer.app/u/${userProfile.id}
                     OutlinedTextField(
                         value = editName,
                         onValueChange = { editName = it },
-                        label = { Text("الاسم الكامل / اسم العرض") },
+                        label = { Text(stringResource(R.string.up_full_name_label)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Person,
@@ -1140,7 +1141,7 @@ https://ayer.app/u/${userProfile.id}
                     OutlinedTextField(
                         value = editCountry,
                         onValueChange = { editCountry = it },
-                        label = { Text("الدولة / المدينة") },
+                        label = { Text(stringResource(R.string.up_country_city_label)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Public,
@@ -1155,7 +1156,7 @@ https://ayer.app/u/${userProfile.id}
                     OutlinedTextField(
                         value = editPhone,
                         onValueChange = { editPhone = it },
-                        label = { Text("رقم الجوال") },
+                        label = { Text(stringResource(R.string.up_phone_label)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Phone,
@@ -1170,7 +1171,7 @@ https://ayer.app/u/${userProfile.id}
                     OutlinedTextField(
                         value = editBio,
                         onValueChange = { editBio = it },
-                        label = { Text("نبذة شخصية (Bio)") },
+                        label = { Text(stringResource(R.string.up_bio_label)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Info,
@@ -1203,7 +1204,7 @@ https://ayer.app/u/${userProfile.id}
                         .testTag("save_profile_button")
                         .testTag("save_account_settings_button")
                 ) {
-                    Text("حفظ التغييرات", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.up_save_changes), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1211,7 +1212,7 @@ https://ayer.app/u/${userProfile.id}
                     onClick = { showEditAccountDialog = false },
                     modifier = Modifier.testTag("cancel_edit_profile_button")
                 ) {
-                    Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                    Text(stringResource(R.string.up_cancel), color = HuhTheme.colors.textSecondary)
                 }
             },
             containerColor = HuhTheme.colors.surfaceElevated
@@ -1229,13 +1230,13 @@ https://ayer.app/u/${userProfile.id}
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "🏆 لوحة الشرف والمتصدرين",
+                        text = stringResource(R.string.up_hall_of_fame_title),
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary,
                         fontSize = 17.sp
                     )
                     IconButton(onClick = { showLeaderboardDialog = false }) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "إغلاق", tint = HuhTheme.colors.textSecondary)
+                        Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.up_close), tint = HuhTheme.colors.textSecondary)
                     }
                 }
             },
@@ -1276,7 +1277,7 @@ https://ayer.app/u/${userProfile.id}
                 selectedCoverPresetIndex = idx
                 customCoverUri = null
                 showCoverPickerBottomSheet = false
-                Toast.makeText(context, "تم تطبيق غلاف جديد بنجاح 🎨", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.up_cover_applied), Toast.LENGTH_SHORT).show()
             },
             onPickCustomImage = {
                 photoPickerLauncher.launch(
@@ -1300,7 +1301,7 @@ https://ayer.app/u/${userProfile.id}
         CreateNewHighlightDialog(
             onDismiss = { showNewHighlightDialog = false },
             onSave = { title, desc, tag ->
-                Toast.makeText(context, "تم نشر الهايلايت بنجاح في ملفك التعريفي ✨", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.up_highlight_published), Toast.LENGTH_SHORT).show()
                 showNewHighlightDialog = false
             }
         )
@@ -1377,7 +1378,7 @@ fun UserIdentityHeaderCard(
                     border = BorderStroke(1.dp, HuhTheme.colors.gold.copy(alpha = 0.4f))
                 ) {
                     Text(
-                        text = "👑 الحساب الرئيسي",
+                        text = stringResource(R.string.up_main_account),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.gold,
@@ -1399,7 +1400,7 @@ fun UserIdentityHeaderCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.QrCode2,
-                                contentDescription = "عرض رمز QR",
+                                contentDescription = stringResource(R.string.up_show_qr),
                                 tint = HuhTheme.colors.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1419,7 +1420,7 @@ fun UserIdentityHeaderCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "مشاركة الملف الشخصي",
+                                contentDescription = stringResource(R.string.up_share_profile),
                                 tint = HuhTheme.colors.secondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1439,7 +1440,7 @@ fun UserIdentityHeaderCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.EmojiEvents,
-                                contentDescription = "لوحة الشرف",
+                                contentDescription = stringResource(R.string.up_hall_of_fame),
                                 tint = HuhTheme.colors.gold,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1459,7 +1460,7 @@ fun UserIdentityHeaderCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
-                                contentDescription = "الإشعارات",
+                                contentDescription = stringResource(R.string.up_notifications),
                                 tint = HuhTheme.colors.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1505,7 +1506,7 @@ fun UserIdentityHeaderCard(
                         if (userProfile.avatarCustomUri != null) {
                             AsyncImage(
                                 model = userProfile.avatarCustomUri,
-                                contentDescription = "صورة المستخدم",
+                                contentDescription = stringResource(R.string.up_user_photo),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
@@ -1514,7 +1515,7 @@ fun UserIdentityHeaderCard(
                         } else {
                             Image(
                                 painter = painterResource(id = userProfile.avatarResId),
-                                contentDescription = "صورة المستخدم",
+                                contentDescription = stringResource(R.string.up_user_photo),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
@@ -1535,7 +1536,7 @@ fun UserIdentityHeaderCard(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = "تعديل الصورة",
+                                    contentDescription = stringResource(R.string.up_edit_photo),
                                     tint = Color.White,
                                     modifier = Modifier.size(12.dp)
                                 )
@@ -1639,7 +1640,7 @@ fun UserIdentityHeaderCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ContentCopy,
-                                        contentDescription = "نسخ معرّف الحساب",
+                                        contentDescription = stringResource(R.string.up_copy_account_id),
                                         tint = HuhTheme.colors.primary,
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -1665,12 +1666,12 @@ fun UserIdentityHeaderCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Flag,
-                                        contentDescription = "إبلاغ عن هذا الحساب",
+                                        contentDescription = stringResource(R.string.up_report_account),
                                         tint = Color(0xFFFF2A85),
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "إبلاغ",
+                                        text = stringResource(R.string.up_report),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFFFF2A85)
@@ -1686,7 +1687,7 @@ fun UserIdentityHeaderCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "📍 ${userProfile.country} • ${userProfile.age} سنة",
+                            text = stringResource(R.string.up_location_age, userProfile.country, userProfile.age),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -1712,7 +1713,7 @@ fun UserIdentityHeaderCard(
                                         .background(presenceStatus.color, CircleShape)
                                 )
                                 Text(
-                                    text = presenceStatus.title,
+                                    text = stringResource(presenceStatus.titleRes),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = presenceStatus.color
@@ -1772,7 +1773,7 @@ fun UserIdentityHeaderCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "تعديل الملف",
+                        text = stringResource(R.string.up_edit_profile),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HuhTheme.colors.primary
@@ -1795,7 +1796,7 @@ fun UserIdentityHeaderCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "مشاركة البروفايل",
+                        text = stringResource(R.string.up_share_profile2),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1815,8 +1816,9 @@ fun UserLevelingSystemCard(
     onRechargeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val levelInfo = remember(userProfile.pointsBalance) {
-        calculateUserLevel(userProfile.pointsBalance)
+        calculateUserLevel(userProfile.pointsBalance, context)
     }
 
     Card(
@@ -1875,7 +1877,7 @@ fun UserLevelingSystemCard(
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "نظام المستويات والترقيات • Ayer VIP",
+                            text = stringResource(R.string.up_levels_system),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textTertiary
                         )
@@ -1888,7 +1890,7 @@ fun UserLevelingSystemCard(
                     border = BorderStroke(1.dp, levelInfo.badgeColor.copy(alpha = 0.3f))
                 ) {
                     Text(
-                        text = "${(levelInfo.progress * 100).toInt()}% مكتمل",
+                        text = stringResource(R.string.up_progress_complete, (levelInfo.progress * 100).toInt()),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = levelInfo.badgeColor,
@@ -1912,7 +1914,7 @@ fun UserLevelingSystemCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "نقاط الخبرة (XP)",
+                        text = stringResource(R.string.up_xp_points),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HuhTheme.colors.textSecondary
@@ -1945,12 +1947,12 @@ fun UserLevelingSystemCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "المستوى الحالي: Lv.${levelInfo.level}",
+                        text = stringResource(R.string.up_current_level, levelInfo.level),
                         fontSize = 10.sp,
                         color = HuhTheme.colors.textTertiary
                     )
                     Text(
-                        text = if (levelInfo.level < 6) "متبقي ${levelInfo.xpRemaining} XP لـ Lv.${levelInfo.level + 1}" else "أعلى رتبة VIP ⭐",
+                        text = if (levelInfo.level < 6) stringResource(R.string.up_next_level, levelInfo.xpRemaining, levelInfo.level + 1) else stringResource(R.string.up_top_vip_rank),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = levelInfo.badgeColor
@@ -1962,7 +1964,7 @@ fun UserLevelingSystemCard(
 
             // Current Level Perks List
             Text(
-                text = "مزايا مستواك الحالي ✨:",
+                text = stringResource(R.string.up_current_tier_perks),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = HuhTheme.colors.textPrimary
@@ -2003,10 +2005,11 @@ fun WeeklyEngagementCanvasChartCard(
     userProfile: UserProfile,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var selectedMetricTab by remember { mutableIntStateOf(0) } // 0: Stream Time, 1: Coins, 2: Matches
     var selectedDayIndex by remember { mutableStateOf<Int?>(6) } // Default to today (last index)
 
-    val daysOfWeek = remember { listOf("السبت", "الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "اليوم") }
+    val daysOfWeek = remember { listOf(context.getString(R.string.up_day_sat), context.getString(R.string.up_day_sun), context.getString(R.string.up_day_mon), context.getString(R.string.up_day_tue), context.getString(R.string.up_day_wed), context.getString(R.string.up_day_thu), context.getString(R.string.up_day_today)) }
 
     val dataPoints = remember(selectedMetricTab, engagementState.todayStreamMinutes, userProfile.pointsBalance) {
         when (selectedMetricTab) {
@@ -2017,9 +2020,9 @@ fun WeeklyEngagementCanvasChartCard(
     }
 
     val metricUnit = when (selectedMetricTab) {
-        0 -> "دقيقة"
-        1 -> "نقطة"
-        else -> "مطابقة"
+        0 -> stringResource(R.string.up_minute)
+        1 -> stringResource(R.string.up_point)
+        else -> stringResource(R.string.up_match)
     }
 
     val metricColor = when (selectedMetricTab) {
@@ -2064,7 +2067,7 @@ fun WeeklyEngagementCanvasChartCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "مؤشر النشاط الأسبوعي",
+                            text = stringResource(R.string.up_weekly_activity),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
@@ -2094,7 +2097,7 @@ fun WeeklyEngagementCanvasChartCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "+28% نمو",
+                            text = stringResource(R.string.up_growth_28),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF10B981)
@@ -2111,9 +2114,9 @@ fun WeeklyEngagementCanvasChartCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    Triple(0, "ساعات البث", "tab_stream_time"),
-                    Triple(1, "النقاط", "tab_coins"),
-                    Triple(2, "المطابقات", "tab_matches")
+                    Triple(0, stringResource(R.string.up_stream_hours), "tab_stream_time"),
+                    Triple(1, stringResource(R.string.up_points), "tab_coins"),
+                    Triple(2, stringResource(R.string.up_matches), "tab_matches")
                 ).forEach { (tabIndex, label, tag) ->
                     val isSelected = selectedMetricTab == tabIndex
                     Surface(
@@ -2164,7 +2167,7 @@ fun WeeklyEngagementCanvasChartCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "نشاط يوم $dayName:",
+                            text = stringResource(R.string.up_day_activity, dayName),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -2336,13 +2339,13 @@ fun UserStatsChipsRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "ملخص الإحصائيات والأرقام 📊",
+                text = stringResource(R.string.up_stats_summary),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = HuhTheme.colors.textPrimary
             )
             Text(
-                text = "إجمالي التفاعل",
+                text = stringResource(R.string.up_total_engagement),
                 fontSize = 10.sp,
                 color = HuhTheme.colors.textTertiary
             )
@@ -2358,8 +2361,8 @@ fun UserStatsChipsRow(
             item {
                 UserStatDataChip(
                     icon = Icons.Default.Videocam,
-                    value = "$totalHoursStreamed س",
-                    label = "ساعات البث",
+                    value = stringResource(R.string.up_hours_short, totalHoursStreamed),
+                    label = stringResource(R.string.up_stream_hours),
                     tintColor = Color(0xFF8B5CF6),
                     testTag = "chip_total_hours_streamed"
                 )
@@ -2369,7 +2372,7 @@ fun UserStatsChipsRow(
                 UserStatDataChip(
                     icon = Icons.Default.Groups,
                     value = "$totalFriendsCount",
-                    label = "الأصدقاء والشركاء",
+                    label = stringResource(R.string.up_friends_partners),
                     tintColor = Color(0xFF06B6D4),
                     testTag = "chip_total_friends"
                 )
@@ -2379,7 +2382,7 @@ fun UserStatsChipsRow(
                 UserStatDataChip(
                     icon = Icons.Default.Public,
                     value = "19 دولة",
-                    label = "الدول المتصلة",
+                    label = stringResource(R.string.up_connected_countries),
                     tintColor = Color(0xFF10B981),
                     testTag = "chip_connected_countries"
                 )
@@ -2389,7 +2392,7 @@ fun UserStatsChipsRow(
                 UserStatDataChip(
                     icon = Icons.Default.EmojiEvents,
                     value = "#42",
-                    label = "الترتيب العالمي",
+                    label = stringResource(R.string.up_global_rank),
                     tintColor = Color(0xFFF59E0B),
                     testTag = "chip_global_rank"
                 )
@@ -2399,7 +2402,7 @@ fun UserStatsChipsRow(
                 UserStatDataChip(
                     icon = Icons.Default.CardGiftcard,
                     value = "${engagementState.todayGiftsSent + 36}",
-                    label = "الهدايا المتبادلة",
+                    label = stringResource(R.string.up_gifts_exchanged),
                     tintColor = Color(0xFFFF2A85),
                     testTag = "chip_total_gifts"
                 )
@@ -2408,8 +2411,8 @@ fun UserStatsChipsRow(
             item {
                 UserStatDataChip(
                     icon = Icons.Default.Star,
-                    value = "${engagementState.dailyStreakDays} أيام",
-                    label = "التتابع اليومي",
+                    value = stringResource(R.string.up_days_count, engagementState.dailyStreakDays),
+                    label = stringResource(R.string.up_daily_streak),
                     tintColor = Color(0xFFFF7A00),
                     testTag = "chip_daily_streak"
                 )
@@ -2527,7 +2530,7 @@ fun UserPointsBalanceCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "محفظة واقتصاد النقاط",
+                            text = stringResource(R.string.up_wallet_title),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
@@ -2560,7 +2563,7 @@ fun UserPointsBalanceCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "سجل الحركات",
+                            text = stringResource(R.string.up_tx_history),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.primary
@@ -2587,7 +2590,7 @@ fun UserPointsBalanceCard(
                 ) {
                     Column {
                         Text(
-                            text = "الرصيد المتاح الحالي",
+                            text = stringResource(R.string.up_available_balance),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -2601,7 +2604,7 @@ fun UserPointsBalanceCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "نقطة 🪙",
+                                text = stringResource(R.string.up_point_coin),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.gold
@@ -2623,7 +2626,7 @@ fun UserPointsBalanceCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "شحن الرصيد",
+                            text = stringResource(R.string.up_top_up),
                             color = Color.Black,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -2640,7 +2643,7 @@ fun UserPointsBalanceCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatMetricPill(
-                    title = "إجمالي المكتسب",
+                    title = stringResource(R.string.up_total_earned),
                     value = "${userProfile.totalAccumulatedPoints.coerceAtLeast(userProfile.pointsBalance)}",
                     icon = Icons.Default.Star,
                     tint = Color(0xFF10B981),
@@ -2648,7 +2651,7 @@ fun UserPointsBalanceCard(
                 )
 
                 StatMetricPill(
-                    title = "إجمالي المنفق",
+                    title = stringResource(R.string.up_total_spent),
                     value = "${userProfile.totalPointsSpent}",
                     icon = Icons.Default.MonetizationOn,
                     tint = Color(0xFFFF4D6D),
@@ -2656,7 +2659,7 @@ fun UserPointsBalanceCard(
                 )
 
                 StatMetricPill(
-                    title = "المطابقات",
+                    title = stringResource(R.string.up_matches),
                     value = "${userProfile.totalMatchesCount}",
                     icon = Icons.Default.Videocam,
                     tint = AyerCyan,
@@ -2683,7 +2686,7 @@ fun UserPointsBalanceCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "🎁 استلام الهدية اليومية المجانية (+10 نقاط)",
+                    text = stringResource(R.string.up_daily_gift),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -2733,7 +2736,7 @@ fun UserActivityStatisticsCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "إحصائيات النشاط والتفاعل",
+                        text = stringResource(R.string.up_activity_stats),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -2755,9 +2758,9 @@ fun UserActivityStatisticsCard(
             ) {
                 // Streak Days
                 ActivityMetricBox(
-                    title = "التتابع اليومي",
-                    value = "${engagementState.dailyStreakDays} أيام 🔥",
-                    subtitle = "نشاط متواصل",
+                    title = stringResource(R.string.up_daily_streak),
+                    value = stringResource(R.string.up_days_streak, engagementState.dailyStreakDays),
+                    subtitle = stringResource(R.string.up_continuous_activity),
                     icon = Icons.Default.Star,
                     color = Color(0xFFF59E0B),
                     modifier = Modifier.weight(1f)
@@ -2765,9 +2768,9 @@ fun UserActivityStatisticsCard(
 
                 // Streaming Minutes
                 ActivityMetricBox(
-                    title = "مشاهدة البث",
-                    value = "${engagementState.todayStreamMinutes} دقيقة ⏱️",
-                    subtitle = "الهدف: ${engagementState.targetStreamMinutes} د",
+                    title = stringResource(R.string.up_watching_stream),
+                    value = stringResource(R.string.up_minutes_timer, engagementState.todayStreamMinutes),
+                    subtitle = stringResource(R.string.up_target_minutes, engagementState.targetStreamMinutes),
                     icon = Icons.Default.Videocam,
                     color = AyerCyan,
                     modifier = Modifier.weight(1f)
@@ -2782,9 +2785,9 @@ fun UserActivityStatisticsCard(
             ) {
                 // Today Matches
                 ActivityMetricBox(
-                    title = "مطابقات اليوم",
+                    title = stringResource(R.string.up_matches_today),
                     value = "${engagementState.todayMatchesCount} / ${engagementState.targetMatchesCount}",
-                    subtitle = "محادثات عشوائية",
+                    subtitle = stringResource(R.string.up_random_chats),
                     icon = Icons.Default.Groups,
                     color = HuhTheme.colors.primary,
                     modifier = Modifier.weight(1f)
@@ -2792,9 +2795,9 @@ fun UserActivityStatisticsCard(
 
                 // Gifts Sent
                 ActivityMetricBox(
-                    title = "الهدايا المرسلة",
-                    value = "${engagementState.todayGiftsSent} هدايا 🎁",
-                    subtitle = "دعم المضيفين",
+                    title = stringResource(R.string.up_gifts_sent),
+                    value = stringResource(R.string.up_gifts_count, engagementState.todayGiftsSent),
+                    subtitle = stringResource(R.string.up_support_hosts),
                     icon = Icons.Default.CardGiftcard,
                     color = Color(0xFF10B981),
                     modifier = Modifier.weight(1f)
@@ -2816,7 +2819,7 @@ fun UserActivityStatisticsCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "مستوى التفاعل اليومي (XP)",
+                        text = stringResource(R.string.up_daily_xp),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -2893,7 +2896,7 @@ fun AgencyAffiliationCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "التبعية للوكالة وإدارة المضيفين",
+                            text = stringResource(R.string.up_agency_section),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
@@ -2944,7 +2947,7 @@ fun AgencyAffiliationCard(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "معرّف الوكالة: ${userProfile.agencyId} • تاريخ الانضمام: ${userProfile.agencyJoinedDate}",
+                                text = stringResource(R.string.up_agency_id_line, userProfile.agencyId, userProfile.agencyJoinedDate),
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.textSecondary
                             )
@@ -2952,7 +2955,7 @@ fun AgencyAffiliationCard(
 
                         Icon(
                             imageVector = Icons.Default.Verified,
-                            contentDescription = "وكالة معتمدة",
+                            contentDescription = stringResource(R.string.up_verified_agency),
                             tint = AyerCyan,
                             modifier = Modifier.size(22.dp)
                         )
@@ -2967,15 +2970,15 @@ fun AgencyAffiliationCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         AgencyMiniMetric(
-                            label = "المدير المسؤول",
+                            label = stringResource(R.string.up_responsible_manager),
                             value = userProfile.agencyManagerName
                         )
                         AgencyMiniMetric(
-                            label = "المضيفون النشطون",
-                            value = "${userProfile.agencyActiveHostsCount} مضيف 🎙️"
+                            label = stringResource(R.string.up_active_hosts),
+                            value = stringResource(R.string.up_hosts_count, userProfile.agencyActiveHostsCount)
                         )
                         AgencyMiniMetric(
-                            label = "عمولة الوكيل",
+                            label = stringResource(R.string.up_agent_commission),
                             value = "${userProfile.agentCommissionPercent}% 💰"
                         )
                     }
@@ -2997,7 +3000,7 @@ fun AgencyAffiliationCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "هدف ساعات البث والإيراد الشهري للوكالة",
+                        text = stringResource(R.string.up_agency_monthly_goal),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -3036,10 +3039,10 @@ fun AgencyAffiliationCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text(text = "أرباح الفريق والوكلاء", fontSize = 10.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.up_team_earnings), fontSize = 10.sp, color = HuhTheme.colors.textSecondary)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${userProfile.subAgentsEarningsCoins} نقطة",
+                            text = stringResource(R.string.up_points_value, userProfile.subAgentsEarningsCoins),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF10B981)
@@ -3054,10 +3057,10 @@ fun AgencyAffiliationCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text(text = "أرباح البث الشخصي", fontSize = 10.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.up_personal_earnings), fontSize = 10.sp, color = HuhTheme.colors.textSecondary)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${userProfile.hostEarningsCoins} نقطة",
+                            text = stringResource(R.string.up_points_value, userProfile.hostEarningsCoins),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.gold
@@ -3090,7 +3093,7 @@ fun AgencyAffiliationCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (agenciesEnabled) "لوحة تحكم الوكالة" else "الوكالات متوقفة مؤقتاً",
+                        text = if (agenciesEnabled) stringResource(R.string.up_agency_dashboard) else stringResource(R.string.up_agencies_paused),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (agenciesEnabled) Color.Black else HuhTheme.colors.textTertiary
@@ -3107,7 +3110,7 @@ fun AgencyAffiliationCard(
                         .testTag("btn_agency_payout_action")
                 ) {
                     Text(
-                        text = if (payoutsEnabled) "الأرباح والسحب" else "السحب متوقف",
+                        text = if (payoutsEnabled) stringResource(R.string.up_earnings_withdrawals) else stringResource(R.string.up_withdrawals_paused),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (payoutsEnabled) Color(0xFF10B981) else HuhTheme.colors.textTertiary
@@ -3166,13 +3169,13 @@ fun AccountSecurityCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "الأمان والشفافية (Security)",
+                            text = stringResource(R.string.up_security_section),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "إدارة المصادقة وشفافية تسجيل الدخول",
+                            text = stringResource(R.string.up_security_desc),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textTertiary
                         )
@@ -3196,7 +3199,7 @@ fun AccountSecurityCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "حساب محمي",
+                            text = stringResource(R.string.up_account_protected),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF10B981)
@@ -3243,7 +3246,7 @@ fun AccountSecurityCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "آخر تسجيل دخول (Last Login)",
+                                text = stringResource(R.string.up_last_login),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.textPrimary
@@ -3255,7 +3258,7 @@ fun AccountSecurityCard(
                             color = HuhTheme.colors.surfaceVariant
                         ) {
                             Text(
-                                text = "جلسة نشطة",
+                                text = stringResource(R.string.up_active_session),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF10B981),
@@ -3309,7 +3312,7 @@ fun AccountSecurityCard(
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
-                    text = "جميع الاتصالات والمكالمات مشفرة بالكامل بنظام SSL/TLS و WebRTC",
+                    text = stringResource(R.string.up_encryption_note),
                     fontSize = 10.sp,
                     color = HuhTheme.colors.textTertiary
                 )
@@ -3367,7 +3370,7 @@ fun AccountPreferencesCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "الإعدادات والتفضيلات",
+                        text = stringResource(R.string.up_settings),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -3401,7 +3404,7 @@ fun AccountPreferencesCard(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = if (isDarkTheme) "الوضع الليلي (Dark Mode)" else "الوضع الفاتح (Light Mode)",
+                        text = if (isDarkTheme) stringResource(R.string.up_dark_mode) else stringResource(R.string.up_light_mode),
                         fontSize = 13.sp,
                         color = HuhTheme.colors.textPrimary
                     )
@@ -3447,13 +3450,13 @@ fun AccountPreferencesCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "المستخدمون المحظورون (${blockedUserIds.size})",
+                            text = stringResource(R.string.up_blocked_users, blockedUserIds.size),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "إدارة قائمة الحظر وإلغاء الحظر في أي وقت",
+                            text = stringResource(R.string.up_blocked_desc),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -3490,7 +3493,7 @@ fun AccountPreferencesCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "تسجيل الخروج من الحساب",
+                    text = stringResource(R.string.up_logout),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF4D6D)
@@ -3514,7 +3517,7 @@ fun AccountPreferencesCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "حذف الحساب وجميع البيانات نهائياً",
+                    text = stringResource(R.string.up_delete_account),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFEF4444)
@@ -3526,11 +3529,11 @@ fun AccountPreferencesCard(
     if (showBlockedUsersDialog) {
         AlertDialog(
             onDismissRequest = { showBlockedUsersDialog = false },
-            title = { Text("المستخدمون المحظورون", color = HuhTheme.colors.textPrimary) },
+            title = { Text(stringResource(R.string.up_blocked_title), color = HuhTheme.colors.textPrimary) },
             text = {
                 if (blockedUserIds.isEmpty()) {
                     Text(
-                        text = "قائمة الحظر فارغة حالياً.",
+                        text = stringResource(R.string.up_blocked_empty),
                         color = HuhTheme.colors.textSecondary,
                         fontSize = 13.sp
                     )
@@ -3552,7 +3555,7 @@ fun AccountPreferencesCard(
                                     fontWeight = FontWeight.Medium
                                 )
                                 TextButton(onClick = { onUnblockUser(blockedId) }) {
-                                    Text("إلغاء الحظر", color = HuhTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.up_unblock), color = HuhTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -3561,7 +3564,7 @@ fun AccountPreferencesCard(
             },
             confirmButton = {
                 TextButton(onClick = { showBlockedUsersDialog = false }) {
-                    Text("إغلاق", color = HuhTheme.colors.primary)
+                    Text(stringResource(R.string.up_close), color = HuhTheme.colors.primary)
                 }
             },
             containerColor = HuhTheme.colors.surface
@@ -3573,14 +3576,14 @@ fun AccountPreferencesCard(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = {
                 Text(
-                    text = "تأكيد حذف الحساب نهائياً",
+                    text = stringResource(R.string.up_delete_confirm_title),
                     color = Color(0xFFEF4444),
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "سيتم حذف ملفك الشخصي ورسائلك وصلاحية الدخول نهائياً ولا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟",
+                    text = stringResource(R.string.up_delete_confirm_body),
                     color = HuhTheme.colors.textSecondary,
                     fontSize = 13.sp
                 )
@@ -3593,12 +3596,12 @@ fun AccountPreferencesCard(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text("نعم، احذف نهائياً", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.up_delete_yes), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("إلغاء", color = HuhTheme.colors.textPrimary)
+                    Text(stringResource(R.string.up_cancel), color = HuhTheme.colors.textPrimary)
                 }
             },
             containerColor = HuhTheme.colors.surface
@@ -3812,7 +3815,7 @@ fun UserProfileCoverHeader(
             if (customCoverUri != null) {
                 AsyncImage(
                     model = customCoverUri,
-                    contentDescription = "صورة غلاف الملف الشخصي",
+                    contentDescription = stringResource(R.string.up_cover_photo),
                     modifier = Modifier
                         .fillMaxSize()
                         .blur(blurRadius.dp),
@@ -3867,7 +3870,7 @@ fun UserProfileCoverHeader(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = if (customCoverUri != null) "غلاف مخصص" else currentPreset.title,
+                            text = if (customCoverUri != null) stringResource(R.string.up_custom_cover) else currentPreset.title,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -3892,12 +3895,12 @@ fun UserProfileCoverHeader(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "تغيير الغلاف",
+                            contentDescription = stringResource(R.string.up_change_cover),
                             tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "تغيير الغلاف",
+                            text = stringResource(R.string.up_change_cover),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -3959,7 +3962,7 @@ fun CoverPresetSelectionDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "تخصيص غلاف الملف الشخصي",
+                    text = stringResource(R.string.up_cover_customize_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     color = HuhTheme.colors.textPrimary
@@ -3972,7 +3975,7 @@ fun CoverPresetSelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "اختر أحد الثيمات الجاهزة أو ارفع صورة خاصة من جهازك:",
+                    text = stringResource(R.string.up_cover_customize_body),
                     fontSize = 13.sp,
                     color = HuhTheme.colors.textSecondary
                 )
@@ -4008,13 +4011,13 @@ fun CoverPresetSelectionDialog(
                         }
                         Column {
                             Text(
-                                text = "اختيار صورة من المعرض (Photo Picker)",
+                                text = stringResource(R.string.up_pick_gallery),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.primary
                             )
                             Text(
-                                text = "يدعم صور JPG, PNG عالية الدقة",
+                                text = stringResource(R.string.up_gallery_formats),
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.textTertiary
                             )
@@ -4023,7 +4026,7 @@ fun CoverPresetSelectionDialog(
                 }
 
                 Text(
-                    text = "الثيمات اللونية الذكية (Smart Gradients):",
+                    text = stringResource(R.string.up_smart_gradients),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textSecondary
@@ -4069,7 +4072,7 @@ fun CoverPresetSelectionDialog(
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "محدد",
+                                    contentDescription = stringResource(R.string.up_selected),
                                     tint = HuhTheme.colors.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -4081,7 +4084,7 @@ fun CoverPresetSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("إغلاق", color = HuhTheme.colors.primary)
+                Text(stringResource(R.string.up_close), color = HuhTheme.colors.primary)
             }
         },
         containerColor = HuhTheme.colors.surfaceElevated
@@ -4096,16 +4099,17 @@ fun BadgesAndAchievementsCard(
     onMilestoneClick: (UserMilestoneBadge) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val milestones = remember {
         listOf(
             UserMilestoneBadge(
                 id = "star_host",
-                title = "نجم الأسبوع",
-                subtitle = "أكثر من 50 ساعة بث نشط",
-                category = "البث المباشر",
+                title = context.getString(R.string.up_ms_week_star),
+                subtitle = context.getString(R.string.up_ms_week_star_desc),
+                category = context.getString(R.string.up_ms_live),
                 icon = Icons.Default.Star,
                 rarityColor = Color(0xFFFBBF24),
-                rarityLabel = "ذهبي",
+                rarityLabel = context.getString(R.string.up_gold),
                 isUnlocked = true,
                 progress = 50,
                 maxProgress = 50,
@@ -4114,12 +4118,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "gift_hunter",
-                title = "صائد الهدايا",
-                subtitle = "استلام 10,000+ نقطة هدايا",
-                category = "الهدايا",
+                title = context.getString(R.string.up_ms_gift_hunter),
+                subtitle = context.getString(R.string.up_ms_gift_hunter_desc),
+                category = context.getString(R.string.up_ms_gifts),
                 icon = Icons.Default.CardGiftcard,
                 rarityColor = Color(0xFFFF2A85),
-                rarityLabel = "ألماسي",
+                rarityLabel = context.getString(R.string.up_diamond),
                 isUnlocked = true,
                 progress = 10000,
                 maxProgress = 10000,
@@ -4128,12 +4132,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "first_stream",
-                title = "أول بث مباشر",
-                subtitle = "بدء أول بث حي على التطبيق",
-                category = "البث",
+                title = context.getString(R.string.up_ms_first_stream),
+                subtitle = context.getString(R.string.up_ms_first_stream_desc),
+                category = context.getString(R.string.up_ms_stream),
                 icon = Icons.Default.Videocam,
                 rarityColor = Color(0xFFCD7F32),
-                rarityLabel = "برونزي",
+                rarityLabel = context.getString(R.string.up_bronze),
                 isUnlocked = true,
                 progress = 1,
                 maxProgress = 1,
@@ -4142,12 +4146,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "global_connector",
-                title = "تواصل عالمي",
-                subtitle = "مطابقة مع 20 دولة مختلفة",
-                category = "المطابقة العشوائية",
+                title = context.getString(R.string.up_ms_global),
+                subtitle = context.getString(R.string.up_ms_global_desc),
+                category = context.getString(R.string.up_ms_random_match),
                 icon = Icons.Default.Public,
                 rarityColor = Color(0xFF38BDF8),
-                rarityLabel = "فضي",
+                rarityLabel = context.getString(R.string.up_silver),
                 isUnlocked = true,
                 progress = 20,
                 maxProgress = 20,
@@ -4156,12 +4160,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "ayer_ambassador",
-                title = "سفير Ayer",
-                subtitle = "دعوة 50 صديق نشط للمنصة",
-                category = "الدعوات",
+                title = context.getString(R.string.up_ms_ambassador),
+                subtitle = context.getString(R.string.up_ms_ambassador_desc),
+                category = context.getString(R.string.up_ms_invites),
                 icon = Icons.Default.Groups,
                 rarityColor = Color(0xFFA855F7),
-                rarityLabel = "ملكي",
+                rarityLabel = context.getString(R.string.up_royal),
                 isUnlocked = false,
                 progress = 32,
                 maxProgress = 50,
@@ -4169,12 +4173,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "challenge_king",
-                title = "ملك التحديات",
-                subtitle = "الفوز بـ 15 جولة PK حية",
-                category = "تحديات PK",
+                title = context.getString(R.string.up_ms_challenge_king),
+                subtitle = context.getString(R.string.up_ms_challenge_king_desc),
+                category = context.getString(R.string.up_ms_pk),
                 icon = Icons.Default.MilitaryTech,
                 rarityColor = Color(0xFFEF4444),
-                rarityLabel = "أسطوري",
+                rarityLabel = context.getString(R.string.up_legendary),
                 isUnlocked = false,
                 progress = 9,
                 maxProgress = 15,
@@ -4182,12 +4186,12 @@ fun BadgesAndAchievementsCard(
             ),
             UserMilestoneBadge(
                 id = "vip_elite",
-                title = "نخبة VIP",
-                subtitle = "بلوغ الفئة الماسية في الرتب",
-                category = "الرتبة",
+                title = context.getString(R.string.up_ms_vip_elite),
+                subtitle = context.getString(R.string.up_ms_vip_elite_desc),
+                category = context.getString(R.string.up_ms_rank),
                 icon = Icons.Default.WorkspacePremium,
                 rarityColor = Color(0xFF10B981),
-                rarityLabel = "ماستر",
+                rarityLabel = context.getString(R.string.up_master),
                 isUnlocked = true,
                 progress = 1,
                 maxProgress = 1,
@@ -4235,13 +4239,13 @@ fun BadgesAndAchievementsCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "الأوسمة والإنجازات (Badges)",
+                            text = stringResource(R.string.up_badges_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "تم فتح $unlockedCount من أصل ${milestones.size} وسام",
+                            text = stringResource(R.string.up_badges_unlocked, unlockedCount, milestones.size),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textTertiary
                         )
@@ -4413,7 +4417,7 @@ fun MilestoneDetailDialog(
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "الفئة: ${badge.category} • ندرة: ${badge.rarityLabel}",
+                        text = stringResource(R.string.up_badge_meta, badge.category, badge.rarityLabel),
                         fontSize = 11.sp,
                         color = badge.rarityColor
                     )
@@ -4445,12 +4449,12 @@ fun MilestoneDetailDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "حالة الإنجاز:",
+                                text = stringResource(R.string.up_badge_status),
                                 fontSize = 12.sp,
                                 color = HuhTheme.colors.textTertiary
                             )
                             Text(
-                                text = if (badge.isUnlocked) "مكتمل ومفتوح ✅" else "قيد التقدم ⏳",
+                                text = if (badge.isUnlocked) stringResource(R.string.up_badge_complete) else stringResource(R.string.up_badge_in_progress),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (badge.isUnlocked) HuhTheme.colors.success else HuhTheme.colors.gold
@@ -4463,7 +4467,7 @@ fun MilestoneDetailDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "تاريخ الحصول عليه:",
+                                    text = stringResource(R.string.up_badge_earned_on),
                                     fontSize = 12.sp,
                                     color = HuhTheme.colors.textTertiary
                                 )
@@ -4481,12 +4485,12 @@ fun MilestoneDetailDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "مكافأة النقاط:",
+                                text = stringResource(R.string.up_badge_reward),
                                 fontSize = 12.sp,
                                 color = HuhTheme.colors.textTertiary
                             )
                             Text(
-                                text = "+${badge.rewardPoints} نقطة",
+                                text = stringResource(R.string.up_badge_reward_value, badge.rewardPoints),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.gold
@@ -4501,7 +4505,7 @@ fun MilestoneDetailDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
             ) {
-                Text("حسناً", color = Color.White)
+                Text(stringResource(R.string.up_ok), color = Color.White)
             }
         },
         containerColor = HuhTheme.colors.surfaceElevated
@@ -4532,7 +4536,7 @@ fun RecentActivityFeedCard(
             RecentActivityItem(
                 id = "tx_${tx.id}",
                 title = tx.description,
-                subtitle = "المبلغ: ${tx.amount} نقطة • الرصيد بعد العملية موثق في السجل",
+                subtitle = context.getString(R.string.up_tx_amount_line, tx.amount),
                 timestamp = dateFormatter.format(Date(tx.timestamp)),
                 viewsCount = 0,
                 likesCount = 0,
@@ -4581,13 +4585,13 @@ fun RecentActivityFeedCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "النشاط الأخير والعمليات",
+                            text = stringResource(R.string.up_recent_activity),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "أحدث الأنشطة الفعلية المسجلة على حسابك",
+                            text = stringResource(R.string.up_recent_activity_desc),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textTertiary
                         )
@@ -4616,7 +4620,7 @@ fun RecentActivityFeedCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "إضافة",
+                            text = stringResource(R.string.up_add),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.primary
@@ -4641,7 +4645,7 @@ fun RecentActivityFeedCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "لا توجد أنشطة مسجلة حتى الآن. ستظهر هنا عملياتك وبثوثك الحقيقية فور بدئها.",
+                            text = stringResource(R.string.up_no_activity),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textSecondary,
                             modifier = Modifier.padding(14.dp)
@@ -4652,7 +4656,7 @@ fun RecentActivityFeedCard(
                         RecentActivityRowItem(
                             activity = activity,
                             onLikeClick = {
-                                Toast.makeText(context, "تم تسجيل تفاعلك مع السجل", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.up_activity_logged), Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -4811,7 +4815,7 @@ fun RecentActivityRowItem(
                     ) {
                         Icon(
                             imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "إعجاب",
+                            contentDescription = stringResource(R.string.up_like),
                             tint = if (liked) Color(0xFFFF2A85) else HuhTheme.colors.textTertiary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -4856,7 +4860,7 @@ fun CreateNewHighlightDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "نشر هايلايت أو نشاط جديد",
+                    text = stringResource(R.string.up_new_highlight),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     color = HuhTheme.colors.textPrimary
@@ -4871,8 +4875,8 @@ fun CreateNewHighlightDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("عنوان النشاط أو الهايلايت") },
-                    placeholder = { Text("مثال: سهرة ممتعة مع الأصدقاء") },
+                    label = { Text(stringResource(R.string.up_highlight_title_label)) },
+                    placeholder = { Text(stringResource(R.string.up_highlight_title_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -4880,15 +4884,15 @@ fun CreateNewHighlightDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("التفاصيل والوصف") },
-                    placeholder = { Text("اكتب نبذة عن هذا البث أو الإنجاز...") },
+                    label = { Text(stringResource(R.string.up_details_label)) },
+                    placeholder = { Text(stringResource(R.string.up_details_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     shape = RoundedCornerShape(12.dp)
                 )
 
                 Text(
-                    text = "الوسم (Tag):",
+                    text = stringResource(R.string.up_tag_label),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textSecondary
@@ -4932,12 +4936,12 @@ fun CreateNewHighlightDialog(
                 enabled = title.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
             ) {
-                Text("نشر", color = Color.White)
+                Text(stringResource(R.string.up_publish), color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                Text(stringResource(R.string.up_cancel), color = HuhTheme.colors.textSecondary)
             }
         },
         containerColor = HuhTheme.colors.surfaceElevated
@@ -4974,7 +4978,7 @@ fun UserProfileQrCodeDialog(
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = "رمز QR للملف التعريفي",
+                        text = stringResource(R.string.up_qr_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         color = HuhTheme.colors.textPrimary
@@ -4983,7 +4987,7 @@ fun UserProfileQrCodeDialog(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق",
+                        contentDescription = stringResource(R.string.up_close),
                         tint = HuhTheme.colors.textSecondary
                     )
                 }
@@ -4996,7 +5000,7 @@ fun UserProfileQrCodeDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "امسح الرمز ضوئياً للوصول المباشر إلى ملف ${userProfile.name} على تطبيق Ayer:",
+                    text = stringResource(R.string.up_qr_scan_hint, userProfile.name),
                     fontSize = 12.sp,
                     color = HuhTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -5077,13 +5081,13 @@ fun UserProfileQrCodeDialog(
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text("مشاركة الرابط", color = Color.White)
+                    Text(stringResource(R.string.up_share_link), color = Color.White)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إغلاق", color = HuhTheme.colors.textSecondary)
+                Text(stringResource(R.string.up_close), color = HuhTheme.colors.textSecondary)
             }
         },
         containerColor = HuhTheme.colors.surfaceElevated
@@ -5132,7 +5136,7 @@ fun ProfileCompletionCard(
 ) {
     var score = 0
     if (userProfile.avatarCustomUri != null || userProfile.avatarResId != 0) score += 15
-    if (userProfile.name.isNotBlank() && userProfile.name != "مستخدم جديد") score += 15
+    if (userProfile.name.isNotBlank() && userProfile.name != stringResource(R.string.up_new_user)) score += 15
     if (userProfile.bio.isNotBlank()) score += 20
     if (userProfile.country.isNotBlank()) score += 15
     if (userProfile.phoneNumber.isNotBlank()) score += 15
@@ -5179,13 +5183,13 @@ fun ProfileCompletionCard(
                     }
                     Column {
                         Text(
-                            text = "نسبة اكتمال الملف الشخصي",
+                            text = stringResource(R.string.up_completion_rate),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = if (score >= 80) "ملفك مميز وجاهز للتوثيق! 🌟" else "أكمل بياناتك لتحسين فرصة المطابقة 🚀",
+                            text = if (score >= 80) stringResource(R.string.up_profile_great) else stringResource(R.string.up_profile_improve),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -5198,7 +5202,7 @@ fun ProfileCompletionCard(
                     border = BorderStroke(1.dp, if (score >= 80) Color(0xFF10B981) else HuhTheme.colors.gold)
                 ) {
                     Text(
-                        text = "$score% مكتمل",
+                        text = stringResource(R.string.up_score_complete, score),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (score >= 80) Color(0xFF10B981) else HuhTheme.colors.gold,
@@ -5223,7 +5227,7 @@ fun ProfileCompletionCard(
             if (score < 100) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "اقتراحات لتحسين بروفايلك:",
+                    text = stringResource(R.string.up_improve_suggestions),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = HuhTheme.colors.textSecondary,
@@ -5236,7 +5240,7 @@ fun ProfileCompletionCard(
                     if (userProfile.bio.isBlank()) {
                         item {
                             SuggestionChipPill(
-                                label = "+20% إضافة نبذة (Bio)",
+                                label = stringResource(R.string.up_tip_bio),
                                 icon = Icons.Default.Edit,
                                 onClick = onCompleteFieldClick
                             )
@@ -5245,7 +5249,7 @@ fun ProfileCompletionCard(
                     if (userProfile.country.isBlank()) {
                         item {
                             SuggestionChipPill(
-                                label = "+15% تحديد الدولة والمدينة",
+                                label = stringResource(R.string.up_tip_country),
                                 icon = Icons.Default.Public,
                                 onClick = onCompleteFieldClick
                             )
@@ -5254,7 +5258,7 @@ fun ProfileCompletionCard(
                     if (userProfile.phoneNumber.isBlank()) {
                         item {
                             SuggestionChipPill(
-                                label = "+15% إضافة رقم الجوال",
+                                label = stringResource(R.string.up_tip_phone),
                                 icon = Icons.Default.Phone,
                                 onClick = onCompleteFieldClick
                             )
@@ -5263,7 +5267,7 @@ fun ProfileCompletionCard(
                     if (userProfile.email.isBlank()) {
                         item {
                             SuggestionChipPill(
-                                label = "+10% ربط البريد الإلكتروني",
+                                label = stringResource(R.string.up_tip_email),
                                 icon = Icons.Default.Badge,
                                 onClick = onCompleteFieldClick
                             )
@@ -5359,13 +5363,13 @@ fun PrivacySettingsCard(
                 }
                 Column {
                     Text(
-                        text = "إعدادات الخصوصية والأمان",
+                        text = stringResource(R.string.up_privacy_title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "التحكم الكامل في ظهورك ومن يمكنه التواصل معك",
+                        text = stringResource(R.string.up_privacy_desc),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -5386,7 +5390,7 @@ fun PrivacySettingsCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "رؤية الملف الشخصي (Profile Visibility):",
+                        text = stringResource(R.string.up_profile_visibility),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -5444,7 +5448,7 @@ fun PrivacySettingsCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "من يمكنه إرسال رسائل خاصة لك:",
+                        text = stringResource(R.string.up_who_can_dm),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -5512,13 +5516,13 @@ fun PrivacySettingsCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "إظهار حالة الاتصال بالإنترنت",
+                        text = stringResource(R.string.up_show_online),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "السماح للآخرين برؤية نقطة النشاط الخضراء متصل/غير متصل",
+                        text = stringResource(R.string.up_show_online_desc),
                         fontSize = 10.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -5541,13 +5545,13 @@ fun PrivacySettingsCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "إخفاء الدولة والمدينة في المطابقة العشوائية",
+                        text = stringResource(R.string.up_hide_location),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "حماية موقعك الحقيقي وعدم ظهوره للطرف الآخر أثناء الدردشة",
+                        text = stringResource(R.string.up_hide_location_desc),
                         fontSize = 10.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -5580,12 +5584,12 @@ fun ReportUserBottomSheet(
     var detailsText by remember { mutableStateOf("") }
 
     val predefinedReasons = listOf(
-        "سلوك غير لائق أو تحرش",
-        "محتوى مخل بالآداب أو إباحي",
-        "انتحال شخصية أو حساب مزيف",
-        "احتيال أو رسائل مزعجة (Spam)",
-        "مستخدم دون السن القانوني (+18)",
-        "سبب آخر"
+        stringResource(R.string.up_reason_misconduct),
+        stringResource(R.string.up_reason_explicit),
+        stringResource(R.string.up_reason_impersonation),
+        stringResource(R.string.up_reason_spam),
+        stringResource(R.string.up_reason_underage),
+        stringResource(R.string.up_reason_other)
     )
 
     AlertDialog(
@@ -5611,13 +5615,13 @@ fun ReportUserBottomSheet(
                 }
                 Column {
                     Text(
-                        text = "تقديم بلاغ عن مستخدم",
+                        text = stringResource(R.string.up_report_title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "الحساب: $targetUserName ($targetUserId)",
+                        text = stringResource(R.string.up_report_account_line, targetUserName, targetUserId),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -5630,7 +5634,7 @@ fun ReportUserBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "يرجى تحديد سبب الإبلاغ الرئيسي:",
+                    text = stringResource(R.string.up_report_reason_prompt),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textPrimary
@@ -5676,8 +5680,8 @@ fun ReportUserBottomSheet(
                 OutlinedTextField(
                     value = detailsText,
                     onValueChange = { detailsText = it },
-                    label = { Text("تفاصيل إضافية (اختياري)") },
-                    placeholder = { Text("اكتب تفاصيل الإساءة لمساعدة فريق الإشراف...") },
+                    label = { Text(stringResource(R.string.up_report_details)) },
+                    placeholder = { Text(stringResource(R.string.up_report_details_hint)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(80.dp),
@@ -5695,12 +5699,12 @@ fun ReportUserBottomSheet(
                 modifier = Modifier
                     .testTag("submit_user_report_btn")
             ) {
-                Text("إرسال البلاغ للإدارة 🛡️", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.up_report_submit), color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                Text(stringResource(R.string.up_cancel), color = HuhTheme.colors.textSecondary)
             }
         }
     )

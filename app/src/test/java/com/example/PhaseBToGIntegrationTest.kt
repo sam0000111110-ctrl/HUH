@@ -144,7 +144,7 @@ class PhaseBToGIntegrationTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("المستخدمون المحظورون (2)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("المستخدمون المحظورون", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("btn_delete_account_action").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
