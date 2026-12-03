@@ -873,7 +873,11 @@ class FirestoreChatService(private val context: Context) {
                             textColorHex = doc.getString("textColorHex") ?: "#FFFFFF",
                             bgColorHex = doc.getString("bgColorHex") ?: "#1E1B2E",
                             mediaResId = doc.getLong("mediaResId")?.toInt(),
-                            mediaUri = doc.getString("mediaUri"),
+                            mediaUri = if (doc.getBoolean("hasPaidMedia") == true && doc.getBoolean("isUnlocked") != true) {
+                                null
+                            } else {
+                                doc.getString("mediaUri")
+                            },
                             mediaPriceCoins = (doc.getLong("mediaPriceCoins") ?: 0L).toInt(),
                             isUnlocked = doc.getBoolean("isUnlocked") ?: false,
                             unlockProgress = (doc.getDouble("unlockProgress") ?: 0.0).toFloat(),
@@ -960,7 +964,27 @@ class FirestoreChatService(private val context: Context) {
                 "timestamp" to message.timestamp
             )
             message.text?.let { payload["text"] = it }
-            message.mediaUri?.let { payload["mediaUri"] = it }
+            val paidMediaUri = message.mediaUri?.takeIf { message.mediaPriceCoins > 0 }
+            if (paidMediaUri != null) {
+                // The image goes into a sender-only document. The buyer's device never
+                // receives it until the backend charges them and copies it across.
+                payload["hasPaidMedia"] = true
+                fs.collection("private_chats").document(chatId)
+                    .collection("protected").document(message.id)
+                    .set(
+                        hashMapOf<String, Any>(
+                            "senderId" to authUid,
+                            "recipientId" to friendUid,
+                            "participantIds" to listOf(authUid, friendUid),
+                            "mediaUri" to paidMediaUri,
+                            "mediaPriceCoins" to message.mediaPriceCoins,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    .await()
+            } else {
+                message.mediaUri?.let { payload["mediaUri"] = it }
+            }
             message.mediaResId?.let { payload["mediaResId"] = it }
             message.voiceFilePath?.let { payload["voiceFilePath"] = it }
             message.voiceAudioBase64?.let { payload["voiceAudioBase64"] = it }
@@ -986,26 +1010,6 @@ class FirestoreChatService(private val context: Context) {
             Result.success(message.copy(senderId = authUid))
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun markPrivateMediaUnlocked(friendUid: String, messageId: String): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
-        val chatId = privateChatId(authUid, friendUid)
-        return try {
-            fs.collection("private_chats").document(chatId)
-                .collection("messages").document(messageId)
-                .update(
-                    mapOf(
-                        "isUnlocked" to true,
-                        "unlockProgress" to 1.0
-                    )
-                ).await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, "private_chats/$chatId/messages/$messageId")
             Result.failure(e)
         }
     }

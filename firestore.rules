@@ -168,6 +168,9 @@ service cloud.firestore {
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.recipientId is string &&
         request.resource.data.recipientId in request.resource.data.participantIds;
+      // Only the translation may change after a message is written. In particular a
+      // recipient can no longer mark paid media unlocked: the server does that, and
+      // only after the coins actually moved.
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.participantIds &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -179,16 +182,32 @@ service cloud.firestore {
           'mediaUri',
           'mediaResId',
           'mediaPriceCoins',
+          'hasPaidMedia',
+          'isUnlocked',
+          'unlockProgress',
           'voiceAudioBase64',
           'voiceFilePath',
           'voiceDurationSeconds',
           'isVoiceMessage'
-        ]) &&
-        (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isUnlocked', 'unlockProgress']) ||
-          (request.auth.uid == resource.data.recipientId && request.resource.data.isUnlocked == true)
-        );
+        ]);
       allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isAdmin());
+    }
+
+    // Paid media payload: readable only by the sender, so the buyer's device never
+    // receives the image before paying. The backend reads it with the Admin service
+    // account and copies it onto the message only after a successful charge.
+    match /private_chats/{chatId}/protected/{messageId} {
+      allow read: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.auth.uid in request.resource.data.participantIds &&
+        request.resource.data.mediaUri is string &&
+        request.resource.data.mediaUri.size() > 0 &&
+        request.resource.data.mediaUri.size() < 900000 &&
+        request.resource.data.mediaPriceCoins is int &&
+        request.resource.data.mediaPriceCoins > 0 &&
+        request.resource.data.mediaPriceCoins <= 5000;
+      allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 
     // 1-on-1 Call Signaling
