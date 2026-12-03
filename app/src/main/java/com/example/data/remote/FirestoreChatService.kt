@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 /** Newest messages kept live per conversation; older history is not streamed. */
-private const val MATCH_CHAT_WINDOW = 50
-private const val PRIVATE_CHAT_WINDOW = 100
+private const val MATCH_CHAT_WINDOW = 50L
+private const val PRIVATE_CHAT_WINDOW = 100L
 
 /**
  * Real-time Firestore service for user sync, age verification queue, random match chat,
