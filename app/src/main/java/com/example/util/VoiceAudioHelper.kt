@@ -117,7 +117,10 @@ class VoiceAudioHelper(private val context: Context) {
         }
         stopPlayback()
         try {
-            val playableFile: File? = when {
+            // Voice notes uploaded to Firebase Storage arrive as an https URL; the local
+            // file path only exists on the recording device.
+            val remoteUrl = filePath?.trim()?.takeIf { StorageMediaHelper.isHttpUrl(it) }
+            val playableFile: File? = if (remoteUrl != null) null else when {
                 !filePath.isNullOrBlank() && File(filePath).exists() -> File(filePath)
                 !base64Audio.isNullOrBlank() -> {
                     val temp = File(context.cacheDir, "play_${messageId.hashCode()}.m4a")
@@ -129,13 +132,17 @@ class VoiceAudioHelper(private val context: Context) {
                 else -> null
             }
 
-            if (playableFile == null || !playableFile.exists()) {
+            if (remoteUrl == null && (playableFile == null || !playableFile.exists())) {
                 onError("تعذر العثور على ملف الصوت للتشغيل.")
                 return
             }
 
             val mediaPlayer = MediaPlayer().apply {
-                setDataSource(playableFile.absolutePath)
+                if (remoteUrl != null) {
+                    setDataSource(remoteUrl)
+                } else {
+                    setDataSource(playableFile!!.absolutePath)
+                }
                 setOnCompletionListener {
                     stopPlayback()
                     onPlaybackStopped()

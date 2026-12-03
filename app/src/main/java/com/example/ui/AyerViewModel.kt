@@ -51,6 +51,7 @@ import com.example.calls.IncomingCallInvite
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
+import com.example.util.StorageMediaHelper
 import com.example.util.AyerNotificationManager
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
@@ -2671,7 +2672,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val myUid = currentUserUid()
         viewModelScope.launch {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
-            val newMsg = PrivateChatMessage(
+            val pendingMsg = PrivateChatMessage(
                 senderId = myUid.ifBlank { "me" },
                 mediaResId = mediaResId,
                 mediaUri = mediaUri,
@@ -2680,13 +2681,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 unlockProgress = 0f,
                 timestamp = System.currentTimeMillis()
             )
+            // The picture belongs in Firebase Storage, not inside the message document:
+            // a base64 image makes every chat listener download it again and pushes the
+            // document toward the 1 MiB limit. If the bucket is not enabled yet the
+            // upload fails and we keep the inline data URI exactly as before.
+            val uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri)
+            val newMsg = if (uploadedUri != null) pendingMsg.copy(mediaUri = uploadedUri) else pendingMsg
             val res = repository.sendPrivateMessage(
                 friendId,
                 newMsg,
                 "📷 صورة خاصة مغلقة (${newMsg.mediaPriceCoins} نقطة)"
             )
-            if (res.isSuccess && mediaUri.isNotBlank()) {
-                sentPaidMediaCache[newMsg.id] = mediaUri
+            val finalUri = newMsg.mediaUri
+            if (res.isSuccess && !finalUri.isNullOrBlank()) {
+                sentPaidMediaCache[newMsg.id] = finalUri
             }
             _uiNotice.value = if (res.isSuccess) {
                 "تم إرسال الصورة المغلقة مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
@@ -2717,7 +2725,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val myUid = currentUserUid()
         viewModelScope.launch {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
-            val newMsg = PrivateChatMessage(
+            val pendingMsg = PrivateChatMessage(
                 senderId = myUid.ifBlank { "me" },
                 text = "🎤 رسالة صوتية (${durationSec} ثانية)",
                 isVoiceMessage = true,
@@ -2726,6 +2734,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 voiceAudioBase64 = voiceAudioBase64,
                 timestamp = System.currentTimeMillis()
             )
+            // The clip goes to Firebase Storage so the document stays small; the inline
+            // base64 stays as the fallback while Storage is not enabled.
+            val uploadedUrl = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, voiceAudioBase64)
+            val newMsg = if (uploadedUrl != null) {
+                pendingMsg.copy(voiceFilePath = uploadedUrl, voiceAudioBase64 = null)
+            } else {
+                pendingMsg
+            }
             val res = repository.sendPrivateMessage(friendId, newMsg, "🎤 رسالة صوتية (${durationSec}ث)")
             _uiNotice.value = if (res.isSuccess) {
                 "تم إرسال الرسالة الصوتية بنجاح"
@@ -2733,6 +2749,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 res.exceptionOrNull()?.message ?: "تعذر إرسال الرسالة الصوتية."
             }
         }
+    }
+
+    /**
+     * Uploads an inline `data:` payload to Firebase Storage and returns the download URL,
+     * or null when the value is not inline media or the upload fails (no bucket yet, no
+     * network). Callers keep the inline payload in that case.
+     */
+    private suspend fun uploadInlineMediaIfPossible(
+        myUid: String,
+        friendId: String,
+        messageId: String,
+        inlineValue: String?
+    ): String? {
+        if (myUid.isBlank() || !StorageMediaHelper.isDataUri(inlineValue)) return null
+        return StorageMediaHelper.uploadDataUri(
+            chatId = repository.privateChatId(myUid, friendId),
+            uid = myUid,
+            messageId = messageId,
+            dataUri = inlineValue!!
+        ).getOrNull()
     }
 
     fun translatePrivateMessage(friendId: String, messageId: String, text: String) {
