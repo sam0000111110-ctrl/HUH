@@ -374,7 +374,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val activeGiftEffect = _activeGiftEffect.asStateFlow()
 
     // The gift catalog is the server's (admin-priced); the bundled list is the offline fallback.
-    private val _giftCatalog = MutableStateFlow(repository.getAvailableGifts())
+    // It starts empty because `repository` is only built in `init`; `getGifts()` falls back to
+    // the bundled list until the first server answer lands.
+    private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
     val giftCatalog = _giftCatalog.asStateFlow()
 
     // The account's rank, computed by the server from purchases, spending and activity.
@@ -2438,7 +2440,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getCoinPackages(): List<CoinPackage> = repository.getAvailableCoinPackages()
-    fun getGifts(): List<GiftItem> = _giftCatalog.value
+    fun getGifts(): List<GiftItem> = _giftCatalog.value.ifEmpty { repository.getAvailableGifts() }
 
     /** Refresh the catalog and the rank together: both are server data shown on the same screens. */
     fun refreshGiftCatalogAndRank() {
