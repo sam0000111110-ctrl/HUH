@@ -1,0 +1,8 @@
+# Short description, Google Play limit 80 characters. First text on the listing, treated as search text.
+# One benefit plus one keyword phrase. Do not repeat it verbatim inside the full description.
+
+# ar (67 chars):
+دردشة فيديو عشوائية، شات خاص، وبث مباشر بالهدايا. تعارف واصحاب جدد!
+
+# en-US (74 chars):
+Random video chat, live streams with gifts, private chat. Meet new people!
