@@ -27,9 +27,12 @@ right-to-left layout and the per-app language picker. Runtime translation of wha
 write is a different problem and already goes through the backend (Gemini via
 `AiTranslationService`).
 
-Copy that changes often (announcements, onboarding, legal links) can be served from the
-backend later as an override table the app caches, with the bundled string as the
-fallback. That layer does not exist yet.
+Copy that changes often (announcements, onboarding, legal links) is served from the
+backend as an override table: `GET /api/config/copy?lang=` answers `{lang, version, copy}`
+and returns 304 to a client that already has the table, and the app
+(`app/src/main/java/com/example/util/AppCopyOverrides.kt`) keeps it on disk and falls back
+to the bundled string for every key the table does not have. An empty table is normal and
+renders exactly the bundled strings.
 
 ## How a screen is translated
 
