@@ -86,8 +86,9 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Testing track (internal, then closed testing: new personal accounts need a closed test with testers for a period before production) | PENDING-U | owner |
 | Hosting for web pages: `firebase deploy --only hosting` to huh-2026 | NOT DONE. Worker can try with the Admin key once placeholders are replaced | owner then worker |
 
+| Docs drift | DONE: `firebase-blueprint.json` no longer lists email, dob or pointsBalance on UserProfile and now declares PrivateIdentity and Wallet; the Gradle wrapper script/jar is still missing (run `gradle wrapper` once with a local Gradle to generate it, CI does not need it) | done |
+
 ## F. Quality gates still missing
 - Real-device test pass: sign-in, profile, match, call, stream, purchase (license tester), push, delete account, release build with R8. PENDING-U (worker can write the test script).
 - Instrumented and release smoke tests: none in repo.
 - gradlew wrapper files not in repo (CI uses setup-gradle). Optional.
-- firebase-blueprint.json still lists email on UserProfile (stale docs). Minor.

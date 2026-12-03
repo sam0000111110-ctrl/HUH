@@ -7,13 +7,11 @@
       "properties": {
         "uid": { "type": "string" },
         "displayName": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
         "photoUrl": { "type": "string" },
         "country": { "type": "string" },
         "countryCode": { "type": "string" },
         "gender": { "type": "string" },
         "bio": { "type": "string" },
-        "dob": { "type": "string" },
         "ageVerified": { "type": "boolean" },
         "ageVerificationStatus": { "type": "string", "enum": ["UNVERIFIED", "PENDING_REVIEW", "APPROVED", "REJECTED"] },
         "acceptedTermsAt": { "type": "string", "format": "date-time" },
@@ -28,7 +26,6 @@
         "isAdmin": { "type": "boolean" },
         "agentCommissionPercent": { "type": "integer" },
         "hostCommissionPercent": { "type": "integer" },
-        "pointsBalance": { "type": "integer" },
         "referralCode": { "type": "string" },
         "agencyId": { "type": "string" },
         "agencyName": { "type": "string" },
@@ -152,7 +149,6 @@
       "properties": {
         "userId": { "type": "string" },
         "displayName": { "type": "string" },
-        "dob": { "type": "string" },
         "ageYears": { "type": "integer" },
         "acceptedTermsAt": { "type": "string", "format": "date-time" },
         "acceptedPrivacyAt": { "type": "string", "format": "date-time" },
@@ -176,6 +172,31 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "coinsRequested", "status", "createdAt"]
+    },
+    "PrivateIdentity": {
+      "title": "PrivateIdentity",
+      "description": "Owner-and-admin-only identity document at users/{uid}/private_settings/identity. Email and date of birth live here, never on the readable profile.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "dob": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Coin balances. The Postgres ledger is the source of truth; a client reads its own wallet from the backend, never from a public profile document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "pointsBalance": { "type": "integer" },
+        "debtCoins": { "type": "integer" },
+        "heldCoins": { "type": "integer" },
+        "hostEarningsCoins": { "type": "integer" },
+        "subAgentsEarningsCoins": { "type": "integer" },
+        "totalAccumulatedPoints": { "type": "integer" },
+        "totalPointsSpent": { "type": "integer" }
+      }
     }
   },
   "firestore": {
@@ -183,6 +204,7 @@
     "/users/{userId}/friends/{friendId}": { "description": "User friendships" },
     "/users/{userId}/blocks/{blockedUid}": { "description": "Blocked user IDs" },
     "/users/{userId}/private_settings/{docId}": { "description": "Security & session preferences" },
+    "/users/{userId}/private_settings/identity": { "schema": { "$ref": "#/entities/PrivateIdentity" }, "description": "Owner-only email and date of birth" },
     "/users/{userId}/badges/{badgeId}": { "description": "Earned user badges" },
     "/users/{userId}/activity/{activityId}": { "description": "Recent user activity" },
     "/matches/{matchId}": { "schema": { "$ref": "#/entities/MatchRoom" }, "description": "Match rooms" },
