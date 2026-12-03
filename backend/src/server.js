@@ -327,7 +327,11 @@ export function createCallServer({
           livekitConfigured: Boolean(livekitUrl && apiKey && apiSecret),
           storageMode: activeLedger.mode,
           callPersistenceMode: activeCallStore.mode,
-          realtimeArchitecture: env.REDIS_URL ? 'multi-instance-redis-configured' : 'single-instance',
+          // Rate limits, the match queue and live call state are per process. There is
+          // no Redis client in this build, so one instance is the only supported
+          // topology and the health output must not imply otherwise.
+          realtimeArchitecture: 'single-instance',
+          multiInstanceSupported: false,
           playBillingConfigured: Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || env.GOOGLE_PLAY_ACCESS_TOKEN),
           pushConfigured: push.isConfigured(),
           appCheckMode: appCheck.mode,
@@ -1689,6 +1693,9 @@ export function createCallServer({
 // Start server when executed directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
+  if (String(process.env.REDIS_URL || '').trim()) {
+    console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits, the match queue and call state stay per process. Run a single instance.');
+  }
   const envProblems = validateProductionEnv(process.env);
   if (envProblems.length > 0) {
     for (const problem of envProblems) console.error(`[ayer-calls-backend] CONFIG ERROR: ${problem}`);
