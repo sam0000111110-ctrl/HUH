@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,13 +109,13 @@ fun WalletStoreScreen(
         // Title
         item {
             Text(
-                text = "المحفظة ومتجر النقاط 🪙",
+                text = stringResource(R.string.wallet_title),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = HuhTheme.colors.textPrimary
             )
             Text(
-                text = "اشحن نقاطك للمطابقة المخصصة وإرسال الهدايا للمضيفين",
+                text = stringResource(R.string.wallet_subtitle),
                 fontSize = 12.sp,
                 color = HuhTheme.colors.textSecondary
             )
@@ -148,7 +149,7 @@ fun WalletStoreScreen(
                     ) {
                         Column {
                             Text(
-                                text = "رصيدك الحالي",
+                                text = stringResource(R.string.wallet_current_balance),
                                 fontSize = 13.sp,
                                 color = HuhTheme.colors.textSecondary
                             )
@@ -162,14 +163,14 @@ fun WalletStoreScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "نقطة / Coin",
+                                    text = stringResource(R.string.wallet_coin_unit),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = HuhTheme.colors.textPrimary
                                 )
                             }
                             Text(
-                                text = "≈ $${String.format(Locale.US, "%.2f", balance / 250.0)} دولار أمريكي",
+                                text = stringResource(R.string.wallet_usd_approx, String.format(Locale.US, "%.2f", balance / 250.0)),
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.textMuted
                             )
@@ -224,13 +225,13 @@ fun WalletStoreScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "هدية الدخول اليومي (+10 نقاط)",
+                                text = stringResource(R.string.wallet_daily_bonus_title),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Text(
-                                text = "مجاناً كل 24 ساعة لتشجيع التواصل",
+                                text = stringResource(R.string.wallet_daily_bonus_note),
                                 fontSize = 11.sp,
                                 color = Color(0xFFB9F6CA)
                             )
@@ -243,7 +244,7 @@ fun WalletStoreScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.testTag("claim_daily_button")
                     ) {
-                        Text(text = "استلام 🎁", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.wallet_claim), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -259,7 +260,7 @@ fun WalletStoreScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "باقات شحن النقاط (Google Play)",
+                    text = stringResource(R.string.wallet_packs_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textPrimary
@@ -269,7 +270,7 @@ fun WalletStoreScreen(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = if (isBillingReady) "Google Play متصل ✓" else "بانتظار Google Play",
+                        text = if (isBillingReady) stringResource(R.string.wallet_play_connected) else stringResource(R.string.wallet_play_pending),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isBillingReady) Color(0xFF00E676) else HuhTheme.colors.textSecondary,
@@ -310,7 +311,7 @@ fun WalletStoreScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "سجل المعاملات والنقاط",
+                        text = stringResource(R.string.wallet_history_entry),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -326,7 +327,7 @@ fun WalletStoreScreen(
                         .testTag("btn_view_full_history")
                 ) {
                     Text(
-                        text = "عرض الكل ➔",
+                        text = stringResource(R.string.wallet_see_all),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.primary,
@@ -340,7 +341,7 @@ fun WalletStoreScreen(
         if (transactions.isEmpty()) {
             item {
                 Text(
-                    text = "لا توجد معاملات سابقة حتى الآن",
+                    text = stringResource(R.string.wallet_no_transactions),
                     fontSize = 12.sp,
                     color = HuhTheme.colors.textSecondary,
                     modifier = Modifier.padding(vertical = 12.dp)
@@ -394,7 +395,7 @@ fun CoinPackageRow(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${pkg.coins} نقطة",
+                            text = stringResource(R.string.wallet_pack_coins, pkg.coins),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
@@ -406,7 +407,7 @@ fun CoinPackageRow(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "+${pkg.bonusCoins} مجاناً",
+                                    text = stringResource(R.string.wallet_pack_bonus, pkg.bonusCoins),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
