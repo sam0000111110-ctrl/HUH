@@ -61,3 +61,26 @@ docker compose -f runner/docker-compose.runner.yml down
 - خطوة "Docker build" في job الباكند بتتخطى على الـ runner المحلي (مفيش docker جوه الكونتينر عمدًا) وبتفضل شغالة على جيت هوب — ومحليًا بتنفذها `./scripts/ci-local.sh` على Docker بتاع WSL.
 - الـ runner بيعيش جنب الباكند المحلي وقاعدة البيانات (huh-local-backend و huh-local-db) من غير تعارض: مشروع compose مختلف (huh-ci)، شبكة منفصلة (huh-ci-net)، ومفيش أي بورتات مشتركة.
 - توقيع الـ release يفضل محلي زي ما هو (keystore read-only mount، الباسورد يتكتب وقت البناء) — منفصل عن الـ runner ده.
+
+## تحذير أمني: الريبو عام (public)
+
+جيت هوب بينصح بعدم تشغيل self-hosted runners على ريبوهات عامة: أي حد يعمل fork
+ويبعت PR يقدر يعدّل ملفات الـ workflow ويشغّل كود على جهازك. عشان كده في
+حمايتين متطبقين:
+
+**1) توجيه الوظايف في `.github/workflows/ci.yml`**
+الوظيفة تروح للـ runner المحلي بس لو **كل** الشروط دي متحققة:
+
+- المتغير `HUH_USE_LOCAL_RUNNER` قيمته `1`
+- مش manual "Run workflow"
+- اللي شغّلها مش `dependabot[bot]` (PRs التبعيات بتنفّذ كود من بره)
+- لو الحدث PR: الفرع جاي من نفس الريبو (head repo == this repo)، يعني مفيش fork
+
+أي حالة تانية — وأي PR من fork — بتشتغل على GitHub-hosted (`ubuntu-latest`).
+
+**2) إعدادات الريبو**
+Settings ← Actions ← General ← "Fork pull request workflows from outside
+collaborators" ← "Require approval for all external contributors". وصلاحية
+توكن الـ workflow على `read` بس، ومفيش صلاحية approve للـ PRs من التوكن.
+
+لو الريبو رجع private في يوم، الشرط الرابع (head repo) بيفضل مفيد كحماية زيادة.
