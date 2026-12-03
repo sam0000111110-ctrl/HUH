@@ -1,6 +1,6 @@
 # HUH production readiness: full item list
 
-Status at 2026-12-02, checked against `main` (945fdc6) and the live Firebase project `huh-2026`.
+Status at 2026-12-03, checked against `main` (6a8c7f5) and the live Firebase project `huh-2026`.
 Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (the owner must do it), PENDING-P (needs a provider account or key), UNVERIFIED (built but only a real device or real traffic can prove it).
 
 ## A. Firebase project (huh-2026)
@@ -67,6 +67,20 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 11. **Account deletion.** In app, backend DELETE /api/account, Firestore data removal, Auth delete; web page exists. DONE in code, UNVERIFIED on device (Auth may ask the user to sign in again first).
 12. **AI translation (Firebase AI / Gemini).** See section A. UNVERIFIED.
 13. **Admin console.** Admin screens inside the Android app (queues, call monitoring), gated by ADMIN_UIDS and claims. Needs the owner's UID in ADMIN_UIDS. PENDING-U.
+
+## G. Localization and runtime copy
+| Item | State | Who |
+|---|---|---|
+| Ten resource sets: `values/` (Arabic, the default and the fallback), en, es, fr, pt, de, ru, tr, hi, in | DONE (#82, #86). Every key is added to all ten in the same commit | done |
+| `locales_config.xml` and `android:localeConfig` for the Android 13 per-app language picker | DONE (#81) | done |
+| `UiText` so a ViewModel can hand a screen either a resource or a runtime string | DONE (#81) | done |
+| Screens translated so far: shared badges and the incoming-call overlay (#82), login (#86) | DONE | done |
+| Screens still hardcoded, in traffic order: profile, match chat, private chat, calls, live stream, wallet, admin | PENDING (worker, batches of two to four screens per PR) | worker |
+| Copy overrides: `GET /api/config/copy`, admin `PUT /api/admin/copy` behind `APP_COPY_WRITE`, ETag/304 | DONE (#83). An empty table means "use the bundled strings" | done |
+| Copy overrides in the app: fetch once per language at startup, cache on disk, bundled string as the fallback | DONE (#85) | done |
+| No screen reads a copy override yet; announcements, onboarding and legal links are the first candidates | PENDING (worker) | worker |
+| Chinese (Simplified or Traditional) | PENDING: needs a CJK font check on a real device before the resource set is added | owner test |
+| RTL and LTR layout check on a device (German and Russian strings run long) | PENDING: only a device shows clipping | owner test |
 
 ## E. Google Play release
 | Item | State | Who |
