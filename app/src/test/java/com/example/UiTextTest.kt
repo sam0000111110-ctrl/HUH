@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
  * locale, one runs as English.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "ar")
 class UiTextTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
