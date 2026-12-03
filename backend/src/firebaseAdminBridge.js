@@ -209,11 +209,6 @@ export class FirebaseAdminBridge {
     return { configured: true, ok: true, data: await res.json().catch(() => ({})) };
   }
 
-  /**
-   * Writes (or merges) one Firestore document with the Admin service account, which
-   * bypasses security rules. Used where the client cannot be trusted to create the
-   * document, e.g. the matches/{matchId} parent doc that the chat rules read.
-   */
   /** Reads one Firestore document (Admin bypasses rules). */
   async getDocument({ path } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
@@ -238,6 +233,11 @@ export class FirebaseAdminBridge {
     return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
   }
 
+  /**
+   * Writes (or merges) one Firestore document with the Admin service account, which
+   * bypasses security rules. Used where the client cannot be trusted to create the
+   * document, e.g. the matches/{matchId} parent doc that the chat rules read.
+   */
   async setDocument({ path, fields = {}, merge = true } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
     if (!cleanPath) throw new Error('A Firestore document path is required');

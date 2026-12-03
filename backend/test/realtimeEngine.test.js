@@ -8,7 +8,7 @@ function startTestServer({ customTokens = {}, closedRooms = [] } = {}) {
   const env = {
     LIVEKIT_URL: 'wss://test.livekit.local',
     LIVEKIT_API_KEY: 'lk_test_key',
-    LIVEKIT_API_SECRET: 'lk_test_secret_1234567890'
+    LIVEKIT_API_SECRET: 'lk-test'
   };
   const { server, realtimeEngine, getLedger } = createCallServer({
     env,

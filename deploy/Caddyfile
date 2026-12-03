@@ -1,0 +1,22 @@
+# Caddy gets the https certificate for HUH_DOMAIN on its own (Let's Encrypt),
+# as long as the domain's A record already points at this server and ports 80
+# and 443 are open.
+{$HUH_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# The backend's own /live endpoint answers 200 when it is up, which is what
+	# scripts/deploy.sh polls after the first deploy.
+	reverse_proxy backend:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

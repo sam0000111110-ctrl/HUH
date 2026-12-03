@@ -12,6 +12,13 @@ import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 
+function secretsMatch(provided, expected) {
+  const a = Buffer.from(String(provided || ''), 'utf8');
+  const b = Buffer.from(String(expected || ''), 'utf8');
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 async function releaseHoldSafely(activeLedger, holdId, reason) {
   if (!holdId) return null;
   try {
@@ -92,6 +99,11 @@ function assertFeatureEnabled(enabled, featureCode, arabicLabel) {
   }
 }
 
+// At most three emergency stops per user per hour: a troll can no longer walk
+// through the live list shutting every stream down.
+const EMERGENCY_STOP_LIMIT = 3;
+const EMERGENCY_STOP_WINDOW_MS = 60 * 60 * 1000;
+
 export function createCallServer({
   env = process.env,
   engine = null,
@@ -108,6 +120,21 @@ export function createCallServer({
   ageVerificationProvider = null,
   fetchImpl = globalThis.fetch
 } = {}) {
+
+  // At most three emergency stops per user per hour: a troll can no longer walk
+  // through the live list shutting every stream down.
+  const emergencyStopHistory = new Map();
+  const consumeEmergencyStopBudget = (uid) => {
+    const now = Date.now();
+    const recent = (emergencyStopHistory.get(uid) || []).filter((t) => now - t < EMERGENCY_STOP_WINDOW_MS);
+    if (recent.length >= EMERGENCY_STOP_LIMIT) {
+      emergencyStopHistory.set(uid, recent);
+      return false;
+    }
+    recent.push(now);
+    emergencyStopHistory.set(uid, recent);
+    return true;
+  };
   const livekitUrl = env.LIVEKIT_URL || '';
   const apiKey = env.LIVEKIT_API_KEY || '';
   const apiSecret = env.LIVEKIT_API_SECRET || '';
@@ -122,6 +149,7 @@ export function createCallServer({
     livekitUrl,
     apiKey,
     apiSecret,
+    coinsPerMinute: env.CALL_MINUTE_COINS !== undefined ? Number(env.CALL_MINUTE_COINS) : 5,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName)
   });
 
@@ -328,7 +356,9 @@ export function createCallServer({
         if (env.NODE_ENV === 'production' && !secret) {
           return sendJson(res, 503, { error: 'RTDN_NOT_CONFIGURED', message: 'رمز أمان RTDN غير مهيأ على خادم الإنتاج' });
         }
-        if (secret && req.headers['x-rtdn-secret'] !== secret && parsedUrl.searchParams.get('secret') !== secret) {
+        // Header only: a secret in the query string lands in proxy logs, browser
+        // history and referrers, so the query fallback is gone.
+        if (secret && !secretsMatch(req.headers['x-rtdn-secret'], secret)) {
           return sendJson(res, 401, { error: 'UNAUTHORIZED_RTDN', message: 'رمز أمان RTDN غير صالح' });
         }
         const body = await readJsonBody(req);
@@ -883,6 +913,23 @@ export function createCallServer({
           } catch (callerErr) {
             realtimeEngine.abortMatch(matchResult.matchId);
             await releaseHoldSafely(activeLedger, matchResult.callerHoldId, 'CALLER_HOLD_CAPTURE_FAILED');
+            // The partner's hold was already captured before this one, so without
+            // this they would pay for a match that never started.
+            if (matchResult.partnerHoldId && matchResult.partnerUid) {
+              try {
+                await activeLedger.refundMatchCapture({
+                  uid: matchResult.partnerUid,
+                  amount: matchResult.partnerCostCoins,
+                  matchId: matchResult.matchId,
+                  reason: 'CALLER_HOLD_CAPTURE_FAILED'
+                });
+              } catch (refundErr) {
+                console.error(
+                  `MATCH_PARTNER_REFUND_FAILED match=${matchResult.matchId} partner=${matchResult.partnerUid}`,
+                  refundErr?.message || refundErr
+                );
+              }
+            }
             throw callerErr;
           }
 
@@ -1001,6 +1048,22 @@ export function createCallServer({
         if (!targetStream) {
           throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود أو انتهى بالفعل', 404);
         }
+        const isHost = targetStream.hostUid === user.uid;
+        const isViewer = Boolean(targetStream.viewerUids && targetStream.viewerUids.has(user.uid));
+        // An emergency stop ends someone's live stream. Only the people actually
+        // watching it (and admins) may pull that lever, and the host ends their own
+        // stream with the normal end call instead.
+        if (!effectiveUser.isAdmin) {
+          if (isHost) {
+            throw new CallEngineError('HOST_CANNOT_EMERGENCY_STOP', 'أنهِ بثك من زر الإنهاء بدلاً من الإيقاف الطارئ', 400);
+          }
+          if (!isViewer) {
+            throw new CallEngineError('NOT_A_VIEWER', 'الإيقاف الطارئ متاح للمشاهدين داخل البث فقط', 403);
+          }
+          if (!consumeEmergencyStopBudget(user.uid)) {
+            throw new CallEngineError('EMERGENCY_STOP_RATE_LIMITED', 'تم تجاوز عدد مرات الإيقاف الطارئ المسموح بها، حاول لاحقاً', 429);
+          }
+        }
         const reasonText = String(body.reason || 'إيقاف طارئ لحماية السلامة (+18)').trim().slice(0, 300);
         const report = await activeLedger.createModerationReport({
           reportType: 'EMERGENCY_STREAM_STOP',
@@ -1059,10 +1122,24 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/calls/initiate') {
         const body = await readJsonBody(req);
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        const calleeUid = String(body.calleeId || '').trim();
+        if (!calleeUid) {
+          throw new CallEngineError('MISSING_CALLEE', 'معرّف المتصل به مطلوب', 400);
+        }
+        // Matchmaking and streams already honour blocks; direct calls did not, so a
+        // blocked person could still ring the person who blocked them. One message
+        // for both directions so neither side learns who blocked whom.
+        const [myBlocks, theirBlocks] = await Promise.all([
+          activeLedger.getBlockedUsers(user.uid),
+          activeLedger.getBlockedUsers(calleeUid)
+        ]);
+        if (myBlocks.includes(calleeUid) || theirBlocks.includes(user.uid)) {
+          throw new CallEngineError('CALL_BLOCKED', 'لا يمكن إتمام هذه المكالمة', 403);
+        }
         const result = callEngine.initiateCall({
           callerId: user.uid, // strictly derived from verified auth token
           callerName: body.callerName || user.name || user.uid,
-          calleeId: body.calleeId,
+          calleeId: calleeUid,
           calleeName: body.calleeName || body.calleeId,
           callType: body.callType || 'AUDIO'
         });
@@ -1519,6 +1596,63 @@ export function createCallServer({
     }
   });
 
+  /**
+   * Charges due call minutes to the CALLER only, from the authoritative acceptedAt
+   * clock. Runs from the runtime sweeper. A failed write is retried on the next
+   * tick with the same idempotency key; an unaffordable minute ends the call.
+   */
+  async function billActiveCallMinutes() {
+    const charges = callEngine.tickBilling();
+    if (!charges || charges.length === 0) return { charged: 0, ended: [] };
+    const ledger = await getLedger();
+    const confirmed = [];
+    const ended = [];
+    for (const charge of charges) {
+      try {
+        await ledger.spendCoins({
+          uid: charge.callerId,
+          amount: charge.amount,
+          entryType: 'CALL_MINUTE_CHARGE',
+          description: `دقيقة ${charge.minuteIndex}`,
+          idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
+          referenceId: charge.callId,
+          metadata: { callId: charge.callId, minuteIndex: charge.minuteIndex },
+          fromClient: false
+        });
+        callEngine.confirmBilled(charge.callId, charge.minuteIndex);
+        confirmed.push(charge);
+      } catch (err) {
+        const code = err && err.code ? err.code : '';
+        if (code === 'INSUFFICIENT_COINS' || code === 'ACCOUNT_HAS_DEBT') {
+          try {
+            const result = await callEngine.endCall({
+              callId: charge.callId,
+              actorId: 'system',
+              finalStatus: 'ENDED',
+              reason: code === 'INSUFFICIENT_COINS' ? 'OUT_OF_COINS' : 'ACCOUNT_HAS_DEBT',
+              systemOverride: true
+            });
+            await persistCallMutation({ calls: [result.call] });
+            ended.push(charge.callId);
+            await push
+              .notifyCallEnded({ call: result.call, actorId: 'system', reason: 'OUT_OF_COINS' })
+              .catch(() => {});
+          } catch {
+            // The call was already ended by someone else; nothing left to close.
+          }
+        }
+        // Any other failure is retried on the next sweep with the same key.
+      }
+    }
+    if (confirmed.length > 0) {
+      const calls = confirmed
+        .map((charge) => callEngine.calls.get(charge.callId))
+        .filter(Boolean);
+      if (calls.length > 0) await persistCallMutation({ calls });
+    }
+    return { charged: confirmed.length, ended };
+  }
+
   return {
     server,
     callEngine,
@@ -1527,7 +1661,8 @@ export function createCallServer({
     getLedger,
     getCallStore: getCallStoreAndHydrate,
     persistNow: save,
-    persistCallMutation
+    persistCallMutation,
+    billActiveCallMinutes: () => billActiveCallMinutes()
   };
 }
 
@@ -1543,7 +1678,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -1555,6 +1690,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (closed.length > 0) {
         await persistCallMutation({ calls: closed });
       }
+      // Server-authoritative call billing: charge due minutes to the caller.
+      await billActiveCallMinutes();
     } catch {
       // non-fatal sweeper tick
     }

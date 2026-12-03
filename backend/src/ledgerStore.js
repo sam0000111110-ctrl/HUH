@@ -119,8 +119,13 @@ export const DAILY_FREE_REWARD_CAP_COINS = 25;
 
 export const ALLOWED_CLIENT_SPEND_ENTRY_TYPES = new Set([
   'MATCH_SPEND',
-  'CALL_MINUTE_CHARGE',
   'BOOST_PROFILE'
+]);
+
+// Entry types only the server may post. Call minute charges are computed from the
+// authoritative call clock (acceptedAt) and must never be trusted from a client.
+export const SERVER_ONLY_SPEND_ENTRY_TYPES = new Set([
+  'CALL_MINUTE_CHARGE'
 ]);
 
 const SPEND_DESCRIPTIONS = Object.freeze({
@@ -1030,6 +1035,49 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Give back coins that were already captured for a match that never started.
+   * Used when the second capture of a pair fails after the first one took money.
+   */
+  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED' }) {
+    const safeAmount = Number(amount);
+    if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
+      throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
+    }
+    const key = `match_refund_${matchId}_${uid}`;
+    return this._withLock(() => {
+      if (this.idempotencyKeys.has(key)) {
+        const { wallet } = this._ensureUserSync({ uid });
+        return { wallet: { ...wallet }, duplicate: true };
+      }
+      const { wallet } = this._ensureUserSync({ uid });
+      wallet.pointsBalance += safeAmount;
+      wallet.totalPointsSpent = Math.max(0, wallet.totalPointsSpent - safeAmount);
+      wallet.updatedAtMs = this.now();
+      // _appendLedgerSync registers the key itself; registering it here would make
+      // the append a no-op and move the money without a ledger row.
+      this._appendLedgerSync({
+        uid,
+        entryType: 'MATCH_REFUND',
+        bucket: 'POINTS',
+        delta: safeAmount,
+        balanceAfter: wallet.pointsBalance,
+        idempotencyKey: key,
+        referenceId: matchId,
+        description: `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+        metadata: { matchId, reason }
+      });
+      this._creditPlatformRevenueSync({
+        amount: -safeAmount,
+        idempotencyKey: `${key}_plat`,
+        referenceId: matchId,
+        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
+        metadata: { uid, matchId, reason }
+      });
+      return { wallet: { ...wallet }, duplicate: false };
+    });
+  }
+
   async releaseHold({ holdId, reason = 'HOLD_RELEASED', idempotencyKey = null }) {
     return this._withLock(() => {
       const hold = this.holds.get(holdId);
@@ -1072,9 +1120,12 @@ export class MemoryLedgerStore {
     });
   }
 
-  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {} }) {
+  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {}, fromClient = true }) {
     return this._withLock(() => {
-      if (!ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)) {
+      const entryTypeAllowed = fromClient
+        ? ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)
+        : (ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType) || SERVER_ONLY_SPEND_ENTRY_TYPES.has(entryType));
+      if (!entryTypeAllowed) {
         throw new CallEngineError('INVALID_ENTRY_TYPE', 'نوع عملية الخصم غير مسموح به', 400, { entryType });
       }
       const spendAmount = Number(amount);
@@ -3035,6 +3086,51 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * Give back coins that were already captured for a match that never started.
+   * Used when the second capture of a pair fails after the first one took money.
+   */
+  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED' }) {
+    const safeAmount = Number(amount);
+    if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
+      throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
+    }
+    const key = `match_refund_${matchId}_${uid}`;
+    return this._withTx(async (c) => {
+      const dupRes = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
+      if (dupRes.rowCount > 0) {
+        const { wallet } = await this._ensureUserTx(c, { uid });
+        return { wallet, duplicate: true };
+      }
+      const upd = await c.query(
+        `UPDATE wallet_accounts SET points_balance = points_balance + $1, total_points_spent = GREATEST(0, total_points_spent - $1), updated_at = NOW() WHERE uid = $2 RETURNING *`,
+        [safeAmount, uid]
+      );
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'MATCH_REFUND','POINTS',$3,$4,$5,$6,$7,$8)`,
+        [
+          crypto.randomUUID(),
+          uid,
+          safeAmount,
+          Number(upd.rows[0].points_balance),
+          key,
+          matchId,
+          `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+          JSON.stringify({ matchId, reason })
+        ]
+      );
+      await this._creditPlatformRevenueTx(c, {
+        amount: -safeAmount,
+        idempotencyKey: `${key}_plat`,
+        referenceId: matchId,
+        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
+        metadata: { uid, matchId, reason }
+      });
+      return { wallet: this._mapWallet(upd.rows[0]), duplicate: false };
+    });
+  }
+
   async releaseHold({ holdId, reason = 'HOLD_RELEASED', idempotencyKey = null }) {
     return this._withTx(async (c) => {
       const hRes = await c.query(`SELECT * FROM ledger_holds WHERE hold_id = $1 FOR UPDATE`, [holdId]);
@@ -3076,9 +3172,12 @@ export class PostgresLedgerStore {
     });
   }
 
-  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {} }) {
+  async spendCoins({ uid, amount, entryType = 'MATCH_SPEND', description, idempotencyKey, referenceId = null, metadata = {}, fromClient = true }) {
     return this._withTx(async (c) => {
-      if (!ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)) {
+      const entryTypeAllowed = fromClient
+        ? ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType)
+        : (ALLOWED_CLIENT_SPEND_ENTRY_TYPES.has(entryType) || SERVER_ONLY_SPEND_ENTRY_TYPES.has(entryType));
+      if (!entryTypeAllowed) {
         throw new CallEngineError('INVALID_ENTRY_TYPE', 'نوع عملية الخصم غير مسموح به', 400, { entryType });
       }
       const spendAmount = Number(amount);

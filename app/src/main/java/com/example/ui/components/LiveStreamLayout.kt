@@ -133,8 +133,10 @@ fun LiveStreamBasicLayout(
     // Viewer Count & Points Display Parameters
     hostName: String = "سارة أحمد",
     hostCountry: String = "السعودية 🇸🇦",
-    viewersCount: Int = 1420,
-    pointsCount: Int = 28450,
+    // Zero by default: an invented viewer or points count must never appear when a
+    // caller forgets to pass the real one.
+    viewersCount: Int = 0,
+    pointsCount: Int = 0,
     userCoinsBalance: Int = 350,
     onCloseStream: () -> Unit = {},
     onFollowHost: () -> Unit = {},
