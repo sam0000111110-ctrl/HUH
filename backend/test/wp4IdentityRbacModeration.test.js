@@ -626,6 +626,13 @@ test('WP-4 B4: Automated moderation sampling auto-stops violating stream, enforc
     assert.equal(s2.status, 201);
     const streamId2 = s2.json.stream.id;
 
+    // The viewer must actually be in the stream: an emergency stop is a viewer
+    // action, not a remote kill switch for strangers.
+    const joined2 = await api(srv.baseUrl, 'POST', `/api/streams/${streamId2}/join`, 'u:viewer_rep_1', {
+      viewerName: 'Reporter'
+    });
+    assert.equal(joined2.status, 200, JSON.stringify(joined2.json));
+
     const emergStop = await api(
       srv.baseUrl,
       'POST',
