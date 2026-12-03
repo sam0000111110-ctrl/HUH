@@ -11,6 +11,7 @@ import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
+import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -270,6 +271,7 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
 
   const rateLimiter = createRateLimiter(env);
+  const appCheck = createAppCheckVerifier({ env, fetchImpl });
   const server = http.createServer(async (req, res) => {
     try {
       applySecurityHeaders(res);
@@ -285,6 +287,23 @@ export function createCallServer({
         if (!verdict.allowed) {
           res.setHeader('Retry-After', String(verdict.retryAfterSec));
           return sendJson(res, 429, { error: 'RATE_LIMITED', message: 'Too many requests' });
+        }
+      }
+
+      // App Check: proves the caller is our real app on a genuine device. Shadow mode
+      // only records the verdict; enforce mode rejects. Provider webhooks are exempt
+      // because Google, not the app, calls them.
+      if (appCheck.enabled && pathname.startsWith('/api/') && !isAppCheckExemptPath(pathname)) {
+        const verdict = await appCheck.verify(req.headers['x-firebase-appcheck']);
+        if (!verdict.ok) {
+          if (appCheck.mode === APP_CHECK_MODES.ENFORCE) {
+            return sendJson(res, 401, {
+              error: 'APP_CHECK_REQUIRED',
+              message: 'تعذر التحقق من التطبيق الأصلي. حدّث التطبيق من Google Play وحاول مرة أخرى.',
+              reason: verdict.reason
+            });
+          }
+          console.warn(`[ayer-calls-backend] app-check shadow rejection: ${verdict.reason}`);
         }
       }
 
@@ -311,6 +330,7 @@ export function createCallServer({
           realtimeArchitecture: env.REDIS_URL ? 'multi-instance-redis-configured' : 'single-instance',
           playBillingConfigured: Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || env.GOOGLE_PLAY_ACCESS_TOKEN),
           pushConfigured: push.isConfigured(),
+          appCheckMode: appCheck.mode,
           featureFlags
         });
       }
