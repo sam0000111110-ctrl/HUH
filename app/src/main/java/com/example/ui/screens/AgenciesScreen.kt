@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.ui.text.AppCopyKeys
+import com.example.ui.text.appCopy
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.UserProfile
@@ -765,7 +767,7 @@ fun AgenciesScreen(
             text = {
                 Column {
                     Text(
-                        text = stringResource(R.string.agency_commission_note, userProfile.agentCommissionPercent),
+                        text = appCopy(R.string.agency_commission_note, AppCopyKeys.AGENCY_COMMISSION_NOTE, userProfile.agentCommissionPercent),
                         fontSize = 12.sp,
                         color = Color.LightGray
                     )
@@ -1055,7 +1057,7 @@ fun AgenciesScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(R.string.agency_withdrawable_line, withdrawableCoins, String.format("%.2f", withdrawableCoins / 250.0)),
+                        text = appCopy(R.string.agency_withdrawable_line, AppCopyKeys.WALLET_WITHDRAW_MINIMUM, withdrawableCoins, String.format("%.2f", withdrawableCoins / 250.0)),
                         fontSize = 12.sp,
                         color = AyerCyan
                     )

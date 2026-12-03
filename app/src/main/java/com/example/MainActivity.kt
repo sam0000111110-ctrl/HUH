@@ -74,7 +74,11 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
                 accountStatus !in setOf("SUSPENDED", "BANNED")
 
             if (canEnterMain) {
-                MainScreen(viewModel = viewModel)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.text.LocalAppCopy provides viewModel.appCopy
+                ) {
+                    MainScreen(viewModel = viewModel)
+                }
             } else {
                 AgeVerificationGateScreen(
                     userProfile = userProfile,
