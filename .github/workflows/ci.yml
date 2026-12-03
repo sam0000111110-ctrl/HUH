@@ -61,14 +61,39 @@ jobs:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The change check below diffs against the base commit, so the history has to
+          # be here. This is a few seconds; compiling Compose is minutes.
+          fetch-depth: 0
+      - name: Decide whether Android sources changed
+        id: app_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if git cat-file -e "$base" 2>/dev/null && git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No Android sources changed; nothing for this job to verify."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v6
+        if: steps.app_changed.outputs.changed == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.app_changed.outputs.changed == 'true'
         with:
           gradle-version: 9.3.1
+          # Keep the Gradle home between runs and prune what the build no longer uses, so
+          # a warm cache stays a cache instead of growing into a download every time.
+          cache-cleanup: on-success
       - name: Placeholder google-services.json (CI only, not a real project)
+        if: steps.app_changed.outputs.changed == 'true'
         run: |
           cat > app/google-services.json <<'JSON'
           {
@@ -83,16 +108,20 @@ jobs:
           }
           JSON
       - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon
-      - name: Lint
-        run: gradle :app:lintDebug --no-daemon
+        if: steps.app_changed.outputs.changed == 'true'
+        run: gradle :app:testDebugUnitTest --no-daemon --build-cache
+      # Lint and the R8 build are diagnostic: they report but do not fail the job, so they
+      # run together in one Gradle invocation instead of paying for configuration twice.
+      - name: Lint and the R8 release build (reported, not enforced)
+        if: steps.app_changed.outputs.changed == 'true'
+        run: gradle :app:lintDebug :app:minifyReleaseWithR8 --no-daemon --build-cache
         continue-on-error: true
       - name: Lint findings (text)
-        if: always()
+        if: always() && steps.app_changed.outputs.changed == 'true'
         run: cat app/build/reports/lint-results.txt 2>/dev/null | head -400 || true
-      - name: Release build compiles with R8 (no signing, no secrets)
-        run: gradle :app:minifyReleaseWithR8 --no-daemon
-        continue-on-error: true
+      - name: Nothing to do
+        if: steps.app_changed.outputs.changed != 'true'
+        run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
   secret-scan:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
     steps:
