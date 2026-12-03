@@ -447,14 +447,32 @@ export function createCallServer({
         if (roomName) {
           await getCallStoreAndHydrate();
           const matchingCall = Array.from(callEngine.calls.values()).find((c) => c.roomName === roomName);
-          if (matchingCall && (eventName === 'room_finished' || eventName === 'participant_left')) {
+          if (matchingCall && eventName === 'room_finished') {
             const ended = await callEngine.endCall({
               callId: matchingCall.callId,
               actorId: 'livekit_webhook',
-              reason: `WEBHOOK_${eventName.toUpperCase()}`,
+              reason: 'WEBHOOK_ROOM_FINISHED',
               systemOverride: true
             });
             await persistCallMutation({ calls: [ended.call] });
+          } else if (matchingCall && eventName === 'participant_left') {
+            if (callReliabilityConfig.flags.graceHangup) {
+              // A full reconnection makes the client leave and come back, so a leave alone is
+              // not proof the call is over. Record it; the sweeper ends it after the grace.
+              const marked = callEngine.markPendingPeerLeave({ callId: matchingCall.callId });
+              if (marked) await persistCallMutation({ calls: [marked] });
+            } else {
+              const ended = await callEngine.endCall({
+                callId: matchingCall.callId,
+                actorId: 'livekit_webhook',
+                reason: 'WEBHOOK_PARTICIPANT_LEFT',
+                systemOverride: true
+              });
+              await persistCallMutation({ calls: [ended.call] });
+            }
+          } else if (matchingCall && eventName === 'participant_joined' && callReliabilityConfig.flags.graceHangup) {
+            const cleared = callEngine.clearPendingPeerLeave({ callId: matchingCall.callId });
+            if (cleared) await persistCallMutation({ calls: [cleared] });
           }
           await realtimeEngine.handleLiveKitWebhook({ eventName, roomName, participantIdentity });
         }
@@ -1736,7 +1754,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const sweepTimer = setInterval(async () => {
     try {
       await getCallStore();
-      const closed = await callEngine.sweepStaleCalls();
+      const closed = await callEngine.sweepStaleCalls({
+        peerLeaveGraceMs: callReliabilityConfig.flags.graceHangup
+          ? callReliabilityConfig.grace.webhookLeaveGraceMs
+          : 0
+      });
       if (closed.length > 0) {
         await persistCallMutation({ calls: closed });
       }

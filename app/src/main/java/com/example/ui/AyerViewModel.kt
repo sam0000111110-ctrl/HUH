@@ -244,6 +244,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private var callTimerJob: Job? = null
     private var callSignalingObserverJob: Job? = null
     private var outgoingRingJob: Job? = null
+    // Grace window for transient peer/room loss. Only armed when flags.graceHangup is on.
+    private val peerGraceController by lazy {
+        com.example.calls.CallGraceController(viewModelScope) { callId, reason ->
+            if (_activeCallSession.value?.callId == callId) {
+                _uiNotice.value = "انتهت المكالمة: الطرف الآخر ما رجعش خلال المهلة."
+                endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason)
+            }
+        }
+    }
     private var activeFriendCallId: String? = null
     private var activeCallMaxDurationSeconds: Int = 30 * 60
 
@@ -1931,6 +1940,29 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun callReliabilityConfig(): com.example.calls.CallReliabilityConfigDto =
+        repository.callReliability.snapshot()
+
+    /**
+     * Holds the call open for a short window instead of ending it on the first transient
+     * disconnect. The window comes from the server config and is clamped in the controller.
+     */
+    private fun armPeerGrace(callId: String, reason: String, roomLevel: Boolean = false) {
+        if (_activeCallSession.value?.callId != callId) return
+        val config = callReliabilityConfig()
+        val graceMs = if (roomLevel) {
+            config.grace.roomDisconnectGraceMs
+        } else {
+            config.grace.peerLeaveGraceMs
+        }
+        _activeCallSession.value = _activeCallSession.value?.copy(
+            callState = CallLifecycleState.RECONNECTING,
+            isNetworkWeak = true,
+            statusHint = "انقطع الاتصال مؤقتاً — بنحاول نرجّع المكالمة..."
+        )
+        peerGraceController.arm(callId, reason, graceMs)
+    }
+
     private suspend fun connectLiveKitRoom(
         callId: String,
         livekitUrl: String,
@@ -1966,9 +1998,23 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             },
             onRemoteParticipantLeft = {
-                viewModelScope.launch {
-                    _uiNotice.value = "غادر الطرف الآخر المكالمة — تم إغلاق الاتصال."
-                    endCallSession(targetStatus = CallLifecycleState.ENDED, reason = "PEER_LEFT")
+                if (callReliabilityConfig().flags.graceHangup) {
+                    armPeerGrace(callId, reason = "PEER_LEFT")
+                } else {
+                    viewModelScope.launch {
+                        _uiNotice.value = "غادر الطرف الآخر المكالمة — تم إغلاق الاتصال."
+                        endCallSession(targetStatus = CallLifecycleState.ENDED, reason = "PEER_LEFT")
+                    }
+                }
+            },
+            onRemoteParticipantJoined = {
+                if (peerGraceController.isArmedFor(callId)) {
+                    peerGraceController.cancel()
+                    _activeCallSession.value = _activeCallSession.value?.copy(
+                        callState = CallLifecycleState.ACTIVE,
+                        isNetworkWeak = false,
+                        statusHint = "رجع الاتصال — المكالمة شغالة 📶"
+                    )
                 }
             },
             onConnectionQualityWeak = { isWeak ->
@@ -1976,11 +2022,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             },
             onDisconnected = { reason ->
                 if (_activeCallSession.value?.callId == callId) {
-                    viewModelScope.launch {
-                        if (!reason.isNullOrBlank()) {
-                            callGovernanceManager.reportProviderError(reason)
+                    if (callReliabilityConfig().flags.graceHangup) {
+                        armPeerGrace(callId, reason = reason ?: "DISCONNECTED", roomLevel = true)
+                    } else {
+                        viewModelScope.launch {
+                            if (!reason.isNullOrBlank()) {
+                                callGovernanceManager.reportProviderError(reason)
+                            }
+                            endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason ?: "DISCONNECTED")
                         }
-                        endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason ?: "DISCONNECTED")
                     }
                 }
             }
@@ -2229,6 +2279,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun endCallSession(targetStatus: CallLifecycleState? = null, reason: String? = null) {
         callTimerJob?.cancel()
         callTimerJob = null
+        peerGraceController.cancel()
         callSignalingObserverJob?.cancel()
         callSignalingObserverJob = null
         outgoingRingJob?.cancel()
