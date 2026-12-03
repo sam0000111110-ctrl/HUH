@@ -33,7 +33,7 @@ class CallDegradationLadder(private val config: CallDegradeConfigDto) {
     fun onScore(score: Int, atMs: Long): DegradationAction {
         val bad = score <= config.degradationScoreThreshold.coerceIn(1, 5)
         val good = score >= config.recoveryScoreThreshold.coerceIn(1, 5)
-        if (atMs - lastChangeAtMs < config.cooldownMs) {
+        if (lastChangeAtMs != 0L && atMs - lastChangeAtMs < config.cooldownMs) {
             // Inside the cooldown the ladder holds, but it keeps counting so the next decision
             // is not blind.
             if (bad) badSamples += 1 else if (good) badSamples = 0
