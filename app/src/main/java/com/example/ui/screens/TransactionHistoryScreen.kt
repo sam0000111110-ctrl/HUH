@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -64,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.PointTransaction
 import com.example.ui.AyerViewModel
 import com.example.ui.components.TransactionHistorySkeletonLoader
@@ -100,6 +103,13 @@ fun TransactionHistoryScreen(
     val coroutineScope = rememberCoroutineScope()
 
     // Fallback transactions if Room DB has not accumulated history yet
+    val demoDailyFree = stringResource(R.string.tx_demo_daily_free)
+    val demoGiftSent = stringResource(R.string.tx_demo_gift_sent)
+    val demoMission = stringResource(R.string.tx_demo_mission)
+    val demoPurchase = stringResource(R.string.tx_demo_purchase)
+    val demoCall = stringResource(R.string.tx_demo_call)
+    val demoCommission = stringResource(R.string.tx_demo_commission)
+    val demoMatch = stringResource(R.string.tx_demo_match)
     val displayTransactions = remember(transactions, selectedFilter, searchQuery) {
         val baseList = if (transactions.isEmpty()) {
             listOf(
@@ -107,49 +117,49 @@ fun TransactionHistoryScreen(
                     id = 1,
                     type = "DAILY_FREE",
                     amount = 10,
-                    description = "مكافأة الحضور اليومي المجانية",
+                    description = demoDailyFree,
                     timestamp = System.currentTimeMillis() - 3600000L * 2
                 ),
                 PointTransaction(
                     id = 2,
                     type = "GIFT_SENT",
                     amount = -50,
-                    description = "إرسال هدية (برج إيفل الذهبي) في بث سارة القحطاني",
+                    description = demoGiftSent,
                     timestamp = System.currentTimeMillis() - 3600000L * 5
                 ),
                 PointTransaction(
                     id = 3,
                     type = "MISSION_REWARD",
                     amount = 35,
-                    description = "مكافأة إتمام مهمة: مشاهدة البث المباشر (+35 نقطة)",
+                    description = demoMission,
                     timestamp = System.currentTimeMillis() - 3600000L * 8
                 ),
                 PointTransaction(
                     id = 4,
                     type = "PACKAGE_PURCHASE",
                     amount = 500,
-                    description = "شراء باقة الذهب (500 نقطة ماسية)",
+                    description = demoPurchase,
                     timestamp = System.currentTimeMillis() - 3600000L * 24
                 ),
                 PointTransaction(
                     id = 5,
                     type = "CALL_SPENT",
                     amount = -75,
-                    description = "مكالمة فيديو خاصة (3 دقائق)",
+                    description = demoCall,
                     timestamp = System.currentTimeMillis() - 3600000L * 30
                 ),
                 PointTransaction(
                     id = 6,
                     type = "AGENCY_COMMISSION",
                     amount = 120,
-                    description = "عمولة أرباح وكلاء فرعيين (إحالة نشطة)",
+                    description = demoCommission,
                     timestamp = System.currentTimeMillis() - 3600000L * 48
                 ),
                 PointTransaction(
                     id = 7,
                     type = "RANDOM_MATCH",
                     amount = -5,
-                    description = "مطابقة عشوائية بفلترة الدولة (المملكة العربية السعودية)",
+                    description = demoMatch,
                     timestamp = System.currentTimeMillis() - 3600000L * 72
                 )
             )
@@ -206,20 +216,20 @@ fun TransactionHistoryScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "رجوع",
+                        contentDescription = stringResource(R.string.tx_back),
                         tint = HuhTheme.colors.textPrimary
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "سجل المعاملات والنقاط 📜",
+                        text = stringResource(R.string.tx_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "سجل زمني مفصل لجميع الأرباح والمصروفات",
+                        text = stringResource(R.string.tx_subtitle),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -244,7 +254,7 @@ fun TransactionHistoryScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "تحديث",
+                        contentDescription = stringResource(R.string.tx_refresh),
                         tint = AyerCyan,
                         modifier = Modifier.size(18.dp)
                     )
@@ -322,7 +332,7 @@ fun TransactionHistoryScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "إجمالي الأرباح",
+                                    text = stringResource(R.string.tx_total_earned),
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -361,7 +371,7 @@ fun TransactionHistoryScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "إجمالي الهدايا والإنفاق",
+                                    text = stringResource(R.string.tx_total_gifts),
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -383,7 +393,7 @@ fun TransactionHistoryScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("بحث في سجل المعاملات (هدية، مهمة، شحن...)", fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.tx_search_hint), fontSize = 12.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -415,7 +425,7 @@ fun TransactionHistoryScreen(
                     FilterChip(
                         selected = selectedFilter == TransactionFilterType.ALL,
                         onClick = { selectedFilter = TransactionFilterType.ALL },
-                        label = { Text("الكل (${displayTransactions.size})", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.tx_filter_all, displayTransactions.size), fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = HuhTheme.colors.primary,
                             selectedLabelColor = Color.White
@@ -426,7 +436,7 @@ fun TransactionHistoryScreen(
                     FilterChip(
                         selected = selectedFilter == TransactionFilterType.EARNINGS_ONLY,
                         onClick = { selectedFilter = TransactionFilterType.EARNINGS_ONLY },
-                        label = { Text("الأرباح والمكافآت (+)", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.tx_filter_earned), fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF10B981),
                             selectedLabelColor = Color.White
@@ -437,7 +447,7 @@ fun TransactionHistoryScreen(
                     FilterChip(
                         selected = selectedFilter == TransactionFilterType.EXPENDITURES_ONLY,
                         onClick = { selectedFilter = TransactionFilterType.EXPENDITURES_ONLY },
-                        label = { Text("المصروفات والهدايا (-)", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.tx_filter_spent), fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFF43F5E),
                             selectedLabelColor = Color.White
@@ -471,14 +481,14 @@ fun TransactionHistoryScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "لا توجد معاملات مطابقة للفلتر المحدد",
+                                text = stringResource(R.string.tx_empty),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "سيتم تسجيل أي أرباح أو هدايا أو مهام مكتملة هنا فوراً",
+                                text = stringResource(R.string.tx_empty_hint),
                                 fontSize = 12.sp,
                                 color = HuhTheme.colors.textSecondary
                             )
@@ -502,6 +512,7 @@ fun TransactionHistoryScreen(
 
 @Composable
 fun TransactionCardItem(tx: PointTransaction) {
+    val context = LocalContext.current
     val isEarning = tx.amount > 0
     val amountColor = if (isEarning) Color(0xFF10B981) else Color(0xFFF43F5E)
     val amountPrefix = if (isEarning) "+" else ""
@@ -512,7 +523,7 @@ fun TransactionCardItem(tx: PointTransaction) {
             val sdf = SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale("ar"))
             sdf.format(Date(tx.timestamp))
         } catch (e: Exception) {
-            "اليوم"
+            context.getString(R.string.tx_today)
         }
     }
 
@@ -603,7 +614,7 @@ fun TransactionCardItem(tx: PointTransaction) {
                     color = amountColor
                 )
                 Text(
-                    text = if (isEarning) "وارد للمحفظة" else "مصروف / إهداء",
+                    text = if (isEarning) stringResource(R.string.tx_in_wallet) else stringResource(R.string.tx_out_wallet),
                     fontSize = 10.sp,
                     color = HuhTheme.colors.textTertiary
                 )
@@ -624,16 +635,17 @@ fun getTransactionIcon(type: String): Pair<ImageVector, Color> {
     }
 }
 
+@Composable
 fun getTransactionCategoryLabel(type: String): String {
     return when (type.uppercase()) {
-        "GIFT_SENT", "GIFT" -> "إهداء في بث"
-        "PACKAGE_PURCHASE", "PURCHASE" -> "شحن رصيد"
-        "MISSION_REWARD" -> "مهمة يومية"
-        "ENGAGEMENT_REWARD" -> "تفاعل يومي"
-        "CALL_SPENT", "CALL" -> "مكالمة مدفوعة"
-        "AGENCY_COMMISSION", "COMMISSION" -> "عمولة وكالة"
-        "DAILY_FREE" -> "نقاط مجانية"
-        "RANDOM_MATCH" -> "مطابقة عشوائية"
-        else -> "معاملة رصيد"
+        "GIFT_SENT", "GIFT" -> stringResource(R.string.tx_cat_gift)
+        "PACKAGE_PURCHASE", "PURCHASE" -> stringResource(R.string.tx_cat_purchase)
+        "MISSION_REWARD" -> stringResource(R.string.tx_cat_mission)
+        "ENGAGEMENT_REWARD" -> stringResource(R.string.tx_cat_engagement)
+        "CALL_SPENT", "CALL" -> stringResource(R.string.tx_cat_call)
+        "AGENCY_COMMISSION", "COMMISSION" -> stringResource(R.string.tx_cat_commission)
+        "DAILY_FREE" -> stringResource(R.string.tx_cat_free)
+        "RANDOM_MATCH" -> stringResource(R.string.tx_cat_match)
+        else -> stringResource(R.string.tx_cat_other)
     }
 }
