@@ -64,6 +64,8 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                     )
                 )
                 com.example.calls.CallRingAck.send(callId)
+                // Off unless startupSpeed is on: fetch this call's token before the user accepts.
+                com.example.calls.CallPrewarm.warm(callId)
                 AyerNotificationManager.sendIncomingCallNotification(
                     context = applicationContext,
                     callId = callId,
