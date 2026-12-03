@@ -43,6 +43,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Dockerfile (non-root, healthcheck) | DONE | done |
 | Hosting and TLS domain (for example Cloud Run in a region near the database) | PENDING-P | owner |
 | PostgreSQL (managed, TLS), DATABASE_URL, PG_SSL=true, then `npm run migrate` (4 migrations) | PENDING-P | owner |
+| Postgres TLS certificate verification | DONE: verified by default, `PG_SSL_CA` pins the provider CA (PEM or base64), the old accept-anything behaviour needs an explicit `PG_SSL_REJECT_UNAUTHORIZED=false` and is refused in production unless `PG_SSL_ALLOW_INSECURE=true`; startup warns when verification is off; 7 tests | done |
 | Postgres pool and query limits, deadlock retry | DONE: pool max 20, idle/connect timeouts, `statement_timeout` 5s, `lock_timeout` 2s, idle-in-transaction 10s, `application_name`, all overridable; transactions retry twice on `40P01`/`40001`/`57P01` and never on business errors; 6 tests | done |
 | Env vars set in the host: LIVEKIT_*, FIREBASE_PROJECT_ID=huh-2026, ADMIN_UIDS, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, Admin SDK JSON as a mounted secret, NODE_ENV=production, TRUST_PROXY=true behind the host's proxy | PENDING-P | owner (worker can write the exact list) |
 | Admin UIDs: Firebase UIDs of the owner(s) after first sign-in | PENDING-U | owner |

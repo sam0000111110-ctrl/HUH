@@ -9,6 +9,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
+import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
@@ -188,7 +189,7 @@ export function createCallServer({
       poolPromise = import('pg').then(({ Pool }) => {
         sharedPool = new Pool({
           connectionString: env.DATABASE_URL,
-          ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+          ssl: buildPostgresSsl(env),
           ...buildPoolConfig(env)
         });
         return sharedPool;
@@ -1773,6 +1774,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
   if (String(process.env.REDIS_URL || '').trim()) {
     console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits, the match queue and call state stay per process. Run a single instance.');
+  const pgSslWarning = postgresSslWarning(env);
+  if (pgSslWarning) console.warn(`[ayer-calls-backend] ${pgSslWarning}`);
   }
   const envProblems = validateProductionEnv(process.env);
   if (envProblems.length > 0) {
