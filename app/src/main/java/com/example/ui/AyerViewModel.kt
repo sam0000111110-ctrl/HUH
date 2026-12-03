@@ -153,6 +153,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val firestoreMatchMessages: StateFlow<List<FirestoreRandomChatMessage>> = _firestoreMatchMessages.asStateFlow()
     private var firestoreChatJob: Job? = null
     private var privateChatJob: Job? = null
+    private var streamChatJob: Job? = null
+    private var streamBlockJob: Job? = null
+    private var lastGiftMessageId: String? = null
     private var activePrivateChatFriendId: String? = null
     private var authSessionSyncJob: Job? = null
 
@@ -859,6 +862,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     val room = with(repository) { session.stream.toRoomModel() }
                     _activeBroadcastIsHost.value = true
                     _selectedLiveStream.value = room
+                    startObservingStreamChat(room.id)
                     _streamMessages.value = listOf(
                         StreamMessage("sys1", "نظام الأمان", "مرحباً بك في بثك المباشر! استخدم أدوات التحكم لكتم الصوت، تبديل الكاميرا، أو إيقاف البث مؤقتاً.", isSystem = true),
                         StreamMessage("sys2", "HUH Live", "أنت الآن على الهواء مباشرة عبر LiveKit SFU 🔴", isSystem = true)
@@ -900,6 +904,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val isPub = session.role == "PUBLISHER"
                 _activeBroadcastIsHost.value = isPub
                 _selectedLiveStream.value = updatedRoom
+                startObservingStreamChat(updatedRoom.id)
                 if (session.livekitUrl.isNotBlank() && session.token.isNotBlank() && !session.token.startsWith("pending_lk_")) {
                     callLiveKitEngine.connect(
                         livekitUrl = session.livekitUrl,
@@ -923,6 +928,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun closeLiveStream() {
         val stream = _selectedLiveStream.value
         val wasHost = _activeBroadcastIsHost.value
+        streamChatJob?.cancel()
+        streamChatJob = null
+        streamBlockJob?.cancel()
+        streamBlockJob = null
+        _activeStreamViewers.value = emptyList()
         _selectedLiveStream.value = null
         _activeGiftEffect.value = null
         _activeBroadcastIsHost.value = false
@@ -968,13 +978,67 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val msg = StreamMessage(
-            id = System.currentTimeMillis().toString(),
-            senderName = sender,
-            originalText = text
-        )
-        _streamMessages.value = _streamMessages.value + msg
+        val streamId = _selectedLiveStream.value?.id
+        if (streamId.isNullOrBlank()) return
+        viewModelScope.launch {
+            val res = repository.sendStreamMessage(streamId, sender, text)
+            if (res.isFailure) {
+                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر إرسال التعليق."
+            }
+        }
         recordChatMessageSent()
+    }
+
+    /**
+     * Stream comments, gifts and host moderation all live in one shared Firestore
+     * channel (streams/{id}/messages + streams/{id}.blockedViewerUids), so every
+     * viewer and the host see the same conversation.
+     */
+    private fun startObservingStreamChat(streamId: String) {
+        if (streamId.isBlank()) return
+        streamChatJob?.cancel()
+        lastGiftMessageId = null
+        streamChatJob = viewModelScope.launch {
+            var firstEmission = true
+            repository.observeStreamMessages(streamId).collect { messages ->
+                _streamMessages.value = messages
+                _activeStreamViewers.value = messages
+                    .map { it.senderName }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .takeLast(50)
+                // Gifts are broadcast as chat lines, so every viewer plays the same
+                // animation instead of only the sender seeing it.
+                val newestGift = messages.lastOrNull { it.isGift }
+                if (newestGift != null && newestGift.id != lastGiftMessageId) {
+                    lastGiftMessageId = newestGift.id
+                    if (!firstEmission) {
+                        _activeGiftEffect.value = GiftItem(
+                            id = "remote_gift",
+                            name = newestGift.senderName,
+                            pointsCost = 0,
+                            emoji = newestGift.giftEmoji ?: "🎁",
+                            soundEffectDesc = ""
+                        )
+                        viewModelScope.launch {
+                            delay(3000)
+                            _activeGiftEffect.value = null
+                        }
+                    }
+                }
+                firstEmission = false
+            }
+        }
+        streamBlockJob?.cancel()
+        streamBlockJob = viewModelScope.launch {
+            repository.observeStreamBlockedViewers(streamId).collect { blocked ->
+                val myUid = userProfile.value?.uid.orEmpty()
+                if (myUid.isNotBlank() && blocked.contains(myUid)) {
+                    _uiNotice.value = "تم حظرك من هذا البث من قِبل المضيف 🚫"
+                    closeLiveStream()
+                }
+            }
+        }
     }
 
     // ==========================================
@@ -985,15 +1049,31 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         if (username.isBlank()) return
         val trimmed = username.trim()
         _streamBlockedUsers.value = _streamBlockedUsers.value + trimmed
-        // Automatically hide past messages from this user in current session
-        _streamMessages.value = _streamMessages.value.filter { it.senderName != trimmed }
-        _uiNotice.value = "تم حظر المستخدم '$trimmed' وحذف رسائله من البث 🛡️"
+        val streamId = _selectedLiveStream.value?.id
+        val targetUid = _streamMessages.value
+            .firstOrNull { it.senderName == trimmed && it.senderId.isNotBlank() }
+            ?.senderId
+        if (!streamId.isNullOrBlank() && !targetUid.isNullOrBlank()) {
+            viewModelScope.launch {
+                repository.setStreamViewerBlocked(streamId, targetUid, true)
+            }
+        }
+        _uiNotice.value = "تم حظر '$trimmed' من التعليق في البث 🛡️"
     }
 
     fun unblockStreamUser(username: String) {
         val trimmed = username.trim()
         _streamBlockedUsers.value = _streamBlockedUsers.value - trimmed
-        _uiNotice.value = "تم إلغاء حظر المستخدم '$trimmed' والسماح له بالتعليق مجدداً ✅"
+        val streamId = _selectedLiveStream.value?.id
+        val targetUid = _streamMessages.value
+            .firstOrNull { it.senderName == trimmed && it.senderId.isNotBlank() }
+            ?.senderId
+        if (!streamId.isNullOrBlank() && !targetUid.isNullOrBlank()) {
+            viewModelScope.launch {
+                repository.setStreamViewerBlocked(streamId, targetUid, false)
+            }
+        }
+        _uiNotice.value = "تم إلغاء حظر '$trimmed' والسماح له بالتعليق مجدداً ✅"
     }
 
     fun addRestrictedKeyword(keyword: String) {
@@ -1014,16 +1094,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearLiveStreamChat() {
-        val hostName = _selectedLiveStream.value?.hostName ?: "المضيف"
-        _streamMessages.value = listOf(
-            StreamMessage(
-                id = "clear_${System.currentTimeMillis()}",
-                senderName = "نظام الأمان",
-                originalText = "قام $hostName بمسح سجل المحادثة بالكامل في الوقت الفعلي 🧹",
-                isSystem = true
-            )
-        )
-        _uiNotice.value = "تم مسح سجل محادثة البث بالكامل فورياً بنجاح 🧹"
+        val streamId = _selectedLiveStream.value?.id ?: return
+        viewModelScope.launch {
+            val res = repository.clearStreamMessages(streamId)
+            _uiNotice.value = if (res.isSuccess) {
+                "تم مسح محادثة البث للجميع 🧹"
+            } else {
+                res.exceptionOrNull()?.message ?: "تعذر مسح المحادثة."
+            }
+        }
     }
 
     fun sendGiftToStream(gift: GiftItem) {
@@ -1044,14 +1123,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (success) {
                 _selectedLiveStream.value = stream.copy(diamondsReceived = stream.diamondsReceived + gift.pointsCost)
                 _activeGiftEffect.value = gift
-                val giftMsg = StreamMessage(
-                    id = System.currentTimeMillis().toString(),
+                // Everyone in the stream sees the gift as a chat line (the ledger
+                // already credited the host; the animation stays sender-side).
+                repository.sendStreamMessage(
+                    streamId = stream.id,
                     senderName = userProfile.value?.name ?: "أنا",
-                    originalText = "أرسل ${gift.name} ${gift.emoji} إلى المضيف!",
+                    text = "أرسل ${gift.name} ${gift.emoji} إلى المضيف!",
                     isGift = true,
                     giftEmoji = gift.emoji
                 )
-                _streamMessages.value = _streamMessages.value + giftMsg
                 delay(3000)
                 _activeGiftEffect.value = null
             } else {

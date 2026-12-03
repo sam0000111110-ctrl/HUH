@@ -194,7 +194,8 @@ data class StreamMessage(
     val translatedText: String? = null,
     val isSystem: Boolean = false,
     val isGift: Boolean = false,
-    val giftEmoji: String? = null
+    val giftEmoji: String? = null,
+    val senderId: String = ""
 )
 
 data class MatchCandidate(

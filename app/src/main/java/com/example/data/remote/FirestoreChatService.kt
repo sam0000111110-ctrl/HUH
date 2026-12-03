@@ -328,6 +328,162 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
+    // ==================================================================
+    // Live stream chat + host moderation (shared channel, not local state)
+    // ==================================================================
+
+    /**
+     * Live comments for one stream, oldest first. Every viewer and the host read the
+     * same collection, so comments are actually shared between devices.
+     */
+    fun observeStreamMessages(streamId: String): Flow<List<com.example.data.model.StreamMessage>> = callbackFlow {
+        val fs = firestore
+        val authUid = currentUid()
+        if (fs == null || authUid == null || streamId.isBlank()) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val path = "streams/$streamId/messages"
+        try {
+            val query = fs.collection("streams")
+                .document(streamId)
+                .collection("messages")
+                .orderBy("timestamp", Query.Direction.ASCENDING)
+                .limit(300)
+            val registration = query.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    handleFirestoreError(error, OperationType.LIST, path)
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    val messages = snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            com.example.data.model.StreamMessage(
+                                id = doc.id,
+                                senderId = doc.getString("senderId") ?: "",
+                                senderName = doc.getString("senderName") ?: "",
+                                originalText = doc.getString("originalText") ?: "",
+                                isSystem = doc.getBoolean("isSystem") ?: false,
+                                isGift = doc.getBoolean("isGift") ?: false,
+                                giftEmoji = doc.getString("giftEmoji")
+                            )
+                        }.getOrNull()
+                    }
+                    trySend(messages)
+                }
+            }
+            awaitClose { registration.remove() }
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            trySend(emptyList())
+            awaitClose { }
+        }
+    }
+
+    /** Posts one live comment as the signed-in user. */
+    suspend fun sendStreamMessage(
+        streamId: String,
+        senderName: String,
+        text: String,
+        isGift: Boolean = false,
+        giftEmoji: String? = null
+    ): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        val authUid = currentUid()
+            ?: return Result.failure(SecurityException("المصادقة مطلوبة لإرسال التعليقات."))
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.length > 1000) {
+            return Result.failure(IllegalArgumentException("نص التعليق غير صالح."))
+        }
+        val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
+        val data = hashMapOf<String, Any>(
+            "senderId" to authUid,
+            "senderName" to senderName,
+            "originalText" to trimmed,
+            "timestamp" to System.currentTimeMillis(),
+            "isGift" to isGift
+        )
+        if (!giftEmoji.isNullOrBlank()) data["giftEmoji"] = giftEmoji
+        return try {
+            fs.collection("streams")
+                .document(streamId)
+                .collection("messages")
+                .document(messageId)
+                .set(data)
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, "streams/$streamId/messages/$messageId")
+            Result.failure(e)
+        }
+    }
+
+    /** Host action: clears the whole live chat. Rules allow the host to delete messages. */
+    suspend fun clearStreamMessages(streamId: String): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        if (currentUid() == null) return Result.failure(SecurityException("المصادقة مطلوبة."))
+        return try {
+            val docs = fs.collection("streams")
+                .document(streamId)
+                .collection("messages")
+                .limit(300)
+                .get()
+                .await()
+            for (doc in docs.documents) {
+                doc.reference.delete().await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "streams/$streamId/messages")
+            Result.failure(e)
+        }
+    }
+
+    /** Host action: blocks or unblocks one viewer uid for this stream. */
+    suspend fun setStreamViewerBlocked(
+        streamId: String,
+        viewerUid: String,
+        blocked: Boolean
+    ): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        if (currentUid() == null) return Result.failure(SecurityException("المصادقة مطلوبة."))
+        if (viewerUid.isBlank()) return Result.failure(IllegalArgumentException("معرّف المشاهد غير صالح."))
+        return try {
+            val ref = fs.collection("streams").document(streamId)
+            val update = if (blocked) {
+                mapOf("blockedViewerUids" to FieldValue.arrayUnion(viewerUid))
+            } else {
+                mapOf("blockedViewerUids" to FieldValue.arrayRemove(viewerUid))
+            }
+            ref.update(update).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "streams/$streamId")
+            Result.failure(e)
+        }
+    }
+
+    /** Uids blocked by the host on this stream; the rules also enforce this on write. */
+    fun observeStreamBlockedViewers(streamId: String): Flow<Set<String>> = callbackFlow {
+        val fs = firestore
+        if (fs == null || streamId.isBlank()) {
+            trySend(emptySet())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val registration = fs.collection("streams").document(streamId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) return@addSnapshotListener
+                val blocked = (snapshot?.get("blockedViewerUids") as? List<*>)
+                    ?.mapNotNull { it as? String }
+                    ?.toSet()
+                    ?: emptySet()
+                trySend(blocked)
+            }
+        awaitClose { registration.remove() }
+    }
+
     fun stopObserving() {
         activeRegistration?.remove()
         activeRegistration = null
