@@ -34,17 +34,6 @@ if [ -w "$KS_PATH" ]; then
   echo "NOTE: $KS_PATH is writable; it is mounted READ-ONLY into the build container, so the build cannot modify it." >&2
 fi
 
-# Fail fast: release builds require an https CALL_BACKEND_URL (same guard as
-# app/build.gradle.kts, but checked here before the long Gradle run).
-CALL_BACKEND_URL="${CALL_BACKEND_URL:-$(grep '^CALL_BACKEND_URL=' "$REPO_ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2-)}"
-if [[ "$CALL_BACKEND_URL" != https://* ]]; then
-  echo "ERROR: CALL_BACKEND_URL must be an https:// backend URL for release builds." >&2
-  echo "Set it in the environment or as CALL_BACKEND_URL=https://... in $REPO_ROOT/.env" >&2
-  echo "(A plain-http local backend cannot ship in a release; deploy the backend with TLS first.)" >&2
-  exit 1
-fi
-export CALL_BACKEND_URL
-
 if [ ! -f "$REPO_ROOT/app/google-services.json" ]; then
   echo "ERROR: app/google-services.json is missing. A real release needs the real" >&2
   echo "Firebase config file - put it at app/google-services.json first." >&2
@@ -72,7 +61,6 @@ docker run --rm \
   -e GRADLE_USER_HOME=/gradle-cache \
   -e STORE_PASSWORD \
   -e KEY_PASSWORD \
-  -e CALL_BACKEND_URL \
   "$IMAGE" bash -lc 'cd /work && gradle :app:bundleRelease :app:assembleRelease --no-daemon'
 unset STORE_PASSWORD KEY_PASSWORD
 

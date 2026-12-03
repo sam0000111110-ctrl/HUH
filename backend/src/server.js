@@ -824,6 +824,23 @@ export function createCallServer({
           } catch (callerErr) {
             realtimeEngine.abortMatch(matchResult.matchId);
             await releaseHoldSafely(activeLedger, matchResult.callerHoldId, 'CALLER_HOLD_CAPTURE_FAILED');
+            // The partner's hold was already captured before this one, so without
+            // this they would pay for a match that never started.
+            if (matchResult.partnerHoldId && matchResult.partnerUid) {
+              try {
+                await activeLedger.refundMatchCapture({
+                  uid: matchResult.partnerUid,
+                  amount: matchResult.partnerCostCoins,
+                  matchId: matchResult.matchId,
+                  reason: 'CALLER_HOLD_CAPTURE_FAILED'
+                });
+              } catch (refundErr) {
+                console.error(
+                  `MATCH_PARTNER_REFUND_FAILED match=${matchResult.matchId} partner=${matchResult.partnerUid}`,
+                  refundErr?.message || refundErr
+                );
+              }
+            }
             throw callerErr;
           }
 
