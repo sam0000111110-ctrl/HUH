@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">Chat, transmisión en vivo y emparejamiento aleatorio</string>
+    <string name="badge_verified_adult">Verificado 18+</string>
+    <string name="badge_real_adult">18+ real</string>
+    <string name="incoming_call_video_title">Videollamada 1 a 1 entrante • Sonando</string>
+    <string name="incoming_call_voice_title">Llamada de voz 1 a 1 entrante • Sonando</string>
+    <string name="incoming_call_reject">Rechazar</string>
+    <string name="incoming_call_accept">Aceptar llamada</string>
+    <string name="coins_label">Monedas</string>
+    <string name="coins_add">Añadir monedas</string>
+</resources>

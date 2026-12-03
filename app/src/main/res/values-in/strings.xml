@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">Obrolan, siaran langsung, dan pencocokan acak</string>
+    <string name="badge_verified_adult">Terverifikasi 18+</string>
+    <string name="badge_real_adult">Asli 18+</string>
+    <string name="incoming_call_video_title">Panggilan video 1-on-1 masuk • Berdering</string>
+    <string name="incoming_call_voice_title">Panggilan suara 1-on-1 masuk • Berdering</string>
+    <string name="incoming_call_reject">Tolak</string>
+    <string name="incoming_call_accept">Terima panggilan</string>
+    <string name="coins_label">Koin</string>
+    <string name="coins_add">Tambah koin</string>
+</resources>

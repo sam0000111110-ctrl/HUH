@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">चैट, लाइव स्ट्रीमिंग और रैंडम मैचिंग</string>
+    <string name="badge_verified_adult">सत्यापित 18+</string>
+    <string name="badge_real_adult">वास्तविक 18+</string>
+    <string name="incoming_call_video_title">इनकमिंग 1-पर-1 वीडियो कॉल • रिंग हो रही है</string>
+    <string name="incoming_call_voice_title">इनकमिंग 1-पर-1 वॉइस कॉल • रिंग हो रही है</string>
+    <string name="incoming_call_reject">अस्वीकार</string>
+    <string name="incoming_call_accept">कॉल स्वीकार करें</string>
+    <string name="coins_label">सिक्के</string>
+    <string name="coins_add">सिक्के जोड़ें</string>
+</resources>

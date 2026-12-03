@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,9 +114,9 @@ fun IncomingCallOverlay(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = if (current.callType == CallType.VIDEO)
-                                                "مكالمة فيديو واردة 1-on-1 • يرن الآن"
+                                                stringResource(R.string.incoming_call_video_title)
                                             else
-                                                "مكالمة صوتية واردة 1-on-1 • يرن الآن",
+                                                stringResource(R.string.incoming_call_voice_title),
                                             color = AyerCyan,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -142,7 +143,7 @@ fun IncomingCallOverlay(
                             ) {
                                 Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("رفض", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.incoming_call_reject), color = Color.White, fontWeight = FontWeight.Bold)
                             }
 
                             Button(
@@ -161,7 +162,7 @@ fun IncomingCallOverlay(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("قبول المكالمة", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.incoming_call_accept), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

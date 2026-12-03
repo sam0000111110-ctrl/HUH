@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">Sohbet, canlı yayın ve rastgele eşleşme</string>
+    <string name="badge_verified_adult">Doğrulanmış 18+</string>
+    <string name="badge_real_adult">Gerçek 18+</string>
+    <string name="incoming_call_video_title">Gelen bire bir görüntülü arama • Çalıyor</string>
+    <string name="incoming_call_voice_title">Gelen bire bir sesli arama • Çalıyor</string>
+    <string name="incoming_call_reject">Reddet</string>
+    <string name="incoming_call_accept">Aramayı kabul et</string>
+    <string name="coins_label">Jetonler</string>
+    <string name="coins_add">Jeton ekle</string>
+</resources>

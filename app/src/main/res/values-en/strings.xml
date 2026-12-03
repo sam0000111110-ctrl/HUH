@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">Chat, live streaming, and random matching</string>
+    <string name="badge_verified_adult">Verified 18+</string>
+    <string name="badge_real_adult">Real 18+</string>
+    <string name="incoming_call_video_title">Incoming 1-on-1 video call • Ringing</string>
+    <string name="incoming_call_voice_title">Incoming 1-on-1 voice call • Ringing</string>
+    <string name="incoming_call_reject">Decline</string>
+    <string name="incoming_call_accept">Accept call</string>
+    <string name="coins_label">Coins</string>
+    <string name="coins_add">Add coins</string>
+</resources>

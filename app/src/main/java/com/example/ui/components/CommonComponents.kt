@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerGoldGlow
@@ -65,7 +67,7 @@ fun CoinBalanceBadge(
             ) {
                 Icon(
                     imageVector = Icons.Default.MonetizationOn,
-                    contentDescription = "النقاط",
+                    contentDescription = stringResource(R.string.coins_label),
                     tint = Color.Black,
                     modifier = Modifier.size(16.dp)
                 )
@@ -86,7 +88,7 @@ fun CoinBalanceBadge(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "إضافة نقاط",
+                    contentDescription = stringResource(R.string.coins_add),
                     tint = AyerGold,
                     modifier = Modifier.size(12.dp)
                 )
@@ -106,13 +108,13 @@ fun AgeVerifiedBadge(modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = Icons.Default.Verified,
-            contentDescription = "موثق +18",
+            contentDescription = stringResource(R.string.badge_verified_adult),
             tint = Color(0xFF00E676),
             modifier = Modifier.size(13.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = "+18 حقيقي",
+            text = stringResource(R.string.badge_real_adult),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF00E676)
