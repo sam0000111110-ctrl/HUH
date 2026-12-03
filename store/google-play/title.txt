@@ -1,0 +1,8 @@
+# App title, Google Play limit 30 characters. Brand first, one keyword phrase after it.
+# Use the Arabic title for the ar-EG / Arabic listings, the English one for en-US and other locales.
+
+# ar (26 chars):
+HUH: دردشة فيديو وبث مباشر
+
+# en-US (22 chars):
+HUH: Video Chat & Live
