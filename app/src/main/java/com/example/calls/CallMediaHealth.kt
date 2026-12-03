@@ -14,7 +14,7 @@ package com.example.calls
  * with both off nothing reads this tracker.
  */
 class CallMediaHealthTracker(
-    private val configProvider: () => CallReliabilityConfigDto = { CallReliabilityRuntime.config() }
+    private val configProvider: () -> CallReliabilityConfigDto = { CallReliabilityRuntime.config() }
 ) {
     companion object {
         const val LEVEL_FLOOR = 0.02f
