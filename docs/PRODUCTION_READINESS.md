@@ -27,6 +27,8 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | App Check provider | DONE (#27): Play Integrity in release, debug provider in debug | done |
 | App Check registration in Firebase console (Play Integrity, SHA-256) | PENDING-U | owner |
 | App Check: link Cloud project in Play Console, enforce per product after metrics | PENDING-U, after Play listing | owner |
+| Backend App Check verification (`X-Firebase-AppCheck`, RS256 against Google JWKS, modes off/shadow/enforce, 11 tests) | DONE, defaults to `off` | done |
+| Turn App Check on for the API: set `FIREBASE_PROJECT_NUMBER`, run a day in `APP_CHECK_MODE=shadow`, watch `app-check shadow rejection` lines, then switch to `enforce` | PENDING-P | owner (no keys needed) |
 | Secret scan, key patterns ignored in git and Docker | DONE | done |
 | Dependabot, npm audit in CI | DONE | done |
 

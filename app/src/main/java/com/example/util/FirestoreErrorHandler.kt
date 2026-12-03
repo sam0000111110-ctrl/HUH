@@ -6,6 +6,10 @@ import com.example.R
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,9 +26,29 @@ enum class OperationType(val value: String) {
 private const val REDACTED = "[redacted]"
 
 object FirestoreClients {
+    private const val TAG = "FirestoreClients"
+    private val configuredDatabases = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+    /**
+     * One entry point for the app's Firestore instance. The first call turns on the
+     * persistent local cache, so chats and profiles keep working without a network
+     * and reads that already happened do not cost money again. Settings can only be
+     * applied before the instance is used, so a failure here is logged and ignored
+     * rather than crashing the screen that asked for the database.
+     */
     fun getDatabase(context: Context): FirebaseFirestore {
         val dbId = context.applicationContext.getString(R.string.firestore_database_id)
-        return FirebaseFirestore.getInstance(dbId)
+        val firestore = FirebaseFirestore.getInstance(dbId)
+        if (configuredDatabases.add(dbId)) {
+            runCatching {
+                firestore.firestoreSettings = FirebaseFirestoreSettings.Builder()
+                    .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
+                    .build()
+            }.onFailure { error ->
+                Log.w(TAG, "Could not enable the Firestore offline cache; continuing online only", error)
+            }
+        }
+        return firestore
     }
 }
 
