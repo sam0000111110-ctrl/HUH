@@ -152,3 +152,21 @@ and set the same two things in the provider's dashboard: TURN is included and ma
 webhook is created against `https://<HUH_API_HOST>/api/webhooks/livekit` with the four events and
 the existing key pair. `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the backend are
 the only values that move.
+
+## Which flags still need a real device
+
+Everything above is unit-tested, and none of it is enabled for anyone. These need two phones
+before they are turned on, because CI cannot see a call:
+
+| Flag | What to check on a device |
+| --- | --- |
+| `recoveryLadder` | Airplane mode mid-call: the ladder logs each stage in order and stops at the breaker instead of looping |
+| `honestConnected` | A call where the other side is muted must not show "connected" until audio actually arrives |
+| `fastDeathDetection` | Silence from the peer is noticed within `packetStallMs`, not when ICE finally gives up |
+| `interruptions` | An incoming GSM call mutes the microphone and the call survives; unplugging the headset does the same |
+| `osSurvival` | A locked screen for ten minutes keeps the call alive; the foreground service and the battery-optimisation exemption prompt both behave |
+| `startupSpeed` | Accepting a call joins noticeably faster; `POST /api/calls/prewarm` returns a token for that call only |
+
+`osSurvival` is Android configuration rather than new logic: the foreground service already runs
+with the `phoneCall` type, and the remaining pieces are the battery-optimisation exemption prompt
+and a wake lock held only while a call is live.

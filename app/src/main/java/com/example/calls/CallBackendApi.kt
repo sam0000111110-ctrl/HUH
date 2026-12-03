@@ -23,6 +23,19 @@ data class InitiateCallRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class CallPrewarmRequestDto(
+    val callId: String
+)
+
+@JsonClass(generateAdapter = true)
+data class CallPrewarmResponseDto(
+    val enabled: Boolean = false,
+    val token: String? = null,
+    val livekitUrl: String? = null,
+    val expiresAtMs: Long? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class CallTelemetrySampleDto(
     val atMs: Long,
     val audioInLevel: Float,
@@ -127,6 +140,12 @@ interface CallBackendApi {
         @Header("Authorization") bearerToken: String,
         @Path("callId") callId: String
     ): Response<Unit>
+
+    @POST("api/calls/prewarm")
+    suspend fun prewarmCall(
+        @Header("Authorization") bearerToken: String,
+        @Body body: CallPrewarmRequestDto
+    ): Response<CallPrewarmResponseDto>
 
     @POST("api/calls/{callId}/heartbeat")
     suspend fun postCallHeartbeat(

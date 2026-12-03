@@ -5,6 +5,7 @@ import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
 import { CallStateSweeper } from './callStateMachine.js';
+import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore, SERVER_GIFT_CATALOG } from './ledgerStore.js';
@@ -311,6 +312,9 @@ export function createCallServer({
   // Server-authoritative state: legal moves only, plus the zombie and rejoin timers. Inert
   // while CALL_RELIABILITY_STATE_MACHINE is off.
   const callStateSweeper = new CallStateSweeper({ config: callReliabilityConfig });
+  // A short-lived token a client may hold before it needs one, so accepting a call can join
+  // without waiting for a round trip. Off unless CALL_RELIABILITY_STARTUP_SPEED is on.
+  const callPrewarm = new CallPrewarmCache({ config: callReliabilityConfig });
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -1180,6 +1184,38 @@ export function createCallServer({
         await getCallStoreAndHydrate();
       }
 
+      if (method === 'POST' && pathname === '/api/calls/prewarm') {
+        if (!callPrewarm.enabled) {
+          return sendJson(res, 200, { enabled: false });
+        }
+        if (!apiKey || !apiSecret) {
+          return sendJson(res, 503, { error: 'LIVEKIT_NOT_CONFIGURED', message: 'خادم المكالمات غير مهيأ' });
+        }
+        const body = await readJsonBody(req).catch(() => ({}));
+        const callId = String(body?.callId || '').trim();
+        const call = callId ? callEngine.calls.get(callId) : null;
+        if (!call) {
+          return sendJson(res, 404, { error: 'CALL_NOT_FOUND', message: 'المكالمة غير موجودة' });
+        }
+        if (String(user.uid) !== call.callerId && String(user.uid) !== call.calleeId) {
+          return sendJson(res, 403, { error: 'FORBIDDEN_PARTICIPANT', message: 'مشارك غير مصرح له' });
+        }
+        const entry = callPrewarm.issue({
+          uid: user.uid,
+          callId,
+          roomName: call.roomName,
+          apiKey,
+          apiSecret,
+          livekitUrl
+        });
+        return sendJson(res, 200, {
+          enabled: true,
+          token: entry?.token || null,
+          livekitUrl: entry?.livekitUrl || null,
+          expiresAtMs: entry?.expiresAtMs || null
+        });
+      }
+
       if (method === 'POST' && pathname === '/api/calls/initiate') {
         const body = await readJsonBody(req);
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
@@ -1207,6 +1243,8 @@ export function createCallServer({
         await persistCallMutation({ calls: [result.call] });
         // Best effort: a failed notification must never fail the call itself.
         await push.notifyIncomingCall({ call: result.call }).catch(() => {});
+        // The caller's pre-warmed token has done its job once the call exists.
+        callPrewarm.consume(user.uid);
         ringRetry.start(result.call.callId);
         callTelemetry.startCall({
           callId: result.call.callId,
