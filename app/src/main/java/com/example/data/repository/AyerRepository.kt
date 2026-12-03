@@ -803,7 +803,13 @@ class AyerRepository(
         }
     }
 
-    suspend fun spendPointsForMatch(cost: Int, filterDesc: String): Boolean {
+    suspend fun spendPointsForMatch(
+        cost: Int,
+        filterDesc: String,
+        chatType: String = "VIDEO",
+        genderFilter: String = "ANY",
+        countryFilter: String = "ANY"
+    ): Boolean {
         val api = platformApi
         val bearer = getBearerHeader()
         if (api != null && bearer != null) {
@@ -814,7 +820,10 @@ class AyerRepository(
                         amount = cost,
                         entryType = "MATCH_SPEND",
                         description = "مطابقة عشوائية ($filterDesc)",
-                        idempotencyKey = "match_${UUID.randomUUID()}"
+                        idempotencyKey = "match_${UUID.randomUUID()}",
+                        chatType = chatType,
+                        genderFilter = genderFilter,
+                        countryFilter = countryFilter
                     )
                 )
             }.getOrNull() ?: return false

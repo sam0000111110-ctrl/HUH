@@ -149,11 +149,16 @@ data class ApplyHostResponseDto(
 @Keep
 @JsonClass(generateAdapter = true)
 data class SpendCoinsRequestDto(
+    // The server prices the spend from the entry type and the match filters; `amount` is
+    // only a claim it verifies, and a mismatch is rejected.
     val amount: Int,
     val entryType: String,
     val description: String,
     val idempotencyKey: String,
-    val referenceId: String? = null
+    val referenceId: String? = null,
+    val chatType: String? = null,
+    val genderFilter: String? = null,
+    val countryFilter: String? = null
 )
 
 @Keep

@@ -1,4 +1,5 @@
 import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
+import { resolveClientSpendPrice } from '../spendPricing.js';
 
 /**
  * Wallet, gift and paid-media routes.
@@ -64,11 +65,23 @@ export function createWalletRoutes({
           message: 'كل عملية خصم لازم يكون معاها مفتاح تكرار (idempotencyKey).'
         });
       }
+      // Authorisation before pricing: a suspended, banned or unverified account is
+      // refused before it can learn anything about prices.
+      await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+      // The price is the server's, not the client's: the claimed amount is only checked
+      // against it, and the ledger is always charged the server figure.
+      const priced = resolveClientSpendPrice({
+        entryType: body.entryType,
+        chatType: body.chatType,
+        genderFilter: body.genderFilter,
+        countryFilter: body.countryFilter,
+        amount: body.amount
+      });
       const result = await activeLedger.spendCoins({
         uid: user.uid,
-        amount: body.amount,
-        entryType: body.entryType || 'MATCH_SPEND',
-        description: body.description,
+        amount: priced.amount,
+        entryType: priced.entryType,
+        description: priced.description,
         idempotencyKey: body.idempotencyKey,
         referenceId: body.referenceId || null,
         metadata: body.metadata || {}

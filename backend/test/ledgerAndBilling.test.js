@@ -136,12 +136,36 @@ test('ACID wallet spend rejects overdrafts under concurrent debits and daily bon
     }); // balance = 110
     await approveAdult(srv.ledger, 'user_a');
 
-    const spends = await Promise.all([
-      api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:user_a', { amount: 80, entryType: 'MATCH_SPEND', idempotencyKey: 'sp_1' }),
-      api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:user_a', { amount: 80, entryType: 'MATCH_SPEND', idempotencyKey: 'sp_2' })
-    ]);
-    assert.equal(spends.filter((s) => s.status === 200).length, 1);
-    assert.equal(spends.filter((s) => s.status === 402).length, 1);
+    // The server prices a match at 3 coins (VIDEO, no filters) and caps a user at 30 money
+    // writes a minute, so 40 concurrent debits must land exactly 30 and rate-limit the rest.
+    const spends = await Promise.all(
+      Array.from({ length: 40 }, (_, i) =>
+        api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:user_a', {
+          amount: 3,
+          entryType: 'MATCH_SPEND',
+          idempotencyKey: `sp_${i}`
+        })
+      )
+    );
+    assert.equal(spends.filter((s) => s.status === 200).length, 30);
+    assert.equal(spends.filter((s) => s.status === 429).length, 10);
+    const afterSpends = await api(srv.baseUrl, 'GET', '/api/wallet/summary', 'u:user_a');
+    assert.equal(afterSpends.json.wallet.pointsBalance, 110 - 30 * 3);
+
+    // The ledger itself never overdraws, whatever a caller asks for.
+    await assert.rejects(
+      () =>
+        srv.ledger.spendCoins({
+          uid: 'user_a',
+          amount: 9_999,
+          entryType: 'MATCH_SPEND',
+          idempotencyKey: 'sp_overdraft',
+          fromClient: false
+        }),
+      (err) => err.code === 'INSUFFICIENT_COINS'
+    );
+    const afterOverdraft = await api(srv.baseUrl, 'GET', '/api/wallet/summary', 'u:user_a');
+    assert.equal(afterOverdraft.json.wallet.pointsBalance, 20);
 
     const bonus1 = await api(srv.baseUrl, 'POST', '/api/wallet/daily-bonus', 'u:user_a', {});
     assert.equal(bonus1.status, 200);
@@ -485,14 +509,16 @@ test('WP-2: Voided Purchase clawback enforces non-negative balance, records debt
     assert.equal(buyRes.json.wallet.debtCoins, 0);
 
     await approveAdult(srv.ledger, 'clawback_user');
-    // 2. User spends 80 coins (balance = 30)
-    const spendRes = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:clawback_user', {
+    // 2. User spends 80 coins (balance = 30). Server-side spend: a client cannot pick an
+    // amount, so the debit goes through the same path the call/match engines use.
+    const spendRes = await srv.ledger.spendCoins({
+      uid: 'clawback_user',
       amount: 80,
       entryType: 'MATCH_SPEND',
-      idempotencyKey: 'sp_cb_1'
+      idempotencyKey: 'sp_cb_1',
+      fromClient: false
     });
-    assert.equal(spendRes.status, 200);
-    assert.equal(spendRes.json.wallet.pointsBalance, 30);
+    assert.equal(spendRes.wallet.pointsBalance, 30);
 
     // 3. Google Play voids / refunds the purchase (110 coins clawed back)
     // Available 30 points deducted down to 0, remaining 80 recorded as debt_coins
@@ -514,7 +540,7 @@ test('WP-2: Voided Purchase clawback enforces non-negative balance, records debt
 
     // 5. Attempting to spend coins is rejected with 403 ACCOUNT_HAS_DEBT
     const spendWhileInDebt = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:clawback_user', {
-      amount: 10,
+      amount: 3,
       entryType: 'MATCH_SPEND',
       idempotencyKey: 'sp_cb_2'
     });
@@ -546,12 +572,12 @@ test('WP-2: Voided Purchase clawback enforces non-negative balance, records debt
 
     // 8. Spending is unblocked again
     const spendAfterSettled = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:clawback_user', {
-      amount: 20,
+      amount: 3,
       entryType: 'MATCH_SPEND',
       idempotencyKey: 'sp_cb_3'
     });
     assert.equal(spendAfterSettled.status, 200);
-    assert.equal(spendAfterSettled.json.wallet.pointsBalance, 10);
+    assert.equal(spendAfterSettled.json.wallet.pointsBalance, 27);
   } finally {
     await srv.close();
   }
