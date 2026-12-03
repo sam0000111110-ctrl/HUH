@@ -21,6 +21,27 @@ Signing keys never go in the repo, CI or GitHub Secrets. CI only builds unsigned
 ## Backend
 See `backend/README.md` (env vars, Firebase Admin key as a mounted secret, migrations, Docker). Run tests with `cd backend && npm test`.
 
+## Local backend + PostgreSQL in Docker (testing)
+Runs the backend and its PostgreSQL ledger on your PC in Docker. Isolated from anything else on the machine: its own compose project (`huh-local`), its own ports and its own data volume. No cloud hosting and no Firebase changes. Placeholder values boot fine for a first run; calls need real LiveKit values.
+
+PowerShell, from the repo root:
+```powershell
+# one-time: optional overrides (LiveKit keys, db password). Placeholders work without this step.
+Copy-Item backend/env.docker.example .env
+# build and start everything (runs the database migrations automatically first)
+docker compose up -d --build
+# check that it is up: the backend should show healthy
+docker compose ps
+curl.exe http://localhost:8480/health
+# follow backend logs
+docker compose logs -f backend
+# re-run migrations after pulling new code
+docker compose run --rm migrate
+# stop (add -v to also wipe the local database data and start fresh next time)
+docker compose down
+```
+Ports: backend on `8480`, PostgreSQL on `55434` (user `huh`, database `huh`, password from `HUH_DB_PASSWORD` in `.env`, the default is local-only). If either port ever clashes with another project, change it on the left side of the mapping in `docker-compose.yml` only. Point a debug app build at it with `CALL_BACKEND_URL=http://<your-PC-LAN-IP>:8480` (release builds require https). `ALLOW_DEV_AUTH=true` in the local defaults lets you exercise the API without Firebase sign-in; it stays local because `NODE_ENV=development` in this stack and the production env guard rejects it.
+
 ## More
 - `docs/PRODUCTION_CHECKLIST.md`: what is done and what needs accounts or decisions.
 - `docs/PLAY_DATA_SAFETY.md`: draft answers for the Play Data safety form.
