@@ -42,7 +42,21 @@ docker compose down
 ```
 Ports: backend on `8480`, PostgreSQL on `55434` (user `huh`, database `huh`, password from `HUH_DB_PASSWORD` in `.env`, the default is local-only). If either port ever clashes with another project, change it on the left side of the mapping in `docker-compose.yml` only. Point a debug app build at it with `CALL_BACKEND_URL=http://<your-PC-LAN-IP>:8480` (release builds require https). `ALLOW_DEV_AUTH=true` in the local defaults lets you exercise the API without Firebase sign-in; it stays local because `NODE_ENV=development` in this stack and the production env guard rejects it.
 
+## Deploy the backend to your own VPS (one command)
+`deploy/` holds a production stack for a single server: PostgreSQL, the backend and Caddy (automatic https). `scripts/deploy.sh` copies it to the server, generates the database password and admin key there, runs the migrations and starts everything.
+
+```bash
+# 1. point the domain's A record at the server IP, open ports 22, 80 and 443
+# 2. from the repo root:
+./scripts/deploy.sh root@203.0.113.10 api.yourdomain.com
+```
+
+The first run creates `/opt/huh/deploy/.env` on the server with the generated secrets and empty blanks for the LiveKit keys, `ADMIN_UIDS` and the Firebase service account. Fill those in, then re-run the same command (or `docker compose --env-file .env -f docker-compose.prod.yml up -d` inside `/opt/huh/deploy`). Re-deploying keeps the database volume and the existing `.env`.
+
+Only ports 80 and 443 are public; the database and the backend are reachable only inside the compose network. `ALLOW_DEV_AUTH` is forced off in this stack. Nothing in `deploy/` holds a secret: the filled `.env` stays on the server and is gitignored.
+
 ## More
 - `docs/PRODUCTION_CHECKLIST.md`: what is done and what needs accounts or decisions.
 - `docs/PLAY_DATA_SAFETY.md`: draft answers for the Play Data safety form.
+- `deploy/`: production stack for a single VPS (PostgreSQL + backend + Caddy), driven by `scripts/deploy.sh`.
 - `web/`: privacy policy, account deletion page, landing page (Firebase Hosting). They contain placeholders and need legal review.

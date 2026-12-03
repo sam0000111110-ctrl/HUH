@@ -45,3 +45,4 @@ runner/.env
 
 # Local signed release outputs
 releases/
+!deploy/.env.production.example
