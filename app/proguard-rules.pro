@@ -36,3 +36,12 @@
 # Google Play Billing (when enabled)
 -keep class com.android.billingclient.** { *; }
 -dontwarn com.android.billingclient.**
+
+# Release builds drop verbose/debug logging. Log.d and Log.v carry ICE candidates,
+# stream ids, tokens and profile blobs into logcat, which any app with READ_LOGS
+# access or a connected adb shell can read. Warnings and errors stay for field
+# diagnostics; Crashlytics records the exceptions themselves.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

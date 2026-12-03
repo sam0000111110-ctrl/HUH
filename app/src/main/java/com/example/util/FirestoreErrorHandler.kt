@@ -19,6 +19,8 @@ enum class OperationType(val value: String) {
     WRITE("write"),
 }
 
+private const val REDACTED = "[redacted]"
+
 object FirestoreClients {
     fun getDatabase(context: Context): FirebaseFirestore {
         val dbId = context.applicationContext.getString(R.string.firestore_database_id)
@@ -38,16 +40,18 @@ fun handleFirestoreError(
 
     val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
 
+    // The uid is enough to trace a report; the email address is personal data and
+    // must not land in logcat or in a crash breadcrumb.
     val providerInfoList = currentUser?.providerData?.map { provider ->
         JSONObject().apply {
             put("providerId", provider.providerId)
-            put("email", provider.email)
+            put("email", if (provider.email != null) REDACTED else null)
         }
     } ?: emptyList()
 
     val authInfoJson = JSONObject().apply {
         put("userId", currentUser?.uid)
-        put("email", currentUser?.email)
+        put("email", if (currentUser?.email != null) REDACTED else null)
         put("emailVerified", currentUser?.isEmailVerified)
         put("tenantId", currentUser?.tenantId)
         put("providerInfo", JSONArray(providerInfoList))
