@@ -3,6 +3,7 @@ import http from 'node:http';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
+import { CallTelemetryStore } from './callTelemetry.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore, SERVER_GIFT_CATALOG } from './ledgerStore.js';
@@ -304,6 +305,8 @@ export function createCallServer({
     intervalMs: callReliabilityConfig.incoming.pushRetryIntervalMs
   });
   ringRetry.engine = callEngine;
+  // Every method here is a no-op while CALL_RELIABILITY_TELEMETRY is off.
+  const callTelemetry = new CallTelemetryStore({ config: callReliabilityConfig });
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -465,6 +468,11 @@ export function createCallServer({
               systemOverride: true
             });
             await persistCallMutation({ calls: [ended.call] });
+            callTelemetry.finishCall(matchingCall.callId, {
+              status: ended.call?.status,
+              reason: 'ROOM_DISCONNECT',
+              endedAtMs: ended.call?.endedAt
+            });
           } else if (matchingCall && eventName === 'participant_left') {
             if (callReliabilityConfig.flags.graceHangup) {
               // A full reconnection makes the client leave and come back, so a leave alone is
@@ -479,6 +487,11 @@ export function createCallServer({
                 systemOverride: true
               });
               await persistCallMutation({ calls: [ended.call] });
+              callTelemetry.finishCall(matchingCall.callId, {
+                status: ended.call?.status,
+                reason: 'PEER_LEFT',
+                endedAtMs: ended.call?.endedAt
+              });
             }
           } else if (matchingCall && eventName === 'participant_joined' && callReliabilityConfig.flags.graceHangup) {
             const cleared = callEngine.clearPendingPeerLeave({ callId: matchingCall.callId });
@@ -1191,6 +1204,13 @@ export function createCallServer({
         // Best effort: a failed notification must never fail the call itself.
         await push.notifyIncomingCall({ call: result.call }).catch(() => {});
         ringRetry.start(result.call.callId);
+        callTelemetry.startCall({
+          callId: result.call.callId,
+          callerId: result.call.callerId,
+          calleeId: result.call.calleeId,
+          callType: result.call.callType
+        });
+        callTelemetry.markEvent(result.call.callId, 'ring_sent');
         return sendJson(res, 201, result);
       }
 
@@ -1199,8 +1219,43 @@ export function createCallServer({
         const callId = ringAckMatch[1];
         const acked = callEngine.ackRing({ callId, actorId: user.uid });
         ringRetry.stop(callId);
+        callTelemetry.markEvent(callId, 'ring_acked');
         if (acked) await persistCallMutation({ calls: [acked] });
         return sendJson(res, 200, { acked: Boolean(acked), callId });
+      }
+
+      const telemetryMatch = pathname.match(/^\/api\/calls\/([^/]+)\/telemetry$/);
+      if (method === 'POST' && telemetryMatch) {
+        const callId = telemetryMatch[1];
+        const body = await readJsonBody(req);
+        if (!callTelemetry.enabled) {
+          // The flag is off: accept and drop, so an app that was updated first never errors.
+          return sendJson(res, 200, { accepted: false, enabled: false, callId });
+        }
+        const call = callEngine.calls.get(callId);
+        if (!call) {
+          throw new CallEngineError('CALL_NOT_FOUND', 'المكالمة غير موجودة', 404);
+        }
+        if (String(user.uid) !== call.callerId && String(user.uid) !== call.calleeId) {
+          throw new CallEngineError('FORBIDDEN_PARTICIPANT', 'مشارك غير مصرح له', 403);
+        }
+        const samples = Array.isArray(body.samples) ? body.samples.slice(0, 60) : [];
+        let last = null;
+        for (const sample of samples) {
+          last = callTelemetry.addSample(callId, sample) || last;
+        }
+        for (const event of Array.isArray(body.events) ? body.events.slice(0, 8) : []) {
+          const name = typeof event === 'string' ? event : event?.name;
+          const atMs = typeof event === 'object' && event ? event.atMs : undefined;
+          callTelemetry.markEvent(callId, name, atMs);
+        }
+        return sendJson(res, 200, {
+          accepted: true,
+          enabled: true,
+          callId,
+          snapshot: callTelemetry.snapshot(callId),
+          quality: last
+        });
       }
 
       const acceptMatch = pathname.match(/^\/api\/calls\/([^/]+)\/accept$/);
@@ -1210,6 +1265,7 @@ export function createCallServer({
           calleeId: user.uid
         });
         await persistCallMutation({ calls: [result.call] });
+        callTelemetry.markEvent(acceptMatch[1], 'accepted');
         return sendJson(res, 200, result);
       }
 
@@ -1223,6 +1279,11 @@ export function createCallServer({
           reason: body.reason || 'DECLINED'
         });
         await persistCallMutation({ calls: [result.call] });
+        callTelemetry.finishCall(rejectMatch[1], {
+          status: result.call?.status,
+          reason: result.call?.failureReason || 'CALLEE_DECLINED',
+          endedAtMs: result.call?.endedAt
+        });
         await push.notifyCallEnded({ call: result.call, actorId: user.uid, reason: body.reason || 'DECLINED' }).catch(() => {});
         return sendJson(res, 200, result);
       }
@@ -1236,6 +1297,9 @@ export function createCallServer({
           state: body.state
         });
         await persistCallMutation({ calls: [result] });
+        if (String(body.state || '').toUpperCase() === 'CONNECTED') {
+          callTelemetry.markEvent(connMatch[1], 'joined');
+        }
         return sendJson(res, 200, { call: result });
       }
 
@@ -1259,6 +1323,11 @@ export function createCallServer({
           reason: body.reason || null
         });
         await persistCallMutation({ calls: [result.call] });
+        callTelemetry.finishCall(endMatch[1], {
+          status: result.call?.status,
+          reason: result.call?.failureReason || null,
+          endedAtMs: result.call?.endedAt
+        });
         await push.notifyCallEnded({
           call: result.call,
           actorId: user.uid,
@@ -1310,6 +1379,12 @@ export function createCallServer({
       if (pathname.startsWith('/api/admin/')) {
         if (!effectiveUser.isAdmin || effectiveUser.adminRole === 'NONE') {
           return sendJson(res, 403, { error: 'FORBIDDEN_ADMIN', message: 'صلاحية الإدارة مطلوبة' });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/call-telemetry/summary') {
+          const url = new URL(req.url, 'http://localhost');
+          const hours = Number(url.searchParams.get('hours') || 24);
+          return sendJson(res, 200, callTelemetry.summary({ hours }));
         }
 
         if (method === 'GET' && pathname === '/api/admin/age-verifications') {

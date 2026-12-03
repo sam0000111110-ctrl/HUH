@@ -34,6 +34,7 @@ class CallLiveKitEngine(private val appContext: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var room: Room? = null
+    private var telemetryCallId: String? = null
     private var eventJob: Job? = null
 
     private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
@@ -64,7 +65,8 @@ class CallLiveKitEngine(private val appContext: Context) {
         onRemoteParticipantLeft: () -> Unit,
         onRemoteParticipantJoined: () -> Unit = {},
         onConnectionQualityWeak: (Boolean) -> Unit,
-        onDisconnected: (String?) -> Unit
+        onDisconnected: (String?) -> Unit,
+        callId: String? = null
     ): Boolean {
         if (livekitUrl.isBlank() || token.isBlank()) {
             return false
@@ -136,6 +138,11 @@ class CallLiveKitEngine(private val appContext: Context) {
             } else {
                 _localVideoTrack.value = null
             }
+            // Off unless the telemetry flag is on; the sampler only reads audio levels.
+            if (callId != null) {
+                telemetryCallId = callId
+                CallTelemetry.start(createdRoom, callId)
+            }
             true
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
@@ -183,6 +190,8 @@ class CallLiveKitEngine(private val appContext: Context) {
         _remoteVideoTrack.value = null
         _isConnected.value = false
         try {
+            CallTelemetry.stop(telemetryCallId)
+            telemetryCallId = null
             room?.disconnect()
             room?.release()
         } catch (t: Throwable) {

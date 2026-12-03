@@ -23,6 +23,23 @@ data class InitiateCallRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class CallTelemetrySampleDto(
+    val atMs: Long,
+    val audioInLevel: Float,
+    val audioOutLevel: Float,
+    val mos: Double? = null,
+    val jitterMs: Double? = null,
+    val lossPct: Double? = null,
+    val rttMs: Double? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CallTelemetryRequestDto(
+    val samples: List<CallTelemetrySampleDto> = emptyList(),
+    val events: List<String> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
 data class CallRecordDto(
     val callId: String,
     val roomName: String,
@@ -109,6 +126,13 @@ interface CallBackendApi {
     suspend fun ackRing(
         @Header("Authorization") bearerToken: String,
         @Path("callId") callId: String
+    ): Response<Unit>
+
+    @POST("api/calls/{callId}/telemetry")
+    suspend fun postCallTelemetry(
+        @Header("Authorization") bearerToken: String,
+        @Path("callId") callId: String,
+        @Body body: CallTelemetryRequestDto
     ): Response<Unit>
 
     @POST("api/calls/{callId}/accept")
