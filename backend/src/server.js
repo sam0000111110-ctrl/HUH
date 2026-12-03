@@ -17,6 +17,7 @@ import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './
 import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
+import { createWalletRoutes } from './routes/wallet.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -298,6 +299,15 @@ export function createCallServer({
     permission: ADMIN_PERMISSIONS.APP_COPY_WRITE,
     copyStore
   });
+  // Route tables are built once: each entry is "METHOD /path" -> handler.
+  const walletRoutes = createWalletRoutes({
+    sendJson,
+    readJsonBody,
+    assertFeatureEnabled,
+    featureFlags,
+    realtimeEngine,
+    adminBridge
+  });
 
   const rateLimiter = createRateLimiter(env);
   const moneyLimiter = createMoneyRateLimiter(env);
@@ -576,144 +586,15 @@ export function createCallServer({
         return sendJson(res, 200, await activeLedger.getMyBadgeStatus(user.uid));
       }
 
-      if (method === 'GET' && pathname === '/api/wallet/summary') {
-        const limit = Number(parsedUrl.searchParams.get('limit') || '50');
-        const summary = await activeLedger.getWalletSummary(user.uid, limit);
-        return sendJson(res, 200, { ...summary, featureFlags });
-      }
-
-      if (method === 'GET' && pathname === '/api/wallet/gifts') {
-        return sendJson(res, 200, { gifts: Object.values(SERVER_GIFT_CATALOG) });
-      }
-
-      if (method === 'POST' && pathname === '/api/wallet/daily-bonus') {
-        const deviceId = req.headers['x-device-id'] || null;
-        const result = await activeLedger.claimDailyBonus({ uid: user.uid, deviceId });
-        return sendJson(res, 200, result);
-      }
-
-      if (method === 'POST' && pathname === '/api/wallet/mission-reward') {
-        assertFeatureEnabled(featureFlags.missionRewardsEnabled, 'MISSION_REWARDS_ENABLED', 'مكافآت المهام');
-        const body = await readJsonBody(req);
-        const deviceId = req.headers['x-device-id'] || body.deviceId || null;
-        const result = await activeLedger.claimMissionReward({
-          uid: user.uid,
-          missionId: body.missionId,
-          deviceId
-        });
-        return sendJson(res, 200, result);
-      }
-
-      if (method === 'POST' && pathname === '/api/wallet/spend') {
-        const body = await readJsonBody(req);
-        // Without a client key a retried request spends twice. The app always sends one.
-        if (!String(body.idempotencyKey || '').trim()) {
-          return sendJson(res, 400, {
-            error: 'MISSING_IDEMPOTENCY_KEY',
-            message: 'كل عملية خصم لازم يكون معاها مفتاح تكرار (idempotencyKey).'
-          });
-        }
-        const result = await activeLedger.spendCoins({
-          uid: user.uid,
-          amount: body.amount,
-          entryType: body.entryType || 'MATCH_SPEND',
-          description: body.description,
-          idempotencyKey: body.idempotencyKey,
-          referenceId: body.referenceId || null,
-          metadata: body.metadata || {}
-        });
-        return sendJson(res, 200, result);
-      }
-
-      if (method === 'POST' && pathname === '/api/wallet/gift') {
-        const body = await readJsonBody(req);
-        if (!String(body.idempotencyKey || '').trim()) {
-          return sendJson(res, 400, {
-            error: 'MISSING_IDEMPOTENCY_KEY',
-            message: 'كل هدية لازم يكون معاها مفتاح تكرار (idempotencyKey).'
-          });
-        }
-        const isPaidMedia = String(body.giftId || '').startsWith('media_') || body.isPaidMedia === true;
-        if (isPaidMedia) {
-          assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
-        }
-        const activeStream = body.streamId ? realtimeEngine.getStream(body.streamId) : null;
-        const resolvedRecipient = body.recipientUid || activeStream?.hostUid || '';
-        const result = await activeLedger.sendGiftAtomic({
-          senderUid: user.uid,
-          recipientUid: resolvedRecipient,
-          giftId: body.giftId,
-          giftName: body.giftName,
-          coinsCost: body.coinsCost,
-          idempotencyKey: body.idempotencyKey,
-          streamId: body.streamId || null
-        });
-        if (activeStream && !result.duplicate) {
-          realtimeEngine.recordStreamGift({
-            streamId: activeStream.id,
-            coinsCost: result.coinsCost
-          });
-        }
-        return sendJson(res, 200, result);
-      }
-
-      // Paid private media: charge first (server-side price), then deliver the image.
-      if (method === 'POST' && pathname === '/api/paid-media/unlock') {
-        assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
-        const body = await readJsonBody(req);
-        const chatId = String(body.chatId || '').trim();
-        const messageId = String(body.messageId || '').trim();
-        if (!chatId || !messageId) {
-          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
-        }
-        if (!chatId || !messageId || chatId.includes('/')) {
-          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
-        }
-        const protectedDoc = await adminBridge.getDocument({
-          path: `private_chats/${chatId}/protected/${messageId}`
-        });
-        if (!protectedDoc.exists) {
-          return sendJson(res, 404, { error: 'MEDIA_NOT_FOUND', message: 'المحتوى المدفوع غير موجود' });
-        }
-        const sellerUid = String(protectedDoc.fields.senderId || '');
-        const protectedParticipants = Array.isArray(protectedDoc.fields.participantIds)
-          ? protectedDoc.fields.participantIds.map(String)
-          : [];
-        // The chat id is the two uids sorted and joined, so recomputing it from the
-        // authenticated caller and the seller proves this chat is the caller's own.
-        const expectedChatId = [user.uid, sellerUid].filter(Boolean).sort().join('_');
-        if (!sellerUid || chatId !== expectedChatId || !protectedParticipants.includes(user.uid)) {
-          return sendJson(res, 403, { error: 'CHAT_FORBIDDEN', message: 'هذه المحادثة ليست لك' });
-        }
-        const mediaUri = String(protectedDoc.fields.mediaUri || '');
-        const priceCoins = Number(protectedDoc.fields.mediaPriceCoins);
-        if (!sellerUid || sellerUid === user.uid) {
-          return sendJson(res, 400, { error: 'INVALID_SELLER', message: 'لا يمكن فتح محتواك الخاص' });
-        }
-        if (!mediaUri || !Number.isInteger(priceCoins) || priceCoins <= 0) {
-          return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
-        }
-        const unlockResult = await activeLedger.sendGiftAtomic({
-          senderUid: user.uid,
-          recipientUid: sellerUid,
-          giftId: `media_${messageId}`,
-          giftName: 'فتح محتوى خاص',
-          coinsCost: priceCoins,
-          idempotencyKey: `unlock_${messageId}_${user.uid}`,
-          streamId: null,
-          allowMediaUnlock: true
-        });
-        // Deliver the image only after the money moved.
-        await adminBridge.setDocument({
-          path: `private_chats/${chatId}/messages/${messageId}`,
-          fields: { mediaUri, isUnlocked: true }
-        });
-        const summary = await activeLedger.getWalletSummary(user.uid, 5);
-        return sendJson(res, 200, {
-          ...summary,
-          duplicate: Boolean(unlockResult.duplicate),
-          priceCoins
-        });
+      // Wallet, gift and paid-media routes live in src/routes/wallet.js. The pipeline
+      // above (auth, App Check, rate limit, gate state) is shared with every route, so
+      // only the handler bodies moved.
+      const walletHandler = walletRoutes[`${method} ${pathname}`];
+      if (walletHandler) {
+        // Awaited on purpose: a plain `return` would hand the rejection to the caller
+        // and skip the error handler below, so a refused feature would crash the
+        // request instead of answering 4xx.
+        return await walletHandler({ req, res, parsedUrl, user, activeLedger, featureFlags });
       }
 
       if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
