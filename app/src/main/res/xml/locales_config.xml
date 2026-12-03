@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The languages HUH ships. Arabic is the default resource set, so a device in a language
+  that is not listed here falls back to Arabic rather than to English.
+
+  Android 13 and later read this file for the per-app language picker; older versions use
+  the device language.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="ar" />
+    <locale android:name="en" />
+    <locale android:name="es" />
+    <locale android:name="fr" />
+    <locale android:name="pt" />
+    <locale android:name="de" />
+    <locale android:name="ru" />
+    <locale android:name="tr" />
+    <locale android:name="hi" />
+    <locale android:name="in" />
+</locale-config>

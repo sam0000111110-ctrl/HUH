@@ -1,0 +1,81 @@
+# Localization
+
+The app ships in ten languages. Arabic is the default resource set, so a device in a
+language that is not on the list falls back to Arabic, not to English.
+
+| Resource set | Language |
+|---|---|
+| `values/` | Arabic (default and fallback) |
+| `values-en/` | English |
+| `values-es/` | Spanish |
+| `values-fr/` | French |
+| `values-pt/` | Portuguese |
+| `values-de/` | German |
+| `values-ru/` | Russian |
+| `values-tr/` | Turkish |
+| `values-hi/` | Hindi |
+| `values-in/` | Indonesian |
+
+`app/src/main/res/xml/locales_config.xml` lists the same ten for the Android 13 per-app
+language picker, and the manifest points at it with `android:localeConfig`.
+
+## Why the strings live in the app and not on the server
+
+App text ships as resources because it has to be there before the first screen draws:
+resources work offline, cost no request, and are how Android itself handles locale,
+right-to-left layout and the per-app language picker. Runtime translation of what users
+write is a different problem and already goes through the backend (Gemini via
+`AiTranslationService`).
+
+Copy that changes often (announcements, onboarding, legal links) is served from the
+backend as an override table: `GET /api/config/copy?lang=` answers `{lang, version, copy}`
+and returns 304 to a client that already has the table, and the app
+(`app/src/main/java/com/example/util/AppCopyOverrides.kt`) keeps it on disk and falls back
+to the bundled string for every key the table does not have. An empty table is normal and
+renders exactly the bundled strings.
+
+## How a screen is translated
+
+1. Every user-facing literal becomes an entry in `values/strings.xml`, written in Arabic.
+   Names describe the role, not the words: `login_error_invalid_phone`, not `wrong_number`.
+2. The code reads it through a resource, never as a literal. In a Composable that is
+   `stringResource(R.string.x)`; outside composition it is `context.getString(R.string.x)`.
+3. A ViewModel has no Context, so it returns `UiText`
+   (`app/src/main/java/com/example/ui/text/UiText.kt`) and the screen resolves it with
+   `UiText.asString()`. Anything the app wrote is `UiText.Resource`; anything that came
+   from a user, the backend or a formatted number is `UiText.Dynamic`.
+4. The other nine `values-*/strings.xml` files get the same key. A missing key falls back
+   to Arabic, which a screenshot shows but a crash does not, so keys are added in the same
+   commit as the Arabic string.
+5. Plurals use `<plurals>`, never `if (count == 1)`: Arabic has six plural forms and
+   English has two, so a hand-written conditional is wrong in at least one language.
+   Numbers, dates and currency go through `NumberFormat`/`DateFormat` with the user's
+   locale, never string concatenation.
+
+## Right-to-left is part of the translation, not a later phase
+
+The app is built RTL. English, Spanish, French, Portuguese, German, Russian, Turkish,
+Hindi and Indonesian are LTR, so each screen also needs:
+
+- `start`/`end` instead of `left`/`right` for padding, margin, alignment and drawables.
+- No hardcoded `TextAlign.Right`; use `TextAlign.Start` or the locale's direction.
+- No fixed mirrored icon assets; use `autoMirrored` where the icon implies direction
+  (back arrows, send buttons).
+- A screenshot check in both directions before the screen counts as done.
+
+## Order of work
+
+1. Foundation: default Arabic resource set, `values-en`, locale config, `UiText`.
+2. The smallest user-facing screens end to end, which proves the pattern.
+3. Batches of two to four screens per pull request, ordered by traffic: login and
+   profile, match chat, private chat, calls, live stream, wallet, admin last.
+4. Locale filtering (`resConfigs` or `localeFilters`, depending on the AGP version) once
+   the ten resource sets exist, so the build stops shipping the twenty-odd locales the
+   AndroidX libraries bring along.
+
+## Not covered yet
+
+- Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
+  real device first, because a missing glyph renders as a box.
+- Server-side copy overrides (see above).
+- The store listing, privacy policy and the web pages.
