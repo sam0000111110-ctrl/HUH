@@ -540,11 +540,16 @@ fun LiveStreamBrowseList(
                             modifier = Modifier.fillMaxWidth().testTag("broadcast_title_input")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("تعارف وسوالف", "موسيقى", "ألعاب", "تحديات").forEach { cat ->
+                            listOf(
+                                "تعارف وسوالف" to R.string.category_just_chatting,
+                                "موسيقى" to R.string.category_music,
+                                "ألعاب" to R.string.category_gaming,
+                                "تحديات" to R.string.category_challenges_pk
+                            ).forEach { (categoryValue, categoryLabelRes) ->
                                 FilterChip(
-                                    selected = broadcastCategory == cat,
-                                    onClick = { broadcastCategory = cat },
-                                    label = { Text(cat, fontSize = 10.sp) },
+                                    selected = broadcastCategory == categoryValue,
+                                    onClick = { broadcastCategory = categoryValue },
+                                    label = { Text(stringResource(categoryLabelRes), fontSize = 10.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = AyerPrimary,
                                         selectedLabelColor = Color.White

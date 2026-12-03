@@ -914,4 +914,10 @@
     <string name="up_report_details">अतिरिक्त विवरण (वैकल्पिक)</string>
     <string name="up_report_details_hint">मॉडरेशन टीम की मदद के लिए विवरण लिखें...</string>
     <string name="up_report_submit">रिपोर्ट मॉडरेशन को भेजें 🛡️</string>
+    <string name="category_all">सभी</string>
+    <string name="category_gaming">गेमिंग</string>
+    <string name="category_music">संगीत</string>
+    <string name="category_just_chatting">बातचीत</string>
+    <string name="category_challenges_pk">चुनौतियाँ और PK</string>
+    <string name="category_lifestyle">लाइफ़स्टाइल</string>
 </resources>

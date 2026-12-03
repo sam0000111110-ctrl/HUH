@@ -914,4 +914,10 @@
     <string name="up_report_details">Detail tambahan (opsional)</string>
     <string name="up_report_details_hint">Jelaskan pelanggaran untuk membantu tim moderasi...</string>
     <string name="up_report_submit">Kirim laporan ke moderasi 🛡️</string>
+    <string name="category_all">Semua</string>
+    <string name="category_gaming">Gaming</string>
+    <string name="category_music">Musik</string>
+    <string name="category_just_chatting">Obrolan</string>
+    <string name="category_challenges_pk">Tantangan &amp; PK</string>
+    <string name="category_lifestyle">Gaya hidup</string>
 </resources>

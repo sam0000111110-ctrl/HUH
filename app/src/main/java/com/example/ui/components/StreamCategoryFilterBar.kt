@@ -55,9 +55,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -69,8 +71,8 @@ import com.example.ui.theme.AyerSurfaceElevated
  */
 data class StreamCategory(
     val id: String,
-    val titleAr: String,
-    val titleEn: String,
+    val titleRes: Int,
+    val aliases: List<String>,
     val icon: ImageVector,
     val emoji: String,
     val themeColor: Color,
@@ -83,8 +85,8 @@ data class StreamCategory(
 val StandardStreamCategories = listOf(
     StreamCategory(
         id = "ALL",
-        titleAr = "الكل",
-        titleEn = "All",
+        titleRes = R.string.category_all,
+        aliases = listOf("الكل", "All"),
         icon = Icons.Default.Stream,
         emoji = "🔴",
         themeColor = AyerPrimary,
@@ -92,8 +94,8 @@ val StandardStreamCategories = listOf(
     ),
     StreamCategory(
         id = "Gaming",
-        titleAr = "ألعاب وجيمنج",
-        titleEn = "Gaming",
+        titleRes = R.string.category_gaming,
+        aliases = listOf("ألعاب وجيمنج", "Gaming"),
         icon = Icons.Default.Gamepad,
         emoji = "🎮",
         themeColor = Color(0xFF7C4DFF),
@@ -101,8 +103,8 @@ val StandardStreamCategories = listOf(
     ),
     StreamCategory(
         id = "Music",
-        titleAr = "موسيقى وغناء",
-        titleEn = "Music",
+        titleRes = R.string.category_music,
+        aliases = listOf("موسيقى وغناء", "Music"),
         icon = Icons.Default.Audiotrack,
         emoji = "🎵",
         themeColor = AyerCyan,
@@ -110,8 +112,8 @@ val StandardStreamCategories = listOf(
     ),
     StreamCategory(
         id = "Just Chatting",
-        titleAr = "تعارف وسوالف",
-        titleEn = "Just Chatting",
+        titleRes = R.string.category_just_chatting,
+        aliases = listOf("تعارف وسوالف", "Just Chatting"),
         icon = Icons.Default.Chat,
         emoji = "💬",
         themeColor = Color(0xFFFF4081),
@@ -119,8 +121,8 @@ val StandardStreamCategories = listOf(
     ),
     StreamCategory(
         id = "Challenges & PK",
-        titleAr = "تحديات وباتل PK",
-        titleEn = "Challenges & PK",
+        titleRes = R.string.category_challenges_pk,
+        aliases = listOf("تحديات وباتل PK", "Challenges & PK"),
         icon = Icons.Default.EmojiEvents,
         emoji = "⚔️",
         themeColor = AyerGold,
@@ -128,8 +130,8 @@ val StandardStreamCategories = listOf(
     ),
     StreamCategory(
         id = "Lifestyle",
-        titleAr = "حياة يومية ومواهب",
-        titleEn = "Lifestyle",
+        titleRes = R.string.category_lifestyle,
+        aliases = listOf("حياة يومية ومواهب", "Lifestyle"),
         icon = Icons.Default.Whatshot,
         emoji = "🌟",
         themeColor = Color(0xFF00E676),
@@ -165,8 +167,7 @@ fun StreamCategoryFilterBar(
                 } else {
                     allStreams.count {
                         it.category.equals(category.id, ignoreCase = true) ||
-                        it.category.equals(category.titleAr, ignoreCase = true) ||
-                        it.category.equals(category.titleEn, ignoreCase = true)
+                        category.aliases.any { alias -> it.category.equals(alias, ignoreCase = true) }
                     }
                 }
             }
@@ -267,7 +268,7 @@ private fun CategoryFilterChip(
 
             // Category Title (Ar / En bilingual support)
             Text(
-                text = category.titleAr,
+                text = stringResource(category.titleRes),
                 fontSize = 12.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = textColor

@@ -914,4 +914,10 @@
     <string name="up_report_details">Detalles adicionales (opcional)</string>
     <string name="up_report_details_hint">Describe el abuso para ayudar al equipo de moderación...</string>
     <string name="up_report_submit">Enviar reporte a moderación 🛡️</string>
+    <string name="category_all">Todas</string>
+    <string name="category_gaming">Gaming</string>
+    <string name="category_music">Música</string>
+    <string name="category_just_chatting">Charla</string>
+    <string name="category_challenges_pk">Retos y PK</string>
+    <string name="category_lifestyle">Estilo de vida</string>
 </resources>
