@@ -9,6 +9,7 @@ import com.example.data.model.LiveStreamReport
 import com.example.data.model.UserProfileReport
 import com.example.util.FirestoreClients
 import com.example.util.OperationType
+import com.example.util.awaitAckOrQueue
 import com.example.util.handleFirestoreError
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -320,12 +321,14 @@ class FirestoreChatService(private val context: Context) {
             if (!translatedText.isNullOrBlank()) {
                 data["translatedText"] = translatedText
             }
-            fs.collection("matches")
-                .document(matchId)
-                .collection("messages")
-                .document(messageId)
-                .set(data)
-                .await()
+            awaitAckOrQueue(
+                fs.collection("matches")
+                    .document(matchId)
+                    .collection("messages")
+                    .document(messageId)
+                    .set(data),
+                "match message $matchId/$messageId",
+            )
             Result.success(chatMessage)
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
@@ -411,12 +414,14 @@ class FirestoreChatService(private val context: Context) {
         )
         if (!giftEmoji.isNullOrBlank()) data["giftEmoji"] = giftEmoji
         return try {
-            fs.collection("streams")
-                .document(streamId)
-                .collection("messages")
-                .document(messageId)
-                .set(data)
-                .await()
+            awaitAckOrQueue(
+                fs.collection("streams")
+                    .document(streamId)
+                    .collection("messages")
+                    .document(messageId)
+                    .set(data),
+                "stream comment $streamId/$messageId",
+            )
             Result.success(Unit)
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, "streams/$streamId/messages/$messageId")
@@ -976,19 +981,21 @@ class FirestoreChatService(private val context: Context) {
                 // The image goes into a sender-only document. The buyer's device never
                 // receives it until the backend charges them and copies it across.
                 payload["hasPaidMedia"] = true
-                fs.collection("private_chats").document(chatId)
-                    .collection("protected").document(message.id)
-                    .set(
-                        hashMapOf<String, Any>(
-                            "senderId" to authUid,
-                            "recipientId" to friendUid,
-                            "participantIds" to listOf(authUid, friendUid),
-                            "mediaUri" to paidMediaUri,
-                            "mediaPriceCoins" to message.mediaPriceCoins,
-                            "createdAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                    .await()
+                awaitAckOrQueue(
+                    fs.collection("private_chats").document(chatId)
+                        .collection("protected").document(message.id)
+                        .set(
+                            hashMapOf<String, Any>(
+                                "senderId" to authUid,
+                                "recipientId" to friendUid,
+                                "participantIds" to listOf(authUid, friendUid),
+                                "mediaUri" to paidMediaUri,
+                                "mediaPriceCoins" to message.mediaPriceCoins,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        ),
+                    "paid media $chatId/${message.id}",
+                )
             } else {
                 message.mediaUri?.let { payload["mediaUri"] = it }
             }
@@ -999,20 +1006,28 @@ class FirestoreChatService(private val context: Context) {
             message.callLogRecordId?.let { payload["callLogRecordId"] = it }
             message.callLogStatus?.let { payload["callLogStatus"] = it }
 
-            fs.collection("private_chats").document(chatId)
-                .collection("messages").document(message.id)
-                .set(payload)
-                .await()
+            awaitAckOrQueue(
+                fs.collection("private_chats").document(chatId)
+                    .collection("messages").document(message.id)
+                    .set(payload),
+                "private message $chatId/${message.id}",
+            )
 
             val summaryUpdate = hashMapOf<String, Any>(
                 "lastMessage" to summaryPreview.take(120),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             runCatching {
-                fs.collection("users").document(authUid).collection("friends").document(friendUid)
-                    .set(summaryUpdate, SetOptions.merge()).await()
-                fs.collection("users").document(friendUid).collection("friends").document(authUid)
-                    .set(summaryUpdate, SetOptions.merge()).await()
+                awaitAckOrQueue(
+                    fs.collection("users").document(authUid).collection("friends").document(friendUid)
+                        .set(summaryUpdate, SetOptions.merge()),
+                    "chat summary for $authUid",
+                )
+                awaitAckOrQueue(
+                    fs.collection("users").document(friendUid).collection("friends").document(authUid)
+                        .set(summaryUpdate, SetOptions.merge()),
+                    "chat summary for $friendUid",
+                )
             }
             Result.success(message.copy(senderId = authUid))
         } catch (e: Exception) {
