@@ -84,7 +84,7 @@ class CallReliabilityConfigTest {
     assertEquals(8, hostile.degrade.audioBitrateKbps)
     assertEquals(1, hostile.degrade.degradationScoreThreshold)
     assertEquals(5, hostile.degrade.recoveryScoreThreshold)
-    assertEquals(0, hostile.incoming.pushRetryCount)
+    assertEquals(10, hostile.incoming.pushRetryCount)
     assertEquals(1000, hostile.incoming.pushRetryIntervalMs)
     assertEquals(5000, hostile.incoming.notificationTimeoutMs)
   }
