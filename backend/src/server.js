@@ -167,14 +167,6 @@ export function createCallServer({
   const roomClient = new LiveKitRoomClient({ livekitUrl, apiKey, apiSecret });
   const adminBridge = firebaseAdminBridge || new FirebaseAdminBridge({ env, fetchImpl });
   const push = pushService || new PushService({ env, bridge: adminBridge, fetchImpl });
-  // Ring retries are bounded by the call-reliability config, and off unless the incoming-call
-  // flag is on. A dropped push is otherwise a missed call nobody can explain.
-  const ringRetry = new RingRetryScheduler({
-    engine: null,
-    push,
-    maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCount : 0,
-    intervalMs: callReliabilityConfig.incoming.pushRetryIntervalMs
-  });
   const modService = moderationService || new ModerationService({ env, fetchImpl, provider: moderationProvider });
 
   const callEngine = engine || new AuthoritativeCallEngine({
@@ -184,8 +176,6 @@ export function createCallServer({
     coinsPerMinute: env.CALL_MINUTE_COINS !== undefined ? Number(env.CALL_MINUTE_COINS) : 5,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName)
   });
-
-  ringRetry.engine = callEngine;
 
   const realtimeEngine = new RealtimeBroadcastAndMatchEngine({
     livekitUrl,
@@ -305,6 +295,15 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
   // Call-reliability thresholds and flags: one place, resolved once, served to the app.
   const callReliabilityConfig = resolveCallReliabilityConfig(env);
+  // Ring retries are bounded by the call-reliability config, and off unless the incoming-call
+  // flag is on. A dropped push is otherwise a missed call nobody can explain.
+  const ringRetry = new RingRetryScheduler({
+    engine: null,
+    push,
+    maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCount : 0,
+    intervalMs: callReliabilityConfig.incoming.pushRetryIntervalMs
+  });
+  ringRetry.engine = callEngine;
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
