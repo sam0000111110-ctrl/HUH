@@ -53,3 +53,10 @@ fi
 
 echo "Runner online as ${RUNNER_NAME} (labels: ${RUNNER_LABELS}). Waiting for one job..."
 ./run.sh
+
+# Ephemeral job done: wipe the job workspace so checkouts, build outputs and
+# downloaded dependencies do not pile up in the huh-runner-work volume across
+# jobs. Only the volume's contents are removed; caches that must survive
+# (gradle, toolcache) live in their own volumes and are untouched.
+echo "Job finished. Cleaning the job workspace volume..."
+rm -rf /home/runner/work/* /home/runner/work/.[!.]* /home/runner/work/..?* 2>/dev/null || true

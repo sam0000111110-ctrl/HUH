@@ -7,9 +7,11 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/_docker-cleanup.sh"
 IMAGE="huh-ci:local"
 FAILED=0
 
+DANGLING_BEFORE="$(docker images -f dangling=true -q | sort -u)"
 echo "==> Building the CI image (cached after the first run)..."
 docker build -t "$IMAGE" -f "$REPO_ROOT/ci/Dockerfile.ci" "$REPO_ROOT/ci" || exit 1
 
@@ -94,6 +96,8 @@ else
   echo "==> [backend docker build] FAIL"
   FAILED=1
 fi
+
+prune_new_dangling "$DANGLING_BEFORE"
 
 echo ""
 if [ "$FAILED" -eq 0 ]; then

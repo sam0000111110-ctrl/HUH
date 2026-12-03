@@ -16,6 +16,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
+source "$(dirname "${BASH_SOURCE[0]}")/_docker-cleanup.sh"
 IMAGE="huh-ci:local"
 
 PROPS="$REPO_ROOT/keystore.properties"
@@ -46,6 +47,7 @@ trap 'unset STORE_PASSWORD KEY_PASSWORD' EXIT
 
 docker network inspect huh-ci-net >/dev/null 2>&1 || docker network create huh-ci-net >/dev/null
 
+DANGLING_BEFORE="$(docker images -f dangling=true -q | sort -u)"
 echo "==> Ensuring the CI image exists (cached after the first run)..."
 docker build -t "$IMAGE" -f "$REPO_ROOT/ci/Dockerfile.ci" "$REPO_ROOT/ci"
 
@@ -80,6 +82,8 @@ docker run --rm \
       echo "(apksigner not found in image, skipping verification)"
     fi
   '
+
+prune_new_dangling "$DANGLING_BEFORE"
 
 echo "Signed release artifacts:"
 echo "  $OUT/app-release.aab"
