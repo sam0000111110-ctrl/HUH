@@ -76,6 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.UserProfile
@@ -154,7 +156,7 @@ fun AgenciesScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(
-                        text = "نظام الوكالات وطلبات السحب متوقف مؤقتاً أثناء المراجعة ولا يتوفر حالياً.",
+                        text = stringResource(R.string.agency_system_paused),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AyerGold,
@@ -210,7 +212,7 @@ fun AgenciesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.WorkspacePremium,
-                                        contentDescription = "شارة الوكيل",
+                                        contentDescription = stringResource(R.string.agency_badge),
                                         tint = Color.Black,
                                         modifier = Modifier.size(28.dp)
                                     )
@@ -219,7 +221,7 @@ fun AgenciesScreen(
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "بوابة الوكيل المعتمد",
+                                            text = stringResource(R.string.agency_portal),
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.Black,
                                             color = Color.White
@@ -240,7 +242,7 @@ fun AgenciesScreen(
                                         }
                                     }
                                     Text(
-                                        text = "الوكالة: ${userProfile.agencyName}",
+                                        text = stringResource(R.string.agency_line, userProfile.agencyName),
                                         fontSize = 12.sp,
                                         color = Color.LightGray
                                     )
@@ -271,7 +273,7 @@ fun AgenciesScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "نسبة أرباحك من الوكلاء والمضيفين",
+                                        text = stringResource(R.string.agency_profit_share),
                                         fontSize = 11.sp,
                                         color = Color.LightGray
                                     )
@@ -284,7 +286,7 @@ fun AgenciesScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "(محددة من لوحة الأدمن المركزية)",
+                                            text = stringResource(R.string.agency_set_by_admin),
                                             fontSize = 11.sp,
                                             color = AyerCyan
                                         )
@@ -305,7 +307,7 @@ fun AgenciesScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text(text = "لوحة الأدمن", fontSize = 11.sp, color = Color.White)
+                                        Text(text = stringResource(R.string.agency_admin_panel), fontSize = 11.sp, color = Color.White)
                                     }
                                 }
                             }
@@ -326,7 +328,7 @@ fun AgenciesScreen(
                                 Icon(Icons.Default.QueryStats, contentDescription = null, tint = AyerCyan, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Call Management & Monitoring (مراقبة وميزانية المكالمات)",
+                                    text = stringResource(R.string.agency_call_admin_button),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AyerCyan
@@ -342,20 +344,20 @@ fun AgenciesScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             StatBox(
-                                title = "الوكلاء المدعوون",
-                                value = "${userProfile.subAgentsCount} وكلاء",
+                                title = stringResource(R.string.agency_invited_agents),
+                                value = stringResource(R.string.agency_subagents_count, userProfile.subAgentsCount),
                                 color = AyerCyan,
                                 modifier = Modifier.weight(1f)
                             )
                             StatBox(
-                                title = "إجمالي عمولاتك",
+                                title = stringResource(R.string.agency_total_commission),
                                 value = "${userProfile.subAgentsEarningsCoins} 💎",
                                 color = AyerGold,
                                 modifier = Modifier.weight(1f)
                             )
                             StatBox(
-                                title = "طلبات السحب",
-                                value = "${myPayouts.size} طلب",
+                                title = stringResource(R.string.agency_payout_requests),
+                                value = stringResource(R.string.agency_requests_count, myPayouts.size),
                                 color = Color(0xFF00E676),
                                 modifier = Modifier.weight(1f)
                             )
@@ -376,7 +378,7 @@ fun AgenciesScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "كود دعوة الوكلاء الخاص بك",
+                        text = stringResource(R.string.agency_invite_code_label),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.LightGray
@@ -412,13 +414,13 @@ fun AgenciesScreen(
                         ) {
                             Icon(
                                 imageVector = if (referralCopied) Icons.Default.CheckCircle else Icons.Default.ContentCopy,
-                                contentDescription = "نسخ كود الدعوة",
+                                contentDescription = stringResource(R.string.agency_copy_invite),
                                 tint = if (referralCopied) Color(0xFF00E676) else AyerCyan,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (referralCopied) "تم النسخ" else "نسخ الكود",
+                                text = if (referralCopied) stringResource(R.string.agency_copied) else stringResource(R.string.agency_copy_code),
                                 fontSize = 12.sp,
                                 color = if (referralCopied) Color(0xFF00E676) else AyerCyan
                             )
@@ -440,7 +442,7 @@ fun AgenciesScreen(
                         Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (featureFlags.agenciesEnabled) "إضافة ودعوة وكيل جديد لشبكتك" else "دعوة الوكلاء متوقفة مؤقتاً",
+                            text = if (featureFlags.agenciesEnabled) stringResource(R.string.agency_invite_new) else stringResource(R.string.agency_invite_paused),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -471,7 +473,7 @@ fun AgenciesScreen(
                     onClick = { selectedTab = 0 },
                     text = {
                         Text(
-                            text = "شبكة الوكلاء (${subAgentsList.size})",
+                            text = stringResource(R.string.agency_network_title, subAgentsList.size),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selectedTab == 0) HuhTheme.colors.primary else HuhTheme.colors.textSecondary
@@ -483,7 +485,7 @@ fun AgenciesScreen(
                     onClick = { selectedTab = 1 },
                     text = {
                         Text(
-                            text = if (unreadNotificationCount > 0) "العمولات ($unreadNotificationCount 🔴)" else "العمولات (${notifications.size})",
+                            text = if (unreadNotificationCount > 0) stringResource(R.string.agency_tab_commissions_new, unreadNotificationCount) else stringResource(R.string.agency_tab_commissions, notifications.size),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selectedTab == 1) HuhTheme.colors.primary else HuhTheme.colors.textSecondary
@@ -495,7 +497,7 @@ fun AgenciesScreen(
                     onClick = { selectedTab = 2 },
                     text = {
                         Text(
-                            text = "سحب الأرباح واللوائح",
+                            text = stringResource(R.string.agency_withdraw_section),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selectedTab == 2) HuhTheme.colors.primary else HuhTheme.colors.textSecondary
@@ -533,13 +535,13 @@ fun AgenciesScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "تنبيهات العمولات والإحالات المباشرة 🔔",
+                                    text = stringResource(R.string.agency_commission_alerts),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "إشعارات فورية لكل إحالة تسجل برابطك وأرباح عمولاتك",
+                                    text = stringResource(R.string.agency_alerts_subtitle),
                                     fontSize = 11.sp,
                                     color = Color(0xFFD3C5EE)
                                 )
@@ -551,7 +553,7 @@ fun AgenciesScreen(
                                     border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold)
                                 ) {
                                     Text(
-                                        text = "$unreadNotificationCount جديد",
+                                        text = stringResource(R.string.agency_new_count, unreadNotificationCount),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AyerGold,
@@ -573,7 +575,7 @@ fun AgenciesScreen(
                                     onClick = { viewModel.markAllNotificationsAsRead() },
                                     modifier = Modifier.testTag("agency_mark_all_read")
                                 ) {
-                                    Text("تعيين الكل كمقروء ✓", fontSize = 11.sp, color = AyerCyan)
+                                    Text(stringResource(R.string.agency_mark_all_read), fontSize = 11.sp, color = AyerCyan)
                                 }
                             } else {
                                 Spacer(modifier = Modifier.width(1.dp))
@@ -583,7 +585,7 @@ fun AgenciesScreen(
                                 onClick = onOpenNotificationCenter,
                                 modifier = Modifier.testTag("agency_open_center_btn")
                             ) {
-                                Text("فتح مركز الإشعارات المنبثق ↗", fontSize = 11.sp, color = AyerGold)
+                                Text(stringResource(R.string.agency_open_notif_center), fontSize = 11.sp, color = AyerGold)
                             }
                         }
                     }
@@ -613,14 +615,14 @@ fun AgenciesScreen(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "لا توجد إشعارات حالياً في صندوق الوارد",
+                                text = stringResource(R.string.agency_no_notifications),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.LightGray
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "ستظهر هنا تنبيهات الإحالات والعمولات وسحوباتك المعتمدة فور وصولها",
+                                text = stringResource(R.string.agency_no_notifications_hint),
                                 fontSize = 12.sp,
                                 color = Color.Gray
                             )
@@ -646,16 +648,16 @@ fun AgenciesScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
-                        Text(text = "رصيد أرباح الوكالة القابل للسحب", fontSize = 12.sp, color = Color.LightGray)
+                        Text(text = stringResource(R.string.agency_withdrawable_balance), fontSize = 12.sp, color = Color.LightGray)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "$withdrawableCoins نقطة",
+                            text = stringResource(R.string.agency_coins_points, withdrawableCoins),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AyerGold
                         )
                         Text(
-                            text = "≈ $${String.format("%.2f", withdrawableCoins / 250.0)} دولار أمريكي (الحد الأدنى للسحب 500 نقطة)",
+                            text = stringResource(R.string.agency_usd_equiv, String.format("%.2f", withdrawableCoins / 250.0)),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF00E676)
@@ -673,7 +675,7 @@ fun AgenciesScreen(
                             Icon(imageVector = Icons.Default.AccountBalance, contentDescription = null, tint = Color.Black)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (featureFlags.payoutsEnabled) "تقديم طلب سحب بنكي للمراجعة" else "طلبات السحب متوقفة مؤقتاً",
+                                text = if (featureFlags.payoutsEnabled) stringResource(R.string.agency_request_payout) else stringResource(R.string.agency_payouts_paused),
                                 color = Color.Black,
                                 fontWeight = FontWeight.Bold
                             )
@@ -684,7 +686,7 @@ fun AgenciesScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "سجل طلبات السحب (${myPayouts.size})",
+                    text = stringResource(R.string.agency_payout_history, myPayouts.size),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textPrimary,
@@ -698,7 +700,7 @@ fun AgenciesScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Text(
-                            text = "لا توجد طلبات سحب مسجلة حتى الآن. عند تقديم طلب سحب، سيتم حجز الرصيد ومراجعته من الإدارة.",
+                            text = stringResource(R.string.agency_no_payouts),
                             fontSize = 12.sp,
                             color = Color.LightGray,
                             modifier = Modifier.padding(16.dp)
@@ -729,7 +731,7 @@ fun AgenciesScreen(
                             Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = Color(0xFF00E676))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "حماية الخصوصية ومكافحة التسجيل",
+                                text = stringResource(R.string.agency_privacy_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -737,7 +739,7 @@ fun AgenciesScreen(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "التطبيق مفعل عليه ميزة FLAG_SECURE لحظر تسجيل الشاشة أو التقاط لقطات لضمان أقصى درجات الخصوصية والأمان لمضيفاتك ومستخدميك.",
+                            text = stringResource(R.string.agency_privacy_body),
                             fontSize = 11.sp,
                             color = Color.LightGray,
                             lineHeight = 16.sp
@@ -754,7 +756,7 @@ fun AgenciesScreen(
             onDismissRequest = { showInviteDialog = false },
             title = {
                 Text(
-                    text = "دعوة وكيل فرعي جديد لشبكتك",
+                    text = stringResource(R.string.agency_invite_sub_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -763,7 +765,7 @@ fun AgenciesScreen(
             text = {
                 Column {
                     Text(
-                        text = "ستحصل على عمولة بنسبة ${userProfile.agentCommissionPercent}% من أرباح مضيفي الوكيل الفرعي وفق لوائح الوكالة المعتمدة.",
+                        text = stringResource(R.string.agency_commission_note, userProfile.agentCommissionPercent),
                         fontSize = 12.sp,
                         color = Color.LightGray
                     )
@@ -771,8 +773,8 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = newAgentName,
                         onValueChange = { newAgentName = it },
-                        label = { Text("اسم الوكالة أو الوكيل") },
-                        placeholder = { Text("مثال: وكالة الأضواء العالمية") },
+                        label = { Text(stringResource(R.string.agency_name_label)) },
+                        placeholder = { Text(stringResource(R.string.agency_name_placeholder)) },
                         modifier = Modifier.fillMaxWidth().testTag("input_agent_name"),
                         singleLine = true
                     )
@@ -780,14 +782,17 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = newAgentCountry,
                         onValueChange = { newAgentCountry = it },
-                        label = { Text("الدولة") },
-                        placeholder = { Text("مثال: المملكة العربية السعودية") },
+                        label = { Text(stringResource(R.string.agency_country_label)) },
+                        placeholder = { Text(stringResource(R.string.agency_country_placeholder)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                 }
             },
             confirmButton = {
+                val errMin = stringResource(R.string.agency_err_min)
+                val errInsufficient = stringResource(R.string.agency_err_insufficient)
+                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
                         if (newAgentName.isNotBlank()) {
@@ -799,12 +804,12 @@ fun AgenciesScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
                     modifier = Modifier.testTag("confirm_recruit_button")
                 ) {
-                    Text("إرسال الدعوة وإضافة الوكيل")
+                    Text(stringResource(R.string.agency_send_invite))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showInviteDialog = false }) {
-                    Text("إلغاء", color = Color.Gray)
+                    Text(stringResource(R.string.agency_cancel), color = Color.Gray)
                 }
             },
             containerColor = AyerSurfaceElevated
@@ -820,7 +825,7 @@ fun AgenciesScreen(
                     Icon(imageVector = Icons.Default.AdminPanelSettings, contentDescription = null, tint = AyerGold)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "لوحة تحكم الأدمن المركزية",
+                        text = stringResource(R.string.agency_admin_center_title),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerGold
@@ -830,7 +835,7 @@ fun AgenciesScreen(
             text = {
                 Column {
                     Text(
-                        text = "تتيح لك هذه اللوحة (كإدارة التطبيق) التحكم في نسبة عمولة الوكلاء من أرباح المضيفين والوكلاء الفرعيين بدون تحديث التطبيق.",
+                        text = stringResource(R.string.agency_admin_center_body),
                         fontSize = 12.sp,
                         color = Color.LightGray
                     )
@@ -839,7 +844,7 @@ fun AgenciesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "نسبة عمولة الوكيل المقررة:", fontSize = 13.sp, color = Color.White)
+                        Text(text = stringResource(R.string.agency_commission_ratio), fontSize = 13.sp, color = Color.White)
                         Text(
                             text = "${adminCommissionSlider.toInt()}%",
                             fontSize = 18.sp,
@@ -862,8 +867,8 @@ fun AgenciesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "5% (حد أدنى)", fontSize = 10.sp, color = Color.Gray)
-                        Text(text = "35% (مع بقاء ≥15% للمنصة)", fontSize = 10.sp, color = Color.Gray)
+                        Text(text = stringResource(R.string.agency_commission_min), fontSize = 10.sp, color = Color.Gray)
+                        Text(text = stringResource(R.string.agency_commission_max), fontSize = 10.sp, color = Color.Gray)
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -878,11 +883,11 @@ fun AgenciesScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(imageVector = Icons.Default.Movie, contentDescription = null, tint = AyerGold, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = "إدارة مقاطع البث 4ث (خلف الكرة)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AyerGold)
+                                Text(text = stringResource(R.string.agency_clips_title), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AyerGold)
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "يمكن للأدمن إضافة أو اعتماد بث وكيل مع مقطع متحرك 4 ثوانٍ يظهر في شريط الرادار بالصفحة الرئيسية.",
+                                text = stringResource(R.string.agency_clips_body),
                                 fontSize = 10.sp,
                                 color = Color.LightGray
                             )
@@ -893,7 +898,7 @@ fun AgenciesScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("+ إضافة بث وكالة 4ث للشريط المتحرك", fontSize = 11.sp, color = Color.White)
+                                Text(stringResource(R.string.agency_add_clip), fontSize = 11.sp, color = Color.White)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Button(
@@ -912,6 +917,9 @@ fun AgenciesScreen(
                 }
             },
             confirmButton = {
+                val errMin = stringResource(R.string.agency_err_min)
+                val errInsufficient = stringResource(R.string.agency_err_insufficient)
+                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
                         viewModel.updateAgentCommissionFromAdmin(adminCommissionSlider.toInt())
@@ -920,12 +928,12 @@ fun AgenciesScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
                     modifier = Modifier.testTag("save_admin_commission_button")
                 ) {
-                    Text("حفظ النسبة الجديدة من الأدمن", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.agency_save_ratio), color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAdminCommissionModal = false }) {
-                    Text("إغلاق", color = Color.Gray)
+                    Text(stringResource(R.string.agency_close), color = Color.Gray)
                 }
             },
             containerColor = AyerSurfaceElevated
@@ -935,8 +943,8 @@ fun AgenciesScreen(
     // Modal: Admin Add/Manage 4-second Agency Stream
     if (showAdminAddStreamModal) {
         var hostNameInput by remember { mutableStateOf("") }
-        var agencyNameInput by remember { mutableStateOf("وكالة النجوم الدولية") }
-        var clipTitleInput by remember { mutableStateOf("مقطع بث حصري معتمد ⚡") }
+        var agencyNameInput by remember { mutableStateOf(context.getString(R.string.agency_sample_name)) }
+        var clipTitleInput by remember { mutableStateOf(context.getString(R.string.agency_clip_exclusive)) }
 
         AlertDialog(
             onDismissRequest = { showAdminAddStreamModal = false },
@@ -944,13 +952,13 @@ fun AgenciesScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(imageVector = Icons.Default.Movie, contentDescription = null, tint = AyerGold)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "إضافة بث وكالة معتمد (4ث)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AyerGold)
+                    Text(text = stringResource(R.string.agency_add_approved_stream), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AyerGold)
                 }
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "أدخل بيانات البث لإضافته فوراً للشريط المتحرك (4 ثوانٍ) خلف الكرة الأرضية في شاشة المطابقة:",
+                        text = stringResource(R.string.agency_add_stream_body),
                         fontSize = 11.sp,
                         color = Color.LightGray
                     )
@@ -959,8 +967,8 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = hostNameInput,
                         onValueChange = { hostNameInput = it },
-                        label = { Text("اسم المضيف/ة") },
-                        placeholder = { Text("مثال: ريم - دبي 🇦🇪") },
+                        label = { Text(stringResource(R.string.agency_host_name)) },
+                        placeholder = { Text(stringResource(R.string.agency_host_placeholder)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -970,7 +978,7 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = agencyNameInput,
                         onValueChange = { agencyNameInput = it },
-                        label = { Text("اسم الوكالة المشرفة") },
+                        label = { Text(stringResource(R.string.agency_supervising_agency)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -980,16 +988,19 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = clipTitleInput,
                         onValueChange = { clipTitleInput = it },
-                        label = { Text("عنوان المقطع 4 ثوانٍ") },
+                        label = { Text(stringResource(R.string.agency_clip_title)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
                 }
             },
             confirmButton = {
+                val errMin = stringResource(R.string.agency_err_min)
+                val errInsufficient = stringResource(R.string.agency_err_insufficient)
+                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
-                        val host = hostNameInput.ifBlank { "مضيف وكالة جديد" }
+                        val host = hostNameInput.ifBlank { context.getString(R.string.agency_new_agent) }
                         val newStream = LiveStreamRoom(
                             id = "agency_admin_${System.currentTimeMillis()}",
                             hostName = host,
@@ -1005,12 +1016,12 @@ fun AgenciesScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold)
                 ) {
-                    Text("اعتماد وإدراج في الرادار", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.agency_approve_add), color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAdminAddStreamModal = false }) {
-                    Text("إلغاء", color = Color.Gray)
+                    Text(stringResource(R.string.agency_cancel), color = Color.Gray)
                 }
             },
             containerColor = AyerSurfaceElevated
@@ -1034,7 +1045,7 @@ fun AgenciesScreen(
                     Icon(imageVector = Icons.Default.AccountBalance, contentDescription = null, tint = AyerGold)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "طلب سحب أرباح بنكي",
+                        text = stringResource(R.string.agency_payout_dialog_title),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerGold
@@ -1044,7 +1055,7 @@ fun AgenciesScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "الرصيد القابل للسحب: $withdrawableCoins نقطة (≈ $${String.format("%.2f", withdrawableCoins / 250.0)})",
+                        text = stringResource(R.string.agency_withdrawable_line, withdrawableCoins, String.format("%.2f", withdrawableCoins / 250.0)),
                         fontSize = 12.sp,
                         color = AyerCyan
                     )
@@ -1053,7 +1064,7 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = amountInput,
                         onValueChange = { amountInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("المبلغ بالنقاط (الحد الأدنى 500)") },
+                        label = { Text(stringResource(R.string.agency_amount_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("payout_amount_input")
                     )
@@ -1064,9 +1075,9 @@ fun AgenciesScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(
-                            "BANK_TRANSFER" to "تحويل بنكي",
+                            "BANK_TRANSFER" to stringResource(R.string.agency_bank_transfer),
                             "INSTAPAY" to "InstaPay",
-                            "VODAFONE_CASH" to "محفظة كاش"
+                            "VODAFONE_CASH" to stringResource(R.string.agency_cash_wallet)
                         ).forEach { (code, label) ->
                             FilterChip(
                                 selected = payoutMethod == code,
@@ -1084,7 +1095,7 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = accountHolder,
                         onValueChange = { accountHolder = it },
-                        label = { Text("اسم صاحب الحساب الثلاثي") },
+                        label = { Text(stringResource(R.string.agency_account_holder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("payout_holder_input")
                     )
@@ -1093,7 +1104,7 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = bankName,
                         onValueChange = { bankName = it },
-                        label = { Text("اسم البنك أو المحفظة") },
+                        label = { Text(stringResource(R.string.agency_bank_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("payout_bank_input")
                     )
@@ -1102,7 +1113,7 @@ fun AgenciesScreen(
                     OutlinedTextField(
                         value = ibanOrAccount,
                         onValueChange = { ibanOrAccount = it },
-                        label = { Text("رقم الآيبان (IBAN) أو رقم الحساب") },
+                        label = { Text(stringResource(R.string.agency_iban)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("payout_iban_input")
                     )
@@ -1114,15 +1125,18 @@ fun AgenciesScreen(
                 }
             },
             confirmButton = {
+                val errMin = stringResource(R.string.agency_err_min)
+                val errInsufficient = stringResource(R.string.agency_err_insufficient)
+                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     enabled = !isSubmitting,
                     onClick = {
                         val coins = amountInput.toIntOrNull() ?: 0
                         when {
-                            coins < 500 -> localError = "الحد الأدنى للسحب 500 نقطة."
-                            coins > withdrawableCoins -> localError = "رصيدك القابل للسحب غير كافٍ."
+                            coins < 500 -> localError = errMin
+                            coins > withdrawableCoins -> localError = errInsufficient
                             accountHolder.isBlank() || bankName.isBlank() || ibanOrAccount.isBlank() -> {
-                                localError = "يرجى إكمال جميع بيانات الحساب البنكي."
+                                localError = errIncomplete
                             }
                             else -> {
                                 localError = null
@@ -1143,12 +1157,12 @@ fun AgenciesScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
                     modifier = Modifier.testTag("submit_bank_payout_button")
                 ) {
-                    Text(if (isSubmitting) "جاري الإرسال..." else "إرسال الطلب للمراجعة", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(if (isSubmitting) stringResource(R.string.agency_submitting) else stringResource(R.string.agency_submit_request), color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(enabled = !isSubmitting, onClick = { showBankPayoutModal = false }) {
-                    Text("إلغاء", color = Color.Gray)
+                    Text(stringResource(R.string.agency_cancel), color = Color.Gray)
                 }
             },
             containerColor = AyerSurfaceElevated
@@ -1159,10 +1173,10 @@ fun AgenciesScreen(
 @Composable
 private fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
     val (statusLabel, statusColor) = when (payout.status) {
-        "APPROVED" -> "معتمد للصرف" to Color(0xFF00E5FF)
-        "PAID" -> "تم التحويل" to Color(0xFF00E676)
-        "REJECTED" -> "مرفوض (مُسترد)" to Color(0xFFFF5252)
-        else -> "قيد المراجعة" to AyerGold
+        "APPROVED" -> stringResource(R.string.agency_status_approved) to Color(0xFF00E5FF)
+        "PAID" -> stringResource(R.string.agency_status_transferred) to Color(0xFF00E676)
+        "REJECTED" -> stringResource(R.string.agency_status_rejected) to Color(0xFFFF5252)
+        else -> stringResource(R.string.agency_status_pending) to AyerGold
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1177,7 +1191,7 @@ private fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${payout.amountCoins} نقطة (≈ $${String.format("%.2f", payout.usdEquivalentCents / 100.0)})",
+                    text = stringResource(R.string.agency_payout_amount, payout.amountCoins, String.format("%.2f", payout.usdEquivalentCents / 100.0)),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = AyerGold
@@ -1208,7 +1222,7 @@ private fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
             if (!payout.paymentReference.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "مرجع الحوالة: ${payout.paymentReference}",
+                    text = stringResource(R.string.agency_payment_reference, payout.paymentReference),
                     fontSize = 11.sp,
                     color = Color(0xFF00E676),
                     fontWeight = FontWeight.SemiBold
@@ -1217,7 +1231,7 @@ private fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
             if (!payout.reviewerNote.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "ملاحظة الإدارة: ${payout.reviewerNote}",
+                    text = stringResource(R.string.agency_reviewer_note, payout.reviewerNote),
                     fontSize = 11.sp,
                     color = Color.LightGray
                 )
@@ -1251,7 +1265,7 @@ fun SubAgentCard(
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "الدولة: ${item.country}",
+                        text = stringResource(R.string.agency_country_line, item.country),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -1281,15 +1295,15 @@ fun SubAgentCard(
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = "مضيفين نشطين", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                    Text(text = stringResource(R.string.agency_active_hosts), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                     Text(text = "${item.hostsCount}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerCyan)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = "دخل الوكالة الشهري", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                    Text(text = stringResource(R.string.agency_monthly_income), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                     Text(text = "${item.monthlyRevenueCoins} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = "عمولتك ($commissionPercent%)", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                    Text(text = stringResource(R.string.agency_your_commission, commissionPercent), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                     Text(text = "+${(item.monthlyRevenueCoins * commissionPercent) / 100} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerGold)
                 }
             }
