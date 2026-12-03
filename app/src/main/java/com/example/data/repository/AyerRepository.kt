@@ -37,6 +37,8 @@ import com.example.data.remote.BackendLedgerEntryDto
 import com.example.data.remote.BackendPlatformApi
 import com.example.data.remote.BackendUserDto
 import com.example.data.remote.BackendWalletDto
+import com.example.calls.CallReliabilityStore
+import com.example.calls.SharedPreferencesCallReliabilityCache
 import com.example.data.remote.BlockUserRequestDto
 import com.example.data.remote.ChatPushNotifyRequestDto
 import com.example.data.remote.CreatePayoutRequestDto
@@ -126,6 +128,25 @@ class AyerRepository(
 
     private val _featureFlags = MutableStateFlow(FeatureFlagsDto())
     val featureFlags = _featureFlags.asStateFlow()
+
+    /**
+     * Call-reliability thresholds and flags. Every flag is off until the server turns it on,
+     * so a failed or missing fetch leaves the app on today's behaviour.
+     */
+    val callReliability: CallReliabilityStore = CallReliabilityStore(
+        SharedPreferencesCallReliabilityCache(context.applicationContext)
+    ) {
+        val api = platformApi
+        if (api == null) {
+            null
+        } else {
+            runCatching { api.getCallReliabilityConfig() }.getOrNull()
+                ?.takeIf { it.isSuccessful }
+                ?.body()
+        }
+    }
+
+    suspend fun refreshCallReliability(): Boolean = callReliability.refresh()
 
     suspend fun refreshFeatureFlags(): FeatureFlagsDto {
         val api = platformApi ?: return _featureFlags.value
