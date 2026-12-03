@@ -34,12 +34,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.rotate
@@ -91,6 +93,17 @@ fun LiveGiftAnimationOverlay(
     senderName: String? = "أحد المشاهدين",
     modifier: Modifier = Modifier
 ) {
+    // Sound belongs to the gift the server catalog named; a gift without an asset is silent.
+    val context = LocalContext.current
+    val soundPlayer = remember { GiftSoundPlayer(context) }
+    val soundName = activeGift?.let { com.example.data.repository.GiftCatalogMapper.soundResourceName(it) }
+    LaunchedEffect(soundName) {
+        if (soundName != null) soundPlayer.play(soundName)
+    }
+    DisposableEffect(Unit) {
+        onDispose { soundPlayer.release() }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()

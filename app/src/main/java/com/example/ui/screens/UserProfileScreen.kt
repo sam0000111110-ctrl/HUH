@@ -401,6 +401,7 @@ fun UserProfileScreen(
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
     val engagementState by viewModel.engagementState.collectAsStateWithLifecycle()
+    val myRank by viewModel.myRank.collectAsStateWithLifecycle()
     val dailyMissions by viewModel.dailyMissions.collectAsStateWithLifecycle()
     val isTwoFactorAuthEnabled by viewModel.isTwoFactorAuthEnabled.collectAsStateWithLifecycle()
     val lastLoginTimestamp by viewModel.lastLoginTimestamp.collectAsStateWithLifecycle()
@@ -559,6 +560,7 @@ https://ayer.app/u/${userProfile.id}
                 AnimatedEntranceCard(index = 2) {
                     UserIdentityHeaderCard(
                         userProfile = userProfile,
+                        rank = myRank,
                         userEmail = viewModel.getCurrentUserEmail() ?: "",
                         engagementState = engagementState,
                         presenceStatus = userPresenceStatus,
@@ -1333,6 +1335,7 @@ fun UserIdentityHeaderCard(
     onCopyUserId: (String) -> Unit = {},
     showReportButton: Boolean = false,
     onReportUserClick: () -> Unit = {},
+    rank: com.example.data.remote.RankDto? = null,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -1599,6 +1602,12 @@ fun UserIdentityHeaderCard(
                             modifier = Modifier.testTag("user_profile_display_name_text")
                         )
                         AgeVerifiedBadge()
+                    }
+
+                    // Account rank, computed by the server from purchases, spending and activity.
+                    if (rank != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        com.example.ui.components.RankChip(rank = rank)
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))

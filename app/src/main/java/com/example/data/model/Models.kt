@@ -184,7 +184,12 @@ data class GiftItem(
     val name: String,
     val pointsCost: Int,
     val emoji: String,
-    val soundEffectDesc: String
+    val soundEffectDesc: String,
+    // Server catalog slots: the app plays `gift_<animationKey>` / `gift_<soundKey>` from
+    // res/raw when the file exists, and falls back to the emoji overlay when it does not.
+    val animationKey: String = "",
+    val soundKey: String = "",
+    val tier: String = "STANDARD"
 )
 
 data class StreamMessage(
