@@ -41,3 +41,4 @@ backend/data/
 
 # Local release signing (never commit)
 keystore.properties
+runner/.env

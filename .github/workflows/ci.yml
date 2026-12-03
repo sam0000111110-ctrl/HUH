@@ -9,8 +9,6 @@ on:
 # HUH_USE_LOCAL_RUNNER = 1 (Settings -> Secrets and variables -> Actions ->
 # Variables). Unset / anything else keeps GitHub-hosted runners.
 # Manual "Run workflow" always runs on GitHub-hosted.
-env:
-  HUH_RUNS_ON: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
 permissions:
   contents: read
 concurrency:
@@ -18,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   backend:
-    runs-on: ${{ env.HUH_RUNS_ON }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,7 +34,7 @@ jobs:
         if: github.runner_environment == 'github-hosted'
         run: docker build -t huh-backend:ci backend
   firestore-rules:
-    runs-on: ${{ env.HUH_RUNS_ON }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -51,7 +49,7 @@ jobs:
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
   android:
-    runs-on: ${{ env.HUH_RUNS_ON }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -87,7 +85,7 @@ jobs:
         run: gradle :app:minifyReleaseWithR8 --no-daemon
         continue-on-error: true
   secret-scan:
-    runs-on: ${{ env.HUH_RUNS_ON }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
         with:
