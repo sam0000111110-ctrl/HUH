@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AuditLogItemDto
@@ -107,6 +110,7 @@ fun AdminPlatformQueuesTab(
     badgeLevels: List<BadgeLevelDto> = emptyList(),
     onSaveBadgeLevels: (List<BadgeLevelDto>) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val effectiveRole = if (adminRole in AdminRoleScopes.ASSIGNABLE_ROLES) adminRole else AdminRoleScopes.SUPER_ADMIN
 
     val allowedSections = remember(effectiveRole) {
@@ -157,13 +161,13 @@ fun AdminPlatformQueuesTab(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "بوابة المراجعات والحوكمة الإدارية",
+                        text = stringResource(R.string.admq_gateway),
                         color = AyerGold,
                         fontWeight = FontWeight.Black,
                         fontSize = 15.sp
                     )
                     Text(
-                        text = "الدور النشط: ${AdminRoleScopes.displayNameArabic(effectiveRole)}",
+                        text = stringResource(R.string.admq_active_role, AdminRoleScopes.displayNameArabic(effectiveRole)),
                         color = AyerCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -171,7 +175,7 @@ fun AdminPlatformQueuesTab(
                     )
                 }
                 IconButton(onClick = onRefresh, modifier = Modifier.testTag("admin_refresh_queues_btn")) {
-                    Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = AyerCyan)
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.admq_refresh), tint = AyerCyan)
                 }
             }
 
@@ -186,14 +190,14 @@ fun AdminPlatformQueuesTab(
                 allowedSections.forEach { sec ->
                     val label = when (sec) {
                         AdminQueueSection.AGE -> "+18 (${ageSubmissions.size})"
-                        AdminQueueSection.PAYOUTS -> "السحوبات (${payouts.size})"
-                        AdminQueueSection.REPORTS -> "البلاغات (${reports.size})"
-                        AdminQueueSection.MOD_SAMPLES -> "الإشراف الآلي (${moderationSamples.size})"
-                        AdminQueueSection.HOST_APPS -> "المضيفين (${hostApplications.size})"
-                        AdminQueueSection.USER_STATUS -> "حالة الحسابات"
-                        AdminQueueSection.ROLES -> "الوكالات والصلاحيات"
-                        AdminQueueSection.AUDIT_LOGS -> "سجل التدقيق (${auditLogs.size})"
-                        AdminQueueSection.BADGES -> "شارات البث (${badgeUsers.size})"
+                        AdminQueueSection.PAYOUTS -> stringResource(R.string.admq_tab_payouts, payouts.size)
+                        AdminQueueSection.REPORTS -> stringResource(R.string.admq_tab_reports, reports.size)
+                        AdminQueueSection.MOD_SAMPLES -> stringResource(R.string.admq_tab_moderation, moderationSamples.size)
+                        AdminQueueSection.HOST_APPS -> stringResource(R.string.admq_tab_hosts, hostApplications.size)
+                        AdminQueueSection.USER_STATUS -> stringResource(R.string.admq_tab_accounts)
+                        AdminQueueSection.ROLES -> stringResource(R.string.admq_tab_agencies)
+                        AdminQueueSection.AUDIT_LOGS -> stringResource(R.string.admq_tab_audit, auditLogs.size)
+                        AdminQueueSection.BADGES -> stringResource(R.string.admq_tab_badges, badgeUsers.size)
                     }
                     FilterChip(
                         selected = selectedSection == sec,
@@ -210,8 +214,8 @@ fun AdminPlatformQueuesTab(
                 if (ageSubmissions.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا توجد طلبات تحقق +18 معلقة حالياً",
-                            subtitle = "تظهر هنا طلبات التحقق من تاريخ الميلاد والموافقة القانونية للمراجعة."
+                            title = stringResource(R.string.admq_age_empty_title),
+                            subtitle = stringResource(R.string.admq_age_empty_body)
                         )
                     }
                 } else {
@@ -229,7 +233,7 @@ fun AdminPlatformQueuesTab(
                                     Text(sub.displayName.ifBlank { sub.uid }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 Text("UID: ${sub.uid}", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
-                                Text("تاريخ الميلاد: ${sub.dob} • العمر المحسوب: ${sub.ageYears} سنة", color = AyerCyan, fontSize = 12.sp)
+                                Text(stringResource(R.string.admq_age_line, sub.dob, sub.ageYears), color = AyerCyan, fontSize = 12.sp)
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
@@ -239,15 +243,15 @@ fun AdminPlatformQueuesTab(
                                     ) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("اعتماد +18", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.admq_age_approve), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewAge(sub.uid, "REJECTED", "تاريخ الميلاد غير متطابق") },
+                                        onClick = { onReviewAge(sub.uid, "REJECTED", context.getString(R.string.admq_age_mismatch)) },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("رفض", color = Color(0xFFFF5252), fontSize = 12.sp)
+                                        Text(stringResource(R.string.admq_reject), color = Color(0xFFFF5252), fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -261,8 +265,8 @@ fun AdminPlatformQueuesTab(
                     OutlinedTextField(
                         value = paymentRefInput,
                         onValueChange = { paymentRefInput = it },
-                        label = { Text("مرجع التحويل البنكي (عند الاعتماد كمدفوع)") },
-                        placeholder = { Text("مثال: WIRE-2026-991") },
+                        label = { Text(stringResource(R.string.admq_wire_ref_label)) },
+                        placeholder = { Text(stringResource(R.string.admq_wire_ref_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -270,8 +274,8 @@ fun AdminPlatformQueuesTab(
                 if (payouts.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا توجد طلبات سحب أرباح حالياً",
-                            subtitle = "تصل هنا طلبات السحب البنكية من الوكلاء والمضيفين لمراجعتها وتأكيد الدفع."
+                            title = stringResource(R.string.admq_payouts_empty_title),
+                            subtitle = stringResource(R.string.admq_payouts_empty_body)
                         )
                     }
                 } else {
@@ -292,7 +296,7 @@ fun AdminPlatformQueuesTab(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.AccountBalance, contentDescription = null, tint = AyerGold, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("${req.amountCoins} نقطة ($$usd)", color = AyerGold, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                        Text(stringResource(R.string.admq_payout_amount, req.amountCoins, usd), color = AyerGold, fontWeight = FontWeight.Black, fontSize = 14.sp)
                                     }
                                     Surface(
                                         color = AyerPrimary.copy(alpha = 0.2f),
@@ -302,8 +306,8 @@ fun AdminPlatformQueuesTab(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("المستفيد: ${req.bankAccountHolder} • ${req.bankName}", color = Color.White, fontSize = 12.sp)
-                                Text("الحساب / IBAN: ${req.ibanMasked.ifBlank { req.ibanOrAccount }} (${req.payoutMethod})", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_payout_beneficiary, req.bankAccountHolder, req.bankName), color = Color.White, fontSize = 12.sp)
+                                Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.payoutMethod), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 if (req.status == "PENDING_REVIEW" || req.status == "APPROVED") {
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,20 +316,20 @@ fun AdminPlatformQueuesTab(
                                                 onReviewPayout(
                                                     req.id,
                                                     "PAID",
-                                                    "تم التحويل البنكي",
+                                                    context.getString(R.string.admq_paid),
                                                     paymentRefInput.ifBlank { "PAY-${System.currentTimeMillis()}" }
                                                 )
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("تأكيد الصرف (PAID)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.admq_confirm_paid), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
-                                            onClick = { onReviewPayout(req.id, "REJECTED", "بيانات الحساب غير مكتملة", null) },
+                                            onClick = { onReviewPayout(req.id, "REJECTED", context.getString(R.string.admq_account_incomplete), null) },
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("رفض واسترداد", color = Color(0xFFFF5252), fontSize = 11.sp)
+                                            Text(stringResource(R.string.admq_reject_refund), color = Color(0xFFFF5252), fontSize = 11.sp)
                                         }
                                     }
                                 }
@@ -339,8 +343,8 @@ fun AdminPlatformQueuesTab(
                 if (reports.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا توجد بلاغات معلقة",
-                            subtitle = "جميع بلاغات المحتوى والحسابات تمت مراجعتها."
+                            title = stringResource(R.string.admq_reports_empty_title),
+                            subtitle = stringResource(R.string.admq_reports_empty_body)
                         )
                     }
                 } else {
@@ -357,7 +361,7 @@ fun AdminPlatformQueuesTab(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("${rep.reportType}: ${rep.reason}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                Text("الهدف: ${rep.targetUserId ?: rep.streamId ?: "-"} • المُبلغ: ${rep.reporterUid}", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_report_target, rep.targetUserId ?: rep.streamId ?: "-", rep.reporterUid), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 if (rep.details.isNotBlank()) {
                                     Text(rep.details, color = Color.LightGray, fontSize = 11.sp)
                                 }
@@ -368,13 +372,13 @@ fun AdminPlatformQueuesTab(
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("إيقاف / تحذير", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.admq_report_action), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
                                         onClick = { onResolveReport(rep.id, "DISMISSED", "NO_VIOLATION") },
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("حفظ البلاغ", fontSize = 11.sp)
+                                        Text(stringResource(R.string.admq_report_save), fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -387,8 +391,8 @@ fun AdminPlatformQueuesTab(
                 if (moderationSamples.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا توجد عينات إشراف آلي معلقة",
-                            subtitle = "تظهر هنا العينات المشتبهة أو الموقوفة تلقائياً من محرك الفحص الآلي أو الإيقاف الطارئ."
+                            title = stringResource(R.string.admq_mod_empty_title),
+                            subtitle = stringResource(R.string.admq_mod_empty_body)
                         )
                     }
                 } else {
@@ -418,25 +422,25 @@ fun AdminPlatformQueuesTab(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("المستخدم: ${sample.userUid} • البث: ${sample.streamId ?: "-"}", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
-                                Text("درجة الخطورة: ${sample.riskScore} • التصنيفات: ${sample.labels.joinToString(", ").ifBlank { "-" }}", color = AyerCyan, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_mod_user, sample.userUid, sample.streamId ?: "-"), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_mod_risk, sample.riskScore, sample.labels.joinToString(", ").ifBlank { "-" }), color = AyerCyan, fontSize = 11.sp)
                                 if (sample.details.isNotBlank()) {
                                     Text(sample.details, color = Color.LightGray, fontSize = 11.sp)
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { onReviewModerationSample(sample.id, "CONFIRMED", "تأكيد المخالفة وإغلاق البث") },
+                                        onClick = { onReviewModerationSample(sample.id, "CONFIRMED", context.getString(R.string.admq_mod_confirm_close)) },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("تأكيد المخالفة", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.admq_mod_confirm), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewModerationSample(sample.id, "APPROVED", "سليم بعد المراجعة البشرية") },
+                                        onClick = { onReviewModerationSample(sample.id, "APPROVED", context.getString(R.string.admq_mod_ok_reviewed)) },
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("سليم (اعتماد)", color = Color(0xFF00E676), fontSize = 11.sp)
+                                        Text(stringResource(R.string.admq_mod_ok), color = Color(0xFF00E676), fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -449,8 +453,8 @@ fun AdminPlatformQueuesTab(
                 if (hostApplications.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا توجد طلبات مضيفين معلقة",
-                            subtitle = "تظهر هنا طلبات الانضمام كمضيف بث معتمد للموافقة أو الرفض من مدير الوكالات."
+                            title = stringResource(R.string.admq_hosts_empty_title),
+                            subtitle = stringResource(R.string.admq_hosts_empty_body)
                         )
                     }
                 } else {
@@ -467,7 +471,7 @@ fun AdminPlatformQueuesTab(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(applicant.displayName.ifBlank { applicant.uid }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
-                                Text("UID: ${applicant.uid} • الوكالة: ${applicant.agencyName.ifBlank { "مستقل" }}", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_host_line, applicant.uid, if (applicant.agencyName.isBlank()) stringResource(R.string.admq_independent) else applicant.agencyName), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
@@ -475,13 +479,13 @@ fun AdminPlatformQueuesTab(
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("اعتماد المضيف", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.admq_host_approve), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewHostApplication(applicant.uid, "REJECTED", null, "لم يستوفِ شروط الوكالة") },
+                                        onClick = { onReviewHostApplication(applicant.uid, "REJECTED", null, context.getString(R.string.admq_host_terms_fail)) },
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("رفض", color = Color(0xFFFF5252), fontSize = 12.sp)
+                                        Text(stringResource(R.string.admq_reject), color = Color(0xFFFF5252), fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -502,17 +506,17 @@ fun AdminPlatformQueuesTab(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Block, contentDescription = null, tint = Color(0xFFFF5252))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("إدارة حالة الحساب وإنهاء الجلسات الفوري", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(stringResource(R.string.admq_account_status_title), color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                             Text(
-                                text = "إيقاف أو حظر المستخدم ينهي البثوث والمكالمات وطوابير المطابقة النشطة فوراً ويسحب رموز دخوله.",
+                                text = stringResource(R.string.admq_account_status_body),
                                 color = HuhTheme.colors.textSecondary,
                                 fontSize = 11.sp
                             )
                             OutlinedTextField(
                                 value = statusTargetUid,
                                 onValueChange = { statusTargetUid = it },
-                                label = { Text("Firebase UID للمستخدم") },
+                                label = { Text(stringResource(R.string.admq_uid_label)) },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -521,7 +525,7 @@ fun AdminPlatformQueuesTab(
                             OutlinedTextField(
                                 value = statusReason,
                                 onValueChange = { statusReason = it },
-                                label = { Text("سبب الإجراء (يُوثَّق في سجل التدقيق)") },
+                                label = { Text(stringResource(R.string.admq_reason_label)) },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -531,7 +535,7 @@ fun AdminPlatformQueuesTab(
                                 Button(
                                     onClick = {
                                         if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "SUSPENDED", statusReason.ifBlank { "تعليق إداري" })
+                                            onUpdateUserStatus(statusTargetUid, "SUSPENDED", statusReason.ifBlank { context.getString(R.string.admq_suspend) })
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9100)),
@@ -539,12 +543,12 @@ fun AdminPlatformQueuesTab(
                                         .weight(1f)
                                         .testTag("admin_suspend_user_button")
                                 ) {
-                                    Text("تعليق مؤقت", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                    Text(stringResource(R.string.admq_suspend_temp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                 }
                                 Button(
                                     onClick = {
                                         if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "BANNED", statusReason.ifBlank { "حظر نهائي لمخالفة السياسات" })
+                                            onUpdateUserStatus(statusTargetUid, "BANNED", statusReason.ifBlank { context.getString(R.string.admq_ban_policy) })
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
@@ -552,19 +556,19 @@ fun AdminPlatformQueuesTab(
                                         .weight(1f)
                                         .testTag("admin_ban_user_button")
                                 ) {
-                                    Text("حظر نهائي", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.admq_ban), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(
                                     onClick = {
                                         if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "ACTIVE", statusReason.ifBlank { "إعادة تفعيل الحساب" })
+                                            onUpdateUserStatus(statusTargetUid, "ACTIVE", statusReason.ifBlank { context.getString(R.string.admq_reactivate) })
                                         }
                                     },
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("admin_reactivate_user_button")
                                 ) {
-                                    Text("تفعيل", fontSize = 11.sp, color = Color(0xFF00E676))
+                                    Text(stringResource(R.string.admq_activate), fontSize = 11.sp, color = Color(0xFF00E676))
                                 }
                             }
                         }
@@ -584,26 +588,26 @@ fun AdminPlatformQueuesTab(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Badge, contentDescription = null, tint = AyerGold)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("ترقية وتعيين صلاحيات الوكيل/المضيف", color = AyerGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(stringResource(R.string.admq_roles_title), color = AyerGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                             OutlinedTextField(
                                 value = targetUid,
                                 onValueChange = { targetUid = it },
-                                label = { Text("Firebase UID للمستخدم") },
+                                label = { Text(stringResource(R.string.admq_uid_label)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = agencyNameInput,
                                 onValueChange = { agencyNameInput = it },
-                                label = { Text("اسم الوكالة (اختياري)") },
+                                label = { Text(stringResource(R.string.admq_agency_name_opt)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = commissionInput,
                                 onValueChange = { commissionInput = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("نسبة عمولة الوكيل % (5 إلى 50)") },
+                                label = { Text(stringResource(R.string.admq_commission_pct_label)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -613,7 +617,7 @@ fun AdminPlatformQueuesTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("تفعيل صفة الوكيل المعتمد (isAgent)", color = Color.White, fontSize = 13.sp)
+                                Text(stringResource(R.string.admq_is_agent), color = Color.White, fontSize = 13.sp)
                                 Switch(checked = grantAgent, onCheckedChange = { grantAgent = it })
                             }
                             Row(
@@ -621,7 +625,7 @@ fun AdminPlatformQueuesTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("اعتماد مضيف بث (isHost)", color = Color.White, fontSize = 13.sp)
+                                Text(stringResource(R.string.admq_is_host), color = Color.White, fontSize = 13.sp)
                                 Switch(checked = grantHost, onCheckedChange = { grantHost = it })
                             }
                             Button(
@@ -639,13 +643,13 @@ fun AdminPlatformQueuesTab(
                                 colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("حفظ وتحديث صلاحيات الوكالة", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.admq_save_roles), fontWeight = FontWeight.Bold)
                             }
 
                             if (AdminRoleScopes.canAssignAdminRoles(effectiveRole)) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "تعيين الدور الإداري (حصري لـ SUPER_ADMIN):",
+                                    text = stringResource(R.string.admq_admin_role_label),
                                     color = AyerCyan,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
@@ -680,7 +684,7 @@ fun AdminPlatformQueuesTab(
                                         .fillMaxWidth()
                                         .testTag("assign_admin_role_button")
                                 ) {
-                                    Text("تعيين الدور الإداري ($selectedNewAdminRole)", color = AyerGold, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.admq_admin_role_assign, selectedNewAdminRole), color = AyerGold, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -692,8 +696,8 @@ fun AdminPlatformQueuesTab(
                 if (auditLogs.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "سجل التدقيق فارغ حالياً",
-                            subtitle = "يُوثَّق هنا كل إجراء إداري أو مالي أو أمني بشكل غير قابل للتعديل."
+                            title = stringResource(R.string.admq_audit_empty_title),
+                            subtitle = stringResource(R.string.admq_audit_empty_body)
                         )
                     }
                 } else {
@@ -720,7 +724,7 @@ fun AdminPlatformQueuesTab(
                                     }
                                     Text(dateStr, color = HuhTheme.colors.textSecondary, fontSize = 10.sp)
                                 }
-                                Text("المنفذ: ${log.actorUid} • الهدف: ${log.targetId ?: "-"}", color = Color.White, fontSize = 11.sp)
+                                Text(stringResource(R.string.admq_audit_line, log.actorUid, log.targetId ?: "-"), color = Color.White, fontSize = 11.sp)
                             }
                         }
                     }
@@ -738,8 +742,8 @@ fun AdminPlatformQueuesTab(
                 if (badgeUsers.isEmpty()) {
                     item {
                         EmptyQueueCard(
-                            title = "لا يوجد مستخدمون مسجلون برقم هاتف بعد",
-                            subtitle = "تظهر هنا أسماء وأرقام هواتف المستخدمين المسجلين برقم هاتف مع ساعات بثهم ومشاهداتهم ومستوى شارتهم."
+                            title = stringResource(R.string.admq_badges_empty_title),
+                            subtitle = stringResource(R.string.admq_badges_empty_body)
                         )
                     }
                 } else {
@@ -762,15 +766,15 @@ fun AdminPlatformQueuesTab(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        if (bu.currentLevel > 0) "Lv.${bu.currentLevel}" else "بدون شارة",
+                                        if (bu.currentLevel > 0) "Lv.${bu.currentLevel}" else stringResource(R.string.admq_no_badge),
                                         color = AyerGold,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 13.sp
                                     )
                                 }
-                                Text("الهاتف: ${bu.phoneNumber}", color = AyerCyan, fontSize = 12.sp)
+                                Text(stringResource(R.string.admq_phone_line, bu.phoneNumber), color = AyerCyan, fontSize = 12.sp)
                                 Text(
-                                    "ساعات البث: ${"%,d".format(bu.totalBroadcastSeconds / 3600)} • المشاهدات: ${"%,d".format(bu.totalViews)}",
+                                    stringResource(R.string.admq_broadcast_line, "%,d".format(bu.totalBroadcastSeconds / 3600), "%,d".format(bu.totalViews)),
                                     color = HuhTheme.colors.textSecondary,
                                     fontSize = 11.sp
                                 )
@@ -805,13 +809,13 @@ private fun BadgeLevelsEditorCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                "مستويات شارات البث (تُطبَّق فوراً بدون تحديث التطبيق)",
+                stringResource(R.string.admq_badge_levels_title),
                 color = AyerGold,
                 fontWeight = FontWeight.Black,
                 fontSize = 14.sp
             )
             Text(
-                "حدد ساعات البث وإجمالي المشاهدات المطلوبة لكل مستوى. يجب أن تكون الحدود تصاعدية.",
+                stringResource(R.string.admq_badge_levels_body),
                 color = HuhTheme.colors.textSecondary,
                 fontSize = 11.sp
             )
@@ -832,7 +836,7 @@ private fun BadgeLevelsEditorCard(
                     OutlinedTextField(
                         value = hoursInputs[lvl.level] ?: "",
                         onValueChange = { v -> hoursInputs = hoursInputs + (lvl.level to v.filter { c -> c.isDigit() }) },
-                        label = { Text("ساعات", fontSize = 10.sp) },
+                        label = { Text(stringResource(R.string.admq_hours), fontSize = 10.sp) },
                         enabled = canEdit,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -843,7 +847,7 @@ private fun BadgeLevelsEditorCard(
                     OutlinedTextField(
                         value = viewsInputs[lvl.level] ?: "",
                         onValueChange = { v -> viewsInputs = viewsInputs + (lvl.level to v.filter { c -> c.isDigit() }) },
-                        label = { Text("مشاهدات", fontSize = 10.sp) },
+                        label = { Text(stringResource(R.string.admq_views), fontSize = 10.sp) },
                         enabled = canEdit,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -873,7 +877,7 @@ private fun BadgeLevelsEditorCard(
                 ) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("حفظ مستويات الشارات", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.admq_save_badges), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }

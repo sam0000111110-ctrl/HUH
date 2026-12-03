@@ -348,7 +348,7 @@ class CallGovernanceAndLifecycleTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("call_admin_dashboard").assertIsDisplayed()
         composeRule.onNodeWithText("Call Management & Monitoring").assertIsDisplayed()
-        composeRule.onNodeWithText("الميزانية والحدود").performClick()
+        composeRule.onNodeWithText(app.getString(com.example.R.string.admc_tab_budget)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("call_budget_lazy_column")
             .performScrollToNode(hasTestTag("save_call_budget_config_button"))
