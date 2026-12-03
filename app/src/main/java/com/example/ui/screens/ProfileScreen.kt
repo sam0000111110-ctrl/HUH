@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -158,7 +159,7 @@ fun ProfileScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_ayer_logo),
-                            contentDescription = "الصورة الشخصية",
+                            contentDescription = stringResource(R.string.profile_avatar),
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -185,7 +186,7 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "📍 ${userProfile.country} • ${userProfile.age} سنة",
+                        text = stringResource(R.string.profile_location_age, userProfile.country, userProfile.age),
                         fontSize = 12.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -214,7 +215,7 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.gold
                             )
-                            Text(text = "الرصيد المتاح", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_stat_balance), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -223,7 +224,7 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF10B981)
                             )
-                            Text(text = "إجمالي النقاط المكتسبة", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_stat_total_earned), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -232,7 +233,7 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFF43F5E)
                             )
-                            Text(text = "النقاط المستهلكة", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_stat_spent), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -241,7 +242,7 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.textPrimary
                             )
-                            Text(text = "مطابقات تمت", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_stat_matches), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                         }
                     }
 
@@ -264,7 +265,7 @@ fun ProfileScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "تعديل إعدادات الحساب والبيانات الشخصية",
+                            text = stringResource(R.string.profile_edit_subtitle),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HuhTheme.colors.primary
@@ -309,13 +310,13 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "إدارة النقاط والتفاعل اليومي 🎯",
+                                    text = stringResource(R.string.profile_engagement_title),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = HuhTheme.colors.textPrimary
                                 )
                                 Text(
-                                    text = "اجمع نقاط إضافية يومياً مع كل مطابقة وبث",
+                                    text = stringResource(R.string.profile_engagement_subtitle),
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -333,7 +334,7 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "🔥 ${engagementState.dailyStreakDays} أيام",
+                                    text = stringResource(R.string.profile_streak_days, engagementState.dailyStreakDays),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFF59E0B)
@@ -352,7 +353,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "تقدم إنجاز اليوم: ${engagementState.todayEngagementPoints} / 100 نقطة",
+                            text = stringResource(R.string.profile_daily_progress, engagementState.todayEngagementPoints),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HuhTheme.colors.textPrimary
@@ -383,17 +384,17 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "💬 مطابقات اليوم: ${engagementState.todayMatchesCount}/${engagementState.targetMatchesCount}",
+                            text = stringResource(R.string.profile_daily_matches, engagementState.todayMatchesCount, engagementState.targetMatchesCount),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
                         Text(
-                            text = "📺 مشاهدة البث: ${engagementState.todayStreamMinutes}/${engagementState.targetStreamMinutes} د",
+                            text = stringResource(R.string.profile_daily_stream, engagementState.todayStreamMinutes, engagementState.targetStreamMinutes),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
                         Text(
-                            text = "🎁 هدايا: ${engagementState.todayGiftsSent}/${engagementState.targetGiftsSent}",
+                            text = stringResource(R.string.profile_daily_gifts, engagementState.todayGiftsSent, engagementState.targetGiftsSent),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -422,10 +423,10 @@ fun ProfileScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (!featureFlags.missionRewardsEnabled) "مكافآت المهام متوقفة مؤقتاً أثناء المراجعة"
-                            else if (engagementState.dailyMilestoneClaimed) "تم استلام مكافأة التفاعل اليومية ✅"
-                            else if (engagementState.todayEngagementPoints >= 100) "استلم مكافأة التفاعل اليومي (+50 نقطة) 🎁"
-                            else "أكمل 100 نقطة تفاعل لفتح المكافأة (+50)",
+                            text = if (!featureFlags.missionRewardsEnabled) stringResource(R.string.profile_mission_paused)
+                            else if (engagementState.dailyMilestoneClaimed) stringResource(R.string.profile_mission_claimed)
+                            else if (engagementState.todayEngagementPoints >= 100) stringResource(R.string.profile_mission_ready)
+                            else stringResource(R.string.profile_mission_locked),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (featureFlags.missionRewardsEnabled && engagementState.todayEngagementPoints >= 100 && !engagementState.dailyMilestoneClaimed) Color.White else HuhTheme.colors.textTertiary
@@ -455,7 +456,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "سجل المعاملات 📜",
+                                text = stringResource(R.string.profile_transactions_entry),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.gold
@@ -478,7 +479,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "المتصدرون 🏆",
+                                text = stringResource(R.string.profile_leaderboard_entry),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AyerCyan
@@ -541,7 +542,7 @@ fun ProfileScreen(
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "عضوية الوكالة الرسمية 🏢",
+                                        text = stringResource(R.string.profile_agency_membership),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = HuhTheme.colors.textPrimary
@@ -549,7 +550,7 @@ fun ProfileScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "موثق",
+                                        contentDescription = stringResource(R.string.profile_verified),
                                         tint = Color(0xFF10B981),
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -569,7 +570,7 @@ fun ProfileScreen(
                             border = BorderStroke(1.dp, HuhTheme.colors.gold.copy(alpha = 0.3f))
                         ) {
                             Text(
-                                text = "معرّف: ${userProfile.agencyId}",
+                                text = stringResource(R.string.profile_agency_id, userProfile.agencyId),
                                 fontSize = 10.sp,
                                 color = HuhTheme.colors.gold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -587,7 +588,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text(text = "رتبة العضوية", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_agency_rank), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
                                 text = userProfile.agencyRole,
                                 fontSize = 12.sp,
@@ -596,7 +597,7 @@ fun ProfileScreen(
                             )
                         }
                         Column {
-                            Text(text = "نسبة العمولة", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_commission_rate), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
                                 text = "${userProfile.agentCommissionPercent}%",
                                 fontSize = 12.sp,
@@ -605,7 +606,7 @@ fun ProfileScreen(
                             )
                         }
                         Column {
-                            Text(text = "تاريخ الانضمام", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_joined_at), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
                                 text = userProfile.agencyJoinedDate,
                                 fontSize = 12.sp,
@@ -622,7 +623,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text(text = "المدير المسؤول", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_manager), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
                                 text = userProfile.agencyManagerName,
                                 fontSize = 12.sp,
@@ -631,16 +632,16 @@ fun ProfileScreen(
                             )
                         }
                         Column {
-                            Text(text = "الوكلاء التابعون", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_sub_agents), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
-                                text = "${userProfile.subAgentsCount} وكلاء",
+                                text = stringResource(R.string.profile_sub_agents_count, userProfile.subAgentsCount),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.textPrimary
                             )
                         }
                         Column {
-                            Text(text = "أرباح العمولات المتراكمة", fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.profile_commission_earnings), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
                             Text(
                                 text = "${userProfile.subAgentsEarningsCoins} 🪙",
                                 fontSize = 12.sp,
@@ -688,13 +689,13 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "إعدادات الحساب والملف ⚙️",
+                                    text = stringResource(R.string.profile_settings_title),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = HuhTheme.colors.textPrimary
                                 )
                                 Text(
-                                    text = "إدارة البيانات الشخصية ومعلومات التواصل",
+                                    text = stringResource(R.string.profile_settings_subtitle),
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -707,7 +708,7 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "تعديل",
+                                contentDescription = stringResource(R.string.profile_edit_action),
                                 tint = HuhTheme.colors.primary
                             )
                         }
@@ -722,7 +723,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "الاسم المسجل:", fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.profile_label_name), fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
                         Text(text = userProfile.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -730,7 +731,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "الدولة والمنطقة:", fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.profile_label_country), fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
                         Text(text = userProfile.country, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -738,9 +739,9 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "رقم الهاتف المحمول:", fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.profile_label_phone), fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
                         Text(
-                            text = userProfile.phoneNumber.ifEmpty { "غير محدد" },
+                            text = if (userProfile.phoneNumber.isEmpty()) stringResource(R.string.profile_not_set) else userProfile.phoneNumber,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
@@ -751,9 +752,9 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "حالة التحقق من العمر:", fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
+                        Text(text = stringResource(R.string.profile_label_age_status), fontSize = 12.sp, color = HuhTheme.colors.textSecondary)
                         Text(
-                            text = if (userProfile.ageVerified) "معتمد (+18) ✅" else "قيد التحقق",
+                            text = if (userProfile.ageVerified) stringResource(R.string.profile_age_verified) else stringResource(R.string.profile_age_pending),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (userProfile.ageVerified) Color(0xFF10B981) else Color(0xFFF59E0B)
@@ -794,13 +795,13 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "حسابك مرقّى كـ 'وكيل معتمد' 🌟",
+                                    text = stringResource(R.string.profile_agent_badge),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = HuhTheme.colors.textPrimary
                                 )
                                 Text(
-                                    text = "نسبة عمولتك المعتمدة: ${userProfile.agentCommissionPercent}%",
+                                    text = stringResource(R.string.profile_agent_commission, userProfile.agentCommissionPercent),
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.gold
                                 )
@@ -838,13 +839,13 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "حماية الخصوصية ومنع التقاط وتسجيل الشاشة",
+                                text = stringResource(R.string.profile_privacy_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.textPrimary
                             )
                             Text(
-                                text = "مفعّل عبر FLAG_SECURE على الشاشات الحساسة",
+                                text = stringResource(R.string.profile_privacy_note),
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.success
                             )
@@ -852,7 +853,7 @@ fun ProfileScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "تُطبّق حماية منع التقاط وتسجيل الشاشة (FLAG_SECURE) تلقائياً أثناء المكالمات الفردية، الدردشة الخاصة، المحفظة، وبوابة الوكالات لحماية خصوصية الأعضاء.",
+                        text = stringResource(R.string.profile_privacy_body),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary,
                         lineHeight = 16.sp
@@ -1017,8 +1018,8 @@ fun ProfileScreen(
                             Icon(imageVector = Icons.Default.Notifications, contentDescription = null, tint = HuhTheme.colors.gold)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(text = "مركز إشعارات العمولات والإحالات", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HuhTheme.colors.textPrimary)
-                                Text(text = "عرض وتتبع تنبيهات الإحالات وأرباح العمولات الفورية", fontSize = 11.sp, color = HuhTheme.colors.textSecondary)
+                                Text(text = stringResource(R.string.profile_notifications_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HuhTheme.colors.textPrimary)
+                                Text(text = stringResource(R.string.profile_notifications_subtitle), fontSize = 11.sp, color = HuhTheme.colors.textSecondary)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1028,7 +1029,7 @@ fun ProfileScreen(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = "$unreadNotificationCount جديد",
+                                        text = stringResource(R.string.profile_notifications_new, unreadNotificationCount),
                                         color = HuhTheme.colors.onPrimary,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1141,7 +1142,7 @@ fun ProfileScreen(
             },
             title = {
                 Text(
-                    text = "تعديل إعدادات الحساب ⚙️",
+                    text = stringResource(R.string.profile_edit_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = HuhTheme.colors.textPrimary
@@ -1153,7 +1154,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "قم بتحديث بيانات حسابك ومعلومات ملفك الشخصي:",
+                        text = stringResource(R.string.profile_edit_instructions),
                         fontSize = 12.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -1161,7 +1162,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = editName,
                         onValueChange = { editName = it },
-                        label = { Text("الاسم المستعار / الظاهر") },
+                        label = { Text(stringResource(R.string.profile_field_display_name)) },
                         leadingIcon = {
                             Icon(Icons.Default.Person, contentDescription = null, tint = HuhTheme.colors.primary)
                         },
@@ -1174,7 +1175,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = editBio,
                         onValueChange = { editBio = it },
-                        label = { Text("النبذة الشخصية (Bio)") },
+                        label = { Text(stringResource(R.string.profile_field_bio)) },
                         leadingIcon = {
                             Icon(Icons.Default.Info, contentDescription = null, tint = HuhTheme.colors.primary)
                         },
@@ -1187,7 +1188,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = editCountry,
                         onValueChange = { editCountry = it },
-                        label = { Text("الدولة / المنطقة") },
+                        label = { Text(stringResource(R.string.profile_field_country)) },
                         leadingIcon = {
                             Icon(Icons.Default.Public, contentDescription = null, tint = HuhTheme.colors.primary)
                         },
@@ -1200,7 +1201,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = editPhone,
                         onValueChange = { editPhone = it },
-                        label = { Text("رقم الهاتف المحمول") },
+                        label = { Text(stringResource(R.string.profile_field_phone)) },
                         leadingIcon = {
                             Icon(Icons.Default.Phone, contentDescription = null, tint = HuhTheme.colors.primary)
                         },
@@ -1225,7 +1226,7 @@ fun ProfileScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary),
                     modifier = Modifier.testTag("save_account_settings_button")
                 ) {
-                    Text("حفظ التغييرات", color = Color.White)
+                    Text(stringResource(R.string.profile_save), color = Color.White)
                 }
             },
             dismissButton = {
@@ -1233,7 +1234,7 @@ fun ProfileScreen(
                     onClick = { showEditAccountDialog = false },
                     modifier = Modifier.testTag("cancel_edit_account_settings_button")
                 ) {
-                    Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                    Text(stringResource(R.string.profile_cancel), color = HuhTheme.colors.textSecondary)
                 }
             },
             containerColor = HuhTheme.colors.surfaceElevated
@@ -1267,7 +1268,7 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "إغلاق",
+                                contentDescription = stringResource(R.string.profile_close),
                                 tint = HuhTheme.colors.textPrimary
                             )
                         }
