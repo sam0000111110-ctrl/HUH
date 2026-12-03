@@ -829,6 +829,31 @@ export function createCallServer({
           }
 
           matchResult.wallet = callerCapture.wallet;
+
+          // The app's in-match chat lives in Firestore matches/{matchId}/messages and
+          // firestore.rules resolves participants from the parent doc. Only the server
+          // creates it, so both sides get a working chat (a client-created doc could
+          // claim any participant).
+          try {
+            await adminBridge.setDocument({
+              path: `matches/${matchResult.matchId}`,
+              fields: {
+                matchId: matchResult.matchId,
+                participantIds: [String(user.uid), String(matchResult.partnerUid || '')].filter(Boolean),
+                chatType: matchResult.chatType || 'VIDEO',
+                createdAt: new Date(),
+                createdBy: 'server'
+              }
+            });
+          } catch (matchDocErr) {
+            console.error(JSON.stringify({
+              level: 'warn',
+              msg: 'match_doc_write_failed',
+              matchId: matchResult.matchId,
+              error: matchDocErr && matchDocErr.message ? matchDocErr.message : String(matchDocErr)
+            }));
+          }
+
           await activeLedger.recordServerActivity({ uid: user.uid, activityType: 'MATCH_COMPLETED', count: 1 });
           if (matchResult.partnerUid) {
             await activeLedger.recordServerActivity({ uid: matchResult.partnerUid, activityType: 'MATCH_COMPLETED', count: 1 });
