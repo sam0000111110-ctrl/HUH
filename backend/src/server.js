@@ -11,6 +11,7 @@ import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
+import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -270,7 +271,28 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
 
   const rateLimiter = createRateLimiter(env);
+  const logger = createLogger({ env });
+  const metrics = createMetrics();
+  const countRateLimited = metrics.counter('http_rate_limited_total');
   const server = http.createServer(async (req, res) => {
+    const startedAtNs = process.hrtime.bigint();
+    const requestId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    const requestPath = String(req.url || '/').split('?')[0];
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAtNs) / 1e6;
+      const route = routeLabel(requestPath);
+      metrics.inc('http_requests_total', { method: req.method || 'GET', route, status: String(res.statusCode) });
+      metrics.observe('http_request_duration_ms', durationMs, { route });
+      logger.info('http_request', {
+        requestId,
+        method: req.method || 'GET',
+        path: requestPath,
+        status: res.statusCode,
+        durationMs: Math.round(durationMs * 10) / 10,
+        ip: getClientIp(req, env)
+      });
+    });
     try {
       applySecurityHeaders(res);
       const parsedUrl = new URL(req.url || '/', 'http://localhost');
@@ -280,9 +302,17 @@ export function createCallServer({
       if (method === 'GET' && pathname === '/live') {
         return sendJson(res, 200, { status: 'alive' });
       }
+      if (method === 'GET' && pathname === '/metrics') {
+        if (!isMetricsAuthorized(env, req.headers)) {
+          return sendJson(res, 403, { error: 'FORBIDDEN', message: 'Metrics are not public' });
+        }
+        res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(metrics.render());
+      }
       if (pathname !== '/health' && pathname !== '/ready') {
         const verdict = rateLimiter.check(getClientIp(req, env));
         if (!verdict.allowed) {
+          countRateLimited();
           res.setHeader('Retry-After', String(verdict.retryAfterSec));
           return sendJson(res, 429, { error: 'RATE_LIMITED', message: 'Too many requests' });
         }
@@ -1529,7 +1559,13 @@ export function createCallServer({
         });
       }
       // Never leak stack traces or API secrets in HTTP responses
-      console.error(JSON.stringify({ level: 'error', msg: 'unhandled_request_error', method: req.method, path: req.url?.split('?')[0], error: err?.message }));
+      metrics.inc('http_unhandled_errors_total', { route: routeLabel(requestPath) });
+      logger.error('unhandled_request_error', {
+        requestId,
+        method: req.method,
+        path: requestPath,
+        error: err?.message
+      });
       return sendJson(res, 500, {
         error: 'INTERNAL_ERROR',
         message: 'حدث خطأ داخلي في الخادم'
