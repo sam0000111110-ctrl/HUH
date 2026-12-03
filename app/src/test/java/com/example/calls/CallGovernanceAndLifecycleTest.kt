@@ -408,6 +408,7 @@ class CallGovernanceAndLifecycleTest {
             override suspend fun endCall(bearerToken: String, callId: String, body: EndCallRequestDto) = throw UnsupportedOperationException()
             override suspend fun updateGovernanceConfig(bearerToken: String, config: CallConfigDto) = throw UnsupportedOperationException()
             override suspend fun getGovernanceConfig(bearerToken: String) = throw UnsupportedOperationException()
+            override suspend fun ackRing(bearerToken: String, callId: String) = throw UnsupportedOperationException()
         }
 
         val noAuthManager = CallGovernanceManager(

@@ -3,6 +3,7 @@ import http from 'node:http';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
+import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore, SERVER_GIFT_CATALOG } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
@@ -294,6 +295,15 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
   // Call-reliability thresholds and flags: one place, resolved once, served to the app.
   const callReliabilityConfig = resolveCallReliabilityConfig(env);
+  // Ring retries are bounded by the call-reliability config, and off unless the incoming-call
+  // flag is on. A dropped push is otherwise a missed call nobody can explain.
+  const ringRetry = new RingRetryScheduler({
+    engine: null,
+    push,
+    maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCount : 0,
+    intervalMs: callReliabilityConfig.incoming.pushRetryIntervalMs
+  });
+  ringRetry.engine = callEngine;
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -1180,7 +1190,17 @@ export function createCallServer({
         await persistCallMutation({ calls: [result.call] });
         // Best effort: a failed notification must never fail the call itself.
         await push.notifyIncomingCall({ call: result.call }).catch(() => {});
+        ringRetry.start(result.call.callId);
         return sendJson(res, 201, result);
+      }
+
+      const ringAckMatch = pathname.match(/^\/api\/calls\/([^/]+)\/ring-ack$/);
+      if (method === 'POST' && ringAckMatch) {
+        const callId = ringAckMatch[1];
+        const acked = callEngine.ackRing({ callId, actorId: user.uid });
+        ringRetry.stop(callId);
+        if (acked) await persistCallMutation({ calls: [acked] });
+        return sendJson(res, 200, { acked: Boolean(acked), callId });
       }
 
       const acceptMatch = pathname.match(/^\/api\/calls\/([^/]+)\/accept$/);
@@ -1196,6 +1216,7 @@ export function createCallServer({
       const rejectMatch = pathname.match(/^\/api\/calls\/([^/]+)\/reject$/);
       if (method === 'POST' && rejectMatch) {
         const body = await readJsonBody(req);
+        ringRetry.stop(rejectMatch[1]);
         const result = await callEngine.rejectCall({
           callId: rejectMatch[1],
           actorId: user.uid,
@@ -1230,6 +1251,7 @@ export function createCallServer({
       const endMatch = pathname.match(/^\/api\/calls\/([^/]+)\/end$/);
       if (method === 'POST' && endMatch) {
         const body = await readJsonBody(req);
+        ringRetry.stop(endMatch[1]);
         const result = await callEngine.endCall({
           callId: endMatch[1],
           actorId: user.uid,

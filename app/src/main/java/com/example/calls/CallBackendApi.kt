@@ -105,6 +105,12 @@ interface CallBackendApi {
         @Body body: InitiateCallRequestDto
     ): Response<InitiateCallResponseDto>
 
+    @POST("api/calls/{callId}/ring-ack")
+    suspend fun ackRing(
+        @Header("Authorization") bearerToken: String,
+        @Path("callId") callId: String
+    ): Response<Unit>
+
     @POST("api/calls/{callId}/accept")
     suspend fun acceptCall(
         @Header("Authorization") bearerToken: String,

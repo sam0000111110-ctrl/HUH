@@ -538,6 +538,7 @@ export class AuthoritativeCallEngine {
       endedAt: null,
       reconnectingStartedAt: null,
       pendingPeerLeaveAt: null,
+      ringAckedAt: null,
       disconnectedGapMs: 0,
       connectedDurationSeconds: 0,
       billedMinutes: 0,
@@ -867,6 +868,20 @@ export class AuthoritativeCallEngine {
     const call = this.calls.get(callId);
     if (!call || TERMINAL_STATUSES.has(call.status)) return null;
     call.pendingPeerLeaveAt = nowMs;
+    return { ...call };
+  }
+
+  /**
+   * The callee's device confirms the ring reached it. Used to stop push retries and, later, to
+   * tell "nobody answered" apart from "the ring never arrived".
+   */
+  ackRing({ callId, actorId = null, nowMs = this.now() } = {}) {
+    const call = this.calls.get(callId);
+    if (!call) return null;
+    if (actorId && String(actorId) !== call.calleeId && String(actorId) !== call.callerId) return null;
+    if (call.ringAckedAt == null) {
+      call.ringAckedAt = nowMs;
+    }
     return { ...call };
   }
 

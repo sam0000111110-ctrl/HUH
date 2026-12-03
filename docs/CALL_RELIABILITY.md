@@ -25,7 +25,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | Flag | What it changes | Rollback |
 | --- | --- | --- |
 | `graceHangup` | A transient peer or room loss no longer ends the call: the server records the leave and waits, the app shows "reconnecting" and cancels if the peer returns | set `false` |
-| `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout | set `false` |
+| `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout; the push is re-sent until the device acknowledges the ring (`POST /api/calls/:id/ring-ack`), up to `pushRetryCount` times | set `false` |
 | `telemetry` | Per-call correlation, timeline and quality samples | set `false` |
 | `stateMachine` | Server-authoritative call state, zombie cleanup and the rejoin window | set `false` |
 | `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations | set `false` |
