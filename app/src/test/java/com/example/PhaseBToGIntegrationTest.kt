@@ -49,7 +49,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "ar")
 class PhaseBToGIntegrationTest {
 
     @get:Rule
@@ -99,8 +99,8 @@ class PhaseBToGIntegrationTest {
 
         composeRule.onNodeWithText("Hello my friend").assertIsDisplayed()
         composeRule.onNodeWithText("مرحباً يا صديقي").assertIsDisplayed()
-        composeRule.onNodeWithText("🎤 رسالة صوتية (AAC)").assertIsDisplayed()
-        composeRule.onNodeWithText("المدة: 7 ثانية").assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.pchat_voice_message_aac)).assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.pchat_voice_duration, 7)).assertIsDisplayed()
     }
 
     @Test
