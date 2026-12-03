@@ -26,12 +26,12 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
     && yes | sdkmanager --licenses >/dev/null \
     && sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null
 
-# Actions runner binaries. _work and .gradle must PRE-EXIST with runner
+# Actions runner binaries. work and .gradle must PRE-EXIST with runner
 # ownership: docker initializes a fresh named volume from the image path's
 # content and ownership, and a path that does not exist in the image becomes
 # a root-owned volume the runner user cannot write to (jobs die in seconds).
 RUN useradd -m runner \
-    && mkdir -p /actions-runner/_work /opt/hostedtoolcache /home/runner/.gradle \
+    && mkdir -p /opt/hostedtoolcache /home/runner/.gradle /home/runner/work \
     && curl -fsSL -o /tmp/runner.tar.gz https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \
     && tar -xzf /tmp/runner.tar.gz -C /actions-runner \
     && rm /tmp/runner.tar.gz \

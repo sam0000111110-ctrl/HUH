@@ -49,7 +49,7 @@ fi
   --token "${TOKEN}" \
   --name "${RUNNER_NAME}" \
   --labels "${RUNNER_LABELS}" \
-  --work _work
+  --work /home/runner/work
 
 echo "Runner online as ${RUNNER_NAME} (labels: ${RUNNER_LABELS}). Waiting for one job..."
 ./run.sh
