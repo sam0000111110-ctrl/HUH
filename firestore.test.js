@@ -77,7 +77,6 @@ test("User profile creation blocks privilege escalation and allows safe defaults
       isHost: false,
       ageVerified: false,
       ageVerificationStatus: "UNVERIFIED",
-      pointsBalance: 0,
       profileVisibility: "PUBLIC",
       directMessagePermission: "EVERYONE",
       createdAt: now,
@@ -99,6 +98,44 @@ test("User profile creation blocks privilege escalation and allows safe defaults
     aliceDb.collection("users").doc(ALICE_UID).update({
       bio: "Hello HUH!",
       profileVisibility: "FRIENDS_ONLY",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("A profile document can never carry a coin balance", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+  const baseProfile = {
+    uid: ALICE_UID,
+    displayName: "Alice",
+    isAdmin: false,
+    isAgent: false,
+    isHost: false,
+    ageVerified: false,
+    ageVerificationStatus: "UNVERIFIED",
+    profileVisibility: "PUBLIC",
+    directMessagePermission: "EVERYONE",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // Even a zero balance is refused: the field has no business on a public profile.
+  for (const field of ["pointsBalance", "hostEarningsCoins", "subAgentsEarningsCoins", "heldCoins", "debtCoins"]) {
+    await assertFails(
+      aliceDb.collection("users").doc(ALICE_UID).set({ ...baseProfile, [field]: 0 })
+    );
+  }
+
+  // A clean profile is accepted and readable by another signed-in user.
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(baseProfile));
+  await assertSucceeds(bobDb.collection("users").doc(ALICE_UID).get());
+
+  // And a later update cannot smuggle a balance in.
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      hostEarningsCoins: 5000,
       updatedAt: new Date(Date.now() - 500),
     })
   );
@@ -411,7 +448,6 @@ test("Email and date of birth are private: not on the profile, owner-only in pri
     isAdmin: false,
     ageVerified: false,
     ageVerificationStatus: "UNVERIFIED",
-    pointsBalance: 0,
     profileVisibility: "PUBLIC",
     createdAt: now,
     updatedAt: now,

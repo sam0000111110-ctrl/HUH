@@ -10,6 +10,7 @@ import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeE
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
+import { buildPoolConfig } from './pgResilience.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
@@ -176,7 +177,8 @@ export function createCallServer({
       poolPromise = import('pg').then(({ Pool }) => {
         sharedPool = new Pool({
           connectionString: env.DATABASE_URL,
-          ssl: buildPostgresSsl(env)
+          ssl: buildPostgresSsl(env),
+          ...buildPoolConfig(env)
         });
         return sharedPool;
       });
