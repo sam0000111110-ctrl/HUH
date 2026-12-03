@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import androidx.annotation.Keep
+import com.example.calls.CallReliabilityConfigDto
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import okhttp3.OkHttpClient
@@ -750,6 +751,9 @@ data class StreamSessionResponseDto(
 interface BackendPlatformApi {
     @GET("api/config/flags")
     suspend fun getFeatureFlags(): Response<FeatureFlagsDto>
+
+    @GET("api/config/call-reliability")
+    suspend fun getCallReliabilityConfig(): Response<CallReliabilityConfigDto>
 
     /**
      * Copy overrides for [lang]. Sending the ETag of the table already on the device turns

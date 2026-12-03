@@ -1,0 +1,232 @@
+/**
+ * Call-reliability configuration: every threshold the call stack uses, resolved from the
+ * environment once at boot and served to the app.
+ *
+ * Two rules from the reliability plan live here:
+ *  - the server owns every threshold, and the app clamps what it receives;
+ *  - every behaviour change is a flag, and every flag defaults to OFF, so a build with no
+ *    environment set behaves exactly like today's build.
+ *
+ * Values are clamped to a safe range: a typo in the environment can make a call worse, but
+ * it can never make a grace period negative or a sampling loop spin.
+ */
+
+function parseBoolFlag(value, defaultValue = false) {
+  if (value === undefined || value === null || String(value).trim() === '') return defaultValue;
+  const raw = String(value).trim().toLowerCase();
+  if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
+  return defaultValue;
+}
+
+function clampInt(value, [min, max], fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  const rounded = Math.round(parsed);
+  if (rounded < min) return min;
+  if (rounded > max) return max;
+  return rounded;
+}
+
+function envInt(env, name, bounds, fallback) {
+  return clampInt(env?.[name], bounds, fallback);
+}
+
+/** Every flag is OFF unless the environment turns it on. */
+export const CALL_RELIABILITY_FLAGS = Object.freeze({
+  graceHangup: false,
+  incomingCallUi: false,
+  telemetry: false,
+  stateMachine: false,
+  signalingReliability: false,
+  fastDeathDetection: false,
+  recoveryLadder: false,
+  networkChangeTrigger: false,
+  turnConfig: false,
+  honestConnected: false,
+  startupSpeed: false,
+  osSurvival: false,
+  interruptions: false,
+  degradationLadder: false,
+  causeAttribution: false,
+  audioPriority: false,
+  dataSaver: false
+});
+
+/** Environment variable per flag: CALL_RELIABILITY_GRACE_HANGUP, CALL_RELIABILITY_TELEMETRY, ... */
+export function flagEnvName(flag) {
+  return `CALL_RELIABILITY_${flag.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
+}
+
+/** Safety bounds, shared with the app so both sides clamp identically. */
+export const CALL_RELIABILITY_BOUNDS = Object.freeze({
+  peerLeaveGraceMs: [0, 15000],
+  roomDisconnectGraceMs: [0, 20000],
+  webhookLeaveGraceMs: [0, 30000],
+  localSampleMs: [1000, 30000],
+  serverSampleMs: [2000, 60000],
+  retentionDays: [1, 90],
+  mosHysteresisMs: [0, 30000],
+  oneWayAudioWindowMs: [2000, 30000],
+  rejoinWindowMs: [0, 120000],
+  zombieTimeoutMs: [10000, 300000],
+  heartbeatMs: [500, 5000],
+  firstWaitMs: [0, 10000],
+  iceRestartTimeoutMs: [2000, 20000],
+  relayTimeoutMs: [2000, 30000],
+  rebuildTimeoutMs: [2000, 30000],
+  maxAttempts: [1, 5],
+  circuitBreakerFailures: [1, 5],
+  packetStallMs: [1000, 15000],
+  credentialTtlSeconds: [600, 86400],
+  forceRelayAfterFailures: [1, 5],
+  downswitchSamples: [1, 10],
+  upswitchStableMs: [2000, 60000],
+  cooldownMs: [1000, 60000],
+  videoBitrateMobileKbps: [100, 4000],
+  videoBitrateTurnKbps: [100, 4000],
+  audioBitrateKbps: [8, 128],
+  pushRetryCount: [0, 10],
+  pushRetryIntervalMs: [1000, 15000],
+  notificationTimeoutMs: [5000, 120000],
+  degradationScoreThreshold: [1, 5],
+  recoveryScoreThreshold: [1, 5]
+});
+
+/**
+ * The full configuration. Defaults are what the plan calls "bundled defaults": they are the
+ * values used when the environment says nothing, and the values the app falls back to when it
+ * has never reached the server.
+ */
+export function defaultCallReliabilityConfig() {
+  return {
+    version: 1,
+    flags: { ...CALL_RELIABILITY_FLAGS },
+    grace: {
+      peerLeaveGraceMs: 5000,
+      roomDisconnectGraceMs: 8000,
+      webhookLeaveGraceMs: 10000
+    },
+    telemetry: {
+      localSampleMs: 2000,
+      serverSampleMs: 5000,
+      retentionDays: 30,
+      mosHysteresisMs: 4000,
+      oneWayAudioWindowMs: 6000
+    },
+    stateMachine: {
+      rejoinWindowMs: 30000,
+      zombieTimeoutMs: 60000,
+      heartbeatMs: 5000
+    },
+    recovery: {
+      firstWaitMs: 2000,
+      iceRestartTimeoutMs: 5000,
+      relayTimeoutMs: 8000,
+      rebuildTimeoutMs: 10000,
+      maxAttempts: 3,
+      circuitBreakerFailures: 2
+    },
+    death: {
+      heartbeatMs: 1000,
+      packetStallMs: 3000
+    },
+    turn: {
+      credentialTtlSeconds: 3600,
+      forceRelayAfterFailures: 2
+    },
+    degrade: {
+      downswitchSamples: 3,
+      upswitchStableMs: 15000,
+      cooldownMs: 10000,
+      videoBitrateMobileKbps: 600,
+      videoBitrateTurnKbps: 400,
+      audioBitrateKbps: 32,
+      degradationScoreThreshold: 3,
+      recoveryScoreThreshold: 4
+    },
+    incoming: {
+      pushRetryCount: 4,
+      pushRetryIntervalMs: 5000,
+      notificationTimeoutMs: 45000
+    }
+  };
+}
+
+/**
+ * Resolves the configuration from the environment. Anything missing or malformed keeps its
+ * default; anything out of range is clamped into [CALL_RELIABILITY_BOUNDS].
+ */
+export function resolveCallReliabilityConfig(env = process.env) {
+  const base = defaultCallReliabilityConfig();
+
+  const flags = { ...CALL_RELIABILITY_FLAGS };
+  for (const flag of Object.keys(CALL_RELIABILITY_FLAGS)) {
+    flags[flag] = parseBoolFlag(env?.[flagEnvName(flag)], false);
+  }
+
+  const bounded = (section, key) => {
+    const bounds = CALL_RELIABILITY_BOUNDS[key];
+    const fallback = base[section][key];
+    const envName = `CALL_${key.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
+    return envInt(env, envName, bounds, fallback);
+  };
+
+  return {
+    version: base.version,
+    flags,
+    grace: {
+      peerLeaveGraceMs: bounded('grace', 'peerLeaveGraceMs'),
+      roomDisconnectGraceMs: bounded('grace', 'roomDisconnectGraceMs'),
+      webhookLeaveGraceMs: bounded('grace', 'webhookLeaveGraceMs')
+    },
+    telemetry: {
+      localSampleMs: bounded('telemetry', 'localSampleMs'),
+      serverSampleMs: bounded('telemetry', 'serverSampleMs'),
+      retentionDays: bounded('telemetry', 'retentionDays'),
+      mosHysteresisMs: bounded('telemetry', 'mosHysteresisMs'),
+      oneWayAudioWindowMs: bounded('telemetry', 'oneWayAudioWindowMs')
+    },
+    stateMachine: {
+      rejoinWindowMs: bounded('stateMachine', 'rejoinWindowMs'),
+      zombieTimeoutMs: bounded('stateMachine', 'zombieTimeoutMs'),
+      heartbeatMs: bounded('stateMachine', 'heartbeatMs')
+    },
+    recovery: {
+      firstWaitMs: bounded('recovery', 'firstWaitMs'),
+      iceRestartTimeoutMs: bounded('recovery', 'iceRestartTimeoutMs'),
+      relayTimeoutMs: bounded('recovery', 'relayTimeoutMs'),
+      rebuildTimeoutMs: bounded('recovery', 'rebuildTimeoutMs'),
+      maxAttempts: bounded('recovery', 'maxAttempts'),
+      circuitBreakerFailures: bounded('recovery', 'circuitBreakerFailures')
+    },
+    death: {
+      heartbeatMs: bounded('death', 'heartbeatMs'),
+      packetStallMs: bounded('death', 'packetStallMs')
+    },
+    turn: {
+      credentialTtlSeconds: bounded('turn', 'credentialTtlSeconds'),
+      forceRelayAfterFailures: bounded('turn', 'forceRelayAfterFailures')
+    },
+    degrade: {
+      downswitchSamples: bounded('degrade', 'downswitchSamples'),
+      upswitchStableMs: bounded('degrade', 'upswitchStableMs'),
+      cooldownMs: bounded('degrade', 'cooldownMs'),
+      videoBitrateMobileKbps: bounded('degrade', 'videoBitrateMobileKbps'),
+      videoBitrateTurnKbps: bounded('degrade', 'videoBitrateTurnKbps'),
+      audioBitrateKbps: bounded('degrade', 'audioBitrateKbps'),
+      degradationScoreThreshold: bounded('degrade', 'degradationScoreThreshold'),
+      recoveryScoreThreshold: bounded('degrade', 'recoveryScoreThreshold')
+    },
+    incoming: {
+      pushRetryCount: bounded('incoming', 'pushRetryCount'),
+      pushRetryIntervalMs: bounded('incoming', 'pushRetryIntervalMs'),
+      notificationTimeoutMs: bounded('incoming', 'notificationTimeoutMs')
+    }
+  };
+}
+
+/** True when [flag] is enabled in a resolved config. Unknown flags are off. */
+export function isCallReliabilityFlagOn(config, flag) {
+  return Boolean(config?.flags?.[flag]);
+}

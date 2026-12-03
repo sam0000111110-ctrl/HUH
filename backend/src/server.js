@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
+import { resolveCallReliabilityConfig } from './callReliability.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore, SERVER_GIFT_CATALOG } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
@@ -291,6 +292,8 @@ export function createCallServer({
     return { ...rtResult, endedCallIds: endedCalls.map((c) => c.callId) };
   };
   const featureFlags = resolveFeatureFlags(env);
+  // Call-reliability thresholds and flags: one place, resolved once, served to the app.
+  const callReliabilityConfig = resolveCallReliabilityConfig(env);
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -412,6 +415,12 @@ export function createCallServer({
 
       if (method === 'GET' && pathname === '/api/config/flags') {
         return sendJson(res, 200, featureFlags);
+      }
+
+      // Public like /api/config/flags: the app needs the thresholds before it can place a
+      // call, and every flag in here is OFF unless the server environment turns it on.
+      if (method === 'GET' && pathname === '/api/config/call-reliability') {
+        return sendJson(res, 200, callReliabilityConfig);
       }
 
       // Public: the app fetches these overrides at startup and falls back to its own

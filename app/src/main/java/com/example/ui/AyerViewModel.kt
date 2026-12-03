@@ -546,6 +546,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             callGovernanceManager.ensureDefaultConfig()
             repository.refreshFeatureFlags()
+            repository.refreshCallReliability()
         }
 
         val firebaseAuth = auth
