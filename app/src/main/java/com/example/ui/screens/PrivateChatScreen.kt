@@ -88,6 +88,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -145,10 +147,10 @@ fun PrivateChatScreen(
             voiceHelper.startRecording()
                 .onSuccess { isRecordingVoice = true }
                 .onFailure { err ->
-                    Toast.makeText(context, err.message ?: "تعذر بدء التسجيل الصوتي", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, err.message ?: context.getString(R.string.pchat_record_start_failed), Toast.LENGTH_SHORT).show()
                 }
         } else {
-            Toast.makeText(context, "يرجى منح صلاحية الميكروفون لإرسال رسالة صوتية", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.pchat_mic_permission_needed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -230,7 +232,7 @@ fun PrivateChatScreen(
                                 fontSize = 15.sp
                             )
                             Text(
-                                text = if (friend.isOnline) "🟢 متصل الآن • محادثة مشفرة" else "⚪ غير متصل",
+                                text = if (friend.isOnline) stringResource(R.string.pchat_online_encrypted) else stringResource(R.string.pchat_offline),
                                 color = HuhTheme.colors.tertiary,
                                 fontSize = 11.sp
                             )
@@ -241,7 +243,7 @@ fun PrivateChatScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "رجوع",
+                            contentDescription = stringResource(R.string.pchat_back),
                             tint = HuhTheme.colors.textPrimary
                         )
                     }
@@ -251,7 +253,7 @@ fun PrivateChatScreen(
                     IconButton(onClick = { viewModel.startCallWithFriend(friend, isVideo = false) }) {
                         Icon(
                             imageVector = Icons.Default.Call,
-                            contentDescription = "اتصال صوتي",
+                            contentDescription = stringResource(R.string.pchat_voice_call),
                             tint = HuhTheme.colors.primary
                         )
                     }
@@ -260,7 +262,7 @@ fun PrivateChatScreen(
                     IconButton(onClick = { viewModel.startCallWithFriend(friend, isVideo = true) }) {
                         Icon(
                             imageVector = Icons.Default.Videocam,
-                            contentDescription = "اتصال مرئي",
+                            contentDescription = stringResource(R.string.pchat_video_call),
                             tint = HuhTheme.colors.gold
                         )
                     }
@@ -269,7 +271,7 @@ fun PrivateChatScreen(
                     IconButton(onClick = { showOptionsMenu = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "إعدادات الصداقة المتقدمة",
+                            contentDescription = stringResource(R.string.pchat_friendship_settings),
                             tint = HuhTheme.colors.textPrimary
                         )
                     }
@@ -282,7 +284,7 @@ fun PrivateChatScreen(
                         minWidth = 200.dp
                     ) {
                         SmoothDropdownMenuItem(
-                            text = { Text("تخصيص خلفية المحادثة", color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
+                            text = { Text(stringResource(R.string.pchat_customize_background), color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Default.Palette, null, tint = HuhTheme.colors.primary, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showOptionsMenu = false
@@ -290,7 +292,7 @@ fun PrivateChatScreen(
                             }
                         )
                         SmoothDropdownMenuItem(
-                            text = { Text("مسح سجل المحادثة", color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
+                            text = { Text(stringResource(R.string.pchat_clear_history), color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = HuhTheme.colors.gold, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showOptionsMenu = false
@@ -298,7 +300,7 @@ fun PrivateChatScreen(
                             }
                         )
                         SmoothDropdownMenuItem(
-                            text = { Text("الإبلاغ عن المستخدم", color = Color(0xFFFACC15), fontSize = 13.sp) },
+                            text = { Text(stringResource(R.string.pchat_report_user), color = Color(0xFFFACC15), fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Default.Report, null, tint = Color(0xFFFACC15), modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showOptionsMenu = false
@@ -306,7 +308,7 @@ fun PrivateChatScreen(
                             }
                         )
                         SmoothDropdownMenuItem(
-                            text = { Text("إلغاء الصداقة", color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
+                            text = { Text(stringResource(R.string.pchat_unfriend), color = HuhTheme.colors.textPrimary, fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Default.PersonRemove, null, tint = HuhTheme.colors.textSecondary, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showOptionsMenu = false
@@ -315,7 +317,7 @@ fun PrivateChatScreen(
                             }
                         )
                         SmoothDropdownMenuItem(
-                            text = { Text("حظر المستخدم نهائيًا", color = HuhTheme.colors.error, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
+                            text = { Text(stringResource(R.string.pchat_block_user), color = HuhTheme.colors.error, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
                             leadingIcon = { Icon(Icons.Default.Block, null, tint = HuhTheme.colors.error, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showOptionsMenu = false
@@ -423,7 +425,7 @@ fun PrivateChatScreen(
                             Icon(Icons.Default.Mic, null, tint = HuhTheme.colors.error)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = String.format("جارٍ التسجيل (%d:%02d)...", recordingSeconds / 60, recordingSeconds % 60),
+                                text = stringResource(R.string.pchat_recording_timer, recordingSeconds / 60, recordingSeconds % 60),
                                 color = HuhTheme.colors.textPrimary,
                                 fontWeight = FontWeight.Bold
                             )
@@ -435,7 +437,7 @@ fun PrivateChatScreen(
                                     isRecordingVoice = false
                                 }
                             ) {
-                                Text("إلغاء", color = HuhTheme.colors.error)
+                                Text(stringResource(R.string.pchat_cancel), color = HuhTheme.colors.error)
                             }
                             Button(
                                 onClick = {
@@ -450,12 +452,12 @@ fun PrivateChatScreen(
                                             )
                                         }
                                         .onFailure { err ->
-                                            Toast.makeText(context, err.message ?: "تعذر حفظ المقطع الصوتي", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, err.message ?: context.getString(R.string.pchat_voice_save_failed), Toast.LENGTH_SHORT).show()
                                         }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.success)
                             ) {
-                                Text("إرسال", color = Color.White)
+                                Text(stringResource(R.string.pchat_send), color = Color.White)
                             }
                         }
                     }
@@ -479,7 +481,7 @@ fun PrivateChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("الخط:", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                        Text(stringResource(R.string.pchat_font_label), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                         listOf("#FFFFFF", "#FACC15", "#38BDF8", "#F43F5E", "#10B981").forEach { hex ->
                             Box(
                                 modifier = Modifier
@@ -497,7 +499,7 @@ fun PrivateChatScreen(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        Text("الفقاعة:", color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                        Text(stringResource(R.string.pchat_bubble_label), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                         listOf("#1E1B2E", "#3B82F6", "#4C1D95", "#065F46", "#831843").forEach { hex ->
                             Box(
                                 modifier = Modifier
@@ -530,7 +532,7 @@ fun PrivateChatScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Image,
-                                    contentDescription = "إرسال صورة مغلقة",
+                                    contentDescription = stringResource(R.string.pchat_send_locked_image),
                                     tint = HuhTheme.colors.gold,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -551,7 +553,7 @@ fun PrivateChatScreen(
                                         voiceHelper.startRecording()
                                             .onSuccess { isRecordingVoice = true }
                                             .onFailure { err ->
-                                                Toast.makeText(context, err.message ?: "تعذر بدء التسجيل الصوتي", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, err.message ?: context.getString(R.string.pchat_record_start_failed), Toast.LENGTH_SHORT).show()
                                             }
                                     } else {
                                         recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -564,7 +566,7 @@ fun PrivateChatScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Mic,
-                                contentDescription = "تسجيل صوتي",
+                                contentDescription = stringResource(R.string.pchat_voice_note),
                                 tint = HuhTheme.colors.tertiary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -575,7 +577,7 @@ fun PrivateChatScreen(
                         OutlinedTextField(
                             value = textInput,
                             onValueChange = { textInput = it },
-                            placeholder = { Text("اكتب رسالة...", color = HuhTheme.colors.textSecondary) },
+                            placeholder = { Text(stringResource(R.string.pchat_type_message), color = HuhTheme.colors.textSecondary) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -617,7 +619,7 @@ fun PrivateChatScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Send,
-                                contentDescription = "إرسال",
+                                contentDescription = stringResource(R.string.pchat_send),
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -662,17 +664,17 @@ fun PrivateChatScreen(
     if (showWallpaperDialog) {
         AlertDialog(
             onDismissRequest = { showWallpaperDialog = false },
-            title = { Text("تخصيص خلفية المحادثة", color = Color.White) },
+            title = { Text(stringResource(R.string.pchat_customize_background), color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("اختر ثيم الخلفية المفضل لمحادثتك:", color = Color.Gray, fontSize = 13.sp)
+                    Text(stringResource(R.string.pchat_background_pick), color = Color.Gray, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(4.dp))
 
                     listOf(
-                        "أسود فاحم (Obsidian)" to Color(0xFF07040E),
-                        "أزرق ملكي (Royal Navy)" to Color(0xFF0D1B2A),
-                        "بنفسجي غامق (Velvet Night)" to Color(0xFF180D2B),
-                        "أخضر زمردي (Emerald Dark)" to Color(0xFF051A14)
+                        stringResource(R.string.pchat_theme_obsidian) to Color(0xFF07040E),
+                        stringResource(R.string.pchat_theme_royal_navy) to Color(0xFF0D1B2A),
+                        stringResource(R.string.pchat_theme_velvet_night) to Color(0xFF180D2B),
+                        stringResource(R.string.pchat_theme_emerald_dark) to Color(0xFF051A14)
                     ).forEach { (name, color) ->
                         Button(
                             onClick = {
@@ -691,7 +693,7 @@ fun PrivateChatScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showWallpaperDialog = false }) {
-                    Text("إغلاق", color = AyerCyan)
+                    Text(stringResource(R.string.pchat_close), color = AyerCyan)
                 }
             },
             containerColor = Color(0xFF160F2C)
@@ -743,19 +745,19 @@ fun ChatMessageBubble(
                         ) {
                             Icon(
                                 imageVector = if (isPlayingVoice) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                contentDescription = if (isPlayingVoice) "إيقاف" else "تشغيل",
+                                contentDescription = if (isPlayingVoice) stringResource(R.string.pchat_stop) else stringResource(R.string.pchat_play),
                                 tint = Color.Black
                             )
                         }
                         Column {
                             Text(
-                                text = "🎤 رسالة صوتية (AAC)",
+                                text = stringResource(R.string.pchat_voice_message_aac),
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                             Text(
-                                text = if (isPlayingVoice) "جارٍ التشغيل..." else "المدة: ${message.voiceDurationSeconds} ثانية",
+                                text = if (isPlayingVoice) stringResource(R.string.pchat_playing) else stringResource(R.string.pchat_voice_duration, message.voiceDurationSeconds),
                                 color = AyerCyan,
                                 fontSize = 11.sp
                             )
@@ -809,13 +811,13 @@ fun ChatMessageBubble(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Translate,
-                                contentDescription = "ترجمة الرسالة بالذكاء الاصطناعي",
+                                contentDescription = stringResource(R.string.pchat_ai_translate),
                                 tint = AyerCyan.copy(alpha = 0.85f),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "ترجمة فورية",
+                                text = stringResource(R.string.pchat_live_translation),
                                 color = AyerCyan.copy(alpha = 0.85f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -839,7 +841,7 @@ fun ChatMessageBubble(
                         if (message.isUnlocked || isMe) {
                             AsyncImage(
                                 model = mediaModel,
-                                contentDescription = if (isMe) "صورة مرسلة" else "صورة مكشوفة",
+                                contentDescription = if (isMe) stringResource(R.string.pchat_image_sent) else stringResource(R.string.pchat_image_revealed),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
@@ -848,7 +850,7 @@ fun ChatMessageBubble(
                                 if (mediaModel != null) {
                                     AsyncImage(
                                         model = mediaModel,
-                                        contentDescription = "صورة مغلقة",
+                                        contentDescription = stringResource(R.string.pchat_image_locked),
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .blur(22.dp),
@@ -885,15 +887,15 @@ fun ChatMessageBubble(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
-                                            text = "🔒 صورة خاصة مغلقة",
+                                            text = stringResource(R.string.pchat_private_image_locked),
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = if (paidMediaEnabled) "المطلوب: ${message.mediaPriceCoins} نقطة للمشاهدة"
-                                            else "فتح الوسائط المدفوعة متوقف مؤقتاً أثناء المراجعة",
+                                            text = if (paidMediaEnabled) stringResource(R.string.pchat_unlock_cost, message.mediaPriceCoins)
+                                            else stringResource(R.string.pchat_paid_media_paused),
                                             color = AyerGold,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp
@@ -906,7 +908,7 @@ fun ChatMessageBubble(
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(
-                                                text = if (paidMediaEnabled) "اسحب أو اضغط لفتح الصورة" else "متوقف مؤقتاً",
+                                                text = if (paidMediaEnabled) stringResource(R.string.pchat_swipe_to_open) else stringResource(R.string.pchat_paused),
                                                 color = Color.Black,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
@@ -944,11 +946,11 @@ fun SendPaidMediaDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إرسال صورة خاصة مغلقة", color = HuhTheme.colors.textPrimary) },
+        title = { Text(stringResource(R.string.pchat_send_private_image), color = HuhTheme.colors.textPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "اختر صورة من جهازك وحدد عدد النقاط المطلوبة لفتحها من قِبل الطرف الآخر:",
+                    stringResource(R.string.pchat_pick_image_hint),
                     color = HuhTheme.colors.textSecondary,
                     fontSize = 13.sp
                 )
@@ -966,7 +968,7 @@ fun SendPaidMediaDialog(
                     Icon(Icons.Default.Image, contentDescription = null, tint = HuhTheme.colors.primary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (selectedMediaUri == null) "اختيار صورة من الاستوديو" else "تغيير الصورة المختارة",
+                        text = if (selectedMediaUri == null) stringResource(R.string.pchat_pick_from_gallery) else stringResource(R.string.pchat_change_image),
                         color = HuhTheme.colors.primary,
                         fontWeight = FontWeight.Bold
                     )
@@ -975,7 +977,7 @@ fun SendPaidMediaDialog(
                 if (selectedMediaUri != null) {
                     AsyncImage(
                         model = MediaImageHelper.toCoilModel(selectedMediaUri, null),
-                        contentDescription = "معاينة الصورة",
+                        contentDescription = stringResource(R.string.pchat_image_preview),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
@@ -995,7 +997,7 @@ fun SendPaidMediaDialog(
                 OutlinedTextField(
                     value = priceStr,
                     onValueChange = { priceStr = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("سعر النقاط", color = HuhTheme.colors.textSecondary) },
+                    label = { Text(stringResource(R.string.pchat_coin_price), color = HuhTheme.colors.textSecondary) },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = HuhTheme.colors.gold,
@@ -1022,7 +1024,7 @@ fun SendPaidMediaDialog(
                             encoded.onSuccess { dataUri ->
                                 onSend(dataUri, p)
                             }.onFailure { err ->
-                                mediaError = err.message ?: "تعذر معالجة الصورة المختارة."
+                                mediaError = err.message ?: context.getString(R.string.pchat_image_process_failed)
                             }
                         }
                     }
@@ -1030,12 +1032,12 @@ fun SendPaidMediaDialog(
                 enabled = selectedMediaUri != null && !isEncoding,
                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.gold)
             ) {
-                Text(if (isEncoding) "جارٍ التجهيز..." else "إرسال الآن", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(if (isEncoding) stringResource(R.string.pchat_preparing) else stringResource(R.string.pchat_send_now), color = Color.Black, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isEncoding) {
-                Text("إلغاء", color = HuhTheme.colors.textSecondary)
+                Text(stringResource(R.string.pchat_cancel), color = HuhTheme.colors.textSecondary)
             }
         },
         containerColor = HuhTheme.colors.surface
@@ -1076,13 +1078,13 @@ private fun PrivateChatJumpToBottomButton(
                 ) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = "الانتقال إلى أحدث الرسائل",
+                        contentDescription = stringResource(R.string.pchat_jump_latest),
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                 }
                 Text(
-                    text = "أحدث الرسائل ↓",
+                    text = stringResource(R.string.pchat_latest_messages),
                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -1107,11 +1109,11 @@ private fun PrivateChatCallLogCard(
         else -> AyerCyan
     }
     val statusText = when (status) {
-        "ENDED" -> if (message.callLogIsVideo) "مكالمة فيديو مكتملة" else "مكالمة صوتية مكتملة"
-        "REJECTED" -> "مكالمة مرفوضة"
-        "MISSED", "CANCELLED" -> "مكالمة فائتة"
-        "BLOCKED_BUDGET" -> "موقوفة بحد الميزانية"
-        else -> "مكالمة غير مكتملة"
+        "ENDED" -> if (message.callLogIsVideo) stringResource(R.string.pchat_call_log_video_ended) else stringResource(R.string.pchat_call_log_voice_ended)
+        "REJECTED" -> stringResource(R.string.pchat_call_log_rejected)
+        "MISSED", "CANCELLED" -> stringResource(R.string.pchat_call_log_missed)
+        "BLOCKED_BUDGET" -> stringResource(R.string.pchat_call_log_blocked_budget)
+        else -> stringResource(R.string.pchat_call_log_incomplete)
     }
     val dur = message.callLogDurationSeconds
     val durFormatted = String.format("%02d:%02d", dur / 60, dur % 60)
@@ -1165,7 +1167,7 @@ private fun PrivateChatCallLogCard(
                             fontSize = 13.sp
                         )
                         Text(
-                            text = if (dur > 0) "المدة الفعلية: $durFormatted" else "المدة: 00:00",
+                            text = if (dur > 0) stringResource(R.string.pchat_actual_duration, durFormatted) else stringResource(R.string.pchat_duration_zero),
                             color = HuhTheme.colors.textSecondary,
                             fontSize = 11.sp
                         )
@@ -1181,7 +1183,7 @@ private fun PrivateChatCallLogCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhoneCallback,
-                        contentDescription = "إعادة الاتصال",
+                        contentDescription = stringResource(R.string.pchat_call_back),
                         tint = AyerGold,
                         modifier = Modifier.size(18.dp)
                     )
