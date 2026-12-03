@@ -224,6 +224,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun appCopyText(key: String, fallback: String): String = repository.appCopy.text(key, fallback)
 
+    /** The override table itself, provided to the composition so screens can read it directly. */
+    val appCopy: com.example.util.AppCopyOverrides
+        get() = repository.appCopy
+
     fun setDarkMode(enabled: Boolean?) {
         _isDarkTheme.value = enabled
         viewModelScope.launch { preferencesStore.setDarkTheme(enabled) }

@@ -34,6 +34,20 @@ and returns 304 to a client that already has the table, and the app
 to the bundled string for every key the table does not have. An empty table is normal and
 renders exactly the bundled strings.
 
+Screens read an overridable string through `appCopy(R.string.fallback, AppCopyKeys.SOME_KEY, args)`
+(`app/src/main/java/com/example/ui/text/AppCopyText.kt`), which is the bundled string unless the
+table has a non-blank entry for that key. The keys the app reads today:
+
+| Key | Where |
+|---|---|
+| `agency.commission_note` | the commission explanation on the agency screen |
+| `wallet.withdraw_minimum` | the withdrawable balance line in the agency wallet |
+| `profile.completion_tips` | the suggestions block on the profile completion card |
+
+A key is added only for copy that has to change between releases; ordinary screen labels stay
+in the resource files. Keys must match `^[a-z0-9_]+(\.[a-z0-9_]+)*$` and be at most 64
+characters, because the backend refuses anything else at write time.
+
 ## How a screen is translated
 
 1. Every user-facing literal becomes an entry in `values/strings.xml`, written in Arabic.
@@ -77,5 +91,4 @@ Hindi and Indonesian are LTR, so each screen also needs:
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
   real device first, because a missing glyph renders as a box.
-- Server-side copy overrides (see above).
 - The store listing, privacy policy and the web pages.

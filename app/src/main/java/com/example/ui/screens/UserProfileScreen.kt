@@ -157,6 +157,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ui.text.AppCopyKeys
+import com.example.ui.text.appCopy
 import androidx.compose.ui.res.stringResource
 import com.example.data.model.PointTransaction
 import com.example.data.model.UserProfile
@@ -5227,7 +5229,7 @@ fun ProfileCompletionCard(
             if (score < 100) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.up_improve_suggestions),
+                    text = appCopy(R.string.up_improve_suggestions, AppCopyKeys.PROFILE_COMPLETION_TIPS),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = HuhTheme.colors.textSecondary,
