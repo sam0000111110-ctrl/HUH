@@ -61,6 +61,18 @@ export function createRateLimiter(env = process.env) {
 }
 
 /**
+ * Money endpoints get their own per-user budget. The global limiter keys on the
+ * client IP, which does nothing against one account rotating IPs or hammering a
+ * single expensive route, so spending, gifting and payouts are counted per uid.
+ */
+export function createMoneyRateLimiter(env = process.env) {
+  return new RateLimiter({
+    limit: Number(env.MONEY_RATE_LIMIT_PER_MINUTE) || 30,
+    windowMs: 60_000
+  });
+}
+
+/**
  * Returns a list of fatal problems for a production environment.
  * Empty list means the configuration passes. Only runs when NODE_ENV=production.
  */

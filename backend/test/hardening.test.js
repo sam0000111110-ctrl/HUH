@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RateLimiter, validateProductionEnv } from '../src/hardening.js';
+import { createMoneyRateLimiter, RateLimiter, validateProductionEnv } from '../src/hardening.js';
 
 test('RateLimiter blocks after the limit and resets after the window', () => {
   let t = 0;
@@ -35,6 +35,25 @@ test('validateProductionEnv accepts a complete configuration', () => {
     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}'
   };
   assert.deepEqual(validateProductionEnv(env), []);
+});
+
+test('money endpoints get a per-user budget, separate from the per-IP one', () => {
+  const limiter = createMoneyRateLimiter({ MONEY_RATE_LIMIT_PER_MINUTE: '3' });
+  const key = 'user_a:/api/wallet/gift';
+  assert.equal(limiter.check(key).allowed, true);
+  assert.equal(limiter.check(key).allowed, true);
+  assert.equal(limiter.check(key).allowed, true);
+  const blocked = limiter.check(key);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSec > 0);
+  assert.equal(limiter.check('user_b:/api/wallet/gift').allowed, true);
+  assert.equal(limiter.check('user_a:/api/wallet/spend').allowed, true);
+});
+
+test('the money limiter defaults to 30 per minute', () => {
+  const limiter = createMoneyRateLimiter({});
+  for (let i = 0; i < 30; i += 1) assert.equal(limiter.check('u:/api/wallet/gift').allowed, true);
+  assert.equal(limiter.check('u:/api/wallet/gift').allowed, false);
 });
 
 test('production refuses to start with more than one instance', () => {
