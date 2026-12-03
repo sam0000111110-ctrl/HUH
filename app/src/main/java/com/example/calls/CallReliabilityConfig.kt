@@ -243,6 +243,12 @@ class CallReliabilityStore(
   @Volatile
   private var current: CallReliabilityConfigDto = (cache.read() ?: CallReliabilityConfigDto()).sanitized()
 
+  init {
+    // The FCM service and the notification actions have no repository, so they read the same
+    // snapshot through CallReliabilityRuntime.
+    CallReliabilityRuntime.update(current)
+  }
+
   fun snapshot(): CallReliabilityConfigDto = current
 
   /** True only when the server explicitly turned [selector] on. Unknown or absent flags are off. */
@@ -253,11 +259,13 @@ class CallReliabilityStore(
     val sanitized = fetched.sanitized()
     current = sanitized
     cache.write(sanitized)
+    CallReliabilityRuntime.update(sanitized)
     return true
   }
 
   /** Test seam: installs a config without touching the cache or the network. */
   internal fun setForTesting(config: CallReliabilityConfigDto) {
     current = config.sanitized()
+    CallReliabilityRuntime.update(current)
   }
 }

@@ -232,11 +232,23 @@ object AyerNotificationManager {
         }
     }
 
+    /**
+     * The incoming-call notification.
+     *
+     * With [plan] carrying actions (flag `incomingCallUi`), the notification gets a real answer
+     * and decline pair, a full-screen intent when the platform allows one, and a timeout so a
+     * stale ring never sits there. Without it, the notification is exactly what shipped before.
+     */
     fun sendIncomingCallNotification(
         context: Context,
         callId: String,
         callerName: String,
-        isVideo: Boolean
+        isVideo: Boolean,
+        plan: com.example.calls.IncomingCallNotificationPlan = com.example.calls.IncomingCallNotificationPlan(
+            withCallActions = false,
+            fullScreenIntent = false,
+            timeoutMs = 0L
+        )
     ) {
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
@@ -262,7 +274,7 @@ object AyerNotificationManager {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_INCOMING_CALLS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
-            .setContentText("اضغط للرد أو رفض المكالمة")
+            .setContentText(if (plan.withCallActions) "رد أو رفض من الإشعار" else "اضغط للرد أو رفض المكالمة")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSound(ringtoneUri)
@@ -270,9 +282,83 @@ object AyerNotificationManager {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
+        if (plan.withCallActions) {
+            applyCallActions(
+                context = context,
+                builder = builder,
+                callId = callId,
+                callerName = callerName,
+                openIntent = pendingIntent,
+                fullScreenIntent = plan.fullScreenIntent
+            )
+            if (plan.timeoutMs > 0L) {
+                builder.setTimeoutAfter(plan.timeoutMs)
+            }
+        }
+
         try {
             NotificationManagerCompat.from(context).notify(callId.hashCode(), builder.build())
         } catch (_: SecurityException) {
+        }
+    }
+
+    /**
+     * Answer and decline for an incoming call. Answer opens the app straight into the accept
+     * path; decline rejects from the receiver without bringing the app forward.
+     */
+    private fun applyCallActions(
+        context: Context,
+        builder: NotificationCompat.Builder,
+        callId: String,
+        callerName: String,
+        openIntent: PendingIntent,
+        fullScreenIntent: Boolean
+    ) {
+        val answerIntent = PendingIntent.getActivity(
+            context,
+            (callId.hashCode() * 31) + 1,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("EXTRA_NAVIGATE_TO", "incoming_call")
+                putExtra("EXTRA_CALL_ID", callId)
+                putExtra("EXTRA_CALLER_NAME", callerName)
+                putExtra("EXTRA_CALL_ANSWER", true)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val declineIntent = PendingIntent.getBroadcast(
+            context,
+            (callId.hashCode() * 31) + 2,
+            Intent(context, com.example.calls.IncomingCallActionReceiver::class.java).apply {
+                action = com.example.calls.IncomingCallActionReceiver.ACTION_DECLINE
+                putExtra(com.example.calls.IncomingCallActionReceiver.EXTRA_CALL_ID, callId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val caller = androidx.core.app.Person.Builder().setName(callerName).setImportant(true).build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent))
+        } else {
+            builder
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "رفض", declineIntent)
+                .addAction(android.R.drawable.ic_menu_call, "رد", answerIntent)
+        }
+        builder.addPerson(caller)
+
+        if (fullScreenIntent && canUseFullScreenIntent(context)) {
+            builder.setFullScreenIntent(openIntent, true)
+        }
+    }
+
+    /** Android 14+ lets the user revoke full-screen intents, so this is checked, never assumed. */
+    private fun canUseFullScreenIntent(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        return try {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.canUseFullScreenIntent() ?: false
+        } catch (_: Throwable) {
+            false
         }
     }
 

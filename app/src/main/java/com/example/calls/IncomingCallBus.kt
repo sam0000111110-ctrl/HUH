@@ -23,4 +23,25 @@ object IncomingCallBus {
             _pendingInvite.value = null
         }
     }
+
+    /**
+     * An "answer" tapped on the notification while the process may have been dead: the call id
+     * and caller details travel in the intent, so the app can accept by id without needing the
+     * invite that a previous process had in memory.
+     */
+    data class AnswerRequest(val callId: String, val callerName: String, val isVideo: Boolean)
+
+    private val _answerRequest = MutableStateFlow<AnswerRequest?>(null)
+    val answerRequest: StateFlow<AnswerRequest?> = _answerRequest.asStateFlow()
+
+    fun requestAnswer(request: AnswerRequest) {
+        _answerRequest.value = request
+    }
+
+    /** Reads and clears the pending request, so an answer is never handled twice. */
+    fun consumeAnswer(): AnswerRequest? {
+        val pending = _answerRequest.value
+        if (pending != null) _answerRequest.value = null
+        return pending
+    }
 }

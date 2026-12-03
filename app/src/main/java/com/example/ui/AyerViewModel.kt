@@ -1803,6 +1803,25 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Accepts an incoming call from the notification's answer action.
+     *
+     * The process that received the ring may be gone by the time the user taps answer, so the
+     * call id travels in the intent and the accept endpoint returns the room and token.
+     */
+    fun acceptIncomingCallById(callId: String, callerName: String, isVideo: Boolean) {
+        if (callId.isBlank()) return
+        acceptIncomingCall(
+            IncomingCallInvite(
+                callId = callId,
+                roomName = "",
+                callerId = "",
+                callerName = callerName.ifBlank { "متصل" },
+                callType = if (isVideo) CallType.VIDEO else CallType.AUDIO
+            )
+        )
+    }
+
     fun acceptIncomingCall(invite: IncomingCallInvite) {
         if (_activeCallSession.value != null) {
             _uiNotice.value = "يوجد اتصال نشط حالياً — أنهِ المكالمة الحالية أولاً."
