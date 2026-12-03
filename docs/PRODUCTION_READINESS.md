@@ -91,4 +91,3 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 - Real-device test pass: sign-in, profile, match, call, stream, purchase (license tester), push, delete account, release build with R8. PENDING-U (worker can write the test script).
 - Instrumented and release smoke tests: none in repo.
 - gradlew wrapper files not in repo (CI uses setup-gradle). Optional.
-- firebase-blueprint.json still lists email on UserProfile (stale docs). Minor.
