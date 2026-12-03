@@ -1,16 +1,17 @@
 # HUH self-hosted CI runner. Isolated: own compose project (huh-ci), own
 # network (huh-ci-net), no host mounts, dropped capabilities, resource caps.
-# Start:  docker compose -f runner/docker-compose.runner.yml up -d --build
+# Start from the repo root:  docker compose -f runner/docker-compose.runner.yml up -d --build
+# (All paths below are relative to this file's own directory, runner/.)
 # Stop:   docker compose -f runner/docker-compose.runner.yml down
 name: huh-ci
 
 services:
   runner:
-    build: ./runner
+    build: .
     image: huh-ci-runner:local
     container_name: huh-ci-runner
     restart: unless-stopped
-    env_file: ./runner/.env
+    env_file: .env
     environment:
       REPO: sam0000111110-ctrl/HUH
       RUNNER_NAME: huh-wsl-runner
