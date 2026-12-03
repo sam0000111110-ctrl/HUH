@@ -9,6 +9,7 @@ import {
   resolveBankEncryptionKey
 } from './cryptoFields.js';
 import { runMigrations } from './migrator.js';
+import { buildPostgresSsl } from './postgresSsl.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -4468,7 +4469,7 @@ export async function createLedgerStore(env = process.env) {
     const { Pool } = await import('pg');
     const pool = new Pool({
       connectionString: env.DATABASE_URL,
-      ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined
+      ssl: buildPostgresSsl(env)
     });
     const store = new PostgresLedgerStore({ pool, env });
     await store.init();
