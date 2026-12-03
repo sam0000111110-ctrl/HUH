@@ -10,7 +10,7 @@ services:
     image: huh-ci-runner:local
     container_name: huh-ci-runner
     restart: unless-stopped
-    env_file: ./runner/.env
+    env_file: .env
     environment:
       REPO: sam0000111110-ctrl/HUH
       RUNNER_NAME: huh-wsl-runner
