@@ -105,6 +105,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val blockedUserIds: StateFlow<Set<String>>
     private val _rawFriendsList = MutableStateFlow<List<FriendItem>>(emptyList())
     val friendsList: StateFlow<List<FriendItem>>
+    // Sender-side copy of paid media URIs for this session only: the image lives in the
+    // protected Firestore document, so the sender's own bubble would otherwise be blank.
+    private val sentPaidMediaCache = mutableMapOf<String, String>()
+
     private val _privateChatMessages = MutableStateFlow<Map<String, List<PrivateChatMessage>>>(emptyMap())
     val privateChatMessages = _privateChatMessages.asStateFlow()
     val subAgentsList: StateFlow<List<com.example.data.model.SubAgentItem>>
@@ -2469,8 +2473,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob?.cancel()
         privateChatJob = viewModelScope.launch {
             repository.observePrivateChatMessages(myUid, friendId).collect { msgs ->
+                val hydrated = msgs.map { msg ->
+                    val cached = sentPaidMediaCache[msg.id]
+                    if (msg.mediaUri == null && msg.senderId == myUid && cached != null) {
+                        msg.copy(mediaUri = cached)
+                    } else {
+                        msg
+                    }
+                }
                 val map = _privateChatMessages.value.toMutableMap()
-                map[friendId] = msgs
+                map[friendId] = hydrated
                 _privateChatMessages.value = map
             }
         }
@@ -2609,6 +2621,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 newMsg,
                 "📷 صورة خاصة مغلقة (${newMsg.mediaPriceCoins} نقطة)"
             )
+            if (res.isSuccess && mediaUri.isNotBlank()) {
+                sentPaidMediaCache[newMsg.id] = mediaUri
+            }
             _uiNotice.value = if (res.isSuccess) {
                 "تم إرسال الصورة المغلقة مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
             } else {
@@ -2815,14 +2830,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            val unlockRes = repository.unlockPaidMedia(friendId, messageId, price)
+            // The server charges first and then writes isUnlocked + the image onto the
+            // message; the live listener brings both back. Nothing is unlocked locally.
+            val unlockRes = repository.unlockPaidMedia(friendId, messageId)
             if (unlockRes.isSuccess) {
-                val currentMap = _privateChatMessages.value.toMutableMap()
-                val currentList = currentMap[friendId] ?: emptyList()
-                currentMap[friendId] = currentList.map { msg ->
-                    if (msg.id == messageId) msg.copy(isUnlocked = true, unlockProgress = 1f) else msg
-                }
-                _privateChatMessages.value = currentMap
                 _uiNotice.value = "تم خصم $price نقطة وفتح المحتوى بنجاح!"
             } else {
                 _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: "تعذر إتمام عملية الدفع لفتح المحتوى."

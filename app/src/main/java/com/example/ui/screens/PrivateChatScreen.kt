@@ -825,7 +825,10 @@ fun ChatMessageBubble(
                 }
 
                 val mediaModel: Any? = MediaImageHelper.toCoilModel(message.mediaUri, message.mediaResId)
-                if (mediaModel != null) {
+                // A paid image is withheld from the buyer until the server charges them:
+                // the message carries only the price, so the bubble must still render.
+                val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
+                if (mediaModel != null || paidLocked) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
@@ -842,14 +845,22 @@ fun ChatMessageBubble(
                             )
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {
-                                AsyncImage(
-                                    model = mediaModel,
-                                    contentDescription = "صورة مغلقة",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .blur(22.dp),
-                                    contentScale = ContentScale.Crop
-                                )
+                                if (mediaModel != null) {
+                                    AsyncImage(
+                                        model = mediaModel,
+                                        contentDescription = "صورة مغلقة",
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .blur(22.dp),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(0xFF2A2438))
+                                    )
+                                }
 
                                 var scratchProgress by remember { mutableStateOf(0f) }
 

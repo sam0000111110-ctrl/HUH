@@ -149,6 +149,11 @@ data class SpendCoinsResponseDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class UnlockPaidMediaRequestDto(
+    val chatId: String,
+    val messageId: String
+)
+
 data class SendGiftRequestDto(
     val recipientUid: String,
     val giftId: String,
@@ -778,6 +783,12 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Body body: SendGiftRequestDto
     ): Response<SendGiftResponseDto>
+
+    @POST("api/paid-media/unlock")
+    suspend fun unlockPaidMedia(
+        @Header("Authorization") bearerToken: String,
+        @Body body: UnlockPaidMediaRequestDto
+    ): Response<WalletSummaryResponseDto>
 
     @POST("api/billing/verify-play-purchase")
     suspend fun verifyPlayPurchase(

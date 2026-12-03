@@ -29,6 +29,27 @@ function base64UrlEncode(input) {
     .replace(/=+$/g, '');
 }
 
+function fromFirestoreValue(value) {
+  if (!value || typeof value !== 'object') return null;
+  if ('nullValue' in value) return null;
+  if ('stringValue' in value) return value.stringValue;
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return Number(value.doubleValue);
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('arrayValue' in value) return (value.arrayValue?.values || []).map(fromFirestoreValue);
+  if ('mapValue' in value) return fromFirestoreFields(value.mapValue?.fields || {});
+  return null;
+}
+
+function fromFirestoreFields(fields) {
+  const out = {};
+  for (const [key, value] of Object.entries(fields || {})) {
+    out[key] = fromFirestoreValue(value);
+  }
+  return out;
+}
+
 function toFirestoreValue(value) {
   if (value === null || value === undefined) return { nullValue: null };
   if (typeof value === 'string') return { stringValue: value };
@@ -193,6 +214,30 @@ export class FirebaseAdminBridge {
    * bypasses security rules. Used where the client cannot be trusted to create the
    * document, e.g. the matches/{matchId} parent doc that the chat rules read.
    */
+  /** Reads one Firestore document (Admin bypasses rules). */
+  async getDocument({ path } = {}) {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
+    if (!cleanPath) throw new Error('A Firestore document path is required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:getDocument', { path: cleanPath });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, exists: false, fields: {} };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}`;
+    const res = await this.fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 404) return { configured: true, exists: false, fields: {} };
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore read failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const json = await res.json().catch(() => ({}));
+    return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
+  }
+
   async setDocument({ path, fields = {}, merge = true } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
     if (!cleanPath) throw new Error('A Firestore document path is required');

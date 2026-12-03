@@ -271,8 +271,9 @@ test("Private chat media fields are immutable and only recipientId can unlock me
   // Sender cannot self-unlock on behalf of recipient
   await assertFails(msgRef(aliceDb).update({ isUnlocked: true, unlockProgress: 1.0 }));
 
-  // Recipient can unlock after purchase & either participant can store translatedText
-  await assertSucceeds(msgRef(bobDb).update({ isUnlocked: true, unlockProgress: 1.0 }));
+  // Nobody unlocks client-side any more: the server unlocks only after the coins moved
+  await assertFails(msgRef(bobDb).update({ isUnlocked: true, unlockProgress: 1.0 }));
+  // Translations are still client-writable
   await assertSucceeds(msgRef(bobDb).update({ translatedText: "مترجم" }));
 });
 
@@ -462,6 +463,78 @@ test("Existing profiles with legacy email and dob can remove them", async () => 
       email: FieldValue.delete(),
       dob: FieldValue.delete(),
       updatedAt: new Date(Date.now() - 400),
+    })
+  );
+});
+
+test("Paid media stays hidden from the buyer until the server unlocks it", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_789").firestore();
+  const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
+
+  // The message the buyer can see carries the price and a locked flag, never the image.
+  await assertSucceeds(
+    chat(aliceDb).collection("messages").doc("paid_1").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      hasPaidMedia: true,
+      isUnlocked: false,
+      mediaPriceCoins: 50,
+      timestamp: Date.now(),
+    })
+  );
+
+  // The image itself goes into the sender-only document.
+  await assertSucceeds(
+    chat(aliceDb).collection("protected").doc("paid_1").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      mediaUri: "data:image/jpeg;base64,AAAA",
+      mediaPriceCoins: 50,
+      createdAt: Date.now(),
+    })
+  );
+
+  await assertSucceeds(chat(aliceDb).collection("protected").doc("paid_1").get());
+  await assertFails(chat(bobDb).collection("protected").doc("paid_1").get());
+  await assertFails(chat(eveDb).collection("protected").doc("paid_1").get());
+
+  // The buyer cannot overwrite the protected document either.
+  await assertFails(
+    chat(bobDb).collection("protected").doc("paid_1").set({
+      senderId: BOB_UID,
+      recipientId: ALICE_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      mediaUri: "data:image/jpeg;base64,BBBB",
+      mediaPriceCoins: 1,
+      createdAt: Date.now(),
+    })
+  );
+
+  // The buyer cannot mark it paid, and cannot paste the image onto the message.
+  await assertFails(chat(bobDb).collection("messages").doc("paid_1").update({ isUnlocked: true }));
+  await assertFails(
+    chat(bobDb).collection("messages").doc("paid_1").update({ mediaUri: "data:image/jpeg;base64,AAAA" })
+  );
+  await assertFails(chat(bobDb).collection("messages").doc("paid_1").update({ hasPaidMedia: false }));
+
+  // Translation is the one field a participant may still change.
+  await assertSucceeds(
+    chat(bobDb).collection("messages").doc("paid_1").update({ translatedText: "hi" })
+  );
+
+  // The sender cannot price an image above the server cap.
+  await assertFails(
+    chat(aliceDb).collection("protected").doc("paid_2").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      mediaUri: "data:image/jpeg;base64,AAAA",
+      mediaPriceCoins: 9999,
+      createdAt: Date.now(),
     })
   );
 });

@@ -832,35 +832,38 @@ class AyerRepository(
         }
     }
 
-    suspend fun unlockPaidMedia(friendId: String, messageId: String, priceCoins: Int): Result<Unit> {
+    /**
+     * Paid media unlock. The server reads the price from the protected document,
+     * charges this user, credits the sender, and only then copies the image onto
+     * the message. The client never sends a price and never marks a message unlocked.
+     */
+    suspend fun unlockPaidMedia(friendId: String, messageId: String): Result<Unit> {
         if (!_featureFlags.value.paidMediaEnabled) {
             return Result.failure(IllegalStateException("ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة."))
         }
         val api = platformApi ?: return Result.failure(IllegalStateException("يتطلب فتح المحتوى المدفوع الاتصال بالخادم المالي."))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
         val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty()
+        if (myUid.isBlank() || friendId.isBlank()) {
+            return Result.failure(IllegalStateException("معرّف المحادثة غير متاح."))
+        }
+        val chatId = firestoreChatService.privateChatId(myUid, friendId)
         return try {
-            val res = api.sendGift(
+            val res = api.unlockPaidMedia(
                 bearer,
-                SendGiftRequestDto(
-                    recipientUid = friendId,
-                    giftId = "media_$messageId",
-                    giftName = "فتح محتوى خاص 🔓",
-                    coinsCost = priceCoins,
-                    idempotencyKey = "unlock_${messageId}_${myUid}",
-                    streamId = messageId
-                )
+                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId)
             )
-            if (res.isSuccessful && res.body() != null) {
-                refreshWalletFromBackend()
-                val unlockRes = firestoreChatService.markPrivateMediaUnlocked(friendId, messageId)
-                if (unlockRes.isFailure) {
-                    Result.failure(unlockRes.exceptionOrNull() ?: IllegalStateException("تم الدفع لكن تعذر تحديث حالة الرسالة في Firestore"))
-                } else {
-                    Result.success(Unit)
-                }
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                _featureFlags.value = body.featureFlags
+                applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
+                Result.success(Unit)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر إتمام عملية الدفع لفتح المحتوى.")))
+                Result.failure(
+                    IllegalStateException(
+                        BackendPlatformApi.extractErrorMessage(res, "تعذر إتمام عملية الدفع لفتح المحتوى.")
+                    )
+                )
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1695,9 +1698,6 @@ class AyerRepository(
             )
         }
     }
-
-    suspend fun markPrivateMediaUnlocked(friendUid: String, messageId: String): Result<Unit> =
-        firestoreChatService.markPrivateMediaUnlocked(friendUid, messageId)
 
     suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) =
         firestoreChatService.updatePrivateMessageTranslation(friendUid, messageId, translatedText)
