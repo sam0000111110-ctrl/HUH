@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Nightly logical backup of the production ledger database.
+#
+#   ./deploy/backup.sh                 write a dump into $HUH_BACKUP_DIR
+#   ./deploy/backup.sh --list          show the dumps that are kept
+#   ./deploy/backup.sh --drill FILE    restore a dump into a throwaway database
+#                                      and count the ledger rows (a backup nobody
+#                                      restored is a backup nobody has)
+#
+# Run it from the repository root, on the server that runs deploy/docker-compose.prod.yml.
+# The dump is taken with pg_dump inside the database container, so the host needs no
+# PostgreSQL client of its own.
+#
+# Retention keeps the last HUH_BACKUP_KEEP_DAYS (default 14) days. Point
+# HUH_BACKUP_OFFBOX_CMD at a command that copies "$1" somewhere else (rclone, scp,
+# aws s3 cp) and the newest dump leaves the machine on every run: a backup on the
+# same disk as the database does not survive the disk.
+set -euo pipefail
+
+BACKUP_DIR="${HUH_BACKUP_DIR:-/var/backups/huh}"
+KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
+COMPOSE_FILE="${HUH_COMPOSE_FILE:-deploy/docker-compose.prod.yml}"
+SERVICE="${HUH_DB_SERVICE:-db}"
+DB_USER="${HUH_DB_USER:-huh}"
+DB_NAME="${HUH_DB_NAME:-huh}"
+OFFBOX_CMD="${HUH_BACKUP_OFFBOX_CMD:-}"
+
+compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+
+list_dumps() { ls -1t "$BACKUP_DIR"/huh-*.sql.gz 2>/dev/null || true; }
+
+drill() {
+  local file="$1"
+  [ -f "$file" ] || { echo "no such dump: $file" >&2; exit 1; }
+  local scratch="huh_restore_drill_$$"
+  echo "restoring $file into $scratch"
+  compose exec -T "$SERVICE" psql -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 \
+    -c "CREATE DATABASE $scratch;"
+  gunzip -c "$file" | compose exec -T "$SERVICE" psql -U "$DB_USER" -d "$scratch" -v ON_ERROR_STOP=1 >/dev/null
+  local rows
+  rows=$(compose exec -T "$SERVICE" psql -U "$DB_USER" -d "$scratch" -tAc \
+    "select coalesce(sum(n_live_tup),0) from pg_stat_user_tables;")
+  echo "restored ok: $rows rows across the ledger tables"
+  compose exec -T "$SERVICE" psql -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 \
+    -c "DROP DATABASE $scratch;" >/dev/null
+  echo "scratch database dropped"
+}
+
+case "${1:-}" in
+  --list) list_dumps; exit 0 ;;
+  --drill) drill "${2:?usage: backup.sh --drill FILE}"; exit 0 ;;
+  "") ;;
+  *) echo "unknown option: $1" >&2; exit 2 ;;
+esac
+
+mkdir -p "$BACKUP_DIR"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+target="$BACKUP_DIR/huh-$stamp.sql.gz"
+
+compose exec -T "$SERVICE" pg_dump -U "$DB_USER" -d "$DB_NAME" \
+  --clean --if-exists --no-owner --no-privileges | gzip -9 > "$target"
+
+# A dump that cannot be read back is not a backup, and a full disk produces exactly
+# that: a tiny gzip file. Fail loudly and keep nothing.
+if ! gunzip -c "$target" | head -c 2000000 | grep -qE '^(CREATE|SET|DROP|--)' ; then
+  echo "backup looks empty: $target" >&2
+  rm -f "$target"
+  exit 1
+fi
+echo "wrote $target ($(du -h "$target" | cut -f1))"
+
+if [ -n "$OFFBOX_CMD" ]; then
+  # shellcheck disable=SC2086
+  $OFFBOX_CMD "$target"
+  echo "copied off-box with: $OFFBOX_CMD"
+else
+  echo "warning: HUH_BACKUP_OFFBOX_CMD is not set, the dump only exists on this machine" >&2
+fi
+
+find "$BACKUP_DIR" -name 'huh-*.sql.gz' -type f -mtime "+$KEEP_DAYS" -print -delete

@@ -48,7 +48,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Env vars set in the host: LIVEKIT_*, FIREBASE_PROJECT_ID=huh-2026, ADMIN_UIDS, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, Admin SDK JSON as a mounted secret, NODE_ENV=production, TRUST_PROXY=true behind the host's proxy | PENDING-P | owner (worker can write the exact list) |
 | Admin UIDs: Firebase UIDs of the owner(s) after first sign-in | PENDING-U | owner |
 | Rate limiter is per instance (memory) | KNOWN LIMIT: run one instance or add an edge/Redis limit | owner decision |
-| Backups of PostgreSQL, ledger reconcile job (`npm run reconcile`) scheduled | PENDING-P | owner |
+| Backups of PostgreSQL, ledger reconcile job scheduled | DONE in code: `deploy/backup.sh` (daily dump, retention, restore drill, off-box hook) and `deploy/crontab.example`; the owner sets `HUH_BACKUP_OFFBOX_CMD` so a copy leaves the machine. See `docs/BACKUP_AND_RESTORE.md` | owner sets off-box storage |
 | Monitoring and alerts (uptime check on /ready, error log alerts) | NOT DONE | owner and worker |
 | Backend tests | DONE: 40+ tests, CI green | done |
 
