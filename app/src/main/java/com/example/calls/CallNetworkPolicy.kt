@@ -93,6 +93,9 @@ object CallPrewarm {
     @Volatile
     private var expiresAtMs: Long = 0L
 
+    @Volatile
+    private var cachedCallId: String? = null
+
     fun isEnabled(): Boolean = CallReliabilityRuntime.isOn { it.startupSpeed }
 
     fun cachedToken(): String? {
@@ -101,12 +104,19 @@ object CallPrewarm {
         return token
     }
 
+    /** The cached token, but only when it was issued for this exact call. */
+    fun cachedTokenFor(callId: String): String? {
+        if (callId.isBlank() || cachedCallId != callId) return null
+        return cachedToken()
+    }
+
     fun cachedUrl(): String? = livekitUrl
 
     fun consume() {
         token = null
         livekitUrl = null
         expiresAtMs = 0L
+        cachedCallId = null
     }
 
     /** Ask the server for a token for this call in the background, before the user accepts. */
@@ -126,6 +136,7 @@ object CallPrewarm {
                     token = body.token
                     livekitUrl = body.livekitUrl
                     expiresAtMs = body.expiresAtMs ?: 0L
+                    cachedCallId = callId
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "prewarm failed: ${t.message}")

@@ -1992,9 +1992,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         enableVideo: Boolean
     ) {
         val actorId = currentCallActorId()
+        // A pre-warmed token for this exact call saves the round trip after the user accepts.
+        val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
+        if (prewarmedToken != null) com.example.calls.CallPrewarm.consume()
         val connected = callLiveKitEngine.connect(
             livekitUrl = livekitUrl,
-            token = token,
+            token = prewarmedToken ?: token,
             enableVideo = enableVideo,
             callId = callId,
             onReconnecting = {
@@ -2043,6 +2046,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             onConnectionQualityWeak = { isWeak ->
                 _activeCallSession.value = _activeCallSession.value?.copy(isNetworkWeak = isWeak)
             },
+            onMediaStalled = {
+                // Fast death detection: say it in the UI; ending the call stays with the grace
+                // window and the recovery ladder, so a slow moment never hangs up on its own.
+                _activeCallSession.value = _activeCallSession.value?.copy(
+                    isNetworkWeak = true,
+                    statusHint = "لا يصل صوت من الطرف الآخر — جاري التحقق من الاتصال..."
+                )
+            },
             onDisconnected = { reason ->
                 if (_activeCallSession.value?.callId == callId) {
                     if (callReliabilityConfig().flags.graceHangup) {
@@ -2060,7 +2071,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         if (connected) {
-            markOutgoingCallAccepted(callId, actorId)
+            if (callReliabilityConfig().flags.honestConnected) {
+                // Do not call the call "connected" until audio has actually arrived from the peer.
+                viewModelScope.launch {
+                    val deadline = System.currentTimeMillis() + 6_000
+                    while (System.currentTimeMillis() < deadline &&
+                        !com.example.calls.CallMediaHealthRuntime.isMediaConfirmed() &&
+                        _activeCallSession.value?.callId == callId
+                    ) {
+                        delay(400)
+                    }
+                    markOutgoingCallAccepted(callId, actorId)
+                }
+            } else {
+                markOutgoingCallAccepted(callId, actorId)
+            }
         } else {
             callGovernanceManager.reportProviderError("فشل الاتصال بغرفة LiveKit")
             endCallSession(targetStatus = CallLifecycleState.FAILED, reason = "LIVEKIT_CONNECT_FAILED")

@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +37,10 @@ class CallLiveKitEngine(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var room: Room? = null
     private var telemetryCallId: String? = null
+    private var videoSuppressed = false
+    private var stallReported = false
     private var eventJob: Job? = null
+    private var stallJob: Job? = null
 
     private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
     val localVideoTrack: StateFlow<VideoTrack?> = _localVideoTrack.asStateFlow()
@@ -66,7 +71,8 @@ class CallLiveKitEngine(private val appContext: Context) {
         onRemoteParticipantJoined: () -> Unit = {},
         onConnectionQualityWeak: (Boolean) -> Unit,
         onDisconnected: (String?) -> Unit,
-        callId: String? = null
+        callId: String? = null,
+        onMediaStalled: () -> Unit = {}
     ): Boolean {
         if (livekitUrl.isBlank() || token.isBlank()) {
             return false
@@ -126,6 +132,16 @@ class CallLiveKitEngine(private val appContext: Context) {
                         }
                         is RoomEvent.ConnectionQualityChanged -> {
                             val weak = event.quality == ConnectionQuality.POOR || event.quality == ConnectionQuality.LOST
+                            // Audio priority: video gives way first, and comes back when the link does.
+                            if (CallReliabilityRuntime.isOn { it.audioPriority }) {
+                                if (weak && !videoSuppressed && createdRoom.localParticipant.getTrackPublication(Track.Source.CAMERA) != null) {
+                                    videoSuppressed = true
+                                    createdRoom.localParticipant.setCameraEnabled(false)
+                                } else if (!weak && videoSuppressed) {
+                                    videoSuppressed = false
+                                    createdRoom.localParticipant.setCameraEnabled(enableVideo)
+                                }
+                            }
                             onConnectionQualityWeak(weak)
                         }
                         else -> Unit
@@ -150,6 +166,25 @@ class CallLiveKitEngine(private val appContext: Context) {
                 telemetryCallId = callId
                 CallTelemetry.start(createdRoom, callId)
                 CallHeartbeat.start(callId)
+            }
+            // Fast death detection: if the peer goes silent for packetStallMs, say so once.
+            if (CallReliabilityRuntime.isOn { it.fastDeathDetection }) {
+                stallReported = false
+                stallJob = scope.launch {
+                    try {
+                        while (isActive) {
+                            delay(1000)
+                            if (!stallReported && CallMediaHealthRuntime.isStalled()) {
+                                stallReported = true
+                                onMediaStalled()
+                            }
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        // a watchdog that fails is silent on purpose
+                    }
+                }
             }
             true
         } catch (t: Throwable) {
@@ -202,6 +237,10 @@ class CallLiveKitEngine(private val appContext: Context) {
             telemetryCallId = null
             CallHeartbeat.stop()
             CallRecoveryRuntime.stop()
+            stallJob?.cancel()
+            stallJob = null
+            videoSuppressed = false
+            stallReported = false
             room?.disconnect()
             room?.release()
         } catch (t: Throwable) {
