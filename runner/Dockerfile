@@ -24,7 +24,7 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
     && mv ${ANDROID_HOME}/cmdline-tools/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest \
     && rm /tmp/cmdtools.zip \
     && yes | sdkmanager --licenses >/dev/null \
-    && sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+    && sdkmanager "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0" >/dev/null
 
 # Actions runner binaries. work and .gradle must PRE-EXIST with runner
 # ownership: docker initializes a fresh named volume from the image path's
@@ -36,7 +36,7 @@ RUN useradd -m runner \
     && tar -xzf /tmp/runner.tar.gz -C /actions-runner \
     && rm /tmp/runner.tar.gz \
     && /actions-runner/bin/installdependencies.sh \
-    && chown -R runner:runner /actions-runner /opt/hostedtoolcache /home/runner
+    && chown -R runner:runner /actions-runner /opt/hostedtoolcache /opt/android-sdk /home/runner
 
 COPY start-runner.sh /start-runner.sh
 RUN chmod +x /start-runner.sh
