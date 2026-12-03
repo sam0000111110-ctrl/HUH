@@ -19,7 +19,17 @@ import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
-import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
+import {
+  applyHttpTimeouts,
+  applySecurityHeaders,
+  compressPayload,
+  createMoneyRateLimiter,
+  createRateLimiter,
+  etagMatches,
+  getClientIp,
+  validateProductionEnv,
+  weakEtag
+} from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
@@ -79,13 +89,35 @@ function readJsonBody(req, maxBytes = 65_536) {
   });
 }
 
+// JSON responses are compressed for clients that accept gzip and answered with a
+// weak ETag so an unchanged body can come back as a 304. The request is attached
+// to the response by the server handler (res.request) because route tables are
+// built once with this function and never see the request.
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
-  res.writeHead(statusCode, {
+  const req = res.request;
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
-  });
-  res.end(body);
+    // Route handlers may opt into a revalidating cache policy by setting the
+    // header first; everything else stays uncacheable.
+    'Cache-Control': res.getHeader('Cache-Control') || 'no-store'
+  };
+  if (req) headers.Vary = 'Accept-Encoding';
+  const isRead = Boolean(req) && (req.method === 'GET' || req.method === 'HEAD');
+  if (isRead && statusCode === 200 && !res.headersSent) {
+    const etag = weakEtag(body);
+    headers.ETag = etag;
+    if (etagMatches(req.headers['if-none-match'], etag)) {
+      delete headers['Content-Type'];
+      res.writeHead(304, headers);
+      return res.end();
+    }
+  }
+  const { body: out, encoding } = compressPayload(body, { acceptEncoding: req?.headers['accept-encoding'] });
+  if (encoding) headers['Content-Encoding'] = encoding;
+  headers['Content-Length'] = out.length;
+  res.writeHead(statusCode, headers);
+  res.end(out);
 }
 
 function parseBoolFlag(value, defaultValue = false) {
@@ -344,6 +376,9 @@ export function createCallServer({
   const server = http.createServer(async (req, res) => {
     const startedAtNs = process.hrtime.bigint();
     const requestId = crypto.randomUUID();
+    // sendJson needs the request for compression and conditional GET; route
+    // tables receive only the response.
+    res.request = req;
     res.setHeader('X-Request-Id', requestId);
     const requestPath = String(req.url || '/').split('?')[0];
     res.on('finish', () => {
@@ -435,19 +470,27 @@ export function createCallServer({
       }
 
       if (method === 'GET' && pathname === '/api/config/flags') {
+        // Public, identical for every caller and unchanged between deploys, so a
+        // client may revalidate instead of re-downloading it. Must revalidate:
+        // flags flip with the environment.
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         return sendJson(res, 200, featureFlags);
       }
 
       // Public like /api/config/flags: the app needs the thresholds before it can place a
       // call, and every flag in here is OFF unless the server environment turns it on.
       if (method === 'GET' && pathname === '/api/config/call-reliability') {
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         return sendJson(res, 200, callReliabilityConfig);
       }
 
       // Public: the app fetches these overrides at startup and falls back to its own
       // strings, so this route has to work before authentication.
+      // The copy bundle is read on every app start and changes rarely: revalidate
+      // rather than re-download.
       const appCopyReadHandler = appCopyRoutes[`GET ${pathname}`];
       if (method === 'GET' && appCopyReadHandler) {
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         return await appCopyReadHandler({ req, res, parsedUrl });
       }
 
@@ -1973,6 +2016,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // One pass shortly after boot, so a restart also heals a missed notification.
     setTimeout(runPlayReconcile, 30_000).unref();
   }
+
+  // Slow-loris and header-flood protection: explicit, env-tunable, clamped.
+  const httpTimeouts = applyHttpTimeouts(server, env);
 
   server.listen(port, () => {
     console.log(`[ayer-calls-backend] Listening on port ${port}`);

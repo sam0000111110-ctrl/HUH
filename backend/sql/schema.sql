@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS ledger_holds (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ledger_holds_uid_status ON ledger_holds (uid, status);
+-- Admin host-application queue: keyset pagination by (updated_at, uid) per status (migration 007).
+CREATE INDEX IF NOT EXISTS idx_users_host_status_updated ON users (host_status, updated_at DESC, uid DESC);
 
 CREATE TABLE IF NOT EXISTS ledger_entries (
     id BIGSERIAL PRIMARY KEY,
@@ -96,6 +98,8 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ledger_entries_uid_created ON ledger_entries (uid, created_at DESC);
+-- Gift recipients and other per-type ledger reads (migration 007).
+CREATE INDEX IF NOT EXISTS idx_ledger_entries_uid_type_created ON ledger_entries (uid, entry_type, created_at DESC);
 
 CREATE OR REPLACE FUNCTION prevent_ledger_entries_mutation()
 RETURNS TRIGGER AS $$
@@ -204,6 +208,8 @@ CREATE TABLE IF NOT EXISTS payout_requests (
 );
 
 CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status, created_at DESC);
+-- Per-user payout history (migration 007).
+CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (uid, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS age_verifications (
     uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,

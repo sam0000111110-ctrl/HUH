@@ -1,5 +1,9 @@
-// Production hardening helpers: security headers, in-memory rate limiting,
-// production env validation. No external dependencies.
+// Production hardening helpers: security headers, response compression,
+// conditional GET, HTTP timeouts, in-memory rate limiting, production env
+// validation. No external dependencies.
+
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -96,4 +100,100 @@ export function validateProductionEnv(env = process.env) {
     problems.push('INSTANCE_COUNT > 1 is not supported: rate limits, the match queue and call state are per process');
   }
   return problems;
+}
+
+// ---------------------------------------------------------------------------
+// Transport hardening: response compression, conditional GET (ETag) and HTTP
+// server timeouts. All pure Node built-ins; every threshold is env-tunable and
+// clamped, so a bad environment value cannot disable the protection.
+// ---------------------------------------------------------------------------
+
+/** Payloads below this size are not worth a gzip round trip. */
+export const COMPRESSION_THRESHOLD_BYTES = 1024;
+/** Above this size the payload is compressed even if it compresses badly. */
+export const COMPRESSION_FORCE_BYTES = 8 * 1024 * 1024;
+
+function clampInt(value, fallback, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(n)));
+}
+
+/** True when an Accept-Encoding header allows gzip (q=0 refuses it). */
+export function acceptsGzip(acceptEncoding) {
+  const header = String(acceptEncoding || '').trim().toLowerCase();
+  if (!header) return false;
+  for (const part of header.split(',')) {
+    const [tokenRaw, ...params] = part.split(';');
+    const token = tokenRaw.trim();
+    if (token !== 'gzip' && token !== '*') continue;
+    const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
+    if (!q) return true;
+    const quality = Number(q.slice(2));
+    return Number.isFinite(quality) ? quality > 0 : true;
+  }
+  return false;
+}
+
+/**
+ * Compress a JSON body when the client accepts gzip and the body is big enough.
+ * Returns the bytes to write plus the Content-Encoding to advertise (or null).
+ */
+export function compressPayload(body, { acceptEncoding = '', thresholdBytes = COMPRESSION_THRESHOLD_BYTES, forceBytes = COMPRESSION_FORCE_BYTES } = {}) {
+  const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  if (!acceptsGzip(acceptEncoding)) return { body: raw, encoding: null, savedBytes: 0 };
+  if (raw.length < thresholdBytes) return { body: raw, encoding: null, savedBytes: 0 };
+  let compressed;
+  try {
+    compressed = zlib.gzipSync(raw, { level: zlib.constants.Z_BEST_SPEED });
+  } catch {
+    return { body: raw, encoding: null, savedBytes: 0 };
+  }
+  // Tiny or already-compressed payloads can grow; keep the original unless it is large.
+  if (compressed.length >= raw.length && raw.length < forceBytes) {
+    return { body: raw, encoding: null, savedBytes: 0 };
+  }
+  return { body: compressed, encoding: 'gzip', savedBytes: raw.length - compressed.length };
+}
+
+/** Weak ETag for a response body: stable for identical bytes, cheap to compare. */
+export function weakEtag(body) {
+  const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  const digest = crypto.createHash('sha1').update(raw).digest('base64url');
+  return `W/"${raw.length.toString(36)}-${digest}"`;
+}
+
+/** RFC 9110 weak comparison between an If-None-Match header and our ETag. */
+export function etagMatches(ifNoneMatch, etag) {
+  if (!ifNoneMatch || !etag) return false;
+  const strip = (v) => String(v).trim().replace(/^W\//, '');
+  const target = strip(etag);
+  return String(ifNoneMatch)
+    .split(',')
+    .map((part) => strip(part))
+    .some((part) => part === '*' || part === target);
+}
+
+/** HTTP server timeouts, clamped so no environment value can widen them unsafely. */
+export function resolveHttpTimeouts(env = process.env) {
+  const headersTimeoutMs = clampInt(env.HTTP_HEADERS_TIMEOUT_MS, 20_000, 5_000, 60_000);
+  const keepAliveTimeoutMs = clampInt(env.HTTP_KEEPALIVE_TIMEOUT_MS, 5_000, 1_000, 60_000);
+  return {
+    // Node requires requestTimeout to cover the body, headers included.
+    requestTimeoutMs: clampInt(env.HTTP_REQUEST_TIMEOUT_MS, 30_000, 10_000, 300_000),
+    // headersTimeout must stay above keepAliveTimeout or idle sockets get killed early.
+    headersTimeoutMs: Math.max(headersTimeoutMs, keepAliveTimeoutMs + 1_000),
+    keepAliveTimeoutMs,
+    maxHeadersCount: clampInt(env.HTTP_MAX_HEADERS, 100, 20, 2_000)
+  };
+}
+
+/** Apply the resolved timeouts to an http.Server instance. */
+export function applyHttpTimeouts(server, env = process.env) {
+  const timeouts = resolveHttpTimeouts(env);
+  server.requestTimeout = timeouts.requestTimeoutMs;
+  server.headersTimeout = timeouts.headersTimeoutMs;
+  server.keepAliveTimeout = timeouts.keepAliveTimeoutMs;
+  server.maxHeadersCount = timeouts.maxHeadersCount;
+  return timeouts;
 }

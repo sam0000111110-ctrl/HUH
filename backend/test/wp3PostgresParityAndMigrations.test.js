@@ -190,6 +190,15 @@ function createStatefulPgHarness() {
     ) {
       return { rowCount: 0, rows: [] };
     }
+    // Hot-path indexes (migration 007). Indexes change no query result, so the
+    // harness only has to accept the DDL and move on.
+    if (
+      q.includes('CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_users_host_status_updated') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_ledger_entries_uid_type_created')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
     if (q.startsWith('SELECT copy_key, text FROM app_copy_overrides')) {
       return { rowCount: 0, rows: [] };
     }
