@@ -170,7 +170,9 @@ dependencies {
   // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
   // Sign-In via Credential Manager:
   implementation(libs.firebase.auth)
-  releaseImplementation(libs.firebase.crashlytics)
+  // Crashlytics is compiled into every variant so the reporting code is the same code
+  // in debug and release; collection is turned off for debug in app/src/debug/AndroidManifest.xml.
+  implementation(libs.firebase.crashlytics)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)

@@ -90,5 +90,12 @@ fun handleFirestoreError(
 
     val jsonString = errorInfoJson.toString()
     Log.e("FirestoreError", "Firestore Error: $jsonString")
+    // The caller shows a message and moves on, so this is the only place the release
+    // build can learn that reads or writes are failing in the field. The uid stays out
+    // of the breadcrumb; the crash report carries it separately.
+    CrashReporter.recordNonFatal(
+        rootError,
+        "firestore ${operationType.value} ${path ?: "-"}",
+    )
     return jsonString
 }
