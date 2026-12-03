@@ -11,6 +11,7 @@ import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
+import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
@@ -1383,7 +1384,12 @@ export function createCallServer({
         if (method === 'GET' && pathname === '/api/admin/age-verifications') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AGE_REVIEWS);
           const status = parsedUrl.searchParams.get('status') || 'PENDING_REVIEW';
-          return sendJson(res, 200, { submissions: await activeLedger.listAgeVerifications(status) });
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const submissions = await activeLedger.listAgeVerifications(status, page);
+          return sendJson(res, 200, {
+            submissions,
+            nextCursor: nextAdminCursor(submissions, { limit: page.limit, tsOf: (r) => r.submittedAtMs, idOf: (r) => r.uid })
+          });
         }
 
         const ageReviewMatch = pathname.match(/^\/api\/admin\/age-verifications\/([^/]+)\/review$/);
@@ -1408,8 +1414,11 @@ export function createCallServer({
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
           const status = parsedUrl.searchParams.get('status') || null;
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const payouts = await activeLedger.listPayoutRequests({ uid: user.uid, isAdmin: true, status, ...page });
           return sendJson(res, 200, {
-            payouts: await activeLedger.listPayoutRequests({ uid: user.uid, isAdmin: true, status })
+            payouts,
+            nextCursor: nextAdminCursor(payouts, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
           });
         }
 
@@ -1498,7 +1507,12 @@ export function createCallServer({
         if (method === 'GET' && pathname === '/api/admin/host-applications') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.HOST_APPLICATIONS);
           const status = parsedUrl.searchParams.get('status') || 'PENDING';
-          return sendJson(res, 200, { applications: await activeLedger.listHostApplications(status) });
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const applications = await activeLedger.listHostApplications(status, page);
+          return sendJson(res, 200, {
+            applications,
+            nextCursor: nextAdminCursor(applications, { limit: page.limit, tsOf: (r) => r.updatedAtMs || 0, idOf: (r) => r.uid })
+          });
         }
 
         const hostAppReviewMatch = pathname.match(/^\/api\/admin\/host-applications\/([^/]+)\/review$/);
@@ -1579,7 +1593,12 @@ export function createCallServer({
         if (method === 'GET' && pathname === '/api/admin/reports') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
           const status = parsedUrl.searchParams.get('status') || 'PENDING_REVIEW';
-          return sendJson(res, 200, { reports: await activeLedger.listModerationReports(status) });
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const reports = await activeLedger.listModerationReports(status, page);
+          return sendJson(res, 200, {
+            reports,
+            nextCursor: nextAdminCursor(reports, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
+          });
         }
 
         const repResolveMatch = pathname.match(/^\/api\/admin\/reports\/([^/]+)\/resolve$/);
@@ -1624,7 +1643,12 @@ export function createCallServer({
         if (method === 'GET' && pathname === '/api/admin/moderation/samples') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.MODERATION_SAMPLES);
           const status = parsedUrl.searchParams.get('status') || 'QUEUE';
-          return sendJson(res, 200, { samples: await activeLedger.listModerationSamples(status) });
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const samples = await activeLedger.listModerationSamples(status, page);
+          return sendJson(res, 200, {
+            samples,
+            nextCursor: nextAdminCursor(samples, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
+          });
         }
 
         const sampleReviewMatch = pathname.match(/^\/api\/admin\/moderation\/samples\/([^/]+)\/review$/);

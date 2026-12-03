@@ -11,7 +11,7 @@ import {
 import { runMigrations } from './migrator.js';
 import { buildPostgresSsl } from './postgresSsl.js';
 import { buildPoolConfig, withPgRetry } from './pgResilience.js';
-
+import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -1569,13 +1569,13 @@ export class MemoryLedgerStore {
     });
   }
 
-  async listAgeVerifications(status = 'PENDING_REVIEW') {
+  async listAgeVerifications(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const target = String(status || '').toUpperCase();
-      return Array.from(this.ageVerifications.values())
+      const rows = Array.from(this.ageVerifications.values())
         .filter((s) => !target || target === 'ALL' || s.status === target)
-        .sort((a, b) => b.submittedAtMs - a.submittedAtMs)
         .map((s) => ({ ...s }));
+      return pageInMemory(rows, { limit, cursor, tsOf: (s) => s.submittedAtMs, idOf: (s) => s.uid });
     });
   }
 
@@ -1708,14 +1708,14 @@ export class MemoryLedgerStore {
     });
   }
 
-  async listPayoutRequests({ uid, isAdmin = false, status = null } = {}) {
+  async listPayoutRequests({ uid, isAdmin = false, status = null, limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const targetStatus = status ? String(status).toUpperCase() : null;
-      return Array.from(this.payoutRequests.values())
+      const rows = Array.from(this.payoutRequests.values())
         .filter((r) => (isAdmin || r.uid === uid))
         .filter((r) => !targetStatus || targetStatus === 'ALL' || r.status === targetStatus)
-        .sort((a, b) => b.createdAtMs - a.createdAtMs)
         .map((r) => this._publicPayoutView(r));
+      return pageInMemory(rows, { limit, cursor, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id });
     });
   }
 
@@ -1834,14 +1834,14 @@ export class MemoryLedgerStore {
     });
   }
 
-  async listHostApplications(status = 'PENDING') {
+  async listHostApplications(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const target = String(status || 'PENDING').toUpperCase();
-      return Array.from(this.users.values())
+      const rows = Array.from(this.users.values())
         .filter((u) => !u.deletedAt)
         .filter((u) => (target === 'ALL' ? u.hostStatus !== 'NONE' : u.hostStatus === target))
-        .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
         .map((u) => ({ ...u }));
+      return pageInMemory(rows, { limit, cursor, tsOf: (u) => u.updatedAtMs || 0, idOf: (u) => u.uid });
     });
   }
 
@@ -2034,13 +2034,13 @@ export class MemoryLedgerStore {
     });
   }
 
-  async listModerationReports(status = 'PENDING_REVIEW') {
+  async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const target = String(status || '').toUpperCase();
-      return Array.from(this.moderationReports.values())
+      const rows = Array.from(this.moderationReports.values())
         .filter((r) => !target || target === 'ALL' || r.status === target)
-        .sort((a, b) => b.createdAtMs - a.createdAtMs)
         .map((r) => ({ ...r }));
+      return pageInMemory(rows, { limit, cursor, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id });
     });
   }
 
@@ -2131,17 +2131,17 @@ export class MemoryLedgerStore {
     });
   }
 
-  async listModerationSamples(status = 'QUEUE') {
+  async listModerationSamples(status = 'QUEUE', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const target = String(status || 'QUEUE').toUpperCase();
-      return Array.from(this.moderationSamples.values())
+      const rows = Array.from(this.moderationSamples.values())
         .filter((s) => {
           if (target === 'ALL') return true;
           if (target === 'QUEUE') return s.status === 'PENDING_MANUAL_REVIEW' || s.status === 'FLAGGED' || s.status === 'BLOCKED';
           return s.status === target;
         })
-        .sort((a, b) => b.createdAtMs - a.createdAtMs)
         .map((s) => ({ ...s, labels: [...(s.labels || [])] }));
+      return pageInMemory(rows, { limit, cursor, tsOf: (s) => s.createdAtMs, idOf: (s) => s.id });
     });
   }
 
@@ -2510,6 +2510,7 @@ export class PostgresLedgerStore {
       directMessagePermission: r.direct_message_permission || 'EVERYONE',
       acceptedTermsAt: r.accepted_terms_at ? Number(r.accepted_terms_at) : null,
       acceptedPrivacyAt: r.accepted_privacy_at ? Number(r.accepted_privacy_at) : null,
+      updatedAtMs: r.updated_at ? new Date(r.updated_at).getTime() : null,
       deletedAt: r.deleted_at ? Number(r.deleted_at) : null
     };
   }
@@ -3678,11 +3679,23 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listAgeVerifications(status = 'PENDING_REVIEW') {
+  async listAgeVerifications(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     const target = String(status || '').toUpperCase();
-    const res = !target || target === 'ALL'
-      ? await this.pool.query(`SELECT * FROM age_verifications ORDER BY submitted_at DESC LIMIT 200`)
-      : await this.pool.query(`SELECT * FROM age_verifications WHERE status = $1 ORDER BY submitted_at DESC LIMIT 200`, [target]);
+    const params = [];
+    const where = [];
+    if (target && target !== 'ALL') {
+      params.push(target);
+      where.push(`status = $${params.length}`);
+    }
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(submitted_at, uid) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const sql = `SELECT * FROM age_verifications ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY submitted_at DESC, uid DESC LIMIT $${params.length}`;
+    const res = await this.pool.query(sql, params);
     return res.rows.map((r) => this._mapAgeVerification(r));
   }
 
@@ -3780,12 +3793,29 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listPayoutRequests({ uid, isAdmin = false, status = null } = {}) {
-    const res = isAdmin
-      ? await this.pool.query(`SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ORDER BY p.created_at DESC LIMIT 200`)
-      : await this.pool.query(`SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.uid = $1 ORDER BY p.created_at DESC LIMIT 200`, [uid]);
-    const mapped = res.rows.map((r) => this._mapPayoutRequest(r));
-    return status ? mapped.filter((r) => r.status === String(status).toUpperCase()) : mapped;
+  async listPayoutRequests({ uid, isAdmin = false, status = null, limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
+    const params = [];
+    const where = [];
+    if (!isAdmin) {
+      params.push(uid);
+      where.push(`p.uid = $${params.length}`);
+    }
+    const targetStatus = status ? String(status).toUpperCase() : null;
+    if (targetStatus && targetStatus !== 'ALL') {
+      // Filter in SQL: filtering after LIMIT silently dropped the older rows.
+      params.push(targetStatus);
+      where.push(`p.status = $${params.length}`);
+    }
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(p.created_at, p.id) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const sql = `SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
+    const res = await this.pool.query(sql, params);
+    return res.rows.map((r) => this._mapPayoutRequest(r));
   }
 
   async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }) {
@@ -3899,11 +3929,27 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listHostApplications(status = 'PENDING') {
+  async listHostApplications(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     const target = String(status || 'PENDING').toUpperCase();
-    const res = target === 'ALL'
-      ? await this.pool.query(`SELECT * FROM users WHERE deleted_at IS NULL AND host_status <> 'NONE' ORDER BY updated_at DESC LIMIT 200`)
-      : await this.pool.query(`SELECT * FROM users WHERE deleted_at IS NULL AND host_status = $1 ORDER BY updated_at DESC LIMIT 200`, [target]);
+    const params = [];
+    const where = ['deleted_at IS NULL'];
+    if (target === 'ALL') {
+      where.push("host_status <> 'NONE'");
+    } else {
+      params.push(target);
+      where.push(`host_status = $${params.length}`);
+    }
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(updated_at, uid) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const res = await this.pool.query(
+      `SELECT * FROM users WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, uid DESC LIMIT $${params.length}`,
+      params
+    );
     return res.rows.map((r) => this._mapUser(r));
   }
 
@@ -4136,10 +4182,25 @@ export class PostgresLedgerStore {
     return this._mapModerationReport(res.rows[0]);
   }
 
-  async listModerationReports(status = 'PENDING_REVIEW') {
-    const res = String(status || '').toUpperCase() === 'ALL'
-      ? await this.pool.query(`SELECT * FROM moderation_reports ORDER BY created_at DESC LIMIT 200`)
-      : await this.pool.query(`SELECT * FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 200`, [String(status || 'PENDING_REVIEW').toUpperCase()]);
+  async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
+    const target = String(status || '').toUpperCase();
+    const params = [];
+    const where = [];
+    if (target && target !== 'ALL') {
+      params.push(target || 'PENDING_REVIEW');
+      where.push(`status = $${params.length}`);
+    }
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(created_at, id) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const res = await this.pool.query(
+      `SELECT * FROM moderation_reports ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`,
+      params
+    );
     return res.rows.map((r) => this._mapModerationReport(r));
   }
 
@@ -4259,21 +4320,27 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listModerationSamples(status = 'QUEUE') {
+  async listModerationSamples(status = 'QUEUE', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     const target = String(status || 'QUEUE').toUpperCase();
-    let res;
-    if (target === 'ALL') {
-      res = await this.pool.query(`SELECT * FROM moderation_samples ORDER BY created_at DESC LIMIT 200`);
-    } else if (target === 'QUEUE') {
-      res = await this.pool.query(
-        `SELECT * FROM moderation_samples WHERE status IN ('PENDING_MANUAL_REVIEW', 'FLAGGED', 'BLOCKED') ORDER BY created_at DESC LIMIT 200`
-      );
-    } else {
-      res = await this.pool.query(
-        `SELECT * FROM moderation_samples WHERE status = $1 ORDER BY created_at DESC LIMIT 200`,
-        [target]
-      );
+    const params = [];
+    const where = [];
+    if (target === 'QUEUE') {
+      where.push("status IN ('PENDING_MANUAL_REVIEW', 'FLAGGED', 'BLOCKED')");
+    } else if (target !== 'ALL') {
+      params.push(target);
+      where.push(`status = $${params.length}`);
     }
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(created_at, id) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const res = await this.pool.query(
+      `SELECT * FROM moderation_samples ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`,
+      params
+    );
     return res.rows.map((r) => this._mapModerationSample(r));
   }
 

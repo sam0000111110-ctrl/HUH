@@ -41,6 +41,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Structured JSON request logs (request id, route, status, latency, redacted fields) and Prometheus /metrics | DONE | done |
 | Scrape /metrics: set `METRICS_TOKEN`, point the monitor at `/metrics` with the `x-metrics-token` header, alert on 5xx rate and p95 latency | PENDING-P | owner (no keys needed) |
 | Dockerfile (non-root, healthcheck) | DONE | done |
+| Admin queues (age reviews, payouts, host applications, reports, moderation samples) | DONE: keyset paging with `?limit=` (max 200, default 50) and `?cursor=`; responses carry `nextCursor`; payouts now filter status in SQL instead of after LIMIT; 6 tests | done |
 | Hosting and TLS domain (for example Cloud Run in a region near the database) | PENDING-P | owner |
 | PostgreSQL (managed, TLS), DATABASE_URL, PG_SSL=true, then `npm run migrate` (4 migrations) | PENDING-P | owner |
 | Postgres TLS certificate verification | DONE: verified by default, `PG_SSL_CA` pins the provider CA (PEM or base64), the old accept-anything behaviour needs an explicit `PG_SSL_REJECT_UNAUTHORIZED=false` and is refused in production unless `PG_SSL_ALLOW_INSECURE=true`; startup warns when verification is off; 7 tests | done |
