@@ -45,3 +45,42 @@ data class RankTierDto(
     val nameEn: String = "",
     val minScore: Long = 0
 )
+
+@JsonClass(generateAdapter = true)
+data class GiftReceivedDto(
+    val giftId: String = "",
+    val giftName: String = "",
+    val coinsCost: Int = 0,
+    val senderName: String = "",
+    val createdAtMs: Long = 0
+)
+
+/** `GET /api/users/<uid>/public`: display name, rank and the gifts an account received. */
+@JsonClass(generateAdapter = true)
+data class PublicProfileResponseDto(
+    val uid: String = "",
+    val displayName: String = "",
+    val rank: RankDto? = null,
+    val giftsReceivedCount: Int = 0,
+    val recentGifts: List<GiftReceivedDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class GiftFeedEntryDto(
+    val id: String = "",
+    val senderUid: String = "",
+    val senderName: String = "",
+    val recipientUid: String = "",
+    val recipientName: String = "",
+    val giftId: String = "",
+    val giftName: String = "",
+    val coinsCost: Int = 0,
+    val streamId: String? = null,
+    val createdAtMs: Long = 0
+)
+
+/** `GET /api/gifts/feed`: the public, newest-first gift feed every user can see. */
+@JsonClass(generateAdapter = true)
+data class GiftFeedResponseDto(
+    val gifts: List<GiftFeedEntryDto> = emptyList()
+)

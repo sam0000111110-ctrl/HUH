@@ -2,6 +2,8 @@ package com.example.data.repository
 
 import com.example.data.model.GiftItem
 import com.example.data.remote.GiftDto
+import com.example.data.remote.GiftFeedEntryDto
+import com.example.data.remote.GiftReceivedDto
 import com.example.data.remote.RankDto
 
 /**
@@ -48,9 +50,61 @@ object GiftCatalogMapper {
         return rank.name
     }
 
+    /**
+     * The emoji a feed or profile row shows. The feed stores the gift id, not the emoji, so the
+     * catalog is the only place it can come from; an unknown or retired gift falls back to the
+     * generic gift emoji rather than an empty box.
+     */
+    fun emojiForGiftId(giftId: String, catalog: List<GiftItem>): String =
+        catalog.firstOrNull { it.id == giftId }?.emoji ?: "🎁"
+
+    /** The feed's rows as the app renders them, with the catalog's emoji filled in. */
+    fun feedRows(entries: List<GiftFeedEntryDto>?, catalog: List<GiftItem>): List<GiftFeedRow> =
+        (entries ?: emptyList()).map { e ->
+            GiftFeedRow(
+                key = e.id.ifBlank { "${e.giftId}-${e.createdAtMs}" },
+                emoji = emojiForGiftId(e.giftId, catalog),
+                giftName = e.giftName,
+                senderName = e.senderName,
+                recipientName = e.recipientName,
+                coinsCost = e.coinsCost
+            )
+        }
+
+    /** The gifts an account received, as the profile renders them. */
+    fun receivedRows(entries: List<GiftReceivedDto>?, catalog: List<GiftItem>): List<GiftReceivedRow> =
+        (entries ?: emptyList()).map { e ->
+            GiftReceivedRow(
+                key = "${e.giftId}-${e.createdAtMs}",
+                emoji = emojiForGiftId(e.giftId, catalog),
+                giftName = e.giftName,
+                senderName = e.senderName,
+                coinsCost = e.coinsCost
+            )
+        }
+
     /** 0..1 toward the next tier, already clamped by the server. */
     fun rankProgress(rank: RankDto?): Float {
         val p = rank?.progress ?: 0.0
         return p.coerceIn(0.0, 1.0).toFloat()
     }
 }
+
+/** One row of the public gift feed, already resolved against the catalog. */
+data class GiftFeedRow(
+    val key: String,
+    val emoji: String,
+    val giftName: String,
+    val senderName: String,
+    val recipientName: String,
+    val coinsCost: Int
+)
+
+/** One gift on an account's profile, already resolved against the catalog. */
+data class GiftReceivedRow(
+    val key: String,
+    val emoji: String,
+    val giftName: String,
+    val senderName: String,
+    val coinsCost: Int
+)

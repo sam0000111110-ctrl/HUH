@@ -165,6 +165,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.currentAgencyLevel
 import com.example.data.remote.FeatureFlagsDto
 import com.example.ui.AyerViewModel
+import com.example.ui.components.ReceivedGiftsStrip
 import com.example.ui.components.AgeVerifiedBadge
 import com.example.ui.components.BroadcastBadgeWidget
 import com.example.ui.components.DailyMissionsCard
@@ -399,6 +400,8 @@ fun UserProfileScreen(
     val isDarkTheme = isDarkThemePref ?: androidx.compose.foundation.isSystemInDarkTheme()
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
+    val myReceivedGifts by viewModel.myReceivedGifts.collectAsStateWithLifecycle()
+    val myReceivedGiftCount by viewModel.myReceivedGiftCount.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
     val engagementState by viewModel.engagementState.collectAsStateWithLifecycle()
     val myRank by viewModel.myRank.collectAsStateWithLifecycle()
@@ -581,6 +584,24 @@ https://ayer.app/u/${userProfile.id}
                             showReportUserBottomSheet = true
                         }
                     )
+                }
+            }
+
+            // ==========================================
+            // 1.5 Gifts received (public data: what other people sent this account)
+            // ==========================================
+            if (myReceivedGiftCount > 0 || myReceivedGifts.isNotEmpty()) {
+                item {
+                    AnimatedEntranceCard(index = 2) {
+                        ReceivedGiftsStrip(
+                            rows = myReceivedGifts,
+                            count = myReceivedGiftCount,
+                            title = stringResource(R.string.gifts_received_title),
+                            countLabel = { n -> context.getString(R.string.gifts_received_count, n) },
+                            fromLabel = { name -> context.getString(R.string.gifts_from_sender, name) },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
 

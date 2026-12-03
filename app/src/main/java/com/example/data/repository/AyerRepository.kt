@@ -1490,6 +1490,23 @@ class AyerRepository(
         return GiftCatalogMapper.resolveCatalog(res.body()?.gifts, bundled)
     }
 
+    /** The public gift feed: newest public gifts across the app. */
+    suspend fun fetchGiftFeed(limit: Int = 20, catalog: List<GiftItem> = emptyList()): List<GiftFeedRow> {
+        val api = platformApi ?: return emptyList()
+        val res = runCatching { api.getGiftFeed(limit) }.getOrNull() ?: return emptyList()
+        if (!res.isSuccessful) return emptyList()
+        return GiftCatalogMapper.feedRows(res.body()?.gifts, catalog.ifEmpty { getAvailableGifts() })
+    }
+
+    /** A public profile's received gifts; the rank on it is the server's own computation. */
+    suspend fun fetchPublicProfile(uid: String): com.example.data.remote.PublicProfileResponseDto? {
+        if (uid.isBlank()) return null
+        val api = platformApi ?: return null
+        val res = runCatching { api.getPublicProfile(uid) }.getOrNull() ?: return null
+        if (!res.isSuccessful) return null
+        return res.body()
+    }
+
     suspend fun fetchMyRank(): com.example.data.remote.RankDto? {
         val api = platformApi ?: return null
         val bearer = getBearerHeader() ?: return null

@@ -812,6 +812,14 @@ interface BackendPlatformApi {
     @GET("api/ranks/me")
     suspend fun getMyRank(@Header("Authorization") bearerToken: String): Response<MyRankResponseDto>
 
+    /** The public gift feed: what makes a gift visible to everyone, not only to the two people. */
+    @GET("api/gifts/feed")
+    suspend fun getGiftFeed(@Query("limit") limit: Int = 20): Response<GiftFeedResponseDto>
+
+    /** A public profile: display name, rank and received gifts. No balance, no contact data. */
+    @GET("api/users/{uid}/public")
+    suspend fun getPublicProfile(@Path("uid") uid: String): Response<PublicProfileResponseDto>
+
     @POST("api/wallet/spend")
     suspend fun spendCoins(
         @Header("Authorization") bearerToken: String,

@@ -383,6 +383,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _myRank = MutableStateFlow<com.example.data.remote.RankDto?>(null)
     val myRank = _myRank.asStateFlow()
 
+    // The public gift feed and the gifts this account received. Both are public data on the
+    // server; nothing here is private to the two people in a gift.
+    private val _giftFeed = MutableStateFlow<List<com.example.data.repository.GiftFeedRow>>(emptyList())
+    val giftFeed = _giftFeed.asStateFlow()
+
+    private val _myReceivedGifts = MutableStateFlow<List<com.example.data.repository.GiftReceivedRow>>(emptyList())
+    val myReceivedGifts = _myReceivedGifts.asStateFlow()
+
+    private val _myReceivedGiftCount = MutableStateFlow(0)
+    val myReceivedGiftCount = _myReceivedGiftCount.asStateFlow()
+
     // Alert & Snackbar state
     private val _uiNotice = MutableStateFlow<String?>(null)
     val uiNotice = _uiNotice.asStateFlow()
@@ -416,7 +427,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         featureFlags = repository.featureFlags
         // The catalog is admin-priced and the rank is server-computed, so both are fetched
         // once the app has a session; until then the bundled catalog is what renders.
-        viewModelScope.launch { refreshGiftCatalogAndRank() }
 
         lateinit var billingRef: PlayBillingManager
         billingRef = PlayBillingManager(
@@ -497,6 +507,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             SharingStarted.WhileSubscribed(5000),
             UserProfile()
         )
+
+        // Runs after `userProfile` exists: the gift refresh reads the account's uid.
+        viewModelScope.launch { refreshGiftCatalogAndRank() }
 
         transactions = repository.transactions.stateIn(
             viewModelScope,
@@ -1145,7 +1158,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         streamBlockJob?.cancel()
         streamBlockJob = viewModelScope.launch {
             repository.observeStreamBlockedViewers(streamId).collect { blocked ->
-                val myUid = userProfile.value?.uid.orEmpty()
+                val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+                ?: userProfile.value?.uid.orEmpty()
                 if (myUid.isNotBlank() && blocked.contains(myUid)) {
                     _uiNotice.value = "تم حظرك من هذا البث من قِبل المضيف 🚫"
                     closeLiveStream()
@@ -2442,11 +2456,32 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun getCoinPackages(): List<CoinPackage> = repository.getAvailableCoinPackages()
     fun getGifts(): List<GiftItem> = _giftCatalog.value.ifEmpty { repository.getAvailableGifts() }
 
-    /** Refresh the catalog and the rank together: both are server data shown on the same screens. */
+    /**
+     * Refresh everything the gifts UI shows: the catalog, the account's rank, the public feed and
+     * the gifts this account received. One pass, because they are read on the same screens.
+     */
     fun refreshGiftCatalogAndRank() {
         viewModelScope.launch {
-            _giftCatalog.value = repository.fetchGiftCatalog()
+            val catalog = repository.fetchGiftCatalog()
+            _giftCatalog.value = catalog
             repository.fetchMyRank()?.let { _myRank.value = it }
+            _giftFeed.value = repository.fetchGiftFeed(catalog = catalog)
+            val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+                ?: userProfile.value?.uid.orEmpty()
+            if (myUid.isNotBlank()) {
+                repository.fetchPublicProfile(myUid)?.let { public ->
+                    _myReceivedGiftCount.value = public.giftsReceivedCount
+                    _myReceivedGifts.value = com.example.data.repository.GiftCatalogMapper
+                        .receivedRows(public.recentGifts, catalog)
+                }
+            }
+        }
+    }
+
+    /** Pull just the feed, for a screen that opened after the first refresh. */
+    fun refreshGiftFeed() {
+        viewModelScope.launch {
+            _giftFeed.value = repository.fetchGiftFeed(catalog = _giftCatalog.value)
         }
     }
     fun getLiveStreams(): List<LiveStreamRoom> = liveStreams.value

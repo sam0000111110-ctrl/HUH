@@ -2,6 +2,8 @@ package com.example
 
 import com.example.data.model.GiftItem
 import com.example.data.remote.GiftDto
+import com.example.data.remote.GiftFeedEntryDto
+import com.example.data.remote.GiftReceivedDto
 import com.example.data.remote.RankDto
 import com.example.data.repository.GiftCatalogMapper
 import org.junit.Assert.assertEquals
@@ -60,5 +62,33 @@ class GiftCatalogMapperTest {
         assertEquals(0f, GiftCatalogMapper.rankProgress(null), 0.0001f)
         assertTrue(GiftCatalogMapper.rankLabel(null).isEmpty())
         assertEquals("ذهبي", GiftCatalogMapper.rankLabel(RankDto(name = "ذهبي")))
+    }
+
+    @Test
+    fun `feed rows carry the catalog emoji and a stable key`() {
+        val rows = GiftCatalogMapper.feedRows(
+            listOf(
+                GiftFeedEntryDto(id = "e1", senderName = "سارة", recipientName = "أحمد", giftId = "gift_rose", giftName = "وردة", coinsCost = 40),
+                GiftFeedEntryDto(id = "e2", senderName = "منى", recipientName = "خالد", giftId = "gift_gone", giftName = "هدية قديمة", coinsCost = 10)
+            ),
+            bundled
+        )
+        assertEquals(2, rows.size)
+        assertEquals("🌹", rows[0].emoji)
+        assertEquals("🎁", rows[1].emoji)
+        assertEquals("e1", rows[0].key)
+        assertEquals("سارة", rows[0].senderName)
+    }
+
+    @Test
+    fun `received rows resolve the emoji and an empty feed is empty not broken`() {
+        val rows = GiftCatalogMapper.receivedRows(
+            listOf(GiftReceivedDto(giftId = "gift_rocket", giftName = "صاروخ", coinsCost = 600, senderName = "سارة", createdAtMs = 5)),
+            bundled
+        )
+        assertEquals("🚀", rows.single().emoji)
+        assertEquals("gift_rocket-5", rows.single().key)
+        assertTrue(GiftCatalogMapper.receivedRows(null, bundled).isEmpty())
+        assertTrue(GiftCatalogMapper.feedRows(null, bundled).isEmpty())
     }
 }
