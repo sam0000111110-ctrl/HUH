@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
+/** Newest messages kept live per conversation; older history is not streamed. */
+private const val MATCH_CHAT_WINDOW = 50L
+private const val PRIVATE_CHAT_WINDOW = 100L
+
 /**
  * Real-time Firestore service for user sync, age verification queue, random match chat,
  * and UGC moderation reports. All reads/writes require an authenticated FirebaseUser and
@@ -234,10 +238,13 @@ class FirestoreChatService(private val context: Context) {
 
         val path = "matches/$matchId/messages"
         try {
+            // Bounded on purpose: an unbounded listener downloads the whole history
+            // again on every change, which is slow, memory hungry and costs reads.
             val query = fs.collection("matches")
                 .document(matchId)
                 .collection("messages")
                 .orderBy("timestamp", Query.Direction.ASCENDING)
+                .limitToLast(MATCH_CHAT_WINDOW)
 
             val registration = query.addSnapshotListener { snapshot, error ->
                 if (error != null) {
@@ -856,9 +863,11 @@ class FirestoreChatService(private val context: Context) {
         }
         val chatId = privateChatId(myUid, friendUid)
         val path = "private_chats/$chatId/messages"
+        // Same bound as the match chat: only the newest window stays live.
         val reg = fs.collection("private_chats").document(chatId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
+            .limitToLast(PRIVATE_CHAT_WINDOW)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     handleFirestoreError(error, OperationType.LIST, path)
