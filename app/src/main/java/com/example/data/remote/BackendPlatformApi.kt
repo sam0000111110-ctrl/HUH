@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import androidx.annotation.Keep
+import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -87,6 +88,20 @@ data class FeatureFlagsDto(
     val missionRewardsEnabled: Boolean = false,
     val paidMediaEnabled: Boolean = false,
     val agenciesEnabled: Boolean = false
+)
+
+/**
+ * The server-side overrides for one language: `{ lang, version, copy: { key: text } }`.
+ * An empty table is a valid answer and means "use the bundled strings".
+ */
+@Keep
+@JsonClass(generateAdapter = true)
+data class AppCopyResponseDto(
+    val lang: String = "",
+    val version: String = "",
+    // Named "entries" here so the data class's own copy() stays unambiguous; on the wire it
+    // still arrives as the backend's "copy" object.
+    @Json(name = "copy") val entries: Map<String, String> = emptyMap()
 )
 
 @Keep
@@ -735,6 +750,16 @@ data class StreamSessionResponseDto(
 interface BackendPlatformApi {
     @GET("api/config/flags")
     suspend fun getFeatureFlags(): Response<FeatureFlagsDto>
+
+    /**
+     * Copy overrides for [lang]. Sending the ETag of the table already on the device turns
+     * an unchanged table into a 304 with no body.
+     */
+    @GET("api/config/copy")
+    suspend fun getAppCopy(
+        @Query("lang") lang: String,
+        @Header("If-None-Match") etag: String? = null
+    ): Response<AppCopyResponseDto>
 
     @POST("api/auth/sync")
     suspend fun syncAuth(
