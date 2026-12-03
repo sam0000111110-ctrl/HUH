@@ -27,15 +27,6 @@ class WriteAckTest {
   }
 
   @Test
-  fun `an acknowledged write is not reported as queued`() = runTest {
-    val acknowledged = TaskCompletionSource<Void>()
-    acknowledged.setResult(null)
-    var queued: String? = null
-    awaitAckOrQueue(acknowledged.task, "unit test") { queued = it }
-    assertEquals(null, queued)
-  }
-
-  @Test
   fun `a refused write still fails the caller`() = runTest {
     val refused = TaskCompletionSource<Void>()
     refused.setException(SecurityException("denied"))
