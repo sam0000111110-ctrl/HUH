@@ -12,6 +12,8 @@ import { runMigrations } from './migrator.js';
 import { buildPostgresSsl } from './postgresSsl.js';
 import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
+import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
+import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, resolveRankTier, validateRankTiers } from './ranks.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -367,6 +369,12 @@ export class MemoryLedgerStore {
     this.payoutRequests = new Map();
     this.ageVerifications = new Map();
     this.badgeLevels = DEFAULT_BADGE_LEVELS.map((l) => ({ ...l }));
+    // Paid gift catalog and account ranks are data, not constants: an admin edits them at
+    // runtime and both stores keep the same shape.
+    this.giftCatalog = new Map(DEFAULT_GIFT_CATALOG.map((g) => [g.giftId, { ...g }]));
+    this.giftEvents = [];
+    this.rankTiers = DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
+    this.rankWeights = { ...DEFAULT_RANK_WEIGHTS };
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
     this.broadcastSessions = new Map(); // streamId -> session record
     this.underageDeviceLocks = new Map(); // deviceHash -> { uid, dobSubmitted, reason, lockedAtMs }
@@ -562,6 +570,151 @@ export class MemoryLedgerStore {
   async getEconomyConfig() {
     return this._withLock(() => ({ ...this.economyConfig }));
   }
+  // ---------------------------------------------------------------------------
+  // Paid gift catalog, gift feed and account ranks
+  // ---------------------------------------------------------------------------
+
+  _resolveGiftForPrice({ giftId, coinsCost, allowMediaUnlock = false }) {
+    if (allowMediaUnlock && String(giftId || '').trim().startsWith('media_')) {
+      const price = Number(coinsCost);
+      if (!Number.isInteger(price) || price <= 0 || price > MAX_PAID_MEDIA_COINS) {
+        throw new CallEngineError('INVALID_MEDIA_PRICE', 'سعر فتح المحتوى المدفوع غير صالح', 400);
+      }
+      return { giftId: String(giftId).trim(), name: 'فتح محتوى خاص 🔓', coinsCost: price };
+    }
+    const resolved = resolveGiftPrice(this.giftCatalog, { giftId, coinsCost });
+    if (resolved.error === 'UNKNOWN_GIFT_ID') {
+      throw new CallEngineError('UNKNOWN_GIFT_ID', 'معرف الهدية غير معتمد في كتالوج الخادم', 400);
+    }
+    if (resolved.error === 'GIFT_UNAVAILABLE') {
+      throw new CallEngineError('GIFT_UNAVAILABLE', 'هذه الهدية غير متاحة حالياً', 400);
+    }
+    if (resolved.error === 'GIFT_PRICE_MISMATCH') {
+      throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخادم', 400, {
+        expectedCoinsCost: resolved.expectedCoinsCost,
+        receivedCoinsCost: resolved.receivedCoinsCost
+      });
+    }
+    return resolved.gift;
+  }
+
+  async getGiftCatalog({ includeInactive = false } = {}) {
+    return this._withLock(() => {
+      const gifts = Array.from(this.giftCatalog.values())
+        .filter((g) => includeInactive || g.isActive !== false)
+        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.giftId.localeCompare(b.giftId));
+      return includeInactive ? gifts.map((g) => ({ ...g })) : gifts.map(publicGiftView);
+    });
+  }
+
+  async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
+    const normalized = normalizeGiftCatalog(entries);
+    return this._withLock(() => {
+      this.giftCatalog = new Map(normalized.map((g) => [g.giftId, { ...g }]));
+      this._auditSync({ actorUid, action: 'GIFT_CATALOG_REPLACED', targetId: 'gift_catalog', details: { gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost })) } });
+      return normalized.map((g) => ({ ...g }));
+    });
+  }
+
+  _recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = true }) {
+    const sender = this.users.get(senderUid);
+    const recipient = this.users.get(recipientUid);
+    const event = {
+      id: `gift_evt_${crypto.randomUUID()}`,
+      senderUid,
+      senderName: sender?.user?.displayName || '',
+      recipientUid,
+      recipientName: recipient?.user?.displayName || '',
+      giftId,
+      giftName,
+      coinsCost: Number(coinsCost) || 0,
+      streamId,
+      isPublic: Boolean(isPublic),
+      createdAtMs: this.now()
+    };
+    this.giftEvents.push(event);
+    if (this.giftEvents.length > 5000) this.giftEvents.splice(0, this.giftEvents.length - 5000);
+    return event;
+  }
+
+  async listGiftFeed({ limit = 20 } = {}) {
+    return this._withLock(() => {
+      const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+      return this.giftEvents
+        .filter((e) => e.isPublic)
+        .slice(-safeLimit)
+        .reverse()
+        .map((e) => ({ ...e }));
+    });
+  }
+
+  _rankInputsFor(uid) {
+    const { wallet } = this._ensureUserSync({ uid });
+    const counts = { GIFT_SENT: 0, GIFT_RECEIVED: 0, MATCH_COMPLETED: 0, STREAM_WATCHED: 0 };
+    for (const [key, value] of this.dailyActivityCounters) {
+      if (!key.startsWith(`${uid}:`)) continue;
+      const type = key.slice(key.lastIndexOf(':') + 1);
+      if (counts[type] !== undefined) counts[type] += Number(value) || 0;
+    }
+    return {
+      purchasedCoins: wallet.totalAccumulatedPoints || 0,
+      spentCoins: wallet.totalPointsSpent || 0,
+      giftsSent: counts.GIFT_SENT,
+      giftsReceived: counts.GIFT_RECEIVED,
+      callsCompleted: counts.MATCH_COMPLETED
+    };
+  }
+
+  async getUserRank(uid) {
+    return this._withLock(() => {
+      const inputs = this._rankInputsFor(uid);
+      const score = computeRankScore(inputs, this.rankWeights);
+      return { ...resolveRankTier(score, this.rankTiers), inputs };
+    });
+  }
+
+  async getRankTiers() {
+    return this._withLock(() => this.rankTiers.map((t) => ({ ...t })));
+  }
+
+  async setRankTiers(tiers, { actorUid = 'system' } = {}) {
+    const normalized = validateRankTiers(tiers);
+    return this._withLock(() => {
+      this.rankTiers = normalized.map((t) => ({ ...t }));
+      this._auditSync({ actorUid, action: 'RANK_TIERS_REPLACED', targetId: 'rank_tiers', details: { tiers: normalized.map((t) => ({ tier: t.tier, minScore: t.minScore })) } });
+      return this.rankTiers.map((t) => ({ ...t }));
+    });
+  }
+
+  async getPublicProfile(uid) {
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid });
+      const inputs = this._rankInputsFor(uid);
+      const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights), this.rankTiers);
+      const received = this.giftEvents.filter((e) => e.recipientUid === uid && e.isPublic);
+      return {
+        uid,
+        displayName: user.displayName || '',
+        rank: {
+          tier: rank.tier,
+          name: rank.name,
+          nameEn: rank.nameEn,
+          score: rank.score,
+          progress: rank.progress,
+          nextTier: rank.nextTier
+        },
+        giftsReceivedCount: received.length,
+        recentGifts: received.slice(-10).reverse().map((e) => ({
+          giftId: e.giftId,
+          giftName: e.giftName,
+          coinsCost: e.coinsCost,
+          senderName: e.senderName,
+          createdAtMs: e.createdAtMs
+        }))
+      };
+    });
+  }
+
 
   async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent }) {
     return this._withLock(() => {
@@ -1346,7 +1499,7 @@ export class MemoryLedgerStore {
         });
       }
 
-      const catalogGift = validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock });
+      const catalogGift = this._resolveGiftForPrice({ giftId, coinsCost, allowMediaUnlock });
       const cost = catalogGift.coinsCost;
       const authoritativeGiftName = catalogGift.name;
 
@@ -1436,8 +1589,18 @@ export class MemoryLedgerStore {
         });
       }
 
-      // Record server-side gift activity for A1 missions
+      // Record server-side gift activity for A1 missions and for the account rank, plus the
+      // public gift event the feed and the recipient's profile read.
       this._recordActivitySync({ uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
+      this._recordActivitySync({ uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
+      this._recordGiftEventSync({
+        senderUid,
+        recipientUid,
+        giftId: catalogGift.giftId,
+        giftName: authoritativeGiftName,
+        coinsCost: cost,
+        streamId
+      });
 
       return {
         senderWallet: { ...sender.wallet },
@@ -2617,6 +2780,214 @@ export class PostgresLedgerStore {
   async getEconomyConfig() {
     return this._withTx((c) => this._getEconomyConfigTx(c));
   }
+  // ---------------------------------------------------------------------------
+  // Paid gift catalog, gift feed and account ranks (Postgres store)
+  // ---------------------------------------------------------------------------
+
+  async _loadGiftCatalogTx(c) {
+    const res = await c.query(
+      `SELECT gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active
+       FROM gift_catalog ORDER BY sort_order, gift_id`
+    );
+    const map = new Map();
+    for (const r of res.rows) {
+      map.set(r.gift_id, {
+        giftId: r.gift_id,
+        name: r.name_ar,
+        nameEn: r.name_en || '',
+        emoji: r.emoji || '',
+        coinsCost: Number(r.coins_cost),
+        tier: r.tier,
+        animationKey: r.animation_key || '',
+        soundKey: r.sound_key || '',
+        sortOrder: Number(r.sort_order) || 0,
+        isActive: Boolean(r.is_active)
+      });
+    }
+    // A database without the seed rows still has to be able to price a gift.
+    if (map.size === 0) for (const g of DEFAULT_GIFT_CATALOG) map.set(g.giftId, { ...g });
+    return map;
+  }
+
+  async _giftCatalogTx(c) {
+    if (!this.giftCatalog) this.giftCatalog = await this._loadGiftCatalogTx(c);
+    return this.giftCatalog;
+  }
+
+  async _resolveGiftForPriceTx(c, { giftId, coinsCost, allowMediaUnlock = false }) {
+    if (allowMediaUnlock && String(giftId || '').trim().startsWith('media_')) {
+      const price = Number(coinsCost);
+      if (!Number.isInteger(price) || price <= 0 || price > MAX_PAID_MEDIA_COINS) {
+        throw new CallEngineError('INVALID_MEDIA_PRICE', 'سعر فتح المحتوى المدفوع غير صالح', 400);
+      }
+      return { giftId: String(giftId).trim(), name: 'فتح محتوى خاص 🔓', coinsCost: price };
+    }
+    const catalog = await this._giftCatalogTx(c);
+    const resolved = resolveGiftPrice(catalog, { giftId, coinsCost });
+    if (resolved.error === 'UNKNOWN_GIFT_ID') {
+      throw new CallEngineError('UNKNOWN_GIFT_ID', 'معرف الهدية غير معتمد في كتالوج الخادم', 400);
+    }
+    if (resolved.error === 'GIFT_UNAVAILABLE') {
+      throw new CallEngineError('GIFT_UNAVAILABLE', 'هذه الهدية غير متاحة حالياً', 400);
+    }
+    if (resolved.error === 'GIFT_PRICE_MISMATCH') {
+      throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخادم', 400, {
+        expectedCoinsCost: resolved.expectedCoinsCost,
+        receivedCoinsCost: resolved.receivedCoinsCost
+      });
+    }
+    return resolved.gift;
+  }
+
+  async getGiftCatalog({ includeInactive = false } = {}) {
+    return this._withTx(async (c) => {
+      const catalog = await this._giftCatalogTx(c);
+      const gifts = Array.from(catalog.values())
+        .filter((g) => includeInactive || g.isActive !== false)
+        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.giftId.localeCompare(b.giftId));
+      return includeInactive ? gifts.map((g) => ({ ...g })) : gifts.map(publicGiftView);
+    });
+  }
+
+  async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
+    const normalized = normalizeGiftCatalog(entries);
+    return this._withTx(async (c) => {
+      await c.query('DELETE FROM gift_catalog');
+      for (const g of normalized) {
+        await c.query(
+          `INSERT INTO gift_catalog (gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active, updated_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [g.giftId, g.name, g.nameEn, g.emoji, g.coinsCost, g.tier, g.animationKey, g.soundKey, g.sortOrder, g.isActive, actorUid]
+        );
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'GIFT_CATALOG_REPLACED','gift_catalog',$2)`,
+        [actorUid, JSON.stringify({ gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost, isActive: g.isActive })) })]
+      );
+      this.giftCatalog = new Map(normalized.map((g) => [g.giftId, { ...g }]));
+      return normalized.map((g) => ({ ...g }));
+    });
+  }
+
+  async listGiftFeed({ limit = 20 } = {}) {
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `SELECT id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, created_at
+         FROM gift_events WHERE is_public ORDER BY created_at DESC, id DESC LIMIT $1`,
+        [safeLimit]
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        senderUid: r.sender_uid,
+        senderName: r.sender_name,
+        recipientUid: r.recipient_uid,
+        recipientName: r.recipient_name,
+        giftId: r.gift_id,
+        giftName: r.gift_name,
+        coinsCost: Number(r.coins_cost),
+        streamId: r.stream_id,
+        createdAtMs: new Date(r.created_at).getTime()
+      }));
+    });
+  }
+
+  async getRankTiers() {
+    return this._withTx(async (c) => {
+      const res = await c.query(`SELECT tier, name_ar, name_en, min_score FROM rank_tiers ORDER BY min_score`);
+      if (res.rows.length === 0) return DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
+      return res.rows.map((r) => ({ tier: r.tier, name: r.name_ar, nameEn: r.name_en || '', minScore: Number(r.min_score) }));
+    });
+  }
+
+  async setRankTiers(tiers, { actorUid = 'system' } = {}) {
+    const normalized = validateRankTiers(tiers);
+    return this._withTx(async (c) => {
+      await c.query('DELETE FROM rank_tiers');
+      for (const t of normalized) {
+        await c.query(
+          `INSERT INTO rank_tiers (tier, name_ar, name_en, min_score, updated_by) VALUES ($1,$2,$3,$4,$5)`,
+          [t.tier, t.name, t.nameEn, t.minScore, actorUid]
+        );
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'RANK_TIERS_REPLACED','rank_tiers',$2)`,
+        [actorUid, JSON.stringify({ tiers: normalized.map((t) => ({ tier: t.tier, minScore: t.minScore })) })]
+      );
+      return normalized.map((t) => ({ ...t }));
+    });
+  }
+
+  async _rankInputsTx(c, uid) {
+    const walletRes = await c.query(
+      `SELECT total_accumulated_points, total_points_spent FROM wallet_accounts WHERE uid = $1`,
+      [uid]
+    );
+    const activityRes = await c.query(
+      `SELECT activity_type, COALESCE(SUM(activity_count), 0)::bigint AS total
+       FROM daily_activity_counters WHERE uid = $1 GROUP BY activity_type`,
+      [uid]
+    );
+    const counts = { GIFT_SENT: 0, GIFT_RECEIVED: 0, MATCH_COMPLETED: 0, STREAM_WATCHED: 0 };
+    for (const row of activityRes.rows) {
+      if (counts[row.activity_type] !== undefined) counts[row.activity_type] = Number(row.total);
+    }
+    return {
+      purchasedCoins: Number(walletRes.rows[0]?.total_accumulated_points || 0),
+      spentCoins: Number(walletRes.rows[0]?.total_points_spent || 0),
+      giftsSent: counts.GIFT_SENT,
+      giftsReceived: counts.GIFT_RECEIVED,
+      callsCompleted: counts.MATCH_COMPLETED
+    };
+  }
+
+  async getUserRank(uid) {
+    return this._withTx(async (c) => {
+      const inputs = await this._rankInputsTx(c, uid);
+      const tiers = await this.getRankTiers();
+      const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
+      return { ...resolveRankTier(score, tiers), inputs };
+    });
+  }
+
+  async getPublicProfile(uid) {
+    return this._withTx(async (c) => {
+      const userRes = await c.query(`SELECT uid, display_name FROM users WHERE uid = $1`, [uid]);
+      const inputs = await this._rankInputsTx(c, uid);
+      const tiers = await this.getRankTiers();
+      const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS), tiers);
+      const countRes = await c.query(
+        `SELECT COUNT(*)::int AS n FROM gift_events WHERE recipient_uid = $1 AND is_public`,
+        [uid]
+      );
+      const recentRes = await c.query(
+        `SELECT gift_id, gift_name, coins_cost, sender_name, created_at
+         FROM gift_events WHERE recipient_uid = $1 AND is_public ORDER BY created_at DESC LIMIT 10`,
+        [uid]
+      );
+      return {
+        uid,
+        displayName: userRes.rows[0]?.display_name || '',
+        rank: {
+          tier: rank.tier,
+          name: rank.name,
+          nameEn: rank.nameEn,
+          score: rank.score,
+          progress: rank.progress,
+          nextTier: rank.nextTier
+        },
+        giftsReceivedCount: Number(countRes.rows[0]?.n || 0),
+        recentGifts: recentRes.rows.map((r) => ({
+          giftId: r.gift_id,
+          giftName: r.gift_name,
+          coinsCost: Number(r.coins_cost),
+          senderName: r.sender_name,
+          createdAtMs: new Date(r.created_at).getTime()
+        }))
+      };
+    });
+  }
+
 
   async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent }) {
     return this._withTx(async (c) => {
@@ -3447,7 +3818,7 @@ export class PostgresLedgerStore {
         });
       }
 
-      const catalogGift = validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock });
+      const catalogGift = await this._resolveGiftForPriceTx(c, { giftId, coinsCost, allowMediaUnlock });
       const cost = catalogGift.coinsCost;
       const authoritativeGiftName = catalogGift.name;
 
@@ -3523,6 +3894,22 @@ export class PostgresLedgerStore {
       }
 
       await this._recordActivityTx(c, { uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
+      await this._recordActivityTx(c, { uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
+      await c.query(
+        `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          `gift_evt_${crypto.randomUUID()}`,
+          senderUid,
+          sender.user.displayName || '',
+          recipientUid,
+          recipient.user.displayName || '',
+          catalogGift.giftId,
+          authoritativeGiftName,
+          cost,
+          streamId
+        ]
+      );
 
       return {
         senderWallet: this._mapWallet(sUpd.rows[0]),
