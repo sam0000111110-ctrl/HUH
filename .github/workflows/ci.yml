@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# Jobs run on Sam's self-hosted WSL runner once repo variable
+# HUH_USE_LOCAL_RUNNER = 1 (Settings -> Secrets and variables -> Actions ->
+# Variables). Unset / anything else keeps GitHub-hosted runners.
+# Manual "Run workflow" always runs on GitHub-hosted.
 permissions:
   contents: read
 concurrency:
@@ -10,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -24,9 +30,11 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
         working-directory: backend
       - name: Docker build
+        # No Docker socket inside the isolated self-hosted runner container.
+        if: github.runner_environment == 'github-hosted'
         run: docker build -t huh-backend:ci backend
   firestore-rules:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,7 +49,7 @@ jobs:
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
   android:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -77,7 +85,7 @@ jobs:
         run: gradle :app:minifyReleaseWithR8 --no-daemon
         continue-on-error: true
   secret-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest"]') || (vars.HUH_USE_LOCAL_RUNNER == '1' && fromJSON('["self-hosted","linux","huh-ci"]') || fromJSON('["ubuntu-latest"]')) }}
     steps:
       - uses: actions/checkout@v7
         with:
