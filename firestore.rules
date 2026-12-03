@@ -224,8 +224,12 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if isAuthenticated();
+        // A viewer the host blocked cannot post again (the block lives on the
+        // parent stream doc, so it survives reconnects and app restarts).
         allow create: if isAuthenticated() &&
           request.resource.data.senderId == request.auth.uid &&
+          !(request.auth.uid in get(/databases/$(database)/documents/streams/$(streamId)).data.get('blockedViewerUids', [])) &&
+          request.resource.data.senderName is string &&
           request.resource.data.originalText is string &&
           request.resource.data.originalText.size() >= 1 &&
           request.resource.data.originalText.size() <= 1000;

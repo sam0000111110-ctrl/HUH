@@ -321,6 +321,7 @@ test("Matches and streams enforce participant and host ownership boundaries", as
   await assertSucceeds(
     bobDb.collection("streams").doc("stream_1").collection("messages").doc("sm1").set({
       senderId: BOB_UID,
+      senderName: "Bob",
       originalText: "Great stream!",
     })
   );
@@ -330,6 +331,57 @@ test("Matches and streams enforce participant and host ownership boundaries", as
   await assertSucceeds(aliceDb.collection("streams").doc("stream_1").delete());
 });
 
+
+test("A host block stops the blocked viewer from posting to the live chat", async () => {
+  const BLOCKED_UID = "blocked_viewer_1";
+  const HOST_UID = "host_block_1";
+  const hostDb = testEnv.authenticatedContext(HOST_UID, { email: `${HOST_UID}@huh.app` }).firestore();
+  const viewerDb = testEnv.authenticatedContext(BLOCKED_UID, { email: `${BLOCKED_UID}@huh.app` }).firestore();
+
+  await hostDb.collection("streams").doc("stream_block").set({
+    hostId: HOST_UID,
+    hostName: "Host",
+    title: "Moderated Room",
+    status: "LIVE",
+  });
+
+  await assertSucceeds(
+    viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m1").set({
+      senderId: BLOCKED_UID,
+      senderName: "Troll",
+      originalText: "hello",
+      timestamp: Date.now(),
+    })
+  );
+
+  await assertSucceeds(
+    hostDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [BLOCKED_UID] })
+  );
+
+  await assertFails(
+    viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m2").set({
+      senderId: BLOCKED_UID,
+      senderName: "Troll",
+      originalText: "I am back",
+      timestamp: Date.now(),
+    })
+  );
+  await assertFails(
+    viewerDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [] })
+  );
+
+  await assertSucceeds(
+    hostDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [] })
+  );
+  await assertSucceeds(
+    viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m3").set({
+      senderId: BLOCKED_UID,
+      senderName: "Troll",
+      originalText: "back again",
+      timestamp: Date.now(),
+    })
+  );
+});
 
 test("Match participants cannot add themselves or others to participantIds", async () => {
   const MALLORY_UID = "mallory_789";

@@ -22,12 +22,8 @@ val callBackendUrl: String = run {
 // A shippable build must talk to the real backend over TLS. Debug builds and CI's R8 check are unaffected.
 tasks.configureEach {
   if (name == "bundleRelease" || name == "assembleRelease") {
-    // Capture into a local: referencing the script-level val from the lambda
-    // would capture the whole build script object and break the
-    // configuration cache.
-    val url = callBackendUrl
     doFirst {
-      require(url.startsWith("https://")) {
+      require(callBackendUrl.startsWith("https://")) {
         "Set CALL_BACKEND_URL to your https:// backend (env var or .env) before building a release."
       }
     }

@@ -1374,6 +1374,24 @@ class AyerRepository(
         return Result.success(Unit)
     }
 
+    // ---- Live stream chat & host moderation (shared Firestore channel) ----
+    fun observeStreamMessages(streamId: String) = firestoreChatService.observeStreamMessages(streamId)
+
+    fun observeStreamBlockedViewers(streamId: String) = firestoreChatService.observeStreamBlockedViewers(streamId)
+
+    suspend fun sendStreamMessage(
+        streamId: String,
+        senderName: String,
+        text: String,
+        isGift: Boolean = false,
+        giftEmoji: String? = null
+    ) = firestoreChatService.sendStreamMessage(streamId, senderName, text, isGift, giftEmoji)
+
+    suspend fun clearStreamMessages(streamId: String) = firestoreChatService.clearStreamMessages(streamId)
+
+    suspend fun setStreamViewerBlocked(streamId: String, viewerUid: String, blocked: Boolean) =
+        firestoreChatService.setStreamViewerBlocked(streamId, viewerUid, blocked)
+
     suspend fun markNotificationAsRead(id: Long) = notificationDao.markAsRead(id)
     suspend fun markAllNotificationsAsRead() = notificationDao.markAllAsRead()
     suspend fun clearAllNotifications() = notificationDao.clearAll()
