@@ -31,7 +31,7 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
 # content and ownership, and a path that does not exist in the image becomes
 # a root-owned volume the runner user cannot write to (jobs die in seconds).
 RUN useradd -m runner \
-    && mkdir -p /opt/hostedtoolcache /home/runner/.gradle /home/runner/work \
+    && mkdir -p /actions-runner /opt/hostedtoolcache /home/runner/.gradle /home/runner/work \
     && curl -fsSL -o /tmp/runner.tar.gz https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \
     && tar -xzf /tmp/runner.tar.gz -C /actions-runner \
     && rm /tmp/runner.tar.gz \
