@@ -122,11 +122,11 @@
      * `AGENCY_MANAGER`: مراجعة طلبات المضيفين وإدارة رتب الوكلاء/المضيفين.
    - **جديد `GET /api/admin/host-applications`** و**`POST /api/admin/host-applications/:uid/review`**: طابور مراجعة طلبات المضيفين مع اعتماد نسبة عمولة المضيف أو الرفض وإرسال الإشعارات والتدقيق.
    - **جديد `GET /api/admin/audit-logs`**: استعراض أحدث سجلات التدقيق لأي من الأدوار الإدارية الأربعة.
-   - **محدث `PUT /api/admin/users/:uid/roles`:** يقبل `adminRole` ضمن القيم الأربع (`SUPER_ADMIN` حصراً) مع حماية آخر `SUPER_ADMIN` (`409 LAST_SUPER_ADMIN_PROTECTED`).
+   - **محدث `POST /api/admin/users/:uid/roles`:** يقبل `adminRole` ضمن القيم الأربع (`SUPER_ADMIN` حصراً) مع حماية آخر `SUPER_ADMIN` (`409 LAST_SUPER_ADMIN_PROTECTED`).
 
 4. **الإشراف الآلي بالعينات وسقف التكلفة اليومي والإيقاف الطارئ (B3 & B4):**
-   - **جديد `POST /api/moderation/samples`:** استقبال لقطة/إطار مصنّف من العميل (`STREAM` / `CALL` / `PROFILE`)، وتطبيق سقف التكلفة والكمية اليومي (`MODERATION_DAILY_MAX_SAMPLES=3300` و`MODERATION_DAILY_BUDGET_USD=5`) وفحص المزود الاختياري (`Google Vision SafeSearch` / `Sightengine` / `OpenAI Moderation` أو `local-heuristic` عندما يكون مفتاح المزود غير مضبوط)، مع تصعيد الآثار المخالفة تلقائياً إلى طابور المراجعة وتنبيه الإشراف.
-   - **جديد `GET /api/admin/moderation/samples`** و**`POST /api/admin/moderation/samples/:sampleId/review`**: مراجعة العينات وتنفيذ الإجراء (`APPROVE_SAFE`, `STOP_STREAM`, `SUSPEND_USER`, `BAN_USER`).
+   - **جديد `POST /api/moderation/samples`:** استقبال لقطة/إطار مصنّف من العميل (`STREAM` / `CALL` / `PROFILE`)، وتطبيق سقف التكلفة والكمية اليومي (`MODERATION_DAILY_MAX_SAMPLES=3300` و`MODERATION_DAILY_BUDGET_USD=5`) وفحص المزود الاختياري (`Google Vision SafeSearch` / `Sightengine` / `OpenAI Moderation` أو `heuristic_local` عندما يكون مفتاح المزود غير مضبوط)، مع تصعيد الآثار المخالفة تلقائياً إلى طابور المراجعة وتنبيه الإشراف.
+   - **جديد `GET /api/admin/moderation/samples`** و**`POST /api/admin/moderation/samples/:sampleId/review`**: مراجعة العينات بالقرار (`APPROVED` لوسمها `REVIEWED_APPROVED` أو `CONFIRMED` لوسمها `REVIEWED_CONFIRMED` وإيقاف البث المرتبط فوراً).
    - **جديد `POST /api/streams/:id/emergency-stop`:** زر إيقاف طارئ فوري للبث متاح للمضيف أو لـ `MODERATION_ADMIN`/`SUPER_ADMIN` مع تقييد البلاغات والتدقيق الفوري (`EMERGENCY_STOP_STREAM`).
 
 5. **تحديث قواعد Firestore:**
