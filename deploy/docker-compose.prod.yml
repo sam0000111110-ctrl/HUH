@@ -1,0 +1,92 @@
+# Production stack for a single VPS: PostgreSQL + the HUH backend + Caddy.
+#
+# Use scripts/deploy.sh, which copies the repo to the server, generates the
+# secrets in .env on the server and runs this file. Running it by hand works too:
+#
+#   cd deploy
+#   cp .env.production.example .env    # then fill it in
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Nothing here is exposed except ports 80 and 443 (Caddy). The database and the
+# backend only talk to each other on the internal compose network.
+name: huh-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: huh-prod-db
+    environment:
+      POSTGRES_USER: huh
+      POSTGRES_PASSWORD: ${HUH_DB_PASSWORD:?HUH_DB_PASSWORD must be set in .env}
+      POSTGRES_DB: huh
+    volumes:
+      - huh-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U huh -d huh"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  migrate:
+    build: ../backend
+    container_name: huh-prod-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://huh:${HUH_DB_PASSWORD}@db:5432/huh
+      PG_SSL: "false"
+    command: ["node", "scripts/migrate.mjs"]
+    restart: "no"
+
+  backend:
+    build: ../backend
+    container_name: huh-prod-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgres://huh:${HUH_DB_PASSWORD}@db:5432/huh
+      PG_SSL: "false"
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID must be set in .env}
+      ANDROID_PACKAGE_NAME: ${ANDROID_PACKAGE_NAME:-com.aistudio.ayer.live}
+      LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL must be set in .env}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY must be set in .env}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET must be set in .env}
+      ADMIN_UIDS: ${ADMIN_UIDS:?ADMIN_UIDS must be set in .env}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?ADMIN_API_KEY must be set in .env}
+      # Production never allows the dev auth shortcut, whatever .env says.
+      ALLOW_DEV_AUTH: "false"
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: huh-prod-caddy
+    depends_on:
+      - backend
+    environment:
+      HUH_DOMAIN: ${HUH_DOMAIN:?HUH_DOMAIN must be set in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  huh-pgdata:
+  caddy_data:
+  caddy_config:
