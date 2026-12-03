@@ -533,6 +533,65 @@ export function createCallServer({
         return sendJson(res, 200, result);
       }
 
+      // Paid private media: charge first (server-side price), then deliver the image.
+      if (method === 'POST' && pathname === '/api/paid-media/unlock') {
+        assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
+        const body = await readJsonBody(req);
+        const chatId = String(body.chatId || '').trim();
+        const messageId = String(body.messageId || '').trim();
+        if (!chatId || !messageId) {
+          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
+        }
+        if (!chatId || !messageId || chatId.includes('/')) {
+          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
+        }
+        const protectedDoc = await adminBridge.getDocument({
+          path: `private_chats/${chatId}/protected/${messageId}`
+        });
+        if (!protectedDoc.exists) {
+          return sendJson(res, 404, { error: 'MEDIA_NOT_FOUND', message: 'المحتوى المدفوع غير موجود' });
+        }
+        const sellerUid = String(protectedDoc.fields.senderId || '');
+        const protectedParticipants = Array.isArray(protectedDoc.fields.participantIds)
+          ? protectedDoc.fields.participantIds.map(String)
+          : [];
+        // The chat id is the two uids sorted and joined, so recomputing it from the
+        // authenticated caller and the seller proves this chat is the caller's own.
+        const expectedChatId = [user.uid, sellerUid].filter(Boolean).sort().join('_');
+        if (!sellerUid || chatId !== expectedChatId || !protectedParticipants.includes(user.uid)) {
+          return sendJson(res, 403, { error: 'CHAT_FORBIDDEN', message: 'هذه المحادثة ليست لك' });
+        }
+        const mediaUri = String(protectedDoc.fields.mediaUri || '');
+        const priceCoins = Number(protectedDoc.fields.mediaPriceCoins);
+        if (!sellerUid || sellerUid === user.uid) {
+          return sendJson(res, 400, { error: 'INVALID_SELLER', message: 'لا يمكن فتح محتواك الخاص' });
+        }
+        if (!mediaUri || !Number.isInteger(priceCoins) || priceCoins <= 0) {
+          return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
+        }
+        const unlockResult = await activeLedger.sendGiftAtomic({
+          senderUid: user.uid,
+          recipientUid: sellerUid,
+          giftId: `media_${messageId}`,
+          giftName: 'فتح محتوى خاص',
+          coinsCost: priceCoins,
+          idempotencyKey: `unlock_${messageId}_${user.uid}`,
+          streamId: null,
+          allowMediaUnlock: true
+        });
+        // Deliver the image only after the money moved.
+        await adminBridge.setDocument({
+          path: `private_chats/${chatId}/messages/${messageId}`,
+          fields: { mediaUri, isUnlocked: true }
+        });
+        const summary = await activeLedger.getWalletSummary(user.uid, 5);
+        return sendJson(res, 200, {
+          ...summary,
+          duplicate: Boolean(unlockResult.duplicate),
+          priceCoins
+        });
+      }
+
       if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
         const body = await readJsonBody(req);
         if (!body.purchaseToken) {

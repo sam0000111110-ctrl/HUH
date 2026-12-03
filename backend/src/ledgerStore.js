@@ -134,6 +134,8 @@ const SPEND_DESCRIPTIONS = Object.freeze({
   BOOST_PROFILE: 'تعزيز الظهور في المنصة'
 });
 
+export const MAX_PAID_MEDIA_COINS = 5000;
+
 export const SERVER_GIFT_CATALOG = Object.freeze({
   gift_rose: Object.freeze({ giftId: 'gift_rose', name: 'وردة حمراء 🌹', coinsCost: 5 }),
   gift_heart: Object.freeze({ giftId: 'gift_heart', name: 'قلب نيون 💖', coinsCost: 15 }),
@@ -271,8 +273,17 @@ export function assertAdultVerified(user) {
   }
 }
 
-function validateAndResolveGift({ giftId, coinsCost }) {
+function validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock = false }) {
   const cleanGiftId = String(giftId || '').trim();
+  // Paid-media unlock is not a catalog gift: the server reads the price from the
+  // protected media document and passes it here, so the client never sets a price.
+  if (allowMediaUnlock && cleanGiftId.startsWith('media_')) {
+    const price = Number(coinsCost);
+    if (!Number.isInteger(price) || price <= 0 || price > MAX_PAID_MEDIA_COINS) {
+      throw new CallEngineError('INVALID_MEDIA_PRICE', 'سعر فتح المحتوى المدفوع غير صالح', 400);
+    }
+    return { giftId: cleanGiftId, name: 'فتح محتوى خاص 🔓', coinsCost: price };
+  }
   const item = SERVER_GIFT_CATALOG[cleanGiftId];
   if (!item) {
     throw new CallEngineError('UNKNOWN_GIFT_ID', 'معرف الهدية غير معتمد في كتالوج الخادم', 400);
@@ -1319,7 +1330,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null }) {
+  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false }) {
     return this._withLock(() => {
       if (!recipientUid || senderUid === recipientUid) {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
@@ -1333,7 +1344,7 @@ export class MemoryLedgerStore {
         });
       }
 
-      const catalogGift = validateAndResolveGift({ giftId, coinsCost });
+      const catalogGift = validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock });
       const cost = catalogGift.coinsCost;
       const authoritativeGiftName = catalogGift.name;
 
@@ -1353,12 +1364,17 @@ export class MemoryLedgerStore {
       const hasAgent = Boolean(membership?.parentAgentUid && this.users.has(membership.parentAgentUid));
       const agent = hasAgent ? this._ensureUserSync({ uid: membership.parentAgentUid }) : null;
 
-      const { hostShare, agentShare, platformShare } = computeRevenueSplit({
+      const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || this.economyConfig.hostCommissionPercent,
         agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || this.economyConfig.agentCommissionPercent) : 0,
         hasAgent
       });
+      // A paid image is a direct sale between two users, not a stream gift: the seller
+      // receives the whole price and the platform takes no cut.
+      const hostShare = allowMediaUnlock ? cost : split.hostShare;
+      const agentShare = allowMediaUnlock ? 0 : split.agentShare;
+      const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
       const nowMs = this.now();
       sender.wallet.pointsBalance -= cost;
@@ -3399,7 +3415,7 @@ export class PostgresLedgerStore {
     });
   }
 
-  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null }) {
+  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false }) {
     return this._withTx(async (c) => {
       if (!recipientUid || senderUid === recipientUid) {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
@@ -3413,7 +3429,7 @@ export class PostgresLedgerStore {
         });
       }
 
-      const catalogGift = validateAndResolveGift({ giftId, coinsCost });
+      const catalogGift = validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock });
       const cost = catalogGift.coinsCost;
       const authoritativeGiftName = catalogGift.name;
 
@@ -3434,12 +3450,17 @@ export class PostgresLedgerStore {
       const parentUid = agMemRes.rows[0]?.parent_agent_uid || null;
       const agent = parentUid ? await this._ensureUserTx(c, { uid: parentUid }) : null;
 
-      const { hostShare, agentShare, platformShare } = computeRevenueSplit({
+      const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || config.hostCommissionPercent,
         agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || config.agentCommissionPercent) : 0,
         hasAgent: Boolean(agent)
       });
+      // A paid image is a direct sale between two users, not a stream gift: the seller
+      // receives the whole price and the platform takes no cut.
+      const hostShare = allowMediaUnlock ? cost : split.hostShare;
+      const agentShare = allowMediaUnlock ? 0 : split.agentShare;
+      const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
       const sUpd = await c.query(
         `UPDATE wallet_accounts SET points_balance = points_balance - $1, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 RETURNING *`,
