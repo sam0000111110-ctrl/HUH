@@ -1,0 +1,14 @@
+# Test fixtures use obviously fake credentials so the code can run without a real service:
+# `lk-test`, `lk_secret_12345678901234567890`, a `bankKeyHex` string. A pull-request scan only
+# looks at the diff, so these never show up there; they appear when gitleaks runs over the
+# whole history, which is what a workflow_dispatch or a local `gitleaks detect` does.
+#
+# The allowlist is deliberately narrow: one directory, one rule. A real key anywhere else, or
+# a key-shaped string outside backend/test/, still fails the scan.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials in backend test fixtures"
+paths = ['''^backend/test/.*\.js$''']
+rules = ["generic-api-key"]
