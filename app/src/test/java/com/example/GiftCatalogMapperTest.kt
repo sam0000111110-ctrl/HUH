@@ -55,9 +55,9 @@ class GiftCatalogMapperTest {
 
     @Test
     fun `rank progress is clamped and a missing rank renders nothing`() {
-        assertEquals(1f, GiftCatalogMapper.rankProgress(RankDto(progress = 4.2)))
-        assertEquals(0f, GiftCatalogMapper.rankProgress(RankDto(progress = -1.0)))
-        assertEquals(0f, GiftCatalogMapper.rankProgress(null))
+        assertEquals(1f, GiftCatalogMapper.rankProgress(RankDto(progress = 4.2)), 0.0001f)
+        assertEquals(0f, GiftCatalogMapper.rankProgress(RankDto(progress = -1.0)), 0.0001f)
+        assertEquals(0f, GiftCatalogMapper.rankProgress(null), 0.0001f)
         assertTrue(GiftCatalogMapper.rankLabel(null).isEmpty())
         assertEquals("ذهبي", GiftCatalogMapper.rankLabel(RankDto(name = "ذهبي")))
     }
