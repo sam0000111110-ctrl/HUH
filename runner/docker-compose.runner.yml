@@ -1,0 +1,44 @@
+# HUH self-hosted CI runner. Isolated: own compose project (huh-ci), own
+# network (huh-ci-net), no host mounts, dropped capabilities, resource caps.
+# Start:  docker compose -f runner/docker-compose.runner.yml up -d --build
+# Stop:   docker compose -f runner/docker-compose.runner.yml down
+name: huh-ci
+
+services:
+  runner:
+    build: ./runner
+    image: huh-ci-runner:local
+    container_name: huh-ci-runner
+    restart: unless-stopped
+    env_file: ./runner/.env
+    environment:
+      REPO: sam0000111110-ctrl/HUH
+      RUNNER_NAME: huh-wsl-runner
+      RUNNER_LABELS: self-hosted,linux,x64,huh-ci
+    volumes:
+      # Persist work dir + downloaded toolchains (node/gradle caches survive
+      # the ephemeral per-job container restarts, so jobs stay fast).
+      - huh-runner-work:/actions-runner/_work
+      - huh-runner-toolcache:/opt/hostedtoolcache
+      - huh-runner-gradle:/home/runner/.gradle
+    networks:
+      - huh-ci-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8g
+
+networks:
+  huh-ci-net:
+    name: huh-ci-net
+
+volumes:
+  huh-runner-work:
+  huh-runner-toolcache:
+  huh-runner-gradle:

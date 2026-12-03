@@ -1,0 +1,58 @@
+# HUH — CI محلي + Self-Hosted Runner (WSL)
+
+كل الأوامر دي بتتنفذ في نافذة *WSL* بس، من جوه فولدر المشروع:
+`/mnt/c/Users/pro/Downloads/HUH-main`
+
+## 1) البايبلاين المحلي (أمر واحد، يشتغل حتى أوفلاين بعد أول build)
+
+```bash
+./scripts/ci-local.sh
+```
+
+بيشغل نفس فحوص GitHub الأربعة بالظبط جوه كونتينر Docker معزول:
+1. تستات الباكند + npm audit
+2. تستات قواعد Firestore على الإيميوليتور
+3. تستات الأندرويد + بناء release بدون توقيع
+4. فحص الأسرار gitleaks على الكوميتات الجديدة
+ثم بناء صورة Docker للباكند (زي خطوة CI).
+
+العزل عن أي مشروع تاني على الجهاز: شبكة Docker خاصة (huh-ci-net)، كاش Gradle
+و npm في volumes مسمّاة (huh-ci-gradle, huh-ci-npm)، حدود 4 أنوية و 8GB رام،
+ومفيش أي تثبيت على الويندوز أو WSL نفسه.
+
+## 2) الـ Self-Hosted Runner (وظايف GitHub تشتغل على جهازك)
+
+### خطوة مرة واحدة على موقع GitHub (مش ترمينال)
+1. اعمل Fine-grained PAT: صورتك ← Settings ← Developer settings ← Personal
+   access tokens ← Fine-grained tokens ← Generate new token
+   - Repository access: Only select repositories ← sam0000111110-ctrl/HUH
+   - Permissions ← Repository permissions ← Administration: Read and write
+2. فعّل حماية الـ PRs الخارجية: صفحة الريبو ← Settings ← Actions ← General ←
+   "Fork pull request workflows from outside collaborators" ← اختار
+   "Require approval for all external contributors" ← Save
+
+### أوامر WSL (بالترتيب)
+```bash
+cd /mnt/c/Users/pro/Downloads/HUH-main
+cp runner/.env.example runner/.env
+nano runner/.env        # الصق التوكن مكان paste_your_token_here واحفظ (Ctrl+O ثم Enter ثم Ctrl+X)
+docker compose -f runner/docker-compose.runner.yml up -d --build
+docker logs -f huh-ci-runner   # استنى سطر "Listening for Jobs" ثم اخرج بـ Ctrl+C
+```
+
+بعدها: صفحة الريبو ← Settings ← Secrets and variables ← Actions ← Variables ←
+عدّل `HUH_USE_LOCAL_RUNNER` وخليه `1`. من اللحظة دي كل CI بيشتغل على جهازك
+لما يكون الجهاز والكونتينر شغالين، وأي manual "Run workflow" بيفضل على
+جيت هوب.
+
+### إيقاف الـ runner
+```bash
+docker compose -f runner/docker-compose.runner.yml down
+```
+
+## ملاحظات
+- الـ runner ephemeral: كل job بيشتغل في كونتينر جديد نظيف وبيتمسح تسجيله بعدها.
+- لو الجهاز مقفول، وظايف GitHub بتستنى في الطابور لحد ما الجهاز والـ runner يرجعوا (~٢٤ ساعة).
+- الكونتينر مفيهوش وصول للهوست: مفيش mounts لأي فولدر من جهازك، مفيش docker socket، capabilities متشالة، وحدود للمعالج والرام.
+- خطوة "Docker build" في job الباكند بتتخطى على الـ runner المحلي (مفيش docker جوه الكونتينر عمدًا) وبتفضل شغالة على جيت هوب — ومحليًا بتنفذها `./scripts/ci-local.sh` على Docker بتاع WSL.
+- توقيع الـ release يفضل محلي زي ما هو (keystore read-only mount، الباسورد يتكتب وقت البناء) — منفصل عن الـ runner ده.
