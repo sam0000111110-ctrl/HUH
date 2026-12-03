@@ -142,6 +142,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             if (callId != null) {
                 telemetryCallId = callId
                 CallTelemetry.start(createdRoom, callId)
+                CallHeartbeat.start(callId)
             }
             true
         } catch (t: Throwable) {
@@ -192,6 +193,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         try {
             CallTelemetry.stop(telemetryCallId)
             telemetryCallId = null
+            CallHeartbeat.stop()
             room?.disconnect()
             room?.release()
         } catch (t: Throwable) {
