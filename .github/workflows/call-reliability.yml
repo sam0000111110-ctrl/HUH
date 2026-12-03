@@ -1,0 +1,116 @@
+name: Call reliability
+
+# A focused CI for the call path only. The main CI already runs everything; this one exists so a
+# call change is tested hard, on every fault matrix cell, without waiting for the whole app to
+# build. Both jobs run on GitHub-hosted runners only: this repo is public, and a fork PR must
+# never reach a self-hosted runner.
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/java/com/example/calls/**'
+      - 'app/src/test/java/com/example/calls/**'
+      - 'app/src/main/java/com/example/ui/AyerViewModel.kt'
+      - 'app/src/main/java/com/example/fcm/**'
+      - 'app/src/main/java/com/example/util/AyerNotificationManager.kt'
+      - 'backend/src/call*.js'
+      - 'backend/src/livekitJwt.js'
+      - 'backend/src/server.js'
+      - 'backend/test/call*.js'
+      - 'backend/test/ringRetry.test.js'
+      - 'backend/test/helpers/**'
+      - '.github/workflows/call-reliability.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/src/main/java/com/example/calls/**'
+      - 'backend/src/call*.js'
+      - 'backend/src/server.js'
+      - 'backend/test/**'
+  schedule:
+    # Every night at 01:10 UTC: a slow drift in the call logic shows up without waiting for a PR.
+    - cron: '10 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: call-reliability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  call-logic:
+    name: Call logic (fault matrix)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Call suites (state machine, telemetry, config clamps, ring retry, grace)
+        run: |
+          node --test \
+            backend/test/callStateMachine.test.js \
+            backend/test/callTelemetry.test.js \
+            backend/test/callReliability.test.js \
+            backend/test/callGraceHangup.test.js \
+            backend/test/callPrewarm.test.js \
+            backend/test/ringRetry.test.js
+      - name: Two-party simulation, no packet loss
+        env:
+          CALL_SIM_SEEDS: '1,2,3'
+          CALL_SIM_LOSS: '0'
+        run: node --test backend/test/callSimulation.test.js
+      - name: Two-party simulation, light loss
+        env:
+          CALL_SIM_SEEDS: '11,12,13,14,15'
+          CALL_SIM_LOSS: '25'
+        run: node --test backend/test/callSimulation.test.js
+      - name: Two-party simulation, heavy loss
+        env:
+          CALL_SIM_SEEDS: '21,22,23,24,25'
+          CALL_SIM_LOSS: '60'
+        run: node --test backend/test/callSimulation.test.js
+      - name: Two-party simulation, near-total loss
+        env:
+          CALL_SIM_SEEDS: '31,32,33'
+          CALL_SIM_LOSS: '90'
+        run: node --test backend/test/callSimulation.test.js
+      - name: The whole backend suite still passes
+        run: node --test backend/test/*.test.js
+
+  call-android:
+    name: Call unit tests (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.3.1
+          cache-cleanup: on-success
+      - name: Placeholder google-services.json (CI only, not a real project)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      - name: Call tests only
+        run: >
+          gradle :app:testDebugUnitTest --no-daemon --build-cache
+          --tests 'com.example.calls.*'
