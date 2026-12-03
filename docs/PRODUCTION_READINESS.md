@@ -35,7 +35,9 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 ## C. Backend (Node, backend/)
 | Item | State | Who |
 |---|---|---|
-| Hardening: headers, rate limit, /live /ready /health, graceful shutdown, env validation, JSON error logs | DONE | done |
+| Hardening: headers, rate limit, /live /ready /health, graceful shutdown, env validation | DONE | done |
+| Structured JSON request logs (request id, route, status, latency, redacted fields) and Prometheus /metrics | DONE | done |
+| Scrape /metrics: set `METRICS_TOKEN`, point the monitor at `/metrics` with the `x-metrics-token` header, alert on 5xx rate and p95 latency | PENDING-P | owner (no keys needed) |
 | Dockerfile (non-root, healthcheck) | DONE | done |
 | Hosting and TLS domain (for example Cloud Run in a region near the database) | PENDING-P | owner |
 | PostgreSQL (managed, TLS), DATABASE_URL, PG_SSL=true, then `npm run migrate` (4 migrations) | PENDING-P | owner |
