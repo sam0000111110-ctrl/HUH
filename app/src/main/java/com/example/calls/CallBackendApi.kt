@@ -154,7 +154,13 @@ interface CallBackendApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
             // Never log Authorization headers or LiveKit tokens in OkHttp logs
             val logger = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                // Request URLs carry stream ids, chat ids and admin paths; keep them
+                // out of release logcat entirely and log only in debug builds.
+                level = if (com.example.BuildConfig.DEBUG) {
+                    HttpLoggingInterceptor.Level.BASIC
+                } else {
+                    HttpLoggingInterceptor.Level.NONE
+                }
                 redactHeader("Authorization")
             }
             val client = OkHttpClient.Builder()
