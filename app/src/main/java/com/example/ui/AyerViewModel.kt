@@ -1996,6 +1996,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             livekitUrl = livekitUrl,
             token = token,
             enableVideo = enableVideo,
+            callId = callId,
             onReconnecting = {
                 val cur = _activeCallSession.value ?: return@connect
                 _activeCallSession.value = cur.copy(
