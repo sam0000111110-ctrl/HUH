@@ -157,6 +157,9 @@ dependencies {
   implementation(libs.firebase.ai)
   // Firestore for real-time random chat messaging:
   implementation(libs.firebase.firestore)
+  // Firebase Storage holds private-chat images and voice notes (a URL in the document,
+  // not a base64 payload):
+  implementation(libs.firebase.storage)
   // Firebase Cloud Messaging (FCM) for push notifications:
   implementation(libs.firebase.messaging)
   // Google Play In-App Review & Billing APIs:

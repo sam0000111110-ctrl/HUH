@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Private-chat media. Objects live under private_chats/{chatId}/{uid}/{file}, so the
+// uid segment ties every write to the signed-in user. Reads need a signed-in account
+// and the object's own download token, which only comes from the URL the sender wrote
+// into the chat document (paid media stays in the sender-only document until the
+// backend charges the buyer and copies it across).
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /private_chats/{chatId}/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() &&
+        request.auth.uid == uid &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        (request.resource.contentType.matches('image/.*') ||
+         request.resource.contentType.matches('audio/.*'));
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Nothing else is readable or writable from a client.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

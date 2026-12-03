@@ -1665,6 +1665,9 @@ class AyerRepository(
         isSenderVerified = isSenderVerified
     )
 
+    /** Chat document id shared by both participants (the sorted uid pair). */
+    fun privateChatId(uid1: String, uid2: String): String = firestoreChatService.privateChatId(uid1, uid2)
+
     suspend fun sendPrivateMessage(
         friendUid: String,
         message: com.example.data.model.PrivateChatMessage,
