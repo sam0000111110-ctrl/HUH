@@ -87,8 +87,15 @@ class CallLiveKitEngine(private val appContext: Context) {
             eventJob = scope.launch {
                 createdRoom.events.events.collect { event ->
                     when (event) {
-                        is RoomEvent.Reconnecting -> onReconnecting()
-                        is RoomEvent.Reconnected -> onReconnected()
+                        is RoomEvent.Reconnecting -> {
+                            // The ladder only observes and logs while the flag is off.
+                            telemetryCallId?.let { CallRecoveryRuntime.start(it) }
+                            onReconnecting()
+                        }
+                        is RoomEvent.Reconnected -> {
+                            CallRecoveryRuntime.noteReconnected()
+                            onReconnected()
+                        }
                         is RoomEvent.Disconnected -> {
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
@@ -194,6 +201,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             CallTelemetry.stop(telemetryCallId)
             telemetryCallId = null
             CallHeartbeat.stop()
+            CallRecoveryRuntime.stop()
             room?.disconnect()
             room?.release()
         } catch (t: Throwable) {
