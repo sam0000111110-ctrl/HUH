@@ -117,6 +117,17 @@ android {
   }
 }
 
+// Crashlytics is compiled into every variant so the reporting code is one code path, but a
+// unit test never reports anything. Leaving the SDK on the test runtime classpath also drags
+// its initializer into the Robolectric app context, which is the leading suspect for the test
+// JVM dying with exit 1 and no failing test named. The tests still see the production classes;
+// only the reporting backend is absent, and CrashReporter already treats that as silent.
+configurations.configureEach {
+  if (name.startsWith("test") && name.endsWith("RuntimeClasspath")) {
+    exclude(group = "com.google.firebase", module = "firebase-crashlytics")
+  }
+}
+
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.
 secrets {
