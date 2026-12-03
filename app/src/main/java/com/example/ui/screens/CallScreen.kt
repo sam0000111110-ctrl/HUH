@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.calls.CallLifecycleState
 import com.example.calls.CallLiveKitEngine
@@ -257,8 +258,8 @@ fun CallScreen(
     livekitLocalVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     livekitRemoteVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     livekitEngine: CallLiveKitEngine? = null,
-    participantName: String = "المتصل",
-    participantInfo: String = "مكالمة 1-on-1 مشفرة",
+    participantName: String = "",
+    participantInfo: String = "",
     participantAvatarRes: Int? = null,
     callDurationSeconds: Int = 0,
     callState: CallLifecycleState = CallLifecycleState.ACTIVE,
@@ -286,6 +287,8 @@ fun CallScreen(
     modifier: Modifier = Modifier
 ) {
     val callContext = LocalContext.current
+    val peerName = participantName.ifBlank { stringResource(R.string.call_peer_default) }
+    val peerInfo = participantInfo.ifBlank { stringResource(R.string.call_peer_info) }
     var controlsVisible by remember { mutableStateOf(true) }
     val currentDisposeCallResources by rememberUpdatedState(onDisposeCallResources)
 
@@ -390,7 +393,7 @@ fun CallScreen(
                 )
 
                 com.example.ui.components.UserInitialAvatar(
-                    name = participantName,
+                    name = peerName,
                     avatarResId = participantAvatarRes,
                     size = 110.dp,
                     borderWidth = 3.dp,
@@ -399,10 +402,10 @@ fun CallScreen(
                 )
 
                 val centerStatus = when (callState) {
-                    CallLifecycleState.DIALING -> "جاري تجهيز الاتصال الآمن... 🔒"
-                    CallLifecycleState.RINGING_OUTGOING -> "يرن الآن... في انتظار الرد 🔔"
-                    CallLifecycleState.RECONNECTING -> "انقطع الإنترنت — جاري إعادة الاتصال تلقائياً... 📶"
-                    else -> statusHint ?: "مكالمة LiveKit مشفرة 1-on-1 🔒"
+                    CallLifecycleState.DIALING -> stringResource(R.string.call_status_dialing)
+                    CallLifecycleState.RINGING_OUTGOING -> stringResource(R.string.call_status_ringing_out)
+                    CallLifecycleState.RECONNECTING -> stringResource(R.string.call_status_reconnecting)
+                    else -> statusHint ?: stringResource(R.string.call_status_encrypted)
                 }
 
                 Column(
@@ -418,7 +421,7 @@ fun CallScreen(
                             border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.6f))
                         ) {
                             Text(
-                                text = "تم التحويل التلقائي لصوت فقط حسب إعدادات الإدارة",
+                                text = stringResource(R.string.call_downgraded_audio),
                                 color = AyerGold,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -503,7 +506,7 @@ fun CallScreen(
                     RoundedCornerShape(18.dp)
                 )
                 .background(Color(0xFF1B0E30))
-                .clickable(enabled = !isSwitchingCamera, onClickLabel = "تبديل الكاميرا") { onSwitchCamera() }
+                .clickable(enabled = !isSwitchingCamera, onClickLabel = stringResource(R.string.call_switch_camera)) { onSwitchCamera() }
                 .testTag("local_video_container")
         ) {
             if (isCameraEnabled && livekitLocalVideoTrack != null) {
@@ -537,13 +540,13 @@ fun CallScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.VideocamOff,
-                        contentDescription = "الكاميرا متوقفة",
+                        contentDescription = stringResource(R.string.call_camera_paused),
                         tint = AyerGold,
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "الكاميرا مغلقة",
+                        text = stringResource(R.string.call_camera_off),
                         color = Color.LightGray,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
@@ -574,7 +577,7 @@ fun CallScreen(
                 } else {
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,
-                        contentDescription = if (isFrontCamera) "التبديل إلى الكاميرا الخلفية" else "التبديل إلى الكاميرا الأمامية",
+                        contentDescription = if (isFrontCamera) stringResource(R.string.call_switch_to_back) else stringResource(R.string.call_switch_to_front),
                         tint = AyerGold,
                         modifier = Modifier.size(15.dp)
                     )
@@ -597,7 +600,7 @@ fun CallScreen(
                 ) {
                     Icon(
                         imageVector = if (isTorchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                        contentDescription = if (isTorchOn) "إيقاف الفلاش" else "تشغيل الفلاش",
+                        contentDescription = if (isTorchOn) stringResource(R.string.call_torch_off) else stringResource(R.string.call_torch_on),
                         tint = if (isTorchOn) Color.Black else Color.White,
                         modifier = Modifier.size(14.dp)
                     )
@@ -617,7 +620,7 @@ fun CallScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isFrontCamera) "أنت (أمامية) 🤳" else "أنت (خلفية) 🔄",
+                        text = if (isFrontCamera) stringResource(R.string.call_you_front) else stringResource(R.string.call_you_back),
                         color = Color.White,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -647,7 +650,7 @@ fun CallScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = participantName,
+                            text = peerName,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -669,7 +672,7 @@ fun CallScreen(
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
-                                    text = "WebRTC مشفر",
+                                    text = stringResource(R.string.call_webrtc_encrypted),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AyerGold
@@ -694,11 +697,11 @@ fun CallScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         val stateLabel = when (callState) {
-                            CallLifecycleState.DIALING -> "جاري الاتصال..."
-                            CallLifecycleState.RINGING_OUTGOING -> "يرن الآن..."
-                            CallLifecycleState.RECONNECTING -> "إعادة الاتصال..."
-                            CallLifecycleState.ACTIVE -> if (isNetworkWeak) "شبكة ضعيفة • حماية الصوت" else participantInfo
-                            else -> participantInfo
+                            CallLifecycleState.DIALING -> stringResource(R.string.call_state_connecting)
+                            CallLifecycleState.RINGING_OUTGOING -> stringResource(R.string.call_state_ringing)
+                            CallLifecycleState.RECONNECTING -> stringResource(R.string.call_state_reconnecting)
+                            CallLifecycleState.ACTIVE -> if (isNetworkWeak) stringResource(R.string.call_weak_network) else peerInfo
+                            else -> peerInfo
                         }
                         Text(
                             text = stateLabel,
@@ -724,7 +727,7 @@ fun CallScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Translate,
-                            contentDescription = "ترجمة AI الفورية",
+                            contentDescription = stringResource(R.string.call_ai_translation),
                             tint = if (isTranslationEnabled) AyerCyan else Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -739,8 +742,8 @@ fun CallScreen(
                         val minutes = callDurationSeconds / 60
                         val seconds = callDurationSeconds % 60
                         val badgeText = when (callState) {
-                            CallLifecycleState.DIALING, CallLifecycleState.RINGING_OUTGOING -> "يرن 🔔"
-                            CallLifecycleState.RECONNECTING -> "مؤقت متوقف ⏸"
+                            CallLifecycleState.DIALING, CallLifecycleState.RINGING_OUTGOING -> stringResource(R.string.call_badge_ringing)
+                            CallLifecycleState.RECONNECTING -> stringResource(R.string.call_badge_timer_paused)
                             else -> String.format("%02d:%02d", minutes, seconds)
                         }
                         Text(
@@ -831,8 +834,8 @@ fun CallScreen(
                         // 1. Audio Toggle (Mute / Unmute)
                         CallControlButton(
                             icon = if (isAudioEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-                            label = if (isAudioEnabled) "كتم" else "تشغيل",
-                            contentDescription = "تبديل الميكروفون",
+                            label = if (isAudioEnabled) stringResource(R.string.call_mute) else stringResource(R.string.call_play),
+                            contentDescription = stringResource(R.string.call_switch_mic),
                             isActive = isAudioEnabled,
                             isAlert = !isAudioEnabled,
                             onClick = onToggleAudio,
@@ -842,8 +845,8 @@ fun CallScreen(
                         // 2. Camera Toggle (Video On / Off)
                         CallControlButton(
                             icon = if (isCameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                            label = if (isCameraEnabled) "إيقاف" else "تشغيل",
-                            contentDescription = "تبديل الكاميرا",
+                            label = if (isCameraEnabled) stringResource(R.string.call_stop) else stringResource(R.string.call_play),
+                            contentDescription = stringResource(R.string.call_switch_camera),
                             isActive = isCameraEnabled,
                             isAlert = !isCameraEnabled,
                             onClick = onToggleCamera,
@@ -901,7 +904,7 @@ fun CallScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.CallEnd,
-                                            contentDescription = "إنهاء المكالمة وإغلاق الاتصال",
+                                            contentDescription = stringResource(R.string.call_end_call_desc),
                                             tint = Color.White,
                                             modifier = Modifier.size(34.dp)
                                         )
@@ -910,7 +913,7 @@ fun CallScreen(
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "إنهاء",
+                                text = stringResource(R.string.call_end),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFFF5252)
@@ -920,8 +923,8 @@ fun CallScreen(
                         // 4. Switch Camera (Front / Back Flip)
                         CallControlButton(
                             icon = Icons.Default.Cameraswitch,
-                            label = if (isFrontCamera) "خلفية" else "أمامية",
-                            contentDescription = if (isFrontCamera) "التبديل إلى الكاميرا الخلفية" else "التبديل إلى الكاميرا الأمامية",
+                            label = if (isFrontCamera) stringResource(R.string.call_back_camera) else stringResource(R.string.call_front_camera),
+                            contentDescription = if (isFrontCamera) stringResource(R.string.call_switch_to_back) else stringResource(R.string.call_switch_to_front),
                             isActive = true,
                             isAlert = false,
                             enabled = !switching,
@@ -933,8 +936,8 @@ fun CallScreen(
                         // 5. Speakerphone Toggle
                         CallControlButton(
                             icon = if (isSpeakerEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeDown,
-                            label = if (isSpeakerEnabled) "مكبر" else "سماعة",
-                            contentDescription = "تبديل مكبر الصوت",
+                            label = if (isSpeakerEnabled) stringResource(R.string.call_speaker) else stringResource(R.string.call_earpiece),
+                            contentDescription = stringResource(R.string.call_toggle_speaker),
                             isActive = isSpeakerEnabled,
                             isAlert = false,
                             onClick = onToggleSpeaker,
@@ -1052,8 +1055,8 @@ fun CallScreen(
             ?: (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
 
         permissionWarning = when {
-            !micOk -> "صلاحية الميكروفون مرفوضة — يرجى تفعيلها من الإعدادات ليسمعك الطرف الآخر."
-            callSession?.isVideo == true && !camOk -> "صلاحية الكاميرا مرفوضة — تستمر المكالمة بالصوت فقط."
+            !micOk -> context.getString(R.string.call_perm_mic_denied)
+            callSession?.isVideo == true && !camOk -> context.getString(R.string.call_perm_camera_denied)
             else -> null
         }
     }
@@ -1122,7 +1125,7 @@ fun CallScreen(
             livekitRemoteVideoTrack = livekitRemoteTrack,
             livekitEngine = viewModel.callLiveKitEngine,
             participantName = session.participantName,
-            participantInfo = "${session.participantCountry} • ${if (session.isVideo) "فيديو 1-on-1" else "صوت 1-on-1"}",
+            participantInfo = stringResource(R.string.call_info_line, session.participantCountry, if (session.isVideo) stringResource(R.string.call_info_video) else stringResource(R.string.call_info_audio)),
             participantAvatarRes = session.participantAvatarRes,
             callDurationSeconds = session.durationSeconds,
             callState = session.callState,
