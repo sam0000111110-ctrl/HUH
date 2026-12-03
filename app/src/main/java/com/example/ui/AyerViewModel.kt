@@ -218,6 +218,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { preferencesStore.setAppLanguage(language) }
     }
 
+    /**
+     * Copy the backend may override (announcements, onboarding, legal links), with the bundled
+     * string as the fallback. Screens call this instead of hardcoding the value.
+     */
+    fun appCopyText(key: String, fallback: String): String = repository.appCopy.text(key, fallback)
+
     fun setDarkMode(enabled: Boolean?) {
         _isDarkTheme.value = enabled
         viewModelScope.launch { preferencesStore.setDarkTheme(enabled) }
@@ -521,8 +527,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
+            var copyLang: String? = null
             preferencesStore.appLanguageFlow.collect { lang ->
                 _appLanguage.value = lang
+                // The copy table is per language, so a language change needs its own fetch.
+                // One fetch per distinct language keeps the flow's re-emissions off the network.
+                if (copyLang != lang.code) {
+                    copyLang = lang.code
+                    repository.refreshAppCopy(lang.code)
+                }
             }
         }
 

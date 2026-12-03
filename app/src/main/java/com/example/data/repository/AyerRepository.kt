@@ -73,7 +73,11 @@ import com.example.data.remote.UpdateUserStatusRequestDto
 import com.example.data.remote.UpdateUserStatusResponseDto
 import com.example.data.remote.VerifyPlayPurchaseRequestDto
 import com.example.util.AgePolicyUtils
+import com.example.util.AppCopyFetch
+import com.example.util.AppCopyOverrides
+import com.example.util.AppCopyTable
 import com.example.util.SecurityUtils
+import com.example.util.SharedPreferencesAppCopyCache
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
@@ -130,6 +134,37 @@ class AyerRepository(
             _featureFlags.value = res.body()!!
         }
         return _featureFlags.value
+    }
+
+    /**
+     * Copy overrides the backend can change without a release. Reads never wait on this: the
+     * last table is already on disk, and a refresh that fails leaves it in place.
+     */
+    val appCopy: AppCopyOverrides = AppCopyOverrides(SharedPreferencesAppCopyCache(context.applicationContext)) { lang, etag ->
+        val api = platformApi
+        if (api == null) {
+            AppCopyFetch.Failed
+        } else {
+            val res = runCatching { api.getAppCopy(lang, etag) }.getOrNull()
+            val body = res?.body()
+            when {
+                res == null -> AppCopyFetch.Failed
+                res.code() == 304 -> AppCopyFetch.NotModified
+                res.isSuccessful && body != null -> AppCopyFetch.Updated(
+                    AppCopyTable(
+                        lang = body.lang.ifBlank { lang },
+                        version = body.version,
+                        etag = res.headers()["ETag"],
+                        entries = body.entries
+                    )
+                )
+                else -> AppCopyFetch.Failed
+            }
+        }
+    }
+
+    suspend fun refreshAppCopy(lang: String) {
+        appCopy.refresh(lang)
     }
 
     internal fun setFeatureFlagsForTesting(flags: FeatureFlagsDto) {
