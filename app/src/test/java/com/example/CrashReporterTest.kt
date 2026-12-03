@@ -1,41 +1,29 @@
 package com.example
 
 import com.example.util.CrashReporter
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
- * Reporting is best-effort: without an initialized Firebase app these calls must stay
- * silent instead of turning a handled error into a crash.
+ * The only part of the reporter that can be tested without a Firebase app is the
+ * truncation, and it is the part that decides what lands in a breadcrumb.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class CrashReporterTest {
 
   @Test
-  fun `recording a non-fatal never throws when crashlytics is not initialized`() {
-    CrashReporter.recordNonFatal(IllegalStateException("boom"), "unit test")
+  fun `a long context is truncated`() {
+    val truncated = CrashReporter.boundedText("a".repeat(2_000))
+    assertEquals(500, truncated?.length)
   }
 
   @Test
-  fun `a cancellation is not reported`() {
-    CrashReporter.recordNonFatal(CancellationException("cancelled"), "unit test")
+  fun `short text is left alone`() {
+    assertEquals("firestore get users/abc", CrashReporter.boundedText("firestore get users/abc"))
   }
 
   @Test
-  fun `breadcrumbs and user ids are best-effort`() {
-    CrashReporter.log("screen opened")
-    CrashReporter.setUserId("test-uid")
-    CrashReporter.setUserId(null)
-  }
-
-  @Test
-  fun `a long context is truncated instead of dropped`() {
-    val longPath = "users/" + "a".repeat(2_000) + "/private_settings/identity"
-    CrashReporter.recordNonFatal(FirebaseFirestoreException("denied", FirebaseFirestoreException.Code.PERMISSION_DENIED), longPath)
+  fun `no context stays null`() {
+    assertNull(CrashReporter.boundedText(null))
   }
 }

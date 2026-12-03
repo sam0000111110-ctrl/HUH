@@ -25,7 +25,7 @@ object CrashReporter {
     if (error is CancellationException) return
     runCatching {
       val crashlytics = FirebaseCrashlytics.getInstance()
-      context?.let { crashlytics.log(it.take(MAX_TEXT_LENGTH)) }
+      boundedText(context)?.let { crashlytics.log(it) }
       crashlytics.recordException(error)
     }.onFailure { reportingError ->
       Log.w(TAG, "Could not record a non-fatal error", reportingError)
@@ -34,8 +34,14 @@ object CrashReporter {
 
   /** Leaves a breadcrumb that the next crash or non-fatal carries with it. */
   fun log(message: String) {
-    runCatching { FirebaseCrashlytics.getInstance().log(message.take(MAX_TEXT_LENGTH)) }
+    runCatching { FirebaseCrashlytics.getInstance().log(boundedText(message).orEmpty()) }
   }
+
+  /**
+   * Crashlytics keeps a breadcrumb whole, and a Firestore path or a stack of ids can be
+   * long enough to bury the useful part, so every line is cut to a fixed length first.
+   */
+  internal fun boundedText(value: String?): String? = value?.take(MAX_TEXT_LENGTH)
 
   /** Ties later reports to one user without exposing an email or a name. */
   fun setUserId(uid: String?) {
