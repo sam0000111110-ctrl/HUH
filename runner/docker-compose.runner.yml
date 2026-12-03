@@ -27,7 +27,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    pids_limit: 512
     deploy:
       resources:
         limits:
