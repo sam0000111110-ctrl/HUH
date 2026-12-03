@@ -4,6 +4,7 @@ import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
+import { CallStateSweeper } from './callStateMachine.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore, SERVER_GIFT_CATALOG } from './ledgerStore.js';
@@ -307,6 +308,9 @@ export function createCallServer({
   ringRetry.engine = callEngine;
   // Every method here is a no-op while CALL_RELIABILITY_TELEMETRY is off.
   const callTelemetry = new CallTelemetryStore({ config: callReliabilityConfig });
+  // Server-authoritative state: legal moves only, plus the zombie and rejoin timers. Inert
+  // while CALL_RELIABILITY_STATE_MACHINE is off.
+  const callStateSweeper = new CallStateSweeper({ config: callReliabilityConfig });
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -1303,6 +1307,20 @@ export function createCallServer({
         return sendJson(res, 200, { call: result });
       }
 
+      const heartbeatMatch = pathname.match(/^\/api\/calls\/([^/]+)\/heartbeat$/);
+      if (method === 'POST' && heartbeatMatch) {
+        const callId = heartbeatMatch[1];
+        const call = callEngine.calls.get(callId);
+        if (!call) {
+          throw new CallEngineError('CALL_NOT_FOUND', 'المكالمة غير موجودة', 404);
+        }
+        if (String(user.uid) !== call.callerId && String(user.uid) !== call.calleeId) {
+          throw new CallEngineError('FORBIDDEN_PARTICIPANT', 'مشارك غير مصرح له', 403);
+        }
+        callStateSweeper.heartbeat(callId);
+        return sendJson(res, 200, { ok: true, callId });
+      }
+
       const reconnMatch = pathname.match(/^\/api\/calls\/([^/]+)\/reconnect-token$/);
       if (method === 'POST' && reconnMatch) {
         const result = callEngine.issueReconnectToken({
@@ -1822,7 +1840,34 @@ export function createCallServer({
     getCallStore: getCallStoreAndHydrate,
     persistNow: save,
     persistCallMutation,
-    billActiveCallMinutes: () => billActiveCallMinutes()
+    billActiveCallMinutes: () => billActiveCallMinutes(),
+    sweepCallState: async () => {
+      if (!callStateSweeper.enabled) return [];
+      const actions = callStateSweeper.sweep({ calls: Array.from(callEngine.calls.values()) });
+      const closed = [];
+      for (const action of actions) {
+        try {
+          const ended = await callEngine.endCall({
+            callId: action.callId,
+            actorId: 'system',
+            finalStatus: action.status,
+            reason: action.reason,
+            systemOverride: true
+          });
+          callStateSweeper.forget(action.callId);
+          callTelemetry.finishCall(action.callId, {
+            status: ended.call?.status,
+            reason: action.reason,
+            endedAtMs: ended.call?.endedAt
+          });
+          closed.push(ended.call);
+        } catch {
+          // A call that vanished between the sweep and the end is already closed.
+        }
+      }
+      if (closed.length > 0) await persistCallMutation({ calls: closed });
+      return closed;
+    }
   };
 }
 
@@ -1843,7 +1888,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -1859,6 +1904,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (closed.length > 0) {
         await persistCallMutation({ calls: closed });
       }
+      // Server-authoritative call state: zombie calls and expired rejoin windows.
+      await sweepCallState();
       // Server-authoritative call billing: charge due minutes to the caller.
       await billActiveCallMinutes();
     } catch {

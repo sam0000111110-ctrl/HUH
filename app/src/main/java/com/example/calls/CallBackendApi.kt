@@ -128,6 +128,12 @@ interface CallBackendApi {
         @Path("callId") callId: String
     ): Response<Unit>
 
+    @POST("api/calls/{callId}/heartbeat")
+    suspend fun postCallHeartbeat(
+        @Header("Authorization") bearerToken: String,
+        @Path("callId") callId: String
+    ): Response<Unit>
+
     @POST("api/calls/{callId}/telemetry")
     suspend fun postCallTelemetry(
         @Header("Authorization") bearerToken: String,
