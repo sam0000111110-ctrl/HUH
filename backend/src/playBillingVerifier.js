@@ -60,7 +60,7 @@ function base64UrlEncode(obj) {
   return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-async function getGooglePlayAccessToken(env, fetchImpl = globalThis.fetch) {
+export async function getGooglePlayAccessToken(env, fetchImpl = globalThis.fetch) {
   if (env.GOOGLE_PLAY_ACCESS_TOKEN) {
     return env.GOOGLE_PLAY_ACCESS_TOKEN;
   }
