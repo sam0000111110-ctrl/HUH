@@ -10,7 +10,7 @@ import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeE
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { PushService } from './pushService.js';
-import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
+import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -103,6 +103,18 @@ function assertFeatureEnabled(enabled, featureCode, arabicLabel) {
 // through the live list shutting every stream down.
 const EMERGENCY_STOP_LIMIT = 3;
 const EMERGENCY_STOP_WINDOW_MS = 60 * 60 * 1000;
+
+/** Routes that move coins. Each one is also rate limited per user, not per IP. */
+const MONEY_ROUTES = new Set([
+  '/api/wallet/spend',
+  '/api/wallet/gift',
+  '/api/wallet/daily-bonus',
+  '/api/wallet/mission-reward',
+  '/api/billing/verify-play-purchase',
+  '/api/payouts/request',
+  '/api/paid-media/unlock',
+  '/api/match/join'
+]);
 
 export function createCallServer({
   env = process.env,
@@ -270,6 +282,7 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
 
   const rateLimiter = createRateLimiter(env);
+  const moneyLimiter = createMoneyRateLimiter(env);
   const server = http.createServer(async (req, res) => {
     try {
       applySecurityHeaders(res);
@@ -420,6 +433,20 @@ export function createCallServer({
         );
       }
 
+      // Per-user budget on the endpoints that move coins, on top of the per-IP limiter.
+      if (method === 'POST' && MONEY_ROUTES.has(pathname)) {
+        const moneyVerdict = moneyLimiter.check(`${user.uid}:${pathname}`);
+        if (!moneyVerdict.allowed) {
+          metrics.inc('money_rate_limited_total', { route: pathname });
+          res.setHeader('Retry-After', String(moneyVerdict.retryAfterSec));
+          return sendJson(res, 429, {
+            error: 'TOO_MANY_REQUESTS',
+            message: 'محاولات كثيرة على عمليات الرصيد. استنى دقيقة وحاول تاني.',
+            retryAfterSec: moneyVerdict.retryAfterSec
+          });
+        }
+      }
+
       const activeLedger = await getLedger();
       const gateState = await activeLedger.getUserGateState(user.uid);
       assertAccountActive(gateState.user);
@@ -495,6 +522,13 @@ export function createCallServer({
 
       if (method === 'POST' && pathname === '/api/wallet/spend') {
         const body = await readJsonBody(req);
+        // Without a client key a retried request spends twice. The app always sends one.
+        if (!String(body.idempotencyKey || '').trim()) {
+          return sendJson(res, 400, {
+            error: 'MISSING_IDEMPOTENCY_KEY',
+            message: 'كل عملية خصم لازم يكون معاها مفتاح تكرار (idempotencyKey).'
+          });
+        }
         const result = await activeLedger.spendCoins({
           uid: user.uid,
           amount: body.amount,
@@ -509,6 +543,12 @@ export function createCallServer({
 
       if (method === 'POST' && pathname === '/api/wallet/gift') {
         const body = await readJsonBody(req);
+        if (!String(body.idempotencyKey || '').trim()) {
+          return sendJson(res, 400, {
+            error: 'MISSING_IDEMPOTENCY_KEY',
+            message: 'كل هدية لازم يكون معاها مفتاح تكرار (idempotencyKey).'
+          });
+        }
         const isPaidMedia = String(body.giftId || '').startsWith('media_') || body.isPaidMedia === true;
         if (isPaidMedia) {
           assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
