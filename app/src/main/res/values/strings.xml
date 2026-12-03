@@ -914,4 +914,10 @@
     <string name="up_report_details">تفاصيل إضافية (اختياري)</string>
     <string name="up_report_details_hint">اكتب تفاصيل الإساءة لمساعدة فريق الإشراف...</string>
     <string name="up_report_submit">إرسال البلاغ للإدارة 🛡️</string>
+    <string name="category_all">الكل</string>
+    <string name="category_gaming">ألعاب وجيمنج</string>
+    <string name="category_music">موسيقى وغناء</string>
+    <string name="category_just_chatting">تعارف وسوالف</string>
+    <string name="category_challenges_pk">تحديات وباتل PK</string>
+    <string name="category_lifestyle">حياة يومية ومواهب</string>
 </resources>

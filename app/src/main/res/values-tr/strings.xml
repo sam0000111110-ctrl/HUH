@@ -914,4 +914,10 @@
     <string name="up_report_details">Ek detaylar (isteğe bağlı)</string>
     <string name="up_report_details_hint">Denetim ekibine yardımcı olmak için ihlali anlat...</string>
     <string name="up_report_submit">Bildirimi yönetime gönder 🛡️</string>
+    <string name="category_all">Tümü</string>
+    <string name="category_gaming">Oyun</string>
+    <string name="category_music">Müzik</string>
+    <string name="category_just_chatting">Sohbet</string>
+    <string name="category_challenges_pk">Mücadele ve PK</string>
+    <string name="category_lifestyle">Yaşam</string>
 </resources>
