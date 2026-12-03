@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.UserProfile
 import com.example.ui.theme.AyerCyan
@@ -103,10 +105,10 @@ fun AgeVerificationGateScreen(
         else -> AyerCyan
     }
     val headerTitle = when (effectiveStatus) {
-        "BANNED" -> "الحساب محظور نهائياً"
-        "SUSPENDED" -> "الحساب موقوف مؤقتاً"
-        "UNDERAGE_LOCKED" -> "الوصول مقيد (+18 مطلوب)"
-        else -> "بوابة التحقق من العمر (+18) والامتثال القانوني"
+        "BANNED" -> stringResource(R.string.age_status_banned)
+        "SUSPENDED" -> stringResource(R.string.age_status_suspended)
+        "UNDERAGE_LOCKED" -> stringResource(R.string.age_status_restricted)
+        else -> stringResource(R.string.age_gate_title)
     }
 
     Box(
@@ -157,12 +159,14 @@ fun AgeVerificationGateScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val youLabel = stringResource(R.string.age_name_you)
+                val displayName = userProfile?.name?.ifBlank { youLabel } ?: youLabel
                 Text(
                     text = when (effectiveStatus) {
                         "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" ->
-                            "مرحباً ${userProfile?.name?.ifBlank { "بك" } ?: "بك"}. تم تقييد الوصول لهذا الحساب وفق سياسات السلامة والامتثال في منصة HUH."
+                            stringResource(R.string.age_greeting_restricted, displayName)
                         else ->
-                            "مرحباً ${userProfile?.name?.ifBlank { "بك" } ?: "بك"}. حفاظاً على سلامة المجتمع والامتثال لسياسات المتجر، يُشترط التحقق من بلوغ 18 عاماً والموافقة على الشروط قبل استخدام التطبيق."
+                            stringResource(R.string.age_greeting_intro, displayName)
                     },
                     fontSize = 13.sp,
                     color = HuhTheme.colors.textSecondary,
@@ -186,9 +190,9 @@ fun AgeVerificationGateScreen(
                         ) {
                             Text(
                                 text = if (effectiveStatus == "BANNED") {
-                                    "تم حظر هذا الحساب بشكل دائم 🚫"
+                                    stringResource(R.string.age_banned_body)
                                 } else {
-                                    "تم تعليق هذا الحساب مؤقتاً للمراجعة ⏸️"
+                                    stringResource(R.string.age_suspended_body)
                                 },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
@@ -199,7 +203,7 @@ fun AgeVerificationGateScreen(
                             if (reason != null) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "السبب: $reason",
+                                    text = stringResource(R.string.age_reason, reason),
                                     fontSize = 13.sp,
                                     color = HuhTheme.colors.textPrimary,
                                     textAlign = TextAlign.Center
@@ -221,7 +225,7 @@ fun AgeVerificationGateScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "قيد دائم للقاصرين (+18 مطلوب)",
+                                text = stringResource(R.string.age_underage_lock_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.error,
@@ -230,7 +234,7 @@ fun AgeVerificationGateScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = userProfile?.statusReason?.takeIf { it.isNotBlank() }
-                                    ?: "التطبيق مخصص للبالغين 18 عاماً فأكثر فقط. تم قفل الحساب وهذا الجهاز من إعادة التقديم.",
+                                    ?: stringResource(R.string.age_underage_lock_body),
                                 fontSize = 13.sp,
                                 color = HuhTheme.colors.textPrimary,
                                 textAlign = TextAlign.Center
@@ -251,14 +255,14 @@ fun AgeVerificationGateScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "طلبك قيد المراجعة الإدارية",
+                                text = stringResource(R.string.age_review_title),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AyerGold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "تم استلام تاريخ ميلادك (${ageSubmission?.dob ?: userProfile?.dob ?: ""}) وموافقتك القانونية بنجاح. سيتم فتح الحساب فور اعتماد فريق المراجعة.",
+                                text = stringResource(R.string.age_review_body, ageSubmission?.dob ?: userProfile?.dob ?: ""),
                                 fontSize = 13.sp,
                                 color = HuhTheme.colors.textPrimary,
                                 textAlign = TextAlign.Center
@@ -285,7 +289,7 @@ fun AgeVerificationGateScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = ageSubmission?.rejectionReason?.takeIf { it.isNotBlank() }
-                                        ?: "تم رفض طلب التحقق السابق. يرجى التأكد من صحة تاريخ الميلاد وإعادة الإرسال.",
+                                        ?: stringResource(R.string.age_rejected_body),
                                     color = HuhTheme.colors.error,
                                     fontSize = 12.sp
                                 )
@@ -300,8 +304,8 @@ fun AgeVerificationGateScreen(
                             dobInput = it
                             localError = null
                         },
-                        label = { Text("تاريخ الميلاد (YYYY-MM-DD)") },
-                        placeholder = { Text("مثال: 1998-05-14") },
+                        label = { Text(stringResource(R.string.age_dob_label)) },
+                        placeholder = { Text(stringResource(R.string.age_dob_placeholder)) },
                         leadingIcon = {
                             Icon(imageVector = Icons.Default.Cake, contentDescription = null, tint = AyerCyan)
                         },
@@ -326,13 +330,13 @@ fun AgeVerificationGateScreen(
                             modifier = Modifier.testTag("accept_terms_checkbox")
                         )
                         Text(
-                            text = "أوافق على شروط الاستخدام وأؤكد أن عمري 18 سنة فأكثر",
+                            text = stringResource(R.string.age_accept_terms),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { showTermsDialog = true }) {
-                            Text("عرض", color = AyerCyan, fontSize = 12.sp)
+                            Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
                         }
                     }
 
@@ -349,13 +353,13 @@ fun AgeVerificationGateScreen(
                             modifier = Modifier.testTag("accept_privacy_checkbox")
                         )
                         Text(
-                            text = "أوافق على سياسة الخصوصية ومعالجة بيانات التحقق",
+                            text = stringResource(R.string.age_accept_privacy),
                             fontSize = 12.sp,
                             color = HuhTheme.colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { showPrivacyDialog = true }) {
-                            Text("عرض", color = AyerCyan, fontSize = 12.sp)
+                            Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
                         }
                     }
 
@@ -374,15 +378,17 @@ fun AgeVerificationGateScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
+                    val errorUnderage = stringResource(R.string.age_error_underage)
+                    val errorConsent = stringResource(R.string.age_error_consent)
                     Button(
                         onClick = {
                             val check = AgePolicyUtils.evaluateDob(dobInput)
                             if (!check.isValidFormat || !check.isAdult) {
-                                localError = check.errorMessage ?: "غير مؤهل عمرياً (+18 مطلوب)."
+                                localError = check.errorMessage ?: errorUnderage
                                 return@Button
                             }
                             if (!acceptTerms || !acceptPrivacy) {
-                                localError = "يجب الموافقة على شروط الاستخدام وسياسة الخصوصية."
+                                localError = errorConsent
                                 return@Button
                             }
                             onSubmitAgeVerification(check.normalizedDob, acceptTerms, acceptPrivacy)
@@ -401,7 +407,7 @@ fun AgeVerificationGateScreen(
                         if (isSubmitting) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("إرسال للمراجعة الإدارية (+18)", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.age_submit), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -418,10 +424,10 @@ fun AgeVerificationGateScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Logout,
-                        contentDescription = "تسجيل الخروج"
+                        contentDescription = stringResource(R.string.age_sign_out)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("تسجيل الخروج")
+                    Text(stringResource(R.string.age_sign_out))
                 }
             }
         }
@@ -430,17 +436,17 @@ fun AgeVerificationGateScreen(
     if (showTermsDialog) {
         AlertDialog(
             onDismissRequest = { showTermsDialog = false },
-            title = { Text("شروط الاستخدام (+18)") },
-            text = { Text("هذا التطبيق مخصص للبالغين 18 عاماً فأكثر، ويُمنع أي محتوى مسيء أو انتهاك لخصوصية المستخدمين.") },
-            confirmButton = { TextButton(onClick = { showTermsDialog = false }) { Text("إغلاق") } }
+            title = { Text(stringResource(R.string.age_terms_title)) },
+            text = { Text(stringResource(R.string.age_terms_body)) },
+            confirmButton = { TextButton(onClick = { showTermsDialog = false }) { Text(stringResource(R.string.age_close)) } }
         )
     }
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("سياسة الخصوصية") },
-            text = { Text("يتم حفظ تاريخ الميلاد وطوابع الموافقة القانونية بأمان في سجل التحقق الخاص بك ولا تتم مشاركته مع أطراف ثالثة.") },
-            confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text("إغلاق") } }
+            title = { Text(stringResource(R.string.age_privacy_title)) },
+            text = { Text(stringResource(R.string.age_privacy_body)) },
+            confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text(stringResource(R.string.age_close)) } }
         )
     }
 }

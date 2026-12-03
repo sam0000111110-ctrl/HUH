@@ -92,6 +92,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
@@ -209,14 +210,14 @@ fun LiveStreamBrowseList(
     onNavigateToStore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var selectedCategoryId by remember { mutableStateOf("ALL") }
     var isCategoryLoading by remember { mutableStateOf(false) }
     var sharingStream by remember { mutableStateOf<LiveStreamRoom?>(null) }
     var showStartBroadcastDialog by remember { mutableStateOf(false) }
-    var broadcastTitle by remember { mutableStateOf("بثي المباشر") }
+    var broadcastTitle by remember { mutableStateOf(context.getString(R.string.live_my_stream)) }
     var broadcastCategory by remember { mutableStateOf("تعارف وسوالف") }
 
-    val context = LocalContext.current
     var showPermissionRationaleDialog by remember { mutableStateOf(false) }
     var permissionDeniedExplanation by remember { mutableStateOf<String?>(null) }
 
@@ -229,9 +230,9 @@ fun LiveStreamBrowseList(
             showStartBroadcastDialog = true
         } else {
             permissionDeniedExplanation = when {
-                !cameraGranted && !audioGranted -> "يتطلب بدء البث المباشر منح إذن الكاميرا والميكروفون لبث الفيديو والصوت للمشاهدين."
-                !cameraGranted -> "يتطلب بدء البث المباشر إذن الكاميرا لبث الفيديو الحي للمشاهدين."
-                else -> "يتطلب بدء البث المباشر إذن الميكروفون لبث صوتك بوضوح للمشاهدين."
+                !cameraGranted && !audioGranted -> context.getString(R.string.live_perm_rationale_all)
+                !cameraGranted -> context.getString(R.string.live_perm_rationale_cam)
+                else -> context.getString(R.string.live_perm_rationale_mic)
             }
             showPermissionRationaleDialog = true
         }
@@ -307,13 +308,13 @@ fun LiveStreamBrowseList(
             ) {
                 Column {
                     Text(
-                        text = "البث المباشر 🔴",
+                        text = stringResource(R.string.live_title),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
-                        text = "مضيفون معتمدون حول العالم عبر الوكالات",
+                        text = stringResource(R.string.live_verified_hosts),
                         fontSize = 12.sp,
                         color = Color(0xFF94A3B8)
                     )
@@ -335,7 +336,7 @@ fun LiveStreamBrowseList(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "ابدأ بثك",
+                            text = stringResource(R.string.live_start_yours),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -378,14 +379,14 @@ fun LiveStreamBrowseList(
                     Text(text = "🎥", fontSize = 44.sp)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "لا توجد بثوث مباشرة نشطة الآن",
+                        text = stringResource(R.string.live_empty_active),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "كن أول من يفتح غرفة بث مباشر بالصوت والصورة عبر LiveKit الآن!",
+                        text = stringResource(R.string.live_empty_cta),
                         fontSize = 12.sp,
                         color = Color(0xFF94A3B8)
                     )
@@ -397,10 +398,10 @@ fun LiveStreamBrowseList(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("empty_start_live_button")
                         ) {
-                            Text("ابدأ بثك الآن 🔴", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.live_start_now), color = Color.White, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = { viewModel.refreshLiveStreams() }) {
-                            Text("تحديث", color = AyerCyan, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.live_refresh), color = AyerCyan, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -419,14 +420,14 @@ fun LiveStreamBrowseList(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "لا توجد بثوث نشطة في هذا القسم حالياً",
+                        text = stringResource(R.string.live_empty_section),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "جرب استكشاف أقسام أخرى أو إظهار كافة البثوث المتاحة",
+                        text = stringResource(R.string.live_empty_section_hint),
                         fontSize = 12.sp,
                         color = Color(0xFF94A3B8)
                     )
@@ -437,7 +438,7 @@ fun LiveStreamBrowseList(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("reset_category_filter_button")
                     ) {
-                        Text("عرض جميع البثوث", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.live_show_all), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -480,7 +481,7 @@ fun LiveStreamBrowseList(
                 },
                 title = {
                     Text(
-                        text = "أذونات البث المباشر 🎥🎙️",
+                        text = stringResource(R.string.live_permissions_title),
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -488,7 +489,7 @@ fun LiveStreamBrowseList(
                 text = {
                     Text(
                         text = permissionDeniedExplanation
-                            ?: "يتطلب بثك المباشر منح أذونات الكاميرا والميكروفون لتمكين نقل الفيديو والصوت بجودة عالية لمشاهديك.",
+                            ?: stringResource(R.string.live_permissions_body),
                         color = Color(0xFFCBD5E1),
                         fontSize = 14.sp
                     )
@@ -507,7 +508,7 @@ fun LiveStreamBrowseList(
                         colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
                         modifier = Modifier.testTag("grant_permissions_dialog_button")
                     ) {
-                        Text("منح الأذونات الآن", color = Color.White)
+                        Text(stringResource(R.string.live_grant_permissions), color = Color.White)
                     }
                 },
                 dismissButton = {
@@ -515,7 +516,7 @@ fun LiveStreamBrowseList(
                         onClick = { showPermissionRationaleDialog = false },
                         modifier = Modifier.testTag("dismiss_permissions_dialog_button")
                     ) {
-                        Text("إلغاء", color = Color(0xFF94A3B8))
+                        Text(stringResource(R.string.live_cancel), color = Color(0xFF94A3B8))
                     }
                 },
                 containerColor = AyerSurfaceElevated
@@ -527,14 +528,14 @@ fun LiveStreamBrowseList(
             AlertDialog(
                 onDismissRequest = { showStartBroadcastDialog = false },
                 title = {
-                    Text("إعداد البث المباشر 🔴", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.live_setup_title), fontWeight = FontWeight.Bold, color = Color.White)
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = broadcastTitle,
                             onValueChange = { broadcastTitle = it },
-                            label = { Text("عنوان البث") },
+                            label = { Text(stringResource(R.string.live_stream_title_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("broadcast_title_input")
                         )
@@ -558,19 +559,19 @@ fun LiveStreamBrowseList(
                         onClick = {
                             showStartBroadcastDialog = false
                             viewModel.startUserLiveStream(
-                                title = broadcastTitle.ifBlank { "بثي المباشر" },
+                                title = broadcastTitle.ifBlank { context.getString(R.string.live_my_stream) },
                                 category = broadcastCategory
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
                         modifier = Modifier.testTag("confirm_start_broadcast_button")
                     ) {
-                        Text("بدء البث الآن", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.live_start_stream_now), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showStartBroadcastDialog = false }) {
-                        Text("إلغاء", color = Color.Gray)
+                        Text(stringResource(R.string.live_cancel), color = Color.Gray)
                     }
                 },
                 containerColor = AyerSurfaceElevated
@@ -629,6 +630,7 @@ fun LiveRoomViewer(
     onNavigateToStore: () -> Unit,
     onStartPrivateCall: (com.example.data.model.MatchCandidate) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var messageInput by remember { mutableStateOf("") }
     var showGiftSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
@@ -636,7 +638,7 @@ fun LiveRoomViewer(
     var showModerationSheet by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
     var showEmergencyStopDialog by remember { mutableStateOf(false) }
-    var emergencyStopReason by remember { mutableStateOf("مخالفة جسيمة لسياسة السلامة (+18)") }
+    var emergencyStopReason by remember { mutableStateOf(context.getString(R.string.live_safety_violation)) }
     var likeCounter by remember { mutableStateOf(0) }
 
     // Floating reaction animations state
@@ -687,7 +689,7 @@ fun LiveRoomViewer(
                     Text(text = "📡", fontSize = 44.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = if (isHost) "جارٍ تشغيل بث الكاميرا عبر LiveKit..." else "جارٍ الاتصال ببث ${stream.hostName} المباشر...",
+                        text = if (isHost) stringResource(R.string.live_camera_stream_starting) else stringResource(R.string.live_connecting_host, stream.hostName),
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
@@ -724,14 +726,14 @@ fun LiveRoomViewer(
                         }
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
-                            text = "البث المباشر متوقف حالياً ⏸️",
+                            text = stringResource(R.string.live_paused_title),
                             color = Color.White,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "تم إيقاف تدفق الفيديو للمشاهدين مؤقتاً.\nانقر على زر 'بدء البث' للاستئناف والظهور للمشاهدين.",
+                            text = stringResource(R.string.live_paused_body),
                             color = Color.LightGray,
                             fontSize = 13.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -747,7 +749,7 @@ fun LiveRoomViewer(
                         ) {
                             Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("بدء البث المباشر 🔴", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(stringResource(R.string.live_start_broadcast), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -804,7 +806,7 @@ fun LiveRoomViewer(
                             color = Color.White
                         )
                         Text(
-                            text = "💎 ${stream.diamondsReceived} نقطة دعم",
+                            text = stringResource(R.string.live_diamonds_support, stream.diamondsReceived),
                             fontSize = 10.sp,
                             color = AyerGold
                         )
@@ -830,7 +832,7 @@ fun LiveRoomViewer(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isStreaming) "LIVE" else "متوقف",
+                            text = if (isStreaming) "LIVE" else stringResource(R.string.live_stopped),
                             color = Color.White,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
@@ -875,7 +877,7 @@ fun LiveRoomViewer(
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                         .testTag("stream_viewer_moderation_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Shield, contentDescription = "لوحة الإشراف", tint = AyerGold, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = Icons.Default.Shield, contentDescription = stringResource(R.string.live_mod_panel), tint = AyerGold, modifier = Modifier.size(18.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -888,7 +890,7 @@ fun LiveRoomViewer(
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                         .testTag("stream_viewer_share_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = "مشاركة البث", tint = AyerCyan, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = Icons.Default.Share, contentDescription = stringResource(R.string.live_share_stream), tint = AyerCyan, modifier = Modifier.size(18.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -906,7 +908,7 @@ fun LiveRoomViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Flag,
-                        contentDescription = "إبلاغ عن محتوى غير لائق",
+                        contentDescription = stringResource(R.string.live_report_inappropriate),
                         tint = if (isFlagged) Color.White else Color(0xFFF43F5E),
                         modifier = Modifier.size(18.dp)
                     )
@@ -920,7 +922,7 @@ fun LiveRoomViewer(
                         .size(36.dp)
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                 ) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "إغلاق البث", tint = Color.White)
+                    Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.live_end_stream), tint = Color.White)
                 }
             }
         }
@@ -948,7 +950,7 @@ fun LiveRoomViewer(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "⚠️ تم الإبلاغ عن هذا البث وتثبيت علامة مراجعة فورية في Firestore للإشراف الأمني",
+                        text = stringResource(R.string.live_reported_notice),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -984,7 +986,7 @@ fun LiveRoomViewer(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isMuted) "صامت 🔇" else "مفعل 🎙️",
+                            text = if (isMuted) stringResource(R.string.live_mic_muted) else stringResource(R.string.live_mic_live),
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -1009,7 +1011,7 @@ fun LiveRoomViewer(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isFrontCamera) "أمامي 🤳" else "خلفي 📷",
+                            text = if (isFrontCamera) stringResource(R.string.live_front_cam) else stringResource(R.string.live_back_cam),
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -1043,7 +1045,7 @@ fun LiveRoomViewer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Cameraswitch,
-                            contentDescription = "تبديل الكاميرا (Flip Camera)",
+                            contentDescription = stringResource(R.string.live_flip_camera),
                             tint = AyerGold,
                             modifier = Modifier
                                 .size(20.dp)
@@ -1067,7 +1069,7 @@ fun LiveRoomViewer(
                     ) {
                         Icon(
                             imageVector = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                            contentDescription = if (isMuted) "تشغيل الصوت (Unmute)" else "كتم الصوت (Mute)",
+                            contentDescription = if (isMuted) stringResource(R.string.live_unmute) else stringResource(R.string.live_mute),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1091,13 +1093,13 @@ fun LiveRoomViewer(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "بدء البث",
+                                contentDescription = stringResource(R.string.live_go_live),
                                 tint = if (!isStreaming) Color.Black else Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "بدء",
+                                text = stringResource(R.string.live_start),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (!isStreaming) Color.Black else Color.White
@@ -1123,13 +1125,13 @@ fun LiveRoomViewer(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Stop,
-                                contentDescription = "إيقاف",
+                                contentDescription = stringResource(R.string.live_stop),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "إيقاف",
+                                text = stringResource(R.string.live_stop),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -1158,13 +1160,13 @@ fun LiveRoomViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Security,
-                        contentDescription = "إيقاف طارئ فوري للبث",
+                        contentDescription = stringResource(R.string.live_emergency_stop_desc),
                         tint = Color.White,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "إيقاف طارئ",
+                        text = stringResource(R.string.live_emergency_stop),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1238,7 +1240,7 @@ fun LiveRoomViewer(
                 OutlinedTextField(
                     value = messageInput,
                     onValueChange = { messageInput = it },
-                    placeholder = { Text("أرسل تعليقاً للمضيف...", fontSize = 12.sp, color = Color.LightGray) },
+                    placeholder = { Text(stringResource(R.string.live_comment_hint), fontSize = 12.sp, color = Color.LightGray) },
                     trailingIcon = {
                         IconButton(
                             onClick = { showEmojiSheet = true },
@@ -1246,7 +1248,7 @@ fun LiveRoomViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Mood,
-                                contentDescription = "الإيموجي والملصقات",
+                                contentDescription = stringResource(R.string.live_emoji_stickers),
                                 tint = AyerCyan,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1291,7 +1293,7 @@ fun LiveRoomViewer(
                         .size(44.dp)
                         .background(AyerPrimary, CircleShape)
                 ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.live_send), tint = Color.White, modifier = Modifier.size(18.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1318,7 +1320,7 @@ fun LiveRoomViewer(
                         .background(Color(0xFF4CAF50), CircleShape)
                         .testTag("start_paid_call_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Videocam, contentDescription = "مكالمة خاصة", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = Icons.Default.Videocam, contentDescription = stringResource(R.string.live_private_call), tint = Color.White, modifier = Modifier.size(20.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1334,7 +1336,7 @@ fun LiveRoomViewer(
                         )
                         .testTag("open_gifts_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Redeem, contentDescription = "إرسال هدية", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = Icons.Default.Redeem, contentDescription = stringResource(R.string.live_send_gift), tint = Color.White, modifier = Modifier.size(20.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1347,7 +1349,7 @@ fun LiveRoomViewer(
                         .background(AyerCyan.copy(alpha = 0.25f), CircleShape)
                         .testTag("stream_room_share_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = "مشاركة البث", tint = AyerCyan, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = Icons.Default.Share, contentDescription = stringResource(R.string.live_share_stream), tint = AyerCyan, modifier = Modifier.size(20.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1363,7 +1365,7 @@ fun LiveRoomViewer(
                         .background(Color.White.copy(alpha = 0.2f), CircleShape)
                         .testTag("stream_room_like_button")
                 ) {
-                    Icon(imageVector = Icons.Default.Favorite, contentDescription = "إعجاب", tint = Color(0xFFFF4081), modifier = Modifier.size(22.dp))
+                    Icon(imageVector = Icons.Default.Favorite, contentDescription = stringResource(R.string.live_like), tint = Color(0xFFFF4081), modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -1380,7 +1382,7 @@ fun LiveRoomViewer(
         // Floating Virtual Gift Animation Overlay on Video Player
         LiveGiftAnimationOverlay(
             activeGift = activeGift,
-            senderName = "أنت",
+            senderName = stringResource(R.string.live_you),
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -1442,7 +1444,7 @@ fun LiveRoomViewer(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "🎁 متجر هدايا البث",
+                        text = stringResource(R.string.live_gift_store),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -1524,17 +1526,17 @@ fun LiveRoomViewer(
     if (showEmergencyStopDialog) {
         AlertDialog(
             onDismissRequest = { showEmergencyStopDialog = false },
-            title = { Text("تأكيد الإيقاف الطارئ للبث", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.live_confirm_emergency_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "سيتم إنهاء البث المباشر فوراً لدى جميع المشاهدين وتوثيق الواقعة في سجل التدقيق الأمني.",
+                        text = stringResource(R.string.live_confirm_emergency_body),
                         fontSize = 13.sp
                     )
                     OutlinedTextField(
                         value = emergencyStopReason,
                         onValueChange = { emergencyStopReason = it },
-                        label = { Text("سبب الإيقاف الطارئ") },
+                        label = { Text(stringResource(R.string.live_emergency_reason)) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1547,17 +1549,17 @@ fun LiveRoomViewer(
                     onClick = {
                         showEmergencyStopDialog = false
                         isStreaming = false
-                        onEmergencyStop(emergencyStopReason.trim().ifBlank { "إيقاف طارئ لحماية السلامة (+18)" })
+                        onEmergencyStop(emergencyStopReason.trim().ifBlank { context.getString(R.string.live_emergency_safety) })
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000)),
                     modifier = Modifier.testTag("confirm_emergency_stop_button")
                 ) {
-                    Text("إيقاف البث فوراً", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.live_stop_now), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEmergencyStopDialog = false }) {
-                    Text("إلغاء")
+                    Text(stringResource(R.string.live_cancel))
                 }
             }
         )
