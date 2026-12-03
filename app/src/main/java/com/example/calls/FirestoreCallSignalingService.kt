@@ -69,7 +69,9 @@ class FirestoreCallSignalingService(private val context: Context) {
             val update = hashMapOf<String, Any>(
                 "status" to state.name,
                 "lastActorId" to authUid,
-                "updatedAt" to System.currentTimeMillis()
+                "updatedAt" to System.currentTimeMillis(),
+                // 0 while signaling reliability is off, which every reader treats as "no order".
+                "seq" to CallSignalingRuntime.nextSequence(callId)
             )
             fs.collection("calls").document(callId).set(update, SetOptions.merge())
                 .addOnFailureListener { handleFirestoreError(it, OperationType.UPDATE, path) }
@@ -108,7 +110,9 @@ class FirestoreCallSignalingService(private val context: Context) {
                             callerName = latest.getString("callerName") ?: "متصل",
                             callType = if (latest.getString("callType") == CallType.VIDEO.name) CallType.VIDEO else CallType.AUDIO
                         )
-                        trySend(invite)
+                        if (CallSignalingRuntime.shouldSurfaceInvite(invite.callId, "DIALING")) {
+                            trySend(invite)
+                        }
                     } else {
                         trySend(null)
                     }
@@ -141,7 +145,9 @@ class FirestoreCallSignalingService(private val context: Context) {
                 }
                 val raw = doc?.getString("status") ?: return@addSnapshotListener
                 val parsed = runCatching { CallLifecycleState.valueOf(raw) }.getOrNull()
-                if (parsed != null) trySend(parsed)
+                if (parsed != null && CallSignalingRuntime.acceptIncoming(callId, doc?.getLong("seq"))) {
+                    trySend(parsed)
+                }
             }
         awaitClose { reg.remove() }
     }
