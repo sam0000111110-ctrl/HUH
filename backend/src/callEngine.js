@@ -73,11 +73,15 @@ export class AuthoritativeCallEngine {
     apiSecret = 'dev_secret_change_me',
     roomCloser = async () => ({ ok: true }),
     nowProvider = () => Date.now(),
+    coinsPerMinute = 5,
     initialState = null
   } = {}) {
     this.livekitUrl = livekitUrl;
     this.apiKey = apiKey;
     this.apiSecret = apiSecret;
+    // Coins charged per started connected minute, billed by the server from the
+    // authoritative acceptedAt clock. Caller pays; the callee is never charged.
+    this.coinsPerMinute = Number.isFinite(Number(coinsPerMinute)) ? Math.max(0, Math.trunc(Number(coinsPerMinute))) : 5;
     this.roomCloser = roomCloser;
     this.now = nowProvider;
 
@@ -535,6 +539,7 @@ export class AuthoritativeCallEngine {
       reconnectingStartedAt: null,
       disconnectedGapMs: 0,
       connectedDurationSeconds: 0,
+      billedMinutes: 0,
       estimatedCost: 0,
       currencyCode: this.config.currencyCode,
       failureReason: null,
@@ -677,6 +682,53 @@ export class AuthoritativeCallEngine {
    * Idempotent call termination. Computes duration strictly from server timestamps:
    * (endedAt - acceptedAt - disconnectedGapMs). Client-sent duration is ignored.
    */
+  /**
+   * Connected milliseconds excluding reconnect gaps. This is the only clock the
+   * money path may use.
+   */
+  _connectedMs(call, nowMs) {
+    if (!call || call.acceptedAt == null) return 0;
+    let gap = Number(call.disconnectedGapMs || 0);
+    if (call.reconnectingStartedAt != null) {
+      gap += Math.max(0, nowMs - call.reconnectingStartedAt);
+    }
+    return Math.max(0, nowMs - call.acceptedAt - gap);
+  }
+
+  /**
+   * Returns the minute charges that are due but not yet confirmed. Pure: it never
+   * mutates billedMinutes, so a failed ledger write is retried with the same
+   * idempotency key instead of silently dropping revenue or double charging.
+   */
+  tickBilling({ nowMs = this.now() } = {}) {
+    const charges = [];
+    if (!(this.coinsPerMinute > 0)) return charges;
+    for (const call of this.calls.values()) {
+      if (call.status !== CALL_STATUS.ACTIVE) continue;
+      if (call.finalized || call.acceptedAt == null) continue;
+      const elapsedMinutes = Math.floor(this._connectedMs(call, nowMs) / 60000);
+      const billed = Number(call.billedMinutes || 0);
+      for (let minuteIndex = billed + 1; minuteIndex <= elapsedMinutes; minuteIndex += 1) {
+        charges.push({
+          callId: call.callId,
+          callerId: call.callerId,
+          calleeId: call.calleeId,
+          minuteIndex,
+          amount: this.coinsPerMinute
+        });
+      }
+    }
+    return charges;
+  }
+
+  confirmBilled(callId, minuteIndex) {
+    const call = this.calls.get(callId);
+    if (!call) return false;
+    const next = Math.trunc(Number(minuteIndex) || 0);
+    call.billedMinutes = Math.max(Number(call.billedMinutes || 0), next);
+    return true;
+  }
+
   async endCall({ callId, actorId, finalStatus = null, reason = null, systemOverride = false }) {
     const nowMs = this.now();
     const call = this.calls.get(callId);
