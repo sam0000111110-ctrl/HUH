@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     uid TEXT PRIMARY KEY,
     display_name TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL DEFAULT '',
+    phone_number TEXT NOT NULL DEFAULT '',
     photo_url TEXT,
     bio TEXT NOT NULL DEFAULT '',
     country TEXT NOT NULL DEFAULT '',
@@ -324,3 +325,35 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- WP5: broadcast badges (see migrations/005_broadcast_badges.sql)
+CREATE TABLE IF NOT EXISTS badge_levels (
+    level INT PRIMARY KEY CHECK (level BETWEEN 1 AND 20),
+    name_ar TEXT NOT NULL,
+    name_en TEXT NOT NULL DEFAULT '',
+    min_broadcast_seconds BIGINT NOT NULL DEFAULT 0 CHECK (min_broadcast_seconds >= 0),
+    min_total_views BIGINT NOT NULL DEFAULT 0 CHECK (min_total_views >= 0),
+    updated_by TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS broadcaster_stats (
+    uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+    total_broadcast_seconds BIGINT NOT NULL DEFAULT 0 CHECK (total_broadcast_seconds >= 0),
+    total_views BIGINT NOT NULL DEFAULT 0 CHECK (total_views >= 0),
+    current_level INT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS broadcast_sessions (
+    id TEXT PRIMARY KEY,
+    stream_id TEXT NOT NULL UNIQUE,
+    host_uid TEXT NOT NULL,
+    started_at_ms BIGINT NOT NULL,
+    ended_at_ms BIGINT NOT NULL,
+    duration_seconds BIGINT NOT NULL CHECK (duration_seconds >= 0),
+    total_joins INT NOT NULL DEFAULT 0 CHECK (total_joins >= 0),
+    peak_viewers INT NOT NULL DEFAULT 0 CHECK (peak_viewers >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_broadcast_sessions_host ON broadcast_sessions(host_uid);

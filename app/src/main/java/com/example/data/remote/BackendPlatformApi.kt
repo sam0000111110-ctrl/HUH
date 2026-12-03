@@ -22,7 +22,8 @@ import java.util.concurrent.TimeUnit
 @JsonClass(generateAdapter = true)
 data class AuthSyncRequestDto(
     val displayName: String,
-    val email: String
+    val email: String,
+    val phoneNumber: String? = null
 )
 
 @Keep
@@ -305,6 +306,64 @@ data class EconomyConfigDto(
 data class UpdateEconomyConfigRequestDto(
     val hostCommissionPercent: Int? = null,
     val agentCommissionPercent: Int? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BadgeLevelDto(
+    val level: Int = 0,
+    val nameAr: String = "",
+    val nameEn: String = "",
+    val minBroadcastSeconds: Long = 0,
+    val minTotalViews: Long = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BadgeLevelsResponseDto(
+    val levels: List<BadgeLevelDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BadgeStatsDto(
+    val uid: String = "",
+    val totalBroadcastSeconds: Long = 0,
+    val totalViews: Long = 0,
+    val currentLevel: Int = 0,
+    val updatedAtMs: Long = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class MyBadgeStatusDto(
+    val stats: BadgeStatsDto = BadgeStatsDto(),
+    val currentLevel: Int = 0,
+    val currentBadge: BadgeLevelDto? = null,
+    val nextBadge: BadgeLevelDto? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BadgeUserDto(
+    val uid: String = "",
+    val displayName: String = "",
+    val phoneNumber: String = "",
+    val totalBroadcastSeconds: Long = 0,
+    val totalViews: Long = 0,
+    val currentLevel: Int = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BadgeUsersResponseDto(
+    val users: List<BadgeUserDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class UpdateBadgeLevelsRequestDto(
+    val levels: List<BadgeLevelDto> = emptyList()
 )
 
 @Keep
@@ -933,6 +992,33 @@ interface BackendPlatformApi {
         @Path("reportId") reportId: String,
         @Body body: ResolveReportRequestDto
     ): Response<Unit>
+
+    @GET("api/badges/config")
+    suspend fun getBadgeConfig(
+        @Header("Authorization") bearerToken: String
+    ): Response<BadgeLevelsResponseDto>
+
+    @GET("api/badges/me")
+    suspend fun getMyBadgeStatus(
+        @Header("Authorization") bearerToken: String
+    ): Response<MyBadgeStatusDto>
+
+    @GET("api/admin/badges/levels")
+    suspend fun getBadgeLevelsAdmin(
+        @Header("Authorization") bearerToken: String
+    ): Response<BadgeLevelsResponseDto>
+
+    @PUT("api/admin/badges/levels")
+    suspend fun updateBadgeLevelsAdmin(
+        @Header("Authorization") bearerToken: String,
+        @Body body: UpdateBadgeLevelsRequestDto
+    ): Response<BadgeLevelsResponseDto>
+
+    @GET("api/admin/badges/users")
+    suspend fun listAdminBadgeUsers(
+        @Header("Authorization") bearerToken: String,
+        @Query("phoneOnly") phoneOnly: Boolean = true
+    ): Response<BadgeUsersResponseDto>
 
     @GET("api/admin/moderation/samples")
     suspend fun listAdminModerationSamples(

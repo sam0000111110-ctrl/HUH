@@ -124,6 +124,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _adminEconomyConfig = MutableStateFlow(com.example.data.remote.EconomyConfigDto())
     val adminEconomyConfig: StateFlow<com.example.data.remote.EconomyConfigDto> = _adminEconomyConfig.asStateFlow()
 
+    private val _myBadgeStatus = MutableStateFlow<com.example.data.remote.MyBadgeStatusDto?>(null)
+    val myBadgeStatus: StateFlow<com.example.data.remote.MyBadgeStatusDto?> = _myBadgeStatus.asStateFlow()
+
+    private val _adminBadgeUsers = MutableStateFlow<List<com.example.data.remote.BadgeUserDto>>(emptyList())
+    val adminBadgeUsers: StateFlow<List<com.example.data.remote.BadgeUserDto>> = _adminBadgeUsers.asStateFlow()
+
+    private val _adminBadgeLevels = MutableStateFlow<List<com.example.data.remote.BadgeLevelDto>>(emptyList())
+    val adminBadgeLevels: StateFlow<List<com.example.data.remote.BadgeLevelDto>> = _adminBadgeLevels.asStateFlow()
+
     private val _adminHostApplications = MutableStateFlow<List<com.example.data.remote.BackendUserDto>>(emptyList())
     val adminHostApplications: StateFlow<List<com.example.data.remote.BackendUserDto>> = _adminHostApplications.asStateFlow()
 
@@ -1155,6 +1164,32 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun refreshMyBadgeStatus() {
+        viewModelScope.launch {
+            repository.fetchMyBadgeStatus().onSuccess {
+                _myBadgeStatus.value = it
+            }
+        }
+    }
+
+    fun saveBadgeLevelsFromAdmin(levels: List<com.example.data.remote.BadgeLevelDto>) {
+        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+        if (!com.example.data.model.AdminRoleScopes.canWriteBadges(role)) {
+            _uiNotice.value = "صلاحية تعديل مستويات الشارات محصورة بالمدير العام (SUPER_ADMIN)."
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.updateBadgeLevelsAdmin(levels)
+            if (res.isSuccess) {
+                _adminBadgeLevels.value = res.getOrNull() ?: levels
+                _uiNotice.value = "تم حفظ مستويات شارات البث بنجاح ✅"
+                refreshMyBadgeStatus()
+            } else {
+                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر حفظ مستويات الشارات"
+            }
+        }
+    }
+
     fun recruitNewSubAgent(name: String, country: String) {
         if (!featureFlags.value.agenciesEnabled) {
             _uiNotice.value = "ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة."
@@ -1195,6 +1230,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
                 repository.fetchEconomyConfigAdmin().onSuccess {
                     _adminEconomyConfig.value = it
+                }
+            }
+            if (com.example.data.model.AdminRoleScopes.canReadBadges(role)) {
+                repository.fetchAdminBadgeUsers(phoneOnly = true).onSuccess {
+                    _adminBadgeUsers.value = it
+                }
+                repository.fetchBadgeLevelsAdmin().onSuccess {
+                    _adminBadgeLevels.value = it
                 }
             }
             if (com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {

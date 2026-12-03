@@ -163,6 +163,7 @@ import com.example.data.model.currentAgencyLevel
 import com.example.data.remote.FeatureFlagsDto
 import com.example.ui.AyerViewModel
 import com.example.ui.components.AgeVerifiedBadge
+import com.example.ui.components.BroadcastBadgeWidget
 import com.example.ui.components.DailyMissionsCard
 import com.example.ui.components.LeaderboardComponent
 import com.example.ui.components.LanguageSelectionBottomSheet
@@ -409,6 +410,11 @@ fun UserProfileScreen(
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val blockedUserIds by viewModel.blockedUserIds.collectAsStateWithLifecycle()
     val uiNotice by viewModel.uiNotice.collectAsStateWithLifecycle()
+    val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshMyBadgeStatus()
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboardManager = LocalClipboardManager.current
@@ -581,6 +587,15 @@ https://ayer.app/u/${userProfile.id}
                     BadgesAndAchievementsCard(
                         onMilestoneClick = { selectedMilestoneDetail = it }
                     )
+                }
+            }
+
+            // ==========================================
+            // 2.5 Broadcast Badge (Live Hours & Views) Card
+            // ==========================================
+            item {
+                AnimatedEntranceCard(index = 2) {
+                    BroadcastBadgeWidget(status = myBadgeStatus)
                 }
             }
 

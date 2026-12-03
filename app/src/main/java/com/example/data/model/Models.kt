@@ -98,6 +98,8 @@ object AdminRoleScopes {
     fun canAssignAdminRoles(role: String): Boolean = role == SUPER_ADMIN
     fun canManageCalls(role: String): Boolean = role in setOf(SUPER_ADMIN, FINANCE_ADMIN)
     fun canReadAuditLogs(role: String): Boolean = role in ASSIGNABLE_ROLES
+    fun canReadBadges(role: String): Boolean = role == SUPER_ADMIN
+    fun canWriteBadges(role: String): Boolean = role == SUPER_ADMIN
 
     fun displayNameArabic(role: String): String = when (role.trim().uppercase()) {
         SUPER_ADMIN -> "مدير عام (Super Admin)"

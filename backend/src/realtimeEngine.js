@@ -23,13 +23,15 @@ export class RealtimeBroadcastAndMatchEngine {
     apiKey = '',
     apiSecret = '',
     roomCloser = async () => ({ ok: true }),
-    nowProvider = () => Date.now()
+    nowProvider = () => Date.now(),
+    sessionRecorder = null
   } = {}) {
     this.livekitUrl = livekitUrl;
     this.apiKey = apiKey;
     this.apiSecret = apiSecret;
     this.roomCloser = roomCloser;
     this.now = nowProvider;
+    this.sessionRecorder = sessionRecorder;
 
     this.matchQueue = new Map(); // uid -> queue entry
     this.activeMatches = new Map(); // matchId -> match object
@@ -396,6 +398,8 @@ export class RealtimeBroadcastAndMatchEngine {
       status: 'LIVE',
       startedAtMs: this.now(),
       viewerUids: new Set([hostUid]),
+      totalJoins: 0,
+      peakViewers: 0,
       blockedViewerUids: new Set()
     };
     this.streams.set(id, stream);
@@ -470,6 +474,13 @@ export class RealtimeBroadcastAndMatchEngine {
 
     const isHost = stream.hostUid === viewerUid;
     stream.viewerUids.add(viewerUid);
+    if (!isHost) {
+      stream.totalJoins = (stream.totalJoins || 0) + 1;
+      const currentViewers = stream.viewerUids.size - 1; // exclude the host
+      if (currentViewers > (stream.peakViewers || 0)) {
+        stream.peakViewers = currentViewers;
+      }
+    }
 
     const tokenObj = this._mintToken({
       identity: viewerUid,
@@ -513,6 +524,17 @@ export class RealtimeBroadcastAndMatchEngine {
       stream.endedAtMs = this.now();
       stream.endReason = reason;
       await Promise.resolve(this.roomCloser(stream.roomName)).catch(() => {});
+      if (this.sessionRecorder) {
+        // Best effort: a failed stats write must never fail ending the broadcast.
+        await Promise.resolve(this.sessionRecorder({
+          streamId: stream.id,
+          hostUid: stream.hostUid,
+          startedAtMs: stream.startedAtMs,
+          endedAtMs: stream.endedAtMs,
+          totalJoins: stream.totalJoins || 0,
+          peakViewers: stream.peakViewers || 0
+        })).catch(() => {});
+      }
     }
     return { stream: this._serializeStream(stream) };
   }
