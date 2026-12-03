@@ -67,7 +67,10 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                     context = applicationContext,
                     callId = callId,
                     callerName = callerName,
-                    isVideo = isVideo
+                    isVideo = isVideo,
+                    plan = com.example.calls.IncomingCallNotificationPlan.from(
+                        com.example.calls.CallReliabilityRuntime.config()
+                    )
                 )
             }
             "call_cancelled", "call_ended" -> {

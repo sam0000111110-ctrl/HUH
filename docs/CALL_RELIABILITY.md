@@ -1,0 +1,154 @@
+# Call reliability: flags, thresholds and activation
+
+Everything in the call-reliability work ships **off**. A build with no environment set behaves
+exactly like the build before this work. Turning a behaviour on is one server environment
+variable plus a restart, and turning it off is the same variable set back to `false`.
+
+## Where the values live
+
+- Server: `backend/src/callReliability.js`. Resolved once at boot from the environment, clamped
+  into `CALL_RELIABILITY_BOUNDS`, served at `GET /api/config/call-reliability` (public, like
+  `/api/config/flags`).
+- App: `app/src/main/java/com/example/calls/CallReliabilityConfig.kt`. Same DTOs, the same
+  bounds applied client-side (`sanitized()`), a SharedPreferences cache, and bundled defaults so
+  a device that never reaches the server still has every value.
+- The FCM service and the notification actions read the same snapshot through
+  `CallReliabilityRuntime`.
+
+A value that is missing keeps its default. A value that is malformed keeps its default. A value
+out of range is clamped. Nothing in this path can throw into a call.
+
+## Flags
+
+Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
+
+| Flag | What it changes | Rollback |
+| --- | --- | --- |
+| `graceHangup` | A transient peer or room loss no longer ends the call: the server records the leave and waits, the app shows "reconnecting" and cancels if the peer returns | set `false` |
+| `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout | set `false` |
+| `telemetry` | Per-call correlation, timeline and quality samples | set `false` |
+| `stateMachine` | Server-authoritative call state, zombie cleanup and the rejoin window | set `false` |
+| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations | set `false` |
+| `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
+| `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
+| `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
+| `turnConfig` | Server-issued ICE/TURN config with multiple transports and long-lived credentials | set `false` |
+| `honestConnected` | "Connected" only after media is confirmed flowing both ways | set `false` |
+| `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
+| `osSurvival` | Background and lock-screen survival work | set `false` |
+| `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
+| `degradationLadder` | Step down and step back up, with hysteresis and cooldown | set `false` |
+| `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | set `false` |
+| `audioPriority` | Audio keeps priority over video in the sender | set `false` |
+| `dataSaver` | Lower caps on mobile data and on relayed calls | set `false` |
+
+## Thresholds
+
+Names are `CALL_<THRESHOLD_IN_UPPER_SNAKE>` (for example `CALL_PEER_LEAVE_GRACE_MS`). Defaults and
+bounds:
+
+| Key | Default | Bounds |
+| --- | --- | --- |
+| `peerLeaveGraceMs` | 5000 | 0..15000 |
+| `roomDisconnectGraceMs` | 8000 | 0..20000 |
+| `webhookLeaveGraceMs` | 10000 | 0..30000 |
+| `localSampleMs` | 2000 | 1000..30000 |
+| `serverSampleMs` | 5000 | 2000..60000 |
+| `retentionDays` | 30 | 1..90 |
+| `mosHysteresisMs` | 4000 | 0..30000 |
+| `oneWayAudioWindowMs` | 6000 | 2000..30000 |
+| `rejoinWindowMs` | 30000 | 0..120000 |
+| `zombieTimeoutMs` | 60000 | 10000..300000 |
+| `heartbeatMs` | 5000 (state machine) / 1000 (death detection) | 500..5000 |
+| `firstWaitMs` | 2000 | 0..10000 |
+| `iceRestartTimeoutMs` | 5000 | 2000..20000 |
+| `relayTimeoutMs` | 8000 | 2000..30000 |
+| `rebuildTimeoutMs` | 10000 | 2000..30000 |
+| `maxAttempts` | 3 | 1..5 |
+| `circuitBreakerFailures` | 2 | 1..5 |
+| `packetStallMs` | 3000 | 1000..15000 |
+| `credentialTtlSeconds` | 3600 | 600..86400 |
+| `forceRelayAfterFailures` | 2 | 1..5 |
+| `downswitchSamples` | 3 | 1..10 |
+| `upswitchStableMs` | 15000 | 2000..60000 |
+| `cooldownMs` | 10000 | 1000..60000 |
+| `videoBitrateMobileKbps` | 600 | 100..4000 |
+| `videoBitrateTurnKbps` | 400 | 100..4000 |
+| `audioBitrateKbps` | 32 | 8..128 |
+| `pushRetryCount` | 4 | 0..10 |
+| `pushRetryIntervalMs` | 5000 | 1000..15000 |
+| `notificationTimeoutMs` | 45000 | 5000..120000 |
+
+## Activation checklist (per flag)
+
+1. Set the flag variable in the server environment and restart the backend.
+2. Confirm the served values: `curl -s https://<host>/api/config/call-reliability | jq .flags`.
+3. Install a build that reads it (any build after this batch reads the config at startup).
+4. Watch the call metrics for the control group and the treated group for the agreed window.
+5. Roll back by setting the flag back to `false` and restarting. No data migration, no app
+   release, and calls already in progress are not interrupted.
+
+## LiveKit today: self-hosted, with Cloud later
+
+Production runs a self-hosted LiveKit today, and Sam plans to move to a hosted provider later.
+Nothing in the app changes between the two: the app never hardcodes an ICE, STUN or TURN server,
+it uses whatever the LiveKit server advertises in the join response. That is why the work below is
+server configuration, not app code.
+
+### TURN (the live gap today)
+
+A self-hosted LiveKit without TURN fails on networks that block UDP and non-secure TCP: corporate
+Wi-Fi, some carriers, some VPNs. LiveKit can terminate TURN itself, and once it is enabled every
+client (including the Android SDK) receives it automatically.
+
+In `livekit.yaml`:
+
+```yaml
+turn:
+  enabled: true
+  # Must match the TURN certificate exactly.
+  domain: turn.<your-domain>
+  # 443 when nothing sits in front of it, so it survives firewalls that only allow 443.
+  tls_port: 443
+  cert_file: /etc/livekit/turn.crt
+  key_file: /etc/livekit/turn.key
+  # Optional, helps on networks that allow UDP only to 443.
+  # udp_port: 443
+```
+
+What that requires from the person wiring it:
+
+1. A separate TURN DNS name (`turn.<domain>`) pointing at the LiveKit host.
+2. A certificate for that name from a trusted CA. Self-signed certificates do not work.
+3. Port 443/TCP open (and 443/UDP if `udp_port` is set), in addition to LiveKit's own 7880/7881
+   and the RTC UDP range.
+4. A restart of LiveKit, then a check that a client on a UDP-blocking network connects with
+   "relay" as its selected candidate type.
+
+If a load balancer sits in front of LiveKit, `tls_port` stays 5349 and the balancer terminates TLS.
+
+### Webhook (server-side call state)
+
+Self-hosted LiveKit sends webhooks from its own config:
+
+```yaml
+webhook:
+  api_key: <LIVEKIT_API_KEY>
+  urls:
+    - https://<HUH_API_HOST>/api/webhooks/livekit
+```
+
+The handler verifies the signed `Authorization` JWT with `LIVEKIT_API_SECRET`, so `api_key` here
+must be the same key the backend already uses. Do not create a second key pair for the webhook.
+Events used: `room_started`, `room_finished`, `participant_joined`, `participant_left`.
+
+Without the webhook the app-side grace window still works; only the server-side leave tracking
+stays idle.
+
+### When he moves to a hosted provider
+
+Nothing to change in the app. Remove the `turn` and `webhook` blocks from the self-hosted config,
+and set the same two things in the provider's dashboard: TURN is included and managed, and the
+webhook is created against `https://<HUH_API_HOST>/api/webhooks/livekit` with the four events and
+the existing key pair. `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the backend are
+the only values that move.

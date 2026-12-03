@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.calls.IncomingCallBus
 import com.example.ui.AyerViewModel
 import com.example.ui.MainScreen
 import com.example.ui.locale.AppLanguage
@@ -27,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
+        handleCallIntent(intent)
         enableEdgeToEdge()
 
         val preferencesStore = AppPreferencesStore(applicationContext)
@@ -44,6 +47,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleCallIntent(intent)
+    }
+
+    /**
+     * The notification's answer button opens the app with the call id, so the call can be
+     * accepted even when the process that received the ring is gone.
+     */
+    private fun handleCallIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("EXTRA_CALL_ANSWER", false) != true) return
+        val callId = intent.getStringExtra("EXTRA_CALL_ID").orEmpty()
+        if (callId.isBlank()) return
+        IncomingCallBus.requestAnswer(
+            IncomingCallBus.AnswerRequest(
+                callId = callId,
+                callerName = intent.getStringExtra("EXTRA_CALLER_NAME").orEmpty(),
+                isVideo = intent.getBooleanExtra("EXTRA_CALL_IS_VIDEO", false)
+            )
+        )
     }
 }
 
@@ -67,6 +93,15 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
             val ageSubmission by viewModel.ageVerificationSubmission.collectAsStateWithLifecycle()
             val isSubmittingAge by viewModel.isSubmittingAgeVerification.collectAsStateWithLifecycle()
             val ageError by viewModel.ageVerificationError.collectAsStateWithLifecycle()
+
+            androidx.compose.runtime.LaunchedEffect(viewModel) {
+                IncomingCallBus.answerRequest.collect { request ->
+                    if (request != null) {
+                        val pending = IncomingCallBus.consumeAnswer() ?: return@collect
+                        viewModel.acceptIncomingCallById(pending.callId, pending.callerName, pending.isVideo)
+                    }
+                }
+            }
 
             val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
             val canEnterMain = userProfile?.ageVerified == true &&
