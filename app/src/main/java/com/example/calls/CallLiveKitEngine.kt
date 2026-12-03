@@ -62,6 +62,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         onReconnecting: () -> Unit,
         onReconnected: () -> Unit,
         onRemoteParticipantLeft: () -> Unit,
+        onRemoteParticipantJoined: () -> Unit = {},
         onConnectionQualityWeak: (Boolean) -> Unit,
         onDisconnected: (String?) -> Unit
     ): Boolean {
@@ -94,6 +95,13 @@ class CallLiveKitEngine(private val appContext: Context) {
                         is RoomEvent.ParticipantDisconnected -> {
                             if (endOnRemoteLeave) {
                                 onRemoteParticipantLeft()
+                            }
+                        }
+                        is RoomEvent.ParticipantConnected -> {
+                            // A peer who dropped and reconnected comes back through here, which is
+                            // what cancels the grace window instead of ending the call.
+                            if (event.participant != createdRoom.localParticipant) {
+                                onRemoteParticipantJoined()
                             }
                         }
                         is RoomEvent.TrackSubscribed -> {

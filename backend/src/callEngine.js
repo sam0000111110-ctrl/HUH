@@ -537,6 +537,7 @@ export class AuthoritativeCallEngine {
       acceptedAt: null,
       endedAt: null,
       reconnectingStartedAt: null,
+      pendingPeerLeaveAt: null,
       disconnectedGapMs: 0,
       connectedDurationSeconds: 0,
       billedMinutes: 0,
@@ -856,9 +857,34 @@ export class AuthoritativeCallEngine {
   }
 
   /**
-   * Prevents orphaned rooms when dialing times out or active calls exceed maxCallDurationMinutes.
+   * Marks that a participant left the room but the room may still be recovering.
+   *
+   * LiveKit emits `participant_left` for a full reconnection too (the client leaves and comes
+   * back), so with the grace flag on the webhook records the time instead of ending the call.
+   * The sweeper ends it later if nobody comes back.
    */
-  async sweepStaleCalls({ dialingTimeoutMs = 45_000 } = {}) {
+  markPendingPeerLeave({ callId, nowMs = this.now() } = {}) {
+    const call = this.calls.get(callId);
+    if (!call || TERMINAL_STATUSES.has(call.status)) return null;
+    call.pendingPeerLeaveAt = nowMs;
+    return { ...call };
+  }
+
+  /** A participant came back (or the room recovered): the pending leave no longer counts. */
+  clearPendingPeerLeave({ callId } = {}) {
+    const call = this.calls.get(callId);
+    if (!call || call.pendingPeerLeaveAt == null) return null;
+    call.pendingPeerLeaveAt = null;
+    return { ...call };
+  }
+
+  /**
+   * Prevents orphaned rooms when dialing times out or active calls exceed maxCallDurationMinutes.
+   *
+   * [peerLeaveGraceMs] is 0 unless the grace flag is on: with it at 0 the webhook path ends the
+   * call itself, exactly as before, so this branch can never change today's behaviour.
+   */
+  async sweepStaleCalls({ dialingTimeoutMs = 45_000, peerLeaveGraceMs = 0 } = {}) {
     const nowMs = this.now();
     const closed = [];
     for (const call of this.calls.values()) {
@@ -869,6 +895,19 @@ export class AuthoritativeCallEngine {
           actorId: 'system',
           finalStatus: CALL_STATUS.MISSED,
           reason: 'RING_TIMEOUT',
+          systemOverride: true
+        });
+        closed.push(res.call);
+      } else if (
+        peerLeaveGraceMs > 0 &&
+        call.pendingPeerLeaveAt != null &&
+        nowMs - call.pendingPeerLeaveAt >= peerLeaveGraceMs
+      ) {
+        const res = await this.endCall({
+          callId: call.callId,
+          actorId: 'system',
+          finalStatus: CALL_STATUS.ENDED,
+          reason: 'PEER_LEFT_TIMEOUT',
           systemOverride: true
         });
         closed.push(res.call);
