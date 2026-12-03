@@ -63,6 +63,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                         callType = if (isVideo) com.example.calls.CallType.VIDEO else com.example.calls.CallType.AUDIO
                     )
                 )
+                com.example.calls.CallRingAck.send(callId)
                 AyerNotificationManager.sendIncomingCallNotification(
                     context = applicationContext,
                     callId = callId,
