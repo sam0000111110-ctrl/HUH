@@ -246,12 +246,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private var outgoingRingJob: Job? = null
     // Grace window for transient peer/room loss. Only armed when flags.graceHangup is on.
     private val peerGraceController by lazy {
-        com.example.calls.CallGraceController(viewModelScope) { callId, reason ->
-            if (_activeCallSession.value?.callId == callId) {
-                _uiNotice.value = "انتهت المكالمة: الطرف الآخر ما رجعش خلال المهلة."
-                endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason)
+        com.example.calls.CallGraceController(
+            scope = viewModelScope,
+            onExpire = { callId: String, reason: String ->
+                if (_activeCallSession.value?.callId == callId) {
+                    _uiNotice.value = "انتهت المكالمة: الطرف الآخر ما رجعش خلال المهلة."
+                    endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason)
+                }
             }
-        }
+        )
     }
     private var activeFriendCallId: String? = null
     private var activeCallMaxDurationSeconds: Int = 30 * 60
