@@ -3207,72 +3207,11 @@ fun AccountSecurityCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Two-Factor Authentication (2FA) Toggle Row
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = HuhTheme.colors.surfaceVariant.copy(alpha = 0.5f),
-                border = BorderStroke(1.dp, HuhTheme.colors.outline.copy(alpha = 0.2f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(
-                                    if (isTwoFactorAuthEnabled) Color(0xFF10B981).copy(alpha = 0.2f)
-                                    else HuhTheme.colors.textTertiary.copy(alpha = 0.15f),
-                                    CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isTwoFactorAuthEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
-                                contentDescription = null,
-                                tint = if (isTwoFactorAuthEnabled) Color(0xFF10B981) else HuhTheme.colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Column {
-                            Text(
-                                text = "حماية الجلسة وتنبيهات تسجيل الدخول",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = HuhTheme.colors.textPrimary
-                            )
-                            Text(
-                                text = if (isTwoFactorAuthEnabled) "مُفعلة: حماية Google Sign-In + تنبيهات الأمان" else "معطلة: تفعيل تنبيهات التحقق الأمني للجلسة",
-                                fontSize = 11.sp,
-                                color = if (isTwoFactorAuthEnabled) Color(0xFF10B981) else HuhTheme.colors.textTertiary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Switch(
-                        checked = isTwoFactorAuthEnabled,
-                        onCheckedChange = { onToggleTwoFactorAuth(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF10B981),
-                            checkedTrackColor = Color(0xFF10B981).copy(alpha = 0.35f)
-                        ),
-                        modifier = Modifier.testTag("two_factor_auth_switch")
-                    )
-                }
-            }
+            // The old "two-factor authentication" switch is gone: it only flipped a
+            // local flag and told the user their login was protected with a second
+            // factor. Nothing implemented one, so the claim was false. Google Sign-In
+            // remains the only sign-in method, and the row below shows the real
+            // session information.
 
             Spacer(modifier = Modifier.height(12.dp))
 
