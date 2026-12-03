@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Aramayı kabul et</string>
     <string name="coins_label">Jetonler</string>
     <string name="coins_add">Jeton ekle</string>
+    <string name="login_logo_content_description">HUH logosu</string>
+    <string name="login_tagline">Yetişkinler için sohbet ve canlı yayın topluluğu (+18)</string>
+    <string name="login_title">Güvenli giriş</string>
+    <string name="login_subtitle">Canlı yayınlara, aramalara ve eşleşmelere güvenle erişmek için doğrulanmış Google hesabınızla giriş yapın.</string>
+    <string name="login_security_note">Kimlik koruması, zorunlu yaş doğrulama (+18) ve güvenli içerik.</string>
+    <string name="login_error_auth_unavailable">Bu cihazda giriş kullanılamıyor.</string>
+    <string name="login_continue_with_google">Google ile devam et</string>
+    <string name="login_terms_button">Kullanım koşulları</string>
+    <string name="login_privacy_button">Gizlilik politikası</string>
+    <string name="login_privacy_title">Gizlilik politikası ve veri koruma</string>
+    <string name="login_privacy_body">HUH, güvenli Google girişi ve Firebase App Check kullanır. Parolaları biz saklamayız; profil verilerinizi, yasal onay kaydınızı ve yaşınızı (+18) güvenlik, dolandırıcılık önleme ve Google Play uyumu için kullanırız. Hesabınızın ve tüm verilerinizin kalıcı olarak silinmesini istediğiniz zaman hesap ayarlarından talep edebilirsiniz.</string>
+    <string name="login_ok">Tamam</string>
+    <string name="login_terms_title">Kullanım koşulları ve uyum (+18)</string>
+    <string name="login_terms_body">1. 18 yaşında veya daha büyük olmalısınız.\n2. Saldırgan veya yasa dışı içerik paylaşmak ve başkası gibi davranmak kesinlikle yasaktır.\n3. Ödemeler, ödüller ve içerik bildirimleri yönetici incelemesinden ve denetim kayıtlarından geçer.\n4. Başkalarının gizliliğine saygı göstermelisiniz; hassas oturumlarda ekran görüntüsü alma engellenir.</string>
+    <string name="login_agree">Kabul et</string>
+    <string name="login_error_no_activity">Giriş başlatmak için etkin bir ekran bulunamadı.</string>
+    <string name="login_error_missing_client_id">Google Sign-In tam olarak yapılandırılmamış (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Bu kimlik bilgisi türü desteklenmiyor.</string>
+    <string name="login_error_google_failed">Google ile giriş tamamlanamadı.</string>
 </resources>

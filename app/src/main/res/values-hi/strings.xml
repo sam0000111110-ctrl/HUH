@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">कॉल स्वीकार करें</string>
     <string name="coins_label">सिक्के</string>
     <string name="coins_add">सिक्के जोड़ें</string>
+    <string name="login_logo_content_description">HUH लोगो</string>
+    <string name="login_tagline">वयस्कों के लिए चैट और लाइव स्ट्रीमिंग समुदाय (+18)</string>
+    <string name="login_title">सुरक्षित साइन-इन</string>
+    <string name="login_subtitle">लाइव स्ट्रीम, कॉल और मैचिंग का सुरक्षित उपयोग करने के लिए अपने सत्यापित Google खाते से साइन इन करें।</string>
+    <string name="login_security_note">पहचान सुरक्षा, अनिवार्य आयु सत्यापन (+18) और सुरक्षित सामग्री।</string>
+    <string name="login_error_auth_unavailable">इस डिवाइस पर साइन-इन उपलब्ध नहीं है।</string>
+    <string name="login_continue_with_google">Google के साथ जारी रखें</string>
+    <string name="login_terms_button">उपयोग की शर्तें</string>
+    <string name="login_privacy_button">गोपनीयता नीति</string>
+    <string name="login_privacy_title">गोपनीयता नीति और डेटा सुरक्षा</string>
+    <string name="login_privacy_body">HUH सुरक्षित Google साइन-इन और Firebase App Check का उपयोग करता है। हम अपने पास पासवर्ड नहीं रखते, और हम आपकी प्रोफ़ाइल जानकारी, कानूनी सहमति का रिकॉर्ड और आपकी आयु (+18) को सुरक्षा, धोखाधड़ी रोकने और Google Play अनुपालन के लिए उपयोग करते हैं। आप कभी भी खाता सेटिंग से अपना खाता और सारा डेटा स्थायी रूप से हटाने का अनुरोध कर सकते हैं।</string>
+    <string name="login_ok">ठीक है</string>
+    <string name="login_terms_title">उपयोग की शर्तें और अनुपालन (+18)</string>
+    <string name="login_terms_body">1. आपकी आयु 18 वर्ष या अधिक होनी चाहिए।\n2. अपमानजनक या अवैध सामग्री पोस्ट करना और किसी और का रूप धारण करना पूरी तरह वर्जित है।\n3. भुगतान, इनाम और सामग्री रिपोर्ट प्रशासनिक समीक्षा और ऑडिट लॉग से गुज़रते हैं।\n4. आपको दूसरों की निजता का सम्मान करना होगा; संवेदनशील सत्रों में स्क्रीन कैप्चर बंद रहता है।</string>
+    <string name="login_agree">सहमत</string>
+    <string name="login_error_no_activity">साइन-इन शुरू करने के लिए कोई सक्रिय स्क्रीन नहीं मिली।</string>
+    <string name="login_error_missing_client_id">Google Sign-In पूरी तरह कॉन्फ़िगर नहीं है (default_web_client_id)।</string>
+    <string name="login_error_unsupported_credential">यह क्रेडेंशियल प्रकार समर्थित नहीं है।</string>
+    <string name="login_error_google_failed">Google से साइन-इन पूरा नहीं हो सका।</string>
 </resources>

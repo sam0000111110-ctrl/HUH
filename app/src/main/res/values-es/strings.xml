@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Aceptar llamada</string>
     <string name="coins_label">Monedas</string>
     <string name="coins_add">Añadir monedas</string>
+    <string name="login_logo_content_description">Logotipo de HUH</string>
+    <string name="login_tagline">Una comunidad para adultos: chat y transmisión en vivo (+18)</string>
+    <string name="login_title">Inicio de sesión seguro</string>
+    <string name="login_subtitle">Inicia sesión con tu cuenta de Google verificada para acceder con seguridad a las transmisiones en vivo, las llamadas y las coincidencias.</string>
+    <string name="login_security_note">Protección de identidad, verificación de edad obligatoria (+18) y contenido seguro.</string>
+    <string name="login_error_auth_unavailable">El inicio de sesión no está disponible en este dispositivo.</string>
+    <string name="login_continue_with_google">Continuar con Google</string>
+    <string name="login_terms_button">Condiciones de uso</string>
+    <string name="login_privacy_button">Política de privacidad</string>
+    <string name="login_privacy_title">Política de privacidad y protección de datos</string>
+    <string name="login_privacy_body">HUH usa el inicio de sesión seguro de Google y Firebase App Check. No almacenamos contraseñas y usamos los datos de tu perfil, tu registro de consentimiento legal y tu edad (+18) para la seguridad, la prevención de fraudes y el cumplimiento con Google Play. Puedes pedir la eliminación permanente de tu cuenta y de todos tus datos desde los ajustes de la cuenta en cualquier momento.</string>
+    <string name="login_ok">Entendido</string>
+    <string name="login_terms_title">Condiciones de uso y cumplimiento (+18)</string>
+    <string name="login_terms_body">1. Debes tener 18 años o más.\n2. Está totalmente prohibido publicar contenido ofensivo o ilegal y suplantar identidades.\n3. Los pagos, las recompensas y los reportes de contenido pasan por revisión administrativa y registros de auditoría.\n4. Debes respetar la privacidad de los demás; la captura de pantalla está bloqueada en las sesiones sensibles.</string>
+    <string name="login_agree">Aceptar</string>
+    <string name="login_error_no_activity">No se encontró una pantalla activa para iniciar sesión.</string>
+    <string name="login_error_missing_client_id">Google Sign-In no está configurado por completo (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Ese tipo de credencial no es compatible.</string>
+    <string name="login_error_google_failed">No se pudo completar el inicio de sesión con Google.</string>
 </resources>

@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Anruf annehmen</string>
     <string name="coins_label">Münzen</string>
     <string name="coins_add">Münzen hinzufügen</string>
+    <string name="login_logo_content_description">HUH-Logo</string>
+    <string name="login_tagline">Eine Community für Erwachsene: Chat und Live-Streaming (+18)</string>
+    <string name="login_title">Sichere Anmeldung</string>
+    <string name="login_subtitle">Melde dich mit deinem verifizierten Google-Konto an, um sicher zu Live-Streams, Anrufen und Matches zu gelangen.</string>
+    <string name="login_security_note">Identitätsschutz, verpflichtende Altersprüfung (+18) und sichere Inhalte.</string>
+    <string name="login_error_auth_unavailable">Die Anmeldung ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="login_continue_with_google">Weiter mit Google</string>
+    <string name="login_terms_button">Nutzungsbedingungen</string>
+    <string name="login_privacy_button">Datenschutzrichtlinie</string>
+    <string name="login_privacy_title">Datenschutzrichtlinie und Datenschutz</string>
+    <string name="login_privacy_body">HUH nutzt die sichere Google-Anmeldung und Firebase App Check. Wir speichern keine Passwörter und verwenden deine Profildaten, deinen Nachweis der rechtlichen Zustimmung und dein Alter (+18) für Sicherheit, Betrugsprävention und die Einhaltung der Google-Play-Vorgaben. Du kannst jederzeit in den Kontoeinstellungen die dauerhafte Löschung deines Kontos und aller deiner Daten verlangen.</string>
+    <string name="login_ok">Verstanden</string>
+    <string name="login_terms_title">Nutzungsbedingungen und Compliance (+18)</string>
+    <string name="login_terms_body">1. Du musst mindestens 18 Jahre alt sein.\n2. Beleidigende oder illegale Inhalte und Identitätstäuschung sind streng verboten.\n3. Zahlungen, Belohnungen und Inhaltsmeldungen laufen über eine administrative Prüfung und Prüfprotokolle.\n4. Du musst die Privatsphäre anderer respektieren; in sensiblen Sitzungen ist die Bildschirmaufnahme gesperrt.</string>
+    <string name="login_agree">Zustimmen</string>
+    <string name="login_error_no_activity">Es wurde kein aktiver Bildschirm für die Anmeldung gefunden.</string>
+    <string name="login_error_missing_client_id">Google Sign-In ist nicht vollständig eingerichtet (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Dieser Anmeldedatentyp wird nicht unterstützt.</string>
+    <string name="login_error_google_failed">Die Anmeldung über Google konnte nicht abgeschlossen werden.</string>
 </resources>
