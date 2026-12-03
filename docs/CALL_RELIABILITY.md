@@ -88,20 +88,67 @@ bounds:
 5. Roll back by setting the flag back to `false` and restarting. No data migration, no app
    release, and calls already in progress are not interrupted.
 
-## LiveKit Cloud console steps (production is LiveKit Cloud)
+## LiveKit today: self-hosted, with Cloud later
 
-TURN/TLS is managed by LiveKit Cloud, so no TURN server has to be run or configured.
+Production runs a self-hosted LiveKit today, and Sam plans to move to a hosted provider later.
+Nothing in the app changes between the two: the app never hardcodes an ICE, STUN or TURN server,
+it uses whatever the LiveKit server advertises in the join response. That is why the work below is
+server configuration, not app code.
 
-Webhooks are what make the server-side side of `graceHangup` (and any server-side call state)
-work. In the LiveKit Cloud dashboard:
+### TURN (the live gap today)
 
-1. Open the project, then **Settings -> Webhooks -> Create webhook**.
-2. URL: `https://<HUH_API_HOST>/api/webhooks/livekit` (the same host the app calls).
-3. Events: `room_started`, `room_finished`, `participant_joined`, `participant_left`.
-4. The handler verifies the signed `Authorization` JWT with `LIVEKIT_API_SECRET`, so the webhook
-   must be signed with the same key and secret the backend already uses. Do not create a second
-   key pair for the webhook.
-5. Send a test event from the dashboard and confirm `200` in the LiveKit delivery log.
+A self-hosted LiveKit without TURN fails on networks that block UDP and non-secure TCP: corporate
+Wi-Fi, some carriers, some VPNs. LiveKit can terminate TURN itself, and once it is enabled every
+client (including the Android SDK) receives it automatically.
+
+In `livekit.yaml`:
+
+```yaml
+turn:
+  enabled: true
+  # Must match the TURN certificate exactly.
+  domain: turn.<your-domain>
+  # 443 when nothing sits in front of it, so it survives firewalls that only allow 443.
+  tls_port: 443
+  cert_file: /etc/livekit/turn.crt
+  key_file: /etc/livekit/turn.key
+  # Optional, helps on networks that allow UDP only to 443.
+  # udp_port: 443
+```
+
+What that requires from the person wiring it:
+
+1. A separate TURN DNS name (`turn.<domain>`) pointing at the LiveKit host.
+2. A certificate for that name from a trusted CA. Self-signed certificates do not work.
+3. Port 443/TCP open (and 443/UDP if `udp_port` is set), in addition to LiveKit's own 7880/7881
+   and the RTC UDP range.
+4. A restart of LiveKit, then a check that a client on a UDP-blocking network connects with
+   "relay" as its selected candidate type.
+
+If a load balancer sits in front of LiveKit, `tls_port` stays 5349 and the balancer terminates TLS.
+
+### Webhook (server-side call state)
+
+Self-hosted LiveKit sends webhooks from its own config:
+
+```yaml
+webhook:
+  api_key: <LIVEKIT_API_KEY>
+  urls:
+    - https://<HUH_API_HOST>/api/webhooks/livekit
+```
+
+The handler verifies the signed `Authorization` JWT with `LIVEKIT_API_SECRET`, so `api_key` here
+must be the same key the backend already uses. Do not create a second key pair for the webhook.
+Events used: `room_started`, `room_finished`, `participant_joined`, `participant_left`.
 
 Without the webhook the app-side grace window still works; only the server-side leave tracking
 stays idle.
+
+### When he moves to a hosted provider
+
+Nothing to change in the app. Remove the `turn` and `webhook` blocks from the self-hosted config,
+and set the same two things in the provider's dashboard: TURN is included and managed, and the
+webhook is created against `https://<HUH_API_HOST>/api/webhooks/livekit` with the four events and
+the existing key pair. `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the backend are
+the only values that move.
