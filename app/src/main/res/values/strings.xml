@@ -1,4 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HUH</string>
     <string name="tagline">تواصل، بث مباشر، ومطابقة عشوائية</string>
+    <string name="badge_verified_adult">موثق +18</string>
+    <string name="badge_real_adult">+18 حقيقي</string>
+    <string name="incoming_call_video_title">مكالمة فيديو واردة 1-on-1 • يرن الآن</string>
+    <string name="incoming_call_voice_title">مكالمة صوتية واردة 1-on-1 • يرن الآن</string>
+    <string name="incoming_call_reject">رفض</string>
+    <string name="incoming_call_accept">قبول المكالمة</string>
+    <string name="coins_label">النقاط</string>
+    <string name="coins_add">إضافة نقاط</string>
 </resources>

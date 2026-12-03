@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HUH</string>
+    <string name="tagline">Чат, прямые трансляции и случайные пары</string>
+    <string name="badge_verified_adult">Подтверждено 18+</string>
+    <string name="badge_real_adult">Реальные 18+</string>
+    <string name="incoming_call_video_title">Входящий видеозвонок 1-на-1 • Звонок</string>
+    <string name="incoming_call_voice_title">Входящий голосовой звонок 1-на-1 • Звонок</string>
+    <string name="incoming_call_reject">Отклонить</string>
+    <string name="incoming_call_accept">Принять</string>
+    <string name="coins_label">Монеты</string>
+    <string name="coins_add">Добавить монеты</string>
+</resources>
