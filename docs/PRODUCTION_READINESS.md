@@ -25,6 +25,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Item | State | Who |
 |---|---|---|
 | Rules: email and dob owner-only (users/{uid}/private_settings/identity) | DONE (#24), rules deployed, 10 rules tests | done |
+| Rules: coin balances never on the readable profile document | DONE: create rejects `pointsBalance`, `debtCoins`, `heldCoins`, `hostEarningsCoins`, `subAgentsEarningsCoins`, `totalAccumulatedPoints`, `totalPointsSpent`; the app writes none of them; 13 rules tests. Balances come from the backend ledger and the owner-only wallet. Legacy values on old documents can be removed from the console | done |
 | App Check provider | DONE (#27): Play Integrity in release, debug provider in debug | done |
 | App Check registration in Firebase console (Play Integrity, SHA-256) | PENDING-U | owner |
 | App Check: link Cloud project in Play Console, enforce per product after metrics | PENDING-U, after Play listing | owner |

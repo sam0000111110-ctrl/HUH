@@ -77,11 +77,9 @@ class FirestoreChatService(private val context: Context) {
                     "isAgent" to false,
                     "isHost" to false,
                     "hostStatus" to "NONE",
-                    "pointsBalance" to 0,
-                    "totalAccumulatedPoints" to 0,
-                    "totalPointsSpent" to 0,
-                    "hostEarningsCoins" to 0,
-                    "subAgentsEarningsCoins" to 0,
+                    // Coins are not part of the readable profile: they live in the
+                    // backend ledger and the owner-only wallet document, so a stranger
+                    // reading this profile cannot see anyone's balance.
                     "subAgentsCount" to 0,
                     "profileVisibility" to "PUBLIC",
                     "directMessagePermission" to "EVERYONE",
