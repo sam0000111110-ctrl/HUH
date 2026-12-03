@@ -15,6 +15,8 @@ import { PushService } from './pushService.js';
 import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
+import { createAppCopyRoutes } from './routes/appCopy.js';
+import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -134,6 +136,7 @@ export function createCallServer({
   pushService = null,
   moderationProvider = null,
   ageVerificationProvider = null,
+  appCopyStore = null,
   fetchImpl = globalThis.fetch
 } = {}) {
 
@@ -285,6 +288,16 @@ export function createCallServer({
     return { ...rtResult, endedCallIds: endedCalls.map((c) => c.callId) };
   };
   const featureFlags = resolveFeatureFlags(env);
+  // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
+  // single instance with no database has nowhere else to keep them).
+  const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
+  const appCopyRoutes = createAppCopyRoutes({
+    sendJson,
+    readJsonBody,
+    assertAdminPermission,
+    permission: ADMIN_PERMISSIONS.APP_COPY_WRITE,
+    copyStore
+  });
 
   const rateLimiter = createRateLimiter(env);
   const moneyLimiter = createMoneyRateLimiter(env);
@@ -387,6 +400,13 @@ export function createCallServer({
 
       if (method === 'GET' && pathname === '/api/config/flags') {
         return sendJson(res, 200, featureFlags);
+      }
+
+      // Public: the app fetches these overrides at startup and falls back to its own
+      // strings, so this route has to work before authentication.
+      const appCopyReadHandler = appCopyRoutes[`GET ${pathname}`];
+      if (method === 'GET' && appCopyReadHandler) {
+        return await appCopyReadHandler({ req, res, parsedUrl });
       }
 
       // LiveKit Server Webhook handler (no user bearer token; uses LiveKit signed Authorization JWT)
@@ -516,6 +536,13 @@ export function createCallServer({
         adminRole: resolvedAdminRole,
         isAdmin: resolvedAdminRole !== 'NONE'
       };
+
+      // Admin copy overrides (write and delete); the read route is public and handled
+      // before authentication.
+      const appCopyAdminHandler = appCopyRoutes[`${method} ${pathname}`];
+      if (appCopyAdminHandler) {
+        return await appCopyAdminHandler({ req, res, parsedUrl, user: effectiveUser });
+      }
 
       // ==========================================================
       // Auth Sync, Authoritative Wallet & Google Play Billing

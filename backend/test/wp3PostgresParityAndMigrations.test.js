@@ -182,6 +182,23 @@ function createStatefulPgHarness() {
       }
       return { rowCount: 0, rows: [] };
     }
+    // App copy overrides (migration 006). These tests exercise the ledger and the call
+    // store, so the copy table only has to exist and answer with nothing.
+    if (
+      q.includes('CREATE TABLE IF NOT EXISTS app_copy_overrides') ||
+      q.includes('CREATE INDEX IF NOT EXISTS app_copy_overrides_lang_idx')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('SELECT copy_key, text FROM app_copy_overrides')) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.includes('INSERT INTO app_copy_overrides')) {
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.startsWith('DELETE FROM app_copy_overrides')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('INTENTIONAL_BAD_SQL_FOR_TEST')) {
       const err = new Error('syntax error at or near "INTENTIONAL_BAD_SQL_FOR_TEST"');
       err.code = '42601';
@@ -1232,11 +1249,12 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
       (err) => err instanceof MigrationError && err.code === 'MIGRATION_CHECKSUM_MISMATCH'
     );
 
-    // Failed pending migration rolls back atomically without recording version 006
+    // Failed pending migration rolls back atomically without recording its version.
+    // The number is 999 so this fixture never collides with a real migration.
     fs.writeFileSync(path.join(tmpMigDir, migrations[0].filename), migrations[0].sql, 'utf8');
-    fs.writeFileSync(path.join(tmpMigDir, '006_bad_migration.sql'), 'INTENTIONAL_BAD_SQL_FOR_TEST;', 'utf8');
+    fs.writeFileSync(path.join(tmpMigDir, '999_bad_migration.sql'), 'INTENTIONAL_BAD_SQL_FOR_TEST;', 'utf8');
     await assert.rejects(() => runMigrations(harness.pool, { migrationsDir: tmpMigDir }));
-    assert.equal(harness.getState().schemaMigrations.has('006'), false);
+    assert.equal(harness.getState().schemaMigrations.has('999'), false);
   } finally {
     fs.rmSync(tmpMigDir, { recursive: true, force: true });
   }
