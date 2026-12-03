@@ -89,6 +89,13 @@ sealed class MatchingStatus {
     ) : MatchingStatus()
 }
 
+// A voice note is stored inside the chat document, so it needs a hard ceiling:
+// five minutes and roughly half a megabyte of base64.
+private const val MAX_VOICE_NOTE_SECONDS = 300
+private const val MAX_VOICE_NOTE_BASE64_CHARS = 700_000
+
+private const val MAX_MATCH_POLL_FAILURES = 5
+
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
@@ -694,9 +701,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         _matchQueueSize.value = initial.queueSize
                         _matchWaitSeconds.value = initial.waitSeconds
+                        var consecutiveFailures = 0
                         while (_matchingStatus.value is MatchingStatus.Searching) {
                             delay(2000)
-                            val poll = repository.pollMatchQueue().getOrNull() ?: continue
+                            val poll = repository.pollMatchQueue().getOrNull()
+                            if (poll == null) {
+                                // A failing poll used to retry every two seconds forever,
+                                // hammering the server while the user waited. Back off,
+                                // then stop with an explanation.
+                                consecutiveFailures += 1
+                                if (consecutiveFailures >= MAX_MATCH_POLL_FAILURES) {
+                                    _matchingStatus.value = MatchingStatus.Idle
+                                    _uiNotice.value = "تعذر الاتصال بخادم المطابقة. تحقق من اتصالك وحاول مرة أخرى."
+                                    break
+                                }
+                                delay(minOf(2000L * consecutiveFailures, 10_000L))
+                                continue
+                            }
+                            consecutiveFailures = 0
                             _matchQueueSize.value = poll.queueSize
                             _matchWaitSeconds.value = poll.waitSeconds
                             if (poll.status == "MATCHED") {
@@ -2345,6 +2367,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logoutUser(credentialManager: CredentialManager? = null) {
+        // Signing out during a call used to leave the microphone and camera
+        // capturing, the call foreground service running and the governance record
+        // open. Close the call first, then sign out.
+        if (_activeCallSession.value != null) {
+            runCatching { endCallSession(reason = "USER_LOGOUT") }
+        }
+        runCatching { disposeWebRTCResources() }
         firestoreChatJob?.cancel()
         firestoreChatJob = null
         callTimerJob?.cancel()
@@ -2543,6 +2572,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         voiceFilePath: String? = null,
         voiceAudioBase64: String? = null
     ) {
+        if (durationSec <= 0 || durationSec > MAX_VOICE_NOTE_SECONDS) {
+            _uiNotice.value = "مدة الرسالة الصوتية يجب أن تكون بين ثانية و$MAX_VOICE_NOTE_SECONDS ثانية."
+            return
+        }
+        if (voiceAudioBase64 != null && voiceAudioBase64.length > MAX_VOICE_NOTE_BASE64_CHARS) {
+            _uiNotice.value = "المقطع الصوتي كبير جداً ولا يمكن إرساله. جرّب مقطعاً أقصر."
+            return
+        }
         if (voiceFilePath != null && voiceAudioBase64.isNullOrBlank()) {
             _uiNotice.value = "المقطع الصوتي طويل جداً ولا يمكن إرساله عبر السحابة."
             return
