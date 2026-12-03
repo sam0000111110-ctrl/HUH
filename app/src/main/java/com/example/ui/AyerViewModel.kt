@@ -373,6 +373,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeGiftEffect = MutableStateFlow<GiftItem?>(null)
     val activeGiftEffect = _activeGiftEffect.asStateFlow()
 
+    // The gift catalog is the server's (admin-priced); the bundled list is the offline fallback.
+    // It starts empty because `repository` is only built in `init`; `getGifts()` falls back to
+    // the bundled list until the first server answer lands.
+    private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
+    val giftCatalog = _giftCatalog.asStateFlow()
+
+    // The account's rank, computed by the server from purchases, spending and activity.
+    private val _myRank = MutableStateFlow<com.example.data.remote.RankDto?>(null)
+    val myRank = _myRank.asStateFlow()
+
     // Alert & Snackbar state
     private val _uiNotice = MutableStateFlow<String?>(null)
     val uiNotice = _uiNotice.asStateFlow()
@@ -404,6 +414,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             db.notificationDao()
         )
         featureFlags = repository.featureFlags
+        // The catalog is admin-priced and the rank is server-computed, so both are fetched
+        // once the app has a session; until then the bundled catalog is what renders.
+        viewModelScope.launch { refreshGiftCatalogAndRank() }
 
         lateinit var billingRef: PlayBillingManager
         billingRef = PlayBillingManager(
@@ -2427,7 +2440,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getCoinPackages(): List<CoinPackage> = repository.getAvailableCoinPackages()
-    fun getGifts(): List<GiftItem> = repository.getAvailableGifts()
+    fun getGifts(): List<GiftItem> = _giftCatalog.value.ifEmpty { repository.getAvailableGifts() }
+
+    /** Refresh the catalog and the rank together: both are server data shown on the same screens. */
+    fun refreshGiftCatalogAndRank() {
+        viewModelScope.launch {
+            _giftCatalog.value = repository.fetchGiftCatalog()
+            repository.fetchMyRank()?.let { _myRank.value = it }
+        }
+    }
     fun getLiveStreams(): List<LiveStreamRoom> = liveStreams.value
 
     fun updateStreamPreviewClip(streamId: String, newTitle: String, agencyName: String, durationSeconds: Int = 4) {

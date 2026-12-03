@@ -1478,6 +1478,26 @@ class AyerRepository(
         )
     }
 
+    /**
+     * The live gift catalog: prices and availability are the admin panel's, so the app asks
+     * the server and only falls back to this bundled list when it cannot.
+     */
+    suspend fun fetchGiftCatalog(): List<GiftItem> {
+        val bundled = getAvailableGifts()
+        val api = platformApi ?: return bundled
+        val res = runCatching { api.getGiftCatalog() }.getOrNull() ?: return bundled
+        if (!res.isSuccessful) return bundled
+        return GiftCatalogMapper.resolveCatalog(res.body()?.gifts, bundled)
+    }
+
+    suspend fun fetchMyRank(): com.example.data.remote.RankDto? {
+        val api = platformApi ?: return null
+        val bearer = getBearerHeader() ?: return null
+        val res = runCatching { api.getMyRank(bearer) }.getOrNull() ?: return null
+        if (!res.isSuccessful) return null
+        return res.body()?.rank
+    }
+
     fun getAvailableGifts(): List<GiftItem> {
         return listOf(
             GiftItem("gift_rose", "وردة حمراء", 5, "🌹", "تأثير الورود المتطايرة"),

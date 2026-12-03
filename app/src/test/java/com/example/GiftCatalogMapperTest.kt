@@ -1,0 +1,64 @@
+package com.example
+
+import com.example.data.model.GiftItem
+import com.example.data.remote.GiftDto
+import com.example.data.remote.RankDto
+import com.example.data.repository.GiftCatalogMapper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GiftCatalogMapperTest {
+
+    private val bundled = listOf(
+        GiftItem("gift_rose", "وردة", 5, "🌹", ""),
+        GiftItem("gift_rocket", "صاروخ", 600, "🚀", "")
+    )
+
+    @Test
+    fun `server catalog replaces the bundled one and keeps the admin price`() {
+        val server = listOf(
+            GiftDto(giftId = "gift_rose", name = "وردة حمراء", emoji = "🌹", coinsCost = 40, animationKey = "gift_rose", soundKey = "gift_rose", sortOrder = 20),
+            GiftDto(giftId = "gift_star", name = "نجمة", emoji = "⭐", coinsCost = 90, sortOrder = 10)
+        )
+        val resolved = GiftCatalogMapper.resolveCatalog(server, bundled)
+        assertEquals(listOf("gift_star", "gift_rose"), resolved.map { it.id })
+        assertEquals(40, resolved.first { it.id == "gift_rose" }.pointsCost)
+        assertEquals("gift_rose", resolved.first { it.id == "gift_rose" }.soundKey)
+    }
+
+    @Test
+    fun `an empty or unpriced server answer falls back to the bundled catalog`() {
+        assertEquals(bundled, GiftCatalogMapper.resolveCatalog(null, bundled))
+        assertEquals(bundled, GiftCatalogMapper.resolveCatalog(emptyList(), bundled))
+        assertEquals(
+            bundled,
+            GiftCatalogMapper.resolveCatalog(listOf(GiftDto(giftId = "gift_x", name = "x", coinsCost = 0)), bundled)
+        )
+    }
+
+    @Test
+    fun `a gift without a name still gets an emoji and a tier`() {
+        val item = GiftCatalogMapper.toGiftItem(GiftDto(giftId = "gift_x", name = "x", coinsCost = 7))
+        assertEquals("🎁", item.emoji)
+        assertEquals("STANDARD", item.tier)
+    }
+
+    @Test
+    fun `the sound slot resolves to a raw resource name and an empty slot stays silent`() {
+        assertEquals("gift_rose", GiftCatalogMapper.soundResourceName(GiftItem("gift_rose", "n", 5, "🌹", "", soundKey = "gift_rose")))
+        assertEquals("gift_rose", GiftCatalogMapper.soundResourceName(GiftItem("gift_rose", "n", 5, "🌹", "")))
+        assertEquals("gift_star", GiftCatalogMapper.soundResourceName(GiftItem("x", "n", 5, "⭐", "", soundKey = "star")))
+        assertNull(GiftCatalogMapper.soundResourceName(GiftItem("", "n", 5, "🌹", "", soundKey = "")))
+    }
+
+    @Test
+    fun `rank progress is clamped and a missing rank renders nothing`() {
+        assertEquals(1f, GiftCatalogMapper.rankProgress(RankDto(progress = 4.2)), 0.0001f)
+        assertEquals(0f, GiftCatalogMapper.rankProgress(RankDto(progress = -1.0)), 0.0001f)
+        assertEquals(0f, GiftCatalogMapper.rankProgress(null), 0.0001f)
+        assertTrue(GiftCatalogMapper.rankLabel(null).isEmpty())
+        assertEquals("ذهبي", GiftCatalogMapper.rankLabel(RankDto(name = "ذهبي")))
+    }
+}

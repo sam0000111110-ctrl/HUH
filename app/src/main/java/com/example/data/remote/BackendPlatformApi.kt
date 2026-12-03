@@ -806,6 +806,12 @@ interface BackendPlatformApi {
         @Body body: ApplyHostRequestDto
     ): Response<ApplyHostResponseDto>
 
+    @GET("api/gifts")
+    suspend fun getGiftCatalog(): Response<GiftCatalogResponseDto>
+
+    @GET("api/ranks/me")
+    suspend fun getMyRank(@Header("Authorization") bearerToken: String): Response<MyRankResponseDto>
+
     @POST("api/wallet/spend")
     suspend fun spendCoins(
         @Header("Authorization") bearerToken: String,
