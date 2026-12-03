@@ -12,6 +12,7 @@ import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
+import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createMoneyRateLimiter, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
@@ -1738,6 +1739,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }, 15_000);
   sweepTimer.unref();
 
+  // Play refunds must not depend on an RTDN arriving: ask Google directly for purchases
+  // voided in the last few days and apply the same clawback the webhook applies.
+  let playReconcileTimer = null;
+  const playReconcileIntervalMs = Math.max(60_000, Number(env.PLAY_RECONCILE_INTERVAL_MS || 6 * 60 * 60 * 1000));
+  if (playReconciliationConfigured(env) && String(env.PLAY_RECONCILE_ENABLED || 'true').toLowerCase() !== 'false') {
+    const runPlayReconcile = async () => {
+      try {
+        const ledgerForReconcile = await getLedger();
+        const summary = await reconcileVoidedPurchases({ ledger: ledgerForReconcile, env });
+        if (summary.voided > 0 || summary.failed > 0 || !summary.ok) {
+          console.warn(`[ayer-calls-backend] play reconcile: ${JSON.stringify(summary)}`);
+        }
+      } catch (err) {
+        console.warn(`[ayer-calls-backend] play reconcile failed: ${err?.message || 'UNKNOWN'}`);
+      }
+    };
+    playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
+    playReconcileTimer.unref();
+    // One pass shortly after boot, so a restart also heals a missed notification.
+    setTimeout(runPlayReconcile, 30_000).unref();
+  }
+
   server.listen(port, () => {
     console.log(`[ayer-calls-backend] Listening on port ${port}`);
   });
@@ -1745,6 +1768,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shutdown = (signal) => {
     console.log(`[ayer-calls-backend] ${signal} received, shutting down`);
     clearInterval(sweepTimer);
+    if (playReconcileTimer) clearInterval(playReconcileTimer);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };
