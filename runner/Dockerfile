@@ -3,7 +3,7 @@
 # recreates it with a fresh registration token.
 FROM eclipse-temurin:21-jdk-noble
 
-ARG RUNNER_VERSION=2.329.0
+ARG RUNNER_VERSION=2.338.2
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
