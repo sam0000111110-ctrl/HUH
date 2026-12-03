@@ -84,6 +84,8 @@ import com.example.calls.CallMonitoringSnapshot
 import com.example.calls.CallRecordEntity
 import com.example.calls.CallType
 import com.example.calls.UserCallConsumptionSummary
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
@@ -176,7 +178,7 @@ fun CallAdminDashboardScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AdminPanelSettings,
-                                contentDescription = "إدارة المنصة",
+                                contentDescription = stringResource(R.string.admc_platform_admin),
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -190,7 +192,7 @@ fun CallAdminDashboardScreen(
                                 fontSize = 15.sp
                             )
                             Text(
-                                text = "إدارة ومراقبة المنصة • ${AdminRoleScopes.displayNameArabic(displayRole)}",
+                                text = stringResource(R.string.admc_header_sub, AdminRoleScopes.displayNameArabic(displayRole)),
                                 color = HuhTheme.colors.textSecondary,
                                 fontSize = 11.sp,
                                 modifier = Modifier.testTag("call_admin_role_badge")
@@ -204,7 +206,7 @@ fun CallAdminDashboardScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "إغلاق",
+                            contentDescription = stringResource(R.string.admc_close),
                             tint = HuhTheme.colors.textPrimary
                         )
                     }
@@ -233,10 +235,10 @@ fun CallAdminDashboardScreen(
                     visibleTabs.forEachIndexed { idx, tab ->
                         val isSelected = safeIndex == idx
                         val title = when (tab) {
-                            CallAdminDashboardTab.MONITORING -> "المراقبة الحية"
-                            CallAdminDashboardTab.LOGS -> "السجل (${snapshot.callLogs.size})"
-                            CallAdminDashboardTab.BUDGET -> "الميزانية والحدود"
-                            CallAdminDashboardTab.GOVERNANCE -> if (pendingTotal > 0) "المراجعات ($pendingTotal)" else "المراجعات والحوكمة"
+                            CallAdminDashboardTab.MONITORING -> stringResource(R.string.admc_tab_live)
+                            CallAdminDashboardTab.LOGS -> stringResource(R.string.admc_tab_logs, snapshot.callLogs.size)
+                            CallAdminDashboardTab.BUDGET -> stringResource(R.string.admc_tab_budget)
+                            CallAdminDashboardTab.GOVERNANCE -> if (pendingTotal > 0) stringResource(R.string.admc_tab_reviews, pendingTotal) else stringResource(R.string.admc_tab_reviews_governance)
                         }
                         Tab(
                             selected = isSelected,
@@ -360,7 +362,7 @@ private fun CallMonitoringTab(
                     ) {
                         Column {
                             Text(
-                                text = "استهلاك الميزانية الشهرية",
+                                text = stringResource(R.string.admc_monthly_budget_usage),
                                 color = HuhTheme.colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -405,13 +407,13 @@ private fun CallMonitoringTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "التكلفة اليومية: ${String.format(Locale.US, "%.2f", snapshot.dailyEstimatedCost)} ${snapshot.currencyCode}",
+                            text = stringResource(R.string.admc_daily_cost, String.format(Locale.US, "%.2f", snapshot.dailyEstimatedCost), snapshot.currencyCode),
                             color = AyerCyan,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (snapshot.config.providerHealthHealthy) "LiveKit: متصل سليم 🟢" else "تنبيه اتصال بالمزود 🔴",
+                            text = if (snapshot.config.providerHealthHealthy) stringResource(R.string.admc_livekit_ok) else stringResource(R.string.admc_livekit_alert),
                             color = if (snapshot.config.providerHealthHealthy) Color(0xFF00E676) else Color(0xFFFF5252),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -425,7 +427,7 @@ private fun CallMonitoringTab(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "⚠️ وضع الصوت فقط مفعل حالياً (الفيديو متوقف للحفاظ على الميزانية)",
+                                text = stringResource(R.string.admc_audio_only_notice),
                                 color = AyerGold,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -440,7 +442,7 @@ private fun CallMonitoringTab(
         // 2. KPI Metrics Grid (All 15+ requested monitoring stats)
         item {
             Text(
-                text = "مؤشرات الأداء والاستهلاك الفعلي",
+                text = stringResource(R.string.admc_kpi_title),
                 color = HuhTheme.colors.textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
@@ -450,25 +452,25 @@ private fun CallMonitoringTab(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiMiniCard("مكالمات اليوم", "${snapshot.todayCallsCount}", AyerCyan, Modifier.weight(1f))
-                    KpiMiniCard("النشطة حالياً", "${snapshot.activeCallsCount}", Color(0xFF00E676), Modifier.weight(1f))
-                    KpiMiniCard("متوسط المدة", "${snapshot.averageCallDurationSeconds} ث", AyerGold, Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_calls_today), "${snapshot.todayCallsCount}", AyerCyan, Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_active_now), "${snapshot.activeCallsCount}", Color(0xFF00E676), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_avg_duration), stringResource(R.string.admc_seconds_suffix, snapshot.averageCallDurationSeconds), AyerGold, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiMiniCard("صوتية اليوم", "${snapshot.todayAudioCallsCount}", Color(0xFF38BDF8), Modifier.weight(1f))
-                    KpiMiniCard("فيديو اليوم", "${snapshot.todayVideoCallsCount}", AyerPrimary, Modifier.weight(1f))
-                    KpiMiniCard("استهلاك اليوم", "${String.format(Locale.US, "%.1f", snapshot.todayConsumptionMinutes)} د", Color(0xFFA78BFA), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_audio_today), "${snapshot.todayAudioCallsCount}", Color(0xFF38BDF8), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_video_today), "${snapshot.todayVideoCallsCount}", AyerPrimary, Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_usage_today), stringResource(R.string.admc_minutes_suffix, String.format(Locale.US, "%.1f", snapshot.todayConsumptionMinutes)), Color(0xFFA78BFA), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiMiniCard("دقائق الصوت", "${String.format(Locale.US, "%.1f", snapshot.totalAudioMinutes)} د", Color(0xFF38BDF8), Modifier.weight(1f))
-                    KpiMiniCard("دقائق الفيديو", "${String.format(Locale.US, "%.1f", snapshot.totalVideoMinutes)} د", AyerPrimary, Modifier.weight(1f))
-                    KpiMiniCard("استهلاك الشهر", "${String.format(Locale.US, "%.1f", snapshot.monthlyConsumptionMinutes)} د", AyerGold, Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_audio_minutes), stringResource(R.string.admc_minutes_suffix, String.format(Locale.US, "%.1f", snapshot.totalAudioMinutes)), Color(0xFF38BDF8), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_video_minutes), stringResource(R.string.admc_minutes_suffix, String.format(Locale.US, "%.1f", snapshot.totalVideoMinutes)), AyerPrimary, Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_month_usage), stringResource(R.string.admc_minutes_suffix, String.format(Locale.US, "%.1f", snapshot.monthlyConsumptionMinutes)), AyerGold, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiMiniCard("ناجحة", "${snapshot.successfulCallsCount}", Color(0xFF00E676), Modifier.weight(1f))
-                    KpiMiniCard("فائتة", "${snapshot.missedCallsCount}", Color(0xFFFFB300), Modifier.weight(1f))
-                    KpiMiniCard("مرفوضة", "${snapshot.rejectedCallsCount}", Color(0xFFFF7043), Modifier.weight(1f))
-                    KpiMiniCard("فاشلة", "${snapshot.failedCallsCount}", Color(0xFFFF5252), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_success), "${snapshot.successfulCallsCount}", Color(0xFF00E676), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_missed), "${snapshot.missedCallsCount}", Color(0xFFFFB300), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_rejected), "${snapshot.rejectedCallsCount}", Color(0xFFFF7043), Modifier.weight(1f))
+                    KpiMiniCard(stringResource(R.string.admc_kpi_failed), "${snapshot.failedCallsCount}", Color(0xFFFF5252), Modifier.weight(1f))
                 }
             }
         }
@@ -480,7 +482,7 @@ private fun CallMonitoringTab(
                     Icon(Icons.Default.NotificationsActive, null, tint = Color(0xFFFFB300), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "تنبيهات الأمان والميزانية (${snapshot.alerts.count { !it.acknowledged }} غير مقروء)",
+                        text = stringResource(R.string.admc_alerts_title, snapshot.alerts.count { !it.acknowledged }),
                         color = HuhTheme.colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -496,7 +498,7 @@ private fun CallMonitoringTab(
         // 4. Top Consuming Users
         item {
             Text(
-                text = "المستخدمون الأكثر استهلاكاً",
+                text = stringResource(R.string.admc_top_users),
                 color = HuhTheme.colors.textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
@@ -511,7 +513,7 @@ private fun CallMonitoringTab(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "لا يوجد استهلاك مسجل بعد في هذا الشهر.",
+                        text = stringResource(R.string.admc_no_usage),
                         color = HuhTheme.colors.textSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(16.dp)
@@ -593,10 +595,10 @@ private fun AdminCallAlertCard(
             }
             if (!alert.acknowledged) {
                 TextButton(onClick = onAcknowledge) {
-                    Text("مراجعة ✓", color = AyerCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.admc_review_action), color = AyerCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Icon(Icons.Default.CheckCircle, contentDescription = "تمت المراجعة", tint = Color(0xFF00E676), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.admc_reviewed), tint = Color(0xFF00E676), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -628,7 +630,7 @@ private fun TopConsumingUserCard(
                         fontSize = 14.sp
                     )
                     Text(
-                        text = "${user.callCount} مكالمة • ${String.format(Locale.US, "%.1f", user.totalMinutes)} د • ~${String.format(Locale.US, "%.2f", user.estimatedCost)} $currencyCode",
+                        text = stringResource(R.string.admc_user_usage, user.callCount, String.format(Locale.US, "%.1f", user.totalMinutes), String.format(Locale.US, "%.2f", user.estimatedCost), currencyCode),
                         color = HuhTheme.colors.textSecondary,
                         fontSize = 11.sp
                     )
@@ -645,7 +647,7 @@ private fun TopConsumingUserCard(
                     ) {
                         Icon(Icons.Default.Star, null, tint = AyerGold, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (user.isExempt) "VIP معفى" else "استثناء", fontSize = 10.sp, color = AyerGold)
+                        Text(if (user.isExempt) stringResource(R.string.admc_vip_exempt) else stringResource(R.string.admc_exempt_action), fontSize = 10.sp, color = AyerGold)
                     }
 
                     OutlinedButton(
@@ -658,7 +660,7 @@ private fun TopConsumingUserCard(
                     ) {
                         Icon(Icons.Default.Block, null, tint = if (user.isBlocked) Color(0xFFFF5252) else HuhTheme.colors.textSecondary, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (user.isBlocked) "موقوف" else "إيقاف", fontSize = 10.sp, color = if (user.isBlocked) Color(0xFFFF5252) else HuhTheme.colors.textSecondary)
+                        Text(if (user.isBlocked) stringResource(R.string.admc_suspended) else stringResource(R.string.admc_suspend_action), fontSize = 10.sp, color = if (user.isBlocked) Color(0xFFFF5252) else HuhTheme.colors.textSecondary)
                     }
                 }
             }
@@ -693,13 +695,13 @@ private fun CallLogsTab(logs: List<CallRecordEntity>) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                "ALL" to "الكل",
-                "AUDIO" to "صوتية",
-                "VIDEO" to "فيديو",
-                "ENDED" to "مكتملة",
-                "MISSED" to "فائتة",
-                "REJECTED" to "مرفوضة",
-                "FAILED" to "فاشلة/محظورة"
+                "ALL" to stringResource(R.string.admc_filter_all),
+                "AUDIO" to stringResource(R.string.admc_filter_audio),
+                "VIDEO" to stringResource(R.string.admc_filter_video),
+                "ENDED" to stringResource(R.string.admc_filter_completed),
+                "MISSED" to stringResource(R.string.admc_kpi_missed),
+                "REJECTED" to stringResource(R.string.admc_kpi_rejected),
+                "FAILED" to stringResource(R.string.admc_filter_failed_blocked)
             ).forEach { (key, label) ->
                 FilterChip(
                     selected = selectedFilter == key,
@@ -718,7 +720,7 @@ private fun CallLogsTab(logs: List<CallRecordEntity>) {
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "لا توجد مكالمات مطابقة لهذا الفلتر بعد.",
+                    text = stringResource(R.string.admc_no_calls_filter),
                     color = HuhTheme.colors.textSecondary,
                     fontSize = 13.sp
                 )
@@ -783,7 +785,7 @@ private fun CallLogItemCard(record: CallRecordEntity) {
                         fontSize = 13.sp
                     )
                     Text(
-                        text = "$dateStr • ${if (isVideo) "فيديو" else "صوت"}",
+                        text = "$dateStr • ${stringResource(if (isVideo) R.string.admc_filter_video else R.string.admc_audio)}",
                         color = HuhTheme.colors.textSecondary,
                         fontSize = 11.sp
                     )
@@ -854,29 +856,29 @@ private fun CallBudgetControlsTab(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Shield, null, tint = AyerGold, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("إعدادات الميزانية والإنفاق الشهري", color = AyerGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(stringResource(R.string.admc_budget_settings_title), color = AyerGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumericSettingField("الميزانية الشهرية", budgetText, { budgetText = it }, Modifier.weight(2f))
-                        SettingTextField("العملة", currencyText, { currencyText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_monthly_budget), budgetText, { budgetText = it }, Modifier.weight(2f))
+                        SettingTextField(stringResource(R.string.admc_currency), currencyText, { currencyText = it }, Modifier.weight(1f))
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumericSettingField("تنبيه أول (%)", alert1Text, { alert1Text = it }, Modifier.weight(1f))
-                        NumericSettingField("تنبيه ثاني (%)", alert2Text, { alert2Text = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_alert_first_pct), alert1Text, { alert1Text = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_alert_second_pct), alert2Text, { alert2Text = it }, Modifier.weight(1f))
                     }
 
                     SettingSwitchRow(
-                        title = "إيقاف المكالمات الجديدة عند 100%",
-                        subtitle = "لا ينقطع الاتصال النشط حالياً، ويمنع بدء مكالمات جديدة لغير المعفيين",
+                        title = stringResource(R.string.admc_stop_new_calls),
+                        subtitle = stringResource(R.string.admc_stop_new_calls_hint),
                         checked = hardStop,
                         onCheckedChange = { hardStop = it }
                     )
 
                     SettingSwitchRow(
-                        title = "إيقاف الفيديو والإبقاء على الصوت فقط",
-                        subtitle = "يحوّل جميع المكالمات إلى صوتية فائقة التوفير عند تفعيله",
+                        title = stringResource(R.string.admc_audio_only_toggle),
+                        subtitle = stringResource(R.string.admc_audio_only_hint),
                         checked = disableVideoKeepAudio,
                         onCheckedChange = { disableVideoKeepAudio = it }
                     )
@@ -891,26 +893,26 @@ private fun CallBudgetControlsTab(
                 border = BorderStroke(1.dp, AyerPrimary.copy(alpha = 0.35f))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("حدود الاستخدام والأمان", color = AyerCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(stringResource(R.string.admc_limits_title), color = AyerCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumericSettingField("أقصى مدة للمكالمة (د)", maxDurationText, { maxDurationText = it }, Modifier.weight(1f))
-                        NumericSettingField("الحد اليومي للمستخدم (د)", dailyUserMinText, { dailyUserMinText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_max_call_minutes), maxDurationText, { maxDurationText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_daily_user_limit), dailyUserMinText, { dailyUserMinText = it }, Modifier.weight(1f))
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumericSettingField("فيديو يومي/مستخدم (د)", dailyUserVideoText, { dailyUserVideoText = it }, Modifier.weight(1f))
-                        NumericSettingField("فيديو شهري عام (د)", monthlyVideoText, { monthlyVideoText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_daily_video_user), dailyUserVideoText, { dailyUserVideoText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_monthly_video_total), monthlyVideoText, { monthlyVideoText = it }, Modifier.weight(1f))
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumericSettingField("تكلفة دقيقة صوت/مشارك", audioCostText, { audioCostText = it }, Modifier.weight(1f))
-                        NumericSettingField("تكلفة دقيقة فيديو/مشارك", videoCostText, { videoCostText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_cost_audio_min), audioCostText, { audioCostText = it }, Modifier.weight(1f))
+                        NumericSettingField(stringResource(R.string.admc_cost_video_min), videoCostText, { videoCostText = it }, Modifier.weight(1f))
                     }
 
-                    NumericSettingField("حد الطلبات بالدقيقة (Rate Limit)", rateLimitText, { rateLimitText = it }, Modifier.fillMaxWidth())
-                    SettingTextField("معرفات المستخدمين المعفيين VIP (مفصولة بفاصلة)", exemptCsv, { exemptCsv = it }, Modifier.fillMaxWidth())
-                    SettingTextField("معرفات المستخدمين المحظورين من المكالمات", blockedCsv, { blockedCsv = it }, Modifier.fillMaxWidth())
+                    NumericSettingField(stringResource(R.string.admc_rate_limit), rateLimitText, { rateLimitText = it }, Modifier.fillMaxWidth())
+                    SettingTextField(stringResource(R.string.admc_vip_uids), exemptCsv, { exemptCsv = it }, Modifier.fillMaxWidth())
+                    SettingTextField(stringResource(R.string.admc_blocked_uids), blockedCsv, { blockedCsv = it }, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -945,7 +947,7 @@ private fun CallBudgetControlsTab(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AyerGold)
             ) {
-                Text("حفظ وتطبيق القواعد فوراً", color = Color.Black, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.admc_save_rules), color = Color.Black, fontWeight = FontWeight.Black)
             }
         }
     }
