@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Принять</string>
     <string name="coins_label">Монеты</string>
     <string name="coins_add">Добавить монеты</string>
+    <string name="login_logo_content_description">Логотип HUH</string>
+    <string name="login_tagline">Сообщество для взрослых: общение и прямые трансляции (+18)</string>
+    <string name="login_title">Безопасный вход</string>
+    <string name="login_subtitle">Войдите с подтверждённым аккаунтом Google, чтобы безопасно пользоваться трансляциями, звонками и подбором собеседников.</string>
+    <string name="login_security_note">Защита личности, обязательная проверка возраста (+18) и безопасный контент.</string>
+    <string name="login_error_auth_unavailable">Вход недоступен на этом устройстве.</string>
+    <string name="login_continue_with_google">Продолжить с Google</string>
+    <string name="login_terms_button">Условия использования</string>
+    <string name="login_privacy_button">Политика конфиденциальности</string>
+    <string name="login_privacy_title">Политика конфиденциальности и защита данных</string>
+    <string name="login_privacy_body">HUH использует безопасный вход через Google и Firebase App Check. Мы не храним пароли и используем данные вашего профиля, запись о согласии с условиями и ваш возраст (+18) для безопасности, предотвращения мошенничества и соблюдения требований Google Play. Вы можете в любой момент запросить безвозвратное удаление аккаунта и всех данных в настройках аккаунта.</string>
+    <string name="login_ok">Понятно</string>
+    <string name="login_terms_title">Условия использования и соответствие требованиям (+18)</string>
+    <string name="login_terms_body">1. Вам должно быть не меньше 18 лет.\n2. Публикация оскорбительного или незаконного контента и выдача себя за другого человека строго запрещены.\n3. Платежи, вознаграждения и жалобы на контент проходят административную проверку и фиксируются в журналах аудита.\n4. Вы обязаны уважать частную жизнь других; в чувствительных сеансах снимок экрана заблокирован.</string>
+    <string name="login_agree">Принимаю</string>
+    <string name="login_error_no_activity">Не удалось найти активный экран для входа.</string>
+    <string name="login_error_missing_client_id">Google Sign-In настроен не полностью (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Этот тип учётных данных не поддерживается.</string>
+    <string name="login_error_google_failed">Не удалось завершить вход через Google.</string>
 </resources>

@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Accepter l\'appel</string>
     <string name="coins_label">Pièces</string>
     <string name="coins_add">Ajouter des pièces</string>
+    <string name="login_logo_content_description">Logo HUH</string>
+    <string name="login_tagline">Une communauté pour adultes : discussions et diffusion en direct (+18)</string>
+    <string name="login_title">Connexion sécurisée</string>
+    <string name="login_subtitle">Connectez-vous avec votre compte Google vérifié pour accéder en toute sécurité aux diffusions en direct, aux appels et aux mises en relation.</string>
+    <string name="login_security_note">Protection de l\'identité, vérification d\'âge obligatoire (+18) et contenu sûr.</string>
+    <string name="login_error_auth_unavailable">La connexion n\'est pas disponible sur cet appareil.</string>
+    <string name="login_continue_with_google">Continuer avec Google</string>
+    <string name="login_terms_button">Conditions d\'utilisation</string>
+    <string name="login_privacy_button">Politique de confidentialité</string>
+    <string name="login_privacy_title">Politique de confidentialité et protection des données</string>
+    <string name="login_privacy_body">HUH utilise la connexion sécurisée Google et Firebase App Check. Nous ne stockons aucun mot de passe et nous utilisons les données de votre profil, votre registre de consentement légal et votre âge (+18) pour la sécurité, la prévention de la fraude et le respect des règles de Google Play. Vous pouvez demander la suppression définitive de votre compte et de toutes vos données depuis les paramètres du compte à tout moment.</string>
+    <string name="login_ok">D\'accord</string>
+    <string name="login_terms_title">Conditions d\'utilisation et conformité (+18)</string>
+    <string name="login_terms_body">1. Vous devez avoir 18 ans ou plus.\n2. La publication de contenu offensant ou illégal et l\'usurpation d\'identité sont strictement interdites.\n3. Les paiements, les récompenses et les signalements de contenu passent par une revue administrative et des journaux d\'audit.\n4. Vous devez respecter la vie privée des autres ; la capture d\'écran est bloquée dans les sessions sensibles.</string>
+    <string name="login_agree">J\'accepte</string>
+    <string name="login_error_no_activity">Impossible de trouver un écran actif pour démarrer la connexion.</string>
+    <string name="login_error_missing_client_id">Google Sign-In n\'est pas entièrement configuré (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Ce type d\'identifiant n\'est pas pris en charge.</string>
+    <string name="login_error_google_failed">La connexion avec Google n\'a pas pu aboutir.</string>
 </resources>

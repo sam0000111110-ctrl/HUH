@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Aceitar chamada</string>
     <string name="coins_label">Moedas</string>
     <string name="coins_add">Adicionar moedas</string>
+    <string name="login_logo_content_description">Logotipo do HUH</string>
+    <string name="login_tagline">Uma comunidade para adultos: conversa e transmissão ao vivo (+18)</string>
+    <string name="login_title">Entrada segura</string>
+    <string name="login_subtitle">Entre com sua conta do Google verificada para acessar transmissões ao vivo, chamadas e pareamentos com segurança.</string>
+    <string name="login_security_note">Proteção de identidade, verificação de idade obrigatória (+18) e conteúdo seguro.</string>
+    <string name="login_error_auth_unavailable">A entrada não está disponível neste dispositivo.</string>
+    <string name="login_continue_with_google">Continuar com o Google</string>
+    <string name="login_terms_button">Termos de uso</string>
+    <string name="login_privacy_button">Política de privacidade</string>
+    <string name="login_privacy_title">Política de privacidade e proteção de dados</string>
+    <string name="login_privacy_body">O HUH usa a entrada segura do Google e o Firebase App Check. Não guardamos palavras-passe e usamos os dados do seu perfil, o registo do seu consentimento legal e a sua idade (+18) para segurança, prevenção de fraude e conformidade com o Google Play. Pode pedir a eliminação permanente da sua conta e de todos os seus dados nas definições da conta em qualquer momento.</string>
+    <string name="login_ok">Entendido</string>
+    <string name="login_terms_title">Termos de uso e conformidade (+18)</string>
+    <string name="login_terms_body">1. É preciso ter 18 anos ou mais.\n2. É totalmente proibido publicar conteúdo ofensivo ou ilegal e se passar por outra pessoa.\n3. Pagamentos, recompensas e denúncias de conteúdo passam por revisão administrativa e registos de auditoria.\n4. É preciso respeitar a privacidade dos outros; a captura de ecrã está bloqueada nas sessões sensíveis.</string>
+    <string name="login_agree">Aceitar</string>
+    <string name="login_error_no_activity">Não foi encontrado um ecrã ativo para iniciar a entrada.</string>
+    <string name="login_error_missing_client_id">O Google Sign-In não está totalmente configurado (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Esse tipo de credencial não é suportado.</string>
+    <string name="login_error_google_failed">Não foi possível concluir a entrada com o Google.</string>
 </resources>

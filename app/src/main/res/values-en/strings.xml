@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Accept call</string>
     <string name="coins_label">Coins</string>
     <string name="coins_add">Add coins</string>
+    <string name="login_logo_content_description">HUH logo</string>
+    <string name="login_tagline">A community for adults to chat and stream live (+18)</string>
+    <string name="login_title">Secure sign-in</string>
+    <string name="login_subtitle">Sign in with your verified Google account to reach live streams, calls and matching safely.</string>
+    <string name="login_security_note">Identity protection, mandatory age verification (+18) and safe content.</string>
+    <string name="login_error_auth_unavailable">Sign-in isn\'t available on this device.</string>
+    <string name="login_continue_with_google">Continue with Google</string>
+    <string name="login_terms_button">Terms of use</string>
+    <string name="login_privacy_button">Privacy policy</string>
+    <string name="login_privacy_title">Privacy policy and data protection</string>
+    <string name="login_privacy_body">HUH uses secure Google sign-in and Firebase App Check. We don\'t store passwords, and we use your profile data, your legal-consent record and your age (+18) for security, fraud prevention and Google Play compliance. You can ask for your account and all of your data to be deleted permanently from the account settings at any time.</string>
+    <string name="login_ok">OK</string>
+    <string name="login_terms_title">Terms of use and compliance (+18)</string>
+    <string name="login_terms_body">1. You must be 18 or older.\n2. Offensive or illegal content and impersonation are strictly forbidden.\n3. Payments, rewards and content reports go through admin review and audit logs.\n4. You must respect other people\'s privacy; screen capture is blocked in sensitive sessions.</string>
+    <string name="login_agree">Agree</string>
+    <string name="login_error_no_activity">Couldn\'t find an active screen to start sign-in.</string>
+    <string name="login_error_missing_client_id">Google Sign-In isn\'t fully configured (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">That credential type isn\'t supported.</string>
+    <string name="login_error_google_failed">Google sign-in could not be completed.</string>
 </resources>

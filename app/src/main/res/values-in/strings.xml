@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">Terima panggilan</string>
     <string name="coins_label">Koin</string>
     <string name="coins_add">Tambah koin</string>
+    <string name="login_logo_content_description">Logo HUH</string>
+    <string name="login_tagline">Komunitas obrolan dan siaran langsung untuk dewasa (+18)</string>
+    <string name="login_title">Masuk yang aman</string>
+    <string name="login_subtitle">Masuk dengan akun Google terverifikasi untuk mengakses siaran langsung, panggilan, dan pencocokan dengan aman.</string>
+    <string name="login_security_note">Perlindungan identitas, verifikasi usia wajib (+18), dan konten aman.</string>
+    <string name="login_error_auth_unavailable">Masuk tidak tersedia di perangkat ini.</string>
+    <string name="login_continue_with_google">Lanjutkan dengan Google</string>
+    <string name="login_terms_button">Ketentuan penggunaan</string>
+    <string name="login_privacy_button">Kebijakan privasi</string>
+    <string name="login_privacy_title">Kebijakan privasi dan perlindungan data</string>
+    <string name="login_privacy_body">HUH memakai masuk aman dari Google dan Firebase App Check. Kami tidak menyimpan kata sandi, dan kami memakai data profil, catatan persetujuan hukum, dan usia Anda (+18) untuk keamanan, pencegahan penipuan, dan kepatuhan Google Play. Anda dapat meminta penghapusan akun dan seluruh data Anda secara permanen dari pengaturan akun kapan saja.</string>
+    <string name="login_ok">Mengerti</string>
+    <string name="login_terms_title">Ketentuan penggunaan dan kepatuhan (+18)</string>
+    <string name="login_terms_body">1. Anda harus berusia 18 tahun atau lebih.\n2. Dilarang keras mengunggah konten yang menyinggung atau ilegal dan menyamar sebagai orang lain.\n3. Pembayaran, hadiah, dan laporan konten melewati peninjauan admin dan log audit.\n4. Anda wajib menghormati privasi orang lain; tangkapan layar diblokir di sesi sensitif.</string>
+    <string name="login_agree">Setuju</string>
+    <string name="login_error_no_activity">Tidak ditemukan layar aktif untuk memulai masuk.</string>
+    <string name="login_error_missing_client_id">Google Sign-In belum dikonfigurasi sepenuhnya (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">Jenis kredensial itu tidak didukung.</string>
+    <string name="login_error_google_failed">Masuk dengan Google tidak dapat diselesaikan.</string>
 </resources>

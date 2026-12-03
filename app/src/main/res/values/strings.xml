@@ -10,4 +10,23 @@
     <string name="incoming_call_accept">قبول المكالمة</string>
     <string name="coins_label">النقاط</string>
     <string name="coins_add">إضافة نقاط</string>
+    <string name="login_logo_content_description">شعار HUH</string>
+    <string name="login_tagline">مجتمع تواصل وبث مباشر للبالغين (+18)</string>
+    <string name="login_title">تسجيل الدخول الآمن</string>
+    <string name="login_subtitle">سجّل الدخول بحساب Google الموثق للوصول إلى البثوث الحية والمكالمات والمطابقة بأمان.</string>
+    <string name="login_security_note">حماية الهوية والتحقق الإلزامي من العمر (+18) والمحتوى الآمن.</string>
+    <string name="login_error_auth_unavailable">خدمة المصادقة غير متوفرة على هذا الجهاز.</string>
+    <string name="login_continue_with_google">المتابعة باستخدام Google</string>
+    <string name="login_terms_button">شروط الاستخدام</string>
+    <string name="login_privacy_button">سياسة الخصوصية</string>
+    <string name="login_privacy_title">سياسة الخصوصية وحماية البيانات</string>
+    <string name="login_privacy_body">يعتمد تطبيق HUH على مصادقة Google الآمنة وFirebase App Check. لا نقوم بتخزين كلمات مرور خارجية، ونستخدم بيانات الملف الشخصي وسجل الموافقة القانونية والعمر (+18) لأغراض الأمان ومنع الاحتيال والامتثال لمتطلبات متجر Google Play. يمكنك طلب حذف حسابك وجميع بياناتك نهائياً من إعدادات الحساب في أي وقت.</string>
+    <string name="login_ok">حسناً</string>
+    <string name="login_terms_title">شروط الاستخدام والامتثال (+18)</string>
+    <string name="login_terms_body">1. يُشترط أن يكون عمر المستخدم 18 عاماً فأكثر.\n2. يُحظر تماماً نشر أي محتوى مسيء أو غير قانوني أو انتحال الشخصية.\n3. تخضع المعاملات المالية والمكافآت وبلاغات المحتوى للمراجعة الإدارية وسجلات التدقيق.\n4. يلتزم المستخدم باحترام خصوصية الآخرين ويُطبق حظر التقاط الشاشة في الجلسات الحساسة.</string>
+    <string name="login_agree">موافق</string>
+    <string name="login_error_no_activity">تعذر العثور على شاشة نشطة لبدء تسجيل الدخول.</string>
+    <string name="login_error_missing_client_id">إعدادات Google Sign-In غير مكتملة (default_web_client_id).</string>
+    <string name="login_error_unsupported_credential">نوع بيانات الاعتماد غير مدعوم.</string>
+    <string name="login_error_google_failed">تعذر إتمام تسجيل الدخول عبر Google.</string>
 </resources>

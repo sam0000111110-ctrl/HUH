@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,7 @@ fun LoginScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
+    val authUnavailableMessage = stringResource(R.string.login_error_auth_unavailable)
 
     LaunchedEffect(Unit) {
         if (credentialManager != null) {
@@ -151,7 +153,7 @@ fun LoginScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.huh_app_logo_1789389783248),
-                            contentDescription = "شعار HUH",
+                            contentDescription = stringResource(R.string.login_logo_content_description),
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -185,7 +187,7 @@ fun LoginScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "مجتمع تواصل وبث مباشر للبالغين (+18)",
+                                text = stringResource(R.string.login_tagline),
                                 color = AyerCyan,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -196,7 +198,7 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Text(
-                        text = "تسجيل الدخول الآمن",
+                        text = stringResource(R.string.login_title),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = HuhTheme.colors.textPrimary
@@ -205,7 +207,7 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "سجّل الدخول بحساب Google الموثق للوصول إلى البثوث الحية والمكالمات والمطابقة بأمان.",
+                        text = stringResource(R.string.login_subtitle),
                         fontSize = 13.sp,
                         color = HuhTheme.colors.textSecondary,
                         textAlign = TextAlign.Center
@@ -231,7 +233,7 @@ fun LoginScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "حماية الهوية والتحقق الإلزامي من العمر (+18) والمحتوى الآمن.",
+                                text = stringResource(R.string.login_security_note),
                                 color = HuhTheme.colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -264,7 +266,7 @@ fun LoginScreen(
                     Button(
                         onClick = {
                             if (credentialManager == null) {
-                                errorMessage = "خدمة المصادقة غير متوفرة على هذا الجهاز."
+                                errorMessage = authUnavailableMessage
                                 return@Button
                             }
                             isLoading = true
@@ -311,7 +313,7 @@ fun LoginScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "المتابعة باستخدام Google",
+                                text = stringResource(R.string.login_continue_with_google),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -330,7 +332,7 @@ fun LoginScreen(
                             modifier = Modifier.testTag("terms_of_service_button")
                         ) {
                             Text(
-                                text = "شروط الاستخدام",
+                                text = stringResource(R.string.login_terms_button),
                                 color = AyerCyan,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -342,7 +344,7 @@ fun LoginScreen(
                             modifier = Modifier.testTag("privacy_policy_button")
                         ) {
                             Text(
-                                text = "سياسة الخصوصية",
+                                text = stringResource(R.string.login_privacy_button),
                                 color = AyerCyan,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -357,16 +359,16 @@ fun LoginScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("سياسة الخصوصية وحماية البيانات", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.login_privacy_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "يعتمد تطبيق HUH على مصادقة Google الآمنة وFirebase App Check. لا نقوم بتخزين كلمات مرور خارجية، ونستخدم بيانات الملف الشخصي وسجل الموافقة القانونية والعمر (+18) لأغراض الأمان ومنع الاحتيال والامتثال لمتطلبات متجر Google Play. يمكنك طلب حذف حسابك وجميع بياناتك نهائياً من إعدادات الحساب في أي وقت.",
+                    stringResource(R.string.login_privacy_body),
                     fontSize = 13.sp
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("حسناً")
+                    Text(stringResource(R.string.login_ok))
                 }
             }
         )
@@ -375,16 +377,16 @@ fun LoginScreen(
     if (showTermsDialog) {
         AlertDialog(
             onDismissRequest = { showTermsDialog = false },
-            title = { Text("شروط الاستخدام والامتثال (+18)", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.login_terms_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "1. يُشترط أن يكون عمر المستخدم 18 عاماً فأكثر.\n2. يُحظر تماماً نشر أي محتوى مسيء أو غير قانوني أو انتحال الشخصية.\n3. تخضع المعاملات المالية والمكافآت وبلاغات المحتوى للمراجعة الإدارية وسجلات التدقيق.\n4. يلتزم المستخدم باحترام خصوصية الآخرين ويُطبق حظر التقاط الشاشة في الجلسات الحساسة.",
+                    stringResource(R.string.login_terms_body),
                     fontSize = 13.sp
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showTermsDialog = false }) {
-                    Text("موافق")
+                    Text(stringResource(R.string.login_agree))
                 }
             }
         )
@@ -458,12 +460,12 @@ private fun onGoogleSignInClicked(
 ) {
     val activity = context as? Activity
     if (activity == null) {
-        onAuthError("تعذر العثور على شاشة نشطة لبدء تسجيل الدخول.")
+        onAuthError(context.getString(R.string.login_error_no_activity))
         return
     }
     val clientId = resolveWebClientId(context)
     if (clientId == null) {
-        onAuthError("إعدادات Google Sign-In غير مكتملة (default_web_client_id).")
+        onAuthError(context.getString(R.string.login_error_missing_client_id))
         return
     }
 
@@ -482,14 +484,14 @@ private fun onGoogleSignInClicked(
                     .await()
                 onAuthSuccess()
             } else {
-                onAuthError("نوع بيانات الاعتماد غير مدعوم.")
+                onAuthError(context.getString(R.string.login_error_unsupported_credential))
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "تعذر إتمام تسجيل الدخول عبر Google.")
+            onAuthError(e.localizedMessage ?: context.getString(R.string.login_error_google_failed))
         }
     }
 }
