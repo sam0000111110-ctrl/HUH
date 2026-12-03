@@ -35,8 +35,9 @@ export function createWalletRoutes({
       return sendJson(res, 200, { ...summary, featureFlags });
     },
 
-    'GET /api/wallet/gifts': async ({ res }) =>
-      sendJson(res, 200, { gifts: Object.values(SERVER_GIFT_CATALOG) }),
+    // Kept for older builds: the live catalog, priced by the admin panel, not the constant.
+    'GET /api/wallet/gifts': async ({ res, activeLedger }) =>
+      sendJson(res, 200, { gifts: await activeLedger.getGiftCatalog() }),
 
     'POST /api/wallet/daily-bonus': async ({ req, res, user, activeLedger }) => {
       const deviceId = req.headers['x-device-id'] || null;

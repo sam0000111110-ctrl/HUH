@@ -484,6 +484,29 @@ export function createCallServer({
         return sendJson(res, 200, callReliabilityConfig);
       }
 
+      // Paid gift catalog and the public gift feed. Both are read-only and safe before
+      // login: the app renders the catalog, and the feed is what makes gifts visible to
+      // everyone rather than only to the two people involved.
+      if (method === 'GET' && pathname === '/api/gifts') {
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+        return sendJson(res, 200, { gifts: await (await getLedger()).getGiftCatalog() });
+      }
+
+      if (method === 'GET' && pathname === '/api/gifts/feed') {
+        const limit = Number(parsedUrl.searchParams.get('limit') || '20');
+        return sendJson(res, 200, { gifts: await (await getLedger()).listGiftFeed({ limit }) });
+      }
+
+      // A public profile: display name, rank and the gifts the account has received.
+      // Nothing private is in here - no email, no phone, no balance.
+      if (method === 'GET' && pathname.startsWith('/api/users/') && pathname.endsWith('/public')) {
+        const targetUid = decodeURIComponent(pathname.slice('/api/users/'.length, -'/public'.length));
+        if (!targetUid) {
+          throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+        }
+        return sendJson(res, 200, await (await getLedger()).getPublicProfile(targetUid));
+      }
+
       // Public: the app fetches these overrides at startup and falls back to its own
       // strings, so this route has to work before authentication.
       // The copy bundle is read on every app start and changes rarely: revalidate
@@ -687,6 +710,12 @@ export function createCallServer({
 
       if (method === 'GET' && pathname === '/api/badges/me') {
         return sendJson(res, 200, await activeLedger.getMyBadgeStatus(user.uid));
+      }
+
+      // The account's own rank, with the tier table so the app can show progress.
+      if (method === 'GET' && pathname === '/api/ranks/me') {
+        const rank = await activeLedger.getUserRank(user.uid);
+        return sendJson(res, 200, { rank, tiers: await activeLedger.getRankTiers() });
       }
 
       // Wallet, gift and paid-media routes live in src/routes/wallet.js. The pipeline
@@ -1674,6 +1703,40 @@ export function createCallServer({
             levels: body.levels
           });
           return sendJson(res, 200, { levels });
+        }
+
+        // Gift catalog: the admin prices the gifts, the server enforces those prices.
+        if (method === 'GET' && pathname === '/api/admin/gifts') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.ECONOMY_CONFIG_READ);
+          return sendJson(res, 200, { gifts: await activeLedger.getGiftCatalog({ includeInactive: true }) });
+        }
+
+        if (method === 'PUT' && pathname === '/api/admin/gifts') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.ECONOMY_CONFIG_WRITE);
+          const body = await readJsonBody(req);
+          try {
+            const gifts = await activeLedger.replaceGiftCatalog(body.gifts, { actorUid: user.uid });
+            return sendJson(res, 200, { gifts });
+          } catch (err) {
+            // A bad catalog is the admin's input, not a server fault.
+            throw new CallEngineError('INVALID_GIFT_CATALOG', `كتالوج الهدايا غير صالح: ${err?.message || 'UNKNOWN'}`, 400);
+          }
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/ranks/tiers') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.BADGES_READ);
+          return sendJson(res, 200, { tiers: await activeLedger.getRankTiers() });
+        }
+
+        if (method === 'PUT' && pathname === '/api/admin/ranks/tiers') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.BADGES_WRITE);
+          const body = await readJsonBody(req);
+          try {
+            const tiers = await activeLedger.setRankTiers(body.tiers, { actorUid: user.uid });
+            return sendJson(res, 200, { tiers });
+          } catch (err) {
+            throw new CallEngineError('INVALID_RANK_TIERS', `جدول الرتب غير صالح: ${err?.message || 'UNKNOWN'}`, 400);
+          }
         }
 
         if (method === 'GET' && pathname === '/api/admin/badges/users') {

@@ -48,6 +48,9 @@ function createStatefulPgHarness() {
     economyConfig: null,
     dailyDeviceClaims: new Map(),
     dailyActivities: new Map(),
+    giftEvents: [],
+    giftCatalogRows: [],
+    rankTierRows: [],
     agencies: new Map(),
     agencyMemberships: new Map(),
     payouts: [],
@@ -81,6 +84,9 @@ function createStatefulPgHarness() {
       economyConfig: src.economyConfig ? { ...src.economyConfig } : null,
       dailyDeviceClaims: new Map(Array.from(src.dailyDeviceClaims.entries(), ([k, v]) => [k, { ...v }])),
       dailyActivities: new Map(src.dailyActivities),
+      giftEvents: src.giftEvents.map((e) => ({ ...e })),
+      giftCatalogRows: src.giftCatalogRows.map((r) => ({ ...r })),
+      rankTierRows: src.rankTierRows.map((r) => ({ ...r })),
       agencies: new Map(Array.from(src.agencies.entries(), ([k, v]) => [k, { ...v }])),
       agencyMemberships: new Map(Array.from(src.agencyMemberships.entries(), ([k, v]) => [k, { ...v }])),
       payouts: src.payouts.map((p) => ({ ...p })),
@@ -189,6 +195,78 @@ function createStatefulPgHarness() {
       q.includes('CREATE INDEX IF NOT EXISTS app_copy_overrides_lang_idx')
     ) {
       return { rowCount: 0, rows: [] };
+    }
+    // Gift catalog, gift events and rank tiers (migration 008).
+    if (
+      q.includes('CREATE TABLE IF NOT EXISTS gift_catalog') ||
+      q.includes('CREATE TABLE IF NOT EXISTS gift_events') ||
+      q.includes('CREATE TABLE IF NOT EXISTS rank_tiers') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_gift_catalog_active_sort') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_gift_events') ||
+      q.includes('INSERT INTO gift_catalog (gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order)') ||
+      q.includes('INSERT INTO rank_tiers (tier, name_ar, name_en, min_score)')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('SELECT gift_id, name_ar')) {
+      return { rowCount: state.giftCatalogRows.length, rows: state.giftCatalogRows };
+    }
+    if (q.startsWith('DELETE FROM gift_catalog')) {
+      state.giftCatalogRows = [];
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('INSERT INTO gift_catalog (gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active, updated_by)')) {
+      const [gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active] = params;
+      state.giftCatalogRows.push({ gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.startsWith('INSERT INTO gift_events')) {
+      const [id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id] = params;
+      state.giftEvents.push({ id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, is_public: true, created_at: new Date(1_760_000_000_000) });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('FROM gift_events WHERE is_public ORDER BY created_at DESC')) {
+      const limit = Number(params[0]) || 20;
+      return { rowCount: Math.min(limit, state.giftEvents.length), rows: state.giftEvents.slice(-limit).reverse() };
+    }
+    if (q.includes('COUNT(*)::int AS n FROM gift_events')) {
+      const uid = params[0];
+      return { rowCount: 1, rows: [{ n: state.giftEvents.filter((e) => e.recipient_uid === uid && e.is_public).length }] };
+    }
+    if (q.includes('FROM gift_events WHERE recipient_uid = $1 AND is_public')) {
+      const uid = params[0];
+      const rows = state.giftEvents.filter((e) => e.recipient_uid === uid && e.is_public).slice(-10).reverse();
+      return { rowCount: rows.length, rows };
+    }
+    if (q.startsWith('SELECT tier, name_ar, name_en, min_score FROM rank_tiers')) {
+      return { rowCount: state.rankTierRows.length, rows: state.rankTierRows };
+    }
+    if (q.startsWith('DELETE FROM rank_tiers')) {
+      state.rankTierRows = [];
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('INSERT INTO rank_tiers (tier, name_ar, name_en, min_score, updated_by)')) {
+      const [tier, name_ar, name_en, min_score] = params;
+      state.rankTierRows.push({ tier, name_ar, name_en, min_score });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.startsWith('SELECT total_accumulated_points, total_points_spent FROM wallet_accounts')) {
+      const w = state.wallets.get(params[0]);
+      return { rowCount: w ? 1 : 0, rows: w ? [{ total_accumulated_points: w.total_accumulated_points, total_points_spent: w.total_points_spent }] : [] };
+    }
+    if (q.includes('FROM daily_activity_counters WHERE uid = $1 GROUP BY activity_type')) {
+      const uid = params[0];
+      const totals = new Map();
+      for (const [k, v] of state.dailyActivities) {
+        const [u, , type] = k.split(':');
+        if (u !== uid) continue;
+        totals.set(type, (totals.get(type) || 0) + v);
+      }
+      return { rowCount: totals.size, rows: Array.from(totals, ([activity_type, total]) => ({ activity_type, total })) };
+    }
+    if (q.startsWith('SELECT uid, display_name FROM users WHERE uid = $1')) {
+      const u = state.users.get(params[0]);
+      return { rowCount: u ? 1 : 0, rows: u ? [{ uid: u.uid, display_name: u.display_name }] : [] };
     }
     // Hot-path indexes (migration 007). Indexes change no query result, so the
     // harness only has to accept the DDL and move on.

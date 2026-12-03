@@ -914,6 +914,10 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         db.audits.push({ sql: q, params });
         return { rowCount: 1, rows: [] };
       }
+      // Gift catalog, gift events and rank inputs (added with the admin-editable catalog).
+      if (q.startsWith('SELECT gift_id, name_ar')) return { rowCount: 0, rows: [] };
+      if (q.startsWith('INSERT INTO gift_events')) return { rowCount: 1, rows: [] };
+      if (q.includes('FROM daily_activity_counters WHERE uid = $1 GROUP BY activity_type')) return { rowCount: 0, rows: [] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}
