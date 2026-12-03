@@ -920,4 +920,8 @@
     <string name="category_just_chatting">Just Chatting</string>
     <string name="category_challenges_pk">Challenges &amp; PK</string>
     <string name="category_lifestyle">Lifestyle</string>
+    <string name="gifts_feed_title">Latest gifts in the app</string>
+    <string name="gifts_received_title">Gifts received</string>
+    <string name="gifts_received_count">%1$d gifts</string>
+    <string name="gifts_from_sender">from %1$s</string>
 </resources>

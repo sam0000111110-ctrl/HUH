@@ -117,6 +117,7 @@ import com.example.ui.components.StreamCardSkeleton
 import com.example.ui.components.StreamCategory
 import com.example.ui.components.StreamCategoryFilterBar
 import com.example.ui.components.StreamLiveDurationBadge
+import com.example.ui.components.GiftFeedStrip
 import com.example.ui.components.StreamSkeletonGrid
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -145,6 +146,7 @@ fun LiveStreamScreen(
         val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
         val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+        val giftFeed by viewModel.giftFeed.collectAsStateWithLifecycle()
         val isFlagged = flaggedStreamIds.contains(selectedStream.id)
         val canEmergencyStop = isHost || AdminRoleScopes.canModerateReports(
             currentUserProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
@@ -156,6 +158,7 @@ fun LiveStreamScreen(
             activeGift = activeGift,
             userBalance = userBalance,
             gifts = viewModel.getGifts(),
+            giftFeed = giftFeed,
             blockedUsers = blockedUsers,
             restrictedKeywords = restrictedKeywords,
             activeViewers = activeViewers,
@@ -610,6 +613,7 @@ fun LiveRoomViewer(
     activeGift: GiftItem?,
     userBalance: Int,
     gifts: List<GiftItem>,
+    giftFeed: List<com.example.data.repository.GiftFeedRow> = emptyList(),
     blockedUsers: Set<String> = emptySet(),
     restrictedKeywords: Set<String> = emptySet(),
     activeViewers: List<String> = emptyList(),
@@ -1461,6 +1465,13 @@ fun LiveRoomViewer(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                // The public feed: a gift is visible to everyone, not only to the two people in it.
+                GiftFeedStrip(
+                    rows = giftFeed,
+                    title = stringResource(R.string.gifts_feed_title)
+                )
+                if (giftFeed.isNotEmpty()) Spacer(modifier = Modifier.height(16.dp))
 
                 // Gifts Grid
                 LazyVerticalGrid(

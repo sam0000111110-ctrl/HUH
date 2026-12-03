@@ -920,4 +920,8 @@
     <string name="category_just_chatting">تعارف وسوالف</string>
     <string name="category_challenges_pk">تحديات وباتل PK</string>
     <string name="category_lifestyle">حياة يومية ومواهب</string>
+    <string name="gifts_feed_title">آخر الهدايا في التطبيق</string>
+    <string name="gifts_received_title">الهدايا المستلمة</string>
+    <string name="gifts_received_count">%1$d هدية</string>
+    <string name="gifts_from_sender">من %1$s</string>
 </resources>
