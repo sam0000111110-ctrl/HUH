@@ -1,7 +1,11 @@
 # HUH — CI محلي + Self-Hosted Runner (WSL)
 
-كل الأوامر دي بتتنفذ في نافذة *WSL* بس، من جوه فولدر المشروع:
-`/mnt/c/Users/pro/Downloads/HUH-main`
+كل الأوامر دي بتتنفذ في نافذة *WSL* بس. الريبو بيعيش جوه WSL نفسه في `~/HUH`
+(أسرع بكتير في البناء من /mnt/c وبيريح قرص C). سحبة نضيفة أول مرة:
+
+```bash
+cd ~ && git clone https://github.com/sam0000111110-ctrl/HUH.git HUH && cd HUH
+```
 
 ## 1) البايبلاين المحلي (أمر واحد، يشتغل حتى أوفلاين بعد أول build)
 
@@ -33,7 +37,7 @@
 
 ### أوامر WSL (بالترتيب)
 ```bash
-cd /mnt/c/Users/pro/Downloads/HUH-main
+cd ~/HUH && git pull origin main
 cp runner/.env.example runner/.env
 nano runner/.env        # الصق التوكن مكان paste_your_token_here واحفظ (Ctrl+O ثم Enter ثم Ctrl+X)
 docker compose -f runner/docker-compose.runner.yml up -d --build
@@ -55,4 +59,5 @@ docker compose -f runner/docker-compose.runner.yml down
 - لو الجهاز مقفول، وظايف GitHub بتستنى في الطابور لحد ما الجهاز والـ runner يرجعوا (~٢٤ ساعة).
 - الكونتينر مفيهوش وصول للهوست: مفيش mounts لأي فولدر من جهازك، مفيش docker socket، capabilities متشالة، وحدود للمعالج والرام.
 - خطوة "Docker build" في job الباكند بتتخطى على الـ runner المحلي (مفيش docker جوه الكونتينر عمدًا) وبتفضل شغالة على جيت هوب — ومحليًا بتنفذها `./scripts/ci-local.sh` على Docker بتاع WSL.
+- الـ runner بيعيش جنب الباكند المحلي وقاعدة البيانات (huh-local-backend و huh-local-db) من غير تعارض: مشروع compose مختلف (huh-ci)، شبكة منفصلة (huh-ci-net)، ومفيش أي بورتات مشتركة.
 - توقيع الـ release يفضل محلي زي ما هو (keystore read-only mount، الباسورد يتكتب وقت البناء) — منفصل عن الـ runner ده.
