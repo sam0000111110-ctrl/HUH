@@ -9,6 +9,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
+import { buildPoolConfig } from './pgResilience.js';
 import { PushService } from './pushService.js';
 import { applySecurityHeaders, createRateLimiter, getClientIp, validateProductionEnv } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
@@ -175,7 +176,8 @@ export function createCallServer({
       poolPromise = import('pg').then(({ Pool }) => {
         sharedPool = new Pool({
           connectionString: env.DATABASE_URL,
-          ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined
+          ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+          ...buildPoolConfig(env)
         });
         return sharedPool;
       });

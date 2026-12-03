@@ -9,6 +9,7 @@ import {
   resolveBankEncryptionKey
 } from './cryptoFields.js';
 import { runMigrations } from './migrator.js';
+import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2348,6 +2349,7 @@ export class PostgresLedgerStore {
   }) {
     this.mode = 'postgres';
     this.pool = pool;
+    this.env = env;
     this.now = nowProvider;
     this.payoutHoldMs = payoutHoldMs;
     this.ageVerificationProvider = ageVerificationProvider;
@@ -2360,6 +2362,20 @@ export class PostgresLedgerStore {
   }
 
   async _withTx(fn) {
+    // A deadlock or serialization failure rolls the transaction back cleanly, so the whole
+    // body can run again. Without this, a busy ledger surfaces 40P01 straight to the app.
+    return withPgRetry(() => this._withTxOnce(fn), {
+      retries: 2,
+      delayMs: 20,
+      onRetry: (err, attempt) => {
+        if (this.env?.NODE_ENV !== 'test') {
+          console.warn(`[ledger] retrying transaction after ${err?.code || 'error'} (attempt ${attempt})`);
+        }
+      }
+    });
+  }
+
+  async _withTxOnce(fn) {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -4468,7 +4484,8 @@ export async function createLedgerStore(env = process.env) {
     const { Pool } = await import('pg');
     const pool = new Pool({
       connectionString: env.DATABASE_URL,
-      ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined
+      ssl: env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ...buildPoolConfig(env)
     });
     const store = new PostgresLedgerStore({ pool, env });
     await store.init();
