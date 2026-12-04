@@ -1,0 +1,105 @@
+// Paid in-chat video. Same staged system as paid images: four cumulative renditions
+// (first 25%, 50%, 75% and 100% of the playback time) are uploaded by the seller to the
+// gated paid_media/ prefix, and the backend delivers one per paid stage after the charge.
+//
+// Everything here is limits and validation. Money, delivery, takedown, refunds and the
+// settlement hold are the paid-image code paths, unchanged.
+import { CallEngineError } from './callEngine.js';
+import { PAID_MEDIA_PREFIX, parseStorageDownloadUrl, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+
+export const VIDEO_STAGES = 4;
+export const VIDEO_CONTENT_TYPE = 'video/mp4';
+
+function posInt(raw, def) {
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n > 0 ? n : def;
+}
+
+/**
+ * `minPriceCoins` has no default on purpose: it is Sam's economy decision. Until
+ * PAID_VIDEO_MIN_PRICE_COINS is set to a positive whole number, paid video stays closed
+ * even when PAID_VIDEO_ENABLED is true.
+ */
+export function resolveVideoConfig(env = process.env) {
+  const floor = Math.floor(Number(env.PAID_VIDEO_MIN_PRICE_COINS));
+  return {
+    minPriceCoins: Number.isFinite(floor) && floor > 0 ? floor : null,
+    maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
+    maxSeconds: posInt(env.PAID_VIDEO_MAX_SECONDS, 30)
+  };
+}
+
+export function isVideoDoc(fields) {
+  return String(fields?.mediaKind || '').toLowerCase() === 'video';
+}
+
+/**
+ * Shape checks on the seller-written protected document, before anything is charged.
+ * The tier paths must be exactly the four objects this seller owns for this message, so a
+ * seller cannot point a sale at someone else's gated object.
+ */
+export function validateVideoDocument({ fields, chatId, sellerUid, messageId, priceCoins, cfg }) {
+  if (cfg.minPriceCoins === null) {
+    throw new CallEngineError('VIDEO_PRICE_FLOOR_NOT_SET', 'الفيديو المدفوع غير مفعّل بعد.', 503);
+  }
+  if (priceCoins < cfg.minPriceCoins) {
+    throw new CallEngineError('VIDEO_PRICE_TOO_LOW', 'سعر الفيديو أقل من الحد الأدنى المسموح.', 400, { minPriceCoins: cfg.minPriceCoins });
+  }
+  const tiers = Array.isArray(fields.mediaTierPaths) ? fields.mediaTierPaths.map((p) => String(p || '').trim()) : [];
+  const expected = Array.from({ length: VIDEO_STAGES }, (_, i) => `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_v${i + 1}.mp4`);
+  if (tiers.length !== VIDEO_STAGES || tiers.some((p, i) => p !== expected[i])) {
+    throw new CallEngineError('INVALID_MEDIA', 'بيانات الفيديو المدفوع غير صالحة', 400);
+  }
+  if (String(fields.mediaStoragePath || '').trim() !== expected[VIDEO_STAGES - 1]) {
+    throw new CallEngineError('INVALID_MEDIA', 'بيانات الفيديو المدفوع غير صالحة', 400);
+  }
+  const durationMs = Number(fields.mediaDurationMs);
+  if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > cfg.maxSeconds * 1000) {
+    throw new CallEngineError('VIDEO_TOO_LONG', 'مدة الفيديو أطول من المسموح.', 400, { maxSeconds: cfg.maxSeconds });
+  }
+  return expected;
+}
+
+async function objectInfo({ adminBridge, fetchImpl, bucket, objectPath, accessToken }) {
+  const res = await fetchImpl(
+    `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new CallEngineError('MEDIA_CHECK_FAILED', 'تعذر التحقق من الفيديو الآن. حاول لاحقا، لم يُخصم منك شيء.', 502);
+  const meta = await res.json();
+  return { size: Number(meta.size), contentType: String(meta.contentType || '') };
+}
+
+/**
+ * Looks at the four uploaded objects once, before the first charge: all exist, all are mp4,
+ * none is over the size cap, and sizes strictly grow (each stage holds more than the one
+ * before). Returns null when fine, or a { code, message } the route answers with.
+ * Not checked, because the server has no video tooling: real duration and content.
+ */
+export async function inspectVideoTiers({ adminBridge, fetchImpl, mediaUri, tierPaths, cfg }) {
+  let bucket = parseStorageDownloadUrl(mediaUri)?.bucket || '';
+  if (!bucket) {
+    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+    if (!projectId) throw new CallEngineError('MEDIA_CHECK_FAILED', 'تعذر التحقق من الفيديو الآن.', 502);
+    bucket = `${projectId}.appspot.com`;
+  }
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const infos = [];
+  for (const objectPath of tierPaths) {
+    infos.push(await objectInfo({ adminBridge, fetchImpl, bucket, objectPath, accessToken }));
+  }
+  if (infos.some((i) => i === null)) return { status: 410, code: 'MEDIA_GONE', message: 'البائع حذف هذا المحتوى، لم يُخصم منك شيء.' };
+  if (infos.some((i) => i.contentType !== VIDEO_CONTENT_TYPE)) {
+    return { status: 400, code: 'INVALID_MEDIA', message: 'نوع ملف الفيديو غير مدعوم.' };
+  }
+  if (infos.some((i) => !Number.isFinite(i.size) || i.size <= 0 || i.size > cfg.maxBytes)) {
+    return { status: 400, code: 'VIDEO_TOO_LARGE', message: 'حجم الفيديو أكبر من المسموح.' };
+  }
+  for (let i = 1; i < infos.length; i++) {
+    if (infos[i].size <= infos[i - 1].size) {
+      return { status: 400, code: 'INVALID_MEDIA', message: 'مراحل الفيديو غير مرتبة بشكل صحيح.' };
+    }
+  }
+  return null;
+}
