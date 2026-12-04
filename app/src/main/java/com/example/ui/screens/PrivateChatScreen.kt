@@ -386,8 +386,11 @@ fun PrivateChatScreen(
                                     viewModel.translatePrivateMessage(friend.id, msg.id, textToTranslate)
                                 },
                                 paidMediaEnabled = featureFlags.paidMediaEnabled,
-                                onUnlock = { price ->
-                                    viewModel.unlockMediaMessage(friend.id, msg.id, price)
+                                onUnlock = { stage ->
+                                    viewModel.unlockMediaMessage(friend.id, msg.id, msg.mediaPriceCoins, stage)
+                                },
+                                loadUnlockProgress = {
+                                    viewModel.paidMediaUnlockProgress(friend.id, msg.id)
                                 }
                             )
                         }
@@ -709,7 +712,9 @@ fun ChatMessageBubble(
     onToggleVoicePlay: () -> Unit = {},
     onTranslate: (String) -> Unit = {},
     paidMediaEnabled: Boolean = false,
-    onUnlock: (Int) -> Unit
+    // stage 1..4 unlocks one paid slice; null unlocks everything still locked
+    onUnlock: (Int?) -> Unit,
+    loadUnlockProgress: (suspend () -> Float?)? = null
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -838,6 +843,23 @@ fun ChatMessageBubble(
                             .height(180.dp)
                             .clip(RoundedCornerShape(12.dp))
                     ) {
+                        // Wiping reveals the image in four paid stages: every quarter of
+                        // the wipe charges that slice of the price and the server delivers
+                        // a sharper tier. A partial reveal stays paid for and resumes.
+                        var scratchProgress by remember { mutableStateOf(0f) }
+                        var lastRequestedStage by remember { mutableStateOf(0) }
+                        if (!message.isUnlocked && !isMe) {
+                            LaunchedEffect(message.id) {
+                                if (loadUnlockProgress != null) {
+                                    loadUnlockProgress()?.let { paid ->
+                                        if (paid > scratchProgress) {
+                                            scratchProgress = paid
+                                            lastRequestedStage = (paid * 4).toInt()
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (message.isUnlocked || isMe) {
                             AsyncImage(
                                 model = mediaModel,
@@ -853,7 +875,7 @@ fun ChatMessageBubble(
                                         contentDescription = stringResource(R.string.pchat_image_locked),
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .blur(22.dp),
+                                            .blur((22 * (1f - scratchProgress)).coerceAtLeast(1f).dp),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
@@ -864,19 +886,19 @@ fun ChatMessageBubble(
                                     )
                                 }
 
-                                var scratchProgress by remember { mutableStateOf(0f) }
-
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = 0.65f))
+                                        .background(Color.Black.copy(alpha = 0.65f * (1f - scratchProgress * 0.75f)))
                                         .pointerInput(paidMediaEnabled) {
                                             if (paidMediaEnabled) {
                                                 detectDragGestures { change, _ ->
                                                     change.consume()
                                                     scratchProgress = (scratchProgress + 0.05f).coerceAtMost(1f)
-                                                    if (scratchProgress >= 0.8f && !message.isUnlocked) {
-                                                        onUnlock(message.mediaPriceCoins)
+                                                    val stage = (scratchProgress * 4).toInt().coerceIn(1, 4)
+                                                    if (scratchProgress >= stage * 0.25f && stage > lastRequestedStage && !message.isUnlocked) {
+                                                        lastRequestedStage = stage
+                                                        onUnlock(stage)
                                                     }
                                                 }
                                             }
@@ -902,7 +924,7 @@ fun ChatMessageBubble(
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Button(
-                                            onClick = { onUnlock(message.mediaPriceCoins) },
+                                            onClick = { onUnlock(null) },
                                             enabled = paidMediaEnabled,
                                             colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
                                             shape = RoundedCornerShape(12.dp)

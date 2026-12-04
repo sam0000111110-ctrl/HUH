@@ -51,6 +51,7 @@ import com.example.calls.IncomingCallInvite
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
+import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
 import com.example.util.AyerNotificationManager
 import com.example.util.StreamModerationSampler
@@ -3013,21 +3014,49 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // document toward the 1 MiB limit. Paid images upload to the gated
             // paid_media/ prefix: any signed-in account can read the ordinary chat path,
             // so a buyer with a modified client would otherwise fetch the image without
-            // paying. The backend delivers it after the charge. If the bucket is not
-            // enabled yet the upload fails and we keep the inline data URI as before.
-            val uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri, paid = true)
-            val paidPath = if (uploadedUri != null) {
-                StorageMediaHelper.paidStoragePath(
-                    repository.privateChatId(myUid, friendId),
-                    myUid,
-                    pendingMsg.id,
-                    StorageMediaHelper.extensionForMime(StorageMediaHelper.dataUriMimeType(mediaUri))
-                )
+            // paying. Staged reveal: the client renders four quality tiers and the
+            // backend delivers one sharper tier per paid stage, so the buyer's device
+            // never holds more image than it paid for. If the bucket is not enabled yet
+            // the upload fails and we keep the inline data URI as before.
+            val tiers = MediaRenditionHelper.renderTiers(mediaUri)
+            var uploadedUri: String? = null
+            var tierPaths: List<String>? = null
+            if (tiers != null) {
+                val chatId = repository.privateChatId(myUid, friendId)
+                val urls = mutableListOf<String>()
+                for (k in 1..MediaRenditionHelper.TIER_COUNT) {
+                    val url = StorageMediaHelper.upload(
+                        chatId, myUid, "${pendingMsg.id}_t$k", tiers[k - 1], "image/jpeg", paid = true
+                    ).getOrNull()
+                    if (url == null) break
+                    urls.add(url)
+                }
+                if (urls.size == MediaRenditionHelper.TIER_COUNT) {
+                    uploadedUri = urls.last()
+                    tierPaths = (1..MediaRenditionHelper.TIER_COUNT).map {
+                        MediaRenditionHelper.tierStoragePath(chatId, myUid, pendingMsg.id, it)
+                    }
+                }
+            }
+            // Fallback when renditions cannot be built (not a decodable image): a single
+            // gated object, unlocked in one full charge.
+            val paidPath = if (uploadedUri == null) {
+                uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri, paid = true)
+                if (uploadedUri != null) {
+                    StorageMediaHelper.paidStoragePath(
+                        repository.privateChatId(myUid, friendId),
+                        myUid,
+                        pendingMsg.id,
+                        StorageMediaHelper.extensionForMime(StorageMediaHelper.dataUriMimeType(mediaUri))
+                    )
+                } else {
+                    null
+                }
             } else {
-                null
+                tierPaths?.last()
             }
             val newMsg = if (uploadedUri != null) {
-                pendingMsg.copy(mediaUri = uploadedUri, mediaStoragePath = paidPath)
+                pendingMsg.copy(mediaUri = uploadedUri, mediaStoragePath = paidPath, mediaTierPaths = tierPaths)
             } else {
                 pendingMsg
             }
@@ -3272,16 +3301,32 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         submitUserReport(friendId, friendName, reason, details)
     }
 
-    fun unlockMediaMessage(friendId: String, messageId: String, price: Int) {
+    /** The buyer's reveal progress for a paid image, 0..1, or null when nothing is paid. */
+    suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
+        repository.paidMediaUnlockProgress(friendId, messageId)
+
+    /**
+     * Unlocks one reveal stage (1..4) of a tiered paid image, or the whole image when
+     * [stage] is null. The server charges only that stage's share of the locked price.
+     */
+    fun unlockMediaMessage(friendId: String, messageId: String, price: Int, stage: Int? = null) {
         if (!featureFlags.value.paidMediaEnabled) {
             _uiNotice.value = "ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة."
             return
         }
+        // Staged reveal charges only this stage's slice of the price; a full unlock needs
+        // up to the whole price (the server charges only what is still unpaid).
+        val stageCost = if (stage != null) {
+            val target = { s: Int -> Math.round(price * s / 4f) }
+            target(stage) - target(stage - 1)
+        } else {
+            price
+        }
         val currentProfile = userProfile.value
-        if (currentProfile == null || currentProfile.pointsBalance < price) {
+        if (currentProfile == null || currentProfile.pointsBalance < stageCost) {
             promptInsufficientCoins(
-                "عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى ($price نقطة مطلوبة)",
-                price
+                "عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى ($stageCost نقطة مطلوبة)",
+                stageCost
             )
             return
         }
@@ -3289,9 +3334,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // The server charges first and then writes isUnlocked + the image onto the
             // message; the live listener brings both back. Nothing is unlocked locally.
-            val unlockRes = repository.unlockPaidMedia(friendId, messageId)
+            val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage)
             if (unlockRes.isSuccess) {
-                _uiNotice.value = "تم خصم $price نقطة وفتح المحتوى بنجاح!"
+                _uiNotice.value = if (stage != null && stage < 4) {
+                    "تم خصم $stageCost نقطة - استمر في المسح لإظهار الصورة كاملة"
+                } else {
+                    "تم خصم النقاط وفتح المحتوى بنجاح!"
+                }
             } else {
                 _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: "تعذر إتمام عملية الدفع لفتح المحتوى."
             }

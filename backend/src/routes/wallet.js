@@ -2,6 +2,9 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 
+// A paid image reveals in this many paid steps (25/50/75/100%).
+const PAID_MEDIA_STAGES = 4;
+
 /**
  * Wallet, gift and paid-media routes.
  *
@@ -178,12 +181,124 @@ export function createWalletRoutes({
       if (!mediaUri || !Number.isInteger(priceCoins) || priceCoins <= 0) {
         return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
       }
+      // Tiered reveal: when the seller uploaded staged renditions, the buyer pays in
+      // PAID_MEDIA_STAGES steps and the backend delivers one sharper tier per step, so a
+      // modified client can never hold more image than it paid for. Documents without
+      // tiers (sent before renditions shipped) take the single full-charge path below.
+      const tierPaths = Array.isArray(protectedDoc.fields.mediaTierPaths)
+        ? protectedDoc.fields.mediaTierPaths.map((p) => String(p || '').trim()).filter(Boolean)
+        : [];
+      const unlockDocPath = `private_chats/${chatId}/unlocks/${messageId}_${user.uid}`;
+      const progressDoc = await adminBridge.getDocument({ path: unlockDocPath });
+      const progress = progressDoc.exists ? progressDoc.fields : null;
+      // The price locks at the first touch: a seller editing afterwards cannot move a
+      // reveal already in progress.
+      const lockedPriceCoins = Number.isInteger(Number(progress?.lockedPriceCoins)) && Number(progress.lockedPriceCoins) > 0
+        ? Number(progress.lockedPriceCoins)
+        : priceCoins;
+      const requestedStage = Number(body.stage || 0);
+
+      if (tierPaths.length > 0) {
+        const stageTarget = (stage) => Math.round((lockedPriceCoins * stage) / PAID_MEDIA_STAGES);
+        let chargedStages = Number(progress?.chargedStages || 0);
+        if (requestedStage > 0 && (!Number.isInteger(requestedStage) || requestedStage > PAID_MEDIA_STAGES)) {
+          return sendJson(res, 400, { error: 'INVALID_STAGE', message: 'مرحلة الفتح غير صالحة' });
+        }
+        if (requestedStage > 0 && requestedStage <= chargedStages) {
+          // Already paid for this stage: idempotent replay, no charge.
+          const summary = await activeLedger.getWalletSummary(user.uid, 5);
+          return sendJson(res, 200, {
+            ...summary,
+            duplicate: true,
+            stage: requestedStage,
+            chargedStages,
+            chargedTotal: Number(progress?.chargedTotal || 0),
+            priceCoins: lockedPriceCoins,
+            unlocked: chargedStages >= PAID_MEDIA_STAGES
+          });
+        }
+        if (requestedStage > 0 && requestedStage !== chargedStages + 1) {
+          return sendJson(res, 409, {
+            error: 'STAGE_SEQUENCE',
+            message: 'افتح المراحل بالترتيب',
+            chargedStages,
+            priceCoins: lockedPriceCoins
+          });
+        }
+        // A stage-less request on a tiered image completes every remaining stage (the
+        // "open now" button); a staged request charges exactly one. Each stage is its own
+        // atomic, idempotent charge, and a delivery failure or a thin balance leaves the
+        // earlier stages paid and resumable.
+        const lastStage = requestedStage > 0 ? requestedStage : PAID_MEDIA_STAGES;
+        let duplicate = false;
+        while (chargedStages < lastStage) {
+          const nextStage = chargedStages + 1;
+          const delta = stageTarget(nextStage) - stageTarget(chargedStages);
+          if (delta > 0) {
+            const stageResult = await activeLedger.sendGiftAtomic({
+              senderUid: user.uid,
+              recipientUid: sellerUid,
+              giftId: `media_${messageId}_s${nextStage}`,
+              giftName: 'فتح محتوى خاص',
+              coinsCost: delta,
+              idempotencyKey: `unlock_${messageId}_${user.uid}_s${nextStage}`,
+              streamId: null,
+              allowMediaUnlock: true
+            });
+            duplicate = duplicate || Boolean(stageResult.duplicate);
+          }
+          const isFinalStage = nextStage >= PAID_MEDIA_STAGES;
+          const tierPath = tierPaths[nextStage - 1] || mediaStoragePath;
+          // Deliver this stage's tier only after its money moved. The final stage lands
+          // on the canonical chat path; earlier tiers get a _t{stage} suffix.
+          const delivery = paidMediaDeliverer
+            ? await paidMediaDeliverer({
+                adminBridge,
+                fetchImpl,
+                mediaUri,
+                mediaStoragePath: tierPath,
+                chatId,
+                sellerUid,
+                messageId,
+                objectSuffix: isFinalStage ? '' : `_t${nextStage}`
+              })
+            : { mediaUri };
+          chargedStages = nextStage;
+          await adminBridge.setDocument({
+            path: `private_chats/${chatId}/messages/${messageId}`,
+            fields: { mediaUri: delivery.mediaUri, isUnlocked: isFinalStage }
+          });
+          await adminBridge.setDocument({
+            path: unlockDocPath,
+            fields: {
+              buyerUid: user.uid,
+              sellerUid,
+              messageId,
+              lockedPriceCoins,
+              chargedStages,
+              chargedTotal: stageTarget(chargedStages),
+              updatedAtMs: Date.now()
+            }
+          });
+        }
+        const summary = await activeLedger.getWalletSummary(user.uid, 5);
+        return sendJson(res, 200, {
+          ...summary,
+          duplicate,
+          stage: chargedStages,
+          chargedStages,
+          chargedTotal: stageTarget(chargedStages),
+          priceCoins: lockedPriceCoins,
+          unlocked: chargedStages >= PAID_MEDIA_STAGES
+        });
+      }
+
       const unlockResult = await activeLedger.sendGiftAtomic({
         senderUid: user.uid,
         recipientUid: sellerUid,
         giftId: `media_${messageId}`,
         giftName: 'فتح محتوى خاص',
-        coinsCost: priceCoins,
+        coinsCost: lockedPriceCoins,
         idempotencyKey: `unlock_${messageId}_${user.uid}`,
         streamId: null,
         allowMediaUnlock: true
@@ -211,7 +326,7 @@ export function createWalletRoutes({
       return sendJson(res, 200, {
         ...summary,
         duplicate: Boolean(unlockResult.duplicate),
-        priceCoins
+        priceCoins: lockedPriceCoins
       });
     }
   };

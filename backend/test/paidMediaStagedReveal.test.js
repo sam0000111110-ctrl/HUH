@@ -1,0 +1,221 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+
+// Pins exact balances: the new economy levers stay off.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
+
+const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
+const CHAT_ID = 'uidBuyer1_uidSeller1';
+const MSG = 'msg_staged_1';
+
+function tieredDoc(priceCoins = 100) {
+  return {
+    [`private_chats/${CHAT_ID}/protected/${MSG}`]: {
+      senderId: 'uidSeller1',
+      participantIds: ['uidBuyer1', 'uidSeller1'],
+      mediaUri: `${BUCKET_URL}paid_media%2F${CHAT_ID}%2FuidSeller1%2F${MSG}_t4.jpg?alt=media&token=sellerTok`,
+      mediaStoragePath: `paid_media/${CHAT_ID}/uidSeller1/${MSG}_t4.jpg`,
+      mediaTierPaths: [1, 2, 3, 4].map((k) => `paid_media/${CHAT_ID}/uidSeller1/${MSG}_t${k}.jpg`),
+      mediaPriceCoins: priceCoins
+    }
+  };
+}
+
+function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
+  const env = {
+    LIVEKIT_URL: 'wss://test.livekit.local',
+    LIVEKIT_API_KEY: 'lk_test_key',
+    LIVEKIT_API_SECRET: 'lk-test',
+    PAID_MEDIA_ENABLED: 'true',
+    SUBSCRIPTIONS_ENABLED: 'false'
+  };
+  const documents = [];
+  const deliverCalls = [];
+  const store = new Map(Object.entries(protectedDocs));
+  const adminBridge = {
+    setDocument: async ({ path, fields }) => {
+      documents.push({ path, fields });
+      const clean = String(path || '').replace(/^\/+/, '');
+      store.set(clean, { ...(store.get(clean) || {}), ...fields });
+      return { configured: true, ok: true };
+    },
+    getDocument: async ({ path }) => {
+      const clean = String(path || '').replace(/^\/+/, '');
+      const doc = store.get(clean);
+      if (!doc) return { configured: true, exists: false, fields: {} };
+      return { configured: true, exists: true, fields: doc };
+    }
+  };
+  const tokens = {
+    buyer_tok: { uid: 'uidBuyer1', name: 'Buyer', email: 'buyer@huh.app', isAdmin: false },
+    seller_tok: { uid: 'uidSeller1', name: 'Seller', email: 'seller@huh.app', isAdmin: false }
+  };
+  const { server, getLedger, realtimeEngine } = createCallServer({
+    env,
+    tokenVerifier: async (token) => tokens[token] || null,
+    firebaseAdminBridge: adminBridge,
+    paidMediaDeliverer: async (args) => {
+      deliverCalls.push(args);
+      if (deliverImpl) return deliverImpl(args);
+      const suffix = args.objectSuffix || '';
+      return {
+        delivered: true,
+        mediaUri: `${BUCKET_URL}private_chats%2F${args.chatId}%2F${args.sellerUid}%2F${args.messageId}${suffix}.jpg?alt=media&token=tok${suffix || '_final'}`
+      };
+    }
+  });
+  realtimeEngine.roomCloser = async () => ({ ok: true });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        getLedger,
+        documents,
+        deliverCalls,
+        store,
+        close: () => new Promise((r) => server.close(r))
+      });
+    });
+  });
+}
+
+async function api(baseUrl, method, path, token, body = null) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+
+async function fundAdult(ledger, uid, coins = 100) {
+  await ledger.creditPlayPurchase({
+    uid, packageId: `pkg_${coins}`, productId: 'ayer_coins_100',
+    coinsCredited: coins, priceUsd: 0.99, purchaseToken: `ptok_${uid}`
+  });
+  await ledger.submitAgeVerification({
+    uid, displayName: uid, email: `${uid}@huh.app`, dob: '1995-03-15',
+    acceptedTermsAt: 1000, acceptedPrivacyAt: 1000
+  });
+  await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: uid, decision: 'APPROVED' });
+}
+
+test('a full staged reveal charges 25% per stage and delivers one sharper tier per stage', async () => {
+  const srv = await startTestServer();
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    const expected = [25, 50, 75, 100];
+    for (let k = 1; k <= 4; k++) {
+      const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: k });
+      assert.equal(res.status, 200, `stage ${k}: ${JSON.stringify(res.json)}`);
+      assert.equal(res.json.unlocked, k === 4);
+      assert.equal(res.json.chargedTotal, expected[k - 1]);
+      assert.equal(res.json.priceCoins, 100);
+      const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+      assert.equal(buyer.wallet.pointsBalance, 500 - expected[k - 1], `buyer balance after stage ${k}`);
+    }
+    // The seller received 100% of the price across the four stages.
+    const seller = await ledger.getWalletSummary('uidSeller1', 10);
+    assert.equal(seller.wallet.hostEarningsCoins, 100);
+    // Four deliveries, tiers 1-3 suffixed, the final one on the canonical path.
+    assert.equal(srv.deliverCalls.length, 4);
+    assert.deepEqual(srv.deliverCalls.map((c) => c.objectSuffix || ''), ['_t1', '_t2', '_t3', '']);
+    assert.match(srv.deliverCalls[0].mediaStoragePath, /_t1\.jpg$/);
+    assert.match(srv.deliverCalls[3].mediaStoragePath, /_t4\.jpg$/);
+    // The message ends fully unlocked on the final tier URL.
+    const msgWrite = srv.documents.filter((d) => d.path.includes('/messages/')).at(-1);
+    assert.equal(msgWrite.fields.isUnlocked, true);
+    assert.match(msgWrite.fields.mediaUri, /token=tok_final/);
+    // The progress doc carries the locked price and final stage.
+    const progress = srv.store.get(`private_chats/${CHAT_ID}/unlocks/${MSG}_uidBuyer1`);
+    assert.equal(progress.lockedPriceCoins, 100);
+    assert.equal(progress.chargedStages, 4);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('stopping mid-reveal keeps the partial state and resumes without re-charging', async () => {
+  const srv = await startTestServer();
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    // Replaying a paid stage is free and reports the state.
+    const replay = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.json.duplicate, true);
+    assert.equal(replay.json.unlocked, false);
+    // Skipping ahead is rejected.
+    const skip = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 3 });
+    assert.equal(skip.status, 409);
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 475, 'only stage 1 was ever charged');
+    // Resume with stage 2.
+    const resume = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 2 });
+    assert.equal(resume.status, 200);
+    const buyer2 = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer2.wallet.pointsBalance, 450);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('odd prices split with the remainder in the final stage, no coin lost', async () => {
+  const srv = await startTestServer({ protectedDocs: tieredDoc(101) });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    for (let k = 1; k <= 4; k++) {
+      const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: k });
+      assert.equal(res.status, 200);
+    }
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    const seller = await ledger.getWalletSummary('uidSeller1', 10);
+    assert.equal(buyer.wallet.pointsBalance, 399);
+    assert.equal(seller.wallet.hostEarningsCoins, 101, 'seller gets the exact locked price');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a protected doc without tiers takes the legacy single full charge', async () => {
+  const legacy = tieredDoc(80);
+  delete legacy[`private_chats/${CHAT_ID}/protected/${MSG}`].mediaTierPaths;
+  const srv = await startTestServer({ protectedDocs: legacy });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.priceCoins, 80);
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 420);
+    const msgWrite = srv.documents.filter((d) => d.path.includes('/messages/')).at(-1);
+    assert.equal(msgWrite.fields.isUnlocked, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the price locks at first touch even if the protected doc is re-priced', async () => {
+  const srv = await startTestServer({ protectedDocs: tieredDoc(100) });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    // Seller re-prices mid-reveal; the in-flight reveal keeps the locked price.
+    const protectedPath = `private_chats/${CHAT_ID}/protected/${MSG}`;
+    srv.store.get(protectedPath).mediaPriceCoins = 1000;
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 2 });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.priceCoins, 100);
+    assert.equal(res.json.chargedTotal, 50);
+  } finally {
+    await srv.close();
+  }
+});

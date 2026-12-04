@@ -950,6 +950,25 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
+    /**
+     * The buyer's paid-media reveal progress for one message, as a 0..1 fraction of the
+     * paid stages (server-written under unlocks/). Null when nothing was paid yet or the
+     * read fails.
+     */
+    suspend fun paidMediaUnlockProgress(friendUid: String, messageId: String): Float? {
+        val fs = firestore ?: return null
+        val authUid = currentUid() ?: return null
+        val chatId = privateChatId(authUid, friendUid)
+        return try {
+            val doc = fs.collection("private_chats").document(chatId)
+                .collection("unlocks").document("${messageId}_${authUid}").get().await()
+            val stages = doc.getLong("chargedStages")?.toInt() ?: return null
+            (stages / 4f).coerceIn(0f, 1f)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     suspend fun sendPrivateMessage(
         friendUid: String,
         message: com.example.data.model.PrivateChatMessage,
@@ -996,6 +1015,9 @@ class FirestoreChatService(private val context: Context) {
                                 // Lets the backend locate the gated paid_media/ object to
                                 // deliver after charging, without trusting the URL alone.
                                 message.mediaStoragePath?.let { doc["mediaStoragePath"] = it }
+                                // Staged-reveal tiers: the backend delivers one sharper
+                                // rendition per paid stage.
+                                message.mediaTierPaths?.let { doc["mediaTierPaths"] = it }
                             }
                         ),
                     "paid media $chatId/${message.id}",
