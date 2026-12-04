@@ -417,6 +417,8 @@ fun UserProfileScreen(
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val blockedUserIds by viewModel.blockedUserIds.collectAsStateWithLifecycle()
     val uiNotice by viewModel.uiNotice.collectAsStateWithLifecycle()
+    val boostedUntilMs by viewModel.boostedUntilMs.collectAsStateWithLifecycle()
+    val boostPriceCoins by viewModel.boostPriceCoins.collectAsStateWithLifecycle()
     val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -673,6 +675,17 @@ https://ayer.app/u/${userProfile.id}
                         onClaimDailyFreeClick = { viewModel.claimDailyBonus() }
                     )
                 }
+            }
+
+            // ==========================================
+            // 6b. Profile Boost (a paid product: attention, not gifts)
+            // ==========================================
+            item {
+                com.example.ui.components.ProfileBoostCard(
+                    boostedUntilMs = boostedUntilMs,
+                    priceCoins = boostPriceCoins,
+                    onBuy = { viewModel.buyProfileBoost() }
+                )
             }
 
             // ==========================================

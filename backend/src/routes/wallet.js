@@ -1,5 +1,6 @@
 import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
+import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 
 /**
  * Wallet, gift and paid-media routes.
@@ -87,7 +88,23 @@ export function createWalletRoutes({
         referenceId: body.referenceId || null,
         metadata: body.metadata || {}
       });
+      // A boost answers with the new expiry so the app can show "active until ..." without a
+      // second request, and so the charge and the effect are read from one response.
+      if (priced.entryType === BOOST_ENTRY_TYPE) {
+        return sendJson(res, 200, {
+          ...result,
+          coinsCost: priced.amount,
+          boostedUntilMs: await activeLedger.getActiveBoostUntil(user.uid)
+        });
+      }
       return sendJson(res, 200, result);
+    },
+
+    'GET /api/boost/status': async ({ res, user, activeLedger }) => {
+      return sendJson(res, 200, {
+        boostedUntilMs: await activeLedger.getActiveBoostUntil(user.uid),
+        coinsCost: BOOST_PRICE_COINS
+      });
     },
 
     'POST /api/wallet/gift': async ({ req, res, user, activeLedger }) => {

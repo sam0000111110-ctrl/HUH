@@ -388,6 +388,38 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val giftCatalog = _giftCatalog.asStateFlow()
 
     // The account's rank, computed by the server from purchases, spending and activity.
+    // Profile boost: the one product that sells attention. The expiry is the server's, and the
+    // match queue reads the same number, so the app never promises a boost it did not buy.
+    private val _boostedUntilMs = MutableStateFlow(0L)
+    val boostedUntilMs = _boostedUntilMs.asStateFlow()
+
+    private val _boostPriceCoins = MutableStateFlow(100)
+    val boostPriceCoins = _boostPriceCoins.asStateFlow()
+
+    fun refreshBoostStatus() {
+        viewModelScope.launch {
+            val status = repository.fetchBoostStatus() ?: return@launch
+            _boostedUntilMs.value = status.boostedUntilMs
+            if (status.coinsCost > 0) _boostPriceCoins.value = status.coinsCost
+        }
+    }
+
+    fun buyProfileBoost() {
+        val price = _boostPriceCoins.value
+        viewModelScope.launch {
+            val res = repository.purchaseProfileBoost(price)
+            res.fold(
+                onSuccess = { until ->
+                    _boostedUntilMs.value = until
+                    _uiNotice.value = "تم تفعيل تعزيز الظهور لمدة 24 ساعة ✅"
+                },
+                onFailure = { err ->
+                    _uiNotice.value = err.message ?: "تعذر تفعيل تعزيز الظهور."
+                }
+            )
+        }
+    }
+
     private val _myRank = MutableStateFlow<com.example.data.remote.RankDto?>(null)
     val myRank = _myRank.asStateFlow()
 
@@ -2582,6 +2614,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val catalog = repository.fetchGiftCatalog()
             _giftCatalog.value = catalog
             repository.fetchMyRank()?.let { _myRank.value = it }
+            refreshBoostStatus()
             _giftFeed.value = repository.fetchGiftFeed(catalog = catalog)
             repository.fetchPricing()?.let { _serverPricing.value = it }
             val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }

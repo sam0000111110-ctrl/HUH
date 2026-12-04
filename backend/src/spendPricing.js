@@ -6,6 +6,7 @@
 // and the client's number is only ever compared against them.
 import { CallEngineError } from './callEngine.js';
 import { calculateMatchCost } from './realtimeEngine.js';
+import { BOOST_PRICE_COINS } from './boost.js';
 
 /**
  * Entry types a client is allowed to spend on, and whether the server knows a price.
@@ -14,7 +15,11 @@ import { calculateMatchCost } from './realtimeEngine.js';
  */
 export const CLIENT_SPEND_PRICING = Object.freeze({
   MATCH_SPEND: Object.freeze({ priced: true, description: 'مطابقة عشوائية' }),
-  BOOST_PROFILE: Object.freeze({ priced: false, description: 'تعزيز الظهور في المنصة' })
+  BOOST_PROFILE: Object.freeze({
+    priced: true,
+    coinsCost: BOOST_PRICE_COINS,
+    description: 'تعزيز الظهور في المنصة (24 ساعة)'
+  })
 });
 
 /**
@@ -43,7 +48,8 @@ export function resolveClientSpendPrice({ entryType = 'MATCH_SPEND', chatType, g
     );
   }
 
-  const serverAmount = calculateMatchCost({ chatType, genderFilter, countryFilter });
+  // A fixed-price product carries its own number; a match is priced by the cost function.
+  const serverAmount = rule.coinsCost ?? calculateMatchCost({ chatType, genderFilter, countryFilter });
   const claimed = amount === undefined || amount === null || amount === '' ? null : Number(amount);
   if (claimed !== null && (!Number.isFinite(claimed) || claimed !== serverAmount)) {
     throw new CallEngineError('SPEND_PRICE_MISMATCH', 'قيمة الخصم لا تطابق السعر المعتمد على الخادم', 400, {

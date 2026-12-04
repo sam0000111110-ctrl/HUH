@@ -179,13 +179,14 @@ test('an unpriced or server-only entry type cannot be spent from the app', async
     const wallet = await topUp(srv, 'payer', 'pt_zt_004');
     const start = wallet.wallet.pointsBalance;
 
-    const boost = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:payer', {
+    // The boost is priced now, so a claim below the server price is a mismatch, not a purchase.
+    const boostCheap = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:payer', {
       amount: 1,
       entryType: 'BOOST_PROFILE',
-      idempotencyKey: 'zt_boost'
+      idempotencyKey: 'zt_boost_cheap'
     });
-    assert.equal(boost.status, 400);
-    assert.equal(boost.json.error, 'ENTRY_TYPE_NOT_PRICED');
+    assert.equal(boostCheap.status, 400);
+    assert.equal(boostCheap.json.error, 'SPEND_PRICE_MISMATCH');
 
     const callCharge = await api(srv.baseUrl, 'POST', '/api/wallet/spend', 'u:payer', {
       amount: 1,
@@ -300,6 +301,8 @@ test('the price resolver rejects junk without trusting it', () => {
   assert.throws(() => resolveClientSpendPrice({ entryType: 'MATCH_SPEND', amount: 2 }), /السعر المعتمد/);
   assert.throws(() => resolveClientSpendPrice({ entryType: 'MATCH_SPEND', amount: -3 }), /السعر المعتمد/);
   assert.throws(() => resolveClientSpendPrice({ entryType: 'MATCH_SPEND', amount: 3.5 }), /السعر المعتمد/);
-  assert.throws(() => resolveClientSpendPrice({ entryType: 'BOOST_PROFILE' }), /غير مسعّر/);
+  assert.equal(resolveClientSpendPrice({ entryType: 'BOOST_PROFILE' }).amount, 100);
+  assert.equal(resolveClientSpendPrice({ entryType: 'BOOST_PROFILE', amount: '100' }).amount, 100);
+  assert.throws(() => resolveClientSpendPrice({ entryType: 'BOOST_PROFILE', amount: 5 }), /السعر المعتمد/);
   assert.throws(() => resolveClientSpendPrice({ entryType: 'CALL_MINUTE_CHARGE' }), /غير مسموح/);
 });
