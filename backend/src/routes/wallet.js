@@ -6,9 +6,6 @@ import { paidMediaObjectExists } from '../paidMediaDelivery.js';
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
 
-// A paid image reveals in this many paid steps (25/50/75/100%).
-const PAID_MEDIA_STAGES = 4;
-
 /**
  * Wallet, gift and paid-media routes.
  *
