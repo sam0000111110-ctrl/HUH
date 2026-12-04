@@ -147,6 +147,7 @@ fun LiveStreamScreen(
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
         val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
         val giftFeed by viewModel.giftFeed.collectAsStateWithLifecycle()
+        val myRank by viewModel.myRank.collectAsStateWithLifecycle()
         val isFlagged = flaggedStreamIds.contains(selectedStream.id)
         val canEmergencyStop = isHost || AdminRoleScopes.canModerateReports(
             currentUserProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
@@ -159,6 +160,7 @@ fun LiveStreamScreen(
             userBalance = userBalance,
             gifts = viewModel.getGifts(),
             giftFeed = giftFeed,
+            giftDiscountPercent = myRank?.giftDiscountPercent ?: 0,
             blockedUsers = blockedUsers,
             restrictedKeywords = restrictedKeywords,
             activeViewers = activeViewers,
@@ -614,6 +616,8 @@ fun LiveRoomViewer(
     userBalance: Int,
     gifts: List<GiftItem>,
     giftFeed: List<com.example.data.repository.GiftFeedRow> = emptyList(),
+    /** Rank benefit: percent off every gift price, from the server. */
+    giftDiscountPercent: Int = 0,
     blockedUsers: Set<String> = emptySet(),
     restrictedKeywords: Set<String> = emptySet(),
     activeViewers: List<String> = emptyList(),
@@ -1473,6 +1477,16 @@ fun LiveRoomViewer(
                 )
                 if (giftFeed.isNotEmpty()) Spacer(modifier = Modifier.height(16.dp))
 
+                if (giftDiscountPercent > 0) {
+                    Text(
+                        text = "خصم رتبتك $giftDiscountPercent% على كل هدية 🏅",
+                        fontSize = 12.sp,
+                        color = AyerGold,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+
                 // Gifts Grid
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -1510,12 +1524,25 @@ fun LiveRoomViewer(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
+                                val discountedPrice = if (giftDiscountPercent > 0) {
+                                    maxOf(1, gift.pointsCost - (gift.pointsCost * giftDiscountPercent) / 100)
+                                } else {
+                                    gift.pointsCost
+                                }
                                 Text(
-                                    text = "${gift.pointsCost} 🪙",
+                                    text = "$discountedPrice 🪙",
                                     fontSize = 12.sp,
                                     color = AyerGold,
                                     fontWeight = FontWeight.Bold
                                 )
+                                if (discountedPrice < gift.pointsCost) {
+                                    Text(
+                                        text = "${gift.pointsCost}",
+                                        fontSize = 10.sp,
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                    )
+                                }
                             }
                         }
                     }

@@ -1319,13 +1319,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * What a gift costs this account after its rank discount. The percent comes from the server
+     * and the server charges the same arithmetic, so the price shown and the price charged match.
+     */
+    fun giftPriceFor(gift: GiftItem): Int {
+        val percent = (_myRank.value?.giftDiscountPercent ?: 0).coerceIn(0, 100)
+        if (percent <= 0) return gift.pointsCost
+        return maxOf(1, gift.pointsCost - (gift.pointsCost * percent) / 100)
+    }
+
     fun sendGiftToStream(gift: GiftItem) {
         val stream = _selectedLiveStream.value ?: return
         val balance = userProfile.value?.pointsBalance ?: 0
-        if (balance < gift.pointsCost) {
+        val price = giftPriceFor(gift)
+        if (balance < price) {
             promptInsufficientCoins(
-                "رصيدك (${balance} نقطة) لا يكفي لإرسال ${gift.name} (${gift.pointsCost} نقطة)",
-                gift.pointsCost
+                "رصيدك (${balance} نقطة) لا يكفي لإرسال ${gift.name} ($price نقطة)",
+                price
             )
             return
         }

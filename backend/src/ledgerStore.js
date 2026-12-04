@@ -13,7 +13,7 @@ import { buildPostgresSsl } from './postgresSsl.js';
 import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
-import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, resolveRankTier, validateRankTiers } from './ranks.js';
+import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -130,6 +130,18 @@ export const DAILY_FREE_REWARD_CAP_COINS = 30;
  */
 export const FIRST_PURCHASE_BONUS_PERCENT = 20;
 export const FIRST_PURCHASE_BONUS_MAX_COINS = 500;
+
+/**
+ * `RANK_GIFT_DISCOUNT_ENABLED=false` turns the rank gift discount off. The money-path tests
+ * that pin exact splits run with it off; rankGiftDiscount.test.js covers it switched on.
+ */
+function resolveRankGiftDiscountEnabled(env) {
+  const raw = env && env.RANK_GIFT_DISCOUNT_ENABLED !== undefined
+    ? env.RANK_GIFT_DISCOUNT_ENABLED
+    : (typeof process !== 'undefined' ? process.env.RANK_GIFT_DISCOUNT_ENABLED : undefined);
+  if (raw === undefined || raw === null || raw === '') return true;
+  return !/^(0|false|no|off)$/i.test(String(raw).trim());
+}
 
 /** `FIRST_PURCHASE_BONUS_PERCENT=0` turns the bonus off; anything invalid falls back to 20. */
 function resolveFirstPurchaseBonusPercent(env) {
@@ -387,6 +399,7 @@ export class MemoryLedgerStore {
     this.auditLogs = [];
     this.economyConfig = { ...DEFAULT_ECONOMY_CONFIG };
     this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
+    this.rankGiftDiscountEnabled = resolveRankGiftDiscountEnabled(env);
     this.deviceDailyClaims = new Map(); // `${deviceHash}:${dayKey}` -> { lastDailyClaimMs, freeCoinsClaimed }
     this.userDailyFreeCoins = new Map(); // `${uid}:${dayKey}` -> number
     this.dailyActivityCounters = new Map(); // `${uid}:${dayKey}:${activityType}` -> number
@@ -668,11 +681,25 @@ export class MemoryLedgerStore {
     };
   }
 
+  /** How much this account's rank takes off a gift price. 0 for the first tier. */
+  _giftDiscountPercentFor(uid) {
+    if (!this.rankGiftDiscountEnabled) return 0;
+    const inputs = this._rankInputsFor(uid);
+    const score = computeRankScore(inputs, this.rankWeights);
+    const resolved = resolveRankTier(score, this.rankTiers);
+    const index = this.rankTiers.findIndex((t) => t.tier === resolved.tier);
+    return giftDiscountPercentForIndex(index);
+  }
+
   async getUserRank(uid) {
     return this._withLock(() => {
       const inputs = this._rankInputsFor(uid);
       const score = computeRankScore(inputs, this.rankWeights);
-      return { ...resolveRankTier(score, this.rankTiers), inputs };
+      return {
+        ...resolveRankTier(score, this.rankTiers),
+        giftDiscountPercent: this._giftDiscountPercentFor(uid),
+        inputs
+      };
     });
   }
 
@@ -1531,13 +1558,19 @@ export class MemoryLedgerStore {
       }
 
       const catalogGift = this._resolveGiftForPrice({ giftId, coinsCost, allowMediaUnlock });
-      const cost = catalogGift.coinsCost;
+      const listCost = catalogGift.coinsCost;
+      // Rank is a real benefit: each tier above the first takes 2% off the list price. A paid
+      // image is another user's price, so the platform's discount never applies to it.
+      const giftDiscountPercent = allowMediaUnlock ? 0 : this._giftDiscountPercentFor(senderUid);
+      const cost = giftDiscountPercent > 0
+        ? Math.max(1, listCost - Math.floor((listCost * giftDiscountPercent) / 100))
+        : listCost;
       const authoritativeGiftName = catalogGift.name;
 
       const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
       if (this.idempotencyKeys.has(key)) {
         const { wallet } = this._ensureUserSync({ uid: senderUid });
-        return { senderWallet: { ...wallet }, duplicate: true, coinsCost: cost };
+        return { senderWallet: { ...wallet }, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
       const recipient = this._ensureUserSync({ uid: recipientUid });
@@ -1578,8 +1611,10 @@ export class MemoryLedgerStore {
         balanceAfter: sender.wallet.pointsBalance,
         idempotencyKey: key,
         referenceId: streamId || recipientUid,
-        description: `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`,
-        metadata: { recipientUid, giftId: catalogGift.giftId, streamId }
+        description: giftDiscountPercent > 0
+          ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})`
+          : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`,
+        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent }
       });
 
       this._appendLedgerSync({
@@ -1639,6 +1674,8 @@ export class MemoryLedgerStore {
         agentCommissionAdded: agentShare,
         platformRevenueAdded: platformShare,
         coinsCost: cost,
+        listCoinsCost: listCost,
+        giftDiscountPercent,
         giftName: authoritativeGiftName,
         entry: spendEntry,
         duplicate: false
@@ -2550,6 +2587,7 @@ export class PostgresLedgerStore {
     this.ageVerificationProvider = ageVerificationProvider;
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
     this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
+    this.rankGiftDiscountEnabled = resolveRankGiftDiscountEnabled(env);
   }
 
   async init() {
@@ -2973,12 +3011,29 @@ export class PostgresLedgerStore {
     };
   }
 
+  /** How much this account's rank takes off a gift price. 0 for the first tier. */
+  async _giftDiscountPercentTx(c, uid) {
+    if (!this.rankGiftDiscountEnabled) return 0;
+    const inputs = await this._rankInputsTx(c, uid);
+    const tiers = await this.getRankTiers();
+    const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
+    const resolved = resolveRankTier(score, tiers);
+    const index = tiers.findIndex((t) => t.tier === resolved.tier);
+    return giftDiscountPercentForIndex(index);
+  }
+
   async getUserRank(uid) {
     return this._withTx(async (c) => {
       const inputs = await this._rankInputsTx(c, uid);
       const tiers = await this.getRankTiers();
       const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
-      return { ...resolveRankTier(score, tiers), inputs };
+      const resolved = resolveRankTier(score, tiers);
+      const index = tiers.findIndex((t) => t.tier === resolved.tier);
+      return {
+        ...resolved,
+        giftDiscountPercent: this.rankGiftDiscountEnabled ? giftDiscountPercentForIndex(index) : 0,
+        inputs
+      };
     });
   }
 
@@ -3894,14 +3949,20 @@ export class PostgresLedgerStore {
       }
 
       const catalogGift = await this._resolveGiftForPriceTx(c, { giftId, coinsCost, allowMediaUnlock });
-      const cost = catalogGift.coinsCost;
+      const listCost = catalogGift.coinsCost;
+      // Rank is a real benefit: each tier above the first takes 2% off the list price. A paid
+      // image is another user's price, so the platform's discount never applies to it.
+      const giftDiscountPercent = allowMediaUnlock ? 0 : await this._giftDiscountPercentTx(c, senderUid);
+      const cost = giftDiscountPercent > 0
+        ? Math.max(1, listCost - Math.floor((listCost * giftDiscountPercent) / 100))
+        : listCost;
       const authoritativeGiftName = catalogGift.name;
 
       const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {
         const { wallet } = await this._ensureUserTx(c, { uid: senderUid });
-        return { senderWallet: wallet, duplicate: true, coinsCost: cost };
+        return { senderWallet: wallet, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
       const recipient = await this._ensureUserTx(c, { uid: recipientUid });
@@ -3938,7 +3999,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId })]
+        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent })]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
@@ -3992,6 +4053,8 @@ export class PostgresLedgerStore {
         agentCommissionAdded: agentShare,
         platformRevenueAdded: platformShare,
         coinsCost: cost,
+        listCoinsCost: listCost,
+        giftDiscountPercent,
         giftName: authoritativeGiftName,
         duplicate: false
       };

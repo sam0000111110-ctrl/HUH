@@ -26,6 +26,19 @@ export const DEFAULT_RANK_TIERS = Object.freeze([
 
 export const RANK_LIMITS = Object.freeze({ maxTiers: 12, maxScore: 1_000_000_000 });
 
+/**
+ * Rank had no reward: it rendered as a chip and bought the account nothing. Each tier above
+ * the first now takes 2% off the listed price of a gift, up to 10%. It is derived from the
+ * tier's position, so an admin-defined tier set keeps working.
+ */
+export const GIFT_DISCOUNT_MAX_PERCENT = 10;
+
+export function giftDiscountPercentForIndex(index) {
+  const position = Math.floor(Number(index) || 0);
+  if (position <= 0) return 0;
+  return Math.min(GIFT_DISCOUNT_MAX_PERCENT, Math.min(RANK_LIMITS.maxTiers, position) * 2);
+}
+
 function nonNegativeInt(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
