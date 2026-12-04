@@ -81,6 +81,14 @@ bounds:
 | `notificationTimeoutMs` | 45000 | 5000..120000 |
 | `maxConcurrentCalls` (`CALL_MAX_CONCURRENT_CALLS`) | 0 = no limit | 0..100000 |
 
+## Stable rollout and control group
+
+`CALL_ROLLOUT_PERCENT` (0..100, default 100) is the share of users who get the flags that are on. Each user lands in a fixed bucket (FNV-1a of the uid, modulo 100), so a user never flips between treated and control. Users outside the percent stay on the old behaviour and are the control group to compare against. 100 keeps today's meaning: every flag that is on applies to everyone.
+
+Scope, stated plainly: the app applies the bucket to every flag it reads. Server-side behaviour that is global by design (zombie sweeper, rejoin window, admission control) is NOT split by user: those flags apply to all calls when on. A user in the control group still gets those server behaviours. Compare treated and control on the app-side measures, and treat the server flags as a separate step.
+
+Automatic stop is not built. The manual stop is the flag set back to `false`, or `CALL_ROLLOUT_PERCENT=0`, plus a restart.
+
 ## Activation checklist (per flag)
 
 1. Set the flag variable in the server environment and restart the backend.

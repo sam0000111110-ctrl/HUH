@@ -16,9 +16,13 @@ object CallReliabilityRuntime {
     current = config.sanitized()
   }
 
-  fun config(): CallReliabilityConfigDto = current
+  /** Who is signed in, for the stable rollout bucket. Unknown means control group when rollout < 100. */
+  @Volatile
+  var userId: String? = null
 
-  fun isOn(selector: (CallReliabilityFlagsDto) -> Boolean): Boolean = selector(current.flags)
+  fun config(): CallReliabilityConfigDto = CallRollout.effective(current, userId)
+
+  fun isOn(selector: (CallReliabilityFlagsDto) -> Boolean): Boolean = selector(config().flags)
 }
 
 /**

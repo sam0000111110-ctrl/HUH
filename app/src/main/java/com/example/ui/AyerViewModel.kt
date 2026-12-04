@@ -714,6 +714,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             callGovernanceManager.ensureDefaultConfig()
             repository.refreshFeatureFlags()
+            com.example.calls.CallReliabilityRuntime.userId = currentUserUid().ifBlank { null }
             repository.refreshCallReliability()
         }
 
