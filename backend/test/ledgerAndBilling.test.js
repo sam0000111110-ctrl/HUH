@@ -28,7 +28,8 @@ function startTestServer({
           PAYOUTS_ENABLED: 'true',
           MISSION_REWARDS_ENABLED: 'true',
           PAID_MEDIA_ENABLED: 'true',
-          AGENCIES_ENABLED: 'true'
+          AGENCIES_ENABLED: 'true',
+          SUBSCRIPTIONS_ENABLED: 'true'
         }
       : {}),
     ...featureFlags
@@ -421,7 +422,8 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       payoutsEnabled: false,
       missionRewardsEnabled: false,
       paidMediaEnabled: false,
-      agenciesEnabled: false
+      agenciesEnabled: false,
+      subscriptionsEnabled: false
     });
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {

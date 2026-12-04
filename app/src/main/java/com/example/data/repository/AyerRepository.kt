@@ -74,6 +74,8 @@ import com.example.data.remote.UpdateEconomyConfigRequestDto
 import com.example.data.remote.UpdateUserStatusRequestDto
 import com.example.data.remote.UpdateUserStatusResponseDto
 import com.example.data.remote.VerifyPlayPurchaseRequestDto
+import com.example.data.remote.VerifyPlaySubscriptionRequestDto
+import com.example.data.remote.SubscriptionStatusDto
 import com.example.util.AgePolicyUtils
 import com.example.util.AppCopyFetch
 import com.example.util.AppCopyOverrides
@@ -128,6 +130,13 @@ class AyerRepository(
 
     private val _featureFlags = MutableStateFlow(FeatureFlagsDto())
     val featureFlags = _featureFlags.asStateFlow()
+
+    /**
+     * The account's VIP membership as the server reports it. Null until the first wallet
+     * refresh, which is why the store treats null as "not a member" rather than guessing.
+     */
+    private val _subscriptionStatus = MutableStateFlow<SubscriptionStatusDto?>(null)
+    val subscriptionStatus = _subscriptionStatus.asStateFlow()
 
     /**
      * Call-reliability thresholds and flags. Every flag is off until the server turns it on,
@@ -415,6 +424,7 @@ class AyerRepository(
                 if (res.isSuccessful && res.body() != null) {
                     val body = res.body()!!
                     _featureFlags.value = body.featureFlags
+                    _subscriptionStatus.value = body.subscription
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 } else {
                     handleSecurityErrorResponse(res, "تعذر مزامنة الحساب")
@@ -777,6 +787,53 @@ class AyerRepository(
         }
     }
 
+    /** What the server granted for a Play subscription: the period, the coins, the state. */
+    data class PlaySubscriptionGrant(
+        val active: Boolean,
+        val creditedCoins: Int,
+        val state: String?,
+        val status: SubscriptionStatusDto?
+    )
+
+    /**
+     * Sends a subscription receipt to the server. The app never grants a membership itself:
+     * the server verifies the receipt with Google, credits the allowance once per paid period,
+     * and answers with the state the store should show.
+     */
+    suspend fun verifyPlaySubscription(
+        productId: String,
+        purchaseToken: String,
+        orderId: String?
+    ): Result<PlaySubscriptionGrant> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن تفعيل الاشتراك بدون الاتصال بخادم التحقق الرسمي."))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول بحساب Google قبل الاشتراك."))
+        return try {
+            val res = api.verifyPlaySubscription(
+                bearer,
+                VerifyPlaySubscriptionRequestDto(
+                    packageName = context.packageName,
+                    productId = productId,
+                    purchaseToken = purchaseToken,
+                    orderId = orderId
+                )
+            )
+            if (res.isSuccessful && res.body() != null) {
+                val body = res.body()!!
+                body.subscription?.let { _subscriptionStatus.value = it }
+                refreshWalletFromBackend()
+                Result.success(PlaySubscriptionGrant(body.active, body.creditedCoins, body.state, body.subscription))
+            } else {
+                Result.failure(
+                    IllegalStateException(
+                        BackendPlatformApi.extractErrorMessage(res, "تعذر تأكيد الاشتراك من الخادم")
+                    )
+                )
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
     suspend fun refreshWalletFromBackend(): Result<Unit> {
         val api = platformApi ?: return Result.failure(IllegalStateException("الخادم المالي غير مهيأ"))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل دخول صالح"))
@@ -785,6 +842,7 @@ class AyerRepository(
             if (res.isSuccessful && res.body() != null) {
                 val body = res.body()!!
                 _featureFlags.value = body.featureFlags
+                _subscriptionStatus.value = body.subscription
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 Result.success(Unit)
             } else {

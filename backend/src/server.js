@@ -10,7 +10,8 @@ import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
-import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase } from './playBillingVerifier.js';
+import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
+import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { buildPricingView } from './pricingCatalog.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
@@ -133,7 +134,10 @@ export function resolveFeatureFlags(env = process.env) {
     payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
     missionRewardsEnabled: parseBoolFlag(env.MISSION_REWARDS_ENABLED, false),
     paidMediaEnabled: parseBoolFlag(env.PAID_MEDIA_ENABLED, false),
-    agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false)
+    agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
+    // Off until the Play Console subscription SKU exists: the app hides the card rather than
+    // showing a button that fails at the Play sheet.
+    subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false)
   };
 }
 
@@ -160,6 +164,7 @@ const MONEY_ROUTES = new Set([
   '/api/wallet/daily-bonus',
   '/api/wallet/mission-reward',
   '/api/billing/verify-play-purchase',
+  '/api/billing/verify-play-subscription',
   '/api/payouts/request',
   '/api/paid-media/unlock',
   '/api/match/join'
@@ -174,6 +179,7 @@ export function createCallServer({
   tokenVerifier = null,
   playBillingVerifier = null,
   playBillingConsumer = null,
+  playBillingSubscriptionVerifier = null,
   firebaseAdminBridge = null,
   moderationService = null,
   pushService = null,
@@ -509,12 +515,17 @@ export function createCallServer({
         const pricingLedger = await getLedger();
         const economyConfig = await pricingLedger.getEconomyConfig();
         res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
-        return sendJson(res, 200, buildPricingView({
-          callCoinsPerMinute: callEngine.coinsPerMinute,
-          economyConfig,
-          dailyBonusCoins: DAILY_BONUS_COINS,
-          coinsPerUsd: COINS_PER_USD
-        }));
+        return sendJson(res, 200, {
+          ...buildPricingView({
+            callCoinsPerMinute: callEngine.coinsPerMinute,
+            economyConfig,
+            dailyBonusCoins: DAILY_BONUS_COINS,
+            coinsPerUsd: COINS_PER_USD
+          }),
+          // The app shows the subscription card from this, so the price and the allowance it
+          // promises are the ones the server will grant.
+          subscription: buildSubscriptionView({ enabled: subscriptionsEnabled(env) })
+        });
       }
 
       // A public profile: display name, rank and the gifts the account has received.
@@ -830,6 +841,67 @@ export function createCallServer({
         }
 
         return sendJson(res, 200, credited);
+      }
+
+      // VIP monthly subscription. Off unless SUBSCRIPTIONS_ENABLED is on: the Play Console
+      // subscription SKU has to exist before any client can buy it, and a card that fails at
+      // the Play sheet is worse than no card.
+      if (method === 'POST' && pathname === '/api/billing/verify-play-subscription') {
+        assertFeatureEnabled(featureFlags.subscriptionsEnabled, 'SUBSCRIPTIONS_ENABLED', 'الاشتراك الشهري');
+        const body = await readJsonBody(req);
+        if (!body.purchaseToken || !body.productId) {
+          throw new CallEngineError('MISSING_PURCHASE_TOKEN', 'رمز الاشتراك ومعرّف الخطة مطلوبان', 400);
+        }
+        const packageName = body.packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
+        // Same binding as a one-off purchase: the receipt must belong to the signed-in account.
+        const expectedObfuscatedAccountId = crypto.createHash('sha256').update(String(user.uid)).digest('hex');
+        const verified = await verifyGooglePlaySubscription({
+          packageName,
+          productId: body.productId,
+          purchaseToken: body.purchaseToken,
+          expectedObfuscatedAccountId,
+          env,
+          fetchImpl,
+          customVerifier: playBillingSubscriptionVerifier
+        });
+
+        if (!verified.active) {
+          // Google says this subscription is not currently paid for. The app must not show an
+          // active membership, and nothing is granted.
+          return sendJson(res, 200, {
+            active: false,
+            state: verified.state,
+            creditedCoins: 0,
+            duplicate: false,
+            subscription: await activeLedger.getSubscription(user.uid)
+          });
+        }
+
+        // Crediting happens before the Play acknowledgement, exactly like a coin pack: if the
+        // acknowledgement fails the user keeps the period and Play retries the ack.
+        const granted = await activeLedger.grantSubscriptionPeriod({
+          uid: user.uid,
+          displayName: user.name || '',
+          email: user.email || '',
+          planId: verified.plan.planId,
+          productId: verified.plan.productId,
+          purchaseToken: body.purchaseToken,
+          orderId: verified.orderId || body.orderId || null,
+          activeUntilMs: verified.activeUntilMs,
+          autoRenewing: verified.autoRenewing,
+          priceUsd: verified.plan.priceUsd,
+          verificationSource: verified.verificationSource || 'google_play_androidpublisher_v3'
+        });
+
+        const ack = await acknowledgeGooglePlaySubscription({
+          packageName,
+          productId: verified.plan.productId,
+          purchaseToken: body.purchaseToken,
+          env,
+          fetchImpl
+        }).catch(() => ({ acknowledged: false }));
+
+        return sendJson(res, 200, { ...granted, active: true, state: verified.state, acknowledged: Boolean(ack?.acknowledged) });
       }
 
       // ==========================================================
