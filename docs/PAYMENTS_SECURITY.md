@@ -114,3 +114,16 @@ See `docs/PLAY_INTEGRITY.md` (flag `APP_CHECK_MONEY_MODE`, default off, and the 
 | `REPEAT_WITHDRAWALS` | medium | At least `ALERT_REPEAT_WITHDRAWALS` (3) requests in the window |
 
 Limits: "free-only" is judged inside the window, so a sender who bought coins earlier than the window can show as free-only. Treat alerts as leads. Code: `src/paymentsMonitor.js`; tests: `backend/test/paymentsMonitor.test.js` (analyzer on synthetic ledgers, memory store, HTTP permission check). The Postgres query is not run against a real database in CI.
+
+## Refund when moderation removes a paid image (flag, default OFF)
+
+Set `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED=true` to turn it on. When an admin removes a paid image (takedown route, or a report resolved with `REMOVE_MEDIA`), every buyer who paid for it is refunded:
+
+1. The seller pays first: the refund is taken out of the seller's host earnings (`MEDIA_TAKEDOWN_CLAWBACK`). The seller never goes into debt.
+2. Whatever the seller can no longer cover (already reserved for a payout or withdrawn) is absorbed by the platform and recorded as `PLATFORM_ABSORBED_REFUND` in the `PLATFORM_ABSORBED_REFUNDS` bucket. The reconciliation counts those coins as platform-created supply.
+3. One refund per buyer per 30 days (`MEDIA_TAKEDOWN_REFUND` entry). A second removed image inside the window is reported as `MONTHLY_LIMIT` and not refunded.
+4. Idempotent per (image, buyer). `POST /api/admin/paid-media/refund-buyers { messageId, sellerUid? }` re-runs it safely (moderation permission).
+
+Staged unlocks (`_s1`, `_s2`...) are summed. Matching on the image id is exact, so `msg_1` never matches `msg_10`. The takedown response carries `refund` (or `refundError` if the refund step failed; the takedown itself is not rolled back, retry with the route above).
+
+Tests: `backend/test/paymentsTakedownRefund.test.js` (memory ledger and HTTP). The Postgres path is covered by SQL review only.

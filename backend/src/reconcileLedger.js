@@ -61,7 +61,8 @@ export function reconcileLedgerSnapshot({
     if (entry.bucket === 'POINTS') {
       pointsReplayByUid.set(entry.uid, (pointsReplayByUid.get(entry.uid) || 0) + delta);
     }
-    if (entry.entryType === 'PURCHASE' || entry.entryType === 'DAILY_FREE' || entry.entryType === 'MISSION_REWARD') {
+    // PLATFORM_ABSORBED_REFUND: coins the platform created to make a buyer whole when the seller could not pay.
+    if (entry.entryType === 'PURCHASE' || entry.entryType === 'DAILY_FREE' || entry.entryType === 'MISSION_REWARD' || entry.entryType === 'PLATFORM_ABSORBED_REFUND') {
       totalMintedCoins += delta;
     } else if (entry.entryType === 'REFUND_CLAWBACK') {
       // delta is <= 0
