@@ -1021,6 +1021,13 @@ export class MemoryLedgerStore {
         throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
       }
       const grantKey = `${purchaseToken}:${orderId || until}`;
+      // A purchase token belongs to the account that first redeemed it. A later order on the
+      // same token for another account is refused even if the verifier let it through.
+      for (const g of this.subscriptionGrants.values()) {
+        if (g.purchaseToken === purchaseToken && g.uid !== uid) {
+          throw new CallEngineError('DUPLICATE_PURCHASE_TOKEN_OTHER_USER', 'رمز الاشتراك مسجل لحساب مستخدم آخر', 409);
+        }
+      }
       const prior = this.subscriptionGrants.get(grantKey);
       if (prior) {
         const { wallet } = this._ensureUserSync({ uid });
@@ -3609,6 +3616,13 @@ export class PostgresLedgerStore {
         throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
       }
       const grantKey = `${purchaseToken}:${orderId || until}`;
+      const otherOwner = await c.query(
+        `SELECT 1 FROM subscription_grants WHERE purchase_token = $1 AND uid <> $2 LIMIT 1`,
+        [purchaseToken, uid]
+      );
+      if (otherOwner.rowCount > 0) {
+        throw new CallEngineError('DUPLICATE_PURCHASE_TOKEN_OTHER_USER', 'رمز الاشتراك مسجل لحساب مستخدم آخر', 409);
+      }
       const insGrant = await c.query(
         `INSERT INTO subscription_grants (grant_key, uid, plan_id, purchase_token, order_id, coins_credited, period_end)
          VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0))

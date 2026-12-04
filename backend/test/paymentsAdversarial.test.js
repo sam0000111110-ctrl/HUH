@@ -279,3 +279,15 @@ test('ATTACK: refunding a first purchase also claws back its bonus coins', async
   assert.equal(after.pointsBalance - after.debtCoins, 0, 'refund must leave nothing behind, bonus included');
 });
 
+test('ATTACK: another account cannot collect a grant against a token already granted to someone else', async () => {
+  const { MemoryLedgerStore } = await import('../src/ledgerStore.js');
+  const ledger = new MemoryLedgerStore({ env: {} });
+  await ledger.init();
+  const until = Date.now() + 30 * 86400000;
+  const base = { planId: 'sub_vip_monthly', productId: 'ayer_sub_monthly', purchaseToken: 'sub_tok2', activeUntilMs: until };
+  await ledger.grantSubscriptionPeriod({ ...base, uid: 'u:owner', orderId: 'GPA.9' });
+  await assert.rejects(
+    () => ledger.grantSubscriptionPeriod({ ...base, uid: 'u:thief', orderId: 'GPA.9..1' }),
+    (e) => /TOKEN|OTHER|SUBSCRIPTION/i.test(String(e.code || e.message))
+  );
+});
