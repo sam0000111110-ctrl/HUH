@@ -95,6 +95,7 @@ export class AuthoritativeCallEngine {
     this.alerts = [];
     this.callLogs = [];
     this.rateLimits = new Map(); // userId -> number[] timestamps
+    this.admission = { enabled: false, maxConcurrentCalls: 0 };
     this.providerErrors = []; // timestamps of provider issues
     this._pendingAlerts = [];
     this._pendingLogs = [];
@@ -102,6 +103,24 @@ export class AuthoritativeCallEngine {
     if (initialState) {
       this.hydrateState(initialState);
     }
+  }
+
+  /**
+   * Admission control. Off by default. When on and a cap is set, a NEW call is refused fast
+   * with a clear answer once that many calls are in progress. Calls already running are
+   * never touched: this only runs inside initiateCall.
+   */
+  setAdmission({ enabled = false, maxConcurrentCalls = 0 } = {}) {
+    const cap = Math.floor(Number(maxConcurrentCalls));
+    this.admission = { enabled: Boolean(enabled), maxConcurrentCalls: Number.isFinite(cap) && cap > 0 ? cap : 0 };
+  }
+
+  _inProgressCallCount() {
+    let n = 0;
+    for (const call of this.calls.values()) {
+      if (call.status === CALL_STATUS.DIALING || call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING) n++;
+    }
+    return n;
   }
 
   hydrateState(initialState) {
@@ -500,6 +519,15 @@ export class AuthoritativeCallEngine {
       throw new CallEngineError('INVALID_CALL_TYPE', 'نوع مكالمة غير مدعوم', 400);
     }
 
+    if (this.admission.enabled && this.admission.maxConcurrentCalls > 0 &&
+        this._inProgressCallCount() >= this.admission.maxConcurrentCalls) {
+      throw new CallEngineError(
+        'SERVER_OVERLOAD',
+        'الخدمة مزدحمة الآن. حاول مرة تانية بعد قليل، مكالمتك لم تبدأ ولم يُخصم منك شيء.',
+        503,
+        { retryAfterSeconds: 15 }
+      );
+    }
     this._checkAndRecordRateLimit(callerId, nowMs);
     const { effectiveCallType, downgradedToAudio } = this._checkCallAllowance(callerId, calleeId, callType, nowMs);
 
