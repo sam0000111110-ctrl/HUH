@@ -1,9 +1,17 @@
 name: Call reliability
 
-# A focused CI for the call path only. The main CI already runs everything; this one exists so a
-# call change is tested hard, on every fault matrix cell, without waiting for the whole app to
-# build. Both jobs run on GitHub-hosted runners only: this repo is public, and a fork PR must
-# never reach a self-hosted runner.
+# A focused CI for the call path only, and only for what the main CI does not already do.
+#
+# Ownership, so nothing runs twice:
+#   ci.yml backend   - the whole backend suite on every push/PR, call tests included
+#   ci.yml android   - the whole Android unit suite on every app change, call tests included
+#   this workflow    - the fault matrix: the call suites under explicit conditions and the
+#                      two-party simulation at 0/25/60/90% packet loss, path-filtered and nightly
+# So there is no "run the whole suite again" step and no second Android build here. A job in
+# another workflow cannot be a dependency of the ci.yml gate, so this stays a separate status.
+#
+# Both jobs run on GitHub-hosted runners only: this repo is public, and a fork PR must never
+# reach a self-hosted runner.
 on:
   pull_request:
     paths:
@@ -42,6 +50,7 @@ jobs:
   call-logic:
     name: Call logic (fault matrix)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -80,37 +89,3 @@ jobs:
           CALL_SIM_SEEDS: '31,32,33'
           CALL_SIM_LOSS: '90'
         run: node --test backend/test/callSimulation.test.js
-      - name: The whole backend suite still passes
-        run: node --test backend/test/*.test.js
-
-  call-android:
-    name: Call unit tests (Android)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: 9.3.1
-          cache-cleanup: on-success
-      - name: Placeholder google-services.json (CI only, not a real project)
-        run: |
-          cat > app/google-services.json <<'JSON'
-          {
-            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
-            "client": [{
-              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
-              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
-              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
-              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
-            }],
-            "configuration_version": "1"
-          }
-          JSON
-      - name: Call tests only
-        run: >
-          gradle :app:testDebugUnitTest --no-daemon --build-cache
-          --tests 'com.example.calls.*'
