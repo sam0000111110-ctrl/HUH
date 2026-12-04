@@ -335,6 +335,8 @@ data class PrivateChatMessage(
     val mediaTierPaths: List<String>? = null,
     val isUnlocked: Boolean = false,
     val unlockProgress: Float = 0f, // 0.0 to 1.0 scratch progress
+    // Moderation removed this paid image; the bubble shows a removal notice instead.
+    val mediaRemovedByModeration: Boolean = false,
     val isVoiceMessage: Boolean = false,
     val voiceDurationSeconds: Int = 5,
     val voiceFilePath: String? = null,
@@ -371,6 +373,10 @@ data class LiveStreamReport(
     val reporterName: String,
     val reason: String,
     val details: String = "",
+    // Set when the report is about a specific chat message (e.g. a paid image), so the
+    // moderator sees exactly what was reported.
+    val chatId: String? = null,
+    val messageId: String? = null,
     val timestamp: Long = System.currentTimeMillis(),
     val status: String = "PENDING_REVIEW"
 )
@@ -383,6 +389,10 @@ data class UserProfileReport(
     val reporterName: String,
     val reason: String,
     val details: String = "",
+    // Set when the report is about a specific chat message (e.g. a paid image), so the
+    // moderator sees exactly what was reported.
+    val chatId: String? = null,
+    val messageId: String? = null,
     val timestamp: Long = System.currentTimeMillis(),
     val status: String = "PENDING_REVIEW"
 )

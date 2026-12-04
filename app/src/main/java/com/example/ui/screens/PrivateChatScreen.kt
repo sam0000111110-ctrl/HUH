@@ -391,7 +391,9 @@ fun PrivateChatScreen(
                                 },
                                 loadUnlockProgress = {
                                     viewModel.paidMediaUnlockProgress(friend.id, msg.id)
-                                }
+                                },
+                                // The bubble itself shows this only to the recipient.
+                                onReportMedia = { viewModel.reportPaidMediaMessage(friend.id, friend.name, msg.id) }
                             )
                         }
                     }
@@ -714,7 +716,8 @@ fun ChatMessageBubble(
     paidMediaEnabled: Boolean = false,
     // stage 1..4 unlocks one paid slice; null unlocks everything still locked
     onUnlock: (Int?) -> Unit,
-    loadUnlockProgress: (suspend () -> Float?)? = null
+    loadUnlockProgress: (suspend () -> Float?)? = null,
+    onReportMedia: (() -> Unit)? = null
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -835,7 +838,25 @@ fun ChatMessageBubble(
                 // A paid image is withheld from the buyer until the server charges them:
                 // the message carries only the price, so the bubble must still render.
                 val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
-                if (mediaModel != null || paidLocked) {
+                if (message.mediaRemovedByModeration) {
+                    // Moderation took this image down; nobody sees a dead image.
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF2A2438)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "تم حذف هذا المحتوى بواسطة الإشراف 🛡️",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else if (mediaModel != null || paidLocked) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
@@ -941,6 +962,17 @@ fun ChatMessageBubble(
                             }
                         }
                     }
+                }
+                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && onReportMedia != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "إبلاغ 🚩",
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clickable { onReportMedia() }
+                    )
                 }
             }
         }

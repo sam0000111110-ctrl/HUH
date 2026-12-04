@@ -3313,7 +3313,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _uiNotice.value = if (enabled) "تم إخفاء الدولة والمدينة في المطابقة 🌍" else "سيتم إظهار الدولة والمدينة 📍"
     }
 
-    fun submitUserReport(targetUserId: String, targetUserName: String, reason: String, details: String) {
+    fun submitUserReport(targetUserId: String, targetUserName: String, reason: String, details: String, chatId: String? = null, messageId: String? = null) {
         viewModelScope.launch {
             val me = userProfile.value
             val reporterId = auth?.currentUser?.uid ?: me?.uid.orEmpty()
@@ -3325,7 +3325,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 reporterId = reporterId,
                 reporterName = reporterName,
                 reason = reason,
-                details = details
+                details = details,
+                chatId = chatId,
+                messageId = messageId
             )
             val res = repository.submitUserProfileReport(report)
             _uiNotice.value = if (res.isSuccess) {
@@ -3338,6 +3340,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reportFriend(friendId: String, friendName: String = "مستخدم", reason: String = "سلوك غير لائق", details: String = "") {
         submitUserReport(friendId, friendName, reason, details)
+    }
+
+    /** Reports one specific paid image: the moderation team gets the exact message reference. */
+    fun reportPaidMediaMessage(friendId: String, friendName: String, messageId: String) {
+        val myUid = currentUserUid()
+        val chatId = if (myUid.isNotBlank()) repository.privateChatId(myUid, friendId) else null
+        submitUserReport(friendId, friendName, "محتوى مدفوع غير لائق", "", chatId, messageId)
     }
 
     /** The buyer's reveal progress for a paid image, 0..1, or null when nothing is paid. */

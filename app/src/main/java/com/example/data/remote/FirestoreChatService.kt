@@ -893,6 +893,7 @@ class FirestoreChatService(private val context: Context) {
                             mediaPriceCoins = (doc.getLong("mediaPriceCoins") ?: 0L).toInt(),
                             isUnlocked = doc.getBoolean("isUnlocked") ?: false,
                             unlockProgress = (doc.getDouble("unlockProgress") ?: 0.0).toFloat(),
+                            mediaRemovedByModeration = doc.getBoolean("mediaRemovedByModeration") ?: false,
                             isVoiceMessage = doc.getBoolean("isVoiceMessage") ?: false,
                             voiceDurationSeconds = (doc.getLong("voiceDurationSeconds") ?: 0L).toInt(),
                             voiceFilePath = doc.getString("voiceFilePath"),

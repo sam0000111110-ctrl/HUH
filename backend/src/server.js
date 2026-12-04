@@ -38,6 +38,7 @@ import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
+import { takedownPaidMedia } from './paidMediaTakedown.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -982,6 +983,10 @@ export function createCallServer({
           reportType: body.reportType || 'USER_PROFILE',
           targetUserId: body.targetUserId || null,
           streamId: body.streamId || null,
+          // A report about a specific chat message (e.g. a paid image) carries its
+          // reference, so the moderator sees exactly what was reported.
+          chatId: body.chatId || null,
+          messageId: body.messageId || null,
           reporterUid: user.uid,
           reason: body.reason,
           details: body.details || ''
@@ -1872,6 +1877,14 @@ export function createCallServer({
             status: body.status || 'RESOLVED',
             actionTaken: body.actionTaken || 'WARNING'
           });
+          if (resolved.chatId && resolved.messageId && body.actionTaken === 'REMOVE_MEDIA') {
+            await takedownPaidMedia({
+              adminBridge,
+              fetchImpl,
+              chatId: resolved.chatId,
+              messageId: resolved.messageId
+            });
+          }
           if (resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
             await realtimeEngine.endBroadcast({
               streamId: resolved.streamId,
@@ -1899,6 +1912,20 @@ export function createCallServer({
             }).catch(() => {});
           }
           return sendJson(res, 200, { report: resolved });
+        }
+
+        // Takedown lever for one specific paid image: removes the content from
+        // Storage, deletes the protected payload and tombstones the chat message.
+        if (method === 'POST' && pathname === '/api/admin/paid-media/takedown') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          const body = await readJsonBody(req);
+          const chatId = String(body.chatId || '').trim();
+          const messageId = String(body.messageId || '').trim();
+          if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
+            return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
+          }
+          const result = await takedownPaidMedia({ adminBridge, fetchImpl, chatId, messageId });
+          return sendJson(res, 200, result);
         }
 
         if (method === 'GET' && pathname === '/api/admin/moderation/samples') {
