@@ -57,6 +57,8 @@ function createStatefulPgHarness() {
     giftEvents: [],
     giftCatalogRows: [],
     rankTierRows: [],
+    subscriptions: new Map(),
+    subscriptionGrants: new Map(),
     agencies: new Map(),
     agencyMemberships: new Map(),
     payouts: [],
@@ -108,7 +110,9 @@ function createStatefulPgHarness() {
       callCompletions: new Map(Array.from(src.callCompletions.entries(), ([k, v]) => [k, JSON.parse(JSON.stringify(v))])),
       badgeLevels: new Map(Array.from(src.badgeLevels.entries(), ([k, v]) => [k, { ...v }])),
       broadcasterStats: new Map(Array.from(src.broadcasterStats.entries(), ([k, v]) => [k, { ...v }])),
-      broadcastSessions: new Map(Array.from(src.broadcastSessions.entries(), ([k, v]) => [k, { ...v }]))
+      broadcastSessions: new Map(Array.from(src.broadcastSessions.entries(), ([k, v]) => [k, { ...v }])),
+      subscriptions: new Map(Array.from(src.subscriptions.entries(), ([k, v]) => [k, { ...v }])),
+      subscriptionGrants: new Map(Array.from(src.subscriptionGrants.entries(), ([k, v]) => [k, { ...v }]))
     };
   }
 
@@ -205,6 +209,15 @@ function createStatefulPgHarness() {
       return { rowCount: 0, rows: [] };
     }
     // Gift catalog, gift events and rank tiers (migration 008).
+    // VIP subscription (migration 009): two tables and their indexes, nothing to seed.
+    if (
+      q.includes('CREATE TABLE IF NOT EXISTS subscriptions') ||
+      q.includes('CREATE TABLE IF NOT EXISTS subscription_grants') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_subscription_grants_uid') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_subscriptions_active_until')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
     if (
       q.includes('CREATE TABLE IF NOT EXISTS gift_catalog') ||
       q.includes('CREATE TABLE IF NOT EXISTS gift_events') ||
@@ -912,6 +925,46 @@ function createStatefulPgHarness() {
     }
 
     // Audit logs
+    // VIP subscription runtime queries (migration 009).
+    if (q.startsWith('SELECT * FROM subscriptions WHERE uid = $1')) {
+      const row = state.subscriptions.get(params[0]);
+      return { rowCount: row ? 1 : 0, rows: row ? [{ ...row }] : [] };
+    }
+    if (q.startsWith('INSERT INTO subscription_grants')) {
+      const [grant_key, uid, plan_id, purchase_token, order_id, coins_credited] = params;
+      if (state.subscriptionGrants.has(grant_key)) {
+        return { rowCount: 0, rows: [] };
+      }
+      const row = { grant_key, uid, plan_id, purchase_token, order_id, coins_credited, period_end: null };
+      state.subscriptionGrants.set(grant_key, row);
+      return { rowCount: 1, rows: [{ ...row }] };
+    }
+    if (q.startsWith('SELECT * FROM subscription_grants WHERE grant_key = $1')) {
+      const row = state.subscriptionGrants.get(params[0]);
+      return { rowCount: row ? 1 : 0, rows: row ? [{ ...row }] : [] };
+    }
+    if (q.startsWith('INSERT INTO subscriptions')) {
+      const [uid, plan_id, product_id, active_until, auto_renewing, last_order_id, last_purchase_token] = params;
+      const row = {
+        uid,
+        plan_id,
+        product_id,
+        active_until: new Date(Number(active_until)).toISOString(),
+        auto_renewing,
+        last_order_id,
+        last_purchase_token
+      };
+      state.subscriptions.set(uid, row);
+      return { rowCount: 1, rows: [{ ...row }] };
+    }
+    if (q.startsWith('UPDATE subscriptions')) {
+      const row = state.subscriptions.get(params[0]);
+      if (row) {
+        row.auto_renewing = false;
+        row.active_until = new Date().toISOString();
+      }
+      return { rowCount: row ? 1 : 0, rows: row ? [{ ...row }] : [] };
+    }
     if (q.startsWith('INSERT INTO audit_logs')) {
       let actor_uid, action, target_id, details = {};
       if (q.includes("VALUES ($1,'UPDATE_ECONOMY_CONFIG','economy_config',$2)")) {

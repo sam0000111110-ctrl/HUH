@@ -98,6 +98,9 @@ fun WalletStoreScreen(
     val packages = viewModel.getCoinPackages()
     val playPrices by viewModel.playProductPrices.collectAsStateWithLifecycle()
     val isBillingReady by viewModel.isPlayBillingReady.collectAsStateWithLifecycle()
+    val serverPricing by viewModel.serverPricing.collectAsStateWithLifecycle()
+    val subscription by viewModel.subscriptionStatus.collectAsStateWithLifecycle()
+    val subscriptionPrices by viewModel.subscriptionPrices.collectAsStateWithLifecycle()
     val activity = remember(context) { SecurityUtils.findActivity(context) }
 
     LazyColumn(
@@ -188,6 +191,94 @@ fun WalletStoreScreen(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+        }
+
+        // VIP monthly membership. Hidden unless the server has the plan on sale: the store never
+        // shows a button that would fail at the Play sheet because the SKU does not exist yet.
+        val vipPlan = serverPricing?.subscription
+        if (vipPlan != null) {
+            item {
+                val isMember = subscription?.active == true
+                val untilLabel = if (isMember && (subscription?.activeUntilMs ?: 0L) > 0L) {
+                    SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date(subscription?.activeUntilMs ?: 0L))
+                } else {
+                    ""
+                }
+                val playPrice = subscriptionPrices[vipPlan.productId]
+                    ?: String.format(Locale.US, "\$%.2f", vipPlan.priceUsd)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HuhTheme.colors.gold.copy(alpha = 0.5f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(HuhTheme.colors.gold.copy(alpha = 0.18f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = HuhTheme.colors.gold,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = vipPlan.titleAr.ifBlank { "عضوية VIP الشهرية" },
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HuhTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = if (isMember) {
+                                        "عضويتك فعّالة حتى $untilLabel"
+                                    } else {
+                                        "+${vipPlan.coinsPerPeriod} نقطة كل ${vipPlan.periodDays} يوماً، وتعزيز مجاني للظهور"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = HuhTheme.colors.textSecondary
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (isMember) {
+                            Text(
+                                text = if (subscription?.autoRenewing == true) {
+                                    "تتجدد تلقائياً من Google Play"
+                                } else {
+                                    "لن تتجدد تلقائياً، وتنتهي في نهاية الفترة المدفوعة"
+                                },
+                                fontSize = 11.sp,
+                                color = HuhTheme.colors.textMuted
+                            )
+                        } else {
+                            Button(
+                                onClick = { viewModel.purchaseVipSubscription(activity) },
+                                enabled = isBillingReady,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = HuhTheme.colors.gold,
+                                    contentColor = Color.Black
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "اشترك مقابل $playPrice شهرياً",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
         }
 
         // Daily Free Coins Banner
