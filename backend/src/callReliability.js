@@ -254,7 +254,7 @@ export function resolveCallReliabilityConfig(env = process.env) {
       maxConcurrentCalls: bounded('admission', 'maxConcurrentCalls')
     },
     rollout: {
-      percent: bounded('rollout', 'rolloutPercent')
+      percent: envInt(env, 'CALL_ROLLOUT_PERCENT', CALL_RELIABILITY_BOUNDS.rolloutPercent, base.rollout.percent)
     },
     incoming: {
       pushRetryCount: bounded('incoming', 'pushRetryCount'),
