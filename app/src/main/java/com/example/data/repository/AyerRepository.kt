@@ -24,6 +24,7 @@ import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.UserProfileReport
 import com.example.billing.PlayBillingManager
+import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.ApplyHostRequestDto
@@ -63,7 +64,6 @@ import com.example.data.remote.ReviewHostApplicationRequestDto
 import com.example.data.remote.ReviewModerationSampleRequestDto
 import com.example.data.remote.ReviewPayoutRequestDto
 import com.example.data.remote.SendGiftRequestDto
-import com.example.data.remote.SpendCoinsRequestDto
 import com.example.data.remote.StartStreamRequestDto
 import com.example.data.remote.StreamSessionResponseDto
 import com.example.data.remote.SubmitAgeVerificationRequestDto
@@ -803,39 +803,6 @@ class AyerRepository(
         }
     }
 
-    suspend fun spendPointsForMatch(
-        cost: Int,
-        filterDesc: String,
-        chatType: String = "VIDEO",
-        genderFilter: String = "ANY",
-        countryFilter: String = "ANY"
-    ): Boolean {
-        val api = platformApi
-        val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            val res = runCatching {
-                api.spendCoins(
-                    bearer,
-                    SpendCoinsRequestDto(
-                        amount = cost,
-                        entryType = "MATCH_SPEND",
-                        description = "مطابقة عشوائية ($filterDesc)",
-                        idempotencyKey = "match_${UUID.randomUUID()}",
-                        chatType = chatType,
-                        genderFilter = genderFilter,
-                        countryFilter = countryFilter
-                    )
-                )
-            }.getOrNull() ?: return false
-            if (res.isSuccessful && res.body() != null) {
-                refreshWalletFromBackend()
-                return true
-            }
-            return false
-        }
-        return false
-    }
-
     suspend fun sendGift(gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null): Boolean {
         val api = platformApi ?: return false
         val bearer = getBearerHeader() ?: return false
@@ -1488,6 +1455,17 @@ class AyerRepository(
         val res = runCatching { api.getGiftCatalog() }.getOrNull() ?: return bundled
         if (!res.isSuccessful) return bundled
         return GiftCatalogMapper.resolveCatalog(res.body()?.gifts, bundled)
+    }
+
+    /**
+     * The server's price list. The app shows these numbers instead of its own constants;
+     * a null answer means the server is unreachable and the bundled constants are used.
+     */
+    suspend fun fetchPricing(): com.example.data.remote.ServerPricing? {
+        val api = platformApi ?: return null
+        val res = runCatching { api.getPricing() }.getOrNull() ?: return null
+        if (!res.isSuccessful) return null
+        return res.body()?.toServerPricing()
     }
 
     /** The public gift feed: newest public gifts across the app. */

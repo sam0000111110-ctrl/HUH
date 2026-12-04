@@ -140,6 +140,9 @@ const SPEND_DESCRIPTIONS = Object.freeze({
 
 export const MAX_PAID_MEDIA_COINS = 5000;
 
+// The gift prices as shipped. NOT a pricing source any more: gifts are priced from the live
+// `gift_catalog` table (admin panel). This constant stays as the reference the seeded catalog
+// is checked against, so a seed change that silently re-prices an existing gift is caught.
 export const SERVER_GIFT_CATALOG = Object.freeze({
   gift_rose: Object.freeze({ giftId: 'gift_rose', name: 'وردة حمراء 🌹', coinsCost: 5 }),
   gift_heart: Object.freeze({ giftId: 'gift_heart', name: 'قلب نيون 💖', coinsCost: 15 }),
@@ -275,30 +278,6 @@ export function assertAdultVerified(user) {
   if (!user.ageVerified && !user.isAdmin) {
     throw new CallEngineError('AGE_VERIFICATION_REQUIRED', 'يلزم توثيق العمر (+18) واعتماده قبل استخدام هذه الميزة.', 403);
   }
-}
-
-function validateAndResolveGift({ giftId, coinsCost, allowMediaUnlock = false }) {
-  const cleanGiftId = String(giftId || '').trim();
-  // Paid-media unlock is not a catalog gift: the server reads the price from the
-  // protected media document and passes it here, so the client never sets a price.
-  if (allowMediaUnlock && cleanGiftId.startsWith('media_')) {
-    const price = Number(coinsCost);
-    if (!Number.isInteger(price) || price <= 0 || price > MAX_PAID_MEDIA_COINS) {
-      throw new CallEngineError('INVALID_MEDIA_PRICE', 'سعر فتح المحتوى المدفوع غير صالح', 400);
-    }
-    return { giftId: cleanGiftId, name: 'فتح محتوى خاص 🔓', coinsCost: price };
-  }
-  const item = SERVER_GIFT_CATALOG[cleanGiftId];
-  if (!item) {
-    throw new CallEngineError('UNKNOWN_GIFT_ID', 'معرف الهدية غير معتمد في كتالوج الخادم', 400);
-  }
-  if (coinsCost !== undefined && coinsCost !== null && Number(coinsCost) !== item.coinsCost) {
-    throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخادم', 400, {
-      expectedCoinsCost: item.coinsCost,
-      receivedCoinsCost: Number(coinsCost)
-    });
-  }
-  return item;
 }
 
 function validateCommissionPair(hostPct, agentPct) {
