@@ -15,6 +15,9 @@ import { CallEngineError } from './callEngine.js';
 export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
 export const PAID_MEDIA_PREFIX = 'paid_media/';
 export const CHAT_MEDIA_PREFIX = 'private_chats/';
+// Backend-owned destination for delivered tiers: clients read, only the backend writes,
+// so a seller cannot delete the content out from under a paying buyer.
+export const DELIVERED_MEDIA_PREFIX = 'delivered_paid/';
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
 /** Parses a Firebase Storage download URL into { bucket, objectPath }, or null. */
@@ -31,6 +34,35 @@ export function parseStorageDownloadUrl(value) {
 
 export function buildStorageDownloadUrl(bucket, objectPath, token) {
   return `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media&token=${encodeURIComponent(token)}`;
+}
+
+/** True when the gated object still exists (a seller can delete their own upload). */
+export async function paidMediaObjectExists({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '' }) {
+  let objectPath = String(mediaStoragePath || '').trim();
+  let bucket = '';
+  if (objectPath) {
+    bucket = parseStorageDownloadUrl(mediaUri)?.bucket || '';
+  } else {
+    const parsed = parseStorageDownloadUrl(mediaUri);
+    if (parsed) {
+      bucket = parsed.bucket;
+      objectPath = parsed.objectPath;
+    }
+  }
+  // Inline data URIs live inside the document: nothing to check.
+  if (!objectPath || !objectPath.startsWith(PAID_MEDIA_PREFIX)) return true;
+  if (!bucket) {
+    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+    if (!projectId) return true;
+    bucket = `${projectId}.appspot.com`;
+  }
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const res = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (res.status === 404) return false;
+  return res.ok;
 }
 
 /**
@@ -77,7 +109,7 @@ export async function deliverPaidMediaToChat({
   }
 
   const ext = objectPath.includes('.') ? objectPath.slice(objectPath.lastIndexOf('.')) : '';
-  const toPath = `${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${objectSuffix}${ext}`;
+  const toPath = `${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}${objectSuffix}${ext}`;
   const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
   const copyRes = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
