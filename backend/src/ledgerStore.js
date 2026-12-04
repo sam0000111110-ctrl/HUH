@@ -14,7 +14,8 @@ import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
-import { BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
+import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
+import { resolveSubscriptionPlan } from './subscriptions.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -384,6 +385,10 @@ export class MemoryLedgerStore {
     this.holds = new Map(); // holdId -> hold
     this.holdIdempotency = new Map(); // idempotencyKey -> holdId
     this.iapTokens = new Map();
+    // Subscriptions: one row per account plus one grant row per paid period, so a
+    // re-delivered renewal cannot credit a second allowance.
+    this.subscriptions = new Map();
+    this.subscriptionGrants = new Map();
     this.agencies = new Map();
     this.agencyMemberships = new Map();
     this.payoutRequests = new Map();
@@ -944,7 +949,7 @@ export class MemoryLedgerStore {
   _activeBoostUntilSync(uid) {
     let latest = 0;
     for (const entry of this.ledger) {
-      if (entry.uid !== uid || entry.entryType !== BOOST_ENTRY_TYPE) continue;
+      if (entry.uid !== uid || !BOOST_ENTRY_TYPES.includes(entry.entryType)) continue;
       const at = Number(entry.createdAtMs) || 0;
       if (at > latest) latest = at;
     }
@@ -953,6 +958,134 @@ export class MemoryLedgerStore {
 
   async getActiveBoostUntil(uid) {
     return this._withLock(() => this._activeBoostUntilSync(uid));
+  }
+
+
+  /** The subscription as the app may show it: no tokens, no order ids, no money in it. */
+  _subscriptionViewSync(uid) {
+    const row = this.subscriptions.get(uid) || null;
+    const plan = row ? resolveSubscriptionPlan(row.planId) : null;
+    const until = Number(row?.activeUntilMs) || 0;
+    const active = until > this.now();
+    return {
+      active,
+      planId: row?.planId || null,
+      productId: row?.productId || null,
+      activeUntilMs: until,
+      autoRenewing: Boolean(row?.autoRenewing),
+      badge: active && plan ? plan.badge : null,
+      coinsPerPeriod: plan ? plan.coinsPerPeriod : 0,
+      includesMonthlyBoost: Boolean(plan?.includesMonthlyBoost)
+    };
+  }
+
+  /**
+   * Grants one paid subscription period: the allowance, the active-until date, and the boost
+   * the plan includes. Keyed on the Play order id, because Google re-delivers the same renewal
+   * and the client retries the same token; neither may credit twice.
+   */
+  async grantSubscriptionPeriod({
+    uid,
+    displayName = '',
+    email = '',
+    planId,
+    productId,
+    purchaseToken,
+    orderId = null,
+    activeUntilMs,
+    autoRenewing = false,
+    priceUsd = 0,
+    verificationSource = 'google_play_androidpublisher_v3'
+  }) {
+    return this._withLock(() => {
+      if (!uid || !purchaseToken) {
+        throw new CallEngineError('INVALID_SUBSCRIPTION_PAYLOAD', 'بيانات الاشتراك غير مكتملة', 400);
+      }
+      const until = Number(activeUntilMs) || 0;
+      if (until <= 0) {
+        throw new CallEngineError('INVALID_SUBSCRIPTION_PERIOD', 'تاريخ انتهاء الاشتراك غير صالح', 400);
+      }
+      const plan = resolveSubscriptionPlan(planId || productId);
+      if (!plan) {
+        throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
+      }
+      const grantKey = `${purchaseToken}:${orderId || until}`;
+      const prior = this.subscriptionGrants.get(grantKey);
+      if (prior) {
+        const { wallet } = this._ensureUserSync({ uid });
+        return { wallet: { ...wallet }, creditedCoins: prior.coinsCredited, duplicate: true, subscription: this._subscriptionViewSync(uid) };
+      }
+      const { user, wallet } = this._ensureUserSync({ uid, displayName, email });
+      assertAccountActive(user);
+      const nowMs = this.now();
+      const coins = Number(plan.coinsPerPeriod) || 0;
+      wallet.pointsBalance += coins;
+      wallet.totalAccumulatedPoints += coins;
+      wallet.updatedAtMs = nowMs;
+      this._appendLedgerSync({
+        uid,
+        entryType: 'SUBSCRIPTION_GRANT',
+        bucket: 'POINTS',
+        delta: coins,
+        balanceAfter: wallet.pointsBalance,
+        idempotencyKey: `sub_grant_${grantKey}`,
+        referenceId: orderId || purchaseToken,
+        description: `نقاط العضوية الشهرية (+${coins} نقطة)`,
+        metadata: { planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until }
+      });
+      this.subscriptions.set(uid, {
+        planId: plan.planId,
+        productId: plan.productId,
+        activeUntilMs: until,
+        autoRenewing: Boolean(autoRenewing),
+        lastOrderId: orderId,
+        lastPurchaseToken: purchaseToken,
+        priceUsd: Number(priceUsd) || 0,
+        verificationSource,
+        updatedAtMs: nowMs
+      });
+      this.subscriptionGrants.set(grantKey, {
+        uid,
+        planId: plan.planId,
+        coinsCredited: coins,
+        orderId,
+        purchaseToken,
+        activeUntilMs: until,
+        grantedAtMs: nowMs
+      });
+      if (plan.includesMonthlyBoost) {
+        this._appendLedgerSync({
+          uid,
+          entryType: SUBSCRIPTION_BOOST_ENTRY_TYPE,
+          bucket: 'POINTS',
+          delta: 0,
+          balanceAfter: wallet.pointsBalance,
+          idempotencyKey: `sub_boost_${grantKey}`,
+          referenceId: orderId || purchaseToken,
+          description: 'تعزيز مجاني ضمن العضوية (24 ساعة)',
+          metadata: { planId: plan.planId, purchaseToken, orderId }
+        });
+      }
+      return { wallet: { ...wallet }, creditedCoins: coins, duplicate: false, subscription: this._subscriptionViewSync(uid) };
+    });
+  }
+
+  async getSubscription(uid) {
+    return this._withLock(() => this._subscriptionViewSync(uid));
+  }
+
+  /** Play says the subscription is over (expired, revoked, refunded). Access ends now. */
+  async endSubscription(uid, { reason = 'EXPIRED' } = {}) {
+    return this._withLock(() => {
+      const row = this.subscriptions.get(uid);
+      if (!row) return { ended: false, subscription: this._subscriptionViewSync(uid) };
+      row.autoRenewing = false;
+      row.activeUntilMs = Math.min(Number(row.activeUntilMs) || 0, this.now());
+      row.endReason = reason;
+      row.updatedAtMs = this.now();
+      this.subscriptions.set(uid, row);
+      return { ended: true, subscription: this._subscriptionViewSync(uid) };
+    });
   }
 
   async getWalletSummary(uid, limit = 50) {
@@ -970,7 +1103,8 @@ export class MemoryLedgerStore {
       return {
         user: { ...user },
         wallet: { ...wallet },
-        transactions: entries
+        transactions: entries,
+        subscription: this._subscriptionViewSync(uid)
       };
     });
   }
@@ -3338,11 +3472,173 @@ export class PostgresLedgerStore {
 
   async getActiveBoostUntil(uid) {
     const res = await this.pool.query(
-      `SELECT max(created_at) AS latest FROM ledger_entries WHERE uid = $1 AND entry_type = $2`,
-      [uid, BOOST_ENTRY_TYPE]
+      `SELECT max(created_at) AS latest FROM ledger_entries WHERE uid = $1 AND entry_type = ANY($2)`,
+      [uid, BOOST_ENTRY_TYPES]
     );
     const latest = res.rows[0]?.latest ? new Date(res.rows[0].latest).getTime() : 0;
     return boostExpiryFrom(latest);
+  }
+
+
+  async _subscriptionViewTx(c, uid) {
+    const res = await c.query(`SELECT * FROM subscriptions WHERE uid = $1`, [uid]);
+    const row = res.rows[0] || null;
+    const plan = row ? resolveSubscriptionPlan(row.plan_id) : null;
+    const until = row?.active_until ? new Date(row.active_until).getTime() : 0;
+    const active = until > this.now();
+    return {
+      active,
+      planId: row?.plan_id || null,
+      productId: row?.product_id || null,
+      activeUntilMs: until,
+      autoRenewing: Boolean(row?.auto_renewing),
+      badge: active && plan ? plan.badge : null,
+      coinsPerPeriod: plan ? plan.coinsPerPeriod : 0,
+      includesMonthlyBoost: Boolean(plan?.includesMonthlyBoost)
+    };
+  }
+
+  async grantSubscriptionPeriod({
+    uid,
+    displayName = '',
+    email = '',
+    planId,
+    productId,
+    purchaseToken,
+    orderId = null,
+    activeUntilMs,
+    autoRenewing = false,
+    priceUsd = 0,
+    verificationSource = 'google_play_androidpublisher_v3'
+  }) {
+    return this._withTx(async (c) => {
+      if (!uid || !purchaseToken) {
+        throw new CallEngineError('INVALID_SUBSCRIPTION_PAYLOAD', 'بيانات الاشتراك غير مكتملة', 400);
+      }
+      const until = Number(activeUntilMs) || 0;
+      if (until <= 0) {
+        throw new CallEngineError('INVALID_SUBSCRIPTION_PERIOD', 'تاريخ انتهاء الاشتراك غير صالح', 400);
+      }
+      const plan = resolveSubscriptionPlan(planId || productId);
+      if (!plan) {
+        throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
+      }
+      const grantKey = `${purchaseToken}:${orderId || until}`;
+      const insGrant = await c.query(
+        `INSERT INTO subscription_grants (grant_key, uid, plan_id, purchase_token, order_id, coins_credited, period_end)
+         VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0))
+         ON CONFLICT (grant_key) DO NOTHING
+         RETURNING *`,
+        [grantKey, uid, plan.planId, purchaseToken, orderId, Number(plan.coinsPerPeriod) || 0, until]
+      );
+      if (insGrant.rowCount === 0) {
+        const existing = await c.query(`SELECT * FROM subscription_grants WHERE grant_key = $1`, [grantKey]);
+        const exRow = existing.rows[0];
+        if (exRow && exRow.uid === uid) {
+          const { wallet } = await this._ensureUserTx(c, { uid, displayName, email });
+          return {
+            wallet,
+            creditedCoins: Number(exRow.coins_credited),
+            duplicate: true,
+            subscription: await this._subscriptionViewTx(c, uid)
+          };
+        }
+        throw new CallEngineError('DUPLICATE_SUBSCRIPTION_TOKEN_OTHER_USER', 'رمز الاشتراك مسجل لحساب مستخدم آخر', 409);
+      }
+      const { user, wallet } = await this._ensureUserTx(c, { uid, displayName, email });
+      assertAccountActive(user);
+      const coins = Number(plan.coinsPerPeriod) || 0;
+      const upd = await c.query(
+        `UPDATE wallet_accounts
+         SET points_balance = points_balance + $1,
+             total_accumulated_points = total_accumulated_points + $1,
+             updated_at = NOW()
+         WHERE uid = $2
+         RETURNING *`,
+        [coins, uid]
+      );
+      const updatedWallet = this._mapWallet(upd.rows[0]);
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'SUBSCRIPTION_GRANT','POINTS',$3,$4,$5,$6,$7,$8)`,
+        [
+          crypto.randomUUID(),
+          uid,
+          coins,
+          updatedWallet.pointsBalance,
+          `sub_grant_${grantKey}`,
+          orderId || purchaseToken,
+          `نقاط العضوية الشهرية (+${coins} نقطة)`,
+          JSON.stringify({ planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until })
+        ]
+      );
+      await c.query(
+        `INSERT INTO subscriptions (uid, plan_id, product_id, active_until, auto_renewing, last_order_id, last_purchase_token, price_usd, verification_source, updated_at)
+         VALUES ($1,$2,$3,to_timestamp($4 / 1000.0),$5,$6,$7,$8,$9,NOW())
+         ON CONFLICT (uid) DO UPDATE SET
+           plan_id = EXCLUDED.plan_id,
+           product_id = EXCLUDED.product_id,
+           active_until = GREATEST(subscriptions.active_until, EXCLUDED.active_until),
+           auto_renewing = EXCLUDED.auto_renewing,
+           last_order_id = EXCLUDED.last_order_id,
+           last_purchase_token = EXCLUDED.last_purchase_token,
+           price_usd = EXCLUDED.price_usd,
+           verification_source = EXCLUDED.verification_source,
+           updated_at = NOW()`,
+        [uid, plan.planId, plan.productId, until, Boolean(autoRenewing), orderId, purchaseToken, Number(priceUsd) || 0, verificationSource]
+      );
+      if (plan.includesMonthlyBoost) {
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'SUBSCRIPTION_BOOST','POINTS',0,$3,$4,$5,$6,$7)`,
+          [
+            crypto.randomUUID(),
+            uid,
+            updatedWallet.pointsBalance,
+            `sub_boost_${grantKey}`,
+            orderId || purchaseToken,
+            'تعزيز مجاني ضمن العضوية (24 ساعة)',
+            JSON.stringify({ planId: plan.planId, purchaseToken, orderId })
+          ]
+        );
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details)
+         VALUES ($1, 'SUBSCRIPTION_GRANTED', $2, $3)`,
+        [uid, plan.planId, JSON.stringify({ coins, activeUntilMs: until, orderId, autoRenewing })]
+      );
+      return {
+        wallet: updatedWallet,
+        creditedCoins: coins,
+        duplicate: false,
+        subscription: await this._subscriptionViewTx(c, uid)
+      };
+    });
+  }
+
+  async getSubscription(uid) {
+    return this._withTx((c) => this._subscriptionViewTx(c, uid));
+  }
+
+  async endSubscription(uid, { reason = 'EXPIRED' } = {}) {
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `UPDATE subscriptions
+         SET auto_renewing = FALSE, active_until = LEAST(active_until, NOW()), updated_at = NOW()
+         WHERE uid = $1
+         RETURNING *`,
+        [uid]
+      );
+      const ended = res.rowCount > 0;
+      if (ended) {
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details)
+           VALUES ($1, 'SUBSCRIPTION_ENDED', $2, $3)`,
+          [uid, reason, JSON.stringify({ reason })]
+        );
+      }
+      return { ended, subscription: await this._subscriptionViewTx(c, uid) };
+    });
   }
 
   async getWalletSummary(uid, limit = 50) {
@@ -3355,6 +3651,7 @@ export class PostgresLedgerStore {
       return {
         user,
         wallet,
+        subscription: await this._subscriptionViewTx(c, uid),
         transactions: txRes.rows.map((e) => ({
           id: Number(e.id),
           entryUuid: e.entry_uuid,

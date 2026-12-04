@@ -111,7 +111,9 @@ data class WalletSummaryResponseDto(
     val user: BackendUserDto,
     val wallet: BackendWalletDto,
     val transactions: List<BackendLedgerEntryDto> = emptyList(),
-    val featureFlags: FeatureFlagsDto = FeatureFlagsDto()
+    val featureFlags: FeatureFlagsDto = FeatureFlagsDto(),
+    // Null when the server build predates subscriptions, which is the same as "not a member".
+    val subscription: SubscriptionStatusDto? = null
 )
 
 @Keep
@@ -855,6 +857,12 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Body body: UnlockPaidMediaRequestDto
     ): Response<WalletSummaryResponseDto>
+
+    @POST("api/billing/verify-play-subscription")
+    suspend fun verifyPlaySubscription(
+        @Header("Authorization") bearerToken: String,
+        @Body body: VerifyPlaySubscriptionRequestDto
+    ): Response<VerifyPlaySubscriptionResponseDto>
 
     @POST("api/billing/verify-play-purchase")
     suspend fun verifyPlayPurchase(
