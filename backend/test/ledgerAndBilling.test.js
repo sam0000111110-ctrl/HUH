@@ -1,3 +1,5 @@
+// These tests exercise payout flow, not the settlement hold (covered in paymentsSettlementHold.test.js).
+process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

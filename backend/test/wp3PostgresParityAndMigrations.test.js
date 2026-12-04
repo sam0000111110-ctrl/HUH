@@ -1,3 +1,5 @@
+// These tests exercise payout flow, not the settlement hold (covered in paymentsSettlementHold.test.js).
+process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -1408,7 +1410,7 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
   }
 
   // Verify database-level triggers & ON DELETE RESTRICT protections on ledger_entries & users
-  const pgStore = new PostgresLedgerStore({ pool: harness.pool, env: { BANK_ENCRYPTION_KEY: 'wp3-c6-key' } });
+  const pgStore = new PostgresLedgerStore({ pool: harness.pool, env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'wp3-c6-key' } });
   await pgStore.creditPlayPurchase({
     uid: 'fin_protected_user',
     packageId: 'pkg_100',
@@ -1436,7 +1438,7 @@ test('WP-3 C1: Shared contract test suite passes identically on MemoryLedgerStor
   await runSharedLedgerContractTests(async (clock) => {
     const store = new MemoryLedgerStore({
       nowProvider: clock,
-      env: { BANK_ENCRYPTION_KEY: 'wp3-shared-contract-key' },
+      env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'wp3-shared-contract-key' },
       payoutHoldMs: 24 * 60 * 60 * 1000
     });
     await store.init();
@@ -1448,7 +1450,7 @@ test('WP-3 C1: Shared contract test suite passes identically on MemoryLedgerStor
     const store = new PostgresLedgerStore({
       pool: harness.pool,
       nowProvider: clock,
-      env: { BANK_ENCRYPTION_KEY: 'wp3-shared-contract-key' },
+      env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'wp3-shared-contract-key' },
       payoutHoldMs: 24 * 60 * 60 * 1000
     });
     await store.init();

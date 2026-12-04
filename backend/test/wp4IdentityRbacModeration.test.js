@@ -1,3 +1,5 @@
+// These tests exercise payout flow, not the settlement hold (covered in paymentsSettlementHold.test.js).
+process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
@@ -28,7 +30,7 @@ function startWp4Server({
   const closedRooms = [];
   const ledger = new MemoryLedgerStore({
     nowProvider: () => nowMsRef.value,
-    env: { BANK_ENCRYPTION_KEY: 'wp4-test-bank-key' },
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'wp4-test-bank-key' },
     ageVerificationProvider
   });
   const firebaseAdminBridge = new FirebaseAdminBridge({
