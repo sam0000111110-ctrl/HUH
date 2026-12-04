@@ -1,9 +1,20 @@
+# One CI for the repo. Every job here is a real check of this project (no stack sniffing):
+#   backend        - Node suite, npm audit, Docker build
+#   firestore-rules- rules tests on the emulator
+#   android        - unit tests, plus lint and the R8 build as diagnostics
+#   secret-scan    - gitleaks over the history
+#   hygiene        - merge-conflict markers and a change-impact summary
+#   gate           - "CI gate": one check to require, green only when the jobs above passed
+# The call path has its own workflow (call-reliability.yml) so a call change is tested hard
+# without waiting for the app to build; it is a separate status, not part of this gate.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # A merge queue, if this repo ever turns one on, runs the same checks on the merged result.
+  merge_group:
 
 # Runner routing. GitHub-hosted (ubuntu-latest) is the safe default; the
 # self-hosted WSL runner is only used when repo variable
@@ -26,6 +37,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -44,6 +56,7 @@ jobs:
         run: docker build -t huh-backend:ci backend
   firestore-rules:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,6 +72,7 @@ jobs:
           npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
   android:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -124,6 +138,7 @@ jobs:
         run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
   secret-scan:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,3 +146,70 @@ jobs:
       - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Cheap checks that apply to every change and do not need a toolchain.
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Merge-conflict markers
+        run: |
+          set -euo pipefail
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md' ':!*.mdx'; then
+            echo "::error::Unresolved merge conflict markers found."
+            exit 1
+          fi
+          echo "No conflict markers."
+      - name: Change impact
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE...$HEAD" > changed.txt || true
+          total=$(wc -l < changed.txt)
+          tests=$(grep -Ec '(^|/)(tests?|__tests__|spec|e2e)/|\.(test|spec)\.[a-z]+$' changed.txt || true)
+          docs=$(grep -Ec '\.(md|txt|rst)$|^docs/' changed.txt || true)
+          src=$(( total - tests - docs )); [ "$src" -lt 0 ] && src=0
+          sensitive=$(grep -E '^\.github/workflows/|^backend/src/|^app/src/main/|^firestore\.rules|^backend/migrations/' changed.txt || true)
+          {
+            echo "## Change impact"
+            echo ""
+            echo "| Files changed | Source | Tests | Docs |"
+            echo "|---|---|---|---|"
+            echo "| $total | $src | $tests | $docs |"
+            if [ -n "$sensitive" ]; then
+              echo ""
+              echo "### Sensitive paths touched"
+              echo '```'
+              echo "$sensitive" | head -40
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$src" -gt 0 ] && [ "$tests" -eq 0 ]; then
+            echo "::warning::Source files changed but no test files changed. Is the new behavior covered?"
+          fi
+          if [ "$total" -gt 50 ]; then
+            echo "::warning::Large change ($total files). Consider splitting the PR."
+          fi
+
+  # The single check to require in branch rules. It only reads the results of the jobs above:
+  # a skipped job counts as "not applicable", anything else has to be success.
+  gate:
+    name: CI gate
+    if: always()
+    needs: [backend, firestore-rules, android, secret-scan, hygiene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed (skipped = not applicable)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
