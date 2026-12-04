@@ -1092,7 +1092,7 @@ export function createCallServer({
           uid: user.uid,
           amount: requiredCost,
           purpose: 'MATCH_HOLD',
-          idempotencyKey: body.idempotencyKey || `match_hold_${user.uid}_${crypto.randomUUID()}`
+          idempotencyKey: body.idempotencyKey ? `c:${user.uid}:${String(body.idempotencyKey).trim()}` : `match_hold_${user.uid}_${crypto.randomUUID()}`
         });
 
         const blockedUids = await activeLedger.getBlockedUsers(user.uid);
