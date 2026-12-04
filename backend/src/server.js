@@ -8,7 +8,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
-import { assertAccountActive, assertAdultVerified, COINS_PER_USD, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
+import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase } from './playBillingVerifier.js';
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
@@ -507,6 +507,7 @@ export function createCallServer({
         return sendJson(res, 200, buildPricingView({
           callCoinsPerMinute: callEngine.coinsPerMinute,
           economyConfig,
+          dailyBonusCoins: DAILY_BONUS_COINS,
           coinsPerUsd: COINS_PER_USD
         }));
       }

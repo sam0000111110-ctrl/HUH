@@ -76,6 +76,7 @@ test('the filter surcharge in the price list is the surcharge the server applies
 test('the price view carries the live economy numbers, not hardcoded ones', () => {
   const view = buildPricingView({
     callCoinsPerMinute: 7,
+    dailyBonusCoins: 10,
     coinsPerUsd: 250,
     economyConfig: {
       hostCommissionPercent: 55,
@@ -108,6 +109,8 @@ test('GET /api/pricing is public and returns the server call price', async () =>
       assert.equal(row.amount, calculateMatchCost(row));
     }
     assert.ok(body.dailyFreeRewardCapCoins > 0);
+    assert.equal(body.dailyBonusCoins, 10, 'the daily bonus must not be published as 0');
+    assert.ok(body.minPayoutCoins >= 1);
     assert.ok(body.commissions.minPlatformPercent >= 15);
   } finally {
     await srv.close();

@@ -45,17 +45,19 @@ export function buildMatchPriceTable() {
  * @param {object} input.economyConfig           from the ledger's economy config
  * @param {number} input.coinsPerUsd             coin-to-dollar rate used for payouts
  */
-export function buildPricingView({ callCoinsPerMinute = 5, economyConfig = {}, coinsPerUsd = 100 } = {}) {
+export function buildPricingView({ callCoinsPerMinute = 5, economyConfig = {}, dailyBonusCoins = 0, coinsPerUsd = 100 } = {}) {
   const cfg = economyConfig || {};
   return {
     matchCosts: { ...MATCH_COSTS },
     matchFilterSurcharge: MATCH_FILTER_SURCHARGE,
     matchPriceTable: buildMatchPriceTable(),
     callCoinsPerMinute: Number.isFinite(Number(callCoinsPerMinute)) ? Number(callCoinsPerMinute) : 5,
-    dailyBonusCoins: Number(cfg.dailyBonusCoins || 0),
+    // The daily bonus is a constant, not part of the economy config row, so it is passed in
+    // explicitly: reading it from the config alone would publish a 0 the app would show.
+    dailyBonusCoins: Number(dailyBonusCoins || cfg.dailyBonusCoins || 0),
     dailyFreeRewardCapCoins: Number(cfg.dailyFreeRewardCapCoins || 0),
     minPayoutCoins: Number(cfg.minPayoutCoins || 0),
-    coinsPerUsd: Number(coinsPerUsd),
+    coinsPerUsd: Number(cfg.coinsPerUsd || coinsPerUsd),
     commissions: {
       hostCommissionPercent: Number(cfg.hostCommissionPercent || 0),
       agentCommissionPercent: Number(cfg.agentCommissionPercent || 0),
