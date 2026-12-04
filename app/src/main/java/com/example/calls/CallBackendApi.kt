@@ -221,6 +221,7 @@ interface CallBackendApi {
             val client = OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
+                .addInterceptor(com.example.util.AppCheckInterceptor())
                 .addInterceptor(logger)
                 .build()
 

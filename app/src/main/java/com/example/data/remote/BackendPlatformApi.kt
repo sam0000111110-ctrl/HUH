@@ -1137,6 +1137,7 @@ interface BackendPlatformApi {
             val client = OkHttpClient.Builder()
                 .connectTimeout(12, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
+                .addInterceptor(com.example.util.AppCheckInterceptor())
                 .addInterceptor(logger)
                 .build()
 

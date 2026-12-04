@@ -34,7 +34,7 @@ import {
   weakEtag
 } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
-import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from './appCheck.js';
+import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, APP_CHECK_MODES } from './appCheck.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
@@ -388,6 +388,7 @@ export function createCallServer({
   const metrics = createMetrics();
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
+  const moneyAppCheckMode = resolveAppCheckMode({ APP_CHECK_MODE: env.APP_CHECK_MONEY_MODE });
   const server = http.createServer(async (req, res) => {
     const startedAtNs = process.hrtime.bigint();
     const requestId = crypto.randomUUID();
@@ -449,6 +450,24 @@ export function createCallServer({
             });
           }
           console.warn(`[ayer-calls-backend] app-check shadow rejection: ${verdict.reason}`);
+        }
+      }
+
+      // Money routes can require a genuine-app proof on their own, independent of the global
+      // APP_CHECK_MODE, so Sam can ramp: global shadow first, then APP_CHECK_MONEY_MODE=enforce.
+      // Fail closed: when enforcing, a missing, invalid or unverifiable token is rejected.
+      if (moneyAppCheckMode !== APP_CHECK_MODES.OFF && method === 'POST' && MONEY_ROUTES.has(pathname)) {
+        const verdict = await appCheck.verify(req.headers['x-firebase-appcheck']);
+        if (!verdict.ok) {
+          metrics.inc('money_app_check_rejected_total', { route: pathname, mode: moneyAppCheckMode });
+          if (moneyAppCheckMode === APP_CHECK_MODES.ENFORCE) {
+            return sendJson(res, 401, {
+              error: 'APP_CHECK_REQUIRED',
+              message: 'تعذر التحقق من التطبيق الأصلي. حدّث التطبيق من Google Play وحاول مرة أخرى.',
+              reason: verdict.reason
+            });
+          }
+          console.warn(`[ayer-calls-backend] money-route app-check shadow rejection: ${verdict.reason}`);
         }
       }
 

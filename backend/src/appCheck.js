@@ -118,7 +118,10 @@ export function createAppCheckVerifier({
     if (exp + CLOCK_SKEW_SECONDS < nowSec) return { ok: false, reason: 'EXPIRED' };
 
     const aud = String(payload.aud || '');
-    if (projectNumber && aud !== projectNumber) return { ok: false, reason: 'INVALID_AUDIENCE' };
+    // Without a pinned project number any attacker's own Firebase project would mint a token
+    // that passes (the issuer is derived from `aud`), so an unpinned verifier fails closed.
+    if (!projectNumber) return { ok: false, reason: 'PROJECT_NUMBER_NOT_CONFIGURED' };
+    if (aud !== projectNumber) return { ok: false, reason: 'INVALID_AUDIENCE' };
     const expectedIssuer = `https://firebaseappcheck.googleapis.com/${aud || projectNumber}`;
     if (String(payload.iss || '') !== expectedIssuer) return { ok: false, reason: 'INVALID_ISSUER' };
 
