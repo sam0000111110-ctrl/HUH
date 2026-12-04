@@ -739,6 +739,44 @@ class AyerRepository(
         }
     }
 
+    /** Server-side profile boost state: when it runs out and what one costs. */
+    suspend fun fetchBoostStatus(): com.example.data.remote.BoostStatusDto? {
+        val api = platformApi ?: return null
+        val bearer = getBearerHeader() ?: return null
+        return try {
+            val res = api.getBoostStatus(bearer)
+            if (res.isSuccessful) res.body() else null
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Buys a profile boost. Returns the new expiry, or the server's own message when the
+     * balance is short. The price is the server's; the amount here is only what the UI showed.
+     */
+    suspend fun purchaseProfileBoost(amountCoins: Int): Result<Long> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن الشراء بدون اتصال بالخادم المالي."))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول أولاً."))
+        return try {
+            val res = api.buyProfileBoost(
+                bearer,
+                com.example.data.remote.BoostPurchaseRequestDto(
+                    amount = amountCoins,
+                    idempotencyKey = "boost_${java.util.UUID.randomUUID()}"
+                )
+            )
+            if (res.isSuccessful && res.body() != null) {
+                refreshWalletFromBackend()
+                Result.success(res.body()!!.boostedUntilMs)
+            } else {
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تفعيل تعزيز الظهور.")))
+            }
+        } catch (t: Throwable) {
+            Result.failure(IllegalStateException(t.localizedMessage ?: "تعذر الاتصال بالخادم المالي."))
+        }
+    }
+
     suspend fun refreshWalletFromBackend(): Result<Unit> {
         val api = platformApi ?: return Result.failure(IllegalStateException("الخادم المالي غير مهيأ"))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل دخول صالح"))

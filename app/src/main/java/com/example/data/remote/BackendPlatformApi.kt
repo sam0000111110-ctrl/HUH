@@ -190,6 +190,28 @@ data class ChatPushNotifyRequestDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class BoostStatusDto(
+    val boostedUntilMs: Long = 0L,
+    val coinsCost: Int = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BoostPurchaseRequestDto(
+    val entryType: String = "BOOST_PROFILE",
+    val amount: Int,
+    val idempotencyKey: String
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class BoostPurchaseResponseDto(
+    val coinsCost: Int = 0,
+    val boostedUntilMs: Long = 0L
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class VerifyPlayPurchaseResponseDto(
     val wallet: BackendWalletDto,
     val creditedCoins: Int = 0,
@@ -795,6 +817,22 @@ interface BackendPlatformApi {
     /** The prices the server will charge, for the UI to display. Public, no auth needed. */
     @GET("api/pricing")
     suspend fun getPricing(): Response<PricingDto>
+
+    /** Profile boost: the server price and when the current one runs out. */
+    @GET("api/boost/status")
+    suspend fun getBoostStatus(
+        @Header("Authorization") bearerToken: String
+    ): Response<BoostStatusDto>
+
+    /**
+     * Buy a 24-hour profile boost. The server prices it; `amount` is only a claim it verifies,
+     * so a modified client cannot buy attention for one coin.
+     */
+    @POST("api/wallet/spend")
+    suspend fun buyProfileBoost(
+        @Header("Authorization") bearerToken: String,
+        @Body body: BoostPurchaseRequestDto
+    ): Response<BoostPurchaseResponseDto>
 
     /** The public gift feed: what makes a gift visible to everyone, not only to the two people. */
     @GET("api/gifts/feed")
