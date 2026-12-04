@@ -257,6 +257,73 @@ export class FirebaseAdminBridge {
   }
 
   /**
+   * Lists document paths in a collection group where one string field equals a value
+   * (Admin bypasses rules). Returns clean document paths like
+   * `private_chats/c1/protected/m1`.
+   */
+  async queryCollectionGroupPaths({ collectionId, fieldPath, equalsValue } = {}) {
+    if (!collectionId || !fieldPath) throw new Error('collectionId and fieldPath are required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:queryCollectionGroupPaths', { collectionId, fieldPath, equalsValue });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, paths: [] };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`;
+    const res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId, allDescendants: true }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath },
+              op: 'EQUAL',
+              value: { stringValue: String(equalsValue) }
+            }
+          },
+          select: { fields: [{ fieldPath }] }
+        }
+      })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore query failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const rows = await res.json().catch(() => []);
+    const marker = '/documents/';
+    const paths = (Array.isArray(rows) ? rows : [])
+      .map((r) => String(r?.document?.name || ''))
+      .filter((name) => name.includes(marker))
+      .map((name) => name.slice(name.indexOf(marker) + marker.length));
+    return { configured: true, paths };
+  }
+
+  /** Deletes one Firestore document (Admin bypasses rules). */
+  async deleteDocument({ path } = {}) {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
+    if (!cleanPath) throw new Error('A Firestore document path is required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:deleteDocument', { path: cleanPath });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}`;
+    const res = await this.fetchImpl(url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 404) return { configured: true, ok: true, existed: false };
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore delete failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true, existed: true };
+  }
+
+  /**
    * Writes (or merges) one Firestore document with the Admin service account, which
    * bypasses security rules. Used where the client cannot be trusted to create the
    * document, e.g. the matches/{matchId} parent doc that the chat rules read.

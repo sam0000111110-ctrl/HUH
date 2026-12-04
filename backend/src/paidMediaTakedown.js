@@ -7,7 +7,7 @@ import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEV
 
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
-async function deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }) {
+export async function deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }) {
   const res = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}`,
     { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }

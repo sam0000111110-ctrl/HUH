@@ -39,6 +39,7 @@ import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
+import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -1019,7 +1020,11 @@ export function createCallServer({
         await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
         const deletedRes = await activeLedger.deleteUserAccount({ uid: user.uid });
         await adminBridge.disableAndRevokeUser({ uid: user.uid, disabled: true, revokeTokens: true }).catch(() => {});
-        return sendJson(res, 200, deletedRes);
+        // Their paid-media inventory leaves Storage with the account; copies already
+        // delivered to paying buyers stay (they are the buyers' purchases). Cleanup
+        // must never fail the deletion itself.
+        const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
+        return sendJson(res, 200, { ...deletedRes, mediaCleanup });
       }
 
       // ==========================================================
