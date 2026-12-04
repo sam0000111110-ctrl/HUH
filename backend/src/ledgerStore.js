@@ -1088,6 +1088,58 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Play says a subscription was refunded or revoked (clawback: true) or merely ended
+   * (expired, on hold: clawback: false). Access ends now; a refund also takes back the coins
+   * each paid period granted, going into debt for any that were already spent.
+   */
+  async voidSubscription({ purchaseToken, reason = 'RTDN_SUBSCRIPTION_REVOKED', clawback = true }) {
+    return this._withLock(() => {
+      const grants = Array.from(this.subscriptionGrants.entries()).filter(([, g]) => g.purchaseToken === purchaseToken);
+      if (grants.length === 0) {
+        throw new CallEngineError('SUBSCRIPTION_NOT_FOUND', 'الاشتراك غير موجود', 404);
+      }
+      const uid = grants[0][1].uid;
+      const { wallet } = this._ensureUserSync({ uid });
+      let coinsClawedBack = 0;
+      let addedDebt = 0;
+      if (clawback) {
+        for (const [grantKey, g] of grants) {
+          const key = `sub_clawback_${grantKey}`;
+          if (this.idempotencyKeys.has(key)) continue;
+          const coins = Number(g.coinsCredited) || 0;
+          const deducted = Math.min(wallet.pointsBalance, coins);
+          const debt = coins - deducted;
+          wallet.pointsBalance -= deducted;
+          wallet.debtCoins = (wallet.debtCoins || 0) + debt;
+          this._appendLedgerSync({
+            uid,
+            entryType: 'SUBSCRIPTION_CLAWBACK',
+            bucket: 'POINTS',
+            delta: -deducted,
+            balanceAfter: wallet.pointsBalance,
+            idempotencyKey: key,
+            referenceId: purchaseToken,
+            description: `استرداد اشتراك (-${coins} نقطة)`,
+            metadata: { purchaseToken, reason, coins, deducted, debt }
+          });
+          coinsClawedBack += coins;
+          addedDebt += debt;
+        }
+        wallet.updatedAtMs = this.now();
+      }
+      const row = this.subscriptions.get(uid);
+      if (row) {
+        row.autoRenewing = false;
+        row.activeUntilMs = Math.min(Number(row.activeUntilMs) || 0, this.now());
+        row.endReason = reason;
+        row.updatedAtMs = this.now();
+      }
+      this._auditSync({ actorUid: 'system', action: 'SUBSCRIPTION_VOIDED', targetId: uid, details: { purchaseToken, reason, clawback, coinsClawedBack, addedDebt } });
+      return { ok: true, uid, coinsClawedBack, addedDebt, subscription: this._subscriptionViewSync(uid) };
+    });
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
@@ -3645,6 +3697,51 @@ export class PostgresLedgerStore {
         );
       }
       return { ended, subscription: await this._subscriptionViewTx(c, uid) };
+    });
+  }
+
+  async voidSubscription({ purchaseToken, reason = 'RTDN_SUBSCRIPTION_REVOKED', clawback = true }) {
+    return this._withTx(async (c) => {
+      const gres = await c.query(`SELECT * FROM subscription_grants WHERE purchase_token = $1`, [purchaseToken]);
+      if (gres.rowCount === 0) {
+        throw new CallEngineError('SUBSCRIPTION_NOT_FOUND', 'الاشتراك غير موجود', 404);
+      }
+      const uid = gres.rows[0].uid;
+      await this._ensureUserTx(c, { uid });
+      let coinsClawedBack = 0;
+      let addedDebt = 0;
+      if (clawback) {
+        for (const g of gres.rows) {
+          const key = `sub_clawback_${g.grant_key}`;
+          const seen = await c.query(`SELECT delta FROM ledger_entries WHERE idempotency_key = $1`, [key]);
+          if (seen.rowCount > 0) continue;
+          const { wallet } = await this._ensureUserTx(c, { uid });
+          const coins = Number(g.coins_credited) || 0;
+          const deducted = Math.min(wallet.pointsBalance, coins);
+          const debt = coins - deducted;
+          const upd = await c.query(
+            `UPDATE wallet_accounts SET points_balance = points_balance - $1, debt_coins = debt_coins + $2, updated_at = NOW() WHERE uid = $3 RETURNING *`,
+            [deducted, debt, uid]
+          );
+          const after = this._mapWallet(upd.rows[0]);
+          await c.query(
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+             VALUES ($1,$2,'SUBSCRIPTION_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8)`,
+            [crypto.randomUUID(), uid, -deducted, after.pointsBalance, key, purchaseToken, `استرداد اشتراك (-${coins} نقطة)`, JSON.stringify({ purchaseToken, reason, coins, deducted, debt })]
+          );
+          coinsClawedBack += coins;
+          addedDebt += debt;
+        }
+      }
+      await c.query(
+        `UPDATE subscriptions SET auto_renewing = FALSE, active_until = LEAST(active_until, NOW()), updated_at = NOW() WHERE uid = $1`,
+        [uid]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system', 'SUBSCRIPTION_VOIDED', $1, $2)`,
+        [uid, JSON.stringify({ purchaseToken, reason, clawback, coinsClawedBack, addedDebt })]
+      );
+      return { ok: true, uid, coinsClawedBack, addedDebt, subscription: await this._subscriptionViewTx(c, uid) };
     });
   }
 
