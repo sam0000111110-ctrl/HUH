@@ -49,6 +49,16 @@ Tests: `backend/test/paymentsZeroTrust.test.js` (8 cases) covers the price misma
 exact-once charge under replay, the server price when the client omits it, filter pricing,
 the refused entry types, gift price tampering, the real gift split, and the missing-key case.
 
+## Payment providers (owner decision, 2026-12-04)
+
+- **Cash-in (users buying coins): Google Play Billing.** All in-app purchases, including the
+  VIP subscription, go through Play. No other cash-in rail is planned.
+- **Cash-out (host and agent earnings): an Egyptian PSP.** Payouts of earnings will be paid
+  through an Egyptian payment service provider (company not yet named). The payout code
+  (reserve, hold, dual-control approve/reject) is provider-agnostic; the actual disbursement
+  is the PSP's, so KYC, transfer fees and settlement times become that provider's terms once
+  it is chosen.
+
 ## Not code: what still needs the provider or hosting
 
 - **TLS, WAF, edge rate limits, DDoS protection** are hosting-side. The app sends HSTS and
