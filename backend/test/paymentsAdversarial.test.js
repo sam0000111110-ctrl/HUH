@@ -267,3 +267,15 @@ test('ATTACK: a subscription period is granted once per Play order, never re-gra
   assert.equal(b.duplicate, true);
 });
 
+test('ATTACK: refunding a first purchase also claws back its bonus coins', async () => {
+  const { MemoryLedgerStore } = await import('../src/ledgerStore.js');
+  const ledger = new MemoryLedgerStore({ env: { FIRST_PURCHASE_BONUS_PERCENT: '20' } });
+  await ledger.init();
+  await ledger.creditPlayPurchase({ uid: 'u:r', packageId: 'p', productId: 'ayer_coins_100', coinsCredited: 100, priceUsd: 0.99, purchaseToken: 'pt_r' });
+  const before = (await ledger.getWalletSummary('u:r')).wallet.pointsBalance;
+  assert.equal(before, 120);
+  await ledger.processVoidedPurchase({ purchaseToken: 'pt_r' });
+  const after = (await ledger.getWalletSummary('u:r')).wallet;
+  assert.equal(after.pointsBalance - after.debtCoins, 0, 'refund must leave nothing behind, bonus included');
+});
+

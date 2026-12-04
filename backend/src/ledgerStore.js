@@ -2637,7 +2637,10 @@ export class MemoryLedgerStore {
       tx.voidedReason = reason;
 
       const { wallet } = this._ensureUserSync({ uid: tx.uid });
-      const coinsToClawback = tx.coinsCredited;
+      // The first-purchase bonus came with this purchase: a refund takes it back too, or a
+      // buy-then-refund cycle keeps the free coins.
+      const bonusRow = this.ledger.find((e) => e.idempotencyKey === `iap_bonus_${purchaseToken}`);
+      const coinsToClawback = tx.coinsCredited + (bonusRow ? Number(bonusRow.delta) || 0 : 0);
       const deductedFromBalance = Math.min(wallet.pointsBalance, coinsToClawback);
       const addedDebt = coinsToClawback - deductedFromBalance;
 
@@ -5314,7 +5317,8 @@ export class PostgresLedgerStore {
       );
 
       const { wallet } = await this._ensureUserTx(c, { uid: tx.uid });
-      const coinsToClawback = Number(tx.coins_credited);
+      const bonusRes = await c.query(`SELECT delta FROM ledger_entries WHERE idempotency_key = $1`, [`iap_bonus_${purchaseToken}`]);
+      const coinsToClawback = Number(tx.coins_credited) + Number(bonusRes.rows[0]?.delta || 0);
       const deductedFromBalance = Math.min(wallet.pointsBalance, coinsToClawback);
       const addedDebt = coinsToClawback - deductedFromBalance;
 

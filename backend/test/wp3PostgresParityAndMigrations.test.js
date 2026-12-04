@@ -841,6 +841,10 @@ function createStatefulPgHarness() {
       const found = state.ledger.filter((e) => e.idempotency_key === params[0]);
       return { rowCount: found.length, rows: found };
     }
+    if (q.startsWith('SELECT delta FROM ledger_entries WHERE idempotency_key = $1')) {
+      const found = state.ledger.filter((e) => e.idempotency_key === params[0]);
+      return { rowCount: found.length, rows: found.map((e) => ({ delta: e.delta })) };
+    }
     if (q.startsWith('SELECT 1 FROM ledger_entries WHERE idempotency_key IN ($1, $2)')) {
       const found = state.ledger.filter((e) => e.idempotency_key === params[0] || e.idempotency_key === params[1]);
       return { rowCount: found.length, rows: found };
