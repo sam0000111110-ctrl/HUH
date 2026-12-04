@@ -148,16 +148,6 @@ data class ApplyHostResponseDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
-
-@Keep
-@JsonClass(generateAdapter = true)
-data class SpendCoinsResponseDto(
-    val wallet: BackendWalletDto,
-    val duplicate: Boolean = false
-)
-
-@Keep
-@JsonClass(generateAdapter = true)
 data class UnlockPaidMediaRequestDto(
     val chatId: String,
     val messageId: String
