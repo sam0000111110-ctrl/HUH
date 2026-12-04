@@ -885,7 +885,12 @@ class FirestoreChatService(private val context: Context) {
                             textColorHex = doc.getString("textColorHex") ?: "#FFFFFF",
                             bgColorHex = doc.getString("bgColorHex") ?: "#1E1B2E",
                             mediaResId = doc.getLong("mediaResId")?.toInt(),
-                            mediaUri = if (doc.getBoolean("hasPaidMedia") == true && doc.getBoolean("isUnlocked") != true) {
+                            mediaUri = if (doc.getBoolean("hasPaidMedia") == true && doc.getBoolean("isUnlocked") != true &&
+                                doc.getString("mediaUri")?.contains("delivered_paid") != true
+                            ) {
+                                // Locked and nothing delivered yet. A delivered_paid URL is
+                                // written only by the server after a stage was charged, so
+                                // a partly paid reveal (image tier or video stage) shows.
                                 null
                             } else {
                                 doc.getString("mediaUri")
