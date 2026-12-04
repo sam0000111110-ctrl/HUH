@@ -41,6 +41,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | set `false` |
 | `audioPriority` | Audio keeps priority over video in the sender | set `false` |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | set `false` |
+| `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
 
 ## Thresholds
 
@@ -78,6 +79,7 @@ bounds:
 | `pushRetryCount` | 4 | 0..10 |
 | `pushRetryIntervalMs` | 5000 | 1000..15000 |
 | `notificationTimeoutMs` | 45000 | 5000..120000 |
+| `maxConcurrentCalls` (`CALL_MAX_CONCURRENT_CALLS`) | 0 = no limit | 0..100000 |
 
 ## Activation checklist (per flag)
 

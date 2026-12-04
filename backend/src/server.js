@@ -347,6 +347,10 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
   // Call-reliability thresholds and flags: one place, resolved once, served to the app.
   const callReliabilityConfig = resolveCallReliabilityConfig(env);
+  callEngine.setAdmission({
+    enabled: callReliabilityConfig.flags.admissionControl,
+    maxConcurrentCalls: callReliabilityConfig.admission.maxConcurrentCalls
+  });
   // Ring retries are bounded by the call-reliability config, and off unless the incoming-call
   // flag is on. A dropped push is otherwise a missed call nobody can explain.
   const ringRetry = new RingRetryScheduler({

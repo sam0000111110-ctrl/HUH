@@ -50,7 +50,9 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   degradationLadder: false,
   causeAttribution: false,
   audioPriority: false,
-  dataSaver: false
+  dataSaver: false,
+  // Refuse NEW calls when the server is at CALL_MAX_CONCURRENT_CALLS. Calls in progress are never touched.
+  admissionControl: false
 });
 
 /** Environment variable per flag: CALL_RELIABILITY_GRACE_HANGUP, CALL_RELIABILITY_TELEMETRY, ... */
@@ -90,7 +92,10 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   pushRetryIntervalMs: [1000, 15000],
   notificationTimeoutMs: [5000, 120000],
   degradationScoreThreshold: [1, 5],
-  recoveryScoreThreshold: [1, 5]
+  recoveryScoreThreshold: [1, 5],
+  // 0 means "no limit set": admission control then admits everything. The number is Sam's
+  // capacity decision, measured with the load scripts, so it has no default.
+  maxConcurrentCalls: [0, 100000]
 });
 
 /**
@@ -144,6 +149,9 @@ export function defaultCallReliabilityConfig() {
       audioBitrateKbps: 32,
       degradationScoreThreshold: 3,
       recoveryScoreThreshold: 4
+    },
+    admission: {
+      maxConcurrentCalls: 0
     },
     incoming: {
       pushRetryCount: 4,
@@ -217,6 +225,9 @@ export function resolveCallReliabilityConfig(env = process.env) {
       audioBitrateKbps: bounded('degrade', 'audioBitrateKbps'),
       degradationScoreThreshold: bounded('degrade', 'degradationScoreThreshold'),
       recoveryScoreThreshold: bounded('degrade', 'recoveryScoreThreshold')
+    },
+    admission: {
+      maxConcurrentCalls: bounded('admission', 'maxConcurrentCalls')
     },
     incoming: {
       pushRetryCount: bounded('incoming', 'pushRetryCount'),
