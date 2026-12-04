@@ -316,6 +316,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     // Matching Engine State
     private val _selectedChatType = MutableStateFlow(MatchChatType.VIDEO)
+
+    /** Once the user picks a match type themselves, the new-account default stops applying. */
+    private var chatTypeChosenByUser = false
     val selectedChatType = _selectedChatType.asStateFlow()
 
     private val _selectedGenderFilter = MutableStateFlow("ANY") // ANY, FEMALE, MALE
@@ -441,7 +444,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     val res = repository.verifyAndCreditPlayPurchase(productId, purchaseToken, orderId)
                     if (res.isSuccess) {
                         billingRef.consumeVerifiedPurchase(purchaseToken)
-                        _uiNotice.value = "تم التحقق من Google Play وإضافة +${res.getOrNull() ?: 0} نقطة إلى محفظتك 🎉"
+                        val credit = res.getOrNull()
+                        val credited = credit?.creditedCoins ?: 0
+                        val bonus = credit?.firstPurchaseBonusCoins ?: 0
+                        _uiNotice.value = if (bonus > 0) {
+                            "تم التحقق من Google Play: +$credited نقطة، ومكافأة أول شحنة +$bonus نقطة 🎉"
+                        } else {
+                            "تم التحقق من Google Play وإضافة +$credited نقطة إلى محفظتك 🎉"
+                        }
                     } else {
                         _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر تأكيد عملية الشراء من الخادم."
                     }
@@ -515,6 +525,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         // Runs after `userProfile` exists: the gift refresh reads the account's uid.
         viewModelScope.launch { refreshGiftCatalogAndRank() }
+
+        // A brand-new account opens on the cheapest match type. VIDEO was the default, so the
+        // cheapest way to try the product (a 1-coin TEXT match) was never the one shown first.
+        viewModelScope.launch {
+            val profile = userProfile.first()
+            if (!chatTypeChosenByUser && profile.uid.isNotBlank() && profile.totalPointsSpent <= 0) {
+                _selectedChatType.value = MatchChatType.TEXT
+            }
+        }
 
         transactions = repository.transactions.stateIn(
             viewModelScope,
@@ -735,6 +754,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun callCoinsPerMinute(): Int = _serverPricing.value?.callCoinsPerMinute ?: 5
 
     fun setChatTypeFilter(chatType: MatchChatType) {
+        chatTypeChosenByUser = true
         _selectedChatType.value = chatType
     }
 

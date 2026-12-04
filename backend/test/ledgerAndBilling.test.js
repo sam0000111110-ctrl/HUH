@@ -4,6 +4,10 @@ import http from 'node:http';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
+// This file pins exact purchase balances, so it runs with the first-purchase bonus off.
+// The bonus itself is covered by firstPurchaseBonus.test.js.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+
 function startTestServer({
   nowMsRef = { value: 1_750_000_000_000 },
   enableAllFeatures = true,

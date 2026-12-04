@@ -757,11 +757,14 @@ class AyerRepository(
         }
     }
 
+    /** What the server credited for a Play purchase, bonus included when it is the first. */
+    data class PlayPurchaseCredit(val creditedCoins: Int, val firstPurchaseBonusCoins: Int = 0)
+
     suspend fun verifyAndCreditPlayPurchase(
         productId: String,
         purchaseToken: String,
         orderId: String?
-    ): Result<Int> {
+    ): Result<PlayPurchaseCredit> {
         val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن شحن النقاط بدون الاتصال بخادم التحقق الرسمي."))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول بحساب Google قبل الشراء."))
         return try {
@@ -775,9 +778,14 @@ class AyerRepository(
                 )
             )
             if (res.isSuccessful && res.body() != null) {
-                val credited = res.body()!!.creditedCoins
+                val body = res.body()!!
                 refreshWalletFromBackend()
-                Result.success(credited)
+                Result.success(
+                    PlayPurchaseCredit(
+                        creditedCoins = body.creditedCoins,
+                        firstPurchaseBonusCoins = body.firstPurchaseBonusCoins
+                    )
+                )
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "فشل التحقق من عملية الشراء لدى الخادم.")))
             }

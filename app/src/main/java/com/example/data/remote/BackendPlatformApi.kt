@@ -194,6 +194,8 @@ data class VerifyPlayPurchaseResponseDto(
     val wallet: BackendWalletDto,
     val creditedCoins: Int = 0,
     val debtSettled: Int = 0,
+    /** Extra coins the server adds on the account's first pack; 0 on every later one. */
+    val firstPurchaseBonusCoins: Int = 0,
     val alreadyCredited: Boolean = false,
     val duplicate: Boolean = false
 )
