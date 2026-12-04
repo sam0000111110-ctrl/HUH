@@ -56,15 +56,15 @@ fun PaidVideoBubble(
     loadUnlockProgress: (suspend () -> Float?)?
 ) {
     val seconds = (message.mediaDurationMs / 1000L).toInt()
-    var paidStages by remember { mutableStateOf(if (message.isUnlocked) 4 else 0) }
+    var paidStagesState by remember { mutableStateOf(0) }
     if (!isMe && !message.isUnlocked) {
         LaunchedEffect(message.id, message.mediaUri) {
             loadUnlockProgress?.invoke()?.let { paid ->
-                paidStages = maxOf(paidStages, (paid * 4).toInt())
+                paidStagesState = maxOf(paidStagesState, (paid * 4).toInt())
             }
         }
     }
-    if (message.isUnlocked) paidStages = 4
+    val paidStages = if (message.isUnlocked) 4 else paidStagesState
 
     Column(
         modifier = Modifier
@@ -122,15 +122,15 @@ fun PaidVideoBubble(
 @Composable
 private fun VideoPlayer(url: String) {
     val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val exo = remember { ExoPlayer.Builder(context).build() }
     // A new stage delivers a new URL: swap the source but keep the buyer's place.
     LaunchedEffect(url) {
-        val position = player.currentPosition
-        player.setMediaItem(MediaItem.fromUri(url), position)
-        player.prepare()
+        val position = exo.currentPosition
+        exo.setMediaItem(MediaItem.fromUri(url), position)
+        exo.prepare()
     }
     DisposableEffect(Unit) {
-        onDispose { player.release() }
+        onDispose { exo.release() }
     }
     AndroidView(
         modifier = Modifier.fillMaxWidth().height(180.dp),
@@ -140,7 +140,7 @@ private fun VideoPlayer(url: String) {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                this.player = player
+                player = exo
             }
         }
     )
