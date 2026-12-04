@@ -1564,6 +1564,8 @@ class AyerRepository(
                     CreateReportRequestDto(
                         reportType = "USER_PROFILE",
                         targetUserId = report.targetUserId,
+                        chatId = report.chatId,
+                        messageId = report.messageId,
                         reason = report.reason,
                         details = report.details
                     )

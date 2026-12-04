@@ -157,7 +157,9 @@ function createStatefulPgHarness() {
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_name') ||
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS status') ||
       q.includes('CREATE TABLE IF NOT EXISTS underage_device_locks') ||
-      q.includes('CREATE TABLE IF NOT EXISTS moderation_samples')
+      q.includes('CREATE TABLE IF NOT EXISTS moderation_samples') ||
+      q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS chat_id') ||
+      q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id')
     ) {
       if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
         state.triggers.add('trg_ledger_entries_immutable');
@@ -785,9 +787,9 @@ function createStatefulPgHarness() {
 
     // Moderation & Blocks
     if (q.startsWith('INSERT INTO moderation_reports')) {
-      const [id, report_type, target_user_id, stream_id, reporter_uid, reason, details] = params;
+      const [id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details] = params;
       const row = {
-        id, report_type, target_user_id, stream_id, reporter_uid, reason, details,
+        id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details,
         status: 'PENDING_REVIEW', action_taken: null, reviewer_uid: null, created_at: new Date().toISOString(), reviewed_at: null
       };
       state.moderationReports.set(id, row);

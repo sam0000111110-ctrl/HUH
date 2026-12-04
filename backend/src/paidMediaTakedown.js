@@ -1,0 +1,96 @@
+// Moderation takedown for a paid image: the content disappears from Storage (gated
+// originals, staged tiers and any delivered copies), the sender-only protected document
+// is removed, and the chat message is tombstoned so buyers and the seller see that
+// moderation removed it instead of a dead image.
+import { CallEngineError } from './callEngine.js';
+import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, CHAT_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+
+const GCS_API = 'https://storage.googleapis.com/storage/v1';
+
+async function deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }) {
+  const res = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  // 404 means the object is already gone (seller deleted it, or never delivered): fine.
+  return res.ok || res.status === 404;
+}
+
+/**
+ * Removes one paid image everywhere a client could reach it.
+ *
+ * @returns {{ removedObjects: string[], tombstoned: boolean }} what actually happened.
+ */
+export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fetch, chatId, messageId }) {
+  const protectedRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
+  const messageRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` });
+  if (!protectedRes.exists && !messageRes.exists) {
+    throw new CallEngineError('MEDIA_NOT_FOUND', 'المحتوى المدفوع غير موجود', 404);
+  }
+  const protectedFields = protectedRes.exists ? protectedRes.fields : {};
+  const sellerUid = String(protectedFields.senderId || messageRes.fields?.senderId || '');
+
+  // Every object this image could live as: the gated original/tiers, and the copies
+  // delivered to buyers on the chat path.
+  const objectPaths = new Set();
+  const tierPaths = Array.isArray(protectedFields.mediaTierPaths) ? protectedFields.mediaTierPaths : [];
+  for (const p of [...tierPaths, String(protectedFields.mediaStoragePath || '')]) {
+    const clean = String(p || '').trim();
+    if (clean.startsWith(PAID_MEDIA_PREFIX)) objectPaths.add(clean);
+  }
+  let bucket = parseStorageDownloadUrl(protectedFields.mediaUri)?.bucket || '';
+  const ext = (() => {
+    const gated = String(protectedFields.mediaStoragePath || '');
+    return gated.includes('.') ? gated.slice(gated.lastIndexOf('.')) : '';
+  })();
+  if (sellerUid && ext) {
+    objectPaths.add(`${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${ext}`);
+    for (let k = 1; k <= 3; k++) {
+      objectPaths.add(`${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_t${k}${ext}`);
+    }
+  }
+  // Legacy uploads: the URL itself names the object.
+  const legacy = parseStorageDownloadUrl(protectedFields.mediaUri);
+  if (legacy) {
+    bucket = legacy.bucket;
+    objectPaths.add(legacy.objectPath);
+  }
+
+  let removedObjects = [];
+  if (objectPaths.size > 0) {
+    if (!bucket) {
+      const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+      bucket = projectId ? `${projectId}.appspot.com` : '';
+    }
+    if (bucket) {
+      const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+      const results = await Promise.all(
+        [...objectPaths].map((objectPath) => deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok })))
+      );
+      removedObjects = results.filter((r) => r.ok).map((r) => r.objectPath);
+      const failed = results.filter((r) => !r.ok);
+      if (failed.length > 0) {
+        throw new CallEngineError('MEDIA_TAKEDOWN_FAILED', 'تعذر حذف بعض نسخ المحتوى. أعد المحاولة.', 502);
+      }
+    }
+  }
+
+  if (protectedRes.exists && typeof adminBridge.deleteDocument === 'function') {
+    await adminBridge.deleteDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
+  }
+  let tombstoned = false;
+  if (messageRes.exists) {
+    await adminBridge.setDocument({
+      path: `private_chats/${chatId}/messages/${messageId}`,
+      fields: {
+        mediaUri: null,
+        mediaResId: null,
+        isUnlocked: false,
+        hasPaidMedia: false,
+        mediaRemovedByModeration: true
+      }
+    });
+    tombstoned = true;
+  }
+  return { removedObjects, tombstoned };
+}

@@ -612,6 +612,9 @@ data class CreateReportRequestDto(
     val reportType: String,
     val targetUserId: String? = null,
     val streamId: String? = null,
+    // Reference to the reported chat message when there is one (e.g. a paid image).
+    val chatId: String? = null,
+    val messageId: String? = null,
     val reason: String,
     val details: String = ""
 )

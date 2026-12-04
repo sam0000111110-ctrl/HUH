@@ -2265,7 +2265,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '' }) {
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
     return this._withLock(() => {
       if (!reason) {
         throw new CallEngineError('MISSING_REASON', 'سبب البلاغ مطلوب', 400);
@@ -2276,6 +2276,8 @@ export class MemoryLedgerStore {
         reportType: reportType || 'USER_PROFILE',
         targetUserId,
         streamId,
+        chatId,
+        messageId,
         reporterUid,
         reason,
         details: details || '',
@@ -2853,6 +2855,8 @@ export class PostgresLedgerStore {
       reportType: r.report_type,
       targetUserId: r.target_user_id || null,
       streamId: r.stream_id || null,
+      chatId: r.chat_id || null,
+      messageId: r.message_id || null,
       reporterUid: r.reporter_uid,
       reason: r.reason,
       details: r.details || '',
@@ -4732,11 +4736,11 @@ export class PostgresLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '' }) {
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
     const id = `rep_${crypto.randomUUID()}`;
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, reporter_uid, reason, details) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [id, reportType || 'USER_PROFILE', targetUserId, streamId, reporterUid, reason, details]
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details]
     );
     return this._mapModerationReport(res.rows[0]);
   }

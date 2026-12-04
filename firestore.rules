@@ -201,6 +201,7 @@ service cloud.firestore {
           'hasPaidMedia',
           'isUnlocked',
           'unlockProgress',
+          'mediaRemovedByModeration',
           'voiceAudioBase64',
           'voiceFilePath',
           'voiceDurationSeconds',
