@@ -2182,6 +2182,18 @@ export class MemoryLedgerStore {
     });
   }
 
+  async listLedgerEntriesSince({ sinceMs, entryTypes, limit = 20000 } = {}) {
+    const types = new Set(entryTypes || []);
+    const out = [];
+    for (const e of this.ledger) {
+      if (e.createdAtMs < sinceMs) continue;
+      if (types.size && !types.has(e.entryType)) continue;
+      out.push({ uid: e.uid, entryType: e.entryType, delta: e.delta, createdAtMs: e.createdAtMs, metadata: e.metadata || {} });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   async listPayoutRequests({ uid, isAdmin = false, status = null, limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const targetStatus = status ? String(status).toUpperCase() : null;
@@ -4808,6 +4820,19 @@ export class PostgresLedgerStore {
 
       return { request: this._mapPayoutRequest(ins.rows[0]), wallet: updatedWallet };
     });
+  }
+
+  async listLedgerEntriesSince({ sinceMs, entryTypes, limit = 20000 } = {}) {
+    const res = await this.pool.query(
+      `SELECT uid, entry_type, delta, created_at, metadata FROM ledger_entries
+       WHERE created_at >= $1 AND entry_type = ANY($2::text[])
+       ORDER BY created_at DESC LIMIT $3`,
+      [new Date(sinceMs).toISOString(), entryTypes || [], limit]
+    );
+    return res.rows.map((r) => ({
+      uid: r.uid, entryType: r.entry_type, delta: Number(r.delta),
+      createdAtMs: new Date(r.created_at).getTime(), metadata: r.metadata || {}
+    }));
   }
 
   async listPayoutRequests({ uid, isAdmin = false, status = null, limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
