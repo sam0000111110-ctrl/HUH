@@ -14,6 +14,7 @@ import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
+import { BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -933,6 +934,25 @@ export class MemoryLedgerStore {
       }
       return Boolean(tx);
     });
+  }
+
+  /**
+   * When this account's profile boost runs out (0 when there is none). A boost is not a stored
+   * flag: it is the newest BOOST_PROFILE charge plus the duration, so a client cannot grant it
+   * and it survives a restart with the ledger.
+   */
+  _activeBoostUntilSync(uid) {
+    let latest = 0;
+    for (const entry of this.ledger) {
+      if (entry.uid !== uid || entry.entryType !== BOOST_ENTRY_TYPE) continue;
+      const at = Number(entry.createdAtMs) || 0;
+      if (at > latest) latest = at;
+    }
+    return boostExpiryFrom(latest);
+  }
+
+  async getActiveBoostUntil(uid) {
+    return this._withLock(() => this._activeBoostUntilSync(uid));
   }
 
   async getWalletSummary(uid, limit = 50) {
@@ -3314,6 +3334,15 @@ export class PostgresLedgerStore {
       [purchaseToken]
     );
     return res.rowCount > 0;
+  }
+
+  async getActiveBoostUntil(uid) {
+    const res = await this.pool.query(
+      `SELECT max(created_at) AS latest FROM ledger_entries WHERE uid = $1 AND entry_type = $2`,
+      [uid, BOOST_ENTRY_TYPE]
+    );
+    const latest = res.rows[0]?.latest ? new Date(res.rows[0].latest).getTime() : 0;
+    return boostExpiryFrom(latest);
   }
 
   async getWalletSummary(uid, limit = 50) {
