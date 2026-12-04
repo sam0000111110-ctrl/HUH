@@ -233,6 +233,29 @@ export class FirebaseAdminBridge {
     return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
   }
 
+  /** Deletes one Firestore document (Admin bypasses rules). */
+  async deleteDocument({ path } = {}) {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
+    if (!cleanPath) throw new Error('A Firestore document path is required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:deleteDocument', { path: cleanPath });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}`;
+    const res = await this.fetchImpl(url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 404) return { configured: true, ok: true, existed: false };
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore delete failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true, existed: true };
+  }
+
   /**
    * Lists document paths in a collection group where one string field equals a value
    * (Admin bypasses rules). Returns clean document paths like

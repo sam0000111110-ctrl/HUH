@@ -15,7 +15,8 @@ data class PricingDto(
     val dailyFreeRewardCapCoins: Int = 0,
     val minPayoutCoins: Int = 0,
     val coinsPerUsd: Int = 0,
-    val commissions: CommissionDto = CommissionDto()
+    val commissions: CommissionDto = CommissionDto(),
+    val subscription: SubscriptionPlanDto? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -36,7 +37,9 @@ data class ServerPricing(
     val callCoinsPerMinute: Int?,
     val dailyBonusCoins: Int?,
     val minPayoutCoins: Int?,
-    val coinsPerUsd: Int?
+    val coinsPerUsd: Int?,
+    // The VIP plan, or null when the server has the subscription switched off.
+    val subscription: SubscriptionPlanDto? = null
 ) {
     /** Price of one match, or null when the server did not publish this type. */
     fun matchCost(chatType: String, hasGenderFilter: Boolean, hasCountryFilter: Boolean): Int? {
@@ -56,6 +59,7 @@ fun PricingDto.toServerPricing(): ServerPricing? {
         callCoinsPerMinute = callCoinsPerMinute.takeIf { it > 0 },
         dailyBonusCoins = dailyBonusCoins.takeIf { it > 0 },
         minPayoutCoins = minPayoutCoins.takeIf { it > 0 },
-        coinsPerUsd = coinsPerUsd.takeIf { it > 0 }
+        coinsPerUsd = coinsPerUsd.takeIf { it > 0 },
+        subscription = subscription?.takeIf { it.enabled }
     )
 }

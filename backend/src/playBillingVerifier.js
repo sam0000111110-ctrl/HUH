@@ -260,3 +260,117 @@ export async function acknowledgeAndConsumeGooglePlayPurchase({
 
   return { acknowledged, consumed };
 }
+
+/**
+ * Verifies a Google Play subscription via the subscriptionsv2 endpoint.
+ *
+ * A subscription is not consumed, so this never asks Google to consume anything; it asks what
+ * the subscription currently is, and the answer decides whether coins are granted. The same
+ * purchase token is re-checked on every renewal and on every real-time developer notification,
+ * which is why the result is a snapshot rather than a one-off receipt.
+ */
+export async function verifyGooglePlaySubscription({
+  packageName,
+  productId,
+  purchaseToken,
+  expectedObfuscatedAccountId = null,
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+  customVerifier = null,
+  nowMs = Date.now()
+}) {
+  if (!packageName || !productId || !purchaseToken) {
+    throw new CallEngineError('INVALID_IAP_PAYLOAD', 'بيانات اشتراك Google Play غير مكتملة', 400);
+  }
+
+  const expectedPkgName = env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
+  if (packageName !== expectedPkgName) {
+    throw new CallEngineError('INVALID_PACKAGE_NAME', 'معرّف التطبيق غير مطابق للحزمة المعتمدة', 403);
+  }
+
+  const { resolveSubscriptionPlan, parsePlaySubscription } = await import('./subscriptions.js');
+  const plan = resolveSubscriptionPlan(productId);
+  if (!plan) {
+    throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
+  }
+
+  if (customVerifier) {
+    const raw = await customVerifier({ packageName, productId: plan.productId, purchaseToken, expectedObfuscatedAccountId });
+    const parsed = parsePlaySubscription(raw, { nowMs });
+    if (expectedObfuscatedAccountId) {
+      const actualId = parsed.obfuscatedExternalAccountId || null;
+      if (!actualId && env.ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID !== 'true') {
+        throw new CallEngineError('FORBIDDEN_PURCHASE_ACCOUNT_MISSING', 'معرف الحساب المشفر مفقود في إيصال الاشتراك', 403);
+      }
+      if (actualId && actualId !== expectedObfuscatedAccountId) {
+        throw new CallEngineError('FORBIDDEN_PURCHASE_ACCOUNT_MISMATCH', 'معرف الحساب المشفر لا يطابق المستخدم الموثق', 403);
+      }
+    }
+    return { ...parsed, plan, verificationSource: 'custom_verifier' };
+  }
+
+  const accessToken = await getGooglePlayAccessToken(env, fetchImpl);
+  if (!accessToken) {
+    throw new CallEngineError(
+      'PLAY_BILLING_NOT_CONFIGURED',
+      'خدمة التحقق من Google Play غير مهيأة على الخادم (GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)',
+      503
+    );
+  }
+
+  const api = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`;
+  const res = await fetchImpl(api, { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) {
+    throw new CallEngineError('PLAY_VERIFICATION_REJECTED', 'فشل التحقق من اشتراك Google Play', 402);
+  }
+  const parsed = parsePlaySubscription(await res.json(), { nowMs });
+  if (!parsed.planId) {
+    throw new CallEngineError('UNKNOWN_SUBSCRIPTION_ID', 'خطة الاشتراك غير معروفة في كتالوج الخادم', 400);
+  }
+  if (expectedObfuscatedAccountId) {
+    const actualId = parsed.obfuscatedExternalAccountId || null;
+    if (!actualId && env.ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID !== 'true') {
+      throw new CallEngineError('FORBIDDEN_PURCHASE_ACCOUNT_MISSING', 'معرف الحساب المشفر مفقود في إيصال الاشتراك', 403);
+    }
+    if (actualId && actualId !== expectedObfuscatedAccountId) {
+      throw new CallEngineError('FORBIDDEN_PURCHASE_ACCOUNT_MISMATCH', 'معرف الحساب المشفر لا يطابق المستخدم الموثق', 403);
+    }
+  }
+  return { ...parsed, plan, verificationSource: 'google_play_androidpublisher_v3' };
+}
+
+/**
+ * Acknowledges a subscription on Google Play. Subscriptions are acknowledged, never consumed:
+ * consuming one would end it.
+ */
+export async function acknowledgeGooglePlaySubscription({
+  packageName,
+  productId,
+  purchaseToken,
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+  customAcknowledger = null
+}) {
+  if (!packageName || !productId || !purchaseToken) {
+    return { acknowledged: false };
+  }
+  if (customAcknowledger) {
+    return await customAcknowledger({ packageName, productId, purchaseToken });
+  }
+  const accessToken = await getGooglePlayAccessToken(env, fetchImpl).catch(() => null);
+  if (!accessToken) {
+    return { acknowledged: false, note: 'ACCESS_TOKEN_UNAVAILABLE' };
+  }
+  const api = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`;
+  try {
+    const ackRes = await fetchImpl(api, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ developerPayload: 'ayer_vip' })
+    });
+    return { acknowledged: ackRes.ok };
+  } catch {
+    // Non-fatal: the ledger already granted the period, and Play retries acknowledgement.
+    return { acknowledged: false };
+  }
+}
