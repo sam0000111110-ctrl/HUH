@@ -226,6 +226,12 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 
+    // Per-buyer paid-media reveal progress: the server writes it as stages are paid,
+    // the buyer it belongs to may read it (to resume a partial reveal), nobody else.
+    match /private_chats/{chatId}/unlocks/{unlockId} {
+      allow read: if isAuthenticated() && resource.data.buyerUid == request.auth.uid;
+    }
+
     // 1-on-1 Call Signaling
     match /calls/{callId} {
       allow read: if isAuthenticated() && (

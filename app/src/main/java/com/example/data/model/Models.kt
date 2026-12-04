@@ -329,6 +329,10 @@ data class PrivateChatMessage(
     // Storage path of the gated paid object (paid_media/...), carried in the sender-only
     // protected document so the backend can find and deliver the bytes after charging.
     val mediaStoragePath: String? = null,
+    // Staged-reveal renditions: gated storage paths of the blurriest-to-original tiers,
+    // carried in the sender-only protected document. The backend delivers one tier per
+    // paid stage.
+    val mediaTierPaths: List<String>? = null,
     val isUnlocked: Boolean = false,
     val unlockProgress: Float = 0f, // 0.0 to 1.0 scratch progress
     val isVoiceMessage: Boolean = false,

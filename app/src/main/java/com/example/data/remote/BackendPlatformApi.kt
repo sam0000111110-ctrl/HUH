@@ -152,7 +152,9 @@ data class ApplyHostResponseDto(
 @JsonClass(generateAdapter = true)
 data class UnlockPaidMediaRequestDto(
     val chatId: String,
-    val messageId: String
+    val messageId: String,
+    // Reveal stage 1..4 for tiered paid images; null = single full unlock (legacy).
+    val stage: Int? = null
 )
 
 data class SendGiftRequestDto(

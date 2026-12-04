@@ -974,7 +974,11 @@ class AyerRepository(
      * charges this user, credits the sender, and only then copies the image onto
      * the message. The client never sends a price and never marks a message unlocked.
      */
-    suspend fun unlockPaidMedia(friendId: String, messageId: String): Result<Unit> {
+    /** The buyer's paid-media reveal progress for one message, 0..1, or null if none. */
+    suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
+        firestoreChatService.paidMediaUnlockProgress(friendId, messageId)
+
+    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null): Result<Unit> {
         if (!_featureFlags.value.paidMediaEnabled) {
             return Result.failure(IllegalStateException("ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة."))
         }
@@ -988,7 +992,7 @@ class AyerRepository(
         return try {
             val res = api.unlockPaidMedia(
                 bearer,
-                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId)
+                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId, stage = stage)
             )
             val body = res.body()
             if (res.isSuccessful && body != null) {

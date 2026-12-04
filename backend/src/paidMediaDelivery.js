@@ -47,7 +47,8 @@ export async function deliverPaidMediaToChat({
   mediaStoragePath = '',
   chatId,
   sellerUid,
-  messageId
+  messageId,
+  objectSuffix = ''
 }) {
   const raw = String(mediaUri || '').trim();
   let objectPath = String(mediaStoragePath || '').trim();
@@ -76,7 +77,7 @@ export async function deliverPaidMediaToChat({
   }
 
   const ext = objectPath.includes('.') ? objectPath.slice(objectPath.lastIndexOf('.')) : '';
-  const toPath = `${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${ext}`;
+  const toPath = `${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${objectSuffix}${ext}`;
   const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
   const copyRes = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
