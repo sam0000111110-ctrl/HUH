@@ -28,6 +28,10 @@ the whole business model in one line: $0.0040/coin out is deliberately below the
 $0.004515/coin the platform nets on the biggest pack. Every coin that enters the
 economy is worth more coming in than going out, even at the worst exchange rate.
 
+**Payment rails are decided (owner, 2026-12-04):** cash-in is Google Play Billing for all
+in-app purchases; cash-out of host/agent earnings will go through an Egyptian PSP (company
+not yet named), whose fees are not in these numbers because the provider is not chosen yet.
+
 **[ASSUMPTION] Google's cut is 30%.** If Sam enrolls in the Play Small Business
 Program (15% on the first $1M/year, and subscriptions are billed at 15%
 regardless), every net number above improves by ~21%. That enrollment is his
