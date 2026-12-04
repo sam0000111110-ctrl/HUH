@@ -1,6 +1,7 @@
 import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
+import { paidMediaObjectExists } from '../paidMediaDelivery.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
@@ -233,6 +234,17 @@ export function createWalletRoutes({
         let duplicate = false;
         while (chargedStages < lastStage) {
           const nextStage = chargedStages + 1;
+          // Never charge for an object the seller already deleted.
+          const nextTierPath = tierPaths[nextStage - 1] || mediaStoragePath;
+          if (await paidMediaObjectExists({ adminBridge, fetchImpl, mediaUri, mediaStoragePath: nextTierPath }) === false) {
+            return sendJson(res, 410, {
+              error: 'MEDIA_GONE',
+              message: 'البائع حذف هذا المحتوى، لم يُخصم منك شيء.',
+              chargedStages,
+              chargedTotal: stageTarget(chargedStages),
+              priceCoins: lockedPriceCoins
+            });
+          }
           const delta = stageTarget(nextStage) - stageTarget(chargedStages);
           if (delta > 0) {
             const stageResult = await activeLedger.sendGiftAtomic({
@@ -293,6 +305,13 @@ export function createWalletRoutes({
         });
       }
 
+      // Never charge for an object the seller already deleted.
+      if (await paidMediaObjectExists({ adminBridge, fetchImpl, mediaUri, mediaStoragePath }) === false) {
+        return sendJson(res, 410, {
+          error: 'MEDIA_GONE',
+          message: 'البائع حذف هذا المحتوى، لم يُخصم منك شيء.'
+        });
+      }
       const unlockResult = await activeLedger.sendGiftAtomic({
         senderUid: user.uid,
         recipientUid: sellerUid,

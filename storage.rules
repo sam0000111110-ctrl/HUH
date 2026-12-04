@@ -37,6 +37,14 @@ service firebase.storage {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
+    // Delivered paid media: the backend copies each paid tier here after the charge.
+    // Buyers read like ordinary chat media, but NO client can write or delete - a
+    // seller deleting their own upload can no longer leave a buyer at a dead link.
+    match /delivered_paid/{chatId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Nothing else is readable or writable from a client.
     match /{allPaths=**} {
       allow read, write: if false;

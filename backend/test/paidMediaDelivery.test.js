@@ -7,7 +7,7 @@ import {
   buildStorageDownloadUrl,
   deliverPaidMediaToChat,
   PAID_MEDIA_PREFIX,
-  CHAT_MEDIA_PREFIX
+  DELIVERED_MEDIA_PREFIX
 } from '../src/paidMediaDelivery.js';
 
 // This file pins exact purchase balances, so the new economy levers stay off.
@@ -68,13 +68,13 @@ test('paid-prefix objects are copied into the chat path and re-tokened', async (
   assert.equal(result.delivered, true);
   const delivered = parseStorageDownloadUrl(result.mediaUri);
   assert.equal(delivered.bucket, 'huh-test.appspot.com');
-  assert.equal(delivered.objectPath, `${CHAT_MEDIA_PREFIX}c1/u1/m1.jpg`);
+  assert.equal(delivered.objectPath, `${DELIVERED_MEDIA_PREFIX}c1/m1.jpg`);
   assert.match(result.mediaUri, /token=[0-9a-f-]{36}$/);
   // copyTo then a metadata PATCH, both against the GCS JSON API with the devstorage scope.
   assert.equal(calls.length, 2);
   assert.equal(calls[0].method, 'POST');
   assert.match(calls[0].url, /storage\.googleapis\.com\/storage\/v1\/b\/huh-test\.appspot\.com\/o\/paid_media%2Fc1%2Fu1%2Fm1\.jpg\/copyTo\//);
-  assert.match(calls[0].url, /private_chats%2Fc1%2Fu1%2Fm1\.jpg$/);
+  assert.match(calls[0].url, /delivered_paid%2Fc1%2Fm1\.jpg$/);
   assert.equal(calls[1].method, 'PATCH');
   assert.match(calls[1].body, /firebaseStorageDownloadTokens/);
 });
@@ -94,7 +94,7 @@ test('mediaStoragePath from the protected doc selects the gated object even with
   assert.equal(result.delivered, true);
   const delivered = parseStorageDownloadUrl(result.mediaUri);
   assert.equal(delivered.bucket, 'huh-test.appspot.com');
-  assert.equal(delivered.objectPath, `${CHAT_MEDIA_PREFIX}c1/u1/m9.png`);
+  assert.equal(delivered.objectPath, `${DELIVERED_MEDIA_PREFIX}c1/m9.png`);
   assert.equal(calls.length, 2);
 });
 
@@ -123,6 +123,7 @@ function startTestServer({ protectedDocs = {}, deliverImpl } = {}) {
   const documents = [];
   const deliverCalls = [];
   const adminBridge = {
+    getAccessTokenForScope: async () => 'scoped_tok',
     setDocument: async (args) => { documents.push(args); return { configured: true, ok: true }; },
     getDocument: async ({ path }) => {
       const clean = String(path || '').replace(/^\/+/, '');
@@ -138,6 +139,7 @@ function startTestServer({ protectedDocs = {}, deliverImpl } = {}) {
   const { server, getLedger, realtimeEngine } = createCallServer({
     env,
     tokenVerifier: async (token) => tokens[token] || null,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
     firebaseAdminBridge: adminBridge,
     paidMediaDeliverer: async (args) => {
       deliverCalls.push(args);

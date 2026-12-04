@@ -3,7 +3,7 @@
 // is removed, and the chat message is tombstoned so buyers and the seller see that
 // moderation removed it instead of a dead image.
 import { CallEngineError } from './callEngine.js';
-import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, CHAT_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
 
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
@@ -43,10 +43,17 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
     const gated = String(protectedFields.mediaStoragePath || '');
     return gated.includes('.') ? gated.slice(gated.lastIndexOf('.')) : '';
   })();
-  if (sellerUid && ext) {
-    objectPaths.add(`${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${ext}`);
+  if (ext) {
+    objectPaths.add(`${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}${ext}`);
     for (let k = 1; k <= 3; k++) {
-      objectPaths.add(`${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_t${k}${ext}`);
+      objectPaths.add(`${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}_t${k}${ext}`);
+    }
+  }
+  // Pre-ownership deliveries copied onto the seller-writable chat path.
+  if (sellerUid && ext) {
+    objectPaths.add(`private_chats/${chatId}/${sellerUid}/${messageId}${ext}`);
+    for (let k = 1; k <= 3; k++) {
+      objectPaths.add(`private_chats/${chatId}/${sellerUid}/${messageId}_t${k}${ext}`);
     }
   }
   // Legacy uploads: the URL itself names the object.

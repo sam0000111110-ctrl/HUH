@@ -36,6 +36,7 @@ function startTestServer({ protectedDocs = {}, paidMediaEnabled = true } = {}) {
   const { server, getLedger, realtimeEngine } = createCallServer({
     env,
     tokenVerifier: async (token) => tokens[token] || null,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
     firebaseAdminBridge: adminBridge
   });
   realtimeEngine.roomCloser = async () => ({ ok: true });

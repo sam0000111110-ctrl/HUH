@@ -137,7 +137,8 @@ test('takedown deletes every object, removes the protected doc and tombstones th
     for (const k of [1, 2, 3, 4]) {
       assert.ok(deletedPaths.some((u) => u.includes(`paid_media/${CHAT_ID}/uidSeller1/${MSG}_t${k}.jpg`)), `gated tier ${k} deleted`);
     }
-    assert.ok(deletedPaths.some((u) => u.includes(`private_chats/${CHAT_ID}/uidSeller1/${MSG}.jpg`)), 'delivered original deleted');
+    assert.ok(deletedPaths.some((u) => u.includes(`delivered_paid/${CHAT_ID}/${MSG}.jpg`)), 'delivered original deleted');
+    assert.ok(deletedPaths.some((u) => u.includes(`private_chats/${CHAT_ID}/uidSeller1/${MSG}.jpg`)), 'pre-ownership delivered copy deleted');
     // The sender-only protected document is gone.
     assert.ok(srv.deletedDocs.includes(`private_chats/${CHAT_ID}/protected/${MSG}`));
     // The message is tombstoned: no URI, no unlock, removal flag set.

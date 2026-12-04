@@ -33,8 +33,10 @@ function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
   };
   const documents = [];
   const deliverCalls = [];
+  const storageGets = [];
   const store = new Map(Object.entries(protectedDocs));
   const adminBridge = {
+    getAccessTokenForScope: async () => 'scoped_tok',
     setDocument: async ({ path, fields }) => {
       documents.push({ path, fields });
       const clean = String(path || '').replace(/^\/+/, '');
@@ -56,13 +58,23 @@ function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
     env,
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: adminBridge,
+    fetchImpl: async (url, opts = {}) => {
+      if (url.includes('storage.googleapis.com')) {
+        storageGets.push(url);
+        if (typeof globalThis.__goneObjects === 'object' && globalThis.__goneObjects?.some((g) => decodeURIComponent(url).includes(g))) {
+          return { ok: false, status: 404, json: async () => ({}) };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
     paidMediaDeliverer: async (args) => {
       deliverCalls.push(args);
       if (deliverImpl) return deliverImpl(args);
       const suffix = args.objectSuffix || '';
       return {
         delivered: true,
-        mediaUri: `${BUCKET_URL}private_chats%2F${args.chatId}%2F${args.sellerUid}%2F${args.messageId}${suffix}.jpg?alt=media&token=tok${suffix || '_final'}`
+        mediaUri: `${BUCKET_URL}delivered_paid%2F${args.chatId}%2F${args.messageId}${suffix}.jpg?alt=media&token=tok${suffix || '_final'}`
       };
     }
   });
@@ -216,6 +228,42 @@ test('the price locks at first touch even if the protected doc is re-priced', as
     assert.equal(res.json.priceCoins, 100);
     assert.equal(res.json.chargedTotal, 50);
   } finally {
+    await srv.close();
+  }
+});
+
+test('a buyer is never charged for an object the seller already deleted', async () => {
+  const srv = await startTestServer();
+  try {
+    globalThis.__goneObjects = [`paid_media/${CHAT_ID}/uidSeller1/${MSG}_t1.jpg`];
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    assert.equal(res.status, 410);
+    assert.equal(res.json.error, 'MEDIA_GONE');
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 500, 'no charge for deleted content');
+    assert.equal(srv.deliverCalls.length, 0);
+  } finally {
+    globalThis.__goneObjects = [];
+    await srv.close();
+  }
+});
+
+test('a mid-reveal deletion stops further charges but keeps what was paid', async () => {
+  const srv = await startTestServer();
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    globalThis.__goneObjects = [`paid_media/${CHAT_ID}/uidSeller1/${MSG}_t2.jpg`];
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 2 });
+    assert.equal(res.status, 410);
+    assert.equal(res.json.chargedStages, 1);
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 475, 'only the delivered stage was charged');
+  } finally {
+    globalThis.__goneObjects = [];
     await srv.close();
   }
 });
