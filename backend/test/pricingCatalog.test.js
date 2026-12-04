@@ -83,7 +83,6 @@ test('the price view carries the live economy numbers, not hardcoded ones', () =
       agentCommissionPercent: 20,
       platformCommissionPercent: 25,
       minPlatformPercent: 15,
-      dailyBonusCoins: 10,
       dailyFreeRewardCapCoins: 25,
       minPayoutCoins: 500
     }
