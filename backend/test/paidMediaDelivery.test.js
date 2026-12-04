@@ -1,0 +1,249 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+import { CallEngineError } from '../src/callEngine.js';
+import {
+  parseStorageDownloadUrl,
+  buildStorageDownloadUrl,
+  deliverPaidMediaToChat,
+  PAID_MEDIA_PREFIX,
+  CHAT_MEDIA_PREFIX
+} from '../src/paidMediaDelivery.js';
+
+// This file pins exact purchase balances, so the new economy levers stay off.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
+
+const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
+
+test('download URL parse/build round-trips bucket and object path', () => {
+  const parsed = parseStorageDownloadUrl(`${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=tok1`);
+  assert.deepEqual(parsed, { bucket: 'huh-test.appspot.com', objectPath: 'paid_media/c1/u1/m1.jpg' });
+  assert.equal(
+    buildStorageDownloadUrl(parsed.bucket, parsed.objectPath, 'tok2'),
+    `${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=tok2`
+  );
+  assert.equal(parseStorageDownloadUrl('data:image/jpeg;base64,AAA'), null);
+  assert.equal(parseStorageDownloadUrl('https://example.com/x'), null);
+});
+
+test('inline data URIs are returned untouched with no storage calls', async () => {
+  let fetchCalls = 0;
+  const result = await deliverPaidMediaToChat({
+    adminBridge: { getAccessTokenForScope: async () => 'tok' },
+    fetchImpl: async () => { fetchCalls += 1; return { ok: true }; },
+    mediaUri: 'data:image/jpeg;base64,AAA',
+    chatId: 'c1', sellerUid: 'u1', messageId: 'm1'
+  });
+  assert.deepEqual(result, { delivered: false, mediaUri: 'data:image/jpeg;base64,AAA' });
+  assert.equal(fetchCalls, 0);
+});
+
+test('legacy chat-path objects are returned untouched (nothing to move)', async () => {
+  let fetchCalls = 0;
+  const legacy = `${BUCKET_URL}private_chats%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=old`;
+  const result = await deliverPaidMediaToChat({
+    adminBridge: { getAccessTokenForScope: async () => 'tok' },
+    fetchImpl: async () => { fetchCalls += 1; return { ok: true }; },
+    mediaUri: legacy,
+    chatId: 'c1', sellerUid: 'u1', messageId: 'm1'
+  });
+  assert.deepEqual(result, { delivered: false, mediaUri: legacy });
+  assert.equal(fetchCalls, 0);
+});
+
+test('paid-prefix objects are copied into the chat path and re-tokened', async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push({ url, method: opts.method || 'GET', body: opts.body });
+    return { ok: true, json: async () => ({}) };
+  };
+  const sellerUrl = `${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=sellerTok`;
+  const result = await deliverPaidMediaToChat({
+    adminBridge: { getAccessTokenForScope: async (scope) => `scoped:${scope}` },
+    fetchImpl,
+    mediaUri: sellerUrl,
+    chatId: 'c1', sellerUid: 'u1', messageId: 'm1'
+  });
+  assert.equal(result.delivered, true);
+  const delivered = parseStorageDownloadUrl(result.mediaUri);
+  assert.equal(delivered.bucket, 'huh-test.appspot.com');
+  assert.equal(delivered.objectPath, `${CHAT_MEDIA_PREFIX}c1/u1/m1.jpg`);
+  assert.match(result.mediaUri, /token=[0-9a-f-]{36}$/);
+  // copyTo then a metadata PATCH, both against the GCS JSON API with the devstorage scope.
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].method, 'POST');
+  assert.match(calls[0].url, /storage\.googleapis\.com\/storage\/v1\/b\/huh-test\.appspot\.com\/o\/paid_media%2Fc1%2Fu1%2Fm1\.jpg\/copyTo\//);
+  assert.match(calls[0].url, /private_chats%2Fc1%2Fu1%2Fm1\.jpg$/);
+  assert.equal(calls[1].method, 'PATCH');
+  assert.match(calls[1].body, /firebaseStorageDownloadTokens/);
+});
+
+test('mediaStoragePath from the protected doc selects the gated object even without a URL', async () => {
+  const calls = [];
+  const result = await deliverPaidMediaToChat({
+    adminBridge: {
+      getAccessTokenForScope: async () => 'tok',
+      getProjectId: () => 'huh-test'
+    },
+    fetchImpl: async (url, opts = {}) => { calls.push({ url, method: opts.method || 'GET' }); return { ok: true }; },
+    mediaUri: '',
+    mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m9.png`,
+    chatId: 'c1', sellerUid: 'u1', messageId: 'm9'
+  });
+  assert.equal(result.delivered, true);
+  const delivered = parseStorageDownloadUrl(result.mediaUri);
+  assert.equal(delivered.bucket, 'huh-test.appspot.com');
+  assert.equal(delivered.objectPath, `${CHAT_MEDIA_PREFIX}c1/u1/m9.png`);
+  assert.equal(calls.length, 2);
+});
+
+test('a failed copy raises MEDIA_DELIVERY_FAILED so the client can retry the idempotent unlock', async () => {
+  await assert.rejects(
+    deliverPaidMediaToChat({
+      adminBridge: { getAccessTokenForScope: async () => 'tok' },
+      fetchImpl: async () => ({ ok: false, status: 500 }),
+      mediaUri: `${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=t`,
+      chatId: 'c1', sellerUid: 'u1', messageId: 'm1'
+    }),
+    (err) => err.code === 'MEDIA_DELIVERY_FAILED'
+  );
+});
+
+// ---- Route level: the unlock route hands delivery to the deliverer after charging. ----
+
+function startTestServer({ protectedDocs = {}, deliverImpl } = {}) {
+  const env = {
+    LIVEKIT_URL: 'wss://test.livekit.local',
+    LIVEKIT_API_KEY: 'lk_test_key',
+    LIVEKIT_API_SECRET: 'lk-test',
+    PAID_MEDIA_ENABLED: 'true',
+    SUBSCRIPTIONS_ENABLED: 'false'
+  };
+  const documents = [];
+  const deliverCalls = [];
+  const adminBridge = {
+    setDocument: async (args) => { documents.push(args); return { configured: true, ok: true }; },
+    getDocument: async ({ path }) => {
+      const clean = String(path || '').replace(/^\/+/, '');
+      const doc = protectedDocs[clean];
+      if (!doc) return { configured: true, exists: false, fields: {} };
+      return { configured: true, exists: true, fields: doc };
+    }
+  };
+  const tokens = {
+    buyer_tok: { uid: 'uidBuyer1', name: 'Buyer', email: 'buyer@huh.app', isAdmin: false },
+    seller_tok: { uid: 'uidSeller1', name: 'Seller', email: 'seller@huh.app', isAdmin: false }
+  };
+  const { server, getLedger, realtimeEngine } = createCallServer({
+    env,
+    tokenVerifier: async (token) => tokens[token] || null,
+    firebaseAdminBridge: adminBridge,
+    paidMediaDeliverer: async (args) => {
+      deliverCalls.push(args);
+      if (deliverImpl) return deliverImpl(args);
+      return { delivered: false, mediaUri: args.mediaUri };
+    }
+  });
+  realtimeEngine.roomCloser = async () => ({ ok: true });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        getLedger,
+        documents,
+        deliverCalls,
+        close: () => new Promise((r) => server.close(r))
+      });
+    });
+  });
+}
+
+async function api(baseUrl, method, path, token, body = null) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+
+async function fundAdult(ledger, uid, coins = 100) {
+  await ledger.creditPlayPurchase({
+    uid, packageId: `pkg_${coins}`, productId: 'ayer_coins_100',
+    coinsCredited: coins, priceUsd: 0.99, purchaseToken: `ptok_${uid}`
+  });
+  await ledger.submitAgeVerification({
+    uid, displayName: uid, email: `${uid}@huh.app`, dob: '1995-03-15',
+    acceptedTermsAt: 1000, acceptedPrivacyAt: 1000
+  });
+  await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: uid, decision: 'APPROVED' });
+}
+
+const CHAT_ID = 'uidBuyer1_uidSeller1';
+
+function gatedDoc(messageId = 'msg_paid_gated') {
+  return {
+    [`private_chats/${CHAT_ID}/protected/${messageId}`]: {
+      senderId: 'uidSeller1',
+      participantIds: ['uidBuyer1', 'uidSeller1'],
+      mediaUri: `${BUCKET_URL}paid_media%2F${CHAT_ID}%2FuidSeller1%2F${messageId}.jpg?alt=media&token=sellerTok`,
+      mediaStoragePath: `paid_media/${CHAT_ID}/uidSeller1/${messageId}.jpg`,
+      mediaPriceCoins: 50
+    }
+  };
+}
+
+test('unlock writes the DELIVERED uri (not the gated one) onto the message', async () => {
+  const srv = await startTestServer({
+    protectedDocs: gatedDoc(),
+    deliverImpl: async () => ({ delivered: true, mediaUri: `${BUCKET_URL}private_chats%2F${CHAT_ID}%2FuidSeller1%2Fmsg_paid_gated.jpg?alt=media&token=buyerTok` })
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 200);
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: 'msg_paid_gated' });
+    assert.equal(res.status, 200);
+    assert.equal(srv.deliverCalls.length, 1);
+    assert.equal(srv.deliverCalls[0].mediaStoragePath, `paid_media/${CHAT_ID}/uidSeller1/msg_paid_gated.jpg`);
+    assert.equal(srv.deliverCalls[0].sellerUid, 'uidSeller1');
+    const write = srv.documents.find((d) => d.path.includes('/messages/'));
+    assert.ok(write);
+    assert.match(write.fields.mediaUri, /token=buyerTok/);
+    assert.equal(write.fields.isUnlocked, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a failed delivery is retryable and the retry does not charge again', async () => {
+  let fail = true;
+  const srv = await startTestServer({
+    protectedDocs: gatedDoc(),
+    deliverImpl: async () => {
+      if (fail) throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'delivery failed', 502);
+      return { delivered: true, mediaUri: `${BUCKET_URL}private_chats%2F${CHAT_ID}%2FuidSeller1%2Fmsg_paid_gated.jpg?alt=media&token=buyerTok` };
+    }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 200);
+    const first = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: 'msg_paid_gated' });
+    assert.equal(first.status, 502);
+    const walletAfterFail = await ledger.getWalletSummary('uidBuyer1', 5);
+    fail = false;
+    const second = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: 'msg_paid_gated' });
+    assert.equal(second.status, 200);
+    assert.equal(second.json.duplicate, true);
+    const walletAfterRetry = await ledger.getWalletSummary('uidBuyer1', 5);
+    // Charged exactly once across the failure and the retry.
+    assert.equal(walletAfterFail.wallet.pointsBalance, walletAfterRetry.wallet.pointsBalance);
+    assert.equal(walletAfterRetry.wallet.pointsBalance, 150);
+    assert.equal(srv.deliverCalls.length, 2);
+    const write = srv.documents.find((d) => d.path.includes('/messages/'));
+    assert.match(write.fields.mediaUri, /token=buyerTok/);
+  } finally {
+    await srv.close();
+  }
+});

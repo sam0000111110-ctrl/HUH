@@ -3010,10 +3010,27 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             // The picture belongs in Firebase Storage, not inside the message document:
             // a base64 image makes every chat listener download it again and pushes the
-            // document toward the 1 MiB limit. If the bucket is not enabled yet the
-            // upload fails and we keep the inline data URI exactly as before.
-            val uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri)
-            val newMsg = if (uploadedUri != null) pendingMsg.copy(mediaUri = uploadedUri) else pendingMsg
+            // document toward the 1 MiB limit. Paid images upload to the gated
+            // paid_media/ prefix: any signed-in account can read the ordinary chat path,
+            // so a buyer with a modified client would otherwise fetch the image without
+            // paying. The backend delivers it after the charge. If the bucket is not
+            // enabled yet the upload fails and we keep the inline data URI as before.
+            val uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri, paid = true)
+            val paidPath = if (uploadedUri != null) {
+                StorageMediaHelper.paidStoragePath(
+                    repository.privateChatId(myUid, friendId),
+                    myUid,
+                    pendingMsg.id,
+                    StorageMediaHelper.extensionForMime(StorageMediaHelper.dataUriMimeType(mediaUri))
+                )
+            } else {
+                null
+            }
+            val newMsg = if (uploadedUri != null) {
+                pendingMsg.copy(mediaUri = uploadedUri, mediaStoragePath = paidPath)
+            } else {
+                pendingMsg
+            }
             val res = repository.sendPrivateMessage(
                 friendId,
                 newMsg,
@@ -3087,14 +3104,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         myUid: String,
         friendId: String,
         messageId: String,
-        inlineValue: String?
+        inlineValue: String?,
+        paid: Boolean = false
     ): String? {
         if (myUid.isBlank() || !StorageMediaHelper.isDataUri(inlineValue)) return null
         return StorageMediaHelper.uploadDataUri(
             chatId = repository.privateChatId(myUid, friendId),
             uid = myUid,
             messageId = messageId,
-            dataUri = inlineValue!!
+            dataUri = inlineValue!!,
+            paid = paid
         ).getOrNull()
     }
 

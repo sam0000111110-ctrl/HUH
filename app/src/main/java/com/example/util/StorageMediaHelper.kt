@@ -54,23 +54,40 @@ object StorageMediaHelper {
         else -> "bin"
     }
 
+    /** Gated prefix for paid media: clients can write but never read (storage.rules). */
+    const val PAID_MEDIA_PREFIX = "paid_media"
+
     /**
      * `private_chats/{chatId}/{uid}/{messageId}.{ext}`.
      *
      * The uid segment is what `storage.rules` checks, so a signed-in user can only write
-     * under their own uid.
+     * under their own uid. Any signed-in account can READ this prefix, so paid media
+     * must go to [paidStoragePath] instead.
      */
     fun storagePath(chatId: String, uid: String, messageId: String, extension: String): String {
         val safeExt = extension.trim().ifEmpty { "bin" }
         return "private_chats/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
     }
 
-    /** Uploads a `data:` URI payload and returns its download URL. */
+    /**
+     * `paid_media/{chatId}/{uid}/{messageId}.{ext}` - the client-unreadable prefix a paid
+     * image sits on until the backend delivers it after the buyer is charged.
+     */
+    fun paidStoragePath(chatId: String, uid: String, messageId: String, extension: String): String {
+        val safeExt = extension.trim().ifEmpty { "bin" }
+        return "$PAID_MEDIA_PREFIX/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
+    }
+
+    /**
+     * Uploads a `data:` URI payload and returns its download URL.
+     * `paid = true` puts the object on the client-unreadable paid prefix.
+     */
     suspend fun uploadDataUri(
         chatId: String,
         uid: String,
         messageId: String,
-        dataUri: String
+        dataUri: String,
+        paid: Boolean = false
     ): Result<String> {
         if (!isDataUri(dataUri)) {
             return Result.failure(IllegalArgumentException("not a data uri"))
@@ -85,16 +102,20 @@ object StorageMediaHelper {
         } catch (t: Throwable) {
             return Result.failure(t)
         }
-        return upload(chatId, uid, messageId, bytes, mimeType)
+        return upload(chatId, uid, messageId, bytes, mimeType, paid)
     }
 
-    /** Uploads raw bytes and returns their download URL. */
+    /**
+     * Uploads raw bytes and returns their download URL.
+     * `paid = true` puts the object on the client-unreadable paid prefix.
+     */
     suspend fun upload(
         chatId: String,
         uid: String,
         messageId: String,
         bytes: ByteArray,
-        contentType: String
+        contentType: String,
+        paid: Boolean = false
     ): Result<String> {
         if (bytes.isEmpty()) {
             return Result.failure(IllegalArgumentException("empty media"))
@@ -106,7 +127,11 @@ object StorageMediaHelper {
             return Result.failure(IllegalArgumentException("missing storage path segment"))
         }
         return try {
-            val path = storagePath(chatId, uid, messageId, extensionForMime(contentType))
+            val path = if (paid) {
+                paidStoragePath(chatId, uid, messageId, extensionForMime(contentType))
+            } else {
+                storagePath(chatId, uid, messageId, extensionForMime(contentType))
+            }
             val ref = FirebaseStorage.getInstance().reference.child(path)
             val metadata = StorageMetadata.Builder()
                 .setContentType(contentType)

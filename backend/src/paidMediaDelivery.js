@@ -1,0 +1,106 @@
+// Paid-media delivery: the buyer gets the bytes only after the coins move.
+//
+// Sellers upload paid images under the `paid_media/` storage prefix, which clients can
+// write but never read (storage.rules). The protected Firestore doc holds the object's
+// path. When the unlock route has charged the buyer, this module copies the object into
+// the ordinary chat path (`private_chats/...`, readable by signed-in clients) and returns
+// a fresh download URL for the copy, which is what lands in the message document.
+//
+// Anything that is not on the paid prefix is left exactly as it was: inline data URIs
+// (the fallback while Storage is not enabled) and legacy objects uploaded to the chat
+// path before the gated prefix existed.
+import crypto from 'node:crypto';
+import { CallEngineError } from './callEngine.js';
+
+export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
+export const PAID_MEDIA_PREFIX = 'paid_media/';
+export const CHAT_MEDIA_PREFIX = 'private_chats/';
+const GCS_API = 'https://storage.googleapis.com/storage/v1';
+
+/** Parses a Firebase Storage download URL into { bucket, objectPath }, or null. */
+export function parseStorageDownloadUrl(value) {
+  const raw = String(value || '').trim();
+  const m = raw.match(/^https?:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/([^?]+)/i);
+  if (!m) return null;
+  try {
+    return { bucket: decodeURIComponent(m[1]), objectPath: decodeURIComponent(m[2]) };
+  } catch {
+    return null;
+  }
+}
+
+export function buildStorageDownloadUrl(bucket, objectPath, token) {
+  return `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media&token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Delivers one paid image to its buyer.
+ *
+ * @returns {{ delivered: boolean, mediaUri: string }} the URI the message document should
+ * carry. `delivered: false` means the original URI is returned untouched (inline data or
+ * legacy path), `true` means a copy was made and the URI is its fresh download URL.
+ */
+export async function deliverPaidMediaToChat({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  mediaUri,
+  mediaStoragePath = '',
+  chatId,
+  sellerUid,
+  messageId
+}) {
+  const raw = String(mediaUri || '').trim();
+  let objectPath = String(mediaStoragePath || '').trim();
+  let bucket = '';
+  if (objectPath) {
+    bucket = parseStorageDownloadUrl(raw)?.bucket || '';
+  } else {
+    const parsed = parseStorageDownloadUrl(raw);
+    if (parsed) {
+      bucket = parsed.bucket;
+      objectPath = parsed.objectPath;
+    }
+  }
+  // Inline data URI: the bytes travel inside the document, there is no object to move.
+  if (!objectPath) return { delivered: false, mediaUri: raw };
+  // Legacy object already on the client-readable chat path: it predates the gated
+  // prefix, so copying gains nothing.
+  if (!objectPath.startsWith(PAID_MEDIA_PREFIX)) return { delivered: false, mediaUri: raw };
+  if (!bucket) {
+    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+    if (!projectId) {
+      // Without a bucket the object cannot be addressed; keep it gated rather than leak.
+      return { delivered: false, mediaUri: raw };
+    }
+    bucket = `${projectId}.appspot.com`;
+  }
+
+  const ext = objectPath.includes('.') ? objectPath.slice(objectPath.lastIndexOf('.')) : '';
+  const toPath = `${CHAT_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}${ext}`;
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const copyRes = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
+    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!copyRes.ok) {
+    // The charge is already committed, but the unlock is idempotent per buyer: a retry
+    // re-runs delivery without charging again, so this failure is recoverable.
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+  }
+
+  // A fresh download token on the copy; the original object's token never leaves the
+  // seller's protected document.
+  const downloadToken = crypto.randomUUID();
+  const patchRes = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metadata: { firebaseStorageDownloadTokens: downloadToken } })
+    }
+  );
+  if (!patchRes.ok) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+  }
+  return { delivered: true, mediaUri: buildStorageDownloadUrl(bucket, toPath, downloadToken) };
+}
