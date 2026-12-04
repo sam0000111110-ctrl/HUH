@@ -119,7 +119,9 @@ function sanitizePhoneNumber(value) {
 }
 export const DAILY_BONUS_COINS = 10;
 export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-export const DAILY_FREE_REWARD_CAP_COINS = 25;
+// Sits above what the three daily missions pay (10 + 10 + 5 = 25) so the most engaged
+// users are never told they are at the limit right after doing everything.
+export const DAILY_FREE_REWARD_CAP_COINS = 30;
 
 export const ALLOWED_CLIENT_SPEND_ENTRY_TYPES = new Set([
   'MATCH_SPEND',

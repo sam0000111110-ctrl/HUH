@@ -81,6 +81,9 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 if (callId.isNotBlank()) {
                     AyerNotificationManager.cancelIncomingCallNotification(applicationContext, callId)
                     com.example.calls.IncomingCallBus.dismissIncomingCall(callId)
+                    // The server says why it ended the call; forward it so an in-app call can
+                    // tell the caller the balance ran out instead of ending silently.
+                    com.example.calls.IncomingCallBus.emitCallEnded(callId, data["reason"] ?: "")
                 }
             }
             "chat_message" -> {

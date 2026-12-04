@@ -302,7 +302,7 @@ data class EconomyConfigDto(
     val coinsPerUsd: Int = 250,
     val minPayoutCoins: Int = 500,
     val payoutHoldHours: Int = 24,
-    val dailyFreeRewardCapCoins: Int = 25
+    val dailyFreeRewardCapCoins: Int = 30
 )
 
 @Keep
