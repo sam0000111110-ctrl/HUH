@@ -26,11 +26,21 @@ import kotlinx.coroutines.flow.asStateFlow
 class PlayBillingManager(
     context: Context,
     private val onVerifiedPurchaseReady: (productId: String, purchaseToken: String, orderId: String?) -> Unit,
-    private val onBillingError: (String) -> Unit
+    private val onBillingError: (String) -> Unit,
+    /**
+     * A subscription receipt, forwarded to the server exactly like a coin pack. Subscriptions are
+     * acknowledged by the server and never consumed: consuming one would end it.
+     */
+    private val onVerifiedSubscriptionReady: (productId: String, purchaseToken: String, orderId: String?) -> Unit = { _, _, _ -> }
 ) : PurchasesUpdatedListener {
 
     companion object {
         private const val TAG = "PlayBillingManager"
+        // The VIP plan. Its SKU has to exist in the Play Console before the server reports the
+        // subscription enabled, so querying it while the feature is off is never attempted.
+        val SUBSCRIPTION_PRODUCT_IDS = listOf(
+            "ayer_sub_monthly"
+        )
         val COIN_PRODUCT_IDS = listOf(
             "ayer_coins_100",
             "ayer_coins_550",
@@ -53,6 +63,13 @@ class PlayBillingManager(
     val formattedPrices: StateFlow<Map<String, String>> = _formattedPrices.asStateFlow()
 
     private val productDetailsById = mutableMapOf<String, ProductDetails>()
+    private val subscriptionDetailsById = mutableMapOf<String, ProductDetails>()
+
+    private val _subscriptionPrices = MutableStateFlow<Map<String, String>>(emptyMap())
+    val subscriptionPrices: StateFlow<Map<String, String>> = _subscriptionPrices.asStateFlow()
+
+    /** Set from the server's price list: off until the Play Console subscription exists. */
+    private var subscriptionsEnabled = false
 
     private val billingClient: BillingClient? = try {
         BillingClient.newBuilder(context.applicationContext)
@@ -73,6 +90,7 @@ class PlayBillingManager(
         if (client.isReady) {
             queryProductCatalog()
             queryUnconsumedPurchases()
+            querySubscriptionsIfEnabled()
             return
         }
         try {
@@ -82,6 +100,7 @@ class PlayBillingManager(
                         _isBillingReady.value = true
                         queryProductCatalog()
                         queryUnconsumedPurchases()
+                        querySubscriptionsIfEnabled()
                     } else {
                         _isBillingReady.value = false
                         Log.w(TAG, "Play Billing setup failed: ${billingResult.debugMessage}")
@@ -180,6 +199,103 @@ class PlayBillingManager(
             else -> {
                 onBillingError("تعذر إتمام الدفع عبر Google Play: ${billingResult.debugMessage}")
             }
+        }
+    }
+
+
+    /** Called once the server's price list says the subscription is on sale. */
+    fun setSubscriptionsEnabled(enabled: Boolean) {
+        if (subscriptionsEnabled == enabled) return
+        subscriptionsEnabled = enabled
+        querySubscriptionsIfEnabled()
+    }
+
+    private fun querySubscriptionsIfEnabled() {
+        if (!subscriptionsEnabled) return
+        querySubscriptionProducts()
+        queryActiveSubscriptions()
+    }
+
+    fun querySubscriptionProducts() {
+        val client = billingClient ?: return
+        if (!client.isReady) return
+        val productList = SUBSCRIPTION_PRODUCT_IDS.map { productId ->
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(productId)
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build()
+        }
+        val params = QueryProductDetailsParams.newBuilder()
+            .setProductList(productList)
+            .build()
+        client.queryProductDetailsAsync(params) { result, detailsList ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                val priceMap = mutableMapOf<String, String>()
+                detailsList.forEach { details ->
+                    subscriptionDetailsById[details.productId] = details
+                    val offer = details.subscriptionOfferDetails?.firstOrNull()
+                    val price = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
+                    if (price != null) priceMap[details.productId] = price
+                }
+                _subscriptionPrices.value = priceMap
+            }
+        }
+    }
+
+    /** The active subscriptions Play knows about; the server decides what they are worth. */
+    fun queryActiveSubscriptions() {
+        val client = billingClient ?: return
+        if (!client.isReady || !subscriptionsEnabled) return
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build()
+        client.queryPurchasesAsync(params) { result, purchases ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                purchases.forEach { purchase ->
+                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                        val productId = purchase.products.firstOrNull().orEmpty()
+                        if (productId.isNotBlank() && purchase.purchaseToken.isNotBlank()) {
+                            onVerifiedSubscriptionReady(productId, purchase.purchaseToken, purchase.orderId)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun launchSubscriptionFlow(activity: Activity?, productId: String, userUid: String? = null) {
+        val client = billingClient
+        if (client == null || !client.isReady || activity == null) {
+            onBillingError("متجر Google Play غير متاح على هذا الجهاز حالياً. لا يمكن تفعيل الاشتراك بدون تحقق رسمي.")
+            return
+        }
+        if (!subscriptionsEnabled) {
+            onBillingError("الاشتراك الشهري غير متاح حالياً.")
+            return
+        }
+        val details = subscriptionDetailsById[productId]
+        if (details == null) {
+            querySubscriptionProducts()
+            onBillingError("جاري تحميل تفاصيل الاشتراك من متجر Google Play. يرجى المحاولة بعد لحظات.")
+            return
+        }
+        val offerToken = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
+        if (offerToken.isNullOrBlank()) {
+            onBillingError("لا توجد خطة اشتراك متاحة من متجر Google Play حالياً.")
+            return
+        }
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+            .setOfferToken(offerToken)
+            .build()
+        val flowParamsBuilder = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(productParams))
+        if (!userUid.isNullOrBlank()) {
+            flowParamsBuilder.setObfuscatedAccountId(sha256Hex(userUid))
+        }
+        val result = client.launchBillingFlow(activity, flowParamsBuilder.build())
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            onBillingError("تعذر فتح نافذة الاشتراك (${result.debugMessage})")
         }
     }
 
