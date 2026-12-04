@@ -27,6 +27,7 @@ import {
   compressPayload,
   createMoneyRateLimiter,
   createRateLimiter,
+  createStrictMoneyRateLimiters,
   etagMatches,
   getClientIp,
   validateProductionEnv,
@@ -382,6 +383,7 @@ export function createCallServer({
 
   const rateLimiter = createRateLimiter(env);
   const moneyLimiter = createMoneyRateLimiter(env);
+  const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
   const metrics = createMetrics();
   const countRateLimited = metrics.counter('http_rate_limited_total');
@@ -706,7 +708,9 @@ export function createCallServer({
 
       // Per-user budget on the endpoints that move coins, on top of the per-IP limiter.
       if (method === 'POST' && MONEY_ROUTES.has(pathname)) {
-        const moneyVerdict = moneyLimiter.check(`${user.uid}:${pathname}`);
+        const generalVerdict = moneyLimiter.check(`${user.uid}:${pathname}`);
+        const strictVerdict = strictMoneyLimiter.check(user.uid, pathname);
+        const moneyVerdict = !generalVerdict.allowed ? generalVerdict : strictVerdict;
         if (!moneyVerdict.allowed) {
           metrics.inc('money_rate_limited_total', { route: pathname });
           res.setHeader('Retry-After', String(moneyVerdict.retryAfterSec));

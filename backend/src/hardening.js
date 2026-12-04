@@ -77,6 +77,35 @@ export function createMoneyRateLimiter(env = process.env) {
 }
 
 /**
+ * Stricter per-user budgets for the routes where one extra call is expensive: a payout
+ * request, a purchase or subscription verification (token guessing), a paid-media unlock.
+ * These sit on top of the general per-route money limiter above. `0` in the env value
+ * is ignored (bad values fall back to the default), so a typo cannot switch a limit off.
+ */
+export const STRICT_MONEY_ROUTE_LIMITS = Object.freeze({
+  '/api/payouts/request': { limit: 5, windowMs: 3_600_000, envKey: 'PAYOUT_REQUEST_LIMIT_PER_HOUR' },
+  '/api/billing/verify-play-subscription': { limit: 10, windowMs: 60_000, envKey: 'SUBSCRIPTION_VERIFY_LIMIT_PER_MINUTE' },
+  '/api/billing/verify-play-purchase': { limit: 10, windowMs: 60_000, envKey: 'PURCHASE_VERIFY_LIMIT_PER_MINUTE' },
+  '/api/paid-media/unlock': { limit: 20, windowMs: 60_000, envKey: 'UNLOCK_LIMIT_PER_MINUTE' },
+  '/api/wallet/daily-bonus': { limit: 5, windowMs: 60_000, envKey: 'DAILY_BONUS_LIMIT_PER_MINUTE' },
+  '/api/wallet/mission-reward': { limit: 10, windowMs: 60_000, envKey: 'MISSION_REWARD_LIMIT_PER_MINUTE' }
+});
+
+export function createStrictMoneyRateLimiters(env = process.env) {
+  const map = new Map();
+  for (const [route, cfg] of Object.entries(STRICT_MONEY_ROUTE_LIMITS)) {
+    const n = Math.floor(Number(env[cfg.envKey]));
+    map.set(route, new RateLimiter({ limit: Number.isFinite(n) && n > 0 ? n : cfg.limit, windowMs: cfg.windowMs }));
+  }
+  return {
+    check(uid, route) {
+      const l = map.get(route);
+      return l ? l.check(uid) : { allowed: true, remaining: Infinity, retryAfterSec: 0 };
+    }
+  };
+}
+
+/**
  * Returns a list of fatal problems for a production environment.
  * Empty list means the configuration passes. Only runs when NODE_ENV=production.
  */

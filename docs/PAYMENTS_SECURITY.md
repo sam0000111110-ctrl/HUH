@@ -82,3 +82,18 @@ Earnings credited to a host or agent (gift receipts, agency commission) cannot b
 - A request above the withdrawable amount fails with `EARNINGS_SETTLING` (HTTP 402) and returns `availableEarnings`, `unsettledCoins` and `settlementHoldHours`. If the total balance is simply too low the old `INSUFFICIENT_EARNINGS` is returned.
 - This is separate from the existing 24h review hold on a request after it is created (`PAYOUT_HOLD_ACTIVE`).
 - Tests: `backend/test/paymentsSettlementHold.test.js` (memory ledger). The Postgres query is covered by SQL review only, not by a real database in CI.
+
+## Strict per-user rate limits on money routes
+
+On top of the general 30/min per route per user (`MONEY_RATE_LIMIT_PER_MINUTE`), these routes have a tighter per-user budget (HTTP 429 with `Retry-After`). Invalid or zero env values fall back to the default, so a typo cannot disable a limit.
+
+| Route | Default | Env |
+|---|---|---|
+| `/api/payouts/request` | 5 per hour | `PAYOUT_REQUEST_LIMIT_PER_HOUR` |
+| `/api/billing/verify-play-subscription` | 10 per minute | `SUBSCRIPTION_VERIFY_LIMIT_PER_MINUTE` |
+| `/api/billing/verify-play-purchase` | 10 per minute | `PURCHASE_VERIFY_LIMIT_PER_MINUTE` |
+| `/api/paid-media/unlock` | 20 per minute | `UNLOCK_LIMIT_PER_MINUTE` |
+| `/api/wallet/daily-bonus` | 5 per minute | `DAILY_BONUS_LIMIT_PER_MINUTE` |
+| `/api/wallet/mission-reward` | 10 per minute | `MISSION_REWARD_LIMIT_PER_MINUTE` |
+
+Boost spend goes through `/api/wallet/spend` and keeps the general limit. Limits live in process memory (single instance, same as the existing limiters). Tests: `backend/test/paymentsStrictRateLimits.test.js`.
