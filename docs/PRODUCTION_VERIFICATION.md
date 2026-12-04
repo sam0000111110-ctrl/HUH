@@ -108,6 +108,12 @@ Then per flag, in this order, on the same two phones, comparing to the baseline.
 
 Rollout and proof (L3, Sam decides): stable cohort per user (a control group stays on the old behaviour), 5%, 25%, 100% with enough calls at each step, automatic or manual stop if disconnect rate, start success or connect time gets worse than the control. Targets from the spec: start success 98%+, unplanned drops under 1%, recovery within 10 s in 90%+, one-way audio under 0.5%. These are targets, not measured numbers.
 
+### Load and capacity (calls)
+
+- L1: `admissionControl` unit tests (flag off changes nothing, cap refuses only new calls). Load script helpers unit tested.
+- L2: run `scripts/load/calls-load.mjs` on staging (see `scripts/load/README.md`), and the TURN and LiveKit load recipes there. Pass: the script reports the last good concurrency with no errors; write the date, setup and commit next to the number. Today the backend must run as ONE instance because call state is in memory.
+- L3: Sam sets `CALL_MAX_CONCURRENT_CALLS` from that measurement minus headroom, then turns on `CALL_RELIABILITY_ADMISSION_CONTROL`. Pass: when the cap is hit, new calls get `SERVER_OVERLOAD` and running calls continue. Rollback: flag `false`.
+
 ## Status of this file
 
 Updated as work lands. Call-gap items are listed in `docs/call-reliability/GAP_REVIEW.md` once that PR merges.
