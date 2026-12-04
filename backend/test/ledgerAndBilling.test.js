@@ -934,6 +934,10 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
         w.platform_revenue_coins += amt;
         return { rowCount: 1, rows: [{ ...w }] };
       }
+      if (q.startsWith('SELECT delta FROM ledger_entries WHERE idempotency_key = $1')) {
+        const found = db.ledger.filter((e) => e.idempotency_key === params[0]);
+        return { rowCount: found.length, rows: found.map((e) => ({ delta: e.delta })) };
+      }
       if (q.startsWith('SELECT * FROM ledger_entries WHERE idempotency_key = $1')) {
         const found = db.ledger.filter((e) => e.idempotency_key === params[0]);
         return { rowCount: found.length, rows: found };
