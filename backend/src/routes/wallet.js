@@ -6,6 +6,12 @@ import { paidMediaObjectExists } from '../paidMediaDelivery.js';
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
 
+// Client-chosen idempotency keys live in one namespace per account. The ledger keeps a single
+// global key set, and the server builds predictable keys of its own (unlock_{msg}_{uid}_s{k},
+// mission_{uid}_{day}_{id}, daily_...). Without a prefix a user could file a cheap spend under
+// such a key and turn the real charge into a "replay" that moves no coins.
+export const clientKey = (uid, key) => `c:${uid}:${String(key).trim()}`;
+
 /**
  * Wallet, gift and paid-media routes.
  *
@@ -90,7 +96,7 @@ export function createWalletRoutes({
         amount: priced.amount,
         entryType: priced.entryType,
         description: priced.description,
-        idempotencyKey: body.idempotencyKey,
+        idempotencyKey: clientKey(user.uid, body.idempotencyKey),
         referenceId: body.referenceId || null,
         metadata: body.metadata || {}
       });
@@ -133,7 +139,7 @@ export function createWalletRoutes({
         giftId: body.giftId,
         giftName: body.giftName,
         coinsCost: body.coinsCost,
-        idempotencyKey: body.idempotencyKey,
+        idempotencyKey: clientKey(user.uid, body.idempotencyKey),
         streamId: body.streamId || null
       });
       if (activeStream && !result.duplicate) {
@@ -197,7 +203,13 @@ export function createWalletRoutes({
       const lockedPriceCoins = Number.isInteger(Number(progress?.lockedPriceCoins)) && Number(progress.lockedPriceCoins) > 0
         ? Number(progress.lockedPriceCoins)
         : priceCoins;
-      const requestedStage = Number(body.stage || 0);
+      // Absent means "open now"; anything present must be a whole stage 1..N. A garbage value
+      // used to fall through to the open-everything path.
+      const stageGiven = body.stage !== undefined && body.stage !== null && body.stage !== '' && Number(body.stage) !== 0;
+      const requestedStage = stageGiven ? Number(body.stage) : 0;
+      if (stageGiven && (!Number.isInteger(requestedStage) || requestedStage < 1 || requestedStage > PAID_MEDIA_STAGES)) {
+        return sendJson(res, 400, { error: 'INVALID_STAGE', message: 'مرحلة الفتح غير صالحة' });
+      }
 
       if (tierPaths.length > 0) {
         const stageTarget = (stage) => Math.round((lockedPriceCoins * stage) / PAID_MEDIA_STAGES);
