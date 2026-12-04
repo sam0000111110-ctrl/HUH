@@ -55,6 +55,26 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   admissionControl: false
 });
 
+/**
+ * Stable cohort: FNV-1a of the uid modulo 100, the same function the app uses
+ * (`CallRollout` in CallReliabilityConfig.kt). A user never flips between treated and
+ * control. percent 100 means everyone (today's meaning of a flag).
+ */
+export function rolloutBucket(uid) {
+  let hash = 0x811c9dc5;
+  for (const byte of Buffer.from(String(uid ?? ''), 'utf8')) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash % 100;
+}
+
+export function isInRolloutCohort(uid, percent) {
+  if (percent >= 100) return true;
+  if (percent <= 0 || !uid) return false;
+  return rolloutBucket(uid) < percent;
+}
+
 /** Environment variable per flag: CALL_RELIABILITY_GRACE_HANGUP, CALL_RELIABILITY_TELEMETRY, ... */
 export function flagEnvName(flag) {
   return `CALL_RELIABILITY_${flag.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
@@ -95,7 +115,8 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   recoveryScoreThreshold: [1, 5],
   // 0 means "no limit set": admission control then admits everything. The number is Sam's
   // capacity decision, measured with the load scripts, so it has no default.
-  maxConcurrentCalls: [0, 100000]
+  maxConcurrentCalls: [0, 100000],
+  rolloutPercent: [0, 100]
 });
 
 /**
@@ -152,6 +173,9 @@ export function defaultCallReliabilityConfig() {
     },
     admission: {
       maxConcurrentCalls: 0
+    },
+    rollout: {
+      percent: 100
     },
     incoming: {
       pushRetryCount: 4,
@@ -228,6 +252,9 @@ export function resolveCallReliabilityConfig(env = process.env) {
     },
     admission: {
       maxConcurrentCalls: bounded('admission', 'maxConcurrentCalls')
+    },
+    rollout: {
+      percent: envInt(env, 'CALL_ROLLOUT_PERCENT', CALL_RELIABILITY_BOUNDS.rolloutPercent, base.rollout.percent)
     },
     incoming: {
       pushRetryCount: bounded('incoming', 'pushRetryCount'),

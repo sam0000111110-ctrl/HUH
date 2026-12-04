@@ -115,6 +115,42 @@ data class CallIncomingConfigDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class CallRolloutConfigDto(
+  // Share of users (0..100) who get the call-reliability flags that are on. The rest stay on
+  // the old behaviour and form the control group. 100 keeps today's meaning of a flag.
+  val percent: Int = 100
+)
+
+/**
+ * Stable cohort assignment: the same user always lands in the same bucket (FNV-1a of the uid
+ * modulo 100), so a user never flips between treated and control. The server uses the same
+ * function (`isInRolloutCohort` in `backend/src/callReliability.js`); both are pinned to the
+ * same test vectors.
+ */
+object CallRollout {
+  fun bucket(uid: String): Int {
+    var hash = 0x811C9DC5L
+    for (b in uid.toByteArray(Charsets.UTF_8)) {
+      hash = hash xor (b.toLong() and 0xFF)
+      hash = (hash * 0x01000193L) and 0xFFFFFFFFL
+    }
+    return (hash % 100L).toInt()
+  }
+
+  fun inCohort(uid: String?, percent: Int): Boolean {
+    if (percent >= 100) return true
+    if (percent <= 0 || uid.isNullOrBlank()) return false
+    return bucket(uid) < percent
+  }
+
+  /** The config with every flag off when this user is in the control group. */
+  fun effective(config: CallReliabilityConfigDto, uid: String?): CallReliabilityConfigDto {
+    return if (inCohort(uid, config.rollout.percent)) config else config.copy(flags = CallReliabilityFlagsDto())
+  }
+}
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class CallReliabilityConfigDto(
   val version: Int = 1,
   val flags: CallReliabilityFlagsDto = CallReliabilityFlagsDto(),
@@ -125,7 +161,8 @@ data class CallReliabilityConfigDto(
   val death: CallDeathConfigDto = CallDeathConfigDto(),
   val turn: CallTurnConfigDto = CallTurnConfigDto(),
   val degrade: CallDegradeConfigDto = CallDegradeConfigDto(),
-  val incoming: CallIncomingConfigDto = CallIncomingConfigDto()
+  val incoming: CallIncomingConfigDto = CallIncomingConfigDto(),
+  val rollout: CallRolloutConfigDto = CallRolloutConfigDto()
 )
 
 /**
@@ -144,6 +181,7 @@ object CallReliabilityBounds {
 fun CallReliabilityConfigDto.sanitized(): CallReliabilityConfigDto {
   fun c(value: Int, min: Int, max: Int) = CallReliabilityBounds.clamp(value, min, max)
   return copy(
+    rollout = rollout.copy(percent = c(rollout.percent, 0, 100)),
     grace = grace.copy(
       peerLeaveGraceMs = c(grace.peerLeaveGraceMs, 0, 15000),
       roomDisconnectGraceMs = c(grace.roomDisconnectGraceMs, 0, 20000),
@@ -249,10 +287,10 @@ class CallReliabilityStore(
     CallReliabilityRuntime.update(current)
   }
 
-  fun snapshot(): CallReliabilityConfigDto = current
+  fun snapshot(): CallReliabilityConfigDto = CallRollout.effective(current, CallReliabilityRuntime.userId)
 
   /** True only when the server explicitly turned [selector] on. Unknown or absent flags are off. */
-  fun isOn(selector: (CallReliabilityFlagsDto) -> Boolean): Boolean = selector(current.flags)
+  fun isOn(selector: (CallReliabilityFlagsDto) -> Boolean): Boolean = selector(snapshot().flags)
 
   suspend fun refresh(): Boolean {
     val fetched = fetch() ?: return false

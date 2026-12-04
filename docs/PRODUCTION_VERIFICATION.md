@@ -106,7 +106,7 @@ Then per flag, in this order, on the same two phones, comparing to the baseline.
 | 8 | `interruptions` / `osSurvival` | GSM call and locked screen checks above | `false` |
 | later | other flags | Only after the gap review shows they are wired | `false` |
 
-Rollout and proof (L3, Sam decides): stable cohort per user (a control group stays on the old behaviour), 5%, 25%, 100% with enough calls at each step, automatic or manual stop if disconnect rate, start success or connect time gets worse than the control. Targets from the spec: start success 98%+, unplanned drops under 1%, recovery within 10 s in 90%+, one-way audio under 0.5%. These are targets, not measured numbers.
+Rollout and proof (L3, Sam decides): `CALL_ROLLOUT_PERCENT` gives a stable cohort per user (users outside it are the control group and stay on the old behaviour; app-side flags only, server-global flags are not split, see `docs/CALL_RELIABILITY.md`), 5%, 25%, 100% with enough calls at each step, automatic or manual stop if disconnect rate, start success or connect time gets worse than the control. Targets from the spec: start success 98%+, unplanned drops under 1%, recovery within 10 s in 90%+, one-way audio under 0.5%. These are targets, not measured numbers.
 
 ### Load and capacity (calls)
 
