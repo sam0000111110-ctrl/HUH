@@ -99,5 +99,5 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
     });
     tombstoned = true;
   }
-  return { removedObjects, tombstoned };
+  return { removedObjects, tombstoned, sellerUid };
 }

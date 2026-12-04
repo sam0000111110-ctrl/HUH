@@ -137,6 +137,8 @@ export function resolveFeatureFlags(env = process.env) {
     payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
     missionRewardsEnabled: parseBoolFlag(env.MISSION_REWARDS_ENABLED, false),
     paidMediaEnabled: parseBoolFlag(env.PAID_MEDIA_ENABLED, false),
+    // Off until Sam turns it on: refund buyers when moderation removes a paid image.
+    takedownRefundEnabled: parseBoolFlag(env.PAID_MEDIA_TAKEDOWN_REFUND_ENABLED, false),
     agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
@@ -1943,12 +1945,20 @@ export function createCallServer({
             actionTaken: body.actionTaken || 'WARNING'
           });
           if (resolved.chatId && resolved.messageId && body.actionTaken === 'REMOVE_MEDIA') {
-            await takedownPaidMedia({
+            const removed = await takedownPaidMedia({
               adminBridge,
               fetchImpl,
               chatId: resolved.chatId,
               messageId: resolved.messageId
             });
+            if (featureFlags.takedownRefundEnabled) {
+              try {
+                resolved.refund = await activeLedger.refundTakenDownPaidMedia({ messageId: resolved.messageId, sellerUid: removed.sellerUid || null, actorUid: user.uid });
+              } catch (err) {
+                console.error('[ayer-calls-backend] takedown refund failed', err?.code || err?.message);
+                resolved.refundError = err?.code || 'REFUND_FAILED';
+              }
+            }
           }
           if (resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
             await realtimeEngine.endBroadcast({
@@ -1990,6 +2000,31 @@ export function createCallServer({
             return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
           }
           const result = await takedownPaidMedia({ adminBridge, fetchImpl, chatId, messageId });
+          if (featureFlags.takedownRefundEnabled) {
+            try {
+              result.refund = await activeLedger.refundTakenDownPaidMedia({ messageId, sellerUid: result.sellerUid || null, actorUid: user.uid });
+            } catch (err) {
+              console.error('[ayer-calls-backend] takedown refund failed', err?.code || err?.message);
+              result.refundError = err?.code || 'REFUND_FAILED';
+            }
+          }
+          return sendJson(res, 200, result);
+        }
+
+        // Retry / manual trigger for the buyer refunds of a removed paid image. Idempotent per buyer.
+        if (method === 'POST' && pathname === '/api/admin/paid-media/refund-buyers') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          assertFeatureEnabled(featureFlags.takedownRefundEnabled, 'PAID_MEDIA_TAKEDOWN_REFUND_ENABLED', 'استرداد مشتري المحتوى المزال');
+          const body = await readJsonBody(req);
+          const messageId = String(body.messageId || '').trim();
+          if (!messageId || messageId.includes('/')) {
+            return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف الرسالة مطلوب' });
+          }
+          const result = await activeLedger.refundTakenDownPaidMedia({
+            messageId,
+            sellerUid: String(body.sellerUid || '').trim() || null,
+            actorUid: user.uid
+          });
           return sendJson(res, 200, result);
         }
 

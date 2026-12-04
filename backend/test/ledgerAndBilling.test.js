@@ -424,6 +424,7 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       payoutsEnabled: false,
       missionRewardsEnabled: false,
       paidMediaEnabled: false,
+      takedownRefundEnabled: false,
       agenciesEnabled: false,
       subscriptionsEnabled: false
     });
