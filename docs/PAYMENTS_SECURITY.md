@@ -98,6 +98,10 @@ On top of the general 30/min per route per user (`MONEY_RATE_LIMIT_PER_MINUTE`),
 
 Boost spend goes through `/api/wallet/spend` and keeps the general limit. Limits live in process memory (single instance, same as the existing limiters). Tests: `backend/test/paymentsStrictRateLimits.test.js`.
 
+## Play Integrity / App Check on money routes
+
+See `docs/PLAY_INTEGRITY.md` (flag `APP_CHECK_MONEY_MODE`, default off, and the Console steps). Also fixed: the App Check verifier now rejects tokens when `FIREBASE_PROJECT_NUMBER` is not set, instead of accepting a token from any Firebase project. Tests: `backend/test/paymentsAppCheckMoneyRoutes.test.js`.
+
 ## Suspicious-pattern alerts (admin, read-only)
 
 `GET /api/admin/payments-alerts` (needs the `PAYOUTS_REVIEW` admin permission) scans the ledger for the last `ALERT_WINDOW_HOURS` (default 168) and returns `{ alerts, summary }`. It never blocks or changes anything; an admin decides.
