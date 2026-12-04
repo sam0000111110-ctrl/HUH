@@ -166,6 +166,8 @@ class CallLiveKitEngine(private val appContext: Context) {
                 telemetryCallId = callId
                 CallTelemetry.start(createdRoom, callId)
                 CallHeartbeat.start(callId)
+                // Off unless networkChangeTrigger is on: starts recovery timing on a network change.
+                CallNetworkWatcher.start(appContext, callId)
             }
             // Fast death detection: if the peer goes silent for packetStallMs, say so once.
             if (CallReliabilityRuntime.isOn { it.fastDeathDetection }) {
@@ -237,6 +239,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             telemetryCallId = null
             CallHeartbeat.stop()
             CallRecoveryRuntime.stop()
+            CallNetworkWatcher.stop()
             stallJob?.cancel()
             stallJob = null
             videoSuppressed = false

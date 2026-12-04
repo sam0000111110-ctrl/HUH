@@ -102,6 +102,7 @@ Then per flag, in this order, on the same two phones, comparing to the baseline.
 | 4 | `incomingCallUi` | Answer and decline from the notification; ring acknowledged; a stale call does not ring | `false` |
 | 5 | `honestConnected` | "Connected" never shows while audio does not flow both ways | `false` |
 | 6 | `fastDeathDetection` | Peer's network cut: noticed within `packetStallMs`, not 30 s | `false` |
+| 6b | `networkChangeTrigger` | Wi-Fi off mid-call (falls to mobile data): logcat tag `CallNetworkWatcher` shows SWITCHED and the recovery step starts at once; the call itself is still reconnected by LiveKit; no effect when the flag is off | `false` |
 | 7 | `startupSpeed` | Faster join after accept, measured against baseline | `false` |
 | 8 | `interruptions` / `osSurvival` | GSM call and locked screen checks above | `false` |
 | later | other flags | Only after the gap review shows they are wired | `false` |
