@@ -148,28 +148,6 @@ data class ApplyHostResponseDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
-data class SpendCoinsRequestDto(
-    // The server prices the spend from the entry type and the match filters; `amount` is
-    // only a claim it verifies, and a mismatch is rejected.
-    val amount: Int,
-    val entryType: String,
-    val description: String,
-    val idempotencyKey: String,
-    val referenceId: String? = null,
-    val chatType: String? = null,
-    val genderFilter: String? = null,
-    val countryFilter: String? = null
-)
-
-@Keep
-@JsonClass(generateAdapter = true)
-data class SpendCoinsResponseDto(
-    val wallet: BackendWalletDto,
-    val duplicate: Boolean = false
-)
-
-@Keep
-@JsonClass(generateAdapter = true)
 data class UnlockPaidMediaRequestDto(
     val chatId: String,
     val messageId: String
@@ -812,6 +790,10 @@ interface BackendPlatformApi {
     @GET("api/ranks/me")
     suspend fun getMyRank(@Header("Authorization") bearerToken: String): Response<MyRankResponseDto>
 
+    /** The prices the server will charge, for the UI to display. Public, no auth needed. */
+    @GET("api/pricing")
+    suspend fun getPricing(): Response<PricingDto>
+
     /** The public gift feed: what makes a gift visible to everyone, not only to the two people. */
     @GET("api/gifts/feed")
     suspend fun getGiftFeed(@Query("limit") limit: Int = 20): Response<GiftFeedResponseDto>
@@ -819,12 +801,6 @@ interface BackendPlatformApi {
     /** A public profile: display name, rank and received gifts. No balance, no contact data. */
     @GET("api/users/{uid}/public")
     suspend fun getPublicProfile(@Path("uid") uid: String): Response<PublicProfileResponseDto>
-
-    @POST("api/wallet/spend")
-    suspend fun spendCoins(
-        @Header("Authorization") bearerToken: String,
-        @Body body: SpendCoinsRequestDto
-    ): Response<SpendCoinsResponseDto>
 
     @POST("api/wallet/gift")
     suspend fun sendGift(

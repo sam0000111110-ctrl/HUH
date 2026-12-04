@@ -394,6 +394,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _myReceivedGiftCount = MutableStateFlow(0)
     val myReceivedGiftCount = _myReceivedGiftCount.asStateFlow()
 
+    // The server's price list. The UI shows these numbers; the constants above are the
+    // offline fallback only, so a display price cannot drift from a charged one.
+    private val _serverPricing = MutableStateFlow<com.example.data.remote.ServerPricing?>(null)
+    val serverPricing = _serverPricing.asStateFlow()
+
     // Alert & Snackbar state
     private val _uiNotice = MutableStateFlow<String?>(null)
     val uiNotice = _uiNotice.asStateFlow()
@@ -710,12 +715,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The price of one match. The server prices and charges it; this only displays it, so it
+     * asks the server's table first and falls back to the bundled constants when offline.
+     */
     fun calculateMatchCost(): Int {
+        val hasGender = _selectedGenderFilter.value != "ANY"
+        val hasCountry = _selectedCountryFilter.value != "ANY"
+        _serverPricing.value
+            ?.matchCost(_selectedChatType.value.code, hasGender, hasCountry)
+            ?.let { return it }
         var cost = _selectedChatType.value.cost
-        if (_selectedGenderFilter.value != "ANY") cost += 2
-        if (_selectedCountryFilter.value != "ANY") cost += 2
+        if (hasGender) cost += 2
+        if (hasCountry) cost += 2
         return cost
     }
+
+    /** Coins per started call minute, as the server bills it. */
+    fun callCoinsPerMinute(): Int = _serverPricing.value?.callCoinsPerMinute ?: 5
 
     fun setChatTypeFilter(chatType: MatchChatType) {
         _selectedChatType.value = chatType
@@ -1717,7 +1734,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             isVideo = isVideo,
             isOutgoing = true,
             callState = CallLifecycleState.DIALING,
-            pointsCostPerMinute = 5,
+            pointsCostPerMinute = callCoinsPerMinute(),
             durationSeconds = 0,
             isMuted = false,
             isCameraEnabled = isVideo,
@@ -2466,6 +2483,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _giftCatalog.value = catalog
             repository.fetchMyRank()?.let { _myRank.value = it }
             _giftFeed.value = repository.fetchGiftFeed(catalog = catalog)
+            repository.fetchPricing()?.let { _serverPricing.value = it }
             val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
                 ?: userProfile.value?.uid.orEmpty()
             if (myUid.isNotBlank()) {
