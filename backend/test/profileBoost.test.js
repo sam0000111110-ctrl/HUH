@@ -1,6 +1,10 @@
 // Profile boost: the only product that sells attention rather than gifts. It has one server
 // price, it charges through the normal ledger path, and it is active for a fixed window that
 // is derived from the charge itself rather than from a flag a client could set.
+// This file pins exact balances, so the economy levers that change a first Play
+// purchase are switched off here. They have their own tests.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
