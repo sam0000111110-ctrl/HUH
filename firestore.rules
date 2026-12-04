@@ -222,7 +222,7 @@ service cloud.firestore {
         request.resource.data.mediaUri.size() < 900000 &&
         request.resource.data.mediaPriceCoins is int &&
         request.resource.data.mediaPriceCoins > 0 &&
-        request.resource.data.mediaPriceCoins <= 5000;
+        request.resource.data.mediaPriceCoins <= 1000;
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 
