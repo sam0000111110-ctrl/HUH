@@ -184,6 +184,8 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.webrtc)
   implementation(libs.livekit.android)
+  implementation(libs.media3.common)
+  implementation(libs.media3.transformer)
   implementation(libs.firebase.appcheck.playintegrity)
   debugImplementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

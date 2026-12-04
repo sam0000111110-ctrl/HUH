@@ -199,6 +199,7 @@ service cloud.firestore {
           'mediaResId',
           'mediaPriceCoins',
           'hasPaidMedia',
+          'mediaKind',
           'isUnlocked',
           'unlockProgress',
           'mediaRemovedByModeration',

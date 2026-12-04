@@ -645,6 +645,11 @@ fun PrivateChatScreen(
                     priceCoins = price
                 )
                 showMediaSendDialog = false
+            },
+            videoEnabled = featureFlags.paidVideoEnabled,
+            onSendVideo = { videoUri, price ->
+                viewModel.sendPrivateVideoMessage(friend.id, videoUri, price)
+                showMediaSendDialog = false
             }
         )
     }
@@ -982,8 +987,14 @@ fun ChatMessageBubble(
 @Composable
 fun SendPaidMediaDialog(
     onDismiss: () -> Unit,
-    onSend: (mediaUri: String, priceCoins: Int) -> Unit
+    onSend: (mediaUri: String, priceCoins: Int) -> Unit,
+    videoEnabled: Boolean = false,
+    onSendVideo: ((videoUri: android.net.Uri, priceCoins: Int) -> Unit)? = null
 ) {
+    var selectedVideoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> selectedVideoUri = uri }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var priceStr by remember { mutableStateOf("50") }
@@ -1028,6 +1039,25 @@ fun SendPaidMediaDialog(
                     )
                 }
 
+                if (videoEnabled && onSendVideo != null) {
+                    OutlinedButton(
+                        onClick = {
+                            videoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, HuhTheme.colors.primary.copy(alpha = 0.6f))
+                    ) {
+                        Text(
+                            text = if (selectedVideoUri == null) "اختر فيديو (4 إلى 30 ثانية)" else "تم اختيار فيديو، غيّره",
+                            color = HuhTheme.colors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 if (selectedMediaUri != null) {
                     AsyncImage(
                         model = MediaImageHelper.toCoilModel(selectedMediaUri, null),
@@ -1065,8 +1095,13 @@ fun SendPaidMediaDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val uri = selectedMediaUri ?: return@Button
                     val p = (priceStr.toIntOrNull() ?: 50).coerceAtLeast(1)
+                    val video = selectedVideoUri
+                    if (video != null && selectedMediaUri == null && onSendVideo != null) {
+                        onSendVideo(video, p)
+                        return@Button
+                    }
+                    val uri = selectedMediaUri ?: return@Button
                     if (uri.startsWith("data:image", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)) {
                         onSend(uri, p)
                     } else {
@@ -1083,7 +1118,7 @@ fun SendPaidMediaDialog(
                         }
                     }
                 },
-                enabled = selectedMediaUri != null && !isEncoding,
+                enabled = (selectedMediaUri != null || selectedVideoUri != null) && !isEncoding,
                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.gold)
             ) {
                 Text(if (isEncoding) stringResource(R.string.pchat_preparing) else stringResource(R.string.pchat_send_now), color = Color.Black, fontWeight = FontWeight.Bold)

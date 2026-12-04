@@ -891,6 +891,7 @@ class FirestoreChatService(private val context: Context) {
                                 doc.getString("mediaUri")
                             },
                             mediaPriceCoins = (doc.getLong("mediaPriceCoins") ?: 0L).toInt(),
+                            mediaKind = doc.getString("mediaKind"),
                             isUnlocked = doc.getBoolean("isUnlocked") ?: false,
                             unlockProgress = (doc.getDouble("unlockProgress") ?: 0.0).toFloat(),
                             mediaRemovedByModeration = doc.getBoolean("mediaRemovedByModeration") ?: false,
@@ -1001,6 +1002,7 @@ class FirestoreChatService(private val context: Context) {
                 // The image goes into a sender-only document. The buyer's device never
                 // receives it until the backend charges them and copies it across.
                 payload["hasPaidMedia"] = true
+                if (message.mediaKind == "video") payload["mediaKind"] = "video"
                 awaitAckOrQueue(
                     fs.collection("private_chats").document(chatId)
                         .collection("protected").document(message.id)
@@ -1019,6 +1021,11 @@ class FirestoreChatService(private val context: Context) {
                                 // Staged-reveal tiers: the backend delivers one sharper
                                 // rendition per paid stage.
                                 message.mediaTierPaths?.let { doc["mediaTierPaths"] = it }
+                                // Paid video: the backend validates these before charging.
+                                if (message.mediaKind == "video") {
+                                    doc["mediaKind"] = "video"
+                                    doc["mediaDurationMs"] = message.mediaDurationMs
+                                }
                             }
                         ),
                     "paid media $chatId/${message.id}",

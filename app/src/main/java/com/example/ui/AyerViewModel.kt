@@ -3116,6 +3116,86 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Paid video, same staged system as paid images. The device cuts four cumulative mp4
+     * files (first 25%, 50%, 75%, 100% of the playback time), uploads them to the gated
+     * paid_media/ prefix and sends one locked message. The backend delivers one file per
+     * paid stage. Needs the server flag PAID_VIDEO_ENABLED and a price floor; until then
+     * the server refuses the unlock and the video is never charged for.
+     */
+    fun sendPrivateVideoMessage(friendId: String, videoUri: android.net.Uri, priceCoins: Int) {
+        if (!featureFlags.value.paidVideoEnabled) {
+            _uiNotice.value = "الفيديو المدفوع غير مفعّل بعد."
+            return
+        }
+        val myUid = currentUserUid()
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            if (!verifyPrivateMessageAllowed(friendId)) return@launch
+            val durationMs = com.example.util.VideoRenditionHelper.readDurationMs(app, videoUri)
+            if (durationMs == null || !com.example.util.VideoRenditionHelper.isSellable(durationMs)) {
+                _uiNotice.value = "الفيديو لازم يكون بين 4 و${com.example.util.VideoRenditionHelper.MAX_SECONDS} ثانية."
+                return@launch
+            }
+            _uiNotice.value = "جاري تجهيز الفيديو..."
+            val outDir = java.io.File(app.cacheDir, "paid_video_${System.currentTimeMillis()}")
+            val files = com.example.util.VideoRenditionHelper.renderStages(app, videoUri, durationMs, outDir)
+            if (files == null) {
+                outDir.deleteRecursively()
+                _uiNotice.value = "تعذر تجهيز الفيديو. جرّب فيديو تاني."
+                return@launch
+            }
+            try {
+                if (files.any { it.length() > StorageMediaHelper.MAX_VIDEO_BYTES }) {
+                    _uiNotice.value = "الفيديو كبير جداً. جرّب فيديو أقصر أو بجودة أقل."
+                    return@launch
+                }
+                val pendingMsg = PrivateChatMessage(
+                    senderId = myUid.ifBlank { "me" },
+                    mediaPriceCoins = priceCoins.coerceIn(1, MAX_PAID_MEDIA_PRICE_COINS),
+                    isUnlocked = false,
+                    unlockProgress = 0f,
+                    mediaKind = "video",
+                    mediaDurationMs = durationMs,
+                    timestamp = System.currentTimeMillis()
+                )
+                val chatId = repository.privateChatId(myUid, friendId)
+                val urls = mutableListOf<String>()
+                for (stage in 1..com.example.util.VideoRenditionHelper.STAGE_COUNT) {
+                    val url = StorageMediaHelper.uploadPaidVideoFile(
+                        chatId, myUid, "${pendingMsg.id}_v$stage", files[stage - 1]
+                    ).getOrNull()
+                    if (url == null) break
+                    urls.add(url)
+                }
+                if (urls.size != com.example.util.VideoRenditionHelper.STAGE_COUNT) {
+                    _uiNotice.value = "تعذر رفع الفيديو. حاول تاني."
+                    return@launch
+                }
+                val tierPaths = (1..com.example.util.VideoRenditionHelper.STAGE_COUNT).map {
+                    com.example.util.VideoRenditionHelper.stageStoragePath(chatId, myUid, pendingMsg.id, it)
+                }
+                val newMsg = pendingMsg.copy(
+                    mediaUri = urls.last(),
+                    mediaStoragePath = tierPaths.last(),
+                    mediaTierPaths = tierPaths
+                )
+                val res = repository.sendPrivateMessage(
+                    friendId,
+                    newMsg,
+                    "🎬 فيديو خاص مغلق (${newMsg.mediaPriceCoins} نقطة)"
+                )
+                _uiNotice.value = if (res.isSuccess) {
+                    "تم إرسال الفيديو المغلق مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
+                } else {
+                    res.exceptionOrNull()?.message ?: "تعذر إرسال الفيديو."
+                }
+            } finally {
+                outDir.deleteRecursively()
+            }
+        }
+    }
+
     fun sendVoiceMessage(
         friendId: String,
         durationSec: Int,
