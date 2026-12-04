@@ -219,7 +219,7 @@ class PhaseASecurityAndPolicyTest {
         assertEquals(15, econ.minPlatformPercent)
         assertEquals(500, econ.minPayoutCoins)
         assertEquals(24, econ.payoutHoldHours)
-        assertEquals(25, econ.dailyFreeRewardCapCoins)
+        assertEquals(30, econ.dailyFreeRewardCapCoins)
         assertEquals(100, econ.hostCommissionPercent + econ.agentCommissionPercent + econ.platformCommissionPercent)
 
         val wallet = BackendWalletDto()

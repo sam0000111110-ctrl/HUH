@@ -242,6 +242,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeCallSession = MutableStateFlow<ActiveCallSession?>(null)
     val activeCallSession = _activeCallSession.asStateFlow()
     private var callTimerJob: Job? = null
+    /** Set once per connected call, so the low-balance warning is shown a single time. */
+    private var callLowBalanceWarned = false
     private var callSignalingObserverJob: Job? = null
     private var outgoingRingJob: Job? = null
     // Grace window for transient peer/room loss. Only armed when flags.graceHangup is on.
@@ -403,6 +405,28 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiNotice = MutableStateFlow<String?>(null)
     val uiNotice = _uiNotice.asStateFlow()
 
+    /**
+     * A moment where the balance is short. The message used to end the flow: the user saw a
+     * notice and had no way to buy the coins the action needed. The prompt carries the same
+     * words plus a store button.
+     */
+    data class InsufficientCoinsPrompt(val message: String, val needed: Int, val balance: Int)
+
+    private val _insufficientCoinsPrompt = MutableStateFlow<InsufficientCoinsPrompt?>(null)
+    val insufficientCoinsPrompt = _insufficientCoinsPrompt.asStateFlow()
+
+    fun dismissInsufficientCoinsPrompt() {
+        _insufficientCoinsPrompt.value = null
+    }
+
+    private fun promptInsufficientCoins(message: String, needed: Int) {
+        _insufficientCoinsPrompt.value = InsufficientCoinsPrompt(
+            message = message,
+            needed = needed,
+            balance = userProfile.value?.pointsBalance ?: 0
+        )
+    }
+
     // Google Play In-App Review / Rate Us State
     private val _showRateUsDialog = MutableStateFlow(false)
     val showRateUsDialog = _showRateUsDialog.asStateFlow()
@@ -503,6 +527,32 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             SharingStarted.WhileSubscribed(5000),
             null
         )
+
+        // A call the server ends on its own says why. The caller who ran out of coins gets the
+        // reason and the store, instead of a silent end.
+        viewModelScope.launch {
+            IncomingCallBus.callEnded.collect { event ->
+                if (event == null) return@collect
+                IncomingCallBus.consumeCallEnded()
+                val session = _activeCallSession.value
+                // Ignore the push for a call this screen is not in. A null session is fine: the
+                // room may already have dropped, and the caller still needs the reason.
+                if (session != null && session.callId != event.callId) return@collect
+                val outOfCoins = event.reason.equals("OUT_OF_COINS", ignoreCase = true)
+                if (outOfCoins) {
+                    promptInsufficientCoins(
+                        "انتهت المكالمة لأن رصيدك خلص. اشحن النقاط وابدأ مكالمة جديدة.",
+                        callCoinsPerMinute()
+                    )
+                }
+                if (session != null) {
+                    endCallSession(
+                        targetStatus = CallLifecycleState.ENDED,
+                        reason = if (outOfCoins) "OUT_OF_COINS" else event.reason.ifBlank { "SERVER_ENDED" }
+                    )
+                }
+            }
+        }
 
         // Initialize OS notification channel
         AyerNotificationManager.initNotificationChannels(application)
@@ -754,7 +804,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val cost = calculateMatchCost()
         val currentBalance = userProfile.value?.pointsBalance ?: 0
         if (currentBalance < cost) {
-            _uiNotice.value = "رصيدك غير كافٍ! تحتاج $cost نقطة للمطابقة بهذا الفلتر."
+            promptInsufficientCoins("رصيدك غير كافٍ! تحتاج $cost نقطة للمطابقة بهذا الفلتر.", cost)
             return
         }
         matchPollingJob?.cancel()
@@ -1253,7 +1303,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val stream = _selectedLiveStream.value ?: return
         val balance = userProfile.value?.pointsBalance ?: 0
         if (balance < gift.pointsCost) {
-            _uiNotice.value = "رصيدك (${balance} نقطة) لا يكفي لإرسال ${gift.name} (${gift.pointsCost} نقطة)"
+            promptInsufficientCoins(
+                "رصيدك (${balance} نقطة) لا يكفي لإرسال ${gift.name} (${gift.pointsCost} نقطة)",
+                gift.pointsCost
+            )
             return
         }
 
@@ -2138,6 +2191,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startConnectedCallTimer() {
         if (callTimerJob?.isActive == true) return
+        callLowBalanceWarned = false
         callTimerJob = viewModelScope.launch {
             while (_activeCallSession.value != null) {
                 delay(1000)
@@ -2159,6 +2213,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // acceptedAt clock (CALL_MINUTE_CHARGE, caller only). The client only
                 // displays elapsed time; when the balance runs out the server ends the
                 // call and the signaling observer closes it here.
+                //
+                // Warn once, while the caller still has a minute or two left, so the end is
+                // never the first they hear about the balance.
+                if (!callLowBalanceWarned && current.isOutgoing) {
+                    val perMinute = callCoinsPerMinute()
+                    val liveBalance = userProfile.value?.pointsBalance ?: 0
+                    if (perMinute > 0 && liveBalance < perMinute * 2) {
+                        callLowBalanceWarned = true
+                        _uiNotice.value =
+                            "باقي معاك أقل من دقيقة رصيد. اشحن النقاط عشان المكالمة متقطعش."
+                    }
+                }
 
                 _activeCallSession.value = current.copy(
                     durationSeconds = newSec
@@ -3124,7 +3190,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         val currentProfile = userProfile.value
         if (currentProfile == null || currentProfile.pointsBalance < price) {
-            _uiNotice.value = "عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى ($price نقطة مطلوبة)"
+            promptInsufficientCoins(
+                "عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى ($price نقطة مطلوبة)",
+                price
+            )
             return
         }
 

@@ -38,6 +38,28 @@ object IncomingCallBus {
         _answerRequest.value = request
     }
 
+    /**
+     * A call the server ended on its own. The push already carried the reason (for example
+     * OUT_OF_COINS when the caller's balance ran out) and the app dropped it, so the call
+     * ended with a generic notice and no explanation.
+     */
+    data class CallEndedEvent(val callId: String, val reason: String)
+
+    private val _callEnded = MutableStateFlow<CallEndedEvent?>(null)
+    val callEnded: StateFlow<CallEndedEvent?> = _callEnded.asStateFlow()
+
+    fun emitCallEnded(callId: String, reason: String) {
+        if (callId.isBlank()) return
+        _callEnded.value = CallEndedEvent(callId, reason)
+    }
+
+    /** Reads and clears the pending event, so one end is never handled twice. */
+    fun consumeCallEnded(): CallEndedEvent? {
+        val pending = _callEnded.value
+        if (pending != null) _callEnded.value = null
+        return pending
+    }
+
     /** Reads and clears the pending request, so an answer is never handled twice. */
     fun consumeAnswer(): AnswerRequest? {
         val pending = _answerRequest.value

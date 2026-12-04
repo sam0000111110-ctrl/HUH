@@ -144,6 +144,7 @@ fun MainScreen(viewModel: AyerViewModel) {
     val streamMessages by viewModel.streamMessages.collectAsStateWithLifecycle()
     val activeGift by viewModel.activeGiftEffect.collectAsStateWithLifecycle()
     val uiNotice by viewModel.uiNotice.collectAsStateWithLifecycle()
+    val insufficientCoinsPrompt by viewModel.insufficientCoinsPrompt.collectAsStateWithLifecycle()
 
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
@@ -556,6 +557,20 @@ fun MainScreen(viewModel: AyerViewModel) {
                 onMarkAsRead = { viewModel.markNotificationAsRead(it) },
                 onMarkAllAsRead = { viewModel.markAllNotificationsAsRead() },
                 onClearAll = { viewModel.clearAllNotifications() }
+            )
+        }
+
+        // Short balance: the message and the store, in the same place.
+        insufficientCoinsPrompt?.let { prompt ->
+            com.example.ui.components.InsufficientCoinsDialog(
+                message = prompt.message,
+                needed = prompt.needed,
+                balance = prompt.balance,
+                onDismiss = { viewModel.dismissInsufficientCoinsPrompt() },
+                onOpenStore = {
+                    viewModel.dismissInsufficientCoinsPrompt()
+                    currentScreen = AyerScreen.Wallet
+                }
             )
         }
 
