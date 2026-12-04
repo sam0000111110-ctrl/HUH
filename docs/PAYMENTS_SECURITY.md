@@ -101,3 +101,16 @@ Boost spend goes through `/api/wallet/spend` and keeps the general limit. Limits
 ## Play Integrity / App Check on money routes
 
 See `docs/PLAY_INTEGRITY.md` (flag `APP_CHECK_MONEY_MODE`, default off, and the Console steps). Also fixed: the App Check verifier now rejects tokens when `FIREBASE_PROJECT_NUMBER` is not set, instead of accepting a token from any Firebase project. Tests: `backend/test/paymentsAppCheckMoneyRoutes.test.js`.
+
+## Suspicious-pattern alerts (admin, read-only)
+
+`GET /api/admin/payments-alerts` (needs the `PAYOUTS_REVIEW` admin permission) scans the ledger for the last `ALERT_WINDOW_HOURS` (default 168) and returns `{ alerts, summary }`. It never blocks or changes anything; an admin decides.
+
+| Alert | Severity | Meaning |
+|---|---|---|
+| `FREE_COIN_LAUNDERING` | high | One host got gifts from at least `ALERT_LAUNDER_MIN_SENDERS` (3) accounts that only ever had free coins (daily bonus / missions, no purchase or subscription in the window), at least `ALERT_LAUNDER_MIN_COINS` (300) coins, and at least `ALERT_LAUNDER_FREE_SHARE_PERCENT` (60) percent of that host's gifts |
+| `WITHDRAWAL_OF_SUSPECT_EARNINGS` | high | A host with the alert above also requested a withdrawal |
+| `LARGE_WITHDRAWAL` | medium | A single request of at least `ALERT_LARGE_WITHDRAWAL_COINS` (20000) |
+| `REPEAT_WITHDRAWALS` | medium | At least `ALERT_REPEAT_WITHDRAWALS` (3) requests in the window |
+
+Limits: "free-only" is judged inside the window, so a sender who bought coins earlier than the window can show as free-only. Treat alerts as leads. Code: `src/paymentsMonitor.js`; tests: `backend/test/paymentsMonitor.test.js` (analyzer on synthetic ledgers, memory store, HTTP permission check). The Postgres query is not run against a real database in CI.

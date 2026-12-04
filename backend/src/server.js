@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { analyzeLedgerForAbuse, resolveMonitorConfig, MONITORED_ENTRY_TYPES } from './paymentsMonitor.js';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
@@ -1706,6 +1707,16 @@ export function createCallServer({
             payouts,
             nextCursor: nextAdminCursor(payouts, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
           });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/payments-alerts') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
+          const cfg = resolveMonitorConfig(env);
+          const entries = await activeLedger.listLedgerEntriesSince({
+            sinceMs: Date.now() - cfg.windowHours * 3_600_000,
+            entryTypes: MONITORED_ENTRY_TYPES
+          });
+          return sendJson(res, 200, analyzeLedgerForAbuse(entries, cfg));
         }
 
         const payoutReviewMatch = pathname.match(/^\/api\/admin\/payouts\/([^/]+)\/review$/);
