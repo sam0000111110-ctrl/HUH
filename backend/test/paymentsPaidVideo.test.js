@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+import { resolveVideoConfig } from '../src/paidVideo.js';
+
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
+
+const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
+const CHAT_ID = 'uidBuyer1_uidSeller1';
+const MSG = 'vid_1';
+const MB = 1024 * 1024;
+
+const tierPath = (k, seller = 'uidSeller1', msg = MSG) => `paid_media/${CHAT_ID}/${seller}/${msg}_v${k}.mp4`;
+
+function videoDoc(over = {}) {
+  return {
+    [`private_chats/${CHAT_ID}/protected/${MSG}`]: {
+      senderId: 'uidSeller1',
+      participantIds: ['uidBuyer1', 'uidSeller1'],
+      mediaKind: 'video',
+      mediaDurationMs: 20_000,
+      mediaUri: `${BUCKET_URL}${encodeURIComponent(tierPath(4))}?alt=media&token=sellerTok`,
+      mediaStoragePath: tierPath(4),
+      mediaTierPaths: [1, 2, 3, 4].map((k) => tierPath(k)),
+      mediaPriceCoins: 200,
+      ...over
+    }
+  };
+}
+
+function start({ env = {}, docs = videoDoc(), meta = null } = {}) {
+  const objectMeta = meta || { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: 12 * MB };
+  const store = new Map(Object.entries(docs));
+  const gets = [];
+  const deliveries = [];
+  const adminBridge = {
+    getAccessTokenForScope: async () => 'tok',
+    setDocument: async ({ path, fields }) => { const c = String(path).replace(/^\/+/, ''); store.set(c, { ...(store.get(c) || {}), ...fields }); return { configured: true, ok: true }; },
+    getDocument: async ({ path }) => { const d = store.get(String(path).replace(/^\/+/, '')); return d ? { configured: true, exists: true, fields: d } : { configured: true, exists: false, fields: {} }; }
+  };
+  const tokens = { buyer: { uid: 'uidBuyer1', name: 'B', email: 'b@huh.app', isAdmin: false } };
+  const { server, getLedger, realtimeEngine } = createCallServer({
+    env: { LIVEKIT_URL: 'wss://t.local', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 's-12345678901234567890', PAID_MEDIA_ENABLED: 'true', SUBSCRIPTIONS_ENABLED: 'false', ...env },
+    tokenVerifier: async (t) => tokens[t] || null,
+    firebaseAdminBridge: adminBridge,
+    fetchImpl: async (url) => {
+      if (url.includes('storage.googleapis.com')) {
+        const path = decodeURIComponent(url.split('/o/')[1] || '');
+        gets.push(path);
+        if (!(path in objectMeta)) return { ok: false, status: 404, json: async () => ({}) };
+        const m = objectMeta[path];
+        const size = typeof m === 'object' ? m.size : m;
+        const contentType = typeof m === 'object' ? m.contentType : 'video/mp4';
+        return { ok: true, status: 200, json: async () => ({ size: String(size), contentType }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+    paidMediaDeliverer: async (a) => { deliveries.push(a); return { delivered: true, mediaUri: `${BUCKET_URL}delivered_paid%2F${a.chatId}%2F${a.messageId}${a.objectSuffix || ''}.mp4?alt=media&token=t` }; }
+  });
+  realtimeEngine.roomCloser = async () => ({ ok: true });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
+    base: `http://127.0.0.1:${server.address().port}`, getLedger, gets, deliveries,
+    close: () => new Promise((r) => server.close(r))
+  })));
+}
+
+const unlock = async (srv, stage) => {
+  const r = await fetch(`${srv.base}/api/paid-media/unlock`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer buyer' }, body: JSON.stringify({ chatId: CHAT_ID, messageId: MSG, stage }) });
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+};
+
+async function fund(ledger, coins = 1000) {
+  await ledger.creditPlayPurchase({ uid: 'uidBuyer1', packageId: 'pkg_x', productId: 'ayer_coins_100', coinsCredited: coins, priceUsd: 1, purchaseToken: 'pt_vid' });
+  await ledger.submitAgeVerification({ uid: 'uidBuyer1', displayName: 'b', email: 'b@huh.app', dob: '1995-03-15', acceptedTermsAt: 1, acceptedPrivacyAt: 1 });
+  await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: 'uidBuyer1', decision: 'APPROVED' });
+}
+
+const open = { PAID_VIDEO_ENABLED: 'true', PAID_VIDEO_MIN_PRICE_COINS: '100' };
+const balance = async (srv) => (await (await srv.getLedger()).getWalletSummary('uidBuyer1', 1)).wallet.pointsBalance;
+
+test('video config: floor has no default; limits default to 25MB and 30s; bad values fall back', () => {
+  assert.equal(resolveVideoConfig({}).minPriceCoins, null);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: '0' }).minPriceCoins, null);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: 'abc' }).minPriceCoins, null);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: '50' }).minPriceCoins, 50);
+  const c = resolveVideoConfig({ PAID_VIDEO_MAX_BYTES: '-1', PAID_VIDEO_MAX_SECONDS: 'x' });
+  assert.equal(c.maxBytes, 25 * MB);
+  assert.equal(c.maxSeconds, 30);
+});
+
+test('off by default: a video unlock is refused with FEATURE_DISABLED and charges nothing', async () => {
+  const srv = await start();
+  try {
+    await fund(await srv.getLedger());
+    const r = await unlock(srv, 1);
+    assert.equal(r.status, 503);
+    assert.equal(await balance(srv), 1000);
+    assert.equal(srv.deliveries.length, 0);
+  } finally { await srv.close(); }
+});
+
+test('enabled but no price floor set: still closed', async () => {
+  const srv = await start({ env: { PAID_VIDEO_ENABLED: 'true' } });
+  try {
+    await fund(await srv.getLedger());
+    const r = await unlock(srv, 1);
+    assert.equal(r.status, 503);
+    assert.equal(r.json.error, 'VIDEO_PRICE_FLOOR_NOT_SET');
+    assert.equal(await balance(srv), 1000);
+  } finally { await srv.close(); }
+});
+
+test('full staged reveal: 25/50/75/100% of the price, one mp4 rendition per stage, seller gets 100%', async () => {
+  const srv = await start({ env: open });
+  try {
+    const ledger = await srv.getLedger();
+    await fund(ledger);
+    const totals = [50, 100, 150, 200];
+    for (let k = 1; k <= 4; k++) {
+      const r = await unlock(srv, k);
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.chargedTotal, totals[k - 1]);
+      assert.equal(r.json.unlocked, k === 4);
+      assert.equal(await balance(srv), 1000 - totals[k - 1]);
+    }
+    assert.equal((await ledger.getWalletSummary('uidSeller1', 1)).wallet.hostEarningsCoins, 200);
+    assert.deepEqual(srv.deliveries.map((d) => d.objectSuffix || ''), ['_t1', '_t2', '_t3', '']);
+    assert.ok(srv.deliveries.every((d, i) => d.mediaStoragePath === tierPath(i + 1)));
+    // 4 existence checks (one per stage, the image path) + the 4-object inspection done once
+    // before the first charge. Inspecting on every stage would make it 16.
+    assert.equal(srv.gets.length, 8);
+  } finally { await srv.close(); }
+});
+
+test('below the price floor: refused, nothing charged', async () => {
+  const srv = await start({ env: open, docs: videoDoc({ mediaPriceCoins: 99 }) });
+  try {
+    await fund(await srv.getLedger());
+    const r = await unlock(srv, 1);
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error, 'VIDEO_PRICE_TOO_LOW');
+    assert.equal(await balance(srv), 1000);
+  } finally { await srv.close(); }
+});
+
+test('a seller cannot point a sale at someone else\'s object or send the wrong number of tiers', async () => {
+  for (const over of [
+    { mediaTierPaths: [tierPath(1), tierPath(2), tierPath(3), tierPath(4, 'uidOther')] },
+    { mediaTierPaths: [tierPath(1), tierPath(2), tierPath(3), tierPath(4, 'uidSeller1', 'other_msg')] },
+    { mediaTierPaths: [tierPath(1), tierPath(2), tierPath(4)] },
+    { mediaTierPaths: [tierPath(1), tierPath(2), tierPath(3)], mediaStoragePath: tierPath(3) },
+    { mediaStoragePath: tierPath(1) }
+  ]) {
+    const srv = await start({ env: open, docs: videoDoc(over) });
+    try {
+      await fund(await srv.getLedger());
+      const r = await unlock(srv, 1);
+      assert.equal(r.status, 400, JSON.stringify(over));
+      assert.equal(r.json.error, 'INVALID_MEDIA');
+      assert.equal(await balance(srv), 1000);
+      assert.equal(srv.deliveries.length, 0);
+    } finally { await srv.close(); }
+  }
+});
+
+test('over the length, size or type limits, or non-growing stages: refused before any charge', async () => {
+  const cases = [
+    { name: 'too long', docs: videoDoc({ mediaDurationMs: 31_000 }), code: 'VIDEO_TOO_LONG' },
+    { name: 'no duration', docs: videoDoc({ mediaDurationMs: undefined }), code: 'VIDEO_TOO_LONG' },
+    { name: 'too big', meta: { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: 26 * MB }, code: 'VIDEO_TOO_LARGE' },
+    { name: 'not mp4', meta: { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: { size: 12 * MB, contentType: 'image/jpeg' } }, code: 'INVALID_MEDIA' },
+    { name: 'stage 1 as big as the full video', meta: { [tierPath(1)]: 12 * MB, [tierPath(2)]: 12 * MB, [tierPath(3)]: 12 * MB, [tierPath(4)]: 12 * MB }, code: 'INVALID_MEDIA' },
+    { name: 'missing object', meta: { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(4)]: 12 * MB }, code: 'MEDIA_GONE', status: 410 }
+  ];
+  for (const c of cases) {
+    const srv = await start({ env: open, docs: c.docs, meta: c.meta });
+    try {
+      await fund(await srv.getLedger());
+      const r = await unlock(srv, 1);
+      assert.equal(r.status, c.status || 400, c.name);
+      assert.equal(r.json.error, c.code, c.name);
+      assert.equal(await balance(srv), 1000, c.name);
+      assert.equal(srv.deliveries.length, 0, c.name);
+    } finally { await srv.close(); }
+  }
+});
+
+test('images are unaffected by the video flags', async () => {
+  const imageDocs = { [`private_chats/${CHAT_ID}/protected/${MSG}`]: {
+    senderId: 'uidSeller1', participantIds: ['uidBuyer1', 'uidSeller1'],
+    mediaUri: `${BUCKET_URL}x`, mediaStoragePath: `paid_media/${CHAT_ID}/uidSeller1/${MSG}.jpg`, mediaPriceCoins: 40
+  } };
+  const srv = await start({ docs: imageDocs, meta: { [`paid_media/${CHAT_ID}/uidSeller1/${MSG}.jpg`]: 1000 } });
+  try {
+    await fund(await srv.getLedger());
+    const r = await unlock(srv, undefined);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(await balance(srv), 960);
+  } finally { await srv.close(); }
+});

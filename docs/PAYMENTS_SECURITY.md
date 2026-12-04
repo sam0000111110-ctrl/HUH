@@ -127,3 +127,18 @@ Set `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED=true` to turn it on. When an admin remov
 Staged unlocks (`_s1`, `_s2`...) are summed. Matching on the image id is exact, so `msg_1` never matches `msg_10`. The takedown response carries `refund` (or `refundError` if the refund step failed; the takedown itself is not rolled back, retry with the route above).
 
 Tests: `backend/test/paymentsTakedownRefund.test.js` (memory ledger and HTTP). The Postgres path is covered by SQL review only.
+
+## Paid video (flag `PAID_VIDEO_ENABLED`, default OFF)
+
+Paid in-chat video uses the paid-image system: four cumulative mp4 renditions (first 25%, 50%, 75%, 100% of the playback time) uploaded by the seller to `paid_media/{chatId}/{sellerUid}/{messageId}_v{1..4}.mp4`, one delivered per paid stage after the charge, seller paid 100%, takedown refund (#146), settlement hold and rate limits unchanged. The protected document carries `mediaKind: "video"` and `mediaDurationMs`.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `PAID_VIDEO_ENABLED` | false | Master switch |
+| `PAID_VIDEO_MIN_PRICE_COINS` | none | **No default.** Video stays closed (503 `VIDEO_PRICE_FLOOR_NOT_SET`) until this is a positive whole number. Economy decision for Sam. |
+| `PAID_VIDEO_MAX_BYTES` | 26214400 (25MB) | Cap per rendition, checked on the stored objects before the first charge |
+| `PAID_VIDEO_MAX_SECONDS` | 30 | Cap on the duration the seller declares |
+
+Checked before any coin moves: tier paths must be exactly this seller's four objects for this message (no pointing at another user's object), all four exist, are `video/mp4`, under the size cap, and strictly grow in size. A video is never sold as one piece.
+
+Not checked, because the server has no video tooling: the real duration and the real content of each rendition. The duration is the seller's claim, the size cap is the real limit. A cheating seller can still upload a wrong or empty rendition; the defence is the report, takedown and buyer refund (#146).

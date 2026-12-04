@@ -2,6 +2,7 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 import { paidMediaObjectExists } from '../paidMediaDelivery.js';
+import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
@@ -39,8 +40,10 @@ export function createWalletRoutes({
   realtimeEngine,
   adminBridge,
   fetchImpl = globalThis.fetch,
-  paidMediaDeliverer = null
+  paidMediaDeliverer = null,
+  env = process.env
 }) {
+  const videoConfig = resolveVideoConfig(env);
   return {
     'GET /api/wallet/summary': async ({ res, parsedUrl, user, activeLedger }) => {
       const limit = Number(parsedUrl.searchParams.get('limit') || '50');
@@ -209,6 +212,17 @@ export function createWalletRoutes({
       const requestedStage = stageGiven ? Number(body.stage) : 0;
       if (stageGiven && (!Number.isInteger(requestedStage) || requestedStage < 1 || requestedStage > PAID_MEDIA_STAGES)) {
         return sendJson(res, 400, { error: 'INVALID_STAGE', message: 'مرحلة الفتح غير صالحة' });
+      }
+
+      // Paid video: same staged charge below, with its own gate and checks up front. A video
+      // is never sold in one piece, so the four renditions are mandatory.
+      if (isVideoDoc(protectedDoc.fields)) {
+        assertFeatureEnabled(featureFlags.paidVideoEnabled, 'PAID_VIDEO_ENABLED', 'الفيديو المدفوع');
+        validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: lockedPriceCoins, cfg: videoConfig });
+        if (Number(progress?.chargedStages || 0) === 0) {
+          const problem = await inspectVideoTiers({ adminBridge, fetchImpl, mediaUri, tierPaths, cfg: videoConfig });
+          if (problem) return sendJson(res, problem.status, { error: problem.code, message: problem.message });
+        }
       }
 
       if (tierPaths.length > 0) {
