@@ -20,6 +20,10 @@ import {
 import { reconcileLedgerSnapshot } from '../src/reconcileLedger.js';
 import { createCallServer } from '../src/server.js';
 
+// This file pins exact purchase balances, so it runs with the first-purchase bonus off.
+// The bonus itself is covered by firstPurchaseBonus.test.js.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+
 /**
  * Stateful PostgreSQL harness enforcing:
  * - schema_migrations checksums & DDL state

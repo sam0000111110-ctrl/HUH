@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+
+// This file pins exact purchase balances, so it runs with the first-purchase bonus off.
+// The bonus itself is covered by firstPurchaseBonus.test.js.
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 import {
   fetchVoidedPurchaseTokens,
   playReconciliationConfigured,

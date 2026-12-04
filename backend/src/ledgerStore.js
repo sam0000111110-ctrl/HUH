@@ -123,6 +123,27 @@ export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 // users are never told they are at the limit right after doing everything.
 export const DAILY_FREE_REWARD_CAP_COINS = 30;
 
+/**
+ * The first pack an account buys is credited with a bonus on top of the catalog coins. It is
+ * the one lever that gives a free user a reason to make the first purchase, and the ledger
+ * already knows whether this token is the account's first.
+ */
+export const FIRST_PURCHASE_BONUS_PERCENT = 20;
+export const FIRST_PURCHASE_BONUS_MAX_COINS = 500;
+
+/** `FIRST_PURCHASE_BONUS_PERCENT=0` turns the bonus off; anything invalid falls back to 20. */
+function resolveFirstPurchaseBonusPercent(env) {
+  // A test server passes its own env object, so fall back to the process env when the key is
+  // not on it; production always carries the key on the env it was started with.
+  const raw = env && env.FIRST_PURCHASE_BONUS_PERCENT !== undefined
+    ? env.FIRST_PURCHASE_BONUS_PERCENT
+    : (typeof process !== 'undefined' ? process.env.FIRST_PURCHASE_BONUS_PERCENT : undefined);
+  if (raw === undefined || raw === null || raw === '') return FIRST_PURCHASE_BONUS_PERCENT;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) return FIRST_PURCHASE_BONUS_PERCENT;
+  return Math.min(100, Math.floor(parsed));
+}
+
 export const ALLOWED_CLIENT_SPEND_ENTRY_TYPES = new Set([
   'MATCH_SPEND',
   'BOOST_PROFILE'
@@ -365,6 +386,7 @@ export class MemoryLedgerStore {
     this.blocks = new Map(); // blockerUid -> Set<blockedUid>
     this.auditLogs = [];
     this.economyConfig = { ...DEFAULT_ECONOMY_CONFIG };
+    this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
     this.deviceDailyClaims = new Map(); // `${deviceHash}:${dayKey}` -> { lastDailyClaimMs, freeCoinsClaimed }
     this.userDailyFreeCoins = new Map(); // `${uid}:${dayKey}` -> number
     this.dailyActivityCounters = new Map(); // `${uid}:${dayKey}:${activityType}` -> number
@@ -966,6 +988,17 @@ export class MemoryLedgerStore {
       const debtSettled = Math.min(currentDebt, coins);
       const coinsToCredit = coins - debtSettled;
 
+      // This token is already in iapTokens, so "first" means no other token for this account.
+      const isFirstPurchase = this.firstPurchaseBonusPercent > 0
+        && !Array.from(this.iapTokens.values())
+          .some((t) => t.uid === uid && t.purchaseToken !== purchaseToken);
+      const firstPurchaseBonusCoins = isFirstPurchase
+        ? Math.min(
+            FIRST_PURCHASE_BONUS_MAX_COINS,
+            Math.floor((coins * this.firstPurchaseBonusPercent) / 100)
+          )
+        : 0;
+
       wallet.debtCoins = currentDebt - debtSettled;
       wallet.pointsBalance += coinsToCredit;
       wallet.totalAccumulatedPoints += coins;
@@ -999,11 +1032,27 @@ export class MemoryLedgerStore {
         metadata: { packageId, productId, verificationSource, debtSettled }
       });
 
+      if (firstPurchaseBonusCoins > 0) {
+        wallet.pointsBalance += firstPurchaseBonusCoins;
+        wallet.totalAccumulatedPoints += firstPurchaseBonusCoins;
+        this._appendLedgerSync({
+          uid,
+          entryType: 'FIRST_PURCHASE_BONUS',
+          bucket: 'POINTS',
+          delta: firstPurchaseBonusCoins,
+          balanceAfter: wallet.pointsBalance,
+          idempotencyKey: `iap_bonus_${purchaseToken}`,
+          referenceId: orderId || purchaseToken,
+          description: `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
+          metadata: { purchaseToken, orderId, packageId, percent: this.firstPurchaseBonusPercent }
+        });
+      }
+
       this._auditSync({
         actorUid: uid,
         action: 'IAP_PURCHASE_CREDITED',
         targetId: packageId,
-        details: { coinsCredited: coins, debtSettled, orderId }
+        details: { coinsCredited: coins, debtSettled, orderId, firstPurchaseBonusCoins }
       });
 
       return {
@@ -1011,6 +1060,7 @@ export class MemoryLedgerStore {
         entry,
         creditedCoins: coins,
         debtSettled,
+        firstPurchaseBonusCoins,
         duplicate: false,
         alreadyCredited: false
       };
@@ -2499,6 +2549,7 @@ export class PostgresLedgerStore {
     this.payoutHoldMs = payoutHoldMs;
     this.ageVerificationProvider = ageVerificationProvider;
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
+    this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
   }
 
   async init() {
@@ -3280,6 +3331,22 @@ export class PostgresLedgerStore {
       const debtSettled = Math.min(currentDebt, coins);
       const coinsToCredit = coins - debtSettled;
 
+      // The row for this token is already inserted above, so "first" means no other row.
+      // With the bonus switched off there is no query at all, so nothing else has to know.
+      let firstPurchaseBonusCoins = 0;
+      if (this.firstPurchaseBonusPercent > 0) {
+        const prior = await c.query(
+          `SELECT 1 FROM iap_transactions WHERE uid = $1 AND purchase_token <> $2 LIMIT 1`,
+          [uid, purchaseToken]
+        );
+        if (prior.rowCount === 0) {
+          firstPurchaseBonusCoins = Math.min(
+            FIRST_PURCHASE_BONUS_MAX_COINS,
+            Math.floor((coins * this.firstPurchaseBonusPercent) / 100)
+          );
+        }
+      }
+
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance + $1,
@@ -3290,7 +3357,7 @@ export class PostgresLedgerStore {
          RETURNING *`,
         [coinsToCredit, debtSettled, coins, uid]
       );
-      const updatedWallet = this._mapWallet(upd.rows[0]);
+      let updatedWallet = this._mapWallet(upd.rows[0]);
 
       if (debtSettled > 0) {
         await c.query(
@@ -3306,13 +3373,40 @@ export class PostgresLedgerStore {
         [crypto.randomUUID(), uid, coinsToCredit, updatedWallet.pointsBalance, `iap_${purchaseToken}`, orderId || purchaseToken, debtSettled > 0 ? `شحن Google Play (+${coins} نقطة، سدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})` : `شحن Google Play (+${coins} نقطة)`, JSON.stringify({ packageId, productId, verificationSource, debtSettled })]
       );
 
+      if (firstPurchaseBonusCoins > 0) {
+        const bonusUpd = await c.query(
+          `UPDATE wallet_accounts
+           SET points_balance = points_balance + $1,
+               total_accumulated_points = total_accumulated_points + $1,
+               updated_at = NOW()
+           WHERE uid = $2
+           RETURNING *`,
+          [firstPurchaseBonusCoins, uid]
+        );
+        updatedWallet = this._mapWallet(bonusUpd.rows[0]);
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'FIRST_PURCHASE_BONUS','POINTS',$3,$4,$5,$6,$7,$8)`,
+          [
+            crypto.randomUUID(),
+            uid,
+            firstPurchaseBonusCoins,
+            updatedWallet.pointsBalance,
+            `iap_bonus_${purchaseToken}`,
+            orderId || purchaseToken,
+            `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
+            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent })
+          ]
+        );
+      }
+
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details)
          VALUES ($1, 'IAP_PURCHASE_CREDITED', $2, $3)`,
-        [uid, packageId, JSON.stringify({ coinsCredited: coins, debtSettled, orderId })]
+        [uid, packageId, JSON.stringify({ coinsCredited: coins, debtSettled, orderId, firstPurchaseBonusCoins })]
       );
 
-      return { wallet: updatedWallet, creditedCoins: coins, debtSettled, duplicate: false, alreadyCredited: false };
+      return { wallet: updatedWallet, creditedCoins: coins, debtSettled, firstPurchaseBonusCoins, duplicate: false, alreadyCredited: false };
     });
   }
 
