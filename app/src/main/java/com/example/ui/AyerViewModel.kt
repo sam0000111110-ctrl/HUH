@@ -101,6 +101,9 @@ private const val MAX_VOICE_NOTE_BASE64_CHARS = 700_000
 
 private const val MAX_MATCH_POLL_FAILURES = 5
 
+/** Mirrors `MAX_PAID_MEDIA_COINS` on the server: the most a seller can charge for one image. */
+private const val MAX_PAID_MEDIA_PRICE_COINS = 1000
+
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
@@ -2964,7 +2967,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 senderId = myUid.ifBlank { "me" },
                 mediaResId = mediaResId,
                 mediaUri = mediaUri,
-                mediaPriceCoins = priceCoins.coerceAtLeast(1),
+                // The server refuses to unlock a paid image priced above its ceiling, so the
+                // app never sets a price that could not be bought. Keep this equal to
+                // MAX_PAID_MEDIA_COINS in backend/src/ledgerStore.js.
+                mediaPriceCoins = priceCoins.coerceIn(1, MAX_PAID_MEDIA_PRICE_COINS),
                 isUnlocked = false,
                 unlockProgress = 0f,
                 timestamp = System.currentTimeMillis()

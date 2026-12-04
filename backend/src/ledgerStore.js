@@ -173,7 +173,12 @@ const SPEND_DESCRIPTIONS = Object.freeze({
   BOOST_PROFILE: 'تعزيز الظهور في المنصة'
 });
 
-export const MAX_PAID_MEDIA_COINS = 5000;
+// A paid image is the least trusted purchase in the app: an unseen picture, from a stranger,
+// with no preview. At 5000 coins one image cost more than eight top-tier gifts (600 each) and
+// roughly $32-45, which is not a price a first-time buyer can be asked to trust. 1000 keeps a
+// seller's room to charge a premium (about $6.50-9.00) while staying inside the gift ceiling's
+// order of magnitude.
+export const MAX_PAID_MEDIA_COINS = 1000;
 
 // The gift prices as shipped. NOT a pricing source any more: gifts are priced from the live
 // `gift_catalog` table (admin panel). This constant stays as the reference the seeded catalog
