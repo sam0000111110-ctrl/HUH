@@ -1025,6 +1025,8 @@ export function createCallServer({
             genderFilter: body.genderFilter || 'ANY',
             countryFilter: body.countryFilter || 'ANY',
             blockedUids,
+            // Server-owned: the queue pairs boosted accounts first, and the client never sends this.
+            boostedUntilMs: await activeLedger.getActiveBoostUntil(user.uid),
             holdId: holdRes.hold.holdId
           });
         } catch (err) {

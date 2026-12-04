@@ -142,7 +142,10 @@ export class RealtimeBroadcastAndMatchEngine {
     genderFilter = 'ANY',
     countryFilter = 'ANY',
     blockedUids = [],
-    holdId = null
+    holdId = null,
+    // Set by the caller from the ledger: when this account's profile boost runs out. The queue
+    // uses it to pair boosted accounts first, and it is never taken from the client body.
+    boostedUntilMs = 0
   }) {
     if (!uid) {
       throw new CallEngineError('MISSING_UID', 'معرّف المستخدم مطلوب', 400);
@@ -178,11 +181,23 @@ export class RealtimeBroadcastAndMatchEngine {
       cost,
       holdId,
       blockedUids: new Set(Array.isArray(blockedUids) ? blockedUids : []),
+      boostedUntilMs: Number(boostedUntilMs) || 0,
       joinedAtMs: this.now(),
       lastHeartbeatMs: this.now()
     };
 
-    for (const [partnerUid, candidate] of this.matchQueue.entries()) {
+    // A profile boost is the product that sells attention, so it has to change who gets
+    // matched: an account with an active boost is considered before anyone who joined earlier
+    // without one. Within each group the queue stays first-come-first-served.
+    const nowForBoost = this.now();
+    const candidates = Array.from(this.matchQueue.entries()).sort(([, a], [, b]) => {
+      const aBoosted = (a.boostedUntilMs || 0) > nowForBoost ? 1 : 0;
+      const bBoosted = (b.boostedUntilMs || 0) > nowForBoost ? 1 : 0;
+      if (aBoosted !== bBoosted) return bBoosted - aBoosted;
+      return (a.joinedAtMs || 0) - (b.joinedAtMs || 0);
+    });
+
+    for (const [partnerUid, candidate] of candidates) {
       if (this._areCompatible(callerEntry, candidate)) {
         this.matchQueue.delete(partnerUid);
         this.matchQueue.delete(uid);
