@@ -233,6 +233,50 @@ export class FirebaseAdminBridge {
     return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
   }
 
+  /**
+   * Lists document paths in a collection group where one string field equals a value
+   * (Admin bypasses rules). Returns clean document paths like
+   * `private_chats/c1/protected/m1`.
+   */
+  async queryCollectionGroupPaths({ collectionId, fieldPath, equalsValue } = {}) {
+    if (!collectionId || !fieldPath) throw new Error('collectionId and fieldPath are required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:queryCollectionGroupPaths', { collectionId, fieldPath, equalsValue });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, paths: [] };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`;
+    const res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId, allDescendants: true }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath },
+              op: 'EQUAL',
+              value: { stringValue: String(equalsValue) }
+            }
+          },
+          select: { fields: [{ fieldPath }] }
+        }
+      })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore query failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const rows = await res.json().catch(() => []);
+    const marker = '/documents/';
+    const paths = (Array.isArray(rows) ? rows : [])
+      .map((r) => String(r?.document?.name || ''))
+      .filter((name) => name.includes(marker))
+      .map((name) => name.slice(name.indexOf(marker) + marker.length));
+    return { configured: true, paths };
+  }
+
   /** Deletes one Firestore document (Admin bypasses rules). */
   async deleteDocument({ path } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');

@@ -16,7 +16,7 @@ Use the web page `delete-account.html` (hosted with the privacy policy) and ente
 - Your private chats, including the messages, images and voice notes you sent, and your stream chat messages.
 - Your friend connections, blocks and the reports you filed.
 - Your push notification token.
-- Paid images you uploaded that nobody has bought.
+- Paid images you uploaded that nobody has bought, including every staged reveal tier, and the protected payloads behind them. Copies a buyer already paid for stay on the buyer's purchase and are NOT deleted.
 
 ## What is kept, and why
 - **Money records.** Purchases, coin ledger entries, gifts and call billing records are kept after deletion because they are accounting records for real payments, refunds and chargebacks. They are not shown to anyone in the app. [TO FILL: the retention period.]
