@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.example.R
 import com.example.billing.PlayBillingManager
+import com.example.data.remote.SubscriptionStatusDto
 import com.example.data.local.AyerDatabase
 import com.example.data.model.ActiveCallSession
 import com.example.data.model.AgeVerificationSubmissionDoc
@@ -164,6 +165,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val playBillingManager: PlayBillingManager
     val playProductPrices: StateFlow<Map<String, String>>
     val isPlayBillingReady: StateFlow<Boolean>
+    /** The account's VIP membership as the server reports it; null before the first refresh. */
+    val subscriptionStatus: StateFlow<SubscriptionStatusDto?>
+    val subscriptionPrices: StateFlow<Map<String, String>>
 
     private val _currentMatchId = MutableStateFlow<String?>(null)
     val currentMatchId: StateFlow<String?> = _currentMatchId.asStateFlow()
@@ -518,11 +522,27 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             },
             onBillingError = { message ->
                 _uiNotice.value = message
+            },
+            onVerifiedSubscriptionReady = { productId, purchaseToken, orderId ->
+                viewModelScope.launch {
+                    val res = repository.verifyPlaySubscription(productId, purchaseToken, orderId)
+                    val grant = res.getOrNull()
+                    _uiNotice.value = when {
+                        res.isFailure || grant == null ->
+                            res.exceptionOrNull()?.message ?: "تعذر تأكيد الاشتراك من الخادم."
+                        grant.active ->
+                            "تم تفعيل عضوية VIP: +${grant.creditedCoins} نقطة، وتعزيز مجاني لمدة 24 ساعة 👑"
+                        else ->
+                            "تم استلام الاشتراك، لكن Google لا يعتبره مدفوعاً حالياً، ولم تُضف نقاط."
+                    }
+                }
             }
         )
         playBillingManager = billingRef
         playProductPrices = playBillingManager.formattedPrices
         isPlayBillingReady = playBillingManager.isBillingReady
+        subscriptionStatus = repository.subscriptionStatus
+        subscriptionPrices = playBillingManager.subscriptionPrices
         blockedUserIds = combine(repository.blockedUserIds, _firestoreBlockedUsers) { a, b -> a + b }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
         subAgentsList = repository.subAgents
@@ -1417,6 +1437,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 res.exceptionOrNull()?.message ?: "لقد استلمت نقاط اليوم بالفعل! عُد غداً."
             }
         }
+    }
+
+    /**
+     * Opens the Play sheet for the VIP monthly plan. The price, the allowance and whether the
+     * plan exists at all come from the server's price list; nothing is granted here.
+     */
+    fun purchaseVipSubscription(activity: Activity?) {
+        val plan = _serverPricing.value?.subscription
+        if (plan == null) {
+            _uiNotice.value = "الاشتراك الشهري غير متاح حالياً."
+            return
+        }
+        val currentUid: String? = auth?.currentUser?.uid ?: userProfile.value?.uid?.takeIf { it.isNotBlank() }
+        playBillingManager.setSubscriptionsEnabled(true)
+        playBillingManager.launchSubscriptionFlow(activity, plan.productId, currentUid)
     }
 
     fun purchasePackage(coinPackage: CoinPackage, activity: Activity? = null) {
@@ -2616,7 +2651,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             repository.fetchMyRank()?.let { _myRank.value = it }
             refreshBoostStatus()
             _giftFeed.value = repository.fetchGiftFeed(catalog = catalog)
-            repository.fetchPricing()?.let { _serverPricing.value = it }
+            repository.fetchPricing()?.let { pricing ->
+                _serverPricing.value = pricing
+                // The store shows the VIP card only when the server has the plan on sale.
+                playBillingManager.setSubscriptionsEnabled(pricing.subscription != null)
+            }
             val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
                 ?: userProfile.value?.uid.orEmpty()
             if (myUid.isNotBlank()) {
