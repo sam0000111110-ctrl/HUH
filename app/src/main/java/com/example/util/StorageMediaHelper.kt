@@ -47,6 +47,7 @@ object StorageMediaHelper {
         "image/jpeg", "image/jpg" -> "jpg"
         "image/png" -> "png"
         "image/webp" -> "webp"
+        "video/mp4" -> "mp4"
         "audio/mp4", "audio/m4a", "audio/aac" -> "m4a"
         "audio/mpeg" -> "mp3"
         "audio/ogg" -> "ogg"
@@ -103,6 +104,39 @@ object StorageMediaHelper {
             return Result.failure(t)
         }
         return upload(chatId, uid, messageId, bytes, mimeType, paid)
+    }
+
+    /** Hard cap on one paid video rendition. Keep equal to PAID_VIDEO_MAX_BYTES on the server. */
+    const val MAX_VIDEO_BYTES = 25 * 1024 * 1024
+
+    /**
+     * Uploads a local mp4 file to the gated paid prefix and returns its download URL.
+     * The file is streamed, never loaded into memory.
+     */
+    suspend fun uploadPaidVideoFile(
+        chatId: String,
+        uid: String,
+        messageId: String,
+        file: java.io.File
+    ): Result<String> {
+        if (!file.exists() || file.length() <= 0L) {
+            return Result.failure(IllegalArgumentException("empty video"))
+        }
+        if (file.length() > MAX_VIDEO_BYTES) {
+            return Result.failure(IllegalStateException("video too large"))
+        }
+        if (chatId.isBlank() || uid.isBlank() || messageId.isBlank()) {
+            return Result.failure(IllegalArgumentException("missing storage path segment"))
+        }
+        return try {
+            val ref = FirebaseStorage.getInstance().reference
+                .child(paidStoragePath(chatId, uid, messageId, "mp4"))
+            val metadata = StorageMetadata.Builder().setContentType("video/mp4").build()
+            ref.putFile(android.net.Uri.fromFile(file), metadata).await()
+            Result.success(ref.downloadUrl.await().toString())
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
     }
 
     /**

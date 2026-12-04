@@ -333,6 +333,11 @@ data class PrivateChatMessage(
     // carried in the sender-only protected document. The backend delivers one tier per
     // paid stage.
     val mediaTierPaths: List<String>? = null,
+    // "video" for a paid video: the bubble shows a time-staged player instead of the
+    // swipe-to-reveal image. Written by the seller; the rules forbid changing it later.
+    val mediaKind: String? = null,
+    // Claimed length of the full video. The server caps it; it is a client claim.
+    val mediaDurationMs: Long = 0L,
     val isUnlocked: Boolean = false,
     val unlockProgress: Float = 0f, // 0.0 to 1.0 scratch progress
     // Moderation removed this paid image; the bubble shows a removal notice instead.

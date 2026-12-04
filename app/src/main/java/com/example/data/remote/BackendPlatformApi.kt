@@ -88,6 +88,7 @@ data class FeatureFlagsDto(
     val payoutsEnabled: Boolean = false,
     val missionRewardsEnabled: Boolean = false,
     val paidMediaEnabled: Boolean = false,
+    val paidVideoEnabled: Boolean = false,
     val agenciesEnabled: Boolean = false
 )
 
