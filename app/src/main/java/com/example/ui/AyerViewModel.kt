@@ -529,7 +529,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         // A brand-new account opens on the cheapest match type. VIDEO was the default, so the
         // cheapest way to try the product (a 1-coin TEXT match) was never the one shown first.
         viewModelScope.launch {
-            val profile = userProfile.first()
+            val profile = userProfile.first() ?: return@launch
             if (!chatTypeChosenByUser && profile.uid.isNotBlank() && profile.totalPointsSpent <= 0) {
                 _selectedChatType.value = MatchChatType.TEXT
             }
