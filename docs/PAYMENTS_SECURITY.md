@@ -73,3 +73,12 @@ the refused entry types, gift price tampering, the real gift split, and the miss
   movement and blocks debtors, but "is this account abusive" needs a rule and a human.
 - **A shared rate-limit store** is needed before running more than one instance; today the
   limiter is per process.
+
+## Withdrawal settlement hold (48h)
+
+Earnings credited to a host or agent (gift receipts, agency commission) cannot be put into a payout request until they are older than `PAYOUT_SETTLEMENT_HOLD_HOURS` (default 48, `0` disables, invalid values fall back to 48). This gives refunds, chargebacks and abuse review time to land before money leaves.
+
+- Withdrawable = total earnings minus earnings credited inside the hold window. Refunds of rejected payouts do not count as new earnings, so they do not restart the clock.
+- A request above the withdrawable amount fails with `EARNINGS_SETTLING` (HTTP 402) and returns `availableEarnings`, `unsettledCoins` and `settlementHoldHours`. If the total balance is simply too low the old `INSUFFICIENT_EARNINGS` is returned.
+- This is separate from the existing 24h review hold on a request after it is created (`PAYOUT_HOLD_ACTIVE`).
+- Tests: `backend/test/paymentsSettlementHold.test.js` (memory ledger). The Postgres query is covered by SQL review only, not by a real database in CI.

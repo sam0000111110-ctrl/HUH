@@ -25,6 +25,16 @@ export const COINS_PER_USD = 250; // $0.0040/coin < net Play proceeds on cheapes
 export const MIN_PAYOUT_COINS = 500;
 export const PAYOUT_HOLD_HOURS = 24;
 export const PAYOUT_HOLD_MS = PAYOUT_HOLD_HOURS * 60 * 60 * 1000;
+// Settlement hold: earnings credited in the last N hours cannot be withdrawn yet (gives refunds,
+// chargebacks and abuse review time to land). 0 disables.
+export const SETTLEMENT_HOLD_HOURS_DEFAULT = 48;
+export function resolveSettlementHoldMs(env = process.env) {
+  const raw = env?.PAYOUT_SETTLEMENT_HOLD_HOURS;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return SETTLEMENT_HOLD_HOURS_DEFAULT * 3600 * 1000;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return SETTLEMENT_HOLD_HOURS_DEFAULT * 3600 * 1000;
+  return Math.floor(n * 3600 * 1000);
+}
 
 // ==========================================================
 // Broadcast badges: config-driven levels from broadcast hours + total views
@@ -376,6 +386,7 @@ export class MemoryLedgerStore {
     this.mode = 'memory';
     this.now = nowProvider;
     this.payoutHoldMs = payoutHoldMs;
+    this.settlementHoldMs = resolveSettlementHoldMs(env);
     this.ageVerificationProvider = ageVerificationProvider;
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
     this.users = new Map();
@@ -2082,10 +2093,24 @@ export class MemoryLedgerStore {
         throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت فيه أولاً.', 409);
       }
 
-      const availableEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+      const totalEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+      let unsettled = 0;
+      if (this.settlementHoldMs > 0) {
+        const cutoff = this.now() - this.settlementHoldMs;
+        for (const e of this.ledger) {
+          if (e.uid === uid && (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS') &&
+              e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) unsettled += e.delta;
+        }
+      }
+      const availableEarnings = Math.max(0, totalEarnings - unsettled);
       if (availableEarnings < coins) {
-        throw new CallEngineError('INSUFFICIENT_EARNINGS', 'رصيد الأرباح القابل للسحب غير كافٍ', 402, {
+        throw new CallEngineError(unsettled > 0 && totalEarnings >= coins ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',
+          unsettled > 0 && totalEarnings >= coins
+            ? `جزء من أرباحك لا يزال في فترة التسوية (${Math.round(this.settlementHoldMs / 3600000)} ساعة). المتاح للسحب الآن أقل من المطلوب.`
+            : 'رصيد الأرباح القابل للسحب غير كافٍ', 402, {
           availableEarnings,
+          unsettledCoins: unsettled,
+          settlementHoldHours: Math.round(this.settlementHoldMs / 3600000),
           requested: coins
         });
       }
@@ -2800,6 +2825,7 @@ export class PostgresLedgerStore {
     this.env = env;
     this.now = nowProvider;
     this.payoutHoldMs = payoutHoldMs;
+    this.settlementHoldMs = resolveSettlementHoldMs(env);
     this.ageVerificationProvider = ageVerificationProvider;
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
     this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
@@ -4707,8 +4733,25 @@ export class PostgresLedgerStore {
         throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت فيه أولاً.', 409);
       }
 
-      const avail = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
-      if (avail < coins) throw new CallEngineError('INSUFFICIENT_EARNINGS', 'رصيد الأرباح غير كافٍ', 402);
+      const total = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+      let unsettled = 0;
+      if (this.settlementHoldMs > 0) {
+        const cutoffIso = new Date(this.now() - this.settlementHoldMs).toISOString();
+        const uRes = await c.query(
+          `SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries
+           WHERE uid = $1 AND bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS') AND delta > 0
+             AND entry_type <> 'WITHDRAWAL_REFUND' AND created_at > $2`,
+          [uid, cutoffIso]
+        );
+        unsettled = Number(uRes.rows[0]?.unsettled || 0);
+      }
+      const avail = Math.max(0, total - unsettled);
+      if (avail < coins) {
+        const settling = unsettled > 0 && total >= coins;
+        throw new CallEngineError(settling ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',
+          settling ? `جزء من أرباحك لا يزال في فترة التسوية (${Math.round(this.settlementHoldMs / 3600000)} ساعة). المتاح للسحب الآن أقل من المطلوب.` : 'رصيد الأرباح غير كافٍ', 402,
+          { availableEarnings: avail, unsettledCoins: unsettled, settlementHoldHours: Math.round(this.settlementHoldMs / 3600000), requested: coins });
+      }
 
       let rem = coins;
       const fromSub = Math.min(wallet.subAgentsEarningsCoins, rem);

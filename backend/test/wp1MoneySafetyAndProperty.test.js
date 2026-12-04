@@ -1,3 +1,5 @@
+// These tests exercise payout flow, not the settlement hold (covered in paymentsSettlementHold.test.js).
+process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -27,7 +29,7 @@ function startWp1Server({
 } = {}) {
   const ledger = new MemoryLedgerStore({
     nowProvider: () => nowMsRef.value,
-    env: { BANK_ENCRYPTION_KEY: bankKeyHex }
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: bankKeyHex }
   });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -427,7 +429,7 @@ test('WP-1 Exit Gate Property Test: 200 randomized financial operations maintain
   let now = 1_750_000_000_000;
   const store = new MemoryLedgerStore({
     nowProvider: () => now,
-    env: { BANK_ENCRYPTION_KEY: 'prop-test-bank-key' }
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'prop-test-bank-key' }
   });
 
   const buyers = ['buyer_0', 'buyer_1', 'buyer_2'];
@@ -933,7 +935,7 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
   const pgStore = new PostgresLedgerStore({
     pool: { query: (s, p) => exec.query(s, p), connect: async () => exec },
     nowProvider: () => now,
-    env: { BANK_ENCRYPTION_KEY: 'pg-parity-secret' }
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'pg-parity-secret' }
   });
 
   await pgStore.updateEconomyConfig({ reviewerUid: 'admin_a', hostCommissionPercent: 60, agentCommissionPercent: 25 });
