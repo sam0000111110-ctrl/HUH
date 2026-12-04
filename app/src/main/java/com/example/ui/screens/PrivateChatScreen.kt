@@ -843,7 +843,16 @@ fun ChatMessageBubble(
                 // A paid image is withheld from the buyer until the server charges them:
                 // the message carries only the price, so the bubble must still render.
                 val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
-                if (message.mediaRemovedByModeration) {
+                if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PaidVideoBubble(
+                        message = message,
+                        isMe = isMe,
+                        paidMediaEnabled = paidMediaEnabled,
+                        onUnlock = { stage -> onUnlock(stage) },
+                        loadUnlockProgress = loadUnlockProgress
+                    )
+                } else if (message.mediaRemovedByModeration) {
                     // Moderation took this image down; nobody sees a dead image.
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(

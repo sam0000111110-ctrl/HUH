@@ -186,6 +186,8 @@ dependencies {
   implementation(libs.livekit.android)
   implementation(libs.media3.common)
   implementation(libs.media3.transformer)
+  implementation(libs.media3.exoplayer)
+  implementation(libs.media3.ui)
   implementation(libs.firebase.appcheck.playintegrity)
   debugImplementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
