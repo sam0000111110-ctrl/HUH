@@ -10,9 +10,11 @@ import {
 } from '../src/ledgerStore.js';
 import { reconcileLedgerSnapshot } from '../src/reconcileLedger.js';
 
-// This file pins exact purchase balances, so it runs with the first-purchase bonus off.
+// This file pins exact purchase balances and gift splits, so it runs with the new
+// economy levers off (first-purchase bonus, rank gift discount). Each has its own test.
 // The bonus itself is covered by firstPurchaseBonus.test.js.
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
 import {
   resolveBankEncryptionKey,
   encryptSensitiveField,

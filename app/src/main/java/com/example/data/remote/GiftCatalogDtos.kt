@@ -35,7 +35,9 @@ data class RankDto(
     val score: Long = 0,
     val nextTier: String? = null,
     val nextMinScore: Long? = null,
-    val progress: Double = 0.0
+    val progress: Double = 0.0,
+    /** Percent off the listed gift price this rank earns. 0 for the first tier. */
+    val giftDiscountPercent: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
