@@ -36,6 +36,7 @@ import { createAppCheckVerifier, isAppCheckExemptPath, APP_CHECK_MODES } from '.
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
+import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -178,7 +179,8 @@ export function createCallServer({
   moderationProvider = null,
   ageVerificationProvider = null,
   appCopyStore = null,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  paidMediaDeliverer = deliverPaidMediaToChat
 } = {}) {
 
   // At most three emergency stops per user per hour: a troll can no longer walk
@@ -365,7 +367,9 @@ export function createCallServer({
     assertFeatureEnabled,
     featureFlags,
     realtimeEngine,
-    adminBridge
+    adminBridge,
+    fetchImpl,
+    paidMediaDeliverer
   });
 
   const rateLimiter = createRateLimiter(env);

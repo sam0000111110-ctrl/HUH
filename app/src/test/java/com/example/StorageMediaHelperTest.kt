@@ -64,4 +64,11 @@ class StorageMediaHelperTest {
             StorageMediaHelper.storagePath(" c ", " u ", " m ", "")
         )
     }
+
+    @Test
+    fun `paid storage path uses the gated prefix`() {
+        val path = StorageMediaHelper.paidStoragePath("chat_1", "uid_9", "msg_1", "jpg")
+        assertEquals("paid_media/chat_1/uid_9/msg_1.jpg", path)
+        assertEquals("paid_media", StorageMediaHelper.PAID_MEDIA_PREFIX)
+    }
 }

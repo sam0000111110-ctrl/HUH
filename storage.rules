@@ -1,10 +1,13 @@
 rules_version = '2';
 
 // Private-chat media. Objects live under private_chats/{chatId}/{uid}/{file}, so the
-// uid segment ties every write to the signed-in user. Reads need a signed-in account
-// and the object's own download token, which only comes from the URL the sender wrote
-// into the chat document (paid media stays in the sender-only document until the
-// backend charges the buyer and copies it across).
+// uid segment ties every write to the signed-in user. Any signed-in account can read
+// this prefix, so it is only for media every participant may see.
+//
+// Paid media is different: it uploads under paid_media/, which NO client can read.
+// The backend copies the object onto the chat path and hands the buyer a fresh
+// download URL only after the charge clears, so a modified client cannot skip payment
+// by reading Storage directly.
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() {
@@ -19,6 +22,18 @@ service firebase.storage {
         request.resource.size <= 5 * 1024 * 1024 &&
         (request.resource.contentType.matches('image/.*') ||
          request.resource.contentType.matches('audio/.*'));
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Paid media before payment: seller writes, nobody reads from a client. The
+    // backend moves the object to the chat path after the buyer is charged.
+    match /paid_media/{chatId}/{uid}/{fileName} {
+      allow read: if false;
+      allow create, update: if signedIn() &&
+        request.auth.uid == uid &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 

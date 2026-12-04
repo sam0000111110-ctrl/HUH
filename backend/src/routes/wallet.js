@@ -27,7 +27,9 @@ export function createWalletRoutes({
   assertFeatureEnabled,
   featureFlags,
   realtimeEngine,
-  adminBridge
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  paidMediaDeliverer = null
 }) {
   return {
     'GET /api/wallet/summary': async ({ res, parsedUrl, user, activeLedger }) => {
@@ -168,6 +170,7 @@ export function createWalletRoutes({
         return sendJson(res, 403, { error: 'CHAT_FORBIDDEN', message: 'هذه المحادثة ليست لك' });
       }
       const mediaUri = String(protectedDoc.fields.mediaUri || '');
+      const mediaStoragePath = String(protectedDoc.fields.mediaStoragePath || '');
       const priceCoins = Number(protectedDoc.fields.mediaPriceCoins);
       if (!sellerUid || sellerUid === user.uid) {
         return sendJson(res, 400, { error: 'INVALID_SELLER', message: 'لا يمكن فتح محتواك الخاص' });
@@ -185,10 +188,24 @@ export function createWalletRoutes({
         streamId: null,
         allowMediaUnlock: true
       });
-      // Deliver the image only after the money moved.
+      // Deliver the image only after the money moved. Paid uploads sit on a storage
+      // prefix clients can never read, so the backend copies the object into the chat
+      // path and hands the buyer a fresh download URL for the copy. The unlock is
+      // idempotent per buyer, so a failed delivery can be retried without a double charge.
+      const delivery = paidMediaDeliverer
+        ? await paidMediaDeliverer({
+            adminBridge,
+            fetchImpl,
+            mediaUri,
+            mediaStoragePath,
+            chatId,
+            sellerUid,
+            messageId
+          })
+        : { mediaUri };
       await adminBridge.setDocument({
         path: `private_chats/${chatId}/messages/${messageId}`,
-        fields: { mediaUri, isUnlocked: true }
+        fields: { mediaUri: delivery.mediaUri, isUnlocked: true }
       });
       const summary = await activeLedger.getWalletSummary(user.uid, 5);
       return sendJson(res, 200, {

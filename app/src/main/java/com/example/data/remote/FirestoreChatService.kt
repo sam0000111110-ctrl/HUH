@@ -992,7 +992,11 @@ class FirestoreChatService(private val context: Context) {
                                 "mediaUri" to paidMediaUri,
                                 "mediaPriceCoins" to message.mediaPriceCoins,
                                 "createdAt" to FieldValue.serverTimestamp()
-                            )
+                            ).also { doc ->
+                                // Lets the backend locate the gated paid_media/ object to
+                                // deliver after charging, without trusting the URL alone.
+                                message.mediaStoragePath?.let { doc["mediaStoragePath"] = it }
+                            }
                         ),
                     "paid media $chatId/${message.id}",
                 )

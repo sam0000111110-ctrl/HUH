@@ -326,6 +326,9 @@ data class PrivateChatMessage(
     val mediaResId: Int? = null,
     val mediaUri: String? = null,
     val mediaPriceCoins: Int = 0,
+    // Storage path of the gated paid object (paid_media/...), carried in the sender-only
+    // protected document so the backend can find and deliver the bytes after charging.
+    val mediaStoragePath: String? = null,
     val isUnlocked: Boolean = false,
     val unlockProgress: Float = 0f, // 0.0 to 1.0 scratch progress
     val isVoiceMessage: Boolean = false,
