@@ -645,6 +645,25 @@ export function createCallServer({
           }
         }
 
+        // Subscriptions: revoked (12) is a refund and takes the period's coins back; expired (13),
+        // on hold (5) and paused (10) end access without taking coins (they were used in good
+        // faith while the subscription was paid). Cancelled (3) keeps access until expiry.
+        const subNote = rtdnData.subscriptionNotification;
+        if (subNote?.purchaseToken) {
+          const t = Number(subNote.notificationType);
+          const ends = { 12: ['RTDN_SUBSCRIPTION_REVOKED', true], 13: ['RTDN_SUBSCRIPTION_EXPIRED', false], 5: ['RTDN_SUBSCRIPTION_ON_HOLD', false], 10: ['RTDN_SUBSCRIPTION_PAUSED', false] };
+          if (ends[t]) {
+            try {
+              const out = await activeLedger.voidSubscription({ purchaseToken: subNote.purchaseToken, reason: ends[t][0], clawback: ends[t][1] });
+              return sendJson(res, 200, { ok: true, subscriptionVoided: out });
+            } catch (err) {
+              if (err?.code === 'SUBSCRIPTION_NOT_FOUND') return sendJson(res, 200, { ok: true, ignored: true, reason: 'SUBSCRIPTION_NOT_GRANTED' });
+              throw err;
+            }
+          }
+          return sendJson(res, 200, { ok: true, received: true });
+        }
+
         if (targetPurchaseToken) {
           try {
             const clawback = await activeLedger.processVoidedPurchase({
@@ -654,6 +673,13 @@ export function createCallServer({
             return sendJson(res, 200, { ok: true, clawback });
           } catch (err) {
             if (err?.code === 'IAP_NOT_FOUND') {
+              // A voided purchase may be a subscription order rather than a coin pack.
+              try {
+                const out = await activeLedger.voidSubscription({ purchaseToken: targetPurchaseToken, reason: voidReason, clawback: true });
+                return sendJson(res, 200, { ok: true, subscriptionVoided: out });
+              } catch (subErr) {
+                if (subErr?.code !== 'SUBSCRIPTION_NOT_FOUND') throw subErr;
+              }
               return sendJson(res, 200, { ok: true, ignored: true, reason: 'PURCHASE_NOT_CREDITED' });
             }
             throw err;
