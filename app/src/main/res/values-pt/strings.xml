@@ -979,7 +979,7 @@
     <string name="emote_h2">Energia super</string>
     <string name="emote_h3">Até o topo!</string>
     <string name="emote_h4">Bomba do ao vivo</string>
-    <string name="emote_h5">100% incrível</string>
+    <string name="emote_h5" formatted="false">100% incrível</string>
     <string name="emote_h6">Primeiro lugar</string>
     <string name="emote_h7">Leão do topo</string>
     <string name="emote_h8">Brilho ofuscante</string>

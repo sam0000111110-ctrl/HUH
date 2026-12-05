@@ -979,7 +979,7 @@
     <string name="emote_h2">सुपर एनर्जी</string>
     <string name="emote_h3">शिखर तक!</string>
     <string name="emote_h4">लाइव बम</string>
-    <string name="emote_h5">100% शानदार</string>
+    <string name="emote_h5" formatted="false">100% शानदार</string>
     <string name="emote_h6">पहला स्थान</string>
     <string name="emote_h7">टॉप शेर</string>
     <string name="emote_h8">चमकदार आभा</string>

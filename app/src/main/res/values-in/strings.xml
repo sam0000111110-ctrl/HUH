@@ -979,7 +979,7 @@
     <string name="emote_h2">Energi super</string>
     <string name="emote_h3">Ke puncak!</string>
     <string name="emote_h4">Bom siaran</string>
-    <string name="emote_h5">100% hebat</string>
+    <string name="emote_h5" formatted="false">100% hebat</string>
     <string name="emote_h6">Peringkat pertama</string>
     <string name="emote_h7">Singa top</string>
     <string name="emote_h8">Cahaya memukau</string>

@@ -979,7 +979,7 @@
     <string name="emote_h2">Énergie folle</string>
     <string name="emote_h3">Vers le sommet !</string>
     <string name="emote_h4">Bombe du direct</string>
-    <string name="emote_h5">Génial à 100 %</string>
+    <string name="emote_h5" formatted="false">Génial à 100 %</string>
     <string name="emote_h6">Première place</string>
     <string name="emote_h7">Lion du top</string>
     <string name="emote_h8">Éclat éblouissant</string>

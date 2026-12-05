@@ -979,7 +979,7 @@
     <string name="emote_h2">Super energy</string>
     <string name="emote_h3">To the top!</string>
     <string name="emote_h4">Live bomb</string>
-    <string name="emote_h5">100% greatness</string>
+    <string name="emote_h5" formatted="false">100% greatness</string>
     <string name="emote_h6">First place</string>
     <string name="emote_h7">Top lion</string>
     <string name="emote_h8">Dazzling glow</string>

@@ -979,7 +979,7 @@
     <string name="emote_h2">Superenergie</string>
     <string name="emote_h3">Ganz nach oben!</string>
     <string name="emote_h4">Live-Bombe</string>
-    <string name="emote_h5">100 % großartig</string>
+    <string name="emote_h5" formatted="false">100 % großartig</string>
     <string name="emote_h6">Erster Platz</string>
     <string name="emote_h7">Top-Löwe</string>
     <string name="emote_h8">Strahlender Glanz</string>

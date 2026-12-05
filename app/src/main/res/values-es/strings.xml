@@ -979,7 +979,7 @@
     <string name="emote_h2">Energía brutal</string>
     <string name="emote_h3">¡A la cima!</string>
     <string name="emote_h4">Bomba del directo</string>
-    <string name="emote_h5">Grandeza 100%</string>
+    <string name="emote_h5" formatted="false">Grandeza 100%</string>
     <string name="emote_h6">Primer lugar</string>
     <string name="emote_h7">León del top</string>
     <string name="emote_h8">Brillo deslumbrante</string>

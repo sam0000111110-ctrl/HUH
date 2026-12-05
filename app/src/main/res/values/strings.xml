@@ -979,7 +979,7 @@
     <string name="emote_h2">طاقة خارقة</string>
     <string name="emote_h3">إلى القمة!</string>
     <string name="emote_h4">قنبلة اللايف</string>
-    <string name="emote_h5">عظمة 100%</string>
+    <string name="emote_h5" formatted="false">عظمة 100%</string>
     <string name="emote_h6">المركز الأول</string>
     <string name="emote_h7">أسد التوب</string>
     <string name="emote_h8">إشراق مبهر</string>
