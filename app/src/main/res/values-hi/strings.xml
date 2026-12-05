@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">प्रोत्साहन का उपहार भेजें</string>
     <string name="mission_gifts_desc">लाइव स्ट्रीम में सत्यापित उपहार भेजें (सर्वर से सत्यापित)</string>
     <string name="mission_gifts_unit">उपहार</string>
+    <string name="missions_card_title">मिशन और इनाम 🎯</string>
+    <string name="missions_card_subtitle">रोज़ गतिविधियाँ पूरी करें और अतिरिक्त पॉइंट कमाएँ</string>
+    <string name="missions_card_completed_count">%1$d / %2$d पूरे</string>
+    <string name="missions_card_progress_label">आज के मिशन की प्रगति</string>
+    <string name="missions_rewards_paused_note">समीक्षा के दौरान मिशन इनाम लेना फ़िलहाल रोका गया है।</string>
+    <string name="missions_all_done">बधाई! आज के सभी मिशन पूरे हुए और सारे इनाम मिल गए 🏆</string>
+    <string name="missions_claimed">प्राप्त</string>
+    <string name="missions_claim_button">+%1$d प्राप्त करें 🎁</string>
+    <string name="missions_paused_button">रोका गया</string>
+    <string name="missions_points_chip">+%1$d पॉइंट</string>
 </resources>

@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Отправить подарок поддержки</string>
     <string name="mission_gifts_desc">Отправьте подарок, подтверждённый в прямой трансляции (подтверждено сервером)</string>
     <string name="mission_gifts_unit">подарок</string>
+    <string name="missions_card_title">Задания и награды 🎯</string>
+    <string name="missions_card_subtitle">Выполняйте действия и получайте дополнительные баллы каждый день</string>
+    <string name="missions_card_completed_count">%1$d / %2$d выполнено</string>
+    <string name="missions_card_progress_label">Прогресс сегодняшних заданий</string>
+    <string name="missions_rewards_paused_note">Получение наград за задания приостановлено на время проверки.</string>
+    <string name="missions_all_done">Поздравляем! Вы выполнили все задания дня и получили все награды 🏆</string>
+    <string name="missions_claimed">Получено</string>
+    <string name="missions_claim_button">Получить +%1$d 🎁</string>
+    <string name="missions_paused_button">Приостановлено</string>
+    <string name="missions_points_chip">+%1$d баллов</string>
 </resources>

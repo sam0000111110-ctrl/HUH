@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Send an encouraging gift</string>
     <string name="mission_gifts_desc">Send a gift verified in a live stream (verified by the server)</string>
     <string name="mission_gifts_unit">gift</string>
+    <string name="missions_card_title">Daily missions and rewards 🎯</string>
+    <string name="missions_card_subtitle">Complete activities and earn extra points every day</string>
+    <string name="missions_card_completed_count">%1$d / %2$d completed</string>
+    <string name="missions_card_progress_label">Today\'s mission progress</string>
+    <string name="missions_rewards_paused_note">Claiming mission rewards is paused while under review.</string>
+    <string name="missions_all_done">Congrats! You finished all of today\'s missions and collected every reward 🏆</string>
+    <string name="missions_claimed">Claimed</string>
+    <string name="missions_claim_button">Claim +%1$d 🎁</string>
+    <string name="missions_paused_button">Paused</string>
+    <string name="missions_points_chip">+%1$d points</string>
 </resources>

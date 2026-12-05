@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Destek hediyesi gönder</string>
     <string name="mission_gifts_desc">Canlı yayında doğrulanmış bir hediye ile destek ol (sunucu tarafından doğrulanır)</string>
     <string name="mission_gifts_unit">hediye</string>
+    <string name="missions_card_title">Görevler ve ödüller 🎯</string>
+    <string name="missions_card_subtitle">Her gün etkinlikleri tamamla ve ekstra puan kazan</string>
+    <string name="missions_card_completed_count">%1$d / %2$d tamamlandı</string>
+    <string name="missions_card_progress_label">Bugünkü görev ilerlemesi</string>
+    <string name="missions_rewards_paused_note">Görev ödüllerini alma, inceleme sırasında geçici olarak durduruldu.</string>
+    <string name="missions_all_done">Tebrikler! Bugünün tüm görevlerini tamamladın ve tüm ödülleri topladın 🏆</string>
+    <string name="missions_claimed">Alındı</string>
+    <string name="missions_claim_button">+%1$d al 🎁</string>
+    <string name="missions_paused_button">Durduruldu</string>
+    <string name="missions_points_chip">+%1$d puan</string>
 </resources>
