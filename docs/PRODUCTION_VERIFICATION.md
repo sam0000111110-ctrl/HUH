@@ -78,6 +78,14 @@ Each row: what CI already proves (L1), what must be checked by hand (L2) with pa
 - L3: `PAYOUTS_ENABLED` only after KYC, tax and licensing decisions. Watch payments-alerts daily for the first week.
 - Rollback: `PAYOUTS_ENABLED=false` stops new payouts, it does not claw back paid ones.
 
+### Child-safety case path (no flag, urgent priority only)
+
+A report with type or reason `CHILD_SAFETY` is stored as urgent, logged and counted; admins list cases and record three steps (content hidden, evidence noted, external report filed with its reference). Migration `011_child_safety_cases.sql`.
+- L1: `backend/test/childSafetyCases.test.js` covers the memory store fully; the Postgres store is tested only with a fake pool that checks the SQL parameters. The SQL has never run on a real Postgres.
+- L2: run `npm run migrate` on staging, create a `CHILD_SAFETY` report through the API, list it, record the three steps, confirm the audit rows and the alert firing.
+- Not built: automatic filing with NCMEC, content hashing, an app report reason that sends `CHILD_SAFETY`, an admin screen. Legal duties are for Sam and a lawyer.
+- Rollback: nothing to turn off. The new columns are additive.
+
 ### Play RTDN authentication (`PLAY_RTDN_AUTH`, default `secret`)
 
 A Pub/Sub push subscription cannot send the `x-rtdn-secret` header the route checks today; it can send a Google-signed OIDC token (https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions). `PLAY_RTDN_AUTH=oidc` (or `either` while switching) makes the route accept that token. Needs `PLAY_RTDN_OIDC_AUDIENCE` (the audience set on the subscription) and `PLAY_RTDN_OIDC_EMAIL` (the push auth service account); without both it fails closed.

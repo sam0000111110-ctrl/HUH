@@ -389,6 +389,16 @@ function createEphemeralKey() {
   return crypto.randomBytes(32);
 }
 
+export const CHILD_SAFETY_REASON = 'CHILD_SAFETY';
+export const SAFETY_CASE_STEPS = Object.freeze(['CONTENT_HIDDEN', 'EVIDENCE_NOTED', 'EXTERNAL_REPORT_FILED']);
+export function isChildSafetyReport({ reportType, reason }) {
+  const norm = (v) => String(v || '').trim().toUpperCase();
+  return norm(reportType) === CHILD_SAFETY_REASON || norm(reason) === CHILD_SAFETY_REASON;
+}
+function cleanSafetyReference(value) {
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+}
+
 export class MemoryLedgerStore {
   constructor({
     nowProvider = () => Date.now(),
@@ -2528,7 +2538,12 @@ export class MemoryLedgerStore {
         actionTaken: null,
         reviewerUid: null,
         createdAtMs: this.now(),
-        reviewedAtMs: null
+        reviewedAtMs: null,
+        priority: isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL',
+        contentHiddenAtMs: null,
+        evidenceNotedAtMs: null,
+        externalReportRef: null,
+        externalReportedAtMs: null
       };
       this.moderationReports.set(id, report);
       return { ...report };
@@ -2573,6 +2588,29 @@ export class MemoryLedgerStore {
         targetId: reportId,
         details: { status, actionTaken, targetUserId: rep.targetUserId }
       });
+      return { ...rep };
+    });
+  }
+
+  async listSafetyCases({ limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
+    return this._withLock(() => {
+      const rows = Array.from(this.moderationReports.values()).filter((r) => r.priority === 'URGENT').map((r) => ({ ...r }));
+      return pageInMemory(rows, { limit, cursor, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id });
+    });
+  }
+
+  async recordSafetyCaseStep({ reviewerUid, reportId, step, reference = null }) {
+    return this._withLock(() => {
+      if (!SAFETY_CASE_STEPS.includes(step)) throw new CallEngineError('INVALID_STEP', 'Unknown safety case step', 400);
+      const rep = this.moderationReports.get(reportId);
+      if (!rep || rep.priority !== 'URGENT') throw new CallEngineError('SAFETY_CASE_NOT_FOUND', 'Safety case not found', 404);
+      const ref = cleanSafetyReference(reference);
+      if (step === 'EXTERNAL_REPORT_FILED' && !ref) throw new CallEngineError('REFERENCE_REQUIRED', 'The report reference is required', 400);
+      const nowMs = this.now();
+      if (step === 'CONTENT_HIDDEN') rep.contentHiddenAtMs = nowMs;
+      if (step === 'EVIDENCE_NOTED') rep.evidenceNotedAtMs = nowMs;
+      if (step === 'EXTERNAL_REPORT_FILED') { rep.externalReportRef = ref; rep.externalReportedAtMs = nowMs; }
+      this._auditSync({ actorUid: reviewerUid, action: 'SAFETY_CASE_STEP', targetId: reportId, details: { step } });
       return { ...rep };
     });
   }
@@ -3182,7 +3220,12 @@ export class PostgresLedgerStore {
       actionTaken: r.action_taken || null,
       reviewerUid: r.reviewer_uid || null,
       createdAtMs: r.created_at ? new Date(r.created_at).getTime() : this.now(),
-      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null
+      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null,
+      priority: r.priority || 'NORMAL',
+      contentHiddenAtMs: r.content_hidden_at ? new Date(r.content_hidden_at).getTime() : null,
+      evidenceNotedAtMs: r.evidence_noted_at ? new Date(r.evidence_noted_at).getTime() : null,
+      externalReportRef: r.external_report_ref || null,
+      externalReportedAtMs: r.external_reported_at ? new Date(r.external_reported_at).getTime() : null
     };
   }
 
@@ -5302,8 +5345,8 @@ export class PostgresLedgerStore {
   async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
     const id = `rep_${crypto.randomUUID()}`;
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details]
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL']
     );
     return this._mapModerationReport(res.rows[0]);
   }
@@ -5357,6 +5400,45 @@ export class PostgresLedgerStore {
         [reviewerUid, reportId, JSON.stringify({ status, actionTaken, targetUserId: mapped.targetUserId })]
       );
       return mapped;
+    });
+  }
+
+  async listSafetyCases({ limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
+    const params = ['URGENT'];
+    const where = ['priority = $1'];
+    if (cursor) {
+      params.push(new Date(cursor.ts).toISOString());
+      const tsIdx = params.length;
+      params.push(String(cursor.id));
+      where.push(`(created_at, id) < ($${tsIdx}::timestamptz, $${params.length})`);
+    }
+    params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
+    const res = await this.pool.query(
+      `SELECT * FROM moderation_reports WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`,
+      params
+    );
+    return res.rows.map((r) => this._mapModerationReport(r));
+  }
+
+  async recordSafetyCaseStep({ reviewerUid, reportId, step, reference = null }) {
+    if (!SAFETY_CASE_STEPS.includes(step)) throw new CallEngineError('INVALID_STEP', 'Unknown safety case step', 400);
+    const ref = cleanSafetyReference(reference);
+    if (step === 'EXTERNAL_REPORT_FILED' && !ref) throw new CallEngineError('REFERENCE_REQUIRED', 'The report reference is required', 400);
+    return this._withTx(async (c) => {
+      const sets = {
+        CONTENT_HIDDEN: 'content_hidden_at = NOW()',
+        EVIDENCE_NOTED: 'evidence_noted_at = NOW()',
+        EXTERNAL_REPORT_FILED: 'external_report_ref = $3, external_reported_at = NOW()'
+      };
+      const params = [reportId, 'URGENT'];
+      if (step === 'EXTERNAL_REPORT_FILED') params.push(ref);
+      const res = await c.query(`UPDATE moderation_reports SET ${sets[step]} WHERE id = $1 AND priority = $2 RETURNING *`, params);
+      if (res.rowCount === 0) throw new CallEngineError('SAFETY_CASE_NOT_FOUND', 'Safety case not found', 404);
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SAFETY_CASE_STEP',$2,$3)`,
+        [reviewerUid, reportId, JSON.stringify({ step })]
+      );
+      return this._mapModerationReport(res.rows[0]);
     });
   }
 
