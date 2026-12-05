@@ -509,7 +509,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             application,
             db.userDao(),
             db.transactionDao(),
-            db.notificationDao()
+            db.notificationDao(),
+            db.pendingWriteDao()
         )
         featureFlags = repository.featureFlags
         // The catalog is admin-priced and the rank is server-computed, so both are fetched
@@ -729,6 +730,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             callGovernanceManager.ensureDefaultConfig()
             repository.refreshFeatureFlags()
+            // Replays anything a previous session could not send, if the queue flag is on.
+            repository.drainOfflineQueue()
             com.example.calls.CallReliabilityRuntime.userId = currentUserUid().ifBlank { null }
             repository.refreshCallReliability()
         }
