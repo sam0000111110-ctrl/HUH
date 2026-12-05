@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
     <string name="report_reason_child_safety">Безопасность детей: контент с участием несовершеннолетних или эксплуатация детей</string>
     <string name="vm_report_sent_child_safety">Жалоба отправлена команде модерации как срочный случай безопасности детей</string>
+    <string name="lb_title">Таблица лидеров и авторы 🏆</string>
+    <string name="lb_subtitle">Ведущие по сумме набранных баллов</string>
+    <string name="lb_refresh">Обновить таблицу</string>
+    <string name="lb_tab_global">Мировой рейтинг 🌍</string>
+    <string name="lb_tab_agency">Рейтинг бриллиантового агентства 🏢</string>
+    <string name="lb_range_today">Сегодня</string>
+    <string name="lb_range_week">На этой неделе</string>
+    <string name="lb_range_all">За всё время</string>
+    <string name="lb_live_badge">В эфире 🔴</string>
+    <string name="lb_followers_count">%1$d подписчиков</string>
+    <string name="lb_your_rank_title">Ваше место в рейтинге ⭐</string>
+    <string name="lb_you">Вы</string>
+    <string name="lb_cta_share">Выходите в эфир и участвуйте каждый день, чтобы подняться выше</string>
+    <string name="lb_your_points">Ваши засчитанные баллы</string>
 </resources>

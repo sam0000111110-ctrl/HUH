@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -130,13 +131,13 @@ fun LeaderboardComponent(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "لوحة المتصدرين وصُنّاع المحتوى 🏆",
+                            text = stringResource(R.string.lb_title),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "ترتيب المضيفين بحسب إجمالي النقاط المكتسبة",
+                            text = stringResource(R.string.lb_subtitle),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -160,7 +161,7 @@ fun LeaderboardComponent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "تحديث الترتيب",
+                        contentDescription = stringResource(R.string.lb_refresh),
                         tint = AyerGold,
                         modifier = Modifier.size(18.dp)
                     )
@@ -202,7 +203,7 @@ fun LeaderboardComponent(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "الترتيب العالمي 🌍",
+                                text = stringResource(R.string.lb_tab_global),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selectedScopeIndex == 0) AyerGold else HuhTheme.colors.textSecondary
@@ -224,7 +225,7 @@ fun LeaderboardComponent(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "ترتيب الوكالة الماسية 🏢",
+                                text = stringResource(R.string.lb_tab_agency),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selectedScopeIndex == 1) AyerGold else HuhTheme.colors.textSecondary
@@ -245,7 +246,7 @@ fun LeaderboardComponent(
                 FilterChip(
                     selected = selectedTimeframe == LeaderboardTimeframe.TODAY,
                     onClick = { selectedTimeframe = LeaderboardTimeframe.TODAY },
-                    label = { Text("اليوم", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.lb_range_today), fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = AyerGold,
                         selectedLabelColor = Color.Black
@@ -255,7 +256,7 @@ fun LeaderboardComponent(
                 FilterChip(
                     selected = selectedTimeframe == LeaderboardTimeframe.THIS_WEEK,
                     onClick = { selectedTimeframe = LeaderboardTimeframe.THIS_WEEK },
-                    label = { Text("هذا الأسبوع", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.lb_range_week), fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = AyerGold,
                         selectedLabelColor = Color.Black
@@ -265,7 +266,7 @@ fun LeaderboardComponent(
                 FilterChip(
                     selected = selectedTimeframe == LeaderboardTimeframe.ALL_TIME,
                     onClick = { selectedTimeframe = LeaderboardTimeframe.ALL_TIME },
-                    label = { Text("كل الأوقات", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.lb_range_all), fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = AyerGold,
                         selectedLabelColor = Color.Black
@@ -532,7 +533,7 @@ fun LeaderboardRowItem(creator: CreatorLeaderboardItem) {
                                 shape = RoundedCornerShape(4.dp)
                             ) {
                                 Text(
-                                    text = "مباشر 🔴",
+                                    text = stringResource(R.string.lb_live_badge),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFF43F5E),
@@ -562,7 +563,7 @@ fun LeaderboardRowItem(creator: CreatorLeaderboardItem) {
                     color = AyerGold
                 )
                 Text(
-                    text = "${creator.followersCount} متابع",
+                    text = stringResource(R.string.lb_followers_count, creator.followersCount),
                     fontSize = 9.sp,
                     color = HuhTheme.colors.textTertiary
                 )
@@ -609,7 +610,7 @@ fun CurrentUserRankCard(currentUser: CreatorLeaderboardItem) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "موقعك الحالي في الترتيب ⭐",
+                            text = stringResource(R.string.lb_your_rank_title),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -620,7 +621,7 @@ fun CurrentUserRankCard(currentUser: CreatorLeaderboardItem) {
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "أنت",
+                                text = stringResource(R.string.lb_you),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AyerCyan,
@@ -629,7 +630,7 @@ fun CurrentUserRankCard(currentUser: CreatorLeaderboardItem) {
                         }
                     }
                     Text(
-                        text = "شارك بالبثوث والتفاعل اليومي لتصعد للمراكز الأولى",
+                        text = stringResource(R.string.lb_cta_share),
                         fontSize = 10.sp,
                         color = Color.LightGray
                     )
@@ -644,7 +645,7 @@ fun CurrentUserRankCard(currentUser: CreatorLeaderboardItem) {
                     color = AyerGold
                 )
                 Text(
-                    text = "نقاطك المحسوبة",
+                    text = stringResource(R.string.lb_your_points),
                     fontSize = 9.sp,
                     color = Color.LightGray
                 )

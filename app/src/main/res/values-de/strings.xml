@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
     <string name="report_reason_child_safety">Kinderschutz: Inhalte mit Minderjährigen oder Kindesausbeutung</string>
     <string name="vm_report_sent_child_safety">Meldung als dringender Kinderschutzfall an das Moderationsteam gesendet</string>
+    <string name="lb_title">Bestenliste und Creator 🏆</string>
+    <string name="lb_subtitle">Hosts nach gesammelten Punkten sortiert</string>
+    <string name="lb_refresh">Bestenliste aktualisieren</string>
+    <string name="lb_tab_global">Globale Rangliste 🌍</string>
+    <string name="lb_tab_agency">Rangliste der Diamant-Agentur 🏢</string>
+    <string name="lb_range_today">Heute</string>
+    <string name="lb_range_week">Diese Woche</string>
+    <string name="lb_range_all">Gesamt</string>
+    <string name="lb_live_badge">Live 🔴</string>
+    <string name="lb_followers_count">%1$d Follower</string>
+    <string name="lb_your_rank_title">Dein aktueller Platz ⭐</string>
+    <string name="lb_you">Du</string>
+    <string name="lb_cta_share">Geh live und mach täglich mit, um nach oben zu kommen</string>
+    <string name="lb_your_points">Deine gezählten Punkte</string>
 </resources>

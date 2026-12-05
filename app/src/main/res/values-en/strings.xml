@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Points deducted and the content is unlocked!</string>
     <string name="report_reason_child_safety">Child safety: content involving a minor or child exploitation</string>
     <string name="vm_report_sent_child_safety">Report sent to the moderation team as an urgent child-safety case</string>
+    <string name="lb_title">Leaderboard and creators 🏆</string>
+    <string name="lb_subtitle">Hosts ranked by total points earned</string>
+    <string name="lb_refresh">Refresh leaderboard</string>
+    <string name="lb_tab_global">Global ranking 🌍</string>
+    <string name="lb_tab_agency">Diamond agency ranking 🏢</string>
+    <string name="lb_range_today">Today</string>
+    <string name="lb_range_week">This week</string>
+    <string name="lb_range_all">All time</string>
+    <string name="lb_live_badge">Live 🔴</string>
+    <string name="lb_followers_count">%1$d followers</string>
+    <string name="lb_your_rank_title">Your current ranking ⭐</string>
+    <string name="lb_you">You</string>
+    <string name="lb_cta_share">Go live and take part daily to climb to the top</string>
+    <string name="lb_your_points">Your counted points</string>
 </resources>
