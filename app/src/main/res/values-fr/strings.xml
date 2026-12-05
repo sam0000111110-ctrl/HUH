@@ -1326,4 +1326,18 @@
     <string name="lb_you">Toi</string>
     <string name="lb_cta_share">Diffuse et participe chaque jour pour grimper dans le classement</string>
     <string name="lb_your_points">Tes points comptés</string>
+    <string name="nc_title">Notifications</string>
+    <string name="nc_close">Fermer</string>
+    <string name="nc_subtitle">Alertes créateurs et agents</string>
+    <string name="nc_unread_count">%1$d notifications non lues</string>
+    <string name="nc_all_read">Toutes les notifications sont lues</string>
+    <string name="nc_tab_all">Toutes (%1$d)</string>
+    <string name="nc_tab_commissions">Commissions 💰</string>
+    <string name="nc_tab_referrals">Parrainages 👥</string>
+    <string name="nc_tab_withdrawals">Retraits 🏦</string>
+    <string name="nc_mark_all_read">Tout marquer comme lu</string>
+    <string name="nc_clear_all">Tout effacer</string>
+    <string name="nc_empty_section">Aucune notification dans cette section pour le moment</string>
+    <string name="nc_empty_hint">Tu recevras une alerte dès qu\'un parrainage rejoint ou qu\'une commission arrive sur ton solde</string>
+    <string name="nc_source">Source : %1$s</string>
 </resources>

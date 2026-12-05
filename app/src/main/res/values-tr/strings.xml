@@ -1326,4 +1326,18 @@
     <string name="lb_you">Sen</string>
     <string name="lb_cta_share">Zirveye çıkmak için her gün yayına katıl</string>
     <string name="lb_your_points">Sayılan puanların</string>
+    <string name="nc_title">Bildirimler</string>
+    <string name="nc_close">Kapat</string>
+    <string name="nc_subtitle">İçerik üreticisi ve temsilci uyarıları</string>
+    <string name="nc_unread_count">%1$d okunmamış bildirim</string>
+    <string name="nc_all_read">Tüm bildirimler okundu</string>
+    <string name="nc_tab_all">Tümü (%1$d)</string>
+    <string name="nc_tab_commissions">Komisyonlar 💰</string>
+    <string name="nc_tab_referrals">Davetler 👥</string>
+    <string name="nc_tab_withdrawals">Çekimler 🏦</string>
+    <string name="nc_mark_all_read">Tümünü okundu işaretle</string>
+    <string name="nc_clear_all">Tümünü temizle</string>
+    <string name="nc_empty_section">Bu bölümde henüz bildirim yok</string>
+    <string name="nc_empty_hint">Yeni bir davet katıldığında veya bakiyene komisyon geldiğinde anında bildirim alırsın</string>
+    <string name="nc_source">Kaynak: %1$s</string>
 </resources>

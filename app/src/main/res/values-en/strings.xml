@@ -1326,4 +1326,18 @@
     <string name="lb_you">You</string>
     <string name="lb_cta_share">Go live and take part daily to climb to the top</string>
     <string name="lb_your_points">Your counted points</string>
+    <string name="nc_title">Notifications</string>
+    <string name="nc_close">Close</string>
+    <string name="nc_subtitle">Creator and agent alerts</string>
+    <string name="nc_unread_count">%1$d unread notifications</string>
+    <string name="nc_all_read">All notifications read</string>
+    <string name="nc_tab_all">All (%1$d)</string>
+    <string name="nc_tab_commissions">Commissions 💰</string>
+    <string name="nc_tab_referrals">Referrals 👥</string>
+    <string name="nc_tab_withdrawals">Withdrawals 🏦</string>
+    <string name="nc_mark_all_read">Mark all as read</string>
+    <string name="nc_clear_all">Clear all</string>
+    <string name="nc_empty_section">No notifications in this section yet</string>
+    <string name="nc_empty_hint">You get an instant alert when a new referral joins or a commission lands in your balance</string>
+    <string name="nc_source">Source: %1$s</string>
 </resources>

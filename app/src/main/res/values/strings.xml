@@ -1326,4 +1326,18 @@
     <string name="lb_you">أنت</string>
     <string name="lb_cta_share">شارك بالبثوث والتفاعل اليومي لتصعد للمراكز الأولى</string>
     <string name="lb_your_points">نقاطك المحسوبة</string>
+    <string name="nc_title">الإشعارات</string>
+    <string name="nc_close">إغلاق</string>
+    <string name="nc_subtitle">تنبيهات المؤثرين والوكلاء</string>
+    <string name="nc_unread_count">%1$d إشعار غير مقروء</string>
+    <string name="nc_all_read">جميع الإشعارات مقروءة</string>
+    <string name="nc_tab_all">الكل (%1$d)</string>
+    <string name="nc_tab_commissions">العمولات 💰</string>
+    <string name="nc_tab_referrals">الإحالات 👥</string>
+    <string name="nc_tab_withdrawals">السحوبات 🏦</string>
+    <string name="nc_mark_all_read">تعيين الكل كمقروء</string>
+    <string name="nc_clear_all">مسح الكل</string>
+    <string name="nc_empty_section">لا توجد إشعارات في هذا القسم حالياً</string>
+    <string name="nc_empty_hint">ستتلقى تنبيهاً فورياً عند انضمام إحالة جديدة أو نزول عمولة في رصيدك</string>
+    <string name="nc_source">المصدر: %1$s</string>
 </resources>

@@ -1326,4 +1326,18 @@
     <string name="lb_you">आप</string>
     <string name="lb_cta_share">ऊपर पहुँचने के लिए रोज़ लाइव जाएँ और भाग लें</string>
     <string name="lb_your_points">आपके गिने गए अंक</string>
+    <string name="nc_title">सूचनाएँ</string>
+    <string name="nc_close">बंद करें</string>
+    <string name="nc_subtitle">क्रिएटर और एजेंट अलर्ट</string>
+    <string name="nc_unread_count">%1$d अपठित सूचनाएँ</string>
+    <string name="nc_all_read">सभी सूचनाएँ पढ़ी गईं</string>
+    <string name="nc_tab_all">सभी (%1$d)</string>
+    <string name="nc_tab_commissions">कमीशन 💰</string>
+    <string name="nc_tab_referrals">रेफ़रल 👥</string>
+    <string name="nc_tab_withdrawals">निकासी 🏦</string>
+    <string name="nc_mark_all_read">सभी को पढ़ा हुआ चिह्नित करें</string>
+    <string name="nc_clear_all">सभी साफ़ करें</string>
+    <string name="nc_empty_section">इस सेक्शन में अभी कोई सूचना नहीं है</string>
+    <string name="nc_empty_hint">नया रेफ़रल जुड़ने या कमीशन आने पर आपको तुरंत सूचना मिलेगी</string>
+    <string name="nc_source">स्रोत: %1$s</string>
 </resources>
