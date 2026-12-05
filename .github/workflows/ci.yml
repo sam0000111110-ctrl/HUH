@@ -124,6 +124,13 @@ jobs:
       - name: Unit tests
         if: steps.app_changed.outputs.changed == 'true'
         run: gradle :app:testDebugUnitTest --no-daemon --build-cache
+      - name: Room schema (artifact, so the schema JSON can be committed)
+        if: steps.app_changed.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: warn
       # Lint and the R8 build are diagnostic: they report but do not fail the job, so they
       # run together in one Gradle invocation instead of paying for configuration twice.
       - name: Lint and the R8 release build (reported, not enforced)
