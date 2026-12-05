@@ -1,6 +1,5 @@
 package com.example.data.local
 
-import androidx.room.AutoMigrationSpec
 import androidx.room.Database
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -58,7 +57,7 @@ class AyerDatabaseMigrationTest {
         helper = MigrationTestHelper(
             InstrumentationRegistry.getInstrumentation(),
             AyerDatabase::class.java,
-            emptyList<AutoMigrationSpec>(),
+            emptyList(),
             FrameworkSQLiteOpenHelperFactory()
         )
     }
