@@ -1,0 +1,41 @@
+# Fallback for the local runner. When HUH_USE_LOCAL_RUNNER = 1 and the PC is off or the runner
+# is down, CI jobs wait in the queue. This watchdog runs on GitHub-hosted runners every 10
+# minutes. If a CI job that asked for the self-hosted runner has waited more than 10 minutes,
+# it cancels that run and starts the same CI on GitHub-hosted runners with a manual dispatch
+# (workflow_dispatch always uses ubuntu-latest, see ci.yml), so "CI gate" still reports on the
+# same commit. It only touches runs from this repository's own branches, never fork PRs.
+# It uses the built-in GITHUB_TOKEN (actions: write). No personal token, no secrets.
+name: CI fallback
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  fallback:
+    if: ${{ vars.HUH_USE_LOCAL_RUNNER == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Move stuck self-hosted CI runs to GitHub-hosted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          export NOW=$(date -u +%s)
+          for status in queued in_progress; do
+            gh api "repos/$REPO/actions/workflows/ci.yml/runs?status=$status&per_page=30" \
+              --jq '.workflow_runs[] | select(.event=="pull_request" or .event=="push") | select(.head_repository.full_name==env.REPO) | [.id, .head_branch] | @tsv' |
+            while IFS=$'\t' read -r run_id branch; do
+              stuck=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+                --jq '[.jobs[] | select(.status=="queued") | select(any(.labels[]; .=="self-hosted")) | select((env.NOW|tonumber) - (.created_at|fromdateiso8601) > 600)] | length' 2>/dev/null || echo 0)
+              if [ "${stuck:-0}" -gt 0 ]; then
+                echo "run $run_id has $stuck job(s) waiting over 10 minutes; moving to GitHub-hosted"
+                gh api -X POST "repos/$REPO/actions/runs/$run_id/cancel" || true
+                gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+              fi
+            done
+          done
