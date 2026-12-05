@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Koneksi pulih 📶</string>
     <string name="vm_call_status_back_online">Kembali online, panggilan berjalan 📶</string>
     <string name="vm_call_status_no_audio">Tidak ada suara dari lawan bicara, memeriksa koneksi...</string>
+    <string name="vm_last_login_never">Belum tercatat</string>
+    <string name="vm_login_protection_enabled">Perlindungan masuk Google aktif 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Preferensi peringatan keamanan diperbarui</string>
+    <string name="vm_play_verify_bonus">Terverifikasi dengan Google Play: +%1$s poin, plus bonus pembelian pertama +%2$s poin 🎉</string>
+    <string name="vm_play_verify_added">Terverifikasi dengan Google Play dan +%1$s poin ditambahkan ke dompet Anda 🎉</string>
+    <string name="vm_vip_granted">Keanggotaan VIP aktif: +%1$s poin dan boost gratis 24 jam 👑</string>
+    <string name="vm_subscription_play_pending">Langganan diterima, tetapi Google belum menganggapnya dibayar, jadi tidak ada poin yang ditambahkan.</string>
+    <string name="vm_call_ended_low_balance">Panggilan berakhir karena saldo Anda habis. Isi poin dan mulai panggilan baru.</string>
+    <string name="vm_auth_session_active">Sesi autentikasi aktif</string>
+    <string name="vm_match_insufficient_coins">Saldo tidak cukup. Anda butuh %1$s poin untuk mencocokkan dengan filter ini.</string>
+    <string name="vm_stream_chat_cleared_all">Obrolan siaran dihapus untuk semua 🧹</string>
+    <string name="vm_gift_insufficient_balance">Saldo Anda (%1$s poin) tidak cukup untuk mengirim %2$s (%3$s poin)</string>
+    <string name="vm_daily_points_claimed">+%1$s poin harian gratis diklaim! 🎁</string>
+    <string name="vm_host_application_submitted">Lamaran Anda untuk bergabung sebagai host terverifikasi sudah dikirim. Admin akan meninjaunya.</string>
+    <string name="vm_call_low_balance_warning">Sisa saldo Anda kurang dari satu menit. Isi ulang agar panggilan tidak terputus.</string>
+    <string name="vm_call_quality_adaptive">Kualitas adaptif otomatis aktif (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Penghemat data aktif (360p) untuk menghemat bandwidth 📶</string>
+    <string name="vm_call_quality_hd">Kualitas terbaik aktif, video Full HD (1080p) 💎</string>
 </resources>

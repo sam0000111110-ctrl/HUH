@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Verbindung wiederhergestellt 📶</string>
     <string name="vm_call_status_back_online">Wieder online, das Gespräch läuft 📶</string>
     <string name="vm_call_status_no_audio">Kein Ton von der anderen Seite, Verbindung wird geprüft...</string>
+    <string name="vm_last_login_never">Nicht erfasst</string>
+    <string name="vm_login_protection_enabled">Google-Anmeldeschutz ist aktiv 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Einstellung für Sicherheitswarnungen aktualisiert</string>
+    <string name="vm_play_verify_bonus">Mit Google Play bestätigt: +%1$s Punkte, dazu ein Bonus für den ersten Kauf von +%2$s Punkten 🎉</string>
+    <string name="vm_play_verify_added">Mit Google Play bestätigt und +%1$s Punkte zur Wallet hinzugefügt 🎉</string>
+    <string name="vm_vip_granted">VIP-Mitgliedschaft aktiviert: +%1$s Punkte und ein kostenloser 24-Stunden-Boost 👑</string>
+    <string name="vm_subscription_play_pending">Das Abo ist eingegangen, aber Google wertet es noch nicht als bezahlt, daher wurden keine Punkte gutgeschrieben.</string>
+    <string name="vm_call_ended_low_balance">Der Anruf wurde beendet, weil dein Guthaben aufgebraucht ist. Lade Punkte auf und starte einen neuen Anruf.</string>
+    <string name="vm_auth_session_active">Aktive Anmeldesitzung</string>
+    <string name="vm_match_insufficient_coins">Guthaben reicht nicht. Du brauchst %1$s Punkte, um mit diesem Filter zu matchen.</string>
+    <string name="vm_stream_chat_cleared_all">Stream-Chat für alle gelöscht 🧹</string>
+    <string name="vm_gift_insufficient_balance">Dein Guthaben (%1$s Punkte) reicht nicht, um %2$s zu senden (%3$s Punkte)</string>
+    <string name="vm_daily_points_claimed">+%1$s kostenlose Tagespunkte abgeholt! 🎁</string>
+    <string name="vm_host_application_submitted">Dein Antrag als verifizierter Host wurde gesendet. Die Administration prüft ihn.</string>
+    <string name="vm_call_low_balance_warning">Dir bleibt weniger als eine Minute Guthaben. Lade auf, damit der Anruf nicht abbricht.</string>
+    <string name="vm_call_quality_adaptive">Automatische adaptive Qualität ist an (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Datensparmodus ist an (360p), um Bandbreite zu sparen 📶</string>
+    <string name="vm_call_quality_hd">Beste Qualität ist an, Full-HD-Video (1080p) 💎</string>
 </resources>

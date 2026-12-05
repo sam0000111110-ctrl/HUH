@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">कनेक्शन बहाल हुआ 📶</string>
     <string name="vm_call_status_back_online">फिर से ऑनलाइन, कॉल चल रही है 📶</string>
     <string name="vm_call_status_no_audio">दूसरी ओर से आवाज़ नहीं आ रही, कनेक्शन जाँचा जा रहा है...</string>
+    <string name="vm_last_login_never">दर्ज नहीं</string>
+    <string name="vm_login_protection_enabled">Google साइन-इन सुरक्षा चालू है 🔒</string>
+    <string name="vm_security_alerts_pref_updated">सुरक्षा अलर्ट प्राथमिकता अपडेट हुई</string>
+    <string name="vm_play_verify_bonus">Google Play से सत्यापित: +%1$s पॉइंट, साथ में पहली खरीद बोनस +%2$s पॉइंट 🎉</string>
+    <string name="vm_play_verify_added">Google Play से सत्यापित और आपके वॉलेट में +%1$s पॉइंट जोड़े गए 🎉</string>
+    <string name="vm_vip_granted">VIP सदस्यता सक्रिय: +%1$s पॉइंट और 24 घंटे का मुफ़्त बूस्ट 👑</string>
+    <string name="vm_subscription_play_pending">सदस्यता प्राप्त हुई, लेकिन Google इसे अभी भुगतान नहीं मानता, इसलिए कोई पॉइंट नहीं जोड़ा गया।</string>
+    <string name="vm_call_ended_low_balance">कॉल समाप्त हुई क्योंकि आपका बैलेंस खत्म हो गया। पॉइंट भरें और नई कॉल शुरू करें।</string>
+    <string name="vm_auth_session_active">सक्रिय प्रमाणीकरण सत्र</string>
+    <string name="vm_match_insufficient_coins">बैलेंस काफ़ी नहीं है। इस फ़िल्टर से मैच करने के लिए %1$s पॉइंट चाहिए।</string>
+    <string name="vm_stream_chat_cleared_all">स्ट्रीम चैट सभी के लिए साफ़ की गई 🧹</string>
+    <string name="vm_gift_insufficient_balance">आपका बैलेंस (%1$s पॉइंट) %2$s भेजने के लिए काफ़ी नहीं है (%3$s पॉइंट)</string>
+    <string name="vm_daily_points_claimed">+%1$s मुफ़्त दैनिक पॉइंट प्राप्त हुए! 🎁</string>
+    <string name="vm_host_application_submitted">सत्यापित होस्ट के रूप में जुड़ने का आपका आवेदन भेज दिया गया। एडमिन इसकी समीक्षा करेगा।</string>
+    <string name="vm_call_low_balance_warning">आपके पास एक मिनट से कम बैलेंस बचा है। पॉइंट भरें ताकि कॉल न टूटे।</string>
+    <string name="vm_call_quality_adaptive">स्वचालित अनुकूली क्वालिटी चालू (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">बैंडविड्थ बचाने के लिए डेटा सेवर चालू (360p) 📶</string>
+    <string name="vm_call_quality_hd">सर्वोत्तम क्वालिटी चालू, फुल HD वीडियो (1080p) 💎</string>
 </resources>

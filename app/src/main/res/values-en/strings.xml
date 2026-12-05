@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Connection restored 📶</string>
     <string name="vm_call_status_back_online">Back online, the call is running 📶</string>
     <string name="vm_call_status_no_audio">No audio from the other side, checking the connection...</string>
+    <string name="vm_last_login_never">Not recorded</string>
+    <string name="vm_login_protection_enabled">Google sign-in protection is on 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Security alert preference updated</string>
+    <string name="vm_play_verify_bonus">Verified with Google Play: +%1$s points, plus a first-purchase bonus of +%2$s points 🎉</string>
+    <string name="vm_play_verify_added">Verified with Google Play and added +%1$s points to your wallet 🎉</string>
+    <string name="vm_vip_granted">VIP membership activated: +%1$s points and a free 24-hour boost 👑</string>
+    <string name="vm_subscription_play_pending">The subscription was received, but Google does not count it as paid yet, so no points were added.</string>
+    <string name="vm_call_ended_low_balance">The call ended because you ran out of balance. Top up your points and start a new call.</string>
+    <string name="vm_auth_session_active">Active authentication session</string>
+    <string name="vm_match_insufficient_coins">Not enough balance. You need %1$s points to match with this filter.</string>
+    <string name="vm_stream_chat_cleared_all">Stream chat cleared for everyone 🧹</string>
+    <string name="vm_gift_insufficient_balance">Your balance (%1$s points) is not enough to send %2$s (%3$s points)</string>
+    <string name="vm_daily_points_claimed">You claimed +%1$s free daily points! 🎁</string>
+    <string name="vm_host_application_submitted">Your application to join as a verified host was submitted. Admin will review it.</string>
+    <string name="vm_call_low_balance_warning">You have less than a minute of balance left. Top up so the call does not drop.</string>
+    <string name="vm_call_quality_adaptive">Automatic adaptive quality is on (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Data saver is on (360p) to save bandwidth 📶</string>
+    <string name="vm_call_quality_hd">Best quality is on, full HD video (1080p) 💎</string>
 </resources>

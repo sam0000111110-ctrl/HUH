@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Bağlantı yeniden kuruldu 📶</string>
     <string name="vm_call_status_back_online">Tekrar çevrimiçi, arama sürüyor 📶</string>
     <string name="vm_call_status_no_audio">Karşı taraftan ses gelmiyor, bağlantı kontrol ediliyor...</string>
+    <string name="vm_last_login_never">Kayıtlı değil</string>
+    <string name="vm_login_protection_enabled">Google giriş koruması açık 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Güvenlik uyarısı tercihi güncellendi</string>
+    <string name="vm_play_verify_bonus">Google Play ile doğrulandı: +%1$s puan, ayrıca ilk alım bonusu +%2$s puan 🎉</string>
+    <string name="vm_play_verify_added">Google Play ile doğrulandı ve cüzdanınıza +%1$s puan eklendi 🎉</string>
+    <string name="vm_vip_granted">VIP üyelik etkinleştirildi: +%1$s puan ve 24 saat ücretsiz öne çıkarma 👑</string>
+    <string name="vm_subscription_play_pending">Abonelik alındı, ancak Google henüz ödenmiş saymıyor, bu yüzden puan eklenmedi.</string>
+    <string name="vm_call_ended_low_balance">Bakiyeniz bittiği için arama sona erdi. Puan yükleyip yeni bir arama başlatın.</string>
+    <string name="vm_auth_session_active">Etkin kimlik doğrulama oturumu</string>
+    <string name="vm_match_insufficient_coins">Bakiye yetersiz. Bu filtreyle eşleşmek için %1$s puan gerekiyor.</string>
+    <string name="vm_stream_chat_cleared_all">Yayın sohbeti herkes için temizlendi 🧹</string>
+    <string name="vm_gift_insufficient_balance">Bakiyeniz (%1$s puan) %2$s göndermek için yetersiz (%3$s puan)</string>
+    <string name="vm_daily_points_claimed">+%1$s ücretsiz günlük puan alındı! 🎁</string>
+    <string name="vm_host_application_submitted">Doğrulanmış sunucu olarak katılma başvurunuz gönderildi. Yönetim inceleyecek.</string>
+    <string name="vm_call_low_balance_warning">Bir dakikadan az bakiyeniz kaldı. Arama kesilmesin diye puan yükleyin.</string>
+    <string name="vm_call_quality_adaptive">Otomatik uyarlanabilir kalite açık (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Bant genişliği tasarrufu için veri tasarrufu açık (360p) 📶</string>
+    <string name="vm_call_quality_hd">En iyi kalite açık, Full HD video (1080p) 💎</string>
 </resources>

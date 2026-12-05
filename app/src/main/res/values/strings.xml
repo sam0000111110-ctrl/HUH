@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">تمت استعادة الاتصال بنجاح 📶</string>
     <string name="vm_call_status_back_online">رجع الاتصال — المكالمة شغالة 📶</string>
     <string name="vm_call_status_no_audio">لا يصل صوت من الطرف الآخر — جاري التحقق من الاتصال...</string>
+    <string name="vm_last_login_never">غير مسجل</string>
+    <string name="vm_login_protection_enabled">حماية تسجيل الدخول عبر Google مفعلة 🔒</string>
+    <string name="vm_security_alerts_pref_updated">تم تحديث تفضيل تنبيهات الأمان</string>
+    <string name="vm_play_verify_bonus">تم التحقق من Google Play: +%1$s نقطة، ومكافأة أول شحنة +%2$s نقطة 🎉</string>
+    <string name="vm_play_verify_added">تم التحقق من Google Play وإضافة +%1$s نقطة إلى محفظتك 🎉</string>
+    <string name="vm_vip_granted">تم تفعيل عضوية VIP: +%1$s نقطة، وتعزيز مجاني لمدة 24 ساعة 👑</string>
+    <string name="vm_subscription_play_pending">تم استلام الاشتراك، لكن Google لا يعتبره مدفوعاً حالياً، ولم تُضف نقاط.</string>
+    <string name="vm_call_ended_low_balance">انتهت المكالمة لأن رصيدك خلص. اشحن النقاط وابدأ مكالمة جديدة.</string>
+    <string name="vm_auth_session_active">جلسة مصادقة نشطة</string>
+    <string name="vm_match_insufficient_coins">رصيدك غير كافٍ! تحتاج %1$s نقطة للمطابقة بهذا الفلتر.</string>
+    <string name="vm_stream_chat_cleared_all">تم مسح محادثة البث للجميع 🧹</string>
+    <string name="vm_gift_insufficient_balance">رصيدك (%1$s نقطة) لا يكفي لإرسال %2$s (%3$s نقطة)</string>
+    <string name="vm_daily_points_claimed">تم استلام +%1$s نقاط مجانية يومية بنجاح! 🎁</string>
+    <string name="vm_host_application_submitted">تم تقديم طلب انضمامك كمضيف معتمد. سيتم مراجعة الطلب من الإدارة.</string>
+    <string name="vm_call_low_balance_warning">باقي معاك أقل من دقيقة رصيد. اشحن النقاط عشان المكالمة متقطعش.</string>
+    <string name="vm_call_quality_adaptive">تم تفعيل الجودة التكيفية التلقائية (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">تم تفعيل وضع توفير البيانات (360p) لتوفير الباندويدث 📶</string>
+    <string name="vm_call_quality_hd">تم تفعيل أفضل جودة فيديو فائقة الوضوح (1080p HD) 💎</string>
 </resources>
