@@ -135,12 +135,12 @@ Rollout and proof (L3, Sam decides): `CALL_ROLLOUT_PERCENT` gives a stable cohor
 
 Updated as work lands. Call-gap items are listed in `docs/call-reliability/GAP_REVIEW.md` once that PR merges.
 
-### Local data (Room)
+### Local data (Room) and the offline write queue
 
-The app keeps a local Room database (`com.example.data.local.AyerDatabase`, version 11) with six tables: `users`, `transactions`, `notifications`, `call_records`, `call_governance_config`, `call_admin_alerts`. The server stays the source of truth; the local copy is a cache so screens open without a round trip.
+The app keeps a local Room database (`com.example.data.local.AyerDatabase`, version 12) with seven tables: `users`, `transactions`, `notifications`, `call_records`, `call_governance_config`, `call_admin_alerts` and `pending_writes`. The server stays the source of truth; the local copy is a cache so screens open without a round trip.
 
-- L1: `app/src/test/java/com/example/data/local/AyerDatabaseSchemaTest.kt` checks that the committed schema is version 11, carries an identity hash, and still describes all six tables. CI also fails when a build regenerates a schema that differs from the committed `app/schemas/` copy, so a schema change without a re-export cannot merge.
-- L1 (audit, no code): there is no retry and no backoff anywhere under `app/src/main/java/com/example/data/`. A failed write is reported to the screen and dropped; the next read refills from the server. There is no offline write queue and no conflict resolution, so a write made offline is lost rather than replayed.
-- L2: no migration has run against a database created by an older install. Migrations exist from 8 to 11, and the app is pre-release, so no install older than 8 exists.
-- Not built: a `MigrationTest` needs a version 10 schema to migrate from, and only version 11 has ever been exported. It can be written the first time a v12 is needed, when the v11 file is the "from" side.
-- Not built: an offline queue, retry with backoff, and a "pending sync" indicator.
+- L1: the offline write queue (`data/offline/OfflineWriteQueue.kt`) sits behind the server flag `offlineWriteQueue`, which defaults to off. Its rules are unit tested on the JVM (`OfflineWriteQueueTest`): replay order is the order the writes were made, the same idempotency key is stored once, a failed write backs off 5s, 10s, 20s up to a 15 minute ceiling, a write is dropped after 5 attempts, and the queue stops taking writes at 200.
+- L1 (wired path): `submitLiveStreamReport` enqueues a report that failed to reach Firestore, and `drainOfflineQueue()` replays due writes oldest first and stops at the first failure so ordering is never broken. The screen still shows the failure it showed before, so what the user sees does not change; the report is simply sent later. Firestore writes a report by document id (`reports/{id}`), so a replay cannot create a second report.
+- L1 (audit, no code): outside that one path there is still no retry and no backoff anywhere under `app/src/main/java/com/example/data/`. Every other failed write is reported to the screen and dropped.
+- L2: nothing here has run on a device with a real database. Two things need a device: that `MIGRATION_11_12` produces a table Room accepts on an install that was already on 11, and that a report queued in airplane mode is really sent on reconnect.
+- Not built: an offline queue for any write other than the stream report; a "pending sync" indicator in the UI; a `MigrationTest` (it needs a version 11 schema as the "from" side, which is now committed, so it can be written the next time the database changes).
