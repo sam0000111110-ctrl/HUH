@@ -1074,4 +1074,24 @@
     <string name="mod_confirm_title">Confirm clearing the stream chat</string>
     <string name="mod_confirm_body">Clear every message in the current chat? This cannot be undone, and the chat is cleared for all viewers immediately.</string>
     <string name="mod_confirm_yes">Yes, clear the chat</string>
+    <string name="livestream_status_live">Live</string>
+    <string name="livestream_status_ready">Ready</string>
+    <string name="livestream_start_label">Start stream</string>
+    <string name="livestream_start_desc">Start the live stream</string>
+    <string name="livestream_stop_label">Stop</string>
+    <string name="livestream_stop_desc">Stop the live stream</string>
+    <string name="livestream_camera_front">Front 🤳</string>
+    <string name="livestream_camera_back">Back 📷</string>
+    <string name="livestream_camera_to_back">Switch to the back camera</string>
+    <string name="livestream_camera_to_front">Switch to the front camera</string>
+    <string name="livestream_resume">Continue</string>
+    <string name="livestream_viewers_desc">Viewer count</string>
+    <string name="livestream_close_desc">Close the stream</string>
+    <string name="livestream_points_support">%1$s support points</string>
+    <string name="livestream_your_balance">Your balance: %1$s</string>
+    <string name="livestream_topup">+ Top up</string>
+    <string name="livestream_chat_hint">Send a comment to the host... 💬</string>
+    <string name="livestream_send_desc">Send the message</string>
+    <string name="livestream_send_gift_desc">Send a gift to the host</string>
+    <string name="livestream_send_like_desc">Send a like</string>
 </resources>

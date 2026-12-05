@@ -1074,4 +1074,24 @@
     <string name="mod_confirm_title">Konfirmasi bersihkan chat siaran</string>
     <string name="mod_confirm_body">Hapus semua pesan di chat saat ini? Ini tidak bisa dibatalkan dan chat langsung dibersihkan untuk semua penonton.</string>
     <string name="mod_confirm_yes">Ya, bersihkan chat</string>
+    <string name="livestream_status_live">Langsung</string>
+    <string name="livestream_status_ready">Siap</string>
+    <string name="livestream_start_label">Mulai siaran</string>
+    <string name="livestream_start_desc">Mulai siaran langsung</string>
+    <string name="livestream_stop_label">Hentikan</string>
+    <string name="livestream_stop_desc">Hentikan siaran langsung</string>
+    <string name="livestream_camera_front">Depan 🤳</string>
+    <string name="livestream_camera_back">Belakang 📷</string>
+    <string name="livestream_camera_to_back">Beralih ke kamera belakang</string>
+    <string name="livestream_camera_to_front">Beralih ke kamera depan</string>
+    <string name="livestream_resume">Lanjutkan</string>
+    <string name="livestream_viewers_desc">Jumlah penonton</string>
+    <string name="livestream_close_desc">Tutup siaran</string>
+    <string name="livestream_points_support">%1$s poin dukungan</string>
+    <string name="livestream_your_balance">Saldo kamu: %1$s</string>
+    <string name="livestream_topup">+ Isi ulang</string>
+    <string name="livestream_chat_hint">Kirim komentar ke host... 💬</string>
+    <string name="livestream_send_desc">Kirim pesan</string>
+    <string name="livestream_send_gift_desc">Kirim hadiah ke host</string>
+    <string name="livestream_send_like_desc">Kirim suka</string>
 </resources>
