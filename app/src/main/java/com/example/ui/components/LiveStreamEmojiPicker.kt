@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,11 +56,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -71,67 +74,67 @@ import com.example.ui.theme.AyerSecondary
 data class LiveEmote(
     val id: String,
     val text: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val category: EmoteCategory,
     val isAnimatedSticker: Boolean = false,
     val badgeText: String? = null
 )
 
-enum class EmoteCategory(val displayName: String, val icon: ImageVector) {
-    REACTIONS("تفاعلات سريعة", Icons.Default.Mood),
-    HOT_STREAM("حماس البث 🔥", Icons.Default.LocalFireDepartment),
-    LOVE_APPRECIATION("حب وتقدير ❤️", Icons.Default.Favorite),
-    CELEBRATION("احتفال وهتاف 🎉", Icons.Default.PartyMode),
-    VIP_STICKERS("ملصقات VIP 👑", Icons.Default.Stars)
+enum class EmoteCategory(@StringRes val displayNameRes: Int, val icon: ImageVector) {
+    REACTIONS(R.string.cat_reactions, Icons.Default.Mood),
+    HOT_STREAM(R.string.cat_hot, Icons.Default.LocalFireDepartment),
+    LOVE_APPRECIATION(R.string.cat_love, Icons.Default.Favorite),
+    CELEBRATION(R.string.cat_celebration, Icons.Default.PartyMode),
+    VIP_STICKERS(R.string.cat_vip, Icons.Default.Stars)
 }
 
 object LiveEmoteRepository {
     val allEmotes: List<LiveEmote> = listOf(
         // Quick Reactions
-        LiveEmote("r1", "😂", "ضحك هستيري", EmoteCategory.REACTIONS),
-        LiveEmote("r2", "😍", "منبهر", EmoteCategory.REACTIONS),
-        LiveEmote("r3", "😎", "فخم", EmoteCategory.REACTIONS),
-        LiveEmote("r4", "👏", "تصفيق حار", EmoteCategory.REACTIONS),
-        LiveEmote("r5", "🤩", "نجم البث", EmoteCategory.REACTIONS),
-        LiveEmote("r6", "🥳", "احتفال", EmoteCategory.REACTIONS),
-        LiveEmote("r7", "🥰", "محبة", EmoteCategory.REACTIONS),
-        LiveEmote("r8", "🤯", "صدمة جنونية", EmoteCategory.REACTIONS),
-        LiveEmote("r9", "😭", "دموع الفرح", EmoteCategory.REACTIONS),
-        LiveEmote("r10", "🙌", "تحية خاصة", EmoteCategory.REACTIONS),
+        LiveEmote("r1", "😂", R.string.emote_r1, EmoteCategory.REACTIONS),
+        LiveEmote("r2", "😍", R.string.emote_r2, EmoteCategory.REACTIONS),
+        LiveEmote("r3", "😎", R.string.emote_r3, EmoteCategory.REACTIONS),
+        LiveEmote("r4", "👏", R.string.emote_r4, EmoteCategory.REACTIONS),
+        LiveEmote("r5", "🤩", R.string.emote_r5, EmoteCategory.REACTIONS),
+        LiveEmote("r6", "🥳", R.string.emote_r6, EmoteCategory.REACTIONS),
+        LiveEmote("r7", "🥰", R.string.emote_r7, EmoteCategory.REACTIONS),
+        LiveEmote("r8", "🤯", R.string.emote_r8, EmoteCategory.REACTIONS),
+        LiveEmote("r9", "😭", R.string.emote_r9, EmoteCategory.REACTIONS),
+        LiveEmote("r10", "🙌", R.string.emote_r10, EmoteCategory.REACTIONS),
 
         // Hot Stream / Hype
-        LiveEmote("h1", "🔥🔥🔥", "ولّع البث!", EmoteCategory.HOT_STREAM, isAnimatedSticker = true, badgeText = "HYPE"),
-        LiveEmote("h2", "⚡⚡⚡", "طاقة خارقة", EmoteCategory.HOT_STREAM),
-        LiveEmote("h3", "🚀🚀🚀", "إلى القمة!", EmoteCategory.HOT_STREAM, isAnimatedSticker = true),
-        LiveEmote("h4", "💥💥💥", "قنبلة اللايف", EmoteCategory.HOT_STREAM),
-        LiveEmote("h5", "💯💯💯", "عظمة 100%", EmoteCategory.HOT_STREAM),
-        LiveEmote("h6", "🏆🥇", "المركز الأول", EmoteCategory.HOT_STREAM),
-        LiveEmote("h7", "🦁🔥", "أسد التوب", EmoteCategory.HOT_STREAM, isAnimatedSticker = true),
-        LiveEmote("h8", "🌟✨", "إشراق مبهر", EmoteCategory.HOT_STREAM),
+        LiveEmote("h1", "🔥🔥🔥", R.string.emote_h1, EmoteCategory.HOT_STREAM, isAnimatedSticker = true, badgeText = "HYPE"),
+        LiveEmote("h2", "⚡⚡⚡", R.string.emote_h2, EmoteCategory.HOT_STREAM),
+        LiveEmote("h3", "🚀🚀🚀", R.string.emote_h3, EmoteCategory.HOT_STREAM, isAnimatedSticker = true),
+        LiveEmote("h4", "💥💥💥", R.string.emote_h4, EmoteCategory.HOT_STREAM),
+        LiveEmote("h5", "💯💯💯", R.string.emote_h5, EmoteCategory.HOT_STREAM),
+        LiveEmote("h6", "🏆🥇", R.string.emote_h6, EmoteCategory.HOT_STREAM),
+        LiveEmote("h7", "🦁🔥", R.string.emote_h7, EmoteCategory.HOT_STREAM, isAnimatedSticker = true),
+        LiveEmote("h8", "🌟✨", R.string.emote_h8, EmoteCategory.HOT_STREAM),
 
         // Love & Appreciation
-        LiveEmote("l1", "💖💖💖", "قلوب Ayer", EmoteCategory.LOVE_APPRECIATION),
-        LiveEmote("l2", "🌹🌹🌹", "ورود للمضيف", EmoteCategory.LOVE_APPRECIATION),
-        LiveEmote("l3", "✨💎✨", "ألماسة نادرة", EmoteCategory.LOVE_APPRECIATION, isAnimatedSticker = true),
-        LiveEmote("l4", "🫶❤️", "أحبك يا كينج", EmoteCategory.LOVE_APPRECIATION),
-        LiveEmote("l5", "👑✨", "تاج الفخامة", EmoteCategory.LOVE_APPRECIATION, isAnimatedSticker = true),
-        LiveEmote("l6", "🕊️🤍", "سلام ومحبة", EmoteCategory.LOVE_APPRECIATION),
-        LiveEmote("l7", "☕🍩", "روقان البث", EmoteCategory.LOVE_APPRECIATION),
+        LiveEmote("l1", "💖💖💖", R.string.emote_l1, EmoteCategory.LOVE_APPRECIATION),
+        LiveEmote("l2", "🌹🌹🌹", R.string.emote_l2, EmoteCategory.LOVE_APPRECIATION),
+        LiveEmote("l3", "✨💎✨", R.string.emote_l3, EmoteCategory.LOVE_APPRECIATION, isAnimatedSticker = true),
+        LiveEmote("l4", "🫶❤️", R.string.emote_l4, EmoteCategory.LOVE_APPRECIATION),
+        LiveEmote("l5", "👑✨", R.string.emote_l5, EmoteCategory.LOVE_APPRECIATION, isAnimatedSticker = true),
+        LiveEmote("l6", "🕊️🤍", R.string.emote_l6, EmoteCategory.LOVE_APPRECIATION),
+        LiveEmote("l7", "☕🍩", R.string.emote_l7, EmoteCategory.LOVE_APPRECIATION),
 
         // Celebration & Cheers
-        LiveEmote("c1", "🎉🎊🎉", "مبروك التوب!", EmoteCategory.CELEBRATION, isAnimatedSticker = true),
-        LiveEmote("c2", "🍾🥂", "نخب الفوز", EmoteCategory.CELEBRATION),
-        LiveEmote("c3", "🎈🎁", "أجواء العيد", EmoteCategory.CELEBRATION),
-        LiveEmote("c4", "💃🕺", "رقص وفرحة", EmoteCategory.CELEBRATION),
-        LiveEmote("c5", "🎺🥁", "ألحان الفرح", EmoteCategory.CELEBRATION),
-        LiveEmote("c6", "🎆🎇", "ألعاب نارية", EmoteCategory.CELEBRATION, isAnimatedSticker = true),
+        LiveEmote("c1", "🎉🎊🎉", R.string.emote_c1, EmoteCategory.CELEBRATION, isAnimatedSticker = true),
+        LiveEmote("c2", "🍾🥂", R.string.emote_c2, EmoteCategory.CELEBRATION),
+        LiveEmote("c3", "🎈🎁", R.string.emote_c3, EmoteCategory.CELEBRATION),
+        LiveEmote("c4", "💃🕺", R.string.emote_c4, EmoteCategory.CELEBRATION),
+        LiveEmote("c5", "🎺🥁", R.string.emote_c5, EmoteCategory.CELEBRATION),
+        LiveEmote("c6", "🎆🎇", R.string.emote_c6, EmoteCategory.CELEBRATION, isAnimatedSticker = true),
 
         // VIP Live Stickers
-        LiveEmote("v1", "👑 [VIP HOST KING] 👑", "تاج المضيف", EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
-        LiveEmote("v2", "💎 [LEGENDARY SUPPORTER] 💎", "داعم أسطوري", EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
-        LiveEmote("v3", "🚀 [MEGA ROCKET HYPER] 🚀", "صاروخ أير", EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "SUPER"),
-        LiveEmote("v4", "🦁 [LION ROAR 500X] 🦁", "زئير الأسد", EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "TOP 1"),
-        LiveEmote("v5", "⚡ [AYER UNSTOPPABLE] ⚡", "بث لا يُقهر", EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "EXCLUSIVE")
+        LiveEmote("v1", "👑 [VIP HOST KING] 👑", R.string.emote_v1, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
+        LiveEmote("v2", "💎 [LEGENDARY SUPPORTER] 💎", R.string.emote_v2, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
+        LiveEmote("v3", "🚀 [MEGA ROCKET HYPER] 🚀", R.string.emote_v3, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "SUPER"),
+        LiveEmote("v4", "🦁 [LION ROAR 500X] 🦁", R.string.emote_v4, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "TOP 1"),
+        LiveEmote("v5", "⚡ [AYER UNSTOPPABLE] ⚡", R.string.emote_v5, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "EXCLUSIVE")
     )
 }
 
@@ -199,7 +202,7 @@ fun QuickEmojiBar(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Mood,
-                    contentDescription = "قائمة الإيموجي والملصقات",
+                    contentDescription = stringResource(R.string.emoji_picker_desc),
                     tint = AyerCyan,
                     modifier = Modifier.size(20.dp)
                 )
@@ -259,13 +262,13 @@ fun LiveStreamEmojiPickerSheet(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "إيموجي وملصقات البث المباشر",
+                            text = stringResource(R.string.emoji_picker_title),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "تفاعل فورياً وعبر عن حماسك في الدردشة",
+                            text = stringResource(R.string.emoji_picker_subtitle),
                             fontSize = 11.sp,
                             color = Color.LightGray
                         )
@@ -278,7 +281,7 @@ fun LiveStreamEmojiPickerSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق",
+                        contentDescription = stringResource(R.string.friends_close),
                         tint = Color.LightGray,
                         modifier = Modifier.size(18.dp)
                     )
@@ -301,7 +304,7 @@ fun LiveStreamEmojiPickerSheet(
                         onClick = { selectedCategory = category },
                         label = {
                             Text(
-                                text = category.displayName,
+                                text = stringResource(category.displayNameRes),
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
@@ -378,7 +381,7 @@ fun LiveStreamEmojiPickerSheet(
                                             color = AyerGold
                                         )
                                         Text(
-                                            text = emote.label,
+                                            text = stringResource(emote.labelRes),
                                             fontSize = 10.sp,
                                             color = Color.LightGray
                                         )
@@ -435,7 +438,7 @@ fun LiveStreamEmojiPickerSheet(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = emote.label,
+                                    text = stringResource(emote.labelRes),
                                     fontSize = 9.sp,
                                     color = if (emote.isAnimatedSticker) AyerCyan else Color.LightGray,
                                     maxLines = 1,
@@ -457,12 +460,12 @@ fun LiveStreamEmojiPickerSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "💡 انقر لإدراج الإيموجي أو إرسال الملصق فوراً للبث",
+                    text = stringResource(R.string.emoji_picker_hint),
                     fontSize = 11.sp,
                     color = Color.LightGray
                 )
                 Text(
-                    text = "${filteredEmotes.size} عنصر",
+                    text = stringResource(R.string.emoji_picker_count, filteredEmotes.size),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AyerCyan
