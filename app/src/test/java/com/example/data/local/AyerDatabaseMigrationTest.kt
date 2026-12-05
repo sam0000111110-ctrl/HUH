@@ -186,7 +186,7 @@ class AyerDatabaseMigrationTest {
                 )
                 assertEquals(
                     "$context: column $table.$column has the wrong nullability",
-                    field.getBoolean("notNull"),
+                    field.optBoolean("notNull", false),
                     found.notNull
                 )
             }
