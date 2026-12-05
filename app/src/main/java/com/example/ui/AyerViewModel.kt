@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Activity
 import android.app.Application
+import android.media.AudioManager
 import android.os.Build
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -36,18 +37,22 @@ import com.example.data.model.StreamMessage
 import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
+import com.example.calls.CallAudioFocusChange
 import com.example.calls.CallAudioRouter
 import com.example.calls.CallAdminAlertEntity
 import com.example.calls.CallForegroundService
 import com.example.calls.CallGovernanceConfigEntity
 import com.example.calls.CallGovernanceManager
 import com.example.calls.CallInitiationOutcome
+import com.example.calls.CallInterruptionRouting
+import com.example.calls.CallReliabilityRuntime
 import com.example.calls.CallLifecycleState
 import com.example.calls.CallLiveKitEngine
 import com.example.calls.CallMonitoringSnapshot
 import com.example.calls.CallType
 import com.example.calls.FirestoreCallSignalingService
 import com.example.calls.IncomingCallBus
+import com.example.calls.InterruptionAction
 import com.example.calls.IncomingCallInvite
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
@@ -279,7 +284,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // live stream is being hosted.
     private val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
     private var streamModerationJob: Job? = null
-    private val callAudioRouter: CallAudioRouter by lazy { CallAudioRouter(getApplication()) }
+    private val callAudioRouter: CallAudioRouter by lazy {
+        CallAudioRouter(getApplication()).also { router ->
+            router.onAudioFocusChange = { change -> handleCallAudioFocusChange(change) }
+        }
+    }
+
+    /**
+     * The mute and camera state the user had before Android took the audio path, so the call is
+     * put back exactly as it was. Null means no interruption is in progress.
+     */
+    private var interruptedCallState: Pair<Boolean, Boolean>? = null
     private val callSignalingService: FirestoreCallSignalingService by lazy { FirestoreCallSignalingService(getApplication()) }
 
     val livekitLocalVideoTrack: StateFlow<io.livekit.android.room.track.VideoTrack?>
@@ -2360,6 +2375,66 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             callLiveKitEngine.setCameraEnabled(newCamera)
         }
         _uiNotice.value = if (newCamera) "تم تشغيل الكاميرا 📹" else "تم إيقاف الكاميرا، جاري عرض الصورة الرمزية 👤"
+    }
+
+    /**
+     * Audio focus moved: a phone call, a voice assistant or another app took the audio path.
+     * With the `interruptions` flag off this returns immediately, which is what the app did
+     * before (the focus listener was empty). With it on, the call pauses what it must and comes
+     * back the way the user left it instead of dropping.
+     */
+    private fun handleCallAudioFocusChange(focusChange: Int) {
+        val config = CallReliabilityRuntime.config()
+        if (!config.flags.interruptions) return
+        val change = when (focusChange) {
+            AudioManager.AUDIOFOCUS_GAIN -> CallAudioFocusChange.GAIN
+            AudioManager.AUDIOFOCUS_LOSS -> CallAudioFocusChange.LOSS
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> CallAudioFocusChange.LOSS_TRANSIENT
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> CallAudioFocusChange.LOSS_TRANSIENT_CAN_DUCK
+            else -> CallAudioFocusChange.UNKNOWN
+        }
+        applyCallInterruption(CallInterruptionRouting.actionFor(change, config))
+    }
+
+    private fun applyCallInterruption(action: InterruptionAction) {
+        val current = _activeCallSession.value ?: return
+        when (action) {
+            InterruptionAction.NONE -> Unit
+            InterruptionAction.RESUME -> {
+                val saved = interruptedCallState ?: return
+                interruptedCallState = null
+                setCallMutedInternal(saved.first)
+                setCallCameraInternal(saved.second)
+            }
+            else -> {
+                if (interruptedCallState == null) {
+                    interruptedCallState = current.isMuted to current.isCameraEnabled
+                }
+                if (CallInterruptionRouting.takesMicrophone(action)) setCallMutedInternal(true)
+                if (CallInterruptionRouting.takesCamera(action)) setCallCameraInternal(false)
+            }
+        }
+    }
+
+    /** Mute or unmute the call without touching the notice text; used by interruptions. */
+    private fun setCallMutedInternal(muted: Boolean) {
+        val current = _activeCallSession.value ?: return
+        if (current.isMuted == muted) return
+        _activeCallSession.value = current.copy(isMuted = muted)
+        try {
+            webRTCManager?.setAudioMuted(muted)
+        } catch (_: Throwable) {}
+        viewModelScope.launch { callLiveKitEngine.setMicrophoneMuted(muted) }
+    }
+
+    private fun setCallCameraInternal(enabled: Boolean) {
+        val current = _activeCallSession.value ?: return
+        if (current.isCameraEnabled == enabled) return
+        _activeCallSession.value = current.copy(isCameraEnabled = enabled)
+        try {
+            webRTCManager?.setVideoEnabled(enabled)
+        } catch (_: Throwable) {}
+        viewModelScope.launch { callLiveKitEngine.setCameraEnabled(enabled) }
     }
 
     /**
