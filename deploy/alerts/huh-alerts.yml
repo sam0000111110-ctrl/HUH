@@ -1,0 +1,58 @@
+# Prometheus alert rules for the HUH backend. Works with any Prometheus-compatible monitor
+# (Prometheus, Grafana Cloud, VictoriaMetrics). Only uses metrics the backend exports today:
+#   http_requests_total{method,route,status}, http_request_duration_ms (histogram, route),
+#   http_unhandled_errors_total{route}, http_rate_limited_total, money_rate_limited_total{route},
+#   money_app_check_rejected_total{route,mode}.
+# Scrape /metrics with the header x-metrics-token (METRICS_TOKEN). Uptime on /ready is a probe
+# (blackbox exporter or the host's own uptime check), not a rule here.
+# NOT YET EXPORTED, so no rule exists for them: call metrics, ledger reconcile result,
+# Play void reconcile, moderation verdicts. See docs/RUNBOOK.md for how to check those by hand.
+# Thresholds are starting points, not measured values. Tune them after a week of real traffic.
+groups:
+  - name: huh-backend
+    rules:
+      - alert: HuhHighServerErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.02
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of API responses are 5xx for 10 minutes"
+          runbook: "docs/RUNBOOK.md#api-errors-or-slow"
+      - alert: HuhSlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_ms_bucket[5m]))) > 1500
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "p95 API latency above 1.5 s for 10 minutes"
+          runbook: "docs/RUNBOOK.md#api-errors-or-slow"
+      - alert: HuhUnhandledErrors
+        expr: sum(increase(http_unhandled_errors_total[10m])) > 0
+        for: 0m
+        labels: { severity: warn }
+        annotations:
+          summary: "The server caught an unhandled error"
+          runbook: "docs/RUNBOOK.md#api-errors-or-slow"
+      - alert: HuhNoTraffic
+        expr: sum(rate(http_requests_total[15m])) == 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "No API requests for 30 minutes (app down, DNS, or metrics scrape broken)"
+          runbook: "docs/RUNBOOK.md#api-down"
+      - alert: HuhMoneyRoutesRateLimited
+        expr: sum(increase(money_rate_limited_total[10m])) > 20
+        for: 0m
+        labels: { severity: warn }
+        annotations:
+          summary: "Many money requests were rate limited (possible abuse or a client bug)"
+          runbook: "docs/RUNBOOK.md#payments"
+      - alert: HuhAppCheckRejectingMoney
+        expr: sum(increase(money_app_check_rejected_total[10m])) > 20
+        for: 0m
+        labels: { severity: warn }
+        annotations:
+          summary: "App Check is rejecting money requests (real users blocked, or attack)"
+          runbook: "docs/RUNBOOK.md#payments"

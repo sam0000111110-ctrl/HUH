@@ -1,0 +1,50 @@
+# HUH incident runbook
+
+For whoever is on call (today: Sam). Each section: how you know, first checks, what to do, how to roll back. Alert rules are in `deploy/alerts/huh-alerts.yml`. Flags and rollback for calls are in `docs/CALL_RELIABILITY.md`; verification steps in `docs/PRODUCTION_VERIFICATION.md`.
+
+Rule for every incident: change one thing at a time, write down what you changed and when. Rolling back a flag means setting it to false (or unsetting it) and restarting the backend. No data migration is needed.
+
+## API down
+- Know: uptime check on `/ready` fails, or alert HuhNoTraffic.
+- Check: `docker compose -f deploy/docker-compose.prod.yml ps` and `logs --tail=200 backend caddy`. `/live` 200 means the process is up. `/ready` not 200 usually means Postgres is unreachable.
+- Do: restart the backend container. If the database is down, see Database below. If Caddy cannot get a certificate, check the domain A record and ports 80 and 443.
+- Not verified on a real host: restart behavior under load.
+
+## API errors or slow
+- Know: HuhHighServerErrorRate, HuhSlowRequests, HuhUnhandledErrors.
+- Check: backend logs (JSON, one line per request, request id). Group by `route` and `status`. Look at `/metrics` for the route with the highest duration.
+- Do: if one route is the cause and it sits behind a flag, turn the flag off. If it started with a deploy, redeploy the previous image tag.
+
+## Database
+- Know: `/ready` fails, many timeouts, `statement_timeout` or `lock_timeout` errors in logs.
+- Check: provider dashboard, connection count (pool max 20 per instance), disk space.
+- Do: restart the backend after the database is back. Never run `npm run migrate` during an incident unless the incident is a failed migration.
+- Restore: `docs/BACKUP_AND_RESTORE.md`. A restore has never been drilled on the real host (the doc has the drill steps).
+
+## Payments
+- Know: HuhMoneyRoutesRateLimited, HuhAppCheckRejectingMoney, a user says coins are missing, or the admin ledger alerts list (abuse detection, `paymentsMonitor.js`) shows new rows.
+- First action when money looks wrong: stop the source. Set the relevant flag to false (`PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`, `SUBSCRIPTIONS_ENABLED`) and restart. Do not edit ledger rows by hand: the ledger is append-only and has an immutability trigger.
+- Check: run the ledger reconcile (`backend/scripts/reconcile.mjs`) and read the result; check the Play refund reconcile log lines if `PLAY_RECONCILE_ENABLED` is on.
+- A user claims a purchase did not credit: find the purchase token in Play Console order management, check the ledger entry for that token. Credits are idempotent per token, so a retry from the app is safe.
+- Not exported as metrics yet: reconcile result, void reconcile result. They must be read by hand.
+
+## Calls
+- Know: users report calls failing or dropping; the admin call dashboard in the app shows failures and telemetry.
+- First action: if a reliability flag was turned on recently, turn it off (list and order in `docs/CALL_RELIABILITY.md`). If the server is overloaded and `admissionControl` is on, check `CALL_MAX_CONCURRENT_CALLS`; new calls are rejected with SERVER_OVERLOAD and running calls are untouched.
+- Check: LiveKit server health and TURN (a client on a UDP-blocking network must connect via relay). Backend logs for the call id.
+- Not verified on devices: every call flag. Mid-call recovery is done by LiveKit, not by app code.
+
+## Moderation and abuse reports
+- Know: admin reports queue grows, a stream was ended by the sampler, or a user reports illegal content.
+- Do: use the admin report screen to remove the content and ban the account. Remove paid media through the takedown path (it refunds buyers when `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` is on).
+- Suspected child sexual abuse material: do not forward, download or screenshot it. Remove it from public access, record the content id and account id, and follow the legal duty to report (in the US to NCMEC CyberTipline; other countries have their own hotline, see INHOPE). Preserve the minimum data the law requires and limit who can access it. The code has no automatic reporting path yet. Get legal advice for the jurisdiction the company operates in.
+
+## Push notifications not arriving
+- Check: `PUSH_ENABLED`, the Admin key mounted (`FIREBASE_SERVICE_ACCOUNT_FILE`), backend log lines from `pushService`. Dead tokens are cleared automatically.
+
+## Secrets
+- Admin key, LiveKit key, Play service account, database password, `METRICS_TOKEN`, `PLAY_RTDN_SECRET`: rotate by creating the new one in the provider console, updating the host secret, restarting, then deleting the old one. Never put any of them in chat, the repo, or an issue.
+- Any secret that was pasted in a chat is considered leaked: rotate it.
+
+## Backups
+- `deploy/backup.sh` writes a daily dump; `HUH_BACKUP_OFFBOX_CMD` must copy it off the machine. Check that yesterday's dump exists and is not tiny. A backup that was never restored is not a backup: run the drill in `docs/BACKUP_AND_RESTORE.md`.
