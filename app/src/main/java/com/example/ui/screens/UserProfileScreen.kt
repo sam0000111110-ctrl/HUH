@@ -160,7 +160,6 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.PointTransaction
 import com.example.data.model.UserProfile
-import com.example.data.model.currentAgencyLevel
 import com.example.data.remote.FeatureFlagsDto
 import com.example.ui.AyerViewModel
 import com.example.ui.components.AgeVerifiedBadge
@@ -174,7 +173,9 @@ import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
 import com.example.ui.refreshMyBadgeStatus
 import com.example.ui.text.AppCopyKeys
+import com.example.ui.text.agencyLevelText
 import com.example.ui.text.appCopy
+import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.HuhTheme
 import com.example.util.QrMatrixGenerator
@@ -485,23 +486,24 @@ fun UserProfileScreen(
         )
     }
 
+    // The rank line follows the device language like the in-app badges.
+    val agencyLevelLabel = userProfile.agencyLevelText().asString()
+
     // Share Profile function opening native Android share sheet
     val onShareProfile: () -> Unit = {
         val levelInfo = calculateUserLevel(userProfile.pointsBalance, context)
-        val shareText = """
-🌟 بروفايل تطبيق Ayer | التعارف والبث المباشر
-━━━━━━━━━━━━━━━━━━━━
-👤 الاسم: ${userProfile.name}
-🎖️ المستوى: Lv.${levelInfo.level} (${levelInfo.title})
-👑 الرتبة: ${userProfile.currentAgencyLevel}
-📍 البلد: ${userProfile.country}
-💎 رصيد النقاط: ${userProfile.pointsBalance} نقطة
-🔥 التتابع اليومي: ${engagementState.dailyStreakDays} أيام متواصلة
-🌐 كود الدعوة: AYER-${userProfile.id * 8921 + 1000}
-
-انضم إلى تطبيق Ayer واستمتع بالبث المباشر والمحادثات:
-https://ayer.app/u/${userProfile.id}
-""".trimIndent()
+        val shareText = context.getString(
+            R.string.profile_share_text,
+            userProfile.name,
+            levelInfo.level,
+            levelInfo.title,
+            agencyLevelLabel,
+            userProfile.country,
+            userProfile.pointsBalance,
+            engagementState.dailyStreakDays,
+            "AYER-${userProfile.id * 8921 + 1000}",
+            "https://ayer.app/u/${userProfile.id}"
+        )
 
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND

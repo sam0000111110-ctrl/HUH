@@ -1513,4 +1513,5 @@
     <string name="match_chat_text">كتابة</string>
     <string name="rank_diamond_lv4">Lv.4 الماسي 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <string name="profile_share_text">🌟 بروفايل تطبيق Ayer | التعارف والبث المباشر\n━━━━━━━━━━━━━━━━━━━━\n👤 الاسم: %1$s\n🎖️ المستوى: Lv.%2$d (%3$s)\n👑 الرتبة: %4$s\n📍 البلد: %5$s\n💎 رصيد النقاط: %6$d نقطة\n🔥 التتابع اليومي: %7$d أيام متواصلة\n🌐 كود الدعوة: %8$s\n\nانضم إلى تطبيق Ayer واستمتع بالبث المباشر والمحادثات:\n%9$s</string>
 </resources>

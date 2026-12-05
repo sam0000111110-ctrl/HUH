@@ -1513,4 +1513,5 @@
     <string name="match_chat_text">Teks</string>
     <string name="rank_diamond_lv4">Lv.4 Berlian 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <string name="profile_share_text">🌟 Profil Ayer | Kencan dan siaran langsung\n━━━━━━━━━━━━━━━━━━━━\n👤 Nama: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Peringkat: %4$s\n📍 Negara: %5$s\n💎 Saldo poin: %6$d poin\n🔥 Rangkaian harian: %7$d hari berturut-turut\n🌐 Kode undangan: %8$s\n\nGabung Ayer untuk siaran langsung dan obrolan:\n%9$s</string>
 </resources>
