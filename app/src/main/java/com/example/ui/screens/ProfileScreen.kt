@@ -1283,32 +1283,3 @@ fun ProfileScreen(
         }
     }
 }
-
-@Composable
-fun SettingRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = icon, contentDescription = null, tint = HuhTheme.colors.primary, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HuhTheme.colors.textPrimary)
-                Text(text = subtitle, fontSize = 11.sp, color = HuhTheme.colors.textSecondary)
-            }
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-            contentDescription = null,
-            tint = HuhTheme.colors.textTertiary,
-            modifier = Modifier.size(14.dp)
-        )
-    }
-}
-
