@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">HUH logosu, arkadaşlar</string>
     <string name="cd_search_streams">Canlı yayınlarda ara</string>
     <string name="cd_close_search">Aramayı kapat</string>
+    <string name="profile_visibility_public_title">Herkes</string>
+    <string name="profile_visibility_friends_title">Yalnızca arkadaşlar ve takipçiler</string>
+    <string name="profile_visibility_private_title">Gizli ve kapalı</string>
+    <string name="dm_everyone_title">Herkes</string>
+    <string name="dm_everyone_desc">Her kullanıcı sana özel mesaj gönderebilir</string>
+    <string name="dm_friends_title">Yalnızca arkadaşlar</string>
+    <string name="dm_friends_desc">Özel mesajlara yalnızca eklenen arkadaşlar izinli</string>
+    <string name="dm_verified_vip_title">Yalnızca doğrulanmış ve VIP</string>
+    <string name="dm_verified_vip_desc">Yalnızca doğrulanmış 18+ hesaplar ve VIP paket alanlar</string>
+    <string name="dm_nobody_title">Özel mesajlar kapalı</string>
+    <string name="dm_nobody_desc">Kimse sana özel mesaj gönderemez</string>
 </resources>

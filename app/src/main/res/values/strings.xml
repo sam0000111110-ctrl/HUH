@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">HUH Logo - الأصدقاء</string>
     <string name="cd_search_streams">بحث في البثوث</string>
     <string name="cd_close_search">إغلاق البحث</string>
+    <string name="profile_visibility_public_title">عام للجميع</string>
+    <string name="profile_visibility_friends_title">الأصدقاء والمتابعين فقط</string>
+    <string name="profile_visibility_private_title">خاص ومخفي</string>
+    <string name="dm_everyone_title">الجميع</string>
+    <string name="dm_everyone_desc">يمكن لأي مستخدم إرسال رسائل خاصة لك</string>
+    <string name="dm_friends_title">الأصدقاء فقط</string>
+    <string name="dm_friends_desc">الرسائل الخاصة مسموحة للأصدقاء المضافين فقط</string>
+    <string name="dm_verified_vip_title">الموثقين والـ VIP فقط</string>
+    <string name="dm_verified_vip_desc">يُسمح فقط للحسابات الموثقة 18+ ومشتري باقات VIP</string>
+    <string name="dm_nobody_title">إيقاف الرسائل الخاصة</string>
+    <string name="dm_nobody_desc">لا يمكن لأي شخص إرسال رسائل خاصة</string>
 </resources>

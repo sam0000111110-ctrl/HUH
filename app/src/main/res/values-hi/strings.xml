@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">HUH लोगो, मित्र</string>
     <string name="cd_search_streams">लाइव स्ट्रीम खोजें</string>
     <string name="cd_close_search">खोज बंद करें</string>
+    <string name="profile_visibility_public_title">सभी</string>
+    <string name="profile_visibility_friends_title">सिर्फ़ मित्र और फ़ॉलोअर</string>
+    <string name="profile_visibility_private_title">निजी और छिपा हुआ</string>
+    <string name="dm_everyone_title">सभी</string>
+    <string name="dm_everyone_desc">कोई भी उपयोगकर्ता आपको निजी संदेश भेज सकता है</string>
+    <string name="dm_friends_title">सिर्फ़ मित्र</string>
+    <string name="dm_friends_desc">निजी संदेश सिर्फ़ जोड़े गए मित्रों से मिलते हैं</string>
+    <string name="dm_verified_vip_title">सिर्फ़ सत्यापित और VIP</string>
+    <string name="dm_verified_vip_desc">सिर्फ़ सत्यापित 18+ खाते और VIP पैक खरीदने वाले</string>
+    <string name="dm_nobody_title">निजी संदेश बंद</string>
+    <string name="dm_nobody_desc">कोई भी आपको निजी संदेश नहीं भेज सकता</string>
 </resources>
