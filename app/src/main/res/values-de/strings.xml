@@ -1074,4 +1074,25 @@
     <string name="mod_confirm_title">Leeren des Stream-Chats bestätigen</string>
     <string name="mod_confirm_body">Alle Nachrichten im aktuellen Chat löschen? Das lässt sich nicht rückgängig machen, und der Chat wird für alle Zuschauer sofort geleert.</string>
     <string name="mod_confirm_yes">Ja, Chat leeren</string>
+    <string name="vm_call_ended_timeout">Anruf beendet: Die andere Seite kam nicht rechtzeitig zurück.</string>
+    <string name="vm_boost_activated">Sichtbarkeits-Boost ist 24 Stunden aktiv ✅</string>
+    <string name="vm_missions_paused">Missionsbelohnungen sind während der Prüfung pausiert.</string>
+    <string name="vm_daily_missions_reward">Glückwunsch! Du hast +50 Punkte für die heutigen Interaktionsmissionen erhalten 🏆</string>
+    <string name="vm_daily_missions_min_points">Sammle mindestens 100 Interaktionspunkte, um die Tagesbelohnung zu erhalten 🎯</string>
+    <string name="vm_profile_updated">Profil und Foto aktualisiert ✅</string>
+    <string name="vm_match_connect_failed">Der Matching-Server war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="vm_reconnecting">Verbindung wird wiederhergestellt...</string>
+    <string name="vm_stream_reconnecting">Stream-Verbindung wird wiederhergestellt...</string>
+    <string name="vm_stream_reconnected">Stream-Verbindung wiederhergestellt</string>
+    <string name="vm_stream_started">Dein Live-Stream läuft! 🔴</string>
+    <string name="vm_stream_stopped_policy">Der Stream wurde nach einem Verstoß gegen die Inhaltsrichtlinien automatisch beendet.</string>
+    <string name="vm_chat_blocked_by_host">Der Gastgeber hat dich für Kommentare in diesem Stream gesperrt 🚫</string>
+    <string name="vm_comment_filtered">Dein Kommentar wurde ausgeblendet, weil er in diesem Stream gesperrte Wörter enthält ⚠️</string>
+    <string name="vm_stream_blocked_by_host">Der Gastgeber hat dich aus diesem Stream gesperrt 🚫</string>
+    <string name="vm_gift_send_failed">Das Geschenk konnte nicht gesendet werden. Bitte versuche es erneut.</string>
+    <string name="vm_subscription_unavailable">Das Monatsabo ist derzeit nicht verfügbar.</string>
+    <string name="vm_billing_screen_inactive">Google Play Billing konnte nicht geöffnet werden: Der Bildschirm ist nicht aktiv.</string>
+    <string name="vm_payouts_paused">Auszahlungsanfragen sind während der Prüfung pausiert.</string>
+    <string name="vm_payout_bank_details_required">Trage deine Bankdaten im Auszahlungsformular ein, damit die Anfrage geprüft werden kann.</string>
+    <string name="vm_host_agency_payouts_paused">Auszahlungen für Gastgeber und Agenturen sind während der Prüfung pausiert.</string>
 </resources>

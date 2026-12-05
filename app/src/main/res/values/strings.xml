@@ -1074,4 +1074,25 @@
     <string name="mod_confirm_title">تأكيد مسح محادثة البث</string>
     <string name="mod_confirm_body">هل أنت متأكد من رغبتك في مسح جميع رسائل المحادثة الحالية؟ لا يمكن التراجع عن هذا الإجراء وسيتم تنظيف الشاشة لجميع المشاهدين فوراً.</string>
     <string name="mod_confirm_yes">نعم، امسح المحادثة</string>
+    <string name="vm_call_ended_timeout">انتهت المكالمة: الطرف الآخر ما رجعش خلال المهلة.</string>
+    <string name="vm_boost_activated">تم تفعيل تعزيز الظهور لمدة 24 ساعة ✅</string>
+    <string name="vm_missions_paused">مكافآت المهام متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="vm_daily_missions_reward">تهانينا! استلمت +50 نقطة مكافأة إكمال مهام التفاعل اليومي 🏆</string>
+    <string name="vm_daily_missions_min_points">يجب جمع 100 نقطة تفاعل على الأقل لاستلام المكافأة اليومية 🎯</string>
+    <string name="vm_profile_updated">تم تحديث الملف الشخصي والصورة بنجاح ✅</string>
+    <string name="vm_match_connect_failed">تعذر الاتصال بخادم المطابقة. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="vm_reconnecting">جارٍ إعادة الاتصال...</string>
+    <string name="vm_stream_reconnecting">جارٍ استعادة اتصال البث...</string>
+    <string name="vm_stream_reconnected">تمت استعادة اتصال البث</string>
+    <string name="vm_stream_started">تم بدء البث المباشر بنجاح! 🔴</string>
+    <string name="vm_stream_stopped_policy">تم إيقاف البث آلياً بعد رصد مخالفة لسياسة المحتوى.</string>
+    <string name="vm_chat_blocked_by_host">تم حظرك من إرسال التعليقات في هذا البث من قِبل المضيف 🚫</string>
+    <string name="vm_comment_filtered">تم حجب التعليق لاحتوائه على كلمات محظورة في هذا البث ⚠️</string>
+    <string name="vm_stream_blocked_by_host">تم حظرك من هذا البث من قِبل المضيف 🚫</string>
+    <string name="vm_gift_send_failed">تعذر إرسال الهدية. يرجى المحاولة مجدداً.</string>
+    <string name="vm_subscription_unavailable">الاشتراك الشهري غير متاح حالياً.</string>
+    <string name="vm_billing_screen_inactive">تعذر فتح Google Play Billing: الشاشة غير نشطة.</string>
+    <string name="vm_payouts_paused">طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="vm_payout_bank_details_required">يرجى تعبئة بيانات الحساب البنكي في نموذج سحب الأرباح لتقديم الطلب للمراجعة.</string>
+    <string name="vm_host_agency_payouts_paused">طلبات المضيفين والوكالات متوقفة مؤقتاً أثناء المراجعة.</string>
 </resources>

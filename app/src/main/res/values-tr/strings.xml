@@ -1074,4 +1074,25 @@
     <string name="mod_confirm_title">Yayın sohbetini temizlemeyi onayla</string>
     <string name="mod_confirm_body">Mevcut sohbetteki tüm mesajlar silinsin mi? Bu işlem geri alınamaz ve sohbet tüm izleyiciler için anında temizlenir.</string>
     <string name="mod_confirm_yes">Evet, sohbeti temizle</string>
+    <string name="vm_call_ended_timeout">Arama bitti: karşı taraf zamanında dönmedi.</string>
+    <string name="vm_boost_activated">Görünürlük artırımı 24 saat açık ✅</string>
+    <string name="vm_missions_paused">Görev ödülleri inceleme sırasında duraklatıldı.</string>
+    <string name="vm_daily_missions_reward">Tebrikler! Bugünün etkileşim görevlerini tamamladığın için +50 puan kazandın 🏆</string>
+    <string name="vm_daily_missions_min_points">Günlük ödülü almak için en az 100 etkileşim puanı topla 🎯</string>
+    <string name="vm_profile_updated">Profil ve fotoğraf güncellendi ✅</string>
+    <string name="vm_match_connect_failed">Eşleştirme sunucusuna ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="vm_reconnecting">Yeniden bağlanılıyor...</string>
+    <string name="vm_stream_reconnecting">Yayın bağlantısı yeniden kuruluyor...</string>
+    <string name="vm_stream_reconnected">Yayın bağlantısı yeniden kuruldu</string>
+    <string name="vm_stream_started">Canlı yayının başladı! 🔴</string>
+    <string name="vm_stream_stopped_policy">Yayın, içerik politikası ihlali nedeniyle otomatik olarak durduruldu.</string>
+    <string name="vm_chat_blocked_by_host">Yayıncı bu yayında yorum yapmanı engelledi 🚫</string>
+    <string name="vm_comment_filtered">Yorumun, bu yayında engellenen kelimeler içerdiği için gizlendi ⚠️</string>
+    <string name="vm_stream_blocked_by_host">Yayıncı seni bu yayından engelledi 🚫</string>
+    <string name="vm_gift_send_failed">Hediye gönderilemedi. Lütfen tekrar dene.</string>
+    <string name="vm_subscription_unavailable">Aylık abonelik şu anda kullanılamıyor.</string>
+    <string name="vm_billing_screen_inactive">Google Play Billing açılamadı: ekran etkin değil.</string>
+    <string name="vm_payouts_paused">Ödeme talepleri inceleme sırasında duraklatıldı.</string>
+    <string name="vm_payout_bank_details_required">Talebin incelenebilmesi için ödeme formunda banka hesap bilgilerini doldur.</string>
+    <string name="vm_host_agency_payouts_paused">Yayıncı ve ajans ödemeleri inceleme sırasında duraklatıldı.</string>
 </resources>

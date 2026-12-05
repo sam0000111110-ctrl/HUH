@@ -1074,4 +1074,25 @@
     <string name="mod_confirm_title">Confirmar limpeza do chat da transmissão</string>
     <string name="mod_confirm_body">Apagar todas as mensagens do chat atual? Não dá para desfazer e o chat é limpo na hora para todos os espectadores.</string>
     <string name="mod_confirm_yes">Sim, limpar o chat</string>
+    <string name="vm_call_ended_timeout">Chamada encerrada: a outra pessoa não voltou a tempo.</string>
+    <string name="vm_boost_activated">Impulso de visibilidade ativo por 24 horas ✅</string>
+    <string name="vm_missions_paused">As recompensas de missões estão pausadas durante a revisão.</string>
+    <string name="vm_daily_missions_reward">Parabéns! Você recebeu +50 pontos pelas missões de interação de hoje 🏆</string>
+    <string name="vm_daily_missions_min_points">Junte pelo menos 100 pontos de interação para receber a recompensa diária 🎯</string>
+    <string name="vm_profile_updated">Perfil e foto atualizados ✅</string>
+    <string name="vm_match_connect_failed">Não foi possível acessar o servidor de pareamento. Verifique sua conexão e tente de novo.</string>
+    <string name="vm_reconnecting">Reconectando...</string>
+    <string name="vm_stream_reconnecting">Restabelecendo a conexão da transmissão...</string>
+    <string name="vm_stream_reconnected">Conexão da transmissão restabelecida</string>
+    <string name="vm_stream_started">Sua transmissão ao vivo começou! 🔴</string>
+    <string name="vm_stream_stopped_policy">A transmissão foi encerrada automaticamente após uma violação das regras de conteúdo.</string>
+    <string name="vm_chat_blocked_by_host">O anfitrião bloqueou seus comentários nesta transmissão 🚫</string>
+    <string name="vm_comment_filtered">Seu comentário foi ocultado porque contém palavras bloqueadas nesta transmissão ⚠️</string>
+    <string name="vm_stream_blocked_by_host">O anfitrião bloqueou você desta transmissão 🚫</string>
+    <string name="vm_gift_send_failed">Não foi possível enviar o presente. Tente novamente.</string>
+    <string name="vm_subscription_unavailable">A assinatura mensal não está disponível agora.</string>
+    <string name="vm_billing_screen_inactive">Não foi possível abrir o Google Play Billing: a tela não está ativa.</string>
+    <string name="vm_payouts_paused">As solicitações de saque estão pausadas durante a revisão.</string>
+    <string name="vm_payout_bank_details_required">Preencha os dados da sua conta bancária no formulário de saque para que o pedido seja analisado.</string>
+    <string name="vm_host_agency_payouts_paused">Os pagamentos de anfitriões e agências estão pausados durante a revisão.</string>
 </resources>

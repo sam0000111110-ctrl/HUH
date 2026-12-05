@@ -1074,4 +1074,25 @@
     <string name="mod_confirm_title">Confirma limpiar el chat del directo</string>
     <string name="mod_confirm_body">¿Borrar todos los mensajes del chat actual? No se puede deshacer y el chat se limpia para todos los espectadores al instante.</string>
     <string name="mod_confirm_yes">Sí, limpiar el chat</string>
+    <string name="vm_call_ended_timeout">Llamada finalizada: la otra persona no volvió a tiempo.</string>
+    <string name="vm_boost_activated">Impulso de visibilidad activo 24 horas ✅</string>
+    <string name="vm_missions_paused">Las recompensas de misiones están en pausa mientras dura la revisión.</string>
+    <string name="vm_daily_missions_reward">¡Felicidades! Has recibido +50 puntos por completar las misiones de hoy 🏆</string>
+    <string name="vm_daily_missions_min_points">Reúne al menos 100 puntos de interacción para recibir la recompensa diaria 🎯</string>
+    <string name="vm_profile_updated">Perfil y foto actualizados ✅</string>
+    <string name="vm_match_connect_failed">No se pudo conectar con el servidor de emparejamiento. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="vm_reconnecting">Reconectando...</string>
+    <string name="vm_stream_reconnecting">Restableciendo la conexión del directo...</string>
+    <string name="vm_stream_reconnected">Conexión del directo restablecida</string>
+    <string name="vm_stream_started">¡Tu directo ha comenzado! 🔴</string>
+    <string name="vm_stream_stopped_policy">El directo se detuvo automáticamente tras detectar una infracción de las normas de contenido.</string>
+    <string name="vm_chat_blocked_by_host">El anfitrión te ha bloqueado los comentarios en este directo 🚫</string>
+    <string name="vm_comment_filtered">Tu comentario se ocultó porque contiene palabras bloqueadas en este directo ⚠️</string>
+    <string name="vm_stream_blocked_by_host">El anfitrión te ha bloqueado de este directo 🚫</string>
+    <string name="vm_gift_send_failed">No se pudo enviar el regalo. Inténtalo de nuevo.</string>
+    <string name="vm_subscription_unavailable">La suscripción mensual no está disponible ahora mismo.</string>
+    <string name="vm_billing_screen_inactive">No se pudo abrir Google Play Billing: la pantalla no está activa.</string>
+    <string name="vm_payouts_paused">Las solicitudes de pago están en pausa mientras dura la revisión.</string>
+    <string name="vm_payout_bank_details_required">Completa los datos de tu cuenta bancaria en el formulario de pago para que se revise la solicitud.</string>
+    <string name="vm_host_agency_payouts_paused">Los pagos de anfitriones y agencias están en pausa mientras dura la revisión.</string>
 </resources>
