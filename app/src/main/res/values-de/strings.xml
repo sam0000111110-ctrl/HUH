@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">Der Agentur-Server ist nicht erreichbar</string>
     <string name="err_finance_server_unavailable">Der Finanz-Server ist nicht bereit</string>
     <string name="err_server_unavailable">Der Server ist nicht bereit</string>
+    <string name="err_buy_requires_finance_server">Kaufen ist ohne Verbindung zum Finanz-Server nicht möglich.</string>
+    <string name="err_subscription_requires_server">Das Abo kann ohne den offiziellen Verifizierungs-Server nicht aktiviert werden.</string>
+    <string name="err_coins_require_server">Münzen können ohne den offiziellen Verifizierungs-Server nicht aufgeladen werden.</string>
+    <string name="err_daily_bonus_requires_server">Die tägliche Belohnung braucht eine Verbindung zum Konten-Server.</string>
+    <string name="err_agencies_paused">Agenturen und Host-Anträge sind zur Prüfung pausiert.</string>
+    <string name="err_host_apply_requires_server">Die Bewerbung als Host braucht eine Verbindung zum offiziellen Server.</string>
+    <string name="err_paid_content_paused">Kostenpflichtige Inhalte sind zur Prüfung pausiert.</string>
+    <string name="err_paid_content_requires_server">Kostenpflichtige Inhalte zu öffnen braucht eine Verbindung zum Finanz-Server.</string>
+    <string name="err_conversation_id_missing">Die Gesprächs-ID ist nicht verfügbar.</string>
+    <string name="err_agency_panel_paused">Das Agentur-Panel ist zur Prüfung pausiert.</string>
+    <string name="err_subagents_paused">Die Registrierung von Unteragenten ist zur Prüfung pausiert.</string>
+    <string name="err_withdrawals_paused">Auszahlungsanträge sind zur Prüfung pausiert.</string>
+    <string name="err_withdraw_requires_server">Auszahlungen brauchen eine Verbindung zum Finanz-Server</string>
 </resources>

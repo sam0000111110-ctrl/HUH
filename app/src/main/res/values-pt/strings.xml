@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">O servidor das agências está inacessível</string>
     <string name="err_finance_server_unavailable">O servidor financeiro não está pronto</string>
     <string name="err_server_unavailable">O servidor não está pronto</string>
+    <string name="err_buy_requires_finance_server">Não é possível comprar sem ligação ao servidor financeiro.</string>
+    <string name="err_subscription_requires_server">A subscrição não pode ser ativada sem o servidor oficial de verificação.</string>
+    <string name="err_coins_require_server">Não é possível carregar moedas sem o servidor oficial de verificação.</string>
+    <string name="err_daily_bonus_requires_server">Receber a recompensa diária precisa de ligação ao servidor de contas.</string>
+    <string name="err_agencies_paused">As agências e os pedidos de anfitrião estão em pausa para revisão.</string>
+    <string name="err_host_apply_requires_server">Candidatar-se a anfitrião precisa de ligação ao servidor oficial.</string>
+    <string name="err_paid_content_paused">O conteúdo pago está em pausa para revisão.</string>
+    <string name="err_paid_content_requires_server">Abrir conteúdo pago precisa de ligação ao servidor financeiro.</string>
+    <string name="err_conversation_id_missing">O id da conversa não está disponível.</string>
+    <string name="err_agency_panel_paused">O painel de agências está em pausa para revisão.</string>
+    <string name="err_subagents_paused">O registo de subagentes está em pausa para revisão.</string>
+    <string name="err_withdrawals_paused">Os pedidos de levantamento estão em pausa para revisão.</string>
+    <string name="err_withdraw_requires_server">Os pagamentos precisam de ligação ao servidor financeiro</string>
 </resources>

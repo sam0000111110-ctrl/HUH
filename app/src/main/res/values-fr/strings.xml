@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">Le serveur des agences est injoignable</string>
     <string name="err_finance_server_unavailable">Le serveur financier n\'est pas prêt</string>
     <string name="err_server_unavailable">Le serveur n\'est pas prêt</string>
+    <string name="err_buy_requires_finance_server">Impossible d\'acheter sans connexion au serveur financier.</string>
+    <string name="err_subscription_requires_server">L\'abonnement ne peut pas être activé sans le serveur de vérification officiel.</string>
+    <string name="err_coins_require_server">Impossible de recharger des pièces sans le serveur de vérification officiel.</string>
+    <string name="err_daily_bonus_requires_server">Récupérer la récompense quotidienne nécessite une connexion au serveur des comptes.</string>
+    <string name="err_agencies_paused">Les agences et les demandes d\'hôte sont suspendues pour vérification.</string>
+    <string name="err_host_apply_requires_server">Postuler comme hôte nécessite une connexion au serveur officiel.</string>
+    <string name="err_paid_content_paused">Le contenu payant est suspendu pour vérification.</string>
+    <string name="err_paid_content_requires_server">Ouvrir du contenu payant nécessite une connexion au serveur financier.</string>
+    <string name="err_conversation_id_missing">L\'identifiant de conversation n\'est pas disponible.</string>
+    <string name="err_agency_panel_paused">Le panneau des agences est suspendu pour vérification.</string>
+    <string name="err_subagents_paused">L\'inscription des sous-agents est suspendue pour vérification.</string>
+    <string name="err_withdrawals_paused">Les demandes de retrait sont suspendues pour vérification.</string>
+    <string name="err_withdraw_requires_server">Les versements nécessitent une connexion au serveur financier</string>
 </resources>

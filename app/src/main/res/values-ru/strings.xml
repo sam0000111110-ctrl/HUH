@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">Сервер агентств недоступен</string>
     <string name="err_finance_server_unavailable">Финансовый сервер не готов</string>
     <string name="err_server_unavailable">Сервер не готов</string>
+    <string name="err_buy_requires_finance_server">Покупка невозможна без подключения к финансовому серверу.</string>
+    <string name="err_subscription_requires_server">Подписку нельзя активировать без официального сервера проверки.</string>
+    <string name="err_coins_require_server">Монеты нельзя пополнить без официального сервера проверки.</string>
+    <string name="err_daily_bonus_requires_server">Для ежедневной награды нужно подключение к серверу аккаунтов.</string>
+    <string name="err_agencies_paused">Агентства и заявки хостов приостановлены на проверку.</string>
+    <string name="err_host_apply_requires_server">Для заявки хостом нужно подключение к официальному серверу.</string>
+    <string name="err_paid_content_paused">Платный контент приостановлен на проверку.</string>
+    <string name="err_paid_content_requires_server">Для открытия платного контента нужно подключение к финансовому серверу.</string>
+    <string name="err_conversation_id_missing">Идентификатор беседы недоступен.</string>
+    <string name="err_agency_panel_paused">Панель агентств приостановлена на проверку.</string>
+    <string name="err_subagents_paused">Регистрация субагентов приостановлена на проверку.</string>
+    <string name="err_withdrawals_paused">Заявки на вывод приостановлены на проверку.</string>
+    <string name="err_withdraw_requires_server">Для выплат нужно подключение к финансовому серверу</string>
 </resources>

@@ -877,7 +877,7 @@ class AyerRepository(
      * balance is short. The price is the server's; the amount here is only what the UI showed.
      */
     suspend fun purchaseProfileBoost(amountCoins: Int): Result<Long> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن الشراء بدون اتصال بالخادم المالي."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_buy_requires_finance_server))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required_first))
         return try {
             val res = api.buyProfileBoost(
@@ -916,7 +916,7 @@ class AyerRepository(
         purchaseToken: String,
         orderId: String?
     ): Result<PlaySubscriptionGrant> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن تفعيل الاشتراك بدون الاتصال بخادم التحقق الرسمي."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_subscription_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_google_subscription))
         return try {
             val res = api.verifyPlaySubscription(
@@ -972,7 +972,7 @@ class AyerRepository(
         purchaseToken: String,
         orderId: String?
     ): Result<PlayPurchaseCredit> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن شحن النقاط بدون الاتصال بخادم التحقق الرسمي."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_coins_require_server))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_google_purchase))
         return try {
             val res = api.verifyPlayPurchase(
@@ -1002,7 +1002,7 @@ class AyerRepository(
     }
 
     suspend fun claimDailyRewardResult(): Result<Int> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("يتطلب استلام المكافأة اليومية اتصالاً بخادم الحسابات."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_daily_bonus_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required_first))
         return try {
             val res = api.claimDailyBonus(bearer, getInstallDeviceIdHash())
@@ -1062,9 +1062,9 @@ class AyerRepository(
 
     suspend fun applyForHost(agencyName: String): Result<Unit> {
         if (!_featureFlags.value.agenciesEnabled) {
-            return Result.failure(IllegalStateException("ميزة الوكالات وطلبات المضيفين متوقفة مؤقتاً أثناء المراجعة."))
+            return Result.failure(AyerError(R.string.err_agencies_paused))
         }
-        val api = platformApi ?: return Result.failure(IllegalStateException("يتطلب التقديم كمضيف اتصالاً بالخادم الرسمي."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_host_apply_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
         return try {
             val res = api.applyForHost(bearer, ApplyHostRequestDto(agencyName = agencyName.trim()))
@@ -1091,13 +1091,13 @@ class AyerRepository(
 
     suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null): Result<Unit> {
         if (!_featureFlags.value.paidMediaEnabled) {
-            return Result.failure(IllegalStateException("ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة."))
+            return Result.failure(AyerError(R.string.err_paid_content_paused))
         }
-        val api = platformApi ?: return Result.failure(IllegalStateException("يتطلب فتح المحتوى المدفوع الاتصال بالخادم المالي."))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
         val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty()
         if (myUid.isBlank() || friendId.isBlank()) {
-            return Result.failure(IllegalStateException("معرّف المحادثة غير متاح."))
+            return Result.failure(AyerError(R.string.err_conversation_id_missing))
         }
         val chatId = firestoreChatService.privateChatId(myUid, friendId)
         return try {
@@ -1124,7 +1124,7 @@ class AyerRepository(
 
     suspend fun refreshAgencyDashboard(): Result<Unit> {
         if (!_featureFlags.value.agenciesEnabled) {
-            return Result.failure(IllegalStateException("لوحة الوكالات متوقفة مؤقتاً أثناء المراجعة."))
+            return Result.failure(AyerError(R.string.err_agency_panel_paused))
         }
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
@@ -1156,7 +1156,7 @@ class AyerRepository(
 
     suspend fun recruitSubAgentResult(name: String, country: String): Result<AppNotification> {
         if (!_featureFlags.value.agenciesEnabled) {
-            return Result.failure(IllegalStateException("ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة."))
+            return Result.failure(AyerError(R.string.err_subagents_paused))
         }
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
@@ -1191,9 +1191,9 @@ class AyerRepository(
         ibanOrAccount: String
     ): Result<PayoutRequestDto> {
         if (!_featureFlags.value.payoutsEnabled) {
-            return Result.failure(IllegalStateException("طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة."))
+            return Result.failure(AyerError(R.string.err_withdrawals_paused))
         }
-        val api = platformApi ?: return Result.failure(IllegalStateException("خدمة سحب الأرباح تتطلب الاتصال بالخادم المالي"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_withdraw_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.createPayoutRequest(

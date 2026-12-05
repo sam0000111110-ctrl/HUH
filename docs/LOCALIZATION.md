@@ -87,6 +87,22 @@ Hindi and Indonesian are LTR, so each screen also needs:
    the ten resource sets exist, so the build stops shipping the twenty-odd locales the
    AndroidX libraries bring along.
 
+## Deliberately not localized
+
+Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by moving them into
+`strings.xml` without a decision first.
+
+- **Admin alert titles and messages.** `CallGovernanceManager` writes rows into the admin alerts
+  table (`emitAlertLocked`, for example "تجاوز حد محاولات الاتصال السريعة"). They are read by the
+  admin screens and the ops dashboards, not shown to end users, so they follow the admin's Arabic
+  rather than the device locale. The user-facing block reasons in the same file *are* localized
+  (`call_block_*`).
+- **Persisted category values.** `LiveStreamBrowse` compares and sends the Arabic category values
+  ("تعارف وسوالف", "موسيقى", "ألعاب", "تحديات"). Those strings are the value the backend stores and
+  filters on, not display copy; the label the user sees comes from `R.string.category_*`. Changing
+  the literal changes what gets written to the backend, so it needs a data migration, not a
+  translation.
+
 ## Not covered yet
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a

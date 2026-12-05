@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">Ajans sunucusuna ulaşılamıyor</string>
     <string name="err_finance_server_unavailable">Finans sunucusu hazır değil</string>
     <string name="err_server_unavailable">Sunucu hazır değil</string>
+    <string name="err_buy_requires_finance_server">Finans sunucusuna bağlantı olmadan satın alınamaz.</string>
+    <string name="err_subscription_requires_server">Abonelik, resmi doğrulama sunucusu olmadan etkinleştirilemez.</string>
+    <string name="err_coins_require_server">Jetonlar, resmi doğrulama sunucusu olmadan yüklenemez.</string>
+    <string name="err_daily_bonus_requires_server">Günlük ödülü almak için hesap sunucusuna bağlantı gerekir.</string>
+    <string name="err_agencies_paused">Ajanslar ve yayıncı başvuruları inceleme için duraklatıldı.</string>
+    <string name="err_host_apply_requires_server">Yayıncı olarak başvurmak için resmi sunucuya bağlantı gerekir.</string>
+    <string name="err_paid_content_paused">Ücretli içerik inceleme için duraklatıldı.</string>
+    <string name="err_paid_content_requires_server">Ücretli içeriği açmak için finans sunucusuna bağlantı gerekir.</string>
+    <string name="err_conversation_id_missing">Sohbet kimliği mevcut değil.</string>
+    <string name="err_agency_panel_paused">Ajans paneli inceleme için duraklatıldı.</string>
+    <string name="err_subagents_paused">Alt ajans kaydı inceleme için duraklatıldı.</string>
+    <string name="err_withdrawals_paused">Para çekme talepleri inceleme için duraklatıldı.</string>
+    <string name="err_withdraw_requires_server">Ödemeler için finans sunucusuna bağlantı gerekir</string>
 </resources>
