@@ -1150,4 +1150,23 @@
     <string name="vm_voice_note_duration_range">مدة الرسالة الصوتية يجب أن تكون بين ثانية و%1$s ثانية.</string>
     <string name="vm_profile_visibility_saved">تم حفظ رؤية البروفايل: %1$s 🔒</string>
     <string name="vm_dm_permissions_saved">تم حفظ صلاحيات الرسائل الخاصة: %1$s 💬</string>
+    <string name="vm_commission_edit_super_admin_only">صلاحية تعديل العمولات العامة محصورة بالمدير العام (SUPER_ADMIN).</string>
+    <string name="vm_badge_levels_super_admin_only">صلاحية تعديل مستويات الشارات محصورة بالمدير العام (SUPER_ADMIN).</string>
+    <string name="vm_badge_levels_saved">تم حفظ مستويات شارات البث بنجاح ✅</string>
+    <string name="vm_subagents_paused">ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="vm_role_no_review_age18">دورك الإداري لا يملك صلاحية مراجعة طلبات +18</string>
+    <string name="vm_role_no_review_payouts">دورك الإداري لا يملك صلاحية مراجعة طلبات السحب</string>
+    <string name="vm_role_no_edit_ranks">دورك الإداري لا يملك صلاحية تعديل هذه الرتب</string>
+    <string name="vm_role_no_block_accounts">دورك الإداري لا يملك صلاحية حظر أو تعليق الحسابات</string>
+    <string name="vm_role_no_review_hosts">دورك الإداري لا يملك صلاحية مراجعة طلبات المضيفين</string>
+    <string name="vm_role_no_review_moderation_samples">دورك الإداري لا يملك صلاحية مراجعة عينات الإشراف الآلي</string>
+    <string name="vm_stream_stopped_security">تم إيقاف البث فوراً وإحالة الواقعة للإشراف الأمني 🛑</string>
+    <string name="vm_role_no_resolve_reports">دورك الإداري لا يملك صلاحية حسم البلاغات</string>
+    <string name="vm_user_blocked_hidden">تم حظر المستخدم وإخفاء محتواه عنك 🛡️</string>
+    <string name="vm_block_removed">تم إلغاء الحظر</string>
+    <string name="vm_account_deleted">تم حذف حسابك وجميع بياناتك نهائياً ✅</string>
+    <string name="vm_notifications_marked_read">تم تعيين جميع الإشعارات كمقروءة.</string>
+    <string name="vm_notifications_cleared">تم مسح سجل الإشعارات.</string>
+    <string name="vm_call_user_blocked">هذا المستخدم محظور — لا يمكن بدء المكالمة 🚫</string>
+    <string name="vm_call_already_active">يوجد اتصال نشط بالفعل</string>
 </resources>

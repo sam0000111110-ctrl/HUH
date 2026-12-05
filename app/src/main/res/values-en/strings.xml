@@ -1150,4 +1150,23 @@
     <string name="vm_voice_note_duration_range">A voice note must be between one second and %1$s seconds.</string>
     <string name="vm_profile_visibility_saved">Profile visibility saved: %1$s 🔒</string>
     <string name="vm_dm_permissions_saved">Direct message permissions saved: %1$s 💬</string>
+    <string name="vm_commission_edit_super_admin_only">Only the super admin (SUPER_ADMIN) can change global commissions.</string>
+    <string name="vm_badge_levels_super_admin_only">Only the super admin (SUPER_ADMIN) can change badge levels.</string>
+    <string name="vm_badge_levels_saved">Stream badge levels saved ✅</string>
+    <string name="vm_subagents_paused">Sub-agent registration is paused while it is under review.</string>
+    <string name="vm_role_no_review_age18">Your admin role cannot review 18+ requests.</string>
+    <string name="vm_role_no_review_payouts">Your admin role cannot review payout requests.</string>
+    <string name="vm_role_no_edit_ranks">Your admin role cannot change these ranks.</string>
+    <string name="vm_role_no_block_accounts">Your admin role cannot block or suspend accounts.</string>
+    <string name="vm_role_no_review_hosts">Your admin role cannot review host applications.</string>
+    <string name="vm_role_no_review_moderation_samples">Your admin role cannot review automated moderation samples.</string>
+    <string name="vm_stream_stopped_security">The stream was stopped and the incident was sent to security review 🛑</string>
+    <string name="vm_role_no_resolve_reports">Your admin role cannot resolve reports.</string>
+    <string name="vm_user_blocked_hidden">User blocked and their content is hidden from you 🛡️</string>
+    <string name="vm_block_removed">Block removed</string>
+    <string name="vm_account_deleted">Your account and all your data were permanently deleted ✅</string>
+    <string name="vm_notifications_marked_read">All notifications marked as read.</string>
+    <string name="vm_notifications_cleared">Notification history cleared.</string>
+    <string name="vm_call_user_blocked">This user is blocked, so the call cannot start 🚫</string>
+    <string name="vm_call_already_active">There is already an active call</string>
 </resources>
