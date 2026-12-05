@@ -78,6 +78,14 @@ Each row: what CI already proves (L1), what must be checked by hand (L2) with pa
 - L3: `PAYOUTS_ENABLED` only after KYC, tax and licensing decisions. Watch payments-alerts daily for the first week.
 - Rollback: `PAYOUTS_ENABLED=false` stops new payouts, it does not claw back paid ones.
 
+### Child-safety case path (no flag, urgent priority only)
+
+A report with type or reason `CHILD_SAFETY` is stored as urgent, logged and counted; admins list cases and record three steps (content hidden, evidence noted, external report filed with its reference). Migration `011_child_safety_cases.sql`.
+- L1: `backend/test/childSafetyCases.test.js` covers the memory store fully; the Postgres store is tested only with a fake pool that checks the SQL parameters. The SQL has never run on a real Postgres.
+- L2: run `npm run migrate` on staging, create a `CHILD_SAFETY` report through the API, list it, record the three steps, confirm the audit rows and the alert firing.
+- Not built: automatic filing with NCMEC, content hashing, an app report reason that sends `CHILD_SAFETY`, an admin screen. Legal duties are for Sam and a lawyer.
+- Rollback: nothing to turn off. The new columns are additive.
+
 ### Calls (reliability flags)
 
 Everything is unit tested and simulated in CI only. CI cannot see a real call. Before ANY call flag is on for anyone, run this baseline on two devices with the flags OFF, and record the numbers. It is the control the later results are compared against.

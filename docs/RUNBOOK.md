@@ -37,7 +37,12 @@ Rule for every incident: change one thing at a time, write down what you changed
 ## Moderation and abuse reports
 - Know: admin reports queue grows, a stream was ended by the sampler, or a user reports illegal content.
 - Do: use the admin report screen to remove the content and ban the account. Remove paid media through the takedown path (it refunds buyers when `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` is on).
-- Suspected child sexual abuse material: do not forward, download or screenshot it. Remove it from public access, record the content id and account id, and follow the legal duty to report (in the US to NCMEC CyberTipline; other countries have their own hotline, see INHOPE). Preserve the minimum data the law requires and limit who can access it. The code has no automatic reporting path yet. Get legal advice for the jurisdiction the company operates in.
+- Suspected child sexual abuse material: do not forward, download or screenshot it. A report whose type or reason is exactly `CHILD_SAFETY` becomes an urgent case: the backend marks it `URGENT`, logs `safety_case_opened` at error level (ids only) and counts `safety_cases_opened_total` (alert `HuhChildSafetyCaseOpened`).
+  1. Open the case list: `GET /api/admin/safety-cases` (admin with the reports moderation permission).
+  2. Remove the content from public access (report resolve with `REMOVE_MEDIA`, or end the stream, and ban the account), then record it: `POST /api/admin/safety-cases/<id>/step` with `{"step":"CONTENT_HIDDEN"}`.
+  3. Record that you noted the ids and times needed for the report: `{"step":"EVIDENCE_NOTED"}`. The system stores no content, only ids and times.
+  4. File the report yourself with the authority that applies (in the US the NCMEC CyberTipline, other countries their own hotline, see INHOPE), then record it: `{"step":"EXTERNAL_REPORT_FILED","reference":"<the report number you were given>"}`.
+  The code never files a report and never copies content. Whether you have a legal duty to report, and what you must preserve and for how long, depends on the company's jurisdiction: get legal advice. The app does not yet send a `CHILD_SAFETY` reason, so until it does the only way to open a case is through the API.
 
 ## Push notifications not arriving
 - Check: `PUSH_ENABLED`, the Admin key mounted (`FIREBASE_SERVICE_ACCOUNT_FILE`), backend log lines from `pushService`. Dead tokens are cleared automatically.

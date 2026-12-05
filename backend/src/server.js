@@ -1051,6 +1051,11 @@ export function createCallServer({
           reason: body.reason,
           details: body.details || ''
         });
+        if (report.priority === 'URGENT') {
+          // Child-safety report: make it loud. Ids only, never the report text.
+          metrics.inc('safety_cases_opened_total', { kind: 'child_safety' });
+          logger.error('safety_case_opened', { reportId: report.id, reportType: report.reportType, hasChatRef: Boolean(report.chatId) });
+        }
         return sendJson(res, 201, { report });
       }
 
@@ -1939,6 +1944,29 @@ export function createCallServer({
             reports,
             nextCursor: nextAdminCursor(reports, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
           });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/safety-cases') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          const page = parseAdminPage(parsedUrl.searchParams);
+          const cases = await activeLedger.listSafetyCases(page);
+          return sendJson(res, 200, {
+            cases,
+            nextCursor: nextAdminCursor(cases, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
+          });
+        }
+
+        const safetyStepMatch = pathname.match(/^\/api\/admin\/safety-cases\/([^/]+)\/step$/);
+        if (method === 'POST' && safetyStepMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          const body = await readJsonBody(req);
+          const updated = await activeLedger.recordSafetyCaseStep({
+            reviewerUid: user.uid,
+            reportId: decodeURIComponent(safetyStepMatch[1]),
+            step: String(body.step || ''),
+            reference: body.reference || null
+          });
+          return sendJson(res, 200, { case: updated });
         }
 
         const repResolveMatch = pathname.match(/^\/api\/admin\/reports\/([^/]+)\/resolve$/);
