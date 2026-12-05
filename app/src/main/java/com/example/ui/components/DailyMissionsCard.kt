@@ -47,9 +47,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.DailyMissionItem
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -277,14 +279,17 @@ fun MissionItemRow(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
+                        val titleText = mission.titleRes?.let { stringResource(it) } ?: mission.title
+                        val descriptionText =
+                            mission.descriptionRes?.let { stringResource(it) } ?: mission.description
                         Text(
-                            text = mission.title,
+                            text = titleText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = mission.description,
+                            text = descriptionText,
                             fontSize = 10.sp,
                             color = HuhTheme.colors.textSecondary,
                             lineHeight = 14.sp
@@ -369,8 +374,9 @@ fun MissionItemRow(
                     trackColor = HuhTheme.colors.outline.copy(alpha = 0.3f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                val unitText = mission.unitRes?.let { stringResource(it) } ?: mission.unit
                 Text(
-                    text = "${mission.currentProgress} / ${mission.targetProgress} ${mission.unit}",
+                    text = "${mission.currentProgress} / ${mission.targetProgress} $unitText",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = HuhTheme.colors.textSecondary

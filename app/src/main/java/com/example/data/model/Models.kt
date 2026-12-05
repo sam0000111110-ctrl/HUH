@@ -1,6 +1,7 @@
 package com.example.data.model
 
 import androidx.annotation.Keep
+import androidx.annotation.StringRes
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.google.firebase.Timestamp
@@ -185,6 +186,10 @@ data class GiftItem(
     val pointsCost: Int,
     val emoji: String,
     val soundEffectDesc: String,
+    // A bundled gift carries resource ids so its name and effect follow the device language.
+    // A gift that came from the server catalog has none and keeps the server's own text.
+    @StringRes val nameRes: Int? = null,
+    @StringRes val effectRes: Int? = null,
     // Server catalog slots: the app plays `gift_<animationKey>` / `gift_<soundKey>` from
     // res/raw when the file exists, and falls back to the emoji overlay when it does not.
     val animationKey: String = "",
@@ -239,6 +244,7 @@ data class CoinPackage(
     val priceUsd: Double,
     val isPopular: Boolean = false,
     val tag: String? = null,
+    @StringRes val tagRes: Int? = null,
     val productId: String = id
 )
 
@@ -363,7 +369,12 @@ data class DailyMissionItem(
     val targetProgress: Int,
     val rewardPoints: Int,
     val isClaimed: Boolean = false,
-    val unit: String = ""
+    val unit: String = "",
+    // Set on the bundled missions so the copy follows the device language; a mission from the
+    // server keeps its own text and leaves these null.
+    @StringRes val titleRes: Int? = null,
+    @StringRes val descriptionRes: Int? = null,
+    @StringRes val unitRes: Int? = null
 ) {
     val isCompleted: Boolean get() = currentProgress >= targetProgress
     val progressFraction: Float get() = if (targetProgress > 0) (currentProgress.toFloat() / targetProgress).coerceIn(0f, 1f) else 0f
