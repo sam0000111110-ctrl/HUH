@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">Receber +%1$d 🎁</string>
     <string name="missions_paused_button">Em pausa</string>
     <string name="missions_points_chip">+%1$d pontos</string>
+    <string name="wallet_vip_default_title">Adesão VIP mensal</string>
+    <string name="wallet_vip_active_until">A tua adesão está ativa até %1$s</string>
+    <string name="wallet_vip_perks">+%1$d pontos a cada %2$d dias e um impulso de perfil gratuito</string>
+    <string name="wallet_vip_auto_renew">Renova automaticamente através do Google Play</string>
+    <string name="wallet_vip_no_auto_renew">Não renova automaticamente; termina no fim do período pago</string>
+    <string name="wallet_vip_subscribe_button">Subscreve por %1$s por mês</string>
 </resources>

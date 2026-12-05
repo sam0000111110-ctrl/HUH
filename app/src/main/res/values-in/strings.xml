@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">Ambil +%1$d 🎁</string>
     <string name="missions_paused_button">Dijeda</string>
     <string name="missions_points_chip">+%1$d poin</string>
+    <string name="wallet_vip_default_title">Keanggotaan VIP bulanan</string>
+    <string name="wallet_vip_active_until">Keanggotaanmu aktif hingga %1$s</string>
+    <string name="wallet_vip_perks">+%1$d poin setiap %2$d hari, plus boost profil gratis</string>
+    <string name="wallet_vip_auto_renew">Diperpanjang otomatis lewat Google Play</string>
+    <string name="wallet_vip_no_auto_renew">Tidak diperpanjang otomatis; berakhir di akhir periode berbayar</string>
+    <string name="wallet_vip_subscribe_button">Berlangganan %1$s per bulan</string>
 </resources>

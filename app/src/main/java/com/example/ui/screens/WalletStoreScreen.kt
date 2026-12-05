@@ -230,16 +230,22 @@ fun WalletStoreScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = vipPlan.titleAr.ifBlank { "عضوية VIP الشهرية" },
+                                    text = vipPlan.titleAr.ifBlank {
+                                        stringResource(R.string.wallet_vip_default_title)
+                                    },
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = HuhTheme.colors.textPrimary
                                 )
                                 Text(
                                     text = if (isMember) {
-                                        "عضويتك فعّالة حتى $untilLabel"
+                                        stringResource(R.string.wallet_vip_active_until, untilLabel)
                                     } else {
-                                        "+${vipPlan.coinsPerPeriod} نقطة كل ${vipPlan.periodDays} يوماً، وتعزيز مجاني للظهور"
+                                        stringResource(
+                                            R.string.wallet_vip_perks,
+                                            vipPlan.coinsPerPeriod,
+                                            vipPlan.periodDays
+                                        )
                                     },
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
@@ -250,9 +256,9 @@ fun WalletStoreScreen(
                         if (isMember) {
                             Text(
                                 text = if (subscription?.autoRenewing == true) {
-                                    "تتجدد تلقائياً من Google Play"
+                                    stringResource(R.string.wallet_vip_auto_renew)
                                 } else {
-                                    "لن تتجدد تلقائياً، وتنتهي في نهاية الفترة المدفوعة"
+                                    stringResource(R.string.wallet_vip_no_auto_renew)
                                 },
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.textMuted
@@ -269,7 +275,7 @@ fun WalletStoreScreen(
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
-                                    text = "اشترك مقابل $playPrice شهرياً",
+                                    text = stringResource(R.string.wallet_vip_subscribe_button, playPrice),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )

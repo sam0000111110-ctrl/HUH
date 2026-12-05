@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">Reclamar +%1$d 🎁</string>
     <string name="missions_paused_button">En pausa</string>
     <string name="missions_points_chip">+%1$d puntos</string>
+    <string name="wallet_vip_default_title">Membresía VIP mensual</string>
+    <string name="wallet_vip_active_until">Tu membresía está activa hasta el %1$s</string>
+    <string name="wallet_vip_perks">+%1$d puntos cada %2$d días y un impulso de perfil gratis</string>
+    <string name="wallet_vip_auto_renew">Se renueva automáticamente desde Google Play</string>
+    <string name="wallet_vip_no_auto_renew">No se renueva automáticamente; termina al final del periodo pagado</string>
+    <string name="wallet_vip_subscribe_button">Suscríbete por %1$s al mes</string>
 </resources>
