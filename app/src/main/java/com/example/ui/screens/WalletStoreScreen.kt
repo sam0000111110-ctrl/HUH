@@ -507,9 +507,9 @@ fun CoinPackageRow(
                             }
                         }
                     }
-                    if (pkg.tag != null) {
+                    if (pkg.tag != null || pkg.tagRes != null) {
                         Text(
-                            text = pkg.tag,
+                            text = pkg.tagRes?.let { stringResource(it) } ?: pkg.tag.orEmpty(),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.gold,
                             fontWeight = FontWeight.SemiBold

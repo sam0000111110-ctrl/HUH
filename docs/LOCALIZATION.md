@@ -117,6 +117,15 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   alert rows above. The user-facing fallbacks in the same file are localized (`err_*`), and the
   server's own message still wins over both when it sends one.
 
+- **Server-supplied catalog copy.** Gift names, effect lines, coin-package tags and daily-mission
+  copy can arrive from the server (`/api/gifts`, `/api/missions`, `/api/coin-packages`). Those are
+  shown exactly as the server sent them: `GiftItem.nameRes` / `effectRes`, `CoinPackage.tagRes` and
+  the mission `titleRes` / `descriptionRes` / `unitRes` are null for a server item and set only for
+  the bundled catalog in `AyerRepository`, so the app cannot translate server text. The same holds
+  for `giftName` in `AyerRepository.sendGift` ("{name} {emoji}"), which is stored server-side as a
+  chat line and rendered to every viewer. A non-Arabic user still sees Arabic for a server-published
+  gift or mission until the backend sends a code the app maps, or sends localized copy per request.
+
 ## Not covered yet
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a

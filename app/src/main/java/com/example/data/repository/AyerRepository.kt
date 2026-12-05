@@ -219,7 +219,10 @@ class AyerRepository(
                 currentProgress = 0,
                 targetProgress = 1,
                 rewardPoints = 10,
-                unit = "بث"
+                unit = "بث",
+                titleRes = R.string.mission_stream_title,
+                descriptionRes = R.string.mission_stream_desc,
+                unitRes = R.string.mission_stream_unit
             ),
             DailyMissionItem(
                 id = "mission_matches",
@@ -229,7 +232,10 @@ class AyerRepository(
                 currentProgress = 0,
                 targetProgress = 1,
                 rewardPoints = 10,
-                unit = "مطابقة"
+                unit = "مطابقة",
+                titleRes = R.string.mission_matches_title,
+                descriptionRes = R.string.mission_matches_desc,
+                unitRes = R.string.mission_matches_unit
             ),
             DailyMissionItem(
                 id = "mission_gifts",
@@ -239,7 +245,10 @@ class AyerRepository(
                 currentProgress = 0,
                 targetProgress = 1,
                 rewardPoints = 5,
-                unit = "هدية"
+                unit = "هدية",
+                titleRes = R.string.mission_gifts_title,
+                descriptionRes = R.string.mission_gifts_desc,
+                unitRes = R.string.mission_gifts_unit
             )
         )
     )
@@ -1657,10 +1666,10 @@ class AyerRepository(
     fun getAvailableCoinPackages(): List<CoinPackage> {
         return listOf(
             CoinPackage("pkg_100", coins = 100, bonusCoins = 10, priceUsd = 0.99, productId = "ayer_coins_100"),
-            CoinPackage("pkg_550", coins = 550, bonusCoins = 65, priceUsd = 4.99, isPopular = true, tag = "الأكثر طلباً", productId = "ayer_coins_550"),
-            CoinPackage("pkg_1200", coins = 1200, bonusCoins = 200, priceUsd = 9.99, tag = "توفير 20%", productId = "ayer_coins_1200"),
-            CoinPackage("pkg_3000", coins = 3000, bonusCoins = 600, priceUsd = 24.99, tag = "باقة التميز", productId = "ayer_coins_3000"),
-            CoinPackage("pkg_7500", coins = 7500, bonusCoins = 1800, priceUsd = 59.99, tag = "باقة كبار الشخصيات VIP", productId = "ayer_coins_7500")
+            CoinPackage("pkg_550", coins = 550, bonusCoins = 65, priceUsd = 4.99, isPopular = true, tag = "الأكثر طلباً", tagRes = R.string.pkg_tag_popular, productId = "ayer_coins_550"),
+            CoinPackage("pkg_1200", coins = 1200, bonusCoins = 200, priceUsd = 9.99, tag = "توفير 20%", tagRes = R.string.pkg_tag_save20, productId = "ayer_coins_1200"),
+            CoinPackage("pkg_3000", coins = 3000, bonusCoins = 600, priceUsd = 24.99, tag = "باقة التميز", tagRes = R.string.pkg_tag_premium, productId = "ayer_coins_3000"),
+            CoinPackage("pkg_7500", coins = 7500, bonusCoins = 1800, priceUsd = 59.99, tag = "باقة كبار الشخصيات VIP", tagRes = R.string.pkg_tag_vip, productId = "ayer_coins_7500")
         )
     }
 
@@ -1714,12 +1723,12 @@ class AyerRepository(
 
     fun getAvailableGifts(): List<GiftItem> {
         return listOf(
-            GiftItem("gift_rose", "وردة حمراء", 5, "🌹", "تأثير الورود المتطايرة"),
-            GiftItem("gift_heart", "قلب نيون", 15, "💖", "نبضات قلب مضيئة"),
-            GiftItem("gift_crown", "تاج الملوك", 50, "👑", "تتويج المضيف بالتاج الذهبي"),
-            GiftItem("gift_diamond", "ماسة زرقاء", 100, "💎", "بريق الألماس الملكي"),
-            GiftItem("gift_car", "سيارة رياضية", 300, "🏎️", "مرور سيارة نفاثة بالشاشة"),
-            GiftItem("gift_rocket", "صاروخ الفضاء", 600, "🚀", "انطلاق صاروخ مع ألعاب نارية")
+            GiftItem("gift_rose", "وردة حمراء", 5, "🌹", "تأثير الورود المتطايرة", nameRes = R.string.gift_rose_name, effectRes = R.string.gift_rose_effect),
+            GiftItem("gift_heart", "قلب نيون", 15, "💖", "نبضات قلب مضيئة", nameRes = R.string.gift_heart_name, effectRes = R.string.gift_heart_effect),
+            GiftItem("gift_crown", "تاج الملوك", 50, "👑", "تتويج المضيف بالتاج الذهبي", nameRes = R.string.gift_crown_name, effectRes = R.string.gift_crown_effect),
+            GiftItem("gift_diamond", "ماسة زرقاء", 100, "💎", "بريق الألماس الملكي", nameRes = R.string.gift_diamond_name, effectRes = R.string.gift_diamond_effect),
+            GiftItem("gift_car", "سيارة رياضية", 300, "🏎️", "مرور سيارة نفاثة بالشاشة", nameRes = R.string.gift_car_name, effectRes = R.string.gift_car_effect),
+            GiftItem("gift_rocket", "صاروخ الفضاء", 600, "🚀", "انطلاق صاروخ مع ألعاب نارية", nameRes = R.string.gift_rocket_name, effectRes = R.string.gift_rocket_effect)
         )
     }
 

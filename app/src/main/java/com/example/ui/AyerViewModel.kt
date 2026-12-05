@@ -1348,13 +1348,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         return maxOf(1, gift.pointsCost - (gift.pointsCost * percent) / 100)
     }
 
+    /** The gift's name in the device language, falling back to the server's own text. */
+    internal fun giftDisplayName(gift: GiftItem): String =
+        gift.nameRes?.let { getApplication<Application>().getString(it) } ?: gift.name
+
     fun sendGiftToStream(gift: GiftItem) {
         val stream = _selectedLiveStream.value ?: return
         val balance = userProfile.value?.pointsBalance ?: 0
         val price = giftPriceFor(gift)
         if (balance < price) {
             promptInsufficientCoins(
-                msg(R.string.vm_gift_insufficient_balance, balance, gift.name, price),
+                msg(R.string.vm_gift_insufficient_balance, balance, giftDisplayName(gift), price),
                 price
             )
             return
@@ -1375,7 +1379,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 repository.sendStreamMessage(
                     streamId = stream.id,
                     senderName = userProfile.value?.name ?: msg(R.string.vm_default_self_name),
-                    text = msg(R.string.vm_gift_sent_to_host, gift.name, gift.emoji),
+                    text = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji),
                     isGift = true,
                     giftEmoji = gift.emoji
                 )

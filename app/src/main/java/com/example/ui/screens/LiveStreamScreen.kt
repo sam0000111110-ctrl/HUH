@@ -1120,7 +1120,7 @@ fun LiveRoomViewer(
                                 Text(text = gift.emoji, fontSize = 32.sp)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = gift.name,
+                                    text = gift.nameRes?.let { stringResource(it) } ?: gift.name,
                                     fontSize = 11.sp,
                                     color = Color.White,
                                     fontWeight = FontWeight.SemiBold

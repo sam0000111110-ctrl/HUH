@@ -51,11 +51,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.GiftItem
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -90,7 +92,7 @@ data class GiftParticle(
 @Composable
 fun LiveGiftAnimationOverlay(
     activeGift: GiftItem?,
-    senderName: String? = "أحد المشاهدين",
+    senderName: String? = null,
     modifier: Modifier = Modifier
 ) {
     // Sound belongs to the gift the server catalog named; a gift without an asset is silent.
@@ -355,7 +357,7 @@ private fun CenterGiftHeroStage(
 
                 // Gift Name with shimmering gradient effect
                 Text(
-                    text = gift.name,
+                    text = gift.nameRes?.let { stringResource(it) } ?: gift.name,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White,
@@ -364,7 +366,10 @@ private fun CenterGiftHeroStage(
 
                 // Sender Recognition line
                 Text(
-                    text = "مُهداة من: ${senderName ?: "مشاهد مميز"}",
+                    text = stringResource(
+                        R.string.gift_from_sender,
+                        senderName ?: stringResource(R.string.gift_sender_guest)
+                    ),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = AyerCyan,
@@ -378,7 +383,7 @@ private fun CenterGiftHeroStage(
                     color = Color.White.copy(alpha = 0.08f)
                 ) {
                     Text(
-                        text = "🔊 ${gift.soundEffectDesc}",
+                        text = "🔊 " + (gift.effectRes?.let { stringResource(it) } ?: gift.soundEffectDesc),
                         fontSize = 11.sp,
                         color = Color(0xFFE2E8F0),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
