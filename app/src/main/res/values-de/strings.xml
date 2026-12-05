@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Tippen, um den Anruf anzunehmen oder abzulehnen</string>
     <string name="nm_decline">Ablehnen</string>
     <string name="nm_answer">Annehmen</string>
+    <string name="call_block_invalid_participants">Ungültige Daten der Gesprächsteilnehmer.</string>
+    <string name="call_block_rate_limited">Das Limit für wiederholte Anrufanfragen ist erreicht. Bitte warte eine Minute.</string>
+    <string name="call_block_user_calls_disabled">Anrufe wurden für dieses Konto von der Verwaltung deaktiviert.</string>
+    <string name="call_block_callee_calls_disabled">Die andere Person kann derzeit keine Anrufe empfangen.</string>
+    <string name="call_block_budget_exceeded">Neue Anrufe sind pausiert, da %1$d%% des monatlichen Betriebsbudgets verbraucht sind.</string>
+    <string name="call_block_user_daily_limit">Du hast dein tägliches Anruflimit erreicht (%1$d Min.).</string>
+    <string name="call_block_user_video_daily_limit">Du hast dein tägliches Videoanruf-Limit aufgebraucht (%1$d Min.).</string>
+    <string name="call_block_auth_required">Bitte melde dich mit einem Google-Konto an, um sicher zu telefonieren.</string>
+    <string name="call_block_invalid_session">Die Daten des Gesprächsraums konnten nicht vom Server geladen werden.</string>
+    <string name="call_block_backend_policy">Der Server hat den Anruf gemäß Budget- oder Nutzungsrichtlinie abgelehnt.</string>
+    <string name="call_block_backend_error">Der Anruf konnte nicht über den Server gestartet werden (%1$d). Versuche es später erneut.</string>
+    <string name="call_block_backend_unreachable">Der Anruf konnte nicht beim Server geprüft werden. Prüfe deine Internetverbindung.</string>
+    <string name="call_block_server_not_configured">Der Anrufserver ist derzeit offline. Der Anruf konnte nicht gestartet werden.</string>
+    <string name="call_block_accept_user_calls_disabled">Anrufe sind für eine der beiden Seiten von der Verwaltung ausgesetzt.</string>
+    <string name="call_block_backend_accept">Dieser Anruf kann nicht mehr angenommen werden (beendet oder geschlossen).</string>
 </resources>

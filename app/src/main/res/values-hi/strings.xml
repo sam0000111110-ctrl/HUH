@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">कॉल जवाब देने या अस्वीकार करने के लिए टैप करें</string>
     <string name="nm_decline">अस्वीकार</string>
     <string name="nm_answer">जवाब दें</string>
+    <string name="call_block_invalid_participants">कॉल में शामिल लोगों की जानकारी अमान्य है।</string>
+    <string name="call_block_rate_limited">बार-बार कॉल अनुरोध की सीमा पार हो गई है। कृपया एक मिनट रुकें।</string>
+    <string name="call_block_user_calls_disabled">एडमिन ने इस खाते के लिए कॉल करने की अनुमति बंद कर दी है।</string>
+    <string name="call_block_callee_calls_disabled">सामने वाला व्यक्ति अभी कॉल नहीं ले सकता।</string>
+    <string name="call_block_budget_exceeded">मासिक बजट का %1$d%% खर्च होने के कारण नई कॉल फ़िलहाल रोकी गई हैं।</string>
+    <string name="call_block_user_daily_limit">आप अपनी रोज़ाना कॉल सीमा तक पहुँच गए हैं (%1$d मिनट)।</string>
+    <string name="call_block_user_video_daily_limit">आपने अपनी रोज़ाना वीडियो कॉल सीमा पूरी कर ली है (%1$d मिनट)।</string>
+    <string name="call_block_auth_required">सुरक्षित कॉल के लिए कृपया Google खाते से साइन इन करें।</string>
+    <string name="call_block_invalid_session">सर्वर से कॉल रूम की जानकारी नहीं मिल सकी।</string>
+    <string name="call_block_backend_policy">सर्वर ने बजट या उपयोग नीति के तहत कॉल अस्वीकार कर दी।</string>
+    <string name="call_block_backend_error">सर्वर से कॉल शुरू नहीं हो सकी (%1$d)। बाद में फिर कोशिश करें।</string>
+    <string name="call_block_backend_unreachable">सर्वर से कॉल की पुष्टि नहीं हो सकी। अपना इंटरनेट कनेक्शन जाँचें।</string>
+    <string name="call_block_server_not_configured">कॉल सर्वर अभी ऑफ़लाइन है। कॉल शुरू नहीं हो सकी।</string>
+    <string name="call_block_accept_user_calls_disabled">एडमिन ने किसी एक पक्ष के लिए कॉल रोक दी हैं।</string>
+    <string name="call_block_backend_accept">यह कॉल अब स्वीकार नहीं की जा सकती (समाप्त या बंद हो चुकी है)।</string>
 </resources>

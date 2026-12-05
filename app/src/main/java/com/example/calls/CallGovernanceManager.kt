@@ -2,6 +2,7 @@ package com.example.calls
 
 import android.os.SystemClock
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.local.CallDao
 import com.example.data.local.NotificationDao
 import com.example.data.model.AppNotification
@@ -189,7 +190,7 @@ class CallGovernanceManager(
         if (callerId.isBlank() || calleeId.isBlank() || callerId == calleeId) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "INVALID_PARTICIPANTS",
-                reasonArabic = "بيانات طرفي المكالمة غير صالحة."
+                reasonRes = R.string.call_block_invalid_participants
             )
         }
 
@@ -211,7 +212,7 @@ class CallGovernanceManager(
             )
             return@withLock CallInitiationOutcome.Blocked(
                 code = "RATE_LIMITED",
-                reasonArabic = "تم تجاوز الحد المسموح لطلبات الاتصال المتكررة. يرجى الانتظار دقيقة."
+                reasonRes = R.string.call_block_rate_limited
             )
         }
         recentCalls.add(nowMono)
@@ -220,13 +221,13 @@ class CallGovernanceManager(
         if (config.blockedUserIds.contains(callerId)) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "USER_CALLS_DISABLED",
-                reasonArabic = "تم إيقاف صلاحية إجراء المكالمات لهذا الحساب من الإدارة."
+                reasonRes = R.string.call_block_user_calls_disabled
             )
         }
         if (config.blockedUserIds.contains(calleeId)) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "CALLEE_CALLS_DISABLED",
-                reasonArabic = "الطرف الآخر مقيد من استقبال المكالمات حالياً."
+                reasonRes = R.string.call_block_callee_calls_disabled
             )
         }
 
@@ -259,7 +260,8 @@ class CallGovernanceManager(
             callDao.upsertCallRecord(blockedRecord)
             return@withLock CallInitiationOutcome.Blocked(
                 code = "BUDGET_EXCEEDED",
-                reasonArabic = "تم إيقاف إنشاء المكالمات مؤقتاً لاستهلاك 100% من ميزانية التشغيل الشهرية."
+                reasonRes = R.string.call_block_budget_exceeded,
+                reasonArgs = listOf(100)
             )
         }
 
@@ -275,7 +277,8 @@ class CallGovernanceManager(
         ) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "USER_DAILY_LIMIT",
-                reasonArabic = "وصلت إلى الحد اليومي للمكالمات (${config.perUserDailyCallLimitMinutes} دقيقة)."
+                reasonRes = R.string.call_block_user_daily_limit,
+                reasonArgs = listOf(config.perUserDailyCallLimitMinutes)
             )
         }
 
@@ -301,7 +304,8 @@ class CallGovernanceManager(
                 } else {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "USER_VIDEO_DAILY_LIMIT",
-                        reasonArabic = "استهلكت حدك اليومي لمكالمات الفيديو (${config.perUserDailyVideoLimitMinutes} دقيقة)."
+                        reasonRes = R.string.call_block_user_video_daily_limit,
+                        reasonArgs = listOf(config.perUserDailyVideoLimitMinutes)
                     )
                 }
             }
@@ -318,7 +322,7 @@ class CallGovernanceManager(
             if (bearer.isNullOrBlank()) {
                 return@withLock CallInitiationOutcome.Blocked(
                     code = "AUTH_REQUIRED_FOR_CALL",
-                    reasonArabic = "يرجى تسجيل الدخول بحساب Google لإجراء مكالمة آمنة."
+                    reasonRes = R.string.call_block_auth_required
                 )
             }
             try {
@@ -336,7 +340,7 @@ class CallGovernanceManager(
                     if (body.livekitUrl.isBlank() || body.token.isBlank()) {
                         return@withLock CallInitiationOutcome.Blocked(
                             code = "INVALID_CALL_SESSION",
-                            reasonArabic = "تعذر الحصول على بيانات غرفة الاتصال من الخادم."
+                            reasonRes = R.string.call_block_invalid_session
                         )
                     }
                     val rec = CallRecordEntity(
@@ -364,19 +368,20 @@ class CallGovernanceManager(
                 } else if (response.code() in listOf(402, 403, 429)) {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "BACKEND_POLICY_${response.code()}",
-                        reasonArabic = "رفض الخادم إنشاء المكالمة وفق سياسة الميزانية أو الاستخدام."
+                        reasonRes = R.string.call_block_backend_policy
                     )
                 } else {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "BACKEND_ERROR_${response.code()}",
-                        reasonArabic = "تعذر بدء المكالمة عبر الخادم (${response.code()}). حاول لاحقاً."
+                        reasonRes = R.string.call_block_backend_error,
+                        reasonArgs = listOf(response.code())
                     )
                 }
             } catch (t: Throwable) {
                 recordProviderIssueLocked("تعذر الاتصال بخادم إدارة المكالمات: ${t.message}", nowMs)
                 return@withLock CallInitiationOutcome.Blocked(
                     code = "BACKEND_UNREACHABLE",
-                    reasonArabic = "تعذر التحقق من صلاحية المكالمة عبر الخادم. تحقق من اتصال الإنترنت."
+                    reasonRes = R.string.call_block_backend_unreachable
                 )
             }
         }
@@ -384,7 +389,7 @@ class CallGovernanceManager(
         if (!allowLocalPreviewForTests) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "CALL_SERVER_NOT_CONFIGURED",
-                reasonArabic = "خادم المكالمات غير متصل حالياً. تعذر بدء المكالمة."
+                reasonRes = R.string.call_block_server_not_configured
             )
         }
 
@@ -474,7 +479,7 @@ class CallGovernanceManager(
         if (config.blockedUserIds.contains(calleeId) || config.blockedUserIds.contains(invite.callerId)) {
             return@withLock CallInitiationOutcome.Blocked(
                 code = "USER_CALLS_DISABLED",
-                reasonArabic = "المكالمات موقوفة لأحد الطرفين من الإدارة."
+                reasonRes = R.string.call_block_accept_user_calls_disabled
             )
         }
 
@@ -490,7 +495,7 @@ class CallGovernanceManager(
                 } else if (resp.code() in listOf(402, 403, 409)) {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "BACKEND_ACCEPT_${resp.code()}",
-                        reasonArabic = "لم يعد بالإمكان قبول هذه المكالمة (انتهت أو تم إغلاقها)."
+                        reasonRes = R.string.call_block_backend_accept
                     )
                 }
             } catch (t: Throwable) {

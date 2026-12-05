@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Toca para responder o rechazar la llamada</string>
     <string name="nm_decline">Rechazar</string>
     <string name="nm_answer">Responder</string>
+    <string name="call_block_invalid_participants">Datos de los participantes de la llamada no válidos.</string>
+    <string name="call_block_rate_limited">Has superado el límite de solicitudes de llamada repetidas. Espera un minuto.</string>
+    <string name="call_block_user_calls_disabled">La administración ha desactivado las llamadas para esta cuenta.</string>
+    <string name="call_block_callee_calls_disabled">La otra persona no puede recibir llamadas ahora mismo.</string>
+    <string name="call_block_budget_exceeded">Las llamadas nuevas están en pausa porque se ha usado el %1$d%% del presupuesto mensual.</string>
+    <string name="call_block_user_daily_limit">Has alcanzado tu límite diario de llamadas (%1$d min).</string>
+    <string name="call_block_user_video_daily_limit">Has agotado tu límite diario de videollamadas (%1$d min).</string>
+    <string name="call_block_auth_required">Inicia sesión con una cuenta de Google para hacer una llamada segura.</string>
+    <string name="call_block_invalid_session">No se pudieron obtener los datos de la sala de llamada del servidor.</string>
+    <string name="call_block_backend_policy">El servidor rechazó la llamada según la política de presupuesto o uso.</string>
+    <string name="call_block_backend_error">No se pudo iniciar la llamada a través del servidor (%1$d). Inténtalo más tarde.</string>
+    <string name="call_block_backend_unreachable">No se pudo verificar la llamada con el servidor. Comprueba tu conexión a internet.</string>
+    <string name="call_block_server_not_configured">El servidor de llamadas está desconectado ahora. No se pudo iniciar la llamada.</string>
+    <string name="call_block_accept_user_calls_disabled">Las llamadas están suspendidas para una de las dos partes por la administración.</string>
+    <string name="call_block_backend_accept">Esta llamada ya no se puede aceptar (terminó o se cerró).</string>
 </resources>

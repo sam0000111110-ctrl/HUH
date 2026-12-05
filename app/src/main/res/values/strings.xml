@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">اضغط للرد أو رفض المكالمة</string>
     <string name="nm_decline">رفض</string>
     <string name="nm_answer">رد</string>
+    <string name="call_block_invalid_participants">بيانات طرفي المكالمة غير صالحة.</string>
+    <string name="call_block_rate_limited">تم تجاوز الحد المسموح لطلبات الاتصال المتكررة. يرجى الانتظار دقيقة.</string>
+    <string name="call_block_user_calls_disabled">تم إيقاف صلاحية إجراء المكالمات لهذا الحساب من الإدارة.</string>
+    <string name="call_block_callee_calls_disabled">الطرف الآخر مقيد من استقبال المكالمات حالياً.</string>
+    <string name="call_block_budget_exceeded">تم إيقاف إنشاء المكالمات مؤقتاً لاستهلاك %1$d%% من ميزانية التشغيل الشهرية.</string>
+    <string name="call_block_user_daily_limit">وصلت إلى الحد اليومي للمكالمات (%1$d دقيقة).</string>
+    <string name="call_block_user_video_daily_limit">استهلكت حدك اليومي لمكالمات الفيديو (%1$d دقيقة).</string>
+    <string name="call_block_auth_required">يرجى تسجيل الدخول بحساب Google لإجراء مكالمة آمنة.</string>
+    <string name="call_block_invalid_session">تعذر الحصول على بيانات غرفة الاتصال من الخادم.</string>
+    <string name="call_block_backend_policy">رفض الخادم إنشاء المكالمة وفق سياسة الميزانية أو الاستخدام.</string>
+    <string name="call_block_backend_error">تعذر بدء المكالمة عبر الخادم (%1$d). حاول لاحقاً.</string>
+    <string name="call_block_backend_unreachable">تعذر التحقق من صلاحية المكالمة عبر الخادم. تحقق من اتصال الإنترنت.</string>
+    <string name="call_block_server_not_configured">خادم المكالمات غير متصل حالياً. تعذر بدء المكالمة.</string>
+    <string name="call_block_accept_user_calls_disabled">المكالمات موقوفة لأحد الطرفين من الإدارة.</string>
+    <string name="call_block_backend_accept">لم يعد بالإمكان قبول هذه المكالمة (انتهت أو تم إغلاقها).</string>
 </resources>

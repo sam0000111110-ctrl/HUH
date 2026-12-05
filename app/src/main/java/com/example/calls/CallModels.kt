@@ -1,5 +1,6 @@
 package com.example.calls
 
+import androidx.annotation.StringRes
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -148,6 +149,7 @@ sealed class CallInitiationOutcome {
 
     data class Blocked(
         val code: String,
-        val reasonArabic: String
+        @StringRes val reasonRes: Int,
+        val reasonArgs: List<Any> = emptyList()
     ) : CallInitiationOutcome()
 }
