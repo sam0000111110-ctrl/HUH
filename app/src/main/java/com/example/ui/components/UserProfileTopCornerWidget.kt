@@ -35,7 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.UserProfile
-import com.example.data.model.currentAgencyLevel
+import com.example.ui.text.agencyLevelText
+import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -98,7 +99,7 @@ fun UserProfileTopCornerWidget(
                         border = BorderStroke(0.5.dp, HuhTheme.colors.gold.copy(alpha = 0.7f))
                     ) {
                         Text(
-                            text = userProfile.currentAgencyLevel,
+                            text = userProfile.agencyLevelText().asString(),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.gold,

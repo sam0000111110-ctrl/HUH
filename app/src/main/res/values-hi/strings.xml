@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">सिर्फ़ सत्यापित 18+ खाते और VIP पैक खरीदने वाले</string>
     <string name="dm_nobody_title">निजी संदेश बंद</string>
     <string name="dm_nobody_desc">कोई भी आपको निजी संदेश नहीं भेज सकता</string>
+    <string name="match_chat_video">वीडियो</string>
+    <string name="match_chat_voice">आवाज़</string>
+    <string name="match_chat_text">टेक्स्ट</string>
+    <string name="rank_diamond_lv4">Lv.4 डायमंड 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>

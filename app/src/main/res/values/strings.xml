@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">يُسمح فقط للحسابات الموثقة 18+ ومشتري باقات VIP</string>
     <string name="dm_nobody_title">إيقاف الرسائل الخاصة</string>
     <string name="dm_nobody_desc">لا يمكن لأي شخص إرسال رسائل خاصة</string>
+    <string name="match_chat_video">فيديو</string>
+    <string name="match_chat_voice">صوت</string>
+    <string name="match_chat_text">كتابة</string>
+    <string name="rank_diamond_lv4">Lv.4 الماسي 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>

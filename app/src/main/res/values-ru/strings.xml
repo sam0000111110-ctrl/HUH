@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">Только проверенные аккаунты 18+ и покупатели VIP-пакетов</string>
     <string name="dm_nobody_title">Личные сообщения выключены</string>
     <string name="dm_nobody_desc">Никто не может отправить вам личное сообщение</string>
+    <string name="match_chat_video">Видео</string>
+    <string name="match_chat_voice">Голос</string>
+    <string name="match_chat_text">Текст</string>
+    <string name="rank_diamond_lv4">Lv.4 Алмаз 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>

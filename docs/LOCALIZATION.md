@@ -143,6 +143,7 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
   real device first, because a missing glyph renders as a box.
 - The store listing, privacy policy and the web pages.
-- `MatchChatType.title` and the rank badge fallback in `UserProfile.currentAgencyLevel` are still
-  Arabic in the model. They are rendered to users, so they need resource ids at their render sites
-  (`MatchScreen`, `MatchGlobeViews`, the profile widgets) rather than a translation of the model.
+- The profile share text in `UserProfileScreen` is one Arabic template (name, level, rank, country,
+  points, streak, invite code) handed to the system share sheet. It is user-facing copy, so it needs
+  its own pass: the template moves to resources with a positional arg per value, and its rank line
+  then uses `agencyLevelText()` like the in-app badges.
