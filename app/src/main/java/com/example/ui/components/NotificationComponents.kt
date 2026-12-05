@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.data.model.AppNotification
@@ -362,7 +363,7 @@ fun NotificationCenterDialog(
                                 color = Color.White
                             )
                             Text(
-                                text = if (unreadCount > 0) stringResource(R.string.nc_unread_count, unreadCount) else stringResource(R.string.nc_all_read),
+                                text = if (unreadCount > 0) pluralStringResource(R.plurals.nc_unread_count, unreadCount, unreadCount) else stringResource(R.string.nc_all_read),
                                 fontSize = 12.sp,
                                 color = if (unreadCount > 0) AyerGold else AyerCyan
                             )

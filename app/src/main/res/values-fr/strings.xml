@@ -1329,7 +1329,6 @@
     <string name="nc_title">Notifications</string>
     <string name="nc_close">Fermer</string>
     <string name="nc_subtitle">Alertes créateurs et agents</string>
-    <string name="nc_unread_count">%1$d notifications non lues</string>
     <string name="nc_all_read">Toutes les notifications sont lues</string>
     <string name="nc_tab_all">Toutes (%1$d)</string>
     <string name="nc_tab_commissions">Commissions 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Les appels sont suspendus pour l\'une des deux parties par l\'administration.</string>
     <string name="call_block_backend_accept">Cet appel ne peut plus être accepté (terminé ou fermé).</string>
     <string name="up_badges_empty">Pas encore de badges. Vos badges apparaîtront ici après votre premier direct ou cadeau.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d notification non lue</item>
+        <item quantity="two">%1$d notifications non lues</item>
+        <item quantity="few">%1$d notifications non lues</item>
+        <item quantity="many">%1$d notifications non lues</item>
+        <item quantity="other">%1$d notifications non lues</item>
+    </plurals>
 </resources>

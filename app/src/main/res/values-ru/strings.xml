@@ -1329,7 +1329,6 @@
     <string name="nc_title">Уведомления</string>
     <string name="nc_close">Закрыть</string>
     <string name="nc_subtitle">Оповещения об авторах и агентах</string>
-    <string name="nc_unread_count">%1$d непрочитанных уведомлений</string>
     <string name="nc_all_read">Все уведомления прочитаны</string>
     <string name="nc_tab_all">Все (%1$d)</string>
     <string name="nc_tab_commissions">Комиссии 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Звонки приостановлены для одной из сторон администратором.</string>
     <string name="call_block_backend_accept">Этот звонок больше нельзя принять (он завершён или закрыт).</string>
     <string name="up_badges_empty">Значков пока нет. Они появятся здесь после первой трансляции или подарка.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d непрочитанное уведомление</item>
+        <item quantity="two">%1$d непрочитанных уведомления</item>
+        <item quantity="few">%1$d непрочитанных уведомления</item>
+        <item quantity="many">%1$d непрочитанных уведомлений</item>
+        <item quantity="other">%1$d непрочитанного уведомления</item>
+    </plurals>
 </resources>

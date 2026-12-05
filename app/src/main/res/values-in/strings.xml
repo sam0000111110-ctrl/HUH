@@ -1329,7 +1329,6 @@
     <string name="nc_title">Notifikasi</string>
     <string name="nc_close">Tutup</string>
     <string name="nc_subtitle">Peringatan kreator dan agen</string>
-    <string name="nc_unread_count">%1$d notifikasi belum dibaca</string>
     <string name="nc_all_read">Semua notifikasi sudah dibaca</string>
     <string name="nc_tab_all">Semua (%1$d)</string>
     <string name="nc_tab_commissions">Komisi 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Panggilan ditangguhkan untuk salah satu pihak oleh admin.</string>
     <string name="call_block_backend_accept">Panggilan ini tidak bisa lagi diterima (sudah berakhir atau ditutup).</string>
     <string name="up_badges_empty">Belum ada lencana. Lencana Anda akan muncul di sini setelah siaran atau hadiah pertama.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d notifikasi belum dibaca</item>
+        <item quantity="two">%1$d notifikasi belum dibaca</item>
+        <item quantity="few">%1$d notifikasi belum dibaca</item>
+        <item quantity="many">%1$d notifikasi belum dibaca</item>
+        <item quantity="other">%1$d notifikasi belum dibaca</item>
+    </plurals>
 </resources>

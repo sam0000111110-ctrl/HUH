@@ -1329,7 +1329,6 @@
     <string name="nc_title">Bildirimler</string>
     <string name="nc_close">Kapat</string>
     <string name="nc_subtitle">İçerik üreticisi ve temsilci uyarıları</string>
-    <string name="nc_unread_count">%1$d okunmamış bildirim</string>
     <string name="nc_all_read">Tüm bildirimler okundu</string>
     <string name="nc_tab_all">Tümü (%1$d)</string>
     <string name="nc_tab_commissions">Komisyonlar 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Aramalar taraflardan biri için yönetim tarafından askıya alındı.</string>
     <string name="call_block_backend_accept">Bu arama artık kabul edilemez (bitti veya kapatıldı).</string>
     <string name="up_badges_empty">Henüz rozet yok. Rozetleriniz ilk yayınınızdan veya hediyenizden sonra burada görünecek.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d okunmamış bildirim</item>
+        <item quantity="two">%1$d okunmamış bildirim</item>
+        <item quantity="few">%1$d okunmamış bildirim</item>
+        <item quantity="many">%1$d okunmamış bildirim</item>
+        <item quantity="other">%1$d okunmamış bildirim</item>
+    </plurals>
 </resources>

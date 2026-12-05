@@ -1329,7 +1329,6 @@
     <string name="nc_title">الإشعارات</string>
     <string name="nc_close">إغلاق</string>
     <string name="nc_subtitle">تنبيهات المؤثرين والوكلاء</string>
-    <string name="nc_unread_count">%1$d إشعار غير مقروء</string>
     <string name="nc_all_read">جميع الإشعارات مقروءة</string>
     <string name="nc_tab_all">الكل (%1$d)</string>
     <string name="nc_tab_commissions">العمولات 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">المكالمات موقوفة لأحد الطرفين من الإدارة.</string>
     <string name="call_block_backend_accept">لم يعد بالإمكان قبول هذه المكالمة (انتهت أو تم إغلاقها).</string>
     <string name="up_badges_empty">لا توجد شارات بعد. ستظهر شاراتك هنا بعد أول بث أو هدية.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">إشعار واحد غير مقروء</item>
+        <item quantity="two">إشعاران غير مقروءان</item>
+        <item quantity="few">%1$d إشعارات غير مقروءة</item>
+        <item quantity="many">%1$d إشعاراً غير مقروءاً</item>
+        <item quantity="other">%1$d إشعار غير مقروء</item>
+    </plurals>
 </resources>
