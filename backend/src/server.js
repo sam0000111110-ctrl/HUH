@@ -35,6 +35,7 @@ import {
   weakEtag
 } from './hardening.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
+import { createPubsubOidcVerifier, resolveRtdnAuthMode, bearerToken, RTDN_AUTH_MODES } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, APP_CHECK_MODES } from './appCheck.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
@@ -398,6 +399,7 @@ export function createCallServer({
   const metrics = createMetrics();
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
+  const pubsubOidc = createPubsubOidcVerifier({ env, fetchImpl });
   const moneyAppCheckMode = resolveAppCheckMode({ APP_CHECK_MODE: env.APP_CHECK_MONEY_MODE });
   const server = http.createServer(async (req, res) => {
     const startedAtNs = process.hrtime.bigint();
@@ -642,13 +644,23 @@ export function createCallServer({
       // Google Play Real-Time Developer Notifications (RTDN) Webhook
       if (method === 'POST' && pathname === '/api/billing/webhook/play-rtdn') {
         const secret = env.PLAY_RTDN_SECRET;
-        if (env.NODE_ENV === 'production' && !secret) {
-          return sendJson(res, 503, { error: 'RTDN_NOT_CONFIGURED', message: 'رمز أمان RTDN غير مهيأ على خادم الإنتاج' });
-        }
-        // Header only: a secret in the query string lands in proxy logs, browser
-        // history and referrers, so the query fallback is gone.
-        if (secret && !secretsMatch(req.headers['x-rtdn-secret'], secret)) {
-          return sendJson(res, 401, { error: 'UNAUTHORIZED_RTDN', message: 'رمز أمان RTDN غير صالح' });
+        const rtdnAuthMode = resolveRtdnAuthMode(env);
+        if (rtdnAuthMode === RTDN_AUTH_MODES.SECRET) {
+          if (env.NODE_ENV === 'production' && !secret) {
+            return sendJson(res, 503, { error: 'RTDN_NOT_CONFIGURED', message: 'رمز أمان RTDN غير مهيأ على خادم الإنتاج' });
+          }
+          // Header only: a secret in the query string lands in proxy logs, browser
+          // history and referrers, so the query fallback is gone.
+          if (secret && !secretsMatch(req.headers['x-rtdn-secret'], secret)) {
+            return sendJson(res, 401, { error: 'UNAUTHORIZED_RTDN', message: 'رمز أمان RTDN غير صالح' });
+          }
+        } else {
+          // Pub/Sub push cannot send x-rtdn-secret; it sends a Google-signed OIDC token instead.
+          const oidc = await pubsubOidc.verify(bearerToken(req.headers.authorization));
+          const secretOk = rtdnAuthMode === RTDN_AUTH_MODES.EITHER && Boolean(secret) && secretsMatch(req.headers['x-rtdn-secret'], secret);
+          if (!oidc.ok && !secretOk) {
+            return sendJson(res, 401, { error: 'UNAUTHORIZED_RTDN', message: 'RTDN authentication failed' });
+          }
         }
         const body = await readJsonBody(req);
         let rtdnData = body;
