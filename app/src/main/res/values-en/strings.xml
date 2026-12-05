@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d unread notifications</item>
         <item quantity="other">%1$d unread notifications</item>
     </plurals>
+    <string name="err_login_required">Sign-in required</string>
+    <string name="err_login_required_first">Please sign in first.</string>
+    <string name="err_login_invalid">A valid sign-in is required</string>
+    <string name="err_login_google_subscription">Please sign in with a Google account before subscribing.</string>
+    <string name="err_login_google_purchase">Please sign in with a Google account before buying.</string>
+    <string name="err_admin_server_unavailable">The admin server isn\'t ready</string>
+    <string name="err_stream_server_unavailable">The streaming server isn\'t ready</string>
+    <string name="err_match_server_unavailable">The matching server isn\'t ready</string>
+    <string name="err_moderation_server_unavailable">The moderation server isn\'t ready</string>
+    <string name="err_agency_server_unavailable">The agency server is unreachable</string>
+    <string name="err_finance_server_unavailable">The finance server isn\'t ready</string>
+    <string name="err_server_unavailable">The server isn\'t ready</string>
 </resources>

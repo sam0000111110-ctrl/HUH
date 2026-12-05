@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d notificaciones sin leer</item>
         <item quantity="other">%1$d notificaciones sin leer</item>
     </plurals>
+    <string name="err_login_required">Inicio de sesión obligatorio</string>
+    <string name="err_login_required_first">Inicia sesión primero.</string>
+    <string name="err_login_invalid">Se requiere un inicio de sesión válido</string>
+    <string name="err_login_google_subscription">Inicia sesión con una cuenta de Google antes de suscribirte.</string>
+    <string name="err_login_google_purchase">Inicia sesión con una cuenta de Google antes de comprar.</string>
+    <string name="err_admin_server_unavailable">El servidor de administración no está listo</string>
+    <string name="err_stream_server_unavailable">El servidor de transmisión no está listo</string>
+    <string name="err_match_server_unavailable">El servidor de emparejamiento no está listo</string>
+    <string name="err_moderation_server_unavailable">El servidor de moderación no está listo</string>
+    <string name="err_agency_server_unavailable">El servidor de agencias no está disponible</string>
+    <string name="err_finance_server_unavailable">El servidor financiero no está listo</string>
+    <string name="err_server_unavailable">El servidor no está listo</string>
 </resources>

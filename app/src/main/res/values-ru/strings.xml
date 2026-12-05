@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d непрочитанных уведомлений</item>
         <item quantity="other">%1$d непрочитанного уведомления</item>
     </plurals>
+    <string name="err_login_required">Требуется вход</string>
+    <string name="err_login_required_first">Сначала войдите в аккаунт.</string>
+    <string name="err_login_invalid">Требуется действительный вход</string>
+    <string name="err_login_google_subscription">Войдите в аккаунт Google перед оформлением подписки.</string>
+    <string name="err_login_google_purchase">Войдите в аккаунт Google перед покупкой.</string>
+    <string name="err_admin_server_unavailable">Сервер администратора не готов</string>
+    <string name="err_stream_server_unavailable">Сервер трансляций не готов</string>
+    <string name="err_match_server_unavailable">Сервер подбора не готов</string>
+    <string name="err_moderation_server_unavailable">Сервер модерации не готов</string>
+    <string name="err_agency_server_unavailable">Сервер агентств недоступен</string>
+    <string name="err_finance_server_unavailable">Финансовый сервер не готов</string>
+    <string name="err_server_unavailable">Сервер не готов</string>
 </resources>
