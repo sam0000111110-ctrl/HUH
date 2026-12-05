@@ -1326,4 +1326,18 @@
     <string name="lb_you">Du</string>
     <string name="lb_cta_share">Geh live und mach täglich mit, um nach oben zu kommen</string>
     <string name="lb_your_points">Deine gezählten Punkte</string>
+    <string name="nc_title">Benachrichtigungen</string>
+    <string name="nc_close">Schließen</string>
+    <string name="nc_subtitle">Hinweise zu Creators und Agenten</string>
+    <string name="nc_unread_count">%1$d ungelesene Benachrichtigungen</string>
+    <string name="nc_all_read">Alle Benachrichtigungen gelesen</string>
+    <string name="nc_tab_all">Alle (%1$d)</string>
+    <string name="nc_tab_commissions">Provisionen 💰</string>
+    <string name="nc_tab_referrals">Empfehlungen 👥</string>
+    <string name="nc_tab_withdrawals">Auszahlungen 🏦</string>
+    <string name="nc_mark_all_read">Alle als gelesen markieren</string>
+    <string name="nc_clear_all">Alle löschen</string>
+    <string name="nc_empty_section">In diesem Bereich gibt es noch keine Benachrichtigungen</string>
+    <string name="nc_empty_hint">Du bekommst sofort einen Hinweis, wenn eine neue Empfehlung beitritt oder eine Provision eingeht</string>
+    <string name="nc_source">Quelle: %1$s</string>
 </resources>

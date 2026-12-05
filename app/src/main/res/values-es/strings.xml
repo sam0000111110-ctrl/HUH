@@ -1326,4 +1326,18 @@
     <string name="lb_you">Tú</string>
     <string name="lb_cta_share">Transmite y participa a diario para subir a los primeros puestos</string>
     <string name="lb_your_points">Tus puntos contados</string>
+    <string name="nc_title">Notificaciones</string>
+    <string name="nc_close">Cerrar</string>
+    <string name="nc_subtitle">Avisos de creadores y agentes</string>
+    <string name="nc_unread_count">%1$d notificaciones sin leer</string>
+    <string name="nc_all_read">Todas las notificaciones leídas</string>
+    <string name="nc_tab_all">Todas (%1$d)</string>
+    <string name="nc_tab_commissions">Comisiones 💰</string>
+    <string name="nc_tab_referrals">Referidos 👥</string>
+    <string name="nc_tab_withdrawals">Retiros 🏦</string>
+    <string name="nc_mark_all_read">Marcar todo como leído</string>
+    <string name="nc_clear_all">Borrar todo</string>
+    <string name="nc_empty_section">Aún no hay notificaciones en esta sección</string>
+    <string name="nc_empty_hint">Recibirás un aviso al instante cuando se una un referido nuevo o llegue una comisión a tu saldo</string>
+    <string name="nc_source">Origen: %1$s</string>
 </resources>

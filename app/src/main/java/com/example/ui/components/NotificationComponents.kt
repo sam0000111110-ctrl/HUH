@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.model.AppNotification
 import com.example.data.model.NotificationType
 import com.example.ui.theme.AyerCyan
@@ -115,7 +117,7 @@ fun NotificationBellButton(
         ) {
             Icon(
                 imageVector = if (unreadCount > 0) Icons.Default.NotificationsActive else Icons.Default.Notifications,
-                contentDescription = "الإشعارات",
+                contentDescription = stringResource(R.string.nc_title),
                 tint = if (unreadCount > 0) AyerGold else Color.White,
                 modifier = Modifier.size(22.dp)
             )
@@ -274,7 +276,7 @@ fun InAppNotificationBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "إغلاق",
+                                contentDescription = stringResource(R.string.nc_close),
                                 tint = Color.LightGray,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -354,13 +356,13 @@ fun NotificationCenterDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "تنبيهات المؤثرين والوكلاء",
+                                text = stringResource(R.string.nc_subtitle),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
                             )
                             Text(
-                                text = if (unreadCount > 0) "$unreadCount إشعار غير مقروء" else "جميع الإشعارات مقروءة",
+                                text = if (unreadCount > 0) stringResource(R.string.nc_unread_count, unreadCount) else stringResource(R.string.nc_all_read),
                                 fontSize = 12.sp,
                                 color = if (unreadCount > 0) AyerGold else AyerCyan
                             )
@@ -373,7 +375,7 @@ fun NotificationCenterDialog(
                             .size(34.dp)
                             .background(AyerSurfaceElevated, CircleShape)
                     ) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                        Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.nc_close), tint = Color.White)
                     }
                 }
 
@@ -386,22 +388,22 @@ fun NotificationCenterDialog(
                 ) {
                     NotificationFilterChip(
                         selected = selectedFilter == "ALL",
-                        label = "الكل (${notifications.size})",
+                        label = stringResource(R.string.nc_tab_all, notifications.size),
                         onClick = { selectedFilter = "ALL" }
                     )
                     NotificationFilterChip(
                         selected = selectedFilter == "COMMISSION",
-                        label = "العمولات 💰",
+                        label = stringResource(R.string.nc_tab_commissions),
                         onClick = { selectedFilter = "COMMISSION" }
                     )
                     NotificationFilterChip(
                         selected = selectedFilter == "REFERRAL",
-                        label = "الإحالات 👥",
+                        label = stringResource(R.string.nc_tab_referrals),
                         onClick = { selectedFilter = "REFERRAL" }
                     )
                     NotificationFilterChip(
                         selected = selectedFilter == "WITHDRAWAL",
-                        label = "السحوبات 🏦",
+                        label = stringResource(R.string.nc_tab_withdrawals),
                         onClick = { selectedFilter = "WITHDRAWAL" }
                     )
                 }
@@ -424,7 +426,7 @@ fun NotificationCenterDialog(
                         ) {
                             Icon(Icons.Default.DoneAll, contentDescription = null, tint = AyerCyan, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("تعيين الكل كمقروء", fontSize = 11.sp, color = AyerCyan, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.nc_mark_all_read), fontSize = 11.sp, color = AyerCyan, fontWeight = FontWeight.SemiBold)
                         }
                     } else {
                         Spacer(modifier = Modifier.width(1.dp))
@@ -440,7 +442,7 @@ fun NotificationCenterDialog(
                         ) {
                             Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("مسح الكل", fontSize = 11.sp, color = Color.Gray)
+                            Text(stringResource(R.string.nc_clear_all), fontSize = 11.sp, color = Color.Gray)
                         }
                     }
                 }
@@ -464,14 +466,14 @@ fun NotificationCenterDialog(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "لا توجد إشعارات في هذا القسم حالياً",
+                                text = stringResource(R.string.nc_empty_section),
                                 fontSize = 14.sp,
                                 color = Color.Gray,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "ستتلقى تنبيهاً فورياً عند انضمام إحالة جديدة أو نزول عمولة في رصيدك",
+                                text = stringResource(R.string.nc_empty_hint),
                                 fontSize = 11.sp,
                                 color = Color(0xFF7A6B92),
                                 textAlign = TextAlign.Center
@@ -672,7 +674,7 @@ fun NotificationItemCard(
                     )
                     if (notification.senderName != null) {
                         Text(
-                            text = "المصدر: ${notification.senderName}",
+                            text = stringResource(R.string.nc_source, notification.senderName),
                             fontSize = 10.sp,
                             color = AyerCyan,
                             fontWeight = FontWeight.SemiBold

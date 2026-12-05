@@ -1326,4 +1326,18 @@
     <string name="lb_you">Kamu</string>
     <string name="lb_cta_share">Siaran langsung dan ikut setiap hari untuk naik ke puncak</string>
     <string name="lb_your_points">Poin yang dihitung</string>
+    <string name="nc_title">Notifikasi</string>
+    <string name="nc_close">Tutup</string>
+    <string name="nc_subtitle">Peringatan kreator dan agen</string>
+    <string name="nc_unread_count">%1$d notifikasi belum dibaca</string>
+    <string name="nc_all_read">Semua notifikasi sudah dibaca</string>
+    <string name="nc_tab_all">Semua (%1$d)</string>
+    <string name="nc_tab_commissions">Komisi 💰</string>
+    <string name="nc_tab_referrals">Referal 👥</string>
+    <string name="nc_tab_withdrawals">Penarikan 🏦</string>
+    <string name="nc_mark_all_read">Tandai semua sudah dibaca</string>
+    <string name="nc_clear_all">Hapus semua</string>
+    <string name="nc_empty_section">Belum ada notifikasi di bagian ini</string>
+    <string name="nc_empty_hint">Kamu akan mendapat pemberitahuan saat referal baru bergabung atau komisi masuk ke saldo</string>
+    <string name="nc_source">Sumber: %1$s</string>
 </resources>

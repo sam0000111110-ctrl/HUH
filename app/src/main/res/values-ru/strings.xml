@@ -1326,4 +1326,18 @@
     <string name="lb_you">Вы</string>
     <string name="lb_cta_share">Выходите в эфир и участвуйте каждый день, чтобы подняться выше</string>
     <string name="lb_your_points">Ваши засчитанные баллы</string>
+    <string name="nc_title">Уведомления</string>
+    <string name="nc_close">Закрыть</string>
+    <string name="nc_subtitle">Оповещения об авторах и агентах</string>
+    <string name="nc_unread_count">%1$d непрочитанных уведомлений</string>
+    <string name="nc_all_read">Все уведомления прочитаны</string>
+    <string name="nc_tab_all">Все (%1$d)</string>
+    <string name="nc_tab_commissions">Комиссии 💰</string>
+    <string name="nc_tab_referrals">Рефералы 👥</string>
+    <string name="nc_tab_withdrawals">Выводы 🏦</string>
+    <string name="nc_mark_all_read">Отметить все как прочитанные</string>
+    <string name="nc_clear_all">Очистить все</string>
+    <string name="nc_empty_section">В этом разделе пока нет уведомлений</string>
+    <string name="nc_empty_hint">Вы сразу получите уведомление, когда присоединится новый реферал или придёт комиссия</string>
+    <string name="nc_source">Источник: %1$s</string>
 </resources>
