@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">HUH logo, friends</string>
     <string name="cd_search_streams">Search live streams</string>
     <string name="cd_close_search">Close search</string>
+    <string name="profile_visibility_public_title">Everyone</string>
+    <string name="profile_visibility_friends_title">Friends and followers only</string>
+    <string name="profile_visibility_private_title">Private and hidden</string>
+    <string name="dm_everyone_title">Everyone</string>
+    <string name="dm_everyone_desc">Any user can send you a private message</string>
+    <string name="dm_friends_title">Friends only</string>
+    <string name="dm_friends_desc">Private messages are allowed from added friends only</string>
+    <string name="dm_verified_vip_title">Verified and VIP only</string>
+    <string name="dm_verified_vip_desc">Only verified 18+ accounts and VIP package buyers are allowed</string>
+    <string name="dm_nobody_title">Private messages off</string>
+    <string name="dm_nobody_desc">Nobody can send you a private message</string>
 </resources>

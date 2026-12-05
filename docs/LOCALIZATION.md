@@ -129,8 +129,20 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   chat line and rendered to every viewer. A non-Arabic user still sees Arabic for a server-published
   gift or mission until the backend sends a code the app maps, or sends localized copy per request.
 
+- **Model defaults that are data.** `Models.kt` seeds a few fields with Arabic: `LiveStreamRoom.status`
+  ("نشط"), `hostCountry` ("العالم 🌐"), `category` ("موسيقى وتواصل"), `previewClipTitle`,
+  `previewBadge`, and `ChatParticipant.participantCountry`. Those values normally come from the
+  server and some are compared or stored, so the defaults stay as they are: a stream or participant
+  with no server value shows the Arabic default rather than a blank.
+- **Admin role names.** `AdminRoleScopes.displayNameArabic` returns the role labels shown in the admin
+  console ("مدير عام (Super Admin)" and the rest). Like the alert rows, they follow the admin's
+  Arabic, not the device locale.
+
 ## Not covered yet
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
   real device first, because a missing glyph renders as a box.
 - The store listing, privacy policy and the web pages.
+- `MatchChatType.title` and the rank badge fallback in `UserProfile.currentAgencyLevel` are still
+  Arabic in the model. They are rendered to users, so they need resource ids at their render sites
+  (`MatchScreen`, `MatchGlobeViews`, the profile widgets) rather than a translation of the model.

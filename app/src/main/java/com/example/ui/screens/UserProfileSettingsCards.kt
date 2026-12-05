@@ -158,7 +158,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.DirectMessagePermission
 import com.example.data.model.PointTransaction
+import com.example.data.model.ProfileVisibilityOption
 import com.example.data.model.ReportReasons
 import com.example.data.model.UserProfile
 import com.example.data.model.currentAgencyLevel
@@ -973,7 +975,7 @@ fun PrivacySettingsCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = option.title,
+                                    text = stringResource(option.titleRes()),
                                     fontSize = 10.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isSelected) Color.White else HuhTheme.colors.textPrimary,
@@ -1033,13 +1035,13 @@ fun PrivacySettingsCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = perm.title,
+                                        text = stringResource(perm.titleRes()),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) HuhTheme.colors.gold else HuhTheme.colors.textPrimary
                                     )
                                     Text(
-                                        text = perm.desc,
+                                        text = stringResource(perm.descRes()),
                                         fontSize = 10.sp,
                                         color = HuhTheme.colors.textSecondary
                                     )
@@ -1261,4 +1263,28 @@ fun ReportUserBottomSheet(
             }
         }
     )
+}
+
+/**
+ * Display copy for the privacy selectors lives in resources so it follows the device language;
+ * the enum keeps its Arabic text as the fallback for anything that reads it directly.
+ */
+private fun ProfileVisibilityOption.titleRes(): Int = when (this) {
+    ProfileVisibilityOption.PUBLIC -> R.string.profile_visibility_public_title
+    ProfileVisibilityOption.FRIENDS_ONLY -> R.string.profile_visibility_friends_title
+    ProfileVisibilityOption.PRIVATE_HIDDEN -> R.string.profile_visibility_private_title
+}
+
+private fun DirectMessagePermission.titleRes(): Int = when (this) {
+    DirectMessagePermission.EVERYONE -> R.string.dm_everyone_title
+    DirectMessagePermission.FRIENDS_ONLY -> R.string.dm_friends_title
+    DirectMessagePermission.VERIFIED_VIP_ONLY -> R.string.dm_verified_vip_title
+    DirectMessagePermission.NOBODY -> R.string.dm_nobody_title
+}
+
+private fun DirectMessagePermission.descRes(): Int = when (this) {
+    DirectMessagePermission.EVERYONE -> R.string.dm_everyone_desc
+    DirectMessagePermission.FRIENDS_ONLY -> R.string.dm_friends_desc
+    DirectMessagePermission.VERIFIED_VIP_ONLY -> R.string.dm_verified_vip_desc
+    DirectMessagePermission.NOBODY -> R.string.dm_nobody_desc
 }

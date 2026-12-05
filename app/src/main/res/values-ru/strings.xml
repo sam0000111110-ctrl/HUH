@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">Логотип HUH, друзья</string>
     <string name="cd_search_streams">Поиск прямых трансляций</string>
     <string name="cd_close_search">Закрыть поиск</string>
+    <string name="profile_visibility_public_title">Все</string>
+    <string name="profile_visibility_friends_title">Только друзья и подписчики</string>
+    <string name="profile_visibility_private_title">Приватный и скрытый</string>
+    <string name="dm_everyone_title">Все</string>
+    <string name="dm_everyone_desc">Любой пользователь может отправить вам личное сообщение</string>
+    <string name="dm_friends_title">Только друзья</string>
+    <string name="dm_friends_desc">Личные сообщения разрешены только от добавленных друзей</string>
+    <string name="dm_verified_vip_title">Только проверенные и VIP</string>
+    <string name="dm_verified_vip_desc">Только проверенные аккаунты 18+ и покупатели VIP-пакетов</string>
+    <string name="dm_nobody_title">Личные сообщения выключены</string>
+    <string name="dm_nobody_desc">Никто не может отправить вам личное сообщение</string>
 </resources>

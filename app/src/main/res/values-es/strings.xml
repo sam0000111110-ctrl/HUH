@@ -1497,4 +1497,15 @@
     <string name="cd_logo_friends">Logotipo de HUH, amigos</string>
     <string name="cd_search_streams">Buscar transmisiones en vivo</string>
     <string name="cd_close_search">Cerrar la búsqueda</string>
+    <string name="profile_visibility_public_title">Todos</string>
+    <string name="profile_visibility_friends_title">Solo amigos y seguidores</string>
+    <string name="profile_visibility_private_title">Privado y oculto</string>
+    <string name="dm_everyone_title">Todos</string>
+    <string name="dm_everyone_desc">Cualquier usuario puede enviarte un mensaje privado</string>
+    <string name="dm_friends_title">Solo amigos</string>
+    <string name="dm_friends_desc">Los mensajes privados solo se permiten de amigos añadidos</string>
+    <string name="dm_verified_vip_title">Solo verificados y VIP</string>
+    <string name="dm_verified_vip_desc">Solo cuentas verificadas 18+ y compradores de paquetes VIP</string>
+    <string name="dm_nobody_title">Mensajes privados desactivados</string>
+    <string name="dm_nobody_desc">Nadie puede enviarte un mensaje privado</string>
 </resources>
