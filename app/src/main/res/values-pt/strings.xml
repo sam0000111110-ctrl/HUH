@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Seu saldo de pontos não basta para desbloquear este conteúdo (%1$s pontos necessários)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s pontos descontados, continue revelando para ver a foto inteira</string>
     <string name="vm_unlock_success">Pontos descontados e conteúdo desbloqueado!</string>
+    <string name="report_reason_child_safety">Segurança infantil: conteúdo com menores ou exploração infantil</string>
+    <string name="vm_report_sent_child_safety">Denúncia enviada à equipe de moderação como caso urgente de segurança infantil</string>
 </resources>

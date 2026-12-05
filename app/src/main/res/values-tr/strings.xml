@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Bu içeriği açmak için puan bakiyeniz yetersiz (%1$s puan gerekli)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s puan düşüldü, fotoğrafın tamamı için kaydırmaya devam edin</string>
     <string name="vm_unlock_success">Puan düşüldü ve içerik açıldı!</string>
+    <string name="report_reason_child_safety">Çocuk güvenliği: reşit olmayanları içeren içerik veya çocuk istismarı</string>
+    <string name="vm_report_sent_child_safety">Bildirim, acil çocuk güvenliği vakası olarak moderasyon ekibine gönderildi</string>
 </resources>

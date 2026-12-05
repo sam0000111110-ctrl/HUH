@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Dein Punkteguthaben reicht nicht, um diesen Inhalt freizuschalten (%1$s Punkte nötig)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s Punkte abgezogen, weiter aufdecken für das ganze Foto</string>
     <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
+    <string name="report_reason_child_safety">Kinderschutz: Inhalte mit Minderjährigen oder Kindesausbeutung</string>
+    <string name="vm_report_sent_child_safety">Meldung als dringender Kinderschutzfall an das Moderationsteam gesendet</string>
 </resources>

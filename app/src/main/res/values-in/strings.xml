@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Saldo poin Anda tidak cukup untuk membuka konten ini (butuh %1$s poin)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s poin dipotong, terus geser untuk melihat foto penuh</string>
     <string name="vm_unlock_success">Poin dipotong dan konten terbuka!</string>
+    <string name="report_reason_child_safety">Keselamatan anak: konten yang melibatkan anak di bawah umur atau eksploitasi anak</string>
+    <string name="vm_report_sent_child_safety">Laporan dikirim ke tim moderasi sebagai kasus keselamatan anak yang mendesak</string>
 </resources>
