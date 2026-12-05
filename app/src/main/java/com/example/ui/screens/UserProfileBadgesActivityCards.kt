@@ -189,110 +189,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun BadgesAndAchievementsCard(
     onMilestoneClick: (UserMilestoneBadge) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    milestones: List<UserMilestoneBadge> = emptyList()
 ) {
-    val context = LocalContext.current
-    val milestones = remember {
-        listOf(
-            UserMilestoneBadge(
-                id = "star_host",
-                title = context.getString(R.string.up_ms_week_star),
-                subtitle = context.getString(R.string.up_ms_week_star_desc),
-                category = context.getString(R.string.up_ms_live),
-                icon = Icons.Default.Star,
-                rarityColor = Color(0xFFFBBF24),
-                rarityLabel = context.getString(R.string.up_gold),
-                isUnlocked = true,
-                progress = 50,
-                maxProgress = 50,
-                unlockedDate = "15 سبتمبر 2026",
-                rewardPoints = 1200
-            ),
-            UserMilestoneBadge(
-                id = "gift_hunter",
-                title = context.getString(R.string.up_ms_gift_hunter),
-                subtitle = context.getString(R.string.up_ms_gift_hunter_desc),
-                category = context.getString(R.string.up_ms_gifts),
-                icon = Icons.Default.CardGiftcard,
-                rarityColor = Color(0xFFFF2A85),
-                rarityLabel = context.getString(R.string.up_diamond),
-                isUnlocked = true,
-                progress = 10000,
-                maxProgress = 10000,
-                unlockedDate = "18 سبتمبر 2026",
-                rewardPoints = 2500
-            ),
-            UserMilestoneBadge(
-                id = "first_stream",
-                title = context.getString(R.string.up_ms_first_stream),
-                subtitle = context.getString(R.string.up_ms_first_stream_desc),
-                category = context.getString(R.string.up_ms_stream),
-                icon = Icons.Default.Videocam,
-                rarityColor = Color(0xFFCD7F32),
-                rarityLabel = context.getString(R.string.up_bronze),
-                isUnlocked = true,
-                progress = 1,
-                maxProgress = 1,
-                unlockedDate = "01 سبتمبر 2026",
-                rewardPoints = 300
-            ),
-            UserMilestoneBadge(
-                id = "global_connector",
-                title = context.getString(R.string.up_ms_global),
-                subtitle = context.getString(R.string.up_ms_global_desc),
-                category = context.getString(R.string.up_ms_random_match),
-                icon = Icons.Default.Public,
-                rarityColor = Color(0xFF38BDF8),
-                rarityLabel = context.getString(R.string.up_silver),
-                isUnlocked = true,
-                progress = 20,
-                maxProgress = 20,
-                unlockedDate = "10 سبتمبر 2026",
-                rewardPoints = 800
-            ),
-            UserMilestoneBadge(
-                id = "ayer_ambassador",
-                title = context.getString(R.string.up_ms_ambassador),
-                subtitle = context.getString(R.string.up_ms_ambassador_desc),
-                category = context.getString(R.string.up_ms_invites),
-                icon = Icons.Default.Groups,
-                rarityColor = Color(0xFFA855F7),
-                rarityLabel = context.getString(R.string.up_royal),
-                isUnlocked = false,
-                progress = 32,
-                maxProgress = 50,
-                rewardPoints = 3000
-            ),
-            UserMilestoneBadge(
-                id = "challenge_king",
-                title = context.getString(R.string.up_ms_challenge_king),
-                subtitle = context.getString(R.string.up_ms_challenge_king_desc),
-                category = context.getString(R.string.up_ms_pk),
-                icon = Icons.Default.MilitaryTech,
-                rarityColor = Color(0xFFEF4444),
-                rarityLabel = context.getString(R.string.up_legendary),
-                isUnlocked = false,
-                progress = 9,
-                maxProgress = 15,
-                rewardPoints = 2000
-            ),
-            UserMilestoneBadge(
-                id = "vip_elite",
-                title = context.getString(R.string.up_ms_vip_elite),
-                subtitle = context.getString(R.string.up_ms_vip_elite_desc),
-                category = context.getString(R.string.up_ms_rank),
-                icon = Icons.Default.WorkspacePremium,
-                rarityColor = Color(0xFF10B981),
-                rarityLabel = context.getString(R.string.up_master),
-                isUnlocked = true,
-                progress = 1,
-                maxProgress = 1,
-                unlockedDate = "12 سبتمبر 2026",
-                rewardPoints = 5000
-            )
-        )
-    }
-
     val unlockedCount = milestones.count { it.isUnlocked }
 
     Card(
@@ -336,43 +235,73 @@ fun BadgesAndAchievementsCard(
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
-                        Text(
-                            text = stringResource(R.string.up_badges_unlocked, unlockedCount, milestones.size),
-                            fontSize = 11.sp,
-                            color = HuhTheme.colors.textTertiary
-                        )
+                        if (milestones.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.up_badges_unlocked, unlockedCount, milestones.size),
+                                fontSize = 11.sp,
+                                color = HuhTheme.colors.textTertiary
+                            )
+                        }
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = HuhTheme.colors.gold.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, HuhTheme.colors.gold.copy(alpha = 0.35f))
-                ) {
-                    Text(
-                        text = "🏆 $unlockedCount/${milestones.size}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.gold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                if (milestones.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = HuhTheme.colors.gold.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, HuhTheme.colors.gold.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = "🏆 $unlockedCount/${milestones.size}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HuhTheme.colors.gold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Horizontal Scrollable Row
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("badges_horizontal_row"),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(milestones) { badge ->
-                    MilestoneBadgeItem(
-                        badge = badge,
-                        onClick = { onMilestoneClick(badge) }
+            if (milestones.isEmpty()) {
+                // The backend does not supply milestone data yet, so there is nothing real to
+                // show. Render an empty state instead of placeholder badges that look earned.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp)
+                        .testTag("badges_empty_state"),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = HuhTheme.colors.textTertiary.copy(alpha = 0.6f),
+                        modifier = Modifier.size(28.dp)
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.up_badges_empty),
+                        fontSize = 12.sp,
+                        color = HuhTheme.colors.textTertiary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                // Horizontal Scrollable Row
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("badges_horizontal_row"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(milestones) { badge ->
+                        MilestoneBadgeItem(
+                            badge = badge,
+                            onClick = { onMilestoneClick(badge) }
+                        )
+                    }
                 }
             }
         }
