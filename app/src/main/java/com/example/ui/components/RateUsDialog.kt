@@ -56,10 +56,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -80,11 +82,11 @@ fun RateUsDialog(
     var isSubmitted by remember { mutableStateOf(false) }
 
     val feedbackTags = listOf(
-        "⚡ مكالمات WebRTC سريعة",
-        "🌐 ترجمة فورية دقيقة",
-        "🎁 هدايا وتفاعل مباشر",
-        "🛡️ أمان ومستخدمون حقيقيون",
-        "💎 باقات نقاط ومكافآت"
+        stringResource(R.string.rate_highlight_calls),
+        stringResource(R.string.rate_highlight_translation),
+        stringResource(R.string.rate_highlight_gifts),
+        stringResource(R.string.rate_highlight_safety),
+        stringResource(R.string.rate_highlight_packages)
     )
 
     Dialog(
@@ -124,7 +126,7 @@ fun RateUsDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "إغلاق",
+                            contentDescription = stringResource(R.string.friends_close),
                             tint = HuhTheme.colors.textSecondary
                         )
                     }
@@ -147,7 +149,7 @@ fun RateUsDialog(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "$completedMissionsCount مهمات مكتملة! 🎉",
+                                    text = stringResource(R.string.rate_missions_completed, completedMissionsCount),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AyerGold
@@ -187,7 +189,7 @@ fun RateUsDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = if (isSubmitted) "شكراً جزيلاً لتقييمك!" else "هل يعجبك تطبيق Ayer؟",
+                    text = if (isSubmitted) stringResource(R.string.rate_thanks) else stringResource(R.string.rate_question),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = HuhTheme.colors.textPrimary,
@@ -198,9 +200,9 @@ fun RateUsDialog(
 
                 Text(
                     text = if (isSubmitted)
-                        "رأيك يساعدنا على الاستمرار في تطوير تجربة تعارف وبث مباشر بأعلى معايير الجودة."
+                        stringResource(R.string.rate_subtitle)
                     else
-                        "لقد أتممت مهماتك اليومية بنجاح! يسعدنا جداً معرفة تقييمك لمساعدتنا على تقديم أفضل جودة لمكالماتك وتجربتك.",
+                        stringResource(R.string.rate_missions_subtitle),
                     fontSize = 13.sp,
                     color = HuhTheme.colors.textSecondary,
                     textAlign = TextAlign.Center,
@@ -225,7 +227,7 @@ fun RateUsDialog(
 
                             Icon(
                                 imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.Star,
-                                contentDescription = "نجمة $i",
+                                contentDescription = stringResource(R.string.rate_star_content_description, i),
                                 tint = if (isSelected) AyerGold else HuhTheme.colors.outline,
                                 modifier = Modifier
                                     .size(38.dp)
@@ -245,11 +247,11 @@ fun RateUsDialog(
 
                     // Dynamic mood label
                     val ratingLabel = when (rating) {
-                        5 -> "ممتاز جداً! أسطوري ❤️🔥"
-                        4 -> "رائع جداً وممتع! 😊"
-                        3 -> "جيد، وهناك مجال للتحسين 👍"
-                        2 -> "مقبول 😐"
-                        else -> "يحتاج لتطوير 😕"
+                        5 -> stringResource(R.string.rate_star_5)
+                        4 -> stringResource(R.string.rate_star_4)
+                        3 -> stringResource(R.string.rate_star_3)
+                        2 -> stringResource(R.string.rate_star_2)
+                        else -> stringResource(R.string.rate_star_1)
                     }
 
                     Text(
@@ -263,7 +265,7 @@ fun RateUsDialog(
 
                     // Optional Feedback Feature Chips
                     Text(
-                        text = "ما أكثر ما يعجبك في Ayer؟ (اختياري)",
+                        text = stringResource(R.string.rate_what_you_like),
                         fontSize = 12.sp,
                         color = HuhTheme.colors.textSecondary,
                         modifier = Modifier.fillMaxWidth(),
@@ -347,7 +349,7 @@ fun RateUsDialog(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "تقييم على Google Play ⭐",
+                                text = stringResource(R.string.rate_on_play),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
@@ -362,7 +364,7 @@ fun RateUsDialog(
                         modifier = Modifier.testTag("rate_later_btn")
                     ) {
                         Text(
-                            text = "سأقوم بالتقييم لاحقاً",
+                            text = stringResource(R.string.rate_later),
                             fontSize = 13.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -387,7 +389,7 @@ fun RateUsDialog(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "تم تسجيل تقييمك بنجاح. نتمنى لك أوقاتاً ممتعة ومحادثات مميزة!",
+                                text = stringResource(R.string.rate_submitted),
                                 fontSize = 13.sp,
                                 color = Color.White,
                                 lineHeight = 18.sp
@@ -405,7 +407,7 @@ fun RateUsDialog(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary)
                     ) {
-                        Text("متابعة الاستخدام", fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.rate_continue), fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }

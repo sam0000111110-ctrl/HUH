@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -149,12 +150,12 @@ fun MinimalCallOverlay(
             ) {
                 Icon(
                     imageVector = Icons.Default.Videocam,
-                    contentDescription = "الكاميرا الخاصة بي",
+                    contentDescription = stringResource(R.string.call_self_camera),
                     tint = AyerGold,
                     modifier = Modifier.size(30.dp)
                 )
                 Text(
-                    text = if (callSession.isFrontCamera) "أمامي" else "خلفي",
+                    text = if (callSession.isFrontCamera) stringResource(R.string.call_camera_front) else stringResource(R.string.call_camera_back),
                     color = Color.White,
                     fontSize = 9.sp,
                     modifier = Modifier
@@ -292,7 +293,7 @@ fun MinimalCallOverlay(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "${callSession.pointsCostPerMinute} 🪙/د",
+                                    text = stringResource(R.string.call_cost_per_minute, callSession.pointsCostPerMinute),
                                     color = AyerGold,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -311,7 +312,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "خيارات المكالمة",
+                            contentDescription = stringResource(R.string.call_options),
                             tint = Color.White
                         )
                     }
@@ -321,10 +322,10 @@ fun MinimalCallOverlay(
 
                 // Network & Adaptive Bitrate Status Banner
                 val networkText = when {
-                    callSession.isNetworkWeak -> "⚠️ ضعف اتصال: تم خفض الفيديو وحفظ صفاء الصوت (Audio Priority) ⚡"
-                    callSession.qualityMode == CallQualityMode.DATA_SAVER -> "📶 وضع توفير البيانات: جودة 360p منخفضة الباندويدث"
-                    callSession.qualityMode == CallQualityMode.HIGH_DEFINITION -> "💎 جودة فائقة: 1080p Full HD"
-                    else -> "⚡ LiveKit SFU: تكيف تلقائي ذكي (Adaptive Simulcast)"
+                    callSession.isNetworkWeak -> stringResource(R.string.call_network_weak)
+                    callSession.qualityMode == CallQualityMode.DATA_SAVER -> stringResource(R.string.call_banner_data_saver)
+                    callSession.qualityMode == CallQualityMode.HIGH_DEFINITION -> stringResource(R.string.call_banner_hd)
+                    else -> stringResource(R.string.call_banner_adaptive)
                 }
 
                 Surface(
@@ -392,7 +393,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = if (callSession.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                            contentDescription = "كتم الصوت",
+                            contentDescription = stringResource(R.string.match_mute_audio),
                             tint = Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -411,7 +412,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = if (callSession.isCameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                            contentDescription = "الكاميرا",
+                            contentDescription = stringResource(R.string.call_self_camera),
                             tint = Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -427,7 +428,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CallEnd,
-                            contentDescription = "إنهاء المكالمة",
+                            contentDescription = stringResource(R.string.match_end_call),
                             tint = Color.White,
                             modifier = Modifier.size(36.dp)
                         )
@@ -443,7 +444,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Cameraswitch,
-                            contentDescription = "قلب الكاميرا",
+                            contentDescription = stringResource(R.string.call_flip_camera),
                             tint = Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -462,7 +463,7 @@ fun MinimalCallOverlay(
                     ) {
                         Icon(
                             imageVector = if (callSession.isSpeakerOn) Icons.Default.VolumeUp else Icons.Default.VolumeDown,
-                            contentDescription = "مكبر الصوت",
+                            contentDescription = stringResource(R.string.match_speaker),
                             tint = if (callSession.isSpeakerOn) Color.Black else Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -485,13 +486,13 @@ fun MinimalCallOverlay(
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = "إعدادات المكالمة المتقدمة (LiveKit SFU)",
+                    text = stringResource(R.string.call_advanced_title),
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "تحكم في استهلاك البيانات وجودة البث الصوتي والمرئي",
+                    text = stringResource(R.string.call_advanced_subtitle),
                     color = Color.LightGray,
                     fontSize = 11.sp
                 )
@@ -499,16 +500,16 @@ fun MinimalCallOverlay(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Quality Modes Selector
-                Text(text = "وضع جودة البث الفيديو:", color = AyerGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = stringResource(R.string.call_quality_label), color = AyerGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val modes = listOf(
-                        Triple(CallQualityMode.ADAPTIVE_SMART, "تلقائي ذكي ⚡", "Simulcast"),
-                        Triple(CallQualityMode.DATA_SAVER, "توفير بيانات 📶", "360p"),
-                        Triple(CallQualityMode.HIGH_DEFINITION, "فائق الدقة 💎", "1080p")
+                        Triple(CallQualityMode.ADAPTIVE_SMART, stringResource(R.string.call_quality_adaptive), "Simulcast"),
+                        Triple(CallQualityMode.DATA_SAVER, stringResource(R.string.call_quality_data_saver), "360p"),
+                        Triple(CallQualityMode.HIGH_DEFINITION, stringResource(R.string.call_quality_hd), "1080p")
                     )
                     modes.forEach { (mode, title, label) ->
                         val isSelected = callSession.qualityMode == mode
@@ -557,8 +558,8 @@ fun MinimalCallOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "أولوية الصوت عند ضعف الشبكة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(text = "يضمن استمرار الصوت بدون تقطيع حتى لو توقف الفيديو", color = Color.LightGray, fontSize = 10.sp)
+                        Text(text = stringResource(R.string.call_audio_priority_title), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.call_audio_priority_subtitle), color = Color.LightGray, fontSize = 10.sp)
                     }
                     Switch(
                         checked = callSession.isAudioPriorityWhenWeak,
@@ -579,8 +580,8 @@ fun MinimalCallOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "الترجمة الفورية للمكالمة (Live Captions)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(text = "ترجمة حية فورية تظهر أسفل الشاشة للطرفين", color = Color.LightGray, fontSize = 10.sp)
+                        Text(text = stringResource(R.string.call_captions_title), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.call_captions_subtitle), color = Color.LightGray, fontSize = 10.sp)
                     }
                     Switch(
                         checked = callSession.isTranslationEnabled,
