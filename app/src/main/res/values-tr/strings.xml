@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">%1$s ile arama reddedildi</string>
     <string name="vm_call_log_failed">%1$s ile arama tamamlanamadı</string>
     <string name="vm_call_log_ended_duration">Arama sona erdi (gerçek süre: %1$s dk %2$s sn)</string>
+    <string name="vm_default_user_name">HUH kullanıcısı</string>
+    <string name="vm_default_country_globe">Dünya geneli 🌐</string>
+    <string name="vm_default_country">Dünya geneli</string>
+    <string name="vm_default_self_name">Ben</string>
+    <string name="vm_default_host_name">HUH sunucusu</string>
+    <string name="vm_stream_system_sender">Güvenlik sistemi</string>
+    <string name="vm_stream_welcome_host">Canlı yayınınıza hoş geldiniz! Sesi kapatmak, kamerayı değiştirmek veya yayını duraklatmak için kontrolleri kullanın.</string>
+    <string name="vm_stream_live_now">LiveKit SFU üzerinden canlı yayındasınız 🔴</string>
+    <string name="vm_stream_welcome_viewer">%1$s yayınına hoş geldiniz! Lütfen topluluk kurallarına uyun ve saygılı olun.</string>
+    <string name="vm_gift_sent_to_host">%1$s sunucuya %2$s gönderdi!</string>
+    <string name="vm_default_caller_name">Arayan</string>
+    <string name="vm_daily_mission_completed">Günlük görev tamamlandı ve alındı!</string>
+    <string name="vm_default_reporter_name">Kullanıcı</string>
+    <string name="vm_profile_fallback_name">Hesabınız</string>
+    <string name="vm_profile_fallback_country">Belirtilmemiş</string>
+    <string name="vm_profile_fallback_agency">Ajans yok</string>
+    <string name="vm_friend_request_sent">%1$s kişisine arkadaşlık isteği gönderildi ✅</string>
+    <string name="vm_friendship_accepted_now">Arkadaşlık kabul edildi</string>
+    <string name="vm_friendship_blocked">Kullanıcı engellendi</string>
 </resources>

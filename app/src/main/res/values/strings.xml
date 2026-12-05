@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">تم رفض المكالمة مع %1$s</string>
     <string name="vm_call_log_failed">تعذر إتمام المكالمة مع %1$s</string>
     <string name="vm_call_log_ended_duration">انتهت المكالمة (المدة الفعلية: %1$s دقيقة و %2$s ثانية)</string>
+    <string name="vm_default_user_name">مستخدم HUH</string>
+    <string name="vm_default_country_globe">العالم 🌐</string>
+    <string name="vm_default_country">العالم</string>
+    <string name="vm_default_self_name">أنا</string>
+    <string name="vm_default_host_name">مضيف HUH</string>
+    <string name="vm_stream_system_sender">نظام الأمان</string>
+    <string name="vm_stream_welcome_host">مرحباً بك في بثك المباشر! استخدم أدوات التحكم لكتم الصوت، تبديل الكاميرا، أو إيقاف البث مؤقتاً.</string>
+    <string name="vm_stream_live_now">أنت الآن على الهواء مباشرة عبر LiveKit SFU 🔴</string>
+    <string name="vm_stream_welcome_viewer">مرحباً بك في بث %1$s! يُرجى الالتزام بسياسات المجتمع والاحترام المتبادل.</string>
+    <string name="vm_gift_sent_to_host">أرسل %1$s %2$s إلى المضيف!</string>
+    <string name="vm_default_caller_name">متصل</string>
+    <string name="vm_daily_mission_completed">تم إكمال ومطالبة المهمة اليومية بنجاح!</string>
+    <string name="vm_default_reporter_name">المستخدم</string>
+    <string name="vm_profile_fallback_name">حسابك</string>
+    <string name="vm_profile_fallback_country">غير محدد</string>
+    <string name="vm_profile_fallback_agency">بدون وكالة</string>
+    <string name="vm_friend_request_sent">تم إرسال طلب الصداقة إلى %1$s ✅</string>
+    <string name="vm_friendship_accepted_now">تم قبول الصداقة الآن</string>
+    <string name="vm_friendship_blocked">تم حظر المستخدم</string>
 </resources>

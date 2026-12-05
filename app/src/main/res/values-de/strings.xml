@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">Anruf mit %1$s wurde abgelehnt</string>
     <string name="vm_call_log_failed">Der Anruf mit %1$s kam nicht zustande</string>
     <string name="vm_call_log_ended_duration">Anruf beendet (Dauer: %1$s Min. %2$s Sek.)</string>
+    <string name="vm_default_user_name">HUH-Nutzer</string>
+    <string name="vm_default_country_globe">Weltweit 🌐</string>
+    <string name="vm_default_country">Weltweit</string>
+    <string name="vm_default_self_name">Ich</string>
+    <string name="vm_default_host_name">HUH-Host</string>
+    <string name="vm_stream_system_sender">Sicherheitssystem</string>
+    <string name="vm_stream_welcome_host">Willkommen in deinem Live-Stream! Nutze die Steuerung zum Stummschalten, Kamerawechsel oder Pausieren.</string>
+    <string name="vm_stream_live_now">Du bist jetzt live über LiveKit SFU 🔴</string>
+    <string name="vm_stream_welcome_viewer">Willkommen im Stream von %1$s! Bitte beachte die Community-Regeln und sei respektvoll.</string>
+    <string name="vm_gift_sent_to_host">Hat %1$s %2$s an den Host gesendet!</string>
+    <string name="vm_default_caller_name">Anrufer</string>
+    <string name="vm_daily_mission_completed">Tagesmission abgeschlossen und abgeholt!</string>
+    <string name="vm_default_reporter_name">Der Nutzer</string>
+    <string name="vm_profile_fallback_name">Dein Konto</string>
+    <string name="vm_profile_fallback_country">Nicht angegeben</string>
+    <string name="vm_profile_fallback_agency">Keine Agentur</string>
+    <string name="vm_friend_request_sent">Freundschaftsanfrage an %1$s gesendet ✅</string>
+    <string name="vm_friendship_accepted_now">Freundschaft angenommen</string>
+    <string name="vm_friendship_blocked">Nutzer blockiert</string>
 </resources>

@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">Звонок с %1$s отклонён</string>
     <string name="vm_call_log_failed">Звонок с %1$s не состоялся</string>
     <string name="vm_call_log_ended_duration">Звонок завершён (фактическая длительность: %1$s мин %2$s с)</string>
+    <string name="vm_default_user_name">Пользователь HUH</string>
+    <string name="vm_default_country_globe">Весь мир 🌐</string>
+    <string name="vm_default_country">Весь мир</string>
+    <string name="vm_default_self_name">Я</string>
+    <string name="vm_default_host_name">Ведущий HUH</string>
+    <string name="vm_stream_system_sender">Система безопасности</string>
+    <string name="vm_stream_welcome_host">Добро пожаловать в ваш прямой эфир! Управляйте звуком, камерой и паузой эфира.</string>
+    <string name="vm_stream_live_now">Вы в эфире через LiveKit SFU 🔴</string>
+    <string name="vm_stream_welcome_viewer">Добро пожаловать в эфир %1$s! Соблюдайте правила сообщества и уважайте других.</string>
+    <string name="vm_gift_sent_to_host">%1$s отправил %2$s ведущему!</string>
+    <string name="vm_default_caller_name">Звонящий</string>
+    <string name="vm_daily_mission_completed">Ежедневное задание выполнено и награда получена!</string>
+    <string name="vm_default_reporter_name">Пользователь</string>
+    <string name="vm_profile_fallback_name">Ваш аккаунт</string>
+    <string name="vm_profile_fallback_country">Не указано</string>
+    <string name="vm_profile_fallback_agency">Без агентства</string>
+    <string name="vm_friend_request_sent">Заявка в друзья отправлена: %1$s ✅</string>
+    <string name="vm_friendship_accepted_now">Дружба принята</string>
+    <string name="vm_friendship_blocked">Пользователь заблокирован</string>
 </resources>

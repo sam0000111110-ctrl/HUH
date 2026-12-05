@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">Panggilan dengan %1$s ditolak</string>
     <string name="vm_call_log_failed">Panggilan dengan %1$s gagal tersambung</string>
     <string name="vm_call_log_ended_duration">Panggilan berakhir (durasi sebenarnya: %1$s mnt %2$s dtk)</string>
+    <string name="vm_default_user_name">Pengguna HUH</string>
+    <string name="vm_default_country_globe">Seluruh dunia 🌐</string>
+    <string name="vm_default_country">Seluruh dunia</string>
+    <string name="vm_default_self_name">Saya</string>
+    <string name="vm_default_host_name">Host HUH</string>
+    <string name="vm_stream_system_sender">Sistem keamanan</string>
+    <string name="vm_stream_welcome_host">Selamat datang di siaran langsung Anda! Gunakan kontrol untuk membisukan, mengganti kamera, atau menjeda siaran.</string>
+    <string name="vm_stream_live_now">Anda sekarang live lewat LiveKit SFU 🔴</string>
+    <string name="vm_stream_welcome_viewer">Selamat datang di siaran %1$s! Patuhi aturan komunitas dan saling menghormati.</string>
+    <string name="vm_gift_sent_to_host">%1$s mengirim %2$s ke host!</string>
+    <string name="vm_default_caller_name">Penelepon</string>
+    <string name="vm_daily_mission_completed">Misi harian selesai dan diklaim!</string>
+    <string name="vm_default_reporter_name">Pengguna</string>
+    <string name="vm_profile_fallback_name">Akun Anda</string>
+    <string name="vm_profile_fallback_country">Belum diatur</string>
+    <string name="vm_profile_fallback_agency">Tanpa agensi</string>
+    <string name="vm_friend_request_sent">Permintaan pertemanan dikirim ke %1$s ✅</string>
+    <string name="vm_friendship_accepted_now">Pertemanan diterima</string>
+    <string name="vm_friendship_blocked">Pengguna diblokir</string>
 </resources>

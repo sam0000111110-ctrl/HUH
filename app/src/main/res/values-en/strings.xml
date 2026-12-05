@@ -1269,4 +1269,23 @@
     <string name="vm_call_log_declined">Call with %1$s was declined</string>
     <string name="vm_call_log_failed">The call with %1$s could not connect</string>
     <string name="vm_call_log_ended_duration">Call ended (actual duration: %1$s min %2$s sec)</string>
+    <string name="vm_default_user_name">HUH user</string>
+    <string name="vm_default_country_globe">Worldwide 🌐</string>
+    <string name="vm_default_country">Worldwide</string>
+    <string name="vm_default_self_name">Me</string>
+    <string name="vm_default_host_name">HUH host</string>
+    <string name="vm_stream_system_sender">Safety system</string>
+    <string name="vm_stream_welcome_host">Welcome to your live stream! Use the controls to mute, switch camera, or pause the stream.</string>
+    <string name="vm_stream_live_now">You are live now over LiveKit SFU 🔴</string>
+    <string name="vm_stream_welcome_viewer">Welcome to %1$s\'s stream! Please follow the community rules and be respectful.</string>
+    <string name="vm_gift_sent_to_host">Sent %1$s %2$s to the host!</string>
+    <string name="vm_default_caller_name">Caller</string>
+    <string name="vm_daily_mission_completed">Daily mission completed and claimed!</string>
+    <string name="vm_default_reporter_name">The user</string>
+    <string name="vm_profile_fallback_name">Your account</string>
+    <string name="vm_profile_fallback_country">Not set</string>
+    <string name="vm_profile_fallback_agency">No agency</string>
+    <string name="vm_friend_request_sent">Friend request sent to %1$s ✅</string>
+    <string name="vm_friendship_accepted_now">Friendship accepted</string>
+    <string name="vm_friendship_blocked">User blocked</string>
 </resources>
