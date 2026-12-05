@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">دفعة أرباح وعمولة جديدة 💰</string>
     <string name="notif_fallback_earnings_body">تم إضافة أرباحك إلى محفظتك</string>
     <string name="notif_fallback_generic_body">إشعار جديد من تطبيق Ayer</string>
+    <string name="badge_live_card_title">شارة البث المباشر 🎖️</string>
+    <string name="badge_live_empty">ابدأ البث لتحصل على أول شارة</string>
+    <string name="badge_live_next_level">المستوى التالي: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">وصلت لأعلى مستوى! 👑</string>
+    <string name="badge_live_hours_label">ساعات البث</string>
+    <string name="badge_live_hours_value">%1$s ساعة</string>
+    <string name="badge_live_views_label">إجمالي المشاهدات</string>
 </resources>

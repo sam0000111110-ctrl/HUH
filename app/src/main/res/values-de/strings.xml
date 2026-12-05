@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Neue Einnahmen und Provision 💰</string>
     <string name="notif_fallback_earnings_body">Deine Einnahmen wurden deiner Wallet gutgeschrieben</string>
     <string name="notif_fallback_generic_body">Neue Benachrichtigung von Ayer</string>
+    <string name="badge_live_card_title">Live-Badge 🎖️</string>
+    <string name="badge_live_empty">Geh live und verdiene dein erstes Abzeichen</string>
+    <string name="badge_live_next_level">Nächste Stufe: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">Du hast die höchste Stufe erreicht! 👑</string>
+    <string name="badge_live_hours_label">Sende-Stunden</string>
+    <string name="badge_live_hours_value">%1$s Stunden</string>
+    <string name="badge_live_views_label">Aufrufe insgesamt</string>
 </resources>

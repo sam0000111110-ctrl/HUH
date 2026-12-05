@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Новый доход и комиссия 💰</string>
     <string name="notif_fallback_earnings_body">Ваш доход добавлен в кошелёк</string>
     <string name="notif_fallback_generic_body">Новое уведомление от Ayer</string>
+    <string name="badge_live_card_title">Бейдж эфира 🎖️</string>
+    <string name="badge_live_empty">Начните эфир, чтобы получить первый бейдж</string>
+    <string name="badge_live_next_level">Следующий уровень: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">Вы достигли максимального уровня! 👑</string>
+    <string name="badge_live_hours_label">Часы эфира</string>
+    <string name="badge_live_hours_value">%1$s ч</string>
+    <string name="badge_live_views_label">Всего просмотров</string>
 </resources>

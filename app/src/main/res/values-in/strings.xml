@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Pendapatan dan komisi baru 💰</string>
     <string name="notif_fallback_earnings_body">Pendapatanmu ditambahkan ke dompet</string>
     <string name="notif_fallback_generic_body">Notifikasi baru dari Ayer</string>
+    <string name="badge_live_card_title">Lencana siaran 🎖️</string>
+    <string name="badge_live_empty">Mulai siaran untuk mendapat lencana pertama</string>
+    <string name="badge_live_next_level">Level berikutnya: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">Kamu mencapai level tertinggi! 👑</string>
+    <string name="badge_live_hours_label">Jam siaran</string>
+    <string name="badge_live_hours_value">%1$s jam</string>
+    <string name="badge_live_views_label">Total tayangan</string>
 </resources>

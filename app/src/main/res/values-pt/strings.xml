@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Novos ganhos e comissão 💰</string>
     <string name="notif_fallback_earnings_body">Os teus ganhos foram adicionados à carteira</string>
     <string name="notif_fallback_generic_body">Nova notificação do Ayer</string>
+    <string name="badge_live_card_title">Distintivo de direto 🎖️</string>
+    <string name="badge_live_empty">Começa a transmitir para ganhar o primeiro distintivo</string>
+    <string name="badge_live_next_level">Nível seguinte: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">Chegaste ao nível máximo! 👑</string>
+    <string name="badge_live_hours_label">Horas de transmissão</string>
+    <string name="badge_live_hours_value">%1$s horas</string>
+    <string name="badge_live_views_label">Visualizações totais</string>
 </resources>

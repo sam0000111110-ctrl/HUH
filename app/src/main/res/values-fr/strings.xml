@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Nouveaux gains et commission 💰</string>
     <string name="notif_fallback_earnings_body">Vos gains ont été ajoutés à votre portefeuille</string>
     <string name="notif_fallback_generic_body">Nouvelle notification d\'Ayer</string>
+    <string name="badge_live_card_title">Badge de direct 🎖️</string>
+    <string name="badge_live_empty">Lancez un direct pour obtenir votre premier badge</string>
+    <string name="badge_live_next_level">Niveau suivant : %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">Vous avez atteint le niveau maximum ! 👑</string>
+    <string name="badge_live_hours_label">Heures de diffusion</string>
+    <string name="badge_live_hours_value">%1$s heures</string>
+    <string name="badge_live_views_label">Vues au total</string>
 </resources>
