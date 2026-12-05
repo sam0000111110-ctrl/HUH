@@ -1603,7 +1603,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 is CallInitiationOutcome.Blocked -> {
                     disposeWebRTCResources()
                     _activeCallSession.value = null
-                    _uiNotice.value = outcome.reasonArabic
+                    _uiNotice.value = msg(outcome.reasonRes, *outcome.reasonArgs.toTypedArray())
                     if (friendIdForChatLog != null) {
                         appendCallLogToPrivateChat(
                             friendId = friendIdForChatLog,
@@ -1714,7 +1714,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             when (outcome) {
                 is CallInitiationOutcome.Blocked -> {
-                    _uiNotice.value = outcome.reasonArabic
+                    _uiNotice.value = msg(outcome.reasonRes, *outcome.reasonArgs.toTypedArray())
                 }
                 is CallInitiationOutcome.Ready -> {
                     activeCallMaxDurationSeconds = outcome.maxDurationSeconds
