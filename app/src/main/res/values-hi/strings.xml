@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">आपका पॉइंट बैलेंस इस सामग्री को खोलने के लिए काफ़ी नहीं है (%1$s पॉइंट चाहिए)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s पॉइंट कटे, पूरी तस्वीर देखने के लिए खिसकाते रहें</string>
     <string name="vm_unlock_success">पॉइंट कटे और सामग्री खुल गई!</string>
+    <string name="report_reason_child_safety">बाल सुरक्षा: नाबालिग से जुड़ी सामग्री या बाल शोषण</string>
+    <string name="vm_report_sent_child_safety">रिपोर्ट बाल सुरक्षा के अत्यावश्यक मामले के रूप में मॉडरेशन टीम को भेजी गई</string>
 </resources>

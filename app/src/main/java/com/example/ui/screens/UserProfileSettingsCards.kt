@@ -148,6 +148,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -157,23 +158,23 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.ui.text.AppCopyKeys
-import com.example.ui.text.appCopy
-import androidx.compose.ui.res.stringResource
 import com.example.data.model.PointTransaction
+import com.example.data.model.ReportReasons
 import com.example.data.model.UserProfile
 import com.example.data.model.currentAgencyLevel
 import com.example.data.remote.FeatureFlagsDto
 import com.example.ui.AyerViewModel
-import com.example.ui.components.ReceivedGiftsStrip
 import com.example.ui.components.AgeVerifiedBadge
 import com.example.ui.components.BroadcastBadgeWidget
 import com.example.ui.components.DailyMissionsCard
-import com.example.ui.components.LeaderboardComponent
 import com.example.ui.components.LanguageSelectionBottomSheet
 import com.example.ui.components.LanguageSelectionSettingRow
+import com.example.ui.components.LeaderboardComponent
+import com.example.ui.components.ReceivedGiftsStrip
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
+import com.example.ui.text.AppCopyKeys
+import com.example.ui.text.appCopy
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.HuhTheme
 import com.example.util.QrMatrixGenerator
@@ -1133,13 +1134,15 @@ fun ReportUserBottomSheet(
     var selectedReasonIndex by remember { mutableIntStateOf(0) }
     var detailsText by remember { mutableStateOf("") }
 
+    // label the user reads to the value the server receives. Only the child-safety row differs:
+    // it sends the token the backend escalates, the rest keep sending their label as before.
     val predefinedReasons = listOf(
-        stringResource(R.string.up_reason_misconduct),
-        stringResource(R.string.up_reason_explicit),
-        stringResource(R.string.up_reason_impersonation),
-        stringResource(R.string.up_reason_spam),
-        stringResource(R.string.up_reason_underage),
-        stringResource(R.string.up_reason_other)
+        stringResource(R.string.up_reason_misconduct) to stringResource(R.string.up_reason_misconduct),
+        stringResource(R.string.up_reason_explicit) to stringResource(R.string.up_reason_explicit),
+        stringResource(R.string.up_reason_impersonation) to stringResource(R.string.up_reason_impersonation),
+        stringResource(R.string.up_reason_spam) to stringResource(R.string.up_reason_spam),
+        stringResource(R.string.up_reason_underage) to ReportReasons.CHILD_SAFETY,
+        stringResource(R.string.up_reason_other) to stringResource(R.string.up_reason_other)
     )
 
     AlertDialog(
@@ -1210,7 +1213,7 @@ fun ReportUserBottomSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = reason,
+                                text = reason.first,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) Color(0xFFFF2A85) else HuhTheme.colors.textPrimary
@@ -1243,7 +1246,7 @@ fun ReportUserBottomSheet(
             Button(
                 onClick = {
                     val chosenReason = predefinedReasons[selectedReasonIndex]
-                    onSubmitReport(chosenReason, detailsText)
+                    onSubmitReport(chosenReason.second, detailsText)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2A85)),
                 modifier = Modifier

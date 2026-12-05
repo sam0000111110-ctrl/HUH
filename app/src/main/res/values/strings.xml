@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى (%1$s نقطة مطلوبة)</string>
     <string name="vm_unlock_points_deducted_continue">تم خصم %1$s نقطة - استمر في المسح لإظهار الصورة كاملة</string>
     <string name="vm_unlock_success">تم خصم النقاط وفتح المحتوى بنجاح!</string>
+    <string name="report_reason_child_safety">سلامة الأطفال: محتوى يخص قاصرين أو استغلال أطفال 🛡️</string>
+    <string name="vm_report_sent_child_safety">تم إرسال البلاغ إلى فريق الإشراف كحالة سلامة أطفال بأولوية قصوى 🛡️</string>
 </resources>

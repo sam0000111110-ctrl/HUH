@@ -46,15 +46,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.ReportReasons
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -69,14 +70,17 @@ fun LiveStreamReportDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // label the user reads to the value the server receives. Child safety is first because it is
+    // the one the backend escalates to an urgent case, and it sends a token rather than the label.
     val reportReasons = remember(context) {
         listOf(
-            context.getString(R.string.report_reason_inappropriate),
-            context.getString(R.string.report_reason_harassment),
-            context.getString(R.string.report_reason_scam),
-            context.getString(R.string.report_reason_violence),
-            context.getString(R.string.report_reason_impersonation),
-            context.getString(R.string.report_reason_other)
+            context.getString(R.string.report_reason_child_safety) to ReportReasons.CHILD_SAFETY,
+            context.getString(R.string.report_reason_inappropriate) to context.getString(R.string.report_reason_inappropriate),
+            context.getString(R.string.report_reason_harassment) to context.getString(R.string.report_reason_harassment),
+            context.getString(R.string.report_reason_scam) to context.getString(R.string.report_reason_scam),
+            context.getString(R.string.report_reason_violence) to context.getString(R.string.report_reason_violence),
+            context.getString(R.string.report_reason_impersonation) to context.getString(R.string.report_reason_impersonation),
+            context.getString(R.string.report_reason_other) to context.getString(R.string.report_reason_other)
         )
     }
 
@@ -217,7 +221,7 @@ fun LiveStreamReportDialog(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = reason,
+                                    text = reason.first,
                                     fontSize = 12.sp,
                                     color = if (isSelected) HuhTheme.colors.textPrimary else HuhTheme.colors.textSecondary,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
@@ -302,7 +306,7 @@ fun LiveStreamReportDialog(
                 Button(
                     onClick = {
                         isSubmitting = true
-                        onSubmitReport(selectedReason, detailsText)
+                        onSubmitReport(selectedReason.second, detailsText)
                         isSubmitting = false
                         isSubmittedSuccess = true
                     },

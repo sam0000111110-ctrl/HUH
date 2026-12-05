@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Sorry, your points balance is not enough to unlock this content (%1$s points needed)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s points deducted, keep revealing to show the full photo</string>
     <string name="vm_unlock_success">Points deducted and the content is unlocked!</string>
+    <string name="report_reason_child_safety">Child safety: content involving a minor or child exploitation</string>
+    <string name="vm_report_sent_child_safety">Report sent to the moderation team as an urgent child-safety case</string>
 </resources>

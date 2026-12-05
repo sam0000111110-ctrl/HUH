@@ -49,6 +49,7 @@ import com.example.data.model.MatchChatType
 import com.example.data.model.NotificationType
 import com.example.data.model.PointTransaction
 import com.example.data.model.PrivateChatMessage
+import com.example.data.model.ReportReasons
 import com.example.data.model.StreamMessage
 import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
@@ -2495,7 +2496,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 details = details
             )
             val result = repository.submitLiveStreamReport(report)
-            _uiNotice.value = msg(R.string.vm_report_sent_security)
+            _uiNotice.value = when {
+                !result.isSuccess -> msg(R.string.vm_report_send_failed_retry)
+                ReportReasons.isChildSafety(reason) -> msg(R.string.vm_report_sent_child_safety)
+                else -> msg(R.string.vm_report_sent_security)
+            }
             onResult(result.isSuccess)
         }
     }
@@ -3098,7 +3103,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             val res = repository.submitUserProfileReport(report)
             _uiNotice.value = if (res.isSuccess) {
-                msg(R.string.vm_report_sent_moderation)
+                if (ReportReasons.isChildSafety(reason)) {
+                    msg(R.string.vm_report_sent_child_safety)
+                } else {
+                    msg(R.string.vm_report_sent_moderation)
+                }
             } else {
                 msg(R.string.vm_report_send_failed_retry)
             }

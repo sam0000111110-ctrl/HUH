@@ -622,6 +622,24 @@ class AyerRepository(
      * before, so the screen behaves the same either way.
      */
     suspend fun submitLiveStreamReport(report: LiveStreamReport): Result<Boolean> {
+        // The backend is where a child-safety reason becomes an urgent case, so a stream report
+        // goes there too, the same way a profile report does. Firestore stays the record of truth:
+        // a failed backend call is swallowed and the Firestore write below still happens.
+        val api = platformApi
+        val bearer = getBearerHeader()
+        if (api != null && bearer != null) {
+            runCatching {
+                api.createReport(
+                    bearer,
+                    CreateReportRequestDto(
+                        reportType = "LIVE_STREAM",
+                        streamId = report.streamId,
+                        reason = report.reason,
+                        details = report.details
+                    )
+                )
+            }
+        }
         val result = firestoreChatService.submitStreamModerationReport(report)
         if (result.isFailure) {
             offlineQueue?.enqueue(

@@ -1310,4 +1310,6 @@
     <string name="vm_unlock_insufficient_points">Баллов не хватает, чтобы открыть этот контент (нужно %1$s)</string>
     <string name="vm_unlock_points_deducted_continue">Списано %1$s баллов, продолжайте открывать фото</string>
     <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
+    <string name="report_reason_child_safety">Безопасность детей: контент с участием несовершеннолетних или эксплуатация детей</string>
+    <string name="vm_report_sent_child_safety">Жалоба отправлена команде модерации как срочный случай безопасности детей</string>
 </resources>
