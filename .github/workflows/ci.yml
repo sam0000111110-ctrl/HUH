@@ -124,6 +124,25 @@ jobs:
       - name: Unit tests
         if: steps.app_changed.outputs.changed == 'true'
         run: gradle :app:testDebugUnitTest --no-daemon --build-cache
+      # Room exports the schema from the entities during the build. If that regenerated file
+      # differs from the committed one, the entities changed and nobody re-exported, so every
+      # future migration would be written against a stale baseline.
+      - name: Room schema is committed and current
+        if: steps.app_changed.outputs.changed == 'true'
+        run: |
+          if [ -n "$(git status --porcelain -- app/schemas)" ]; then
+            echo "app/schemas changed during the build, so the committed schema is stale."
+            echo "Commit the regenerated file from app/schemas/ before merging."
+            git --no-pager diff --stat -- app/schemas
+            exit 1
+          fi
+      - name: Room schema (artifact, so the schema JSON can be committed)
+        if: steps.app_changed.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: warn
       # Both are enforced now. They are separate steps on purpose: when they ran as one
       # Gradle invocation, lint failing meant the R8 build never ran at all.
       - name: Lint (enforced)

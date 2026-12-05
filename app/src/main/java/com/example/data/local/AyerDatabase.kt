@@ -23,7 +23,7 @@ import com.example.data.model.UserProfile
         CallAdminAlertEntity::class
     ],
     version = 11,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AyerDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao

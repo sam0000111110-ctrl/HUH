@@ -1,0 +1,393 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallMissed
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.PhoneCallback
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.R
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.example.data.model.FriendItem
+import com.example.data.model.PrivateChatMessage
+import com.example.ui.AyerViewModel
+import com.example.ui.components.SmoothDropdownMenu
+import com.example.ui.components.SmoothDropdownMenuItem
+import com.example.ui.theme.AyerCyan
+import com.example.ui.theme.AyerGold
+import com.example.ui.theme.AyerPrimary
+import com.example.ui.theme.HuhTheme
+import com.example.util.MediaImageHelper
+import com.example.util.VoiceAudioHelper
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+@Composable
+fun ChatMessageBubble(
+    message: PrivateChatMessage,
+    currentUserUid: String = "",
+    isPlayingVoice: Boolean = false,
+    onToggleVoicePlay: () -> Unit = {},
+    onTranslate: (String) -> Unit = {},
+    paidMediaEnabled: Boolean = false,
+    // stage 1..4 unlocks one paid slice; null unlocks everything still locked
+    onUnlock: (Int?) -> Unit,
+    loadUnlockProgress: (suspend () -> Float?)? = null,
+    onReportMedia: (() -> Unit)? = null
+) {
+    val isMe = message.senderId == "me" ||
+        (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
+    ) {
+        Card(
+            modifier = Modifier.width(275.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = try {
+                    Color(android.graphics.Color.parseColor(message.bgColorHex))
+                } catch (_: Exception) {
+                    Color(0xFF1E1B2E)
+                }
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp)
+            ) {
+                if (message.isVoiceMessage) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        IconButton(
+                            onClick = onToggleVoicePlay,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(AyerCyan, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlayingVoice) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlayingVoice) stringResource(R.string.pchat_stop) else stringResource(R.string.pchat_play),
+                                tint = Color.Black
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.pchat_voice_message_aac),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = if (isPlayingVoice) stringResource(R.string.pchat_playing) else stringResource(R.string.pchat_voice_duration, message.voiceDurationSeconds),
+                                color = AyerCyan,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                } else if (message.text != null) {
+                    Text(
+                        text = message.text,
+                        color = try {
+                            Color(android.graphics.Color.parseColor(message.textColorHex))
+                        } catch (_: Exception) {
+                            Color.White
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    if (!message.translatedText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.Black.copy(alpha = 0.28f),
+                            border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.4f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Translate,
+                                    contentDescription = null,
+                                    tint = AyerCyan,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = message.translatedText,
+                                    color = Color(0xFFE0F7FA),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onTranslate(message.text) }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Translate,
+                                contentDescription = stringResource(R.string.pchat_ai_translate),
+                                tint = AyerCyan.copy(alpha = 0.85f),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.pchat_live_translation),
+                                color = AyerCyan.copy(alpha = 0.85f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                val mediaModel: Any? = MediaImageHelper.toCoilModel(message.mediaUri, message.mediaResId)
+                // A paid image is withheld from the buyer until the server charges them:
+                // the message carries only the price, so the bubble must still render.
+                val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
+                if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PaidVideoBubble(
+                        message = message,
+                        isMe = isMe,
+                        paidMediaEnabled = paidMediaEnabled,
+                        onUnlock = { stage -> onUnlock(stage) },
+                        loadUnlockProgress = loadUnlockProgress
+                    )
+                } else if (message.mediaRemovedByModeration) {
+                    // Moderation took this image down; nobody sees a dead image.
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF2A2438)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "تم حذف هذا المحتوى بواسطة الإشراف 🛡️",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else if (mediaModel != null || paidLocked) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        // Wiping reveals the image in four paid stages: every quarter of
+                        // the wipe charges that slice of the price and the server delivers
+                        // a sharper tier. A partial reveal stays paid for and resumes.
+                        var scratchProgress by remember { mutableStateOf(0f) }
+                        var lastRequestedStage by remember { mutableStateOf(0) }
+                        if (!message.isUnlocked && !isMe) {
+                            LaunchedEffect(message.id) {
+                                if (loadUnlockProgress != null) {
+                                    loadUnlockProgress()?.let { paid ->
+                                        if (paid > scratchProgress) {
+                                            scratchProgress = paid
+                                            lastRequestedStage = (paid * 4).toInt()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (message.isUnlocked || isMe) {
+                            AsyncImage(
+                                model = mediaModel,
+                                contentDescription = if (isMe) stringResource(R.string.pchat_image_sent) else stringResource(R.string.pchat_image_revealed),
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                if (mediaModel != null) {
+                                    AsyncImage(
+                                        model = mediaModel,
+                                        contentDescription = stringResource(R.string.pchat_image_locked),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .blur((22 * (1f - scratchProgress)).coerceAtLeast(1f).dp),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(0xFF2A2438))
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.65f * (1f - scratchProgress * 0.75f)))
+                                        .pointerInput(paidMediaEnabled) {
+                                            if (paidMediaEnabled) {
+                                                detectDragGestures { change, _ ->
+                                                    change.consume()
+                                                    scratchProgress = (scratchProgress + 0.05f).coerceAtMost(1f)
+                                                    val stage = (scratchProgress * 4).toInt().coerceIn(1, 4)
+                                                    if (scratchProgress >= stage * 0.25f && stage > lastRequestedStage && !message.isUnlocked) {
+                                                        lastRequestedStage = stage
+                                                        onUnlock(stage)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.pchat_private_image_locked),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = if (paidMediaEnabled) stringResource(R.string.pchat_unlock_cost, message.mediaPriceCoins)
+                                            else stringResource(R.string.pchat_paid_media_paused),
+                                            color = AyerGold,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Button(
+                                            onClick = { onUnlock(null) },
+                                            enabled = paidMediaEnabled,
+                                            colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(
+                                                text = if (paidMediaEnabled) stringResource(R.string.pchat_swipe_to_open) else stringResource(R.string.pchat_paused),
+                                                color = Color.Black,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && onReportMedia != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "إبلاغ 🚩",
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clickable { onReportMedia() }
+                    )
+                }
+            }
+        }
+    }
+}
