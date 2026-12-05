@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">Pendaftaran sub-agen dijeda untuk peninjauan.</string>
     <string name="err_withdrawals_paused">Permintaan penarikan dijeda untuk peninjauan.</string>
     <string name="err_withdraw_requires_server">Pembayaran butuh koneksi ke server keuangan</string>
+    <string name="err_auth_age_verification">Perlu masuk sebelum verifikasi usia.</string>
+    <string name="err_auth_send_messages">Perlu masuk untuk mengirim pesan.</string>
+    <string name="err_invalid_message_text">Teks pesan tidak valid.</string>
+    <string name="err_auth_send_comments">Perlu masuk untuk mengirim komentar.</string>
+    <string name="err_invalid_comment_text">Teks komentar tidak valid.</string>
+    <string name="err_auth_required">Perlu masuk.</string>
+    <string name="err_invalid_viewer_id">ID penonton tidak valid.</string>
+    <string name="err_auth_send_reports">Perlu masuk untuk mengirim laporan.</string>
+    <string name="err_auth_update_account">Perlu masuk untuk memperbarui akun.</string>
+    <string name="err_auth_update_privacy">Perlu masuk untuk memperbarui privasi.</string>
+    <string name="err_auth_required_plain">Perlu masuk</string>
+    <string name="err_invalid_friend_id">ID teman tidak valid</string>
+    <string name="err_invalid_recipient_id">ID penerima tidak valid</string>
+    <string name="err_blocked_by_you">Anda memblokir pengguna ini, jadi tidak bisa mengirim pesan.</string>
+    <string name="err_account_private">Akun ini privat dan tersembunyi saat ini.</string>
+    <string name="err_dm_disabled">Pengguna ini mematikan pesan langsung.</string>
+    <string name="err_friends_only">Pengguna ini hanya menerima pesan dari teman.</string>
+    <string name="err_verified_only">Pesan hanya tersedia untuk akun terverifikasi +18.</string>
+    <string name="err_privacy_blocks_dm">Privasi pengguna ini memblokir pesan langsung.</string>
+    <string name="err_auth_save_push_token">Perlu masuk untuk menyimpan token notifikasi.</string>
+    <string name="err_auth_delete_user_data">Perlu masuk untuk menghapus data pengguna.</string>
 </resources>

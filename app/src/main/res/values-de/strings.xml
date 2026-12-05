@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">Die Registrierung von Unteragenten ist zur Prüfung pausiert.</string>
     <string name="err_withdrawals_paused">Auszahlungsanträge sind zur Prüfung pausiert.</string>
     <string name="err_withdraw_requires_server">Auszahlungen brauchen eine Verbindung zum Finanz-Server</string>
+    <string name="err_auth_age_verification">Anmeldung ist vor der Altersprüfung erforderlich.</string>
+    <string name="err_auth_send_messages">Zum Senden von Nachrichten ist eine Anmeldung erforderlich.</string>
+    <string name="err_invalid_message_text">Der Nachrichtentext ist ungültig.</string>
+    <string name="err_auth_send_comments">Zum Schreiben von Kommentaren ist eine Anmeldung erforderlich.</string>
+    <string name="err_invalid_comment_text">Der Kommentartext ist ungültig.</string>
+    <string name="err_auth_required">Anmeldung erforderlich.</string>
+    <string name="err_invalid_viewer_id">Die Zuschauer-ID ist ungültig.</string>
+    <string name="err_auth_send_reports">Zum Senden von Meldungen ist eine Anmeldung erforderlich.</string>
+    <string name="err_auth_update_account">Zum Aktualisieren des Kontos ist eine Anmeldung erforderlich.</string>
+    <string name="err_auth_update_privacy">Zum Aktualisieren der Privatsphäre ist eine Anmeldung erforderlich.</string>
+    <string name="err_auth_required_plain">Anmeldung erforderlich</string>
+    <string name="err_invalid_friend_id">Die Freund-ID ist ungültig</string>
+    <string name="err_invalid_recipient_id">Die Empfänger-ID ist ungültig</string>
+    <string name="err_blocked_by_you">Du hast diesen Nutzer blockiert, deshalb kannst du keine Nachrichten senden.</string>
+    <string name="err_account_private">Dieses Konto ist derzeit privat und verborgen.</string>
+    <string name="err_dm_disabled">Dieser Nutzer hat Direktnachrichten deaktiviert.</string>
+    <string name="err_friends_only">Dieser Nutzer akzeptiert nur Nachrichten von Freunden.</string>
+    <string name="err_verified_only">Nachrichten sind nur für verifizierte +18-Konten verfügbar.</string>
+    <string name="err_privacy_blocks_dm">Die Privatsphäre-Einstellungen dieses Nutzers blockieren Direktnachrichten.</string>
+    <string name="err_auth_save_push_token">Zum Speichern des Benachrichtigungs-Tokens ist eine Anmeldung erforderlich.</string>
+    <string name="err_auth_delete_user_data">Zum Löschen der Nutzerdaten ist eine Anmeldung erforderlich.</string>
 </resources>

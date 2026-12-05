@@ -103,6 +103,15 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   the literal changes what gets written to the backend, so it needs a data migration, not a
   translation.
 
+- **Values written into Firestore documents.** `FirestoreChatService` writes Arabic strings into
+  documents other clients read: `lastMessage` ("تم إرسال طلب الصداقة", "تم قبول الصداقة الآن",
+  "تم حظر المستخدم"), the default `name` ("مستخدم HUH") and `country` ("العالم") for a profile that
+  has none, and the default report reasons ("مخالفة شروط الاستخدام", "سلوك غير لائق"). These are
+  stored data, not app copy: translating the literal changes what gets written, so it needs a
+  stored code plus a display-time lookup, not a string move. A non-Arabic user therefore still sees
+  Arabic in the chat list preview and in a profile with no name — a known gap, tracked here rather
+  than fixed by translation.
+
 ## Not covered yet
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a

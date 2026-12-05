@@ -1,5 +1,7 @@
 package com.example.data.remote
 
+import com.example.R
+import com.example.data.AyerError
 import android.content.Context
 import android.util.Log
 import com.example.data.model.AgeVerificationSubmissionDoc
@@ -166,7 +168,7 @@ class FirestoreChatService(private val context: Context) {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
         if (authUid == null || authUid != uid) {
-            return Result.failure(SecurityException("المصادقة مطلوبة قبل توثيق العمر."))
+            return Result.failure(AyerError(R.string.err_auth_age_verification))
         }
         val queuePath = "age_verifications/$uid"
         return try {
@@ -290,10 +292,10 @@ class FirestoreChatService(private val context: Context) {
     ): Result<FirestoreRandomChatMessage> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
-            ?: return Result.failure(SecurityException("المصادقة مطلوبة لإرسال الرسائل."))
+            ?: return Result.failure(AyerError(R.string.err_auth_send_messages))
         val trimmedText = text.trim()
         if (trimmedText.isEmpty() || trimmedText.length > 2000) {
-            return Result.failure(IllegalArgumentException("نص الرسالة غير صالح."))
+            return Result.failure(AyerError(R.string.err_invalid_message_text))
         }
 
         val messageId = "msg_${System.currentTimeMillis()}_${(100..999).random()}"
@@ -399,10 +401,10 @@ class FirestoreChatService(private val context: Context) {
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
-            ?: return Result.failure(SecurityException("المصادقة مطلوبة لإرسال التعليقات."))
+            ?: return Result.failure(AyerError(R.string.err_auth_send_comments))
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > 1000) {
-            return Result.failure(IllegalArgumentException("نص التعليق غير صالح."))
+            return Result.failure(AyerError(R.string.err_invalid_comment_text))
         }
         val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
         val data = hashMapOf<String, Any>(
@@ -432,7 +434,7 @@ class FirestoreChatService(private val context: Context) {
     /** Host action: clears the whole live chat. Rules allow the host to delete messages. */
     suspend fun clearStreamMessages(streamId: String): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        if (currentUid() == null) return Result.failure(SecurityException("المصادقة مطلوبة."))
+        if (currentUid() == null) return Result.failure(AyerError(R.string.err_auth_required))
         return try {
             val docs = fs.collection("streams")
                 .document(streamId)
@@ -457,8 +459,8 @@ class FirestoreChatService(private val context: Context) {
         blocked: Boolean
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        if (currentUid() == null) return Result.failure(SecurityException("المصادقة مطلوبة."))
-        if (viewerUid.isBlank()) return Result.failure(IllegalArgumentException("معرّف المشاهد غير صالح."))
+        if (currentUid() == null) return Result.failure(AyerError(R.string.err_auth_required))
+        if (viewerUid.isBlank()) return Result.failure(AyerError(R.string.err_invalid_viewer_id))
         return try {
             val ref = fs.collection("streams").document(streamId)
             val update = if (blocked) {
@@ -502,7 +504,7 @@ class FirestoreChatService(private val context: Context) {
     suspend fun submitStreamModerationReport(report: LiveStreamReport): Result<Boolean> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
-            ?: return Result.failure(SecurityException("المصادقة مطلوبة لإرسال البلاغات."))
+            ?: return Result.failure(AyerError(R.string.err_auth_send_reports))
         val cleanReason = report.reason.trim().ifBlank { "مخالفة شروط الاستخدام" }.take(500)
         val path = "reports/${report.id}"
 
@@ -540,7 +542,7 @@ class FirestoreChatService(private val context: Context) {
     suspend fun submitUserProfileReport(report: UserProfileReport): Result<Boolean> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
-            ?: return Result.failure(SecurityException("المصادقة مطلوبة لإرسال البلاغات."))
+            ?: return Result.failure(AyerError(R.string.err_auth_send_reports))
         val cleanReason = report.reason.trim().ifBlank { "سلوك غير لائق" }.take(500)
         val path = "reports/${report.id}"
 
@@ -587,7 +589,7 @@ class FirestoreChatService(private val context: Context) {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
         if (authUid == null || authUid != uid) {
-            return Result.failure(SecurityException("المصادقة مطلوبة لتحديث الحساب."))
+            return Result.failure(AyerError(R.string.err_auth_update_account))
         }
         return try {
             val payload = hashMapOf<String, Any>(
@@ -614,7 +616,7 @@ class FirestoreChatService(private val context: Context) {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
         if (authUid == null || authUid != uid) {
-            return Result.failure(SecurityException("المصادقة مطلوبة لتحديث الخصوصية."))
+            return Result.failure(AyerError(R.string.err_auth_update_privacy))
         }
         return try {
             fs.collection("users").document(uid).set(
@@ -698,7 +700,7 @@ class FirestoreChatService(private val context: Context) {
 
     suspend fun setUserBlocked(targetUid: String, blocked: Boolean): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         if (targetUid.isBlank() || targetUid == authUid) return Result.success(Unit)
         return try {
             val blockRef = fs.collection("users").document(authUid).collection("blocks").document(targetUid)
@@ -772,9 +774,9 @@ class FirestoreChatService(private val context: Context) {
         myCountry: String
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         if (targetUid.isBlank() || targetUid == authUid) {
-            return Result.failure(IllegalArgumentException("معرّف الصديق غير صالح"))
+            return Result.failure(AyerError(R.string.err_invalid_friend_id))
         }
         return try {
             val outgoing = hashMapOf<String, Any>(
@@ -810,7 +812,7 @@ class FirestoreChatService(private val context: Context) {
         myCountry: String
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         return try {
             val mine = hashMapOf<String, Any>(
                 "status" to "ACCEPTED",
@@ -837,7 +839,7 @@ class FirestoreChatService(private val context: Context) {
 
     suspend fun rejectOrUnfriend(targetUid: String): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         return try {
             fs.collection("users").document(authUid).collection("friends").document(targetUid).delete().await()
             runCatching {
@@ -924,14 +926,14 @@ class FirestoreChatService(private val context: Context) {
         isSenderVerified: Boolean
     ): Result<Unit> {
         val fs = firestore ?: return Result.success(Unit)
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
-        if (targetUid.isBlank()) return Result.failure(IllegalArgumentException("معرّف المستلم غير صالح"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
+        if (targetUid.isBlank()) return Result.failure(AyerError(R.string.err_invalid_recipient_id))
 
         val isBlockedLocally = runCatching {
             fs.collection("users").document(authUid).collection("blocks").document(targetUid).get().await().exists()
         }.getOrDefault(false)
         if (isBlockedLocally) {
-            return Result.failure(SecurityException("قمت بحظر هذا المستخدم — لا يمكن إرسال رسائل."))
+            return Result.failure(AyerError(R.string.err_blocked_by_you))
         }
 
         return try {
@@ -939,18 +941,18 @@ class FirestoreChatService(private val context: Context) {
             if (!targetDoc.exists()) return Result.success(Unit)
             val visibility = targetDoc.getString("profileVisibility") ?: "PUBLIC"
             if (visibility == "PRIVATE_HIDDEN" && !isAcceptedFriend) {
-                return Result.failure(SecurityException("حساب هذا المستخدم خاص ومخفي حالياً."))
+                return Result.failure(AyerError(R.string.err_account_private))
             }
             when (targetDoc.getString("directMessagePermission") ?: "EVERYONE") {
-                "NOBODY" -> Result.failure(SecurityException("أوقف هذا المستخدم استقبال الرسائل الخاصة."))
-                "FRIENDS_ONLY" -> if (isAcceptedFriend) Result.success(Unit) else Result.failure(SecurityException("هذا المستخدم يقبل الرسائل من الأصدقاء فقط."))
-                "VERIFIED_VIP_ONLY" -> if (isSenderVerified) Result.success(Unit) else Result.failure(SecurityException("الرسائل متاحة للحسابات الموثقة +18 فقط."))
+                "NOBODY" -> Result.failure(AyerError(R.string.err_dm_disabled))
+                "FRIENDS_ONLY" -> if (isAcceptedFriend) Result.success(Unit) else Result.failure(AyerError(R.string.err_friends_only))
+                "VERIFIED_VIP_ONLY" -> if (isSenderVerified) Result.success(Unit) else Result.failure(AyerError(R.string.err_verified_only))
                 else -> Result.success(Unit)
             }
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
             if (msg.contains("PERMISSION_DENIED", ignoreCase = true) && !isAcceptedFriend) {
-                Result.failure(SecurityException("خصوصية هذا المستخدم تمنع استقبال رسائل مباشرة."))
+                Result.failure(AyerError(R.string.err_privacy_blocks_dm))
             } else {
                 Result.success(Unit)
             }
@@ -982,7 +984,7 @@ class FirestoreChatService(private val context: Context) {
         summaryPreview: String
     ): Result<com.example.data.model.PrivateChatMessage> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(SecurityException("المصادقة مطلوبة"))
+        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         val chatId = privateChatId(authUid, friendUid)
         val path = "private_chats/$chatId/messages/${message.id}"
         return try {
@@ -1107,7 +1109,7 @@ class FirestoreChatService(private val context: Context) {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
         if (uid.isBlank() || token.isBlank() || authUid != uid) {
-            return Result.failure(SecurityException("المصادقة مطلوبة لحفظ رمز الإشعارات."))
+            return Result.failure(AyerError(R.string.err_auth_save_push_token))
         }
         return try {
             fs.collection("users").document(uid)
@@ -1131,7 +1133,7 @@ class FirestoreChatService(private val context: Context) {
         val fs = firestore ?: return Result.success(Unit)
         val authUid = currentUid()
         if (uid.isBlank() || authUid != uid) {
-            return Result.failure(SecurityException("المصادقة مطلوبة لحذف بيانات المستخدم."))
+            return Result.failure(AyerError(R.string.err_auth_delete_user_data))
         }
         return try {
             val userRef = fs.collection("users").document(uid)

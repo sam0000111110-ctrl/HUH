@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">L\'inscription des sous-agents est suspendue pour vérification.</string>
     <string name="err_withdrawals_paused">Les demandes de retrait sont suspendues pour vérification.</string>
     <string name="err_withdraw_requires_server">Les versements nécessitent une connexion au serveur financier</string>
+    <string name="err_auth_age_verification">Une connexion est requise avant la vérification de l\'âge.</string>
+    <string name="err_auth_send_messages">Une connexion est requise pour envoyer des messages.</string>
+    <string name="err_invalid_message_text">Le texte du message n\'est pas valide.</string>
+    <string name="err_auth_send_comments">Une connexion est requise pour publier des commentaires.</string>
+    <string name="err_invalid_comment_text">Le texte du commentaire n\'est pas valide.</string>
+    <string name="err_auth_required">Une connexion est requise.</string>
+    <string name="err_invalid_viewer_id">L\'identifiant du spectateur n\'est pas valide.</string>
+    <string name="err_auth_send_reports">Une connexion est requise pour envoyer des signalements.</string>
+    <string name="err_auth_update_account">Une connexion est requise pour mettre à jour le compte.</string>
+    <string name="err_auth_update_privacy">Une connexion est requise pour mettre à jour la confidentialité.</string>
+    <string name="err_auth_required_plain">Connexion requise</string>
+    <string name="err_invalid_friend_id">L\'identifiant de l\'ami n\'est pas valide</string>
+    <string name="err_invalid_recipient_id">L\'identifiant du destinataire n\'est pas valide</string>
+    <string name="err_blocked_by_you">Vous avez bloqué cet utilisateur, vous ne pouvez donc pas envoyer de messages.</string>
+    <string name="err_account_private">Ce compte est privé et masqué pour le moment.</string>
+    <string name="err_dm_disabled">Cet utilisateur a désactivé les messages privés.</string>
+    <string name="err_friends_only">Cet utilisateur n\'accepte que les messages de ses amis.</string>
+    <string name="err_verified_only">Les messages sont réservés aux comptes vérifiés +18.</string>
+    <string name="err_privacy_blocks_dm">La confidentialité de cet utilisateur bloque les messages privés.</string>
+    <string name="err_auth_save_push_token">Une connexion est requise pour enregistrer le jeton de notification.</string>
+    <string name="err_auth_delete_user_data">Une connexion est requise pour supprimer les données de l\'utilisateur.</string>
 </resources>
