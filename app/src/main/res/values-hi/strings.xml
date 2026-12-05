@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">सूचना इतिहास साफ़ किया गया।</string>
     <string name="vm_call_user_blocked">यह उपयोगकर्ता ब्लॉक है, कॉल शुरू नहीं हो सकती 🚫</string>
     <string name="vm_call_already_active">पहले से एक सक्रिय कॉल है</string>
+    <string name="vm_call_audio_only_due_to_video_limits">वीडियो उपयोग सीमा के भीतर रहने के लिए केवल-आवाज़ कॉल पर स्विच किया गया ⚙️</string>
+    <string name="vm_call_media_service_unavailable">कॉल शुरू नहीं हो सकी: सर्वर पर मीडिया सेवा कॉन्फ़िगर नहीं है।</string>
+    <string name="vm_call_finish_current_first">आपके पास पहले से सक्रिय कॉल है। पहले मौजूदा कॉल समाप्त करें।</string>
+    <string name="vm_call_peer_left">दूसरा व्यक्ति कॉल से चला गया, कनेक्शन बंद कर दिया गया।</string>
+    <string name="vm_call_max_duration_ended">एक कॉल की अधिकतम अवधि पूरी होने पर कॉल अपने आप समाप्त हो गई।</string>
+    <string name="vm_call_mic_muted">माइक्रोफ़ोन म्यूट किया गया 🔇</string>
+    <string name="vm_call_mic_on">माइक्रोफ़ोन चालू है 🎙️</string>
+    <string name="vm_call_camera_on">कैमरा चालू किया गया 📹</string>
+    <string name="vm_call_camera_off_avatar">कैमरा बंद, आपका अवतार दिखाया जा रहा है 👤</string>
+    <string name="vm_call_switched_front">फ़्रंट कैमरा पर स्विच किया गया 🤳</string>
+    <string name="vm_call_switched_back">बैक कैमरा पर स्विच किया गया 🔄</string>
+    <string name="vm_call_camera_switch_retry">कैमरा नहीं बदला जा सका, कृपया फिर से कोशिश करें ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">कैमरा नहीं बदला जा सका, पहले से बदलाव चल रहा है ⚠️</string>
+    <string name="vm_call_camera_switch_error">कैमरा बदलते समय गड़बड़ हुई ⚠️</string>
+    <string name="vm_call_torch_rear_only">फ़्लैशलाइट केवल बैक कैमरा के साथ काम करती है ⚠️</string>
+    <string name="vm_call_torch_on">फ़्लैशलाइट चालू 🔦</string>
+    <string name="vm_call_torch_off">फ़्लैशलाइट बंद 💡</string>
+    <string name="vm_call_speaker_on">स्पीकर चालू 🔊</string>
+    <string name="vm_call_earpiece_on">ईयरपीस पर स्विच किया गया 📱</string>
+    <string name="vm_call_audio_priority_on">ऑडियो प्राथमिकता चालू: वीडियो रुकने पर भी आवाज़ चलती रहती है</string>
+    <string name="vm_call_audio_priority_off">ऑडियो प्राथमिकता बंद की गई</string>
+    <string name="vm_call_translation_on">कॉल के लिए लाइव AI अनुवाद चालू है 🌐</string>
+    <string name="vm_call_translation_off">कॉल का लाइव अनुवाद बंद किया गया</string>
 </resources>

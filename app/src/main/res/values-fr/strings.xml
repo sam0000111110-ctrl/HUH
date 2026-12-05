@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Historique des notifications effacé.</string>
     <string name="vm_call_user_blocked">Cet utilisateur est bloqué, l\'appel ne peut pas démarrer 🚫</string>
     <string name="vm_call_already_active">Un appel est déjà en cours</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Passage en appel audio seul pour respecter ta limite d\'usage vidéo ⚙️</string>
+    <string name="vm_call_media_service_unavailable">L\'appel n\'a pas pu démarrer : le service multimédia n\'est pas configuré sur le serveur.</string>
+    <string name="vm_call_finish_current_first">Tu as déjà un appel en cours. Termine d\'abord l\'appel actuel.</string>
+    <string name="vm_call_peer_left">L\'autre personne a quitté l\'appel, la connexion a été fermée.</string>
+    <string name="vm_call_max_duration_ended">L\'appel s\'est terminé automatiquement, la durée maximale d\'un appel étant atteinte.</string>
+    <string name="vm_call_mic_muted">Micro coupé 🔇</string>
+    <string name="vm_call_mic_on">Le micro est activé 🎙️</string>
+    <string name="vm_call_camera_on">Caméra activée 📹</string>
+    <string name="vm_call_camera_off_avatar">Caméra coupée, ton avatar est affiché 👤</string>
+    <string name="vm_call_switched_front">Passage à la caméra avant 🤳</string>
+    <string name="vm_call_switched_back">Passage à la caméra arrière 🔄</string>
+    <string name="vm_call_camera_switch_retry">Impossible de changer de caméra, réessaie ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Impossible de changer de caméra, un changement est déjà en cours ⚠️</string>
+    <string name="vm_call_camera_switch_error">Une erreur est survenue en changeant de caméra ⚠️</string>
+    <string name="vm_call_torch_rear_only">La torche ne fonctionne qu\'avec la caméra arrière ⚠️</string>
+    <string name="vm_call_torch_on">Torche allumée 🔦</string>
+    <string name="vm_call_torch_off">Torche éteinte 💡</string>
+    <string name="vm_call_speaker_on">Haut-parleur activé 🔊</string>
+    <string name="vm_call_earpiece_on">Passage à l\'écouteur 📱</string>
+    <string name="vm_call_audio_priority_on">Priorité audio activée : le son reste fluide même si la vidéo se fige</string>
+    <string name="vm_call_audio_priority_off">Priorité audio désactivée</string>
+    <string name="vm_call_translation_on">La traduction IA en direct est activée 🌐</string>
+    <string name="vm_call_translation_off">La traduction en direct de l\'appel a été désactivée</string>
 </resources>

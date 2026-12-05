@@ -1975,7 +1975,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     // If downgraded from video to audio due to admin quota/toggle, stop camera capture cleanly
                     if (outcome.downgradedToAudio) {
                         try { webRTCManager?.setVideoEnabled(false) } catch (_: Throwable) {}
-                        _uiNotice.value = "تم التحويل إلى مكالمة صوتية فقط وفق حدود استهلاك الفيديو ⚙️"
+                        _uiNotice.value = msg(R.string.vm_call_audio_only_due_to_video_limits)
                     }
 
                     _activeCallSession.value = _activeCallSession.value?.copy(
@@ -2014,7 +2014,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         // No LiveKit credentials means no media path. Never fake a
                         // connected call (and never bill one): fail closed.
-                        _uiNotice.value = "تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم."
+                        _uiNotice.value = msg(R.string.vm_call_media_service_unavailable)
                         endCallSession(
                             targetStatus = CallLifecycleState.FAILED,
                             reason = "LIVEKIT_NOT_CONFIGURED"
@@ -2046,7 +2046,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun acceptIncomingCall(invite: IncomingCallInvite) {
         if (_activeCallSession.value != null) {
-            _uiNotice.value = "يوجد اتصال نشط حالياً — أنهِ المكالمة الحالية أولاً."
+            _uiNotice.value = msg(R.string.vm_call_finish_current_first)
             return
         }
         IncomingCallBus.dismissIncomingCall(invite.callId)
@@ -2109,7 +2109,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             enableVideo = effectiveIsVideo
                         )
                     } else {
-                        _uiNotice.value = "تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم."
+                        _uiNotice.value = msg(R.string.vm_call_media_service_unavailable)
                         endCallSession(
                             targetStatus = CallLifecycleState.FAILED,
                             reason = "LIVEKIT_NOT_CONFIGURED"
@@ -2250,7 +2250,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     armPeerGrace(callId, reason = "PEER_LEFT")
                 } else {
                     viewModelScope.launch {
-                        _uiNotice.value = "غادر الطرف الآخر المكالمة — تم إغلاق الاتصال."
+                        _uiNotice.value = msg(R.string.vm_call_peer_left)
                         endCallSession(targetStatus = CallLifecycleState.ENDED, reason = "PEER_LEFT")
                     }
                 }
@@ -2329,7 +2329,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (activeCallMaxDurationSeconds > 0 && newSec >= activeCallMaxDurationSeconds) {
                     _activeCallSession.value = current.copy(durationSeconds = newSec)
-                    _uiNotice.value = "تم إنهاء المكالمة تلقائياً للوصول إلى الحد الأقصى لمدة المكالمة الواحدة."
+                    _uiNotice.value = msg(R.string.vm_call_max_duration_ended)
                     endCallSession(targetStatus = CallLifecycleState.ENDED, reason = "MAX_DURATION_REACHED")
                     break
                 }
@@ -2368,7 +2368,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             callLiveKitEngine.setMicrophoneMuted(newMute)
         }
-        _uiNotice.value = if (newMute) "تم كتم الميكروفون 🔇" else "الميكروفون يعمل الآن 🎙️"
+        _uiNotice.value = if (newMute) msg(R.string.vm_call_mic_muted) else msg(R.string.vm_call_mic_on)
     }
 
     fun toggleCallCamera() {
@@ -2381,7 +2381,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             callLiveKitEngine.setCameraEnabled(newCamera)
         }
-        _uiNotice.value = if (newCamera) "تم تشغيل الكاميرا 📹" else "تم إيقاف الكاميرا، جاري عرض الصورة الرمزية 👤"
+        _uiNotice.value = if (newCamera) msg(R.string.vm_call_camera_on) else msg(R.string.vm_call_camera_off_avatar)
     }
 
     /**
@@ -2482,9 +2482,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         isTorchOn = if (actualFront) false else rtcTorch
                     )
                     if (success) {
-                        _uiNotice.value = if (actualFront) "تم التبديل للكاميرا الأمامية 🤳" else "تم التبديل للكاميرا الخلفية 🔄"
+                        _uiNotice.value = if (actualFront) msg(R.string.vm_call_switched_front) else msg(R.string.vm_call_switched_back)
                     } else {
-                        _uiNotice.value = "تعذر تبديل الكاميرا، يرجى المحاولة مرة أخرى ⚠️"
+                        _uiNotice.value = msg(R.string.vm_call_camera_switch_retry)
                     }
                     onResult?.invoke(success)
                 } finally {
@@ -2498,7 +2498,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     isSwitchingCamera = false,
                     isCameraSwitchInProgress = false
                 )
-                _uiNotice.value = "تعذر تبديل الكاميرا، العملية جارية بالفعل ⚠️"
+                _uiNotice.value = msg(R.string.vm_call_camera_switch_in_progress)
                 isSwitchingCamera.set(false)
                 _isCameraSwitchInProgress.value = false
                 onResult?.invoke(false)
@@ -2513,7 +2513,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         isCameraSwitchInProgress = false,
                         isTorchOn = if (targetFront) false else current.isTorchOn
                     )
-                    _uiNotice.value = if (targetFront) "تم التبديل للكاميرا الأمامية 🤳" else "تم التبديل للكاميرا الخلفية 🔄"
+                    _uiNotice.value = if (targetFront) msg(R.string.vm_call_switched_front) else msg(R.string.vm_call_switched_back)
                     onResult?.invoke(true)
                 } finally {
                     isSwitchingCamera.set(false)
@@ -2527,7 +2527,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 isSwitchingCamera = false,
                 isCameraSwitchInProgress = false
             )
-            _uiNotice.value = "حدث خطأ أثناء تبديل الكاميرا ⚠️"
+            _uiNotice.value = msg(R.string.vm_call_camera_switch_error)
             isSwitchingCamera.set(false)
             _isCameraSwitchInProgress.value = false
             onResult?.invoke(false)
@@ -2540,13 +2540,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleCallTorch() {
         val current = _activeCallSession.value ?: return
         if (current.isFrontCamera) {
-            _uiNotice.value = "فلاش الكشاف متاح فقط مع الكاميرا الخلفية ⚠️"
+            _uiNotice.value = msg(R.string.vm_call_torch_rear_only)
             return
         }
         val targetTorch = !current.isTorchOn
         webRTCManager?.setTorch(targetTorch)
         _activeCallSession.value = current.copy(isTorchOn = targetTorch)
-        _uiNotice.value = if (targetTorch) "تم تشغيل كشاف الفلاش 🔦" else "تم إيقاف كشاف الفلاش 💡"
+        _uiNotice.value = if (targetTorch) msg(R.string.vm_call_torch_on) else msg(R.string.vm_call_torch_off)
     }
 
     fun toggleCallSpeaker() {
@@ -2554,7 +2554,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val newSpeaker = !current.isSpeakerOn
         _activeCallSession.value = current.copy(isSpeakerOn = newSpeaker)
         callAudioRouter.setSpeakerphone(newSpeaker)
-        _uiNotice.value = if (newSpeaker) "تم تفعيل مكبر الصوت (Speaker) 🔊" else "تم التحويل إلى سماعة الأذن (Earpiece) 📱"
+        _uiNotice.value = if (newSpeaker) msg(R.string.vm_call_speaker_on) else msg(R.string.vm_call_earpiece_on)
     }
 
     fun setCallQualityMode(mode: CallQualityMode) {
@@ -2572,7 +2572,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         val newPriority = !current.isAudioPriorityWhenWeak
         _activeCallSession.value = current.copy(isAudioPriorityWhenWeak = newPriority)
-        _uiNotice.value = if (newPriority) "أولوية الصوت مفعلة: الصوت مستمر بدون تقطيع حتى لو تجمد الفيديو" else "تم تعطيل أولوية الصوت"
+        _uiNotice.value = if (newPriority) msg(R.string.vm_call_audio_priority_on) else msg(R.string.vm_call_audio_priority_off)
     }
 
     @androidx.annotation.VisibleForTesting
@@ -2587,7 +2587,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             isTranslationEnabled = newTrans,
             liveSubtitles = if (!newTrans) null else current.liveSubtitles
         )
-        _uiNotice.value = if (newTrans) "الترجمة الفورية بالذكاء الاصطناعي للمكالمة: مفعلة 🌐" else "تم إيقاف الترجمة الفورية للمكالمة"
+        _uiNotice.value = if (newTrans) msg(R.string.vm_call_translation_on) else msg(R.string.vm_call_translation_off)
     }
 
     fun translateCallSubtitle(spokenText: String) {

@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Bildirim geçmişi temizlendi.</string>
     <string name="vm_call_user_blocked">Bu kullanıcı engelli, arama başlatılamaz 🚫</string>
     <string name="vm_call_already_active">Zaten etkin bir arama var</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Video kullanım sınırında kalmak için yalnızca sesli aramaya geçildi ⚙️</string>
+    <string name="vm_call_media_service_unavailable">Arama başlatılamadı: medya hizmeti sunucuda yapılandırılmamış.</string>
+    <string name="vm_call_finish_current_first">Zaten etkin bir aramanız var. Önce mevcut aramayı bitirin.</string>
+    <string name="vm_call_peer_left">Karşı taraf aramadan ayrıldı, bağlantı kapatıldı.</string>
+    <string name="vm_call_max_duration_ended">Tek arama için azami süreye ulaşıldığından arama otomatik sona erdi.</string>
+    <string name="vm_call_mic_muted">Mikrofon kapatıldı 🔇</string>
+    <string name="vm_call_mic_on">Mikrofon açık 🎙️</string>
+    <string name="vm_call_camera_on">Kamera açıldı 📹</string>
+    <string name="vm_call_camera_off_avatar">Kamera kapalı, avatarınız gösteriliyor 👤</string>
+    <string name="vm_call_switched_front">Ön kameraya geçildi 🤳</string>
+    <string name="vm_call_switched_back">Arka kameraya geçildi 🔄</string>
+    <string name="vm_call_camera_switch_retry">Kamera değiştirilemedi, lütfen tekrar deneyin ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Kamera değiştirilemedi, zaten bir değişiklik sürüyor ⚠️</string>
+    <string name="vm_call_camera_switch_error">Kamera değiştirilirken bir hata oluştu ⚠️</string>
+    <string name="vm_call_torch_rear_only">Flaş yalnızca arka kamerayla çalışır ⚠️</string>
+    <string name="vm_call_torch_on">Flaş açıldı 🔦</string>
+    <string name="vm_call_torch_off">Flaş kapatıldı 💡</string>
+    <string name="vm_call_speaker_on">Hoparlör açık 🔊</string>
+    <string name="vm_call_earpiece_on">Kulaklığa geçildi 📱</string>
+    <string name="vm_call_audio_priority_on">Ses önceliği açık: video dona bile ses kesintisiz devam eder</string>
+    <string name="vm_call_audio_priority_off">Ses önceliği kapatıldı</string>
+    <string name="vm_call_translation_on">Arama için canlı yapay zekâ çevirisi açık 🌐</string>
+    <string name="vm_call_translation_off">Arama için canlı çeviri kapatıldı</string>
 </resources>

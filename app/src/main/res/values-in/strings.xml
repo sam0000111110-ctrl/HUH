@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Riwayat notifikasi dihapus.</string>
     <string name="vm_call_user_blocked">Pengguna ini diblokir, panggilan tidak bisa dimulai 🚫</string>
     <string name="vm_call_already_active">Sudah ada panggilan aktif</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Beralih ke panggilan suara saja agar tetap dalam batas penggunaan video ⚙️</string>
+    <string name="vm_call_media_service_unavailable">Panggilan tidak bisa dimulai: layanan media belum dikonfigurasi di server.</string>
+    <string name="vm_call_finish_current_first">Anda sudah punya panggilan aktif. Akhiri panggilan saat ini dulu.</string>
+    <string name="vm_call_peer_left">Orang lain keluar dari panggilan, koneksi ditutup.</string>
+    <string name="vm_call_max_duration_ended">Panggilan berakhir otomatis karena mencapai durasi maksimum satu panggilan.</string>
+    <string name="vm_call_mic_muted">Mikrofon dibisukan 🔇</string>
+    <string name="vm_call_mic_on">Mikrofon aktif 🎙️</string>
+    <string name="vm_call_camera_on">Kamera dinyalakan 📹</string>
+    <string name="vm_call_camera_off_avatar">Kamera mati, avatar Anda ditampilkan 👤</string>
+    <string name="vm_call_switched_front">Beralih ke kamera depan 🤳</string>
+    <string name="vm_call_switched_back">Beralih ke kamera belakang 🔄</string>
+    <string name="vm_call_camera_switch_retry">Tidak bisa mengganti kamera, coba lagi ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Tidak bisa mengganti kamera, pergantian sedang berjalan ⚠️</string>
+    <string name="vm_call_camera_switch_error">Terjadi kesalahan saat mengganti kamera ⚠️</string>
+    <string name="vm_call_torch_rear_only">Senter hanya berfungsi dengan kamera belakang ⚠️</string>
+    <string name="vm_call_torch_on">Senter dinyalakan 🔦</string>
+    <string name="vm_call_torch_off">Senter dimatikan 💡</string>
+    <string name="vm_call_speaker_on">Speaker aktif 🔊</string>
+    <string name="vm_call_earpiece_on">Beralih ke earpiece 📱</string>
+    <string name="vm_call_audio_priority_on">Prioritas audio aktif: suara tetap lancar meski video macet</string>
+    <string name="vm_call_audio_priority_off">Prioritas audio dimatikan</string>
+    <string name="vm_call_translation_on">Terjemahan AI langsung untuk panggilan aktif 🌐</string>
+    <string name="vm_call_translation_off">Terjemahan langsung panggilan dimatikan</string>
 </resources>
