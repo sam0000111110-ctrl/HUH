@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">Konfirmasi bersihkan chat siaran</string>
     <string name="mod_confirm_body">Hapus semua pesan di chat saat ini? Ini tidak bisa dibatalkan dan chat langsung dibersihkan untuk semua penonton.</string>
     <string name="mod_confirm_yes">Ya, bersihkan chat</string>
-    <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
-    <string name="gifts_received_title">Hadiah diterima</string>
-    <string name="gifts_received_count">%1$d hadiah</string>
-    <string name="gifts_from_sender">Dari %1$s</string>
 </resources>

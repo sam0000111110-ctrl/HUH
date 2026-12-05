@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">Yayın sohbetini temizlemeyi onayla</string>
     <string name="mod_confirm_body">Mevcut sohbetteki tüm mesajlar silinsin mi? Bu işlem geri alınamaz ve sohbet tüm izleyiciler için anında temizlenir.</string>
     <string name="mod_confirm_yes">Evet, sohbeti temizle</string>
-    <string name="gifts_feed_title">Uygulamadaki son hediyeler</string>
-    <string name="gifts_received_title">Alınan hediyeler</string>
-    <string name="gifts_received_count">%1$d hediye</string>
-    <string name="gifts_from_sender">%1$s kişisinden</string>
 </resources>

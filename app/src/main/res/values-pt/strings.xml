@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">Confirmar limpeza do chat da transmissão</string>
     <string name="mod_confirm_body">Apagar todas as mensagens do chat atual? Não dá para desfazer e o chat é limpo na hora para todos os espectadores.</string>
     <string name="mod_confirm_yes">Sim, limpar o chat</string>
-    <string name="gifts_feed_title">Últimos presentes no app</string>
-    <string name="gifts_received_title">Presentes recebidos</string>
-    <string name="gifts_received_count">%1$d presentes</string>
-    <string name="gifts_from_sender">De %1$s</string>
 </resources>

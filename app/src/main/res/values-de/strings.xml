@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">Leeren des Stream-Chats bestätigen</string>
     <string name="mod_confirm_body">Alle Nachrichten im aktuellen Chat löschen? Das lässt sich nicht rückgängig machen, und der Chat wird für alle Zuschauer sofort geleert.</string>
     <string name="mod_confirm_yes">Ja, Chat leeren</string>
-    <string name="gifts_feed_title">Neueste Geschenke in der App</string>
-    <string name="gifts_received_title">Erhaltene Geschenke</string>
-    <string name="gifts_received_count">%1$d Geschenke</string>
-    <string name="gifts_from_sender">Von %1$s</string>
 </resources>

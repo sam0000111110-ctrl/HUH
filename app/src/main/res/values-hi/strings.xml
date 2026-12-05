@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">स्ट्रीम चैट साफ़ करने की पुष्टि करें</string>
     <string name="mod_confirm_body">क्या वर्तमान चैट के सभी संदेश साफ़ करें? इसे पूर्ववत नहीं किया जा सकता और सभी दर्शकों के लिए चैट तुरंत साफ़ हो जाएगी।</string>
     <string name="mod_confirm_yes">हाँ, चैट साफ़ करें</string>
-    <string name="gifts_feed_title">ऐप में नवीनतम उपहार</string>
-    <string name="gifts_received_title">मिले उपहार</string>
-    <string name="gifts_received_count">%1$d उपहार</string>
-    <string name="gifts_from_sender">%1$s से</string>
 </resources>

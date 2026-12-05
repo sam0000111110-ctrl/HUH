@@ -1008,8 +1008,4 @@
     <string name="mod_confirm_title">Confirma limpiar el chat del directo</string>
     <string name="mod_confirm_body">¿Borrar todos los mensajes del chat actual? No se puede deshacer y el chat se limpia para todos los espectadores al instante.</string>
     <string name="mod_confirm_yes">Sí, limpiar el chat</string>
-    <string name="gifts_feed_title">Últimos regalos en la app</string>
-    <string name="gifts_received_title">Regalos recibidos</string>
-    <string name="gifts_received_count">%1$d regalos</string>
-    <string name="gifts_from_sender">De %1$s</string>
 </resources>
