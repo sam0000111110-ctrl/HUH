@@ -1150,4 +1150,23 @@
     <string name="vm_voice_note_duration_range">Eine Sprachnachricht muss zwischen einer Sekunde und %1$s Sekunden lang sein.</string>
     <string name="vm_profile_visibility_saved">Profil-Sichtbarkeit gespeichert: %1$s 🔒</string>
     <string name="vm_dm_permissions_saved">Rechte für Direktnachrichten gespeichert: %1$s 💬</string>
+    <string name="vm_commission_edit_super_admin_only">Nur der Super-Admin (SUPER_ADMIN) darf globale Provisionen ändern.</string>
+    <string name="vm_badge_levels_super_admin_only">Nur der Super-Admin (SUPER_ADMIN) darf Abzeichen-Stufen ändern.</string>
+    <string name="vm_badge_levels_saved">Stream-Abzeichen-Stufen gespeichert ✅</string>
+    <string name="vm_subagents_paused">Die Registrierung von Unteragenten ist während der Prüfung pausiert.</string>
+    <string name="vm_role_no_review_age18">Deine Admin-Rolle darf keine 18+-Anträge prüfen.</string>
+    <string name="vm_role_no_review_payouts">Deine Admin-Rolle darf keine Auszahlungsanfragen prüfen.</string>
+    <string name="vm_role_no_edit_ranks">Deine Admin-Rolle darf diese Ränge nicht ändern.</string>
+    <string name="vm_role_no_block_accounts">Deine Admin-Rolle darf Konten nicht sperren oder aussetzen.</string>
+    <string name="vm_role_no_review_hosts">Deine Admin-Rolle darf keine Host-Anträge prüfen.</string>
+    <string name="vm_role_no_review_moderation_samples">Deine Admin-Rolle darf keine Stichproben der automatischen Moderation prüfen.</string>
+    <string name="vm_stream_stopped_security">Der Stream wurde gestoppt und der Vorfall an die Sicherheitsprüfung übergeben 🛑</string>
+    <string name="vm_role_no_resolve_reports">Deine Admin-Rolle darf Meldungen nicht abschließen.</string>
+    <string name="vm_user_blocked_hidden">Nutzer blockiert, die Inhalte sind für dich ausgeblendet 🛡️</string>
+    <string name="vm_block_removed">Blockierung aufgehoben</string>
+    <string name="vm_account_deleted">Dein Konto und alle deine Daten wurden endgültig gelöscht ✅</string>
+    <string name="vm_notifications_marked_read">Alle Benachrichtigungen als gelesen markiert.</string>
+    <string name="vm_notifications_cleared">Benachrichtigungsverlauf gelöscht.</string>
+    <string name="vm_call_user_blocked">Dieser Nutzer ist blockiert, der Anruf kann nicht starten 🚫</string>
+    <string name="vm_call_already_active">Es läuft bereits ein aktives Gespräch</string>
 </resources>

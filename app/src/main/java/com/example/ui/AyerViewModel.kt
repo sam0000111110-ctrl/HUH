@@ -1552,7 +1552,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun updateAgentCommissionFromAdmin(percent: Int) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
-            _uiNotice.value = "صلاحية تعديل العمولات العامة محصورة بالمدير العام (SUPER_ADMIN)."
+            _uiNotice.value = msg(R.string.vm_commission_edit_super_admin_only)
             return
         }
         viewModelScope.launch {
@@ -1577,14 +1577,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun saveBadgeLevelsFromAdmin(levels: List<com.example.data.remote.BadgeLevelDto>) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canWriteBadges(role)) {
-            _uiNotice.value = "صلاحية تعديل مستويات الشارات محصورة بالمدير العام (SUPER_ADMIN)."
+            _uiNotice.value = msg(R.string.vm_badge_levels_super_admin_only)
             return
         }
         viewModelScope.launch {
             val res = repository.updateBadgeLevelsAdmin(levels)
             if (res.isSuccess) {
                 _adminBadgeLevels.value = res.getOrNull() ?: levels
-                _uiNotice.value = "تم حفظ مستويات شارات البث بنجاح ✅"
+                _uiNotice.value = msg(R.string.vm_badge_levels_saved)
                 refreshMyBadgeStatus()
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_badge_levels_save_failed)
@@ -1594,7 +1594,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun recruitNewSubAgent(name: String, country: String) {
         if (!featureFlags.value.agenciesEnabled) {
-            _uiNotice.value = "ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_subagents_paused)
             return
         }
         viewModelScope.launch {
@@ -1663,7 +1663,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun reviewAgeVerificationAdmin(targetUid: String, decision: String, reason: String? = null) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات +18"
+            _uiNotice.value = msg(R.string.vm_role_no_review_age18)
             return
         }
         viewModelScope.launch {
@@ -1680,7 +1680,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun reviewPayoutAdmin(requestId: String, decision: String, note: String? = null, paymentReference: String? = null) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات السحب"
+            _uiNotice.value = msg(R.string.vm_role_no_review_payouts)
             return
         }
         viewModelScope.launch {
@@ -1711,7 +1711,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             com.example.data.model.AdminRoleScopes.canWriteAgencyRoles(role)
         }
         if (!allowed) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية تعديل هذه الرتب"
+            _uiNotice.value = msg(R.string.vm_role_no_edit_ranks)
             return
         }
         viewModelScope.launch {
@@ -1736,7 +1736,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun updateUserStatusAdmin(targetUid: String, status: String, reason: String) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canManageUserStatus(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية حظر أو تعليق الحسابات"
+            _uiNotice.value = msg(R.string.vm_role_no_block_accounts)
             return
         }
         viewModelScope.launch {
@@ -1753,7 +1753,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun reviewHostApplicationAdmin(targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة طلبات المضيفين"
+            _uiNotice.value = msg(R.string.vm_role_no_review_hosts)
             return
         }
         viewModelScope.launch {
@@ -1770,7 +1770,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun reviewModerationSampleAdmin(sampleId: String, decision: String, note: String? = null) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية مراجعة عينات الإشراف الآلي"
+            _uiNotice.value = msg(R.string.vm_role_no_review_moderation_samples)
             return
         }
         viewModelScope.launch {
@@ -1795,7 +1795,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { callLiveKitEngine.disconnect() }
                 }
                 refreshLiveStreams()
-                _uiNotice.value = "تم إيقاف البث فوراً وإحالة الواقعة للإشراف الأمني 🛑"
+                _uiNotice.value = msg(R.string.vm_stream_stopped_security)
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_emergency_stop_failed)
             }
@@ -1805,7 +1805,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun resolveReportAdmin(reportId: String, status: String, actionTaken: String) {
         val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
         if (!com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
-            _uiNotice.value = "دورك الإداري لا يملك صلاحية حسم البلاغات"
+            _uiNotice.value = msg(R.string.vm_role_no_resolve_reports)
             return
         }
         viewModelScope.launch {
@@ -1822,14 +1822,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun blockUser(targetUid: String) {
         viewModelScope.launch {
             repository.blockUser(targetUid)
-            _uiNotice.value = "تم حظر المستخدم وإخفاء محتواه عنك 🛡️"
+            _uiNotice.value = msg(R.string.vm_user_blocked_hidden)
         }
     }
 
     fun unblockUser(targetUid: String) {
         viewModelScope.launch {
             repository.unblockUser(targetUid)
-            _uiNotice.value = "تم إلغاء الحظر"
+            _uiNotice.value = msg(R.string.vm_block_removed)
         }
     }
 
@@ -1838,7 +1838,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.deleteAccountPermanently()
             if (res.isSuccess) {
                 logoutUser()
-                _uiNotice.value = "تم حذف حسابك وجميع بياناتك نهائياً ✅"
+                _uiNotice.value = msg(R.string.vm_account_deleted)
                 onResult(true)
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_account_delete_failed)
@@ -1860,14 +1860,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun markAllNotificationsAsRead() {
         viewModelScope.launch {
             repository.markAllNotificationsAsRead()
-            _uiNotice.value = "تم تعيين جميع الإشعارات كمقروءة."
+            _uiNotice.value = msg(R.string.vm_notifications_marked_read)
         }
     }
 
     fun clearAllNotifications() {
         viewModelScope.launch {
             repository.clearAllNotifications()
-            _uiNotice.value = "تم مسح سجل الإشعارات."
+            _uiNotice.value = msg(R.string.vm_notifications_cleared)
         }
     }
 
@@ -1886,11 +1886,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         friendIdForChatLog: String? = null
     ) {
         if (blockedUserIds.value.contains(candidate.id)) {
-            _uiNotice.value = "هذا المستخدم محظور — لا يمكن بدء المكالمة 🚫"
+            _uiNotice.value = msg(R.string.vm_call_user_blocked)
             return
         }
         if (_activeCallSession.value != null) {
-            _uiNotice.value = "يوجد اتصال نشط بالفعل"
+            _uiNotice.value = msg(R.string.vm_call_already_active)
             return
         }
 

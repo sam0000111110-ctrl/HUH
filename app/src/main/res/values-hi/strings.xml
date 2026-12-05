@@ -1150,4 +1150,23 @@
     <string name="vm_voice_note_duration_range">वॉइस नोट एक सेकंड से %1$s सेकंड के बीच होना चाहिए।</string>
     <string name="vm_profile_visibility_saved">प्रोफ़ाइल दृश्यता सहेजी गई: %1$s 🔒</string>
     <string name="vm_dm_permissions_saved">निजी संदेश अनुमतियाँ सहेजी गईं: %1$s 💬</string>
+    <string name="vm_commission_edit_super_admin_only">वैश्विक कमीशन केवल सुपर एडमिन (SUPER_ADMIN) बदल सकता है।</string>
+    <string name="vm_badge_levels_super_admin_only">बैज स्तर केवल सुपर एडमिन (SUPER_ADMIN) बदल सकता है।</string>
+    <string name="vm_badge_levels_saved">स्ट्रीम बैज स्तर सहेजे गए ✅</string>
+    <string name="vm_subagents_paused">समीक्षा के दौरान सब-एजेंट पंजीकरण रोका गया है।</string>
+    <string name="vm_role_no_review_age18">आपकी एडमिन भूमिका +18 अनुरोधों की समीक्षा नहीं कर सकती।</string>
+    <string name="vm_role_no_review_payouts">आपकी एडमिन भूमिका भुगतान अनुरोधों की समीक्षा नहीं कर सकती।</string>
+    <string name="vm_role_no_edit_ranks">आपकी एडमिन भूमिका इन रैंकों को नहीं बदल सकती।</string>
+    <string name="vm_role_no_block_accounts">आपकी एडमिन भूमिका खातों को ब्लॉक या निलंबित नहीं कर सकती।</string>
+    <string name="vm_role_no_review_hosts">आपकी एडमिन भूमिका होस्ट आवेदनों की समीक्षा नहीं कर सकती।</string>
+    <string name="vm_role_no_review_moderation_samples">आपकी एडमिन भूमिका स्वचालित मॉडरेशन के नमूनों की समीक्षा नहीं कर सकती।</string>
+    <string name="vm_stream_stopped_security">स्ट्रीम तुरंत रोकी गई और मामला सुरक्षा समीक्षा को भेजा गया 🛑</string>
+    <string name="vm_role_no_resolve_reports">आपकी एडमिन भूमिका रिपोर्ट हल नहीं कर सकती।</string>
+    <string name="vm_user_blocked_hidden">उपयोगकर्ता ब्लॉक किया गया और उसकी सामग्री आपसे छिपा दी गई 🛡️</string>
+    <string name="vm_block_removed">ब्लॉक हटाया गया</string>
+    <string name="vm_account_deleted">आपका खाता और सारा डेटा स्थायी रूप से हटा दिया गया ✅</string>
+    <string name="vm_notifications_marked_read">सभी सूचनाएँ पढ़ी हुई के रूप में चिह्नित की गईं।</string>
+    <string name="vm_notifications_cleared">सूचना इतिहास साफ़ किया गया।</string>
+    <string name="vm_call_user_blocked">यह उपयोगकर्ता ब्लॉक है, कॉल शुरू नहीं हो सकती 🚫</string>
+    <string name="vm_call_already_active">पहले से एक सक्रिय कॉल है</string>
 </resources>

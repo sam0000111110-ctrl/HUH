@@ -1150,4 +1150,23 @@
     <string name="vm_voice_note_duration_range">Um recado de voz deve ter entre um segundo e %1$s segundos.</string>
     <string name="vm_profile_visibility_saved">Visibilidade do perfil salva: %1$s 🔒</string>
     <string name="vm_dm_permissions_saved">Permissões de mensagens diretas salvas: %1$s 💬</string>
+    <string name="vm_commission_edit_super_admin_only">Só o superadministrador (SUPER_ADMIN) pode alterar as comissões globais.</string>
+    <string name="vm_badge_levels_super_admin_only">Só o superadministrador (SUPER_ADMIN) pode alterar os níveis de selos.</string>
+    <string name="vm_badge_levels_saved">Níveis de selos da transmissão salvos ✅</string>
+    <string name="vm_subagents_paused">O cadastro de subagentes está pausado durante a revisão.</string>
+    <string name="vm_role_no_review_age18">Seu papel de administrador não pode revisar solicitações 18+.</string>
+    <string name="vm_role_no_review_payouts">Seu papel de administrador não pode revisar solicitações de saque.</string>
+    <string name="vm_role_no_edit_ranks">Seu papel de administrador não pode alterar estas patentes.</string>
+    <string name="vm_role_no_block_accounts">Seu papel de administrador não pode bloquear nem suspender contas.</string>
+    <string name="vm_role_no_review_hosts">Seu papel de administrador não pode revisar candidaturas de anfitrião.</string>
+    <string name="vm_role_no_review_moderation_samples">Seu papel de administrador não pode revisar amostras de moderação automática.</string>
+    <string name="vm_stream_stopped_security">A transmissão foi interrompida e o incidente foi para análise de segurança 🛑</string>
+    <string name="vm_role_no_resolve_reports">Seu papel de administrador não pode resolver denúncias.</string>
+    <string name="vm_user_blocked_hidden">Usuário bloqueado e o conteúdo dele está oculto para você 🛡️</string>
+    <string name="vm_block_removed">Bloqueio removido</string>
+    <string name="vm_account_deleted">Sua conta e todos os seus dados foram excluídos permanentemente ✅</string>
+    <string name="vm_notifications_marked_read">Todas as notificações foram marcadas como lidas.</string>
+    <string name="vm_notifications_cleared">Histórico de notificações apagado.</string>
+    <string name="vm_call_user_blocked">Este usuário está bloqueado, a chamada não pode começar 🚫</string>
+    <string name="vm_call_already_active">Já existe uma chamada ativa</string>
 </resources>
