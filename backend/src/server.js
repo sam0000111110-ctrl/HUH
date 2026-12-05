@@ -143,6 +143,8 @@ export function resolveFeatureFlags(env = process.env) {
     // Paid in-chat video. Off, and closed even when on until PAID_VIDEO_MIN_PRICE_COINS is set.
     paidVideoEnabled: parseBoolFlag(env.PAID_VIDEO_ENABLED, false),
     agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
+    // The app keeps a failed write on disk and replays it later. Off by default.
+    offlineWriteQueue: parseBoolFlag(env.OFFLINE_WRITE_QUEUE_ENABLED, false),
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false)
