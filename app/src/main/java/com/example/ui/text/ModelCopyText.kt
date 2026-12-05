@@ -1,8 +1,11 @@
 package com.example.ui.text
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import com.example.R
 import com.example.data.model.MatchChatType
 import com.example.data.model.UserProfile
+import com.example.data.remote.BadgeLevelDto
 
 /**
  * Model values that the app itself wrote, turned into [UiText] so a screen can draw them in the
@@ -27,3 +30,22 @@ fun UserProfile.agencyLevelText(): UiText =
     } else {
         UiText.Resource(if (isAgent) R.string.rank_diamond_lv4 else R.string.rank_basic_lv1)
     }
+
+/**
+ * The badge name to show: the English one outside an Arabic UI and the Arabic one inside it, each
+ * the other's fallback. Whitespace-only counts as empty so a padded blank never renders.
+ */
+fun badgeNameFor(isArabicUi: Boolean, nameAr: String, nameEn: String): String {
+    val ar = nameAr.trim()
+    val en = nameEn.trim()
+    return if (isArabicUi) ar.ifEmpty { en } else en.ifEmpty { ar }
+}
+
+/** The server badge name for the language the UI is currently drawn in. */
+@Composable
+fun BadgeLevelDto.badgeDisplayName(): String =
+    badgeNameFor(
+        isArabicUi = LocalConfiguration.current.locales[0].language == "ar",
+        nameAr = nameAr,
+        nameEn = nameEn
+    )
