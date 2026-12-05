@@ -107,3 +107,22 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 - Real-device test pass: sign-in, profile, match, call, stream, purchase (license tester), push, delete account, release build with R8. PENDING-U (worker can write the test script).
 - Instrumented and release smoke tests: none in repo.
 - gradlew wrapper files not in repo (CI uses setup-gradle). Optional.
+
+## G. Localization: the Arabic left on purpose (needs a decision, not a translation)
+The localization pass moved user-facing copy into the 10 resource sets (ar base plus en, de, es, fr, hi, in, pt, ru, tr). What is still hard-coded Arabic in `AyerViewModel.kt` is data, not UI copy: each of these becomes a stored value on a profile, a stream, a report or a log row, so translating it changes what the app saves rather than what a screen shows. Sam decides each one.
+
+| Where | Current value | Why it is not a string resource |
+|---|---|---|
+| default stream title | بثي المباشر | written into the stream record when a host starts without a title |
+| default stream category | تعارف وسوالف | written into the stream record |
+| default country for a new host profile | المملكة العربية السعودية | stored on the profile; the rest of the world sees this default |
+| profile language default (two places) | العربية | stored on the profile; could follow the device locale instead |
+| profile interests defaults | تعارف, دردشة | stored tags on the profile |
+| profile bio default | صديق مقرب | stored bio |
+| agency name on a host application | الوكالة الماسية | stored application value, and an agency is a real entity |
+| emergency stop default reason | إيقاف طارئ لحماية السلامة (+18) | written to the moderation audit log |
+| report reason defaults | سلوك غير لائق, محتوى مدفع غير لائق | stored in the report the moderator reads |
+| fallback display name | سامر | a person's name used when a profile has none |
+| LiveKit provider error | فشل الاتصال بغرفة LiveKit | internal diagnostic string, never shown in the UI |
+
+Three ways to settle each: leave it as is (Arabic data default, simplest, keeps stored values stable), move it to a remote config value per language (more work, no client release needed to change it), or derive it from the device locale for the profile fields only (stream and report values would still need a fallback). The emergency-stop reason and the report reasons are moderation-side and read by staff, so leaving them Arabic is the least surprising.
