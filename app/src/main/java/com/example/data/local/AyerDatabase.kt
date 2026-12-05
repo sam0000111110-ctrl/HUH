@@ -20,9 +20,10 @@ import com.example.data.model.UserProfile
         AppNotification::class,
         CallRecordEntity::class,
         CallGovernanceConfigEntity::class,
-        CallAdminAlertEntity::class
+        CallAdminAlertEntity::class,
+        PendingWriteEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class AyerDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ abstract class AyerDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun notificationDao(): NotificationDao
     abstract fun callDao(): CallDao
+    abstract fun pendingWriteDao(): PendingWriteDao
 
     companion object {
         @Volatile
@@ -63,6 +65,24 @@ abstract class AyerDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * The offline write queue's table. Additive: nothing reads it unless the
+         * `offlineWriteQueue` flag is on.
+         */
+        val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pending_writes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`idempotencyKey` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, " +
+                        "`createdAtMs` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `nextAttemptAtMs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_pending_writes_idempotencyKey` " +
+                        "ON `pending_writes` (`idempotencyKey`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AyerDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -70,7 +90,7 @@ abstract class AyerDatabase : RoomDatabase() {
                     AyerDatabase::class.java,
                     "ayer_database"
                 )
-                    .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .build()
                 INSTANCE = instance
                 instance
