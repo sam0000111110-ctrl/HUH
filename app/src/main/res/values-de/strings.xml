@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">Leeren des Stream-Chats bestätigen</string>
     <string name="mod_confirm_body">Alle Nachrichten im aktuellen Chat löschen? Das lässt sich nicht rückgängig machen, und der Chat wird für alle Zuschauer sofort geleert.</string>
     <string name="mod_confirm_yes">Ja, Chat leeren</string>
+    <string name="livestream_status_live">Live</string>
+    <string name="livestream_status_ready">Bereit</string>
+    <string name="livestream_start_label">Stream starten</string>
+    <string name="livestream_start_desc">Den Live-Stream starten</string>
+    <string name="livestream_stop_label">Stoppen</string>
+    <string name="livestream_stop_desc">Den Live-Stream stoppen</string>
+    <string name="livestream_camera_front">Vorne 🤳</string>
+    <string name="livestream_camera_back">Hinten 📷</string>
+    <string name="livestream_camera_to_back">Zur hinteren Kamera wechseln</string>
+    <string name="livestream_camera_to_front">Zur vorderen Kamera wechseln</string>
+    <string name="livestream_resume">Weiter</string>
+    <string name="livestream_viewers_desc">Zuschauerzahl</string>
+    <string name="livestream_close_desc">Stream schließen</string>
+    <string name="livestream_points_support">%1$s Unterstützungspunkte</string>
+    <string name="livestream_your_balance">Dein Guthaben: %1$s</string>
+    <string name="livestream_topup">+ Aufladen</string>
+    <string name="livestream_chat_hint">Schreib dem Gastgeber... 💬</string>
+    <string name="livestream_send_desc">Nachricht senden</string>
+    <string name="livestream_send_gift_desc">Geschenk an den Gastgeber senden</string>
+    <string name="livestream_send_like_desc">Like senden</string>
 </resources>

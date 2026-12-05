@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">Yayın sohbetini temizlemeyi onayla</string>
     <string name="mod_confirm_body">Mevcut sohbetteki tüm mesajlar silinsin mi? Bu işlem geri alınamaz ve sohbet tüm izleyiciler için anında temizlenir.</string>
     <string name="mod_confirm_yes">Evet, sohbeti temizle</string>
+    <string name="livestream_status_live">Canlı</string>
+    <string name="livestream_status_ready">Hazır</string>
+    <string name="livestream_start_label">Yayını başlat</string>
+    <string name="livestream_start_desc">Canlı yayını başlat</string>
+    <string name="livestream_stop_label">Durdur</string>
+    <string name="livestream_stop_desc">Canlı yayını durdur</string>
+    <string name="livestream_camera_front">Ön 🤳</string>
+    <string name="livestream_camera_back">Arka 📷</string>
+    <string name="livestream_camera_to_back">Arka kameraya geç</string>
+    <string name="livestream_camera_to_front">Ön kameraya geç</string>
+    <string name="livestream_resume">Devam et</string>
+    <string name="livestream_viewers_desc">İzleyici sayısı</string>
+    <string name="livestream_close_desc">Yayını kapat</string>
+    <string name="livestream_points_support">%1$s destek puanı</string>
+    <string name="livestream_your_balance">Bakiyen: %1$s</string>
+    <string name="livestream_topup">+ Yükle</string>
+    <string name="livestream_chat_hint">Yayıncıya yorum gönder... 💬</string>
+    <string name="livestream_send_desc">Mesajı gönder</string>
+    <string name="livestream_send_gift_desc">Yayıncıya hediye gönder</string>
+    <string name="livestream_send_like_desc">Beğeni gönder</string>
 </resources>

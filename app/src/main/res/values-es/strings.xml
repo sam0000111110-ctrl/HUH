@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">Confirma limpiar el chat del directo</string>
     <string name="mod_confirm_body">¿Borrar todos los mensajes del chat actual? No se puede deshacer y el chat se limpia para todos los espectadores al instante.</string>
     <string name="mod_confirm_yes">Sí, limpiar el chat</string>
+    <string name="livestream_status_live">En directo</string>
+    <string name="livestream_status_ready">Listo</string>
+    <string name="livestream_start_label">Iniciar directo</string>
+    <string name="livestream_start_desc">Iniciar el directo</string>
+    <string name="livestream_stop_label">Detener</string>
+    <string name="livestream_stop_desc">Detener el directo</string>
+    <string name="livestream_camera_front">Frontal 🤳</string>
+    <string name="livestream_camera_back">Trasera 📷</string>
+    <string name="livestream_camera_to_back">Cambiar a la cámara trasera</string>
+    <string name="livestream_camera_to_front">Cambiar a la cámara frontal</string>
+    <string name="livestream_resume">Continuar</string>
+    <string name="livestream_viewers_desc">Número de espectadores</string>
+    <string name="livestream_close_desc">Cerrar el directo</string>
+    <string name="livestream_points_support">%1$s puntos de apoyo</string>
+    <string name="livestream_your_balance">Tu saldo: %1$s</string>
+    <string name="livestream_topup">+ Recargar</string>
+    <string name="livestream_chat_hint">Envía un comentario al anfitrión... 💬</string>
+    <string name="livestream_send_desc">Enviar el mensaje</string>
+    <string name="livestream_send_gift_desc">Enviar un regalo al anfitrión</string>
+    <string name="livestream_send_like_desc">Enviar un me gusta</string>
 </resources>

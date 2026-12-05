@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">Подтвердите очистку чата стрима</string>
     <string name="mod_confirm_body">Удалить все сообщения в текущем чате? Отменить это нельзя, чат сразу очистится у всех зрителей.</string>
     <string name="mod_confirm_yes">Да, очистить чат</string>
+    <string name="livestream_status_live">В эфире</string>
+    <string name="livestream_status_ready">Готово</string>
+    <string name="livestream_start_label">Начать стрим</string>
+    <string name="livestream_start_desc">Начать прямой эфир</string>
+    <string name="livestream_stop_label">Остановить</string>
+    <string name="livestream_stop_desc">Остановить прямой эфир</string>
+    <string name="livestream_camera_front">Передняя 🤳</string>
+    <string name="livestream_camera_back">Задняя 📷</string>
+    <string name="livestream_camera_to_back">Переключить на заднюю камеру</string>
+    <string name="livestream_camera_to_front">Переключить на переднюю камеру</string>
+    <string name="livestream_resume">Продолжить</string>
+    <string name="livestream_viewers_desc">Число зрителей</string>
+    <string name="livestream_close_desc">Закрыть стрим</string>
+    <string name="livestream_points_support">%1$s баллов поддержки</string>
+    <string name="livestream_your_balance">Ваш баланс: %1$s</string>
+    <string name="livestream_topup">+ Пополнить</string>
+    <string name="livestream_chat_hint">Напишите ведущему... 💬</string>
+    <string name="livestream_send_desc">Отправить сообщение</string>
+    <string name="livestream_send_gift_desc">Отправить подарок ведущему</string>
+    <string name="livestream_send_like_desc">Отправить лайк</string>
 </resources>

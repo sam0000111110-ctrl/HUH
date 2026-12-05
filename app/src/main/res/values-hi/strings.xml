@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">स्ट्रीम चैट साफ़ करने की पुष्टि करें</string>
     <string name="mod_confirm_body">क्या वर्तमान चैट के सभी संदेश साफ़ करें? इसे पूर्ववत नहीं किया जा सकता और सभी दर्शकों के लिए चैट तुरंत साफ़ हो जाएगी।</string>
     <string name="mod_confirm_yes">हाँ, चैट साफ़ करें</string>
+    <string name="livestream_status_live">लाइव</string>
+    <string name="livestream_status_ready">तैयार</string>
+    <string name="livestream_start_label">स्ट्रीम शुरू करें</string>
+    <string name="livestream_start_desc">लाइव स्ट्रीम शुरू करें</string>
+    <string name="livestream_stop_label">रोकें</string>
+    <string name="livestream_stop_desc">लाइव स्ट्रीम रोकें</string>
+    <string name="livestream_camera_front">सामने 🤳</string>
+    <string name="livestream_camera_back">पीछे 📷</string>
+    <string name="livestream_camera_to_back">पिछले कैमरा पर स्विच करें</string>
+    <string name="livestream_camera_to_front">सामने के कैमरा पर स्विच करें</string>
+    <string name="livestream_resume">जारी रखें</string>
+    <string name="livestream_viewers_desc">दर्शक संख्या</string>
+    <string name="livestream_close_desc">स्ट्रीम बंद करें</string>
+    <string name="livestream_points_support">%1$s सपोर्ट पॉइंट</string>
+    <string name="livestream_your_balance">आपका बैलेंस: %1$s</string>
+    <string name="livestream_topup">+ रीचार्ज</string>
+    <string name="livestream_chat_hint">मेज़बान को टिप्पणी भेजें... 💬</string>
+    <string name="livestream_send_desc">संदेश भेजें</string>
+    <string name="livestream_send_gift_desc">मेज़बान को उपहार भेजें</string>
+    <string name="livestream_send_like_desc">लाइक भेजें</string>
 </resources>

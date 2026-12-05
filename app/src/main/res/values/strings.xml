@@ -1028,4 +1028,24 @@
     <string name="mod_confirm_title">تأكيد مسح محادثة البث</string>
     <string name="mod_confirm_body">هل أنت متأكد من رغبتك في مسح جميع رسائل المحادثة الحالية؟ لا يمكن التراجع عن هذا الإجراء وسيتم تنظيف الشاشة لجميع المشاهدين فوراً.</string>
     <string name="mod_confirm_yes">نعم، امسح المحادثة</string>
+    <string name="livestream_status_live">مباشر</string>
+    <string name="livestream_status_ready">جاهز</string>
+    <string name="livestream_start_label">بدء البث</string>
+    <string name="livestream_start_desc">بدء البث المباشر (Start Stream)</string>
+    <string name="livestream_stop_label">إيقاف</string>
+    <string name="livestream_stop_desc">إيقاف البث المباشر (Stop Stream)</string>
+    <string name="livestream_camera_front">أمامية 🤳</string>
+    <string name="livestream_camera_back">خلفية 📷</string>
+    <string name="livestream_camera_to_back">التبديل إلى الكاميرا الخلفية (Switch Camera)</string>
+    <string name="livestream_camera_to_front">التبديل إلى الكاميرا الأمامية (Switch Camera)</string>
+    <string name="livestream_resume">متابعة</string>
+    <string name="livestream_viewers_desc">عدد المشاهدين</string>
+    <string name="livestream_close_desc">إغلاق البث</string>
+    <string name="livestream_points_support">%1$s نقطة دعم</string>
+    <string name="livestream_your_balance">رصيدك %1$s</string>
+    <string name="livestream_topup">+شحن</string>
+    <string name="livestream_chat_hint">أرسل تعليقاً للمضيف... 💬</string>
+    <string name="livestream_send_desc">إرسال الرسالة</string>
+    <string name="livestream_send_gift_desc">إرسال هدية للمضيف</string>
+    <string name="livestream_send_like_desc">إرسال إعجاب</string>
 </resources>
