@@ -913,7 +913,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _matchWaitSeconds.value = 0
 
         val profile = userProfile.value
-        val displayName = profile?.name?.ifBlank { "مستخدم HUH" } ?: "مستخدم HUH"
+        val displayName = profile?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
         val country = if (_hideLocationInMatch.value) "" else profile?.country.orEmpty()
         val countryCode = if (_hideLocationInMatch.value) "SA" else profile?.countryCode?.ifBlank { "SA" } ?: "SA"
         val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
@@ -980,9 +980,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val resolvedType = MatchChatType.fromCode(res.chatType ?: _selectedChatType.value.code)
         val candidate = MatchCandidate(
             id = partnerDto.uid,
-            name = partnerDto.name.ifBlank { "مستخدم HUH" },
+            name = partnerDto.name.ifBlank { msg(R.string.vm_default_user_name) },
             age = partnerDto.age.coerceAtLeast(18),
-            country = partnerDto.country.ifBlank { "العالم 🌐" },
+            country = partnerDto.country.ifBlank { msg(R.string.vm_default_country_globe) },
             countryCode = partnerDto.countryCode.ifBlank { "SA" },
             gender = partnerDto.gender,
             language = "العربية",
@@ -1049,7 +1049,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendMatchChatMessage(text: String) {
         if (text.isBlank()) return
-        val sender = userProfile.value?.name?.ifBlank { "أنا" } ?: "أنا"
+        val sender = userProfile.value?.name?.ifBlank { msg(R.string.vm_default_self_name) } ?: msg(R.string.vm_default_self_name)
         val matchId = _currentMatchId.value ?: return
         val senderUid = currentCallActorId()
         val msgId = System.currentTimeMillis().toString()
@@ -1101,7 +1101,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startUserLiveStream(title: String = "بثي المباشر", category: String = "تعارف وسوالف") {
         val profile = userProfile.value
-        val myName = profile?.name?.ifBlank { "مضيف HUH" } ?: "مضيف HUH"
+        val myName = profile?.name?.ifBlank { msg(R.string.vm_default_host_name) } ?: msg(R.string.vm_default_host_name)
         val myCountry = profile?.country?.ifBlank { "المملكة العربية السعودية" } ?: "المملكة العربية السعودية"
         val myCountryCode = profile?.countryCode?.ifBlank { "SA" } ?: "SA"
         viewModelScope.launch {
@@ -1121,8 +1121,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _selectedLiveStream.value = room
                     startObservingStreamChat(room.id)
                     _streamMessages.value = listOf(
-                        StreamMessage("sys1", "نظام الأمان", "مرحباً بك في بثك المباشر! استخدم أدوات التحكم لكتم الصوت، تبديل الكاميرا، أو إيقاف البث مؤقتاً.", isSystem = true),
-                        StreamMessage("sys2", "HUH Live", "أنت الآن على الهواء مباشرة عبر LiveKit SFU 🔴", isSystem = true)
+                        StreamMessage("sys1", msg(R.string.vm_stream_system_sender), msg(R.string.vm_stream_welcome_host), isSystem = true),
+                        StreamMessage("sys2", "HUH Live", msg(R.string.vm_stream_live_now), isSystem = true)
                     )
                     if (session.livekitUrl.isNotBlank() && session.token.isNotBlank() && !session.token.startsWith("pending_lk_")) {
                         callLiveKitEngine.connect(
@@ -1153,7 +1153,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _activeBroadcastIsHost.value = (stream.hostUid.isNotBlank() && stream.hostUid == userProfile.value?.uid)
         _selectedLiveStream.value = stream
         _streamMessages.value = listOf(
-            StreamMessage("m1", "نظام الأمان", "مرحباً بك في بث ${stream.hostName}! يُرجى الالتزام بسياسات المجتمع والاحترام المتبادل.", isSystem = true)
+            StreamMessage("m1", msg(R.string.vm_stream_system_sender), msg(R.string.vm_stream_welcome_viewer, stream.hostName), isSystem = true)
         )
         viewModelScope.launch {
             val res = repository.joinLiveBroadcast(stream.id)
@@ -1252,7 +1252,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendStreamMessage(text: String) {
         if (text.isBlank()) return
-        val sender = userProfile.value?.name ?: "أنا"
+        val sender = userProfile.value?.name ?: msg(R.string.vm_default_self_name)
 
         // Check if sender is blocked by creator
         if (_streamBlockedUsers.value.contains(sender)) {
@@ -1434,8 +1434,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // already credited the host; the animation stays sender-side).
                 repository.sendStreamMessage(
                     streamId = stream.id,
-                    senderName = userProfile.value?.name ?: "أنا",
-                    text = "أرسل ${gift.name} ${gift.emoji} إلى المضيف!",
+                    senderName = userProfile.value?.name ?: msg(R.string.vm_default_self_name),
+                    text = msg(R.string.vm_gift_sent_to_host, gift.name, gift.emoji),
                     isGift = true,
                     giftEmoji = gift.emoji
                 )
@@ -2038,7 +2038,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 callId = callId,
                 roomName = "",
                 callerId = "",
-                callerName = callerName.ifBlank { "متصل" },
+                callerName = callerName.ifBlank { msg(R.string.vm_default_caller_name) },
                 callType = if (isVideo) CallType.VIDEO else CallType.AUDIO
             )
         )
@@ -2812,7 +2812,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // Send notification for claimed mission
                 AyerNotificationManager.sendDailyMissionReadyNotification(
                     context = getApplication(),
-                    missionTitle = "تم إكمال ومطالبة المهمة اليومية بنجاح!",
+                    missionTitle = msg(R.string.vm_daily_mission_completed),
                     rewardCoins = 20
                 )
             }
@@ -2848,7 +2848,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 streamTitle = streamTitle,
                 hostName = hostName,
                 reporterId = user?.id?.toString() ?: "user_me",
-                reporterName = user?.name ?: "المستخدم",
+                reporterName = user?.name ?: msg(R.string.vm_default_reporter_name),
                 reason = reason,
                 details = details
             )
@@ -2874,10 +2874,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             CreatorLeaderboardItem(
                 rank = 1,
                 id = user.uid.ifBlank { "user_self" },
-                name = user.name.ifBlank { "حسابك" },
-                country = user.country.ifBlank { "غير محدد" },
+                name = user.name.ifBlank { msg(R.string.vm_profile_fallback_name) },
+                country = user.country.ifBlank { msg(R.string.vm_profile_fallback_country) },
                 countryCode = user.countryCode.ifBlank { "SA" },
-                agencyName = user.agencyName.ifBlank { "بدون وكالة" },
+                agencyName = user.agencyName.ifBlank { msg(R.string.vm_profile_fallback_agency) },
                 pointsAccumulated = (user.pointsBalance * factor).toInt(),
                 followersCount = 0,
                 isLiveNow = false,
@@ -2902,7 +2902,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val displayName = userProfile.value?.name?.takeIf { it.isNotBlank() }
                 ?: firebaseUser.displayName
                 ?: firebaseUser.email?.substringBefore('@')
-                ?: "مستخدم HUH"
+                ?: msg(R.string.vm_default_user_name)
             val result = repository.submitAgeVerification(
                 uid = firebaseUser.uid,
                 displayName = displayName,
@@ -3016,8 +3016,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = msg(R.string.vm_friend_request_invalid_user)
             return
         }
-        val myName = userProfile.value?.name?.ifBlank { "مستخدم HUH" } ?: "مستخدم HUH"
-        val myCountry = userProfile.value?.country?.ifBlank { "العالم" } ?: "العالم"
+        val myName = userProfile.value?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
+        val myCountry = userProfile.value?.country?.ifBlank { msg(R.string.vm_default_country) } ?: msg(R.string.vm_default_country)
         viewModelScope.launch {
             val res = repository.sendFriendRequest(
                 targetUid = targetUid,
@@ -3027,7 +3027,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 myCountry = myCountry
             )
             _uiNotice.value = if (res.isSuccess) {
-                "تم إرسال طلب الصداقة إلى $name ✅"
+                msg(R.string.vm_friend_request_sent, name)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_friend_request_send_failed)
             }
@@ -3035,13 +3035,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun acceptFriendRequest(friendId: String) {
-        val myName = userProfile.value?.name?.ifBlank { "مستخدم HUH" } ?: "مستخدم HUH"
-        val myCountry = userProfile.value?.country?.ifBlank { "العالم" } ?: "العالم"
+        val myName = userProfile.value?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
+        val myCountry = userProfile.value?.country?.ifBlank { msg(R.string.vm_default_country) } ?: msg(R.string.vm_default_country)
         viewModelScope.launch {
             val res = repository.acceptFriendRequest(friendId, myName, myCountry)
             if (res.isSuccess) {
                 _rawFriendsList.value = _rawFriendsList.value.map {
-                    if (it.id == friendId) it.copy(status = FriendshipStatus.ACCEPTED, lastMessage = "تم قبول الصداقة الآن") else it
+                    if (it.id == friendId) it.copy(status = FriendshipStatus.ACCEPTED, lastMessage = msg(R.string.vm_friendship_accepted_now)) else it
                 }
                 _uiNotice.value = msg(R.string.vm_friend_request_accepted)
             } else {
@@ -3062,7 +3062,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.blockUser(friendId)
             _rawFriendsList.value = _rawFriendsList.value.map {
-                if (it.id == friendId) it.copy(status = FriendshipStatus.BLOCKED, lastMessage = "تم حظر المستخدم") else it
+                if (it.id == friendId) it.copy(status = FriendshipStatus.BLOCKED, lastMessage = msg(R.string.vm_friendship_blocked)) else it
             }
             _uiNotice.value = msg(R.string.vm_user_blocked_all_interactions)
         }
@@ -3480,7 +3480,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val me = userProfile.value
             val reporterId = auth?.currentUser?.uid ?: me?.uid.orEmpty()
-            val reporterName = me?.name?.ifBlank { "مستخدم HUH" } ?: "مستخدم HUH"
+            val reporterName = me?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
 
             val report = com.example.data.model.UserProfileReport(
                 targetUserId = targetUserId,
