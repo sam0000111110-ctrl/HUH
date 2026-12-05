@@ -39,9 +39,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.remote.BadgeLevelDto
 import com.example.data.remote.MyBadgeStatusDto
 import com.example.ui.theme.AyerCyan
@@ -176,13 +178,13 @@ fun BroadcastBadgeWidget(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "شارة البث المباشر 🎖️",
+                        text = stringResource(R.string.badge_live_card_title),
                         color = AyerGold,
                         fontWeight = FontWeight.Black,
                         fontSize = 15.sp
                     )
                     Text(
-                        text = currentBadge?.nameAr ?: "ابدأ البث لتحصل على أول شارة",
+                        text = currentBadge?.nameAr ?: stringResource(R.string.badge_live_empty),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -190,13 +192,17 @@ fun BroadcastBadgeWidget(
                     )
                     if (nextBadge != null) {
                         Text(
-                            text = "المستوى التالي: ${nextBadge.nameAr} (Lv.${nextBadge.level})",
+                            text = stringResource(
+                                R.string.badge_live_next_level,
+                                nextBadge.nameAr,
+                                nextBadge.level
+                            ),
                             color = AyerCyan,
                             fontSize = 11.sp
                         )
                     } else if (currentLevel > 0) {
                         Text(
-                            text = "وصلت لأعلى مستوى! 👑",
+                            text = stringResource(R.string.badge_live_max_level),
                             color = AyerCyan,
                             fontSize = 11.sp
                         )
@@ -210,8 +216,11 @@ fun BroadcastBadgeWidget(
                 icon = {
                     Icon(Icons.Default.LiveTv, contentDescription = null, tint = AyerCyan, modifier = Modifier.size(16.dp))
                 },
-                label = "ساعات البث",
-                valueText = BadgeProgressMath.formatBroadcastHours(totalSeconds) + " ساعة",
+                label = stringResource(R.string.badge_live_hours_label),
+                valueText = stringResource(
+                    R.string.badge_live_hours_value,
+                    BadgeProgressMath.formatBroadcastHours(totalSeconds)
+                ),
                 progress = hoursProgress,
                 progressTag = "broadcast_badge_hours_progress",
                 valueTag = "broadcast_badge_hours_value"
@@ -221,7 +230,7 @@ fun BroadcastBadgeWidget(
                 icon = {
                     Icon(Icons.Default.Visibility, contentDescription = null, tint = AyerGold, modifier = Modifier.size(16.dp))
                 },
-                label = "إجمالي المشاهدات",
+                label = stringResource(R.string.badge_live_views_label),
                 valueText = BadgeProgressMath.formatViews(totalViews),
                 progress = viewsProgress,
                 progressTag = "broadcast_badge_views_progress",

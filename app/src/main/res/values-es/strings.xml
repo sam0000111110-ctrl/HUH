@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">Nuevos ingresos y comisión 💰</string>
     <string name="notif_fallback_earnings_body">Tus ingresos se añadieron a tu cartera</string>
     <string name="notif_fallback_generic_body">Nueva notificación de Ayer</string>
+    <string name="badge_live_card_title">Insignia de directo 🎖️</string>
+    <string name="badge_live_empty">Emite para conseguir tu primera insignia</string>
+    <string name="badge_live_next_level">Siguiente nivel: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">¡Llegaste al nivel máximo! 👑</string>
+    <string name="badge_live_hours_label">Horas emitidas</string>
+    <string name="badge_live_hours_value">%1$s horas</string>
+    <string name="badge_live_views_label">Visualizaciones totales</string>
 </resources>

@@ -1532,4 +1532,11 @@
     <string name="notif_fallback_earnings_title">नई कमाई और कमीशन 💰</string>
     <string name="notif_fallback_earnings_body">आपकी कमाई आपके वॉलेट में जोड़ दी गई</string>
     <string name="notif_fallback_generic_body">Ayer से नई सूचना</string>
+    <string name="badge_live_card_title">लाइव बैज 🎖️</string>
+    <string name="badge_live_empty">पहला बैज पाने के लिए लाइव जाएँ</string>
+    <string name="badge_live_next_level">अगला स्तर: %1$s (Lv.%2$d)</string>
+    <string name="badge_live_max_level">आप सबसे ऊँचे स्तर पर पहुँच गए! 👑</string>
+    <string name="badge_live_hours_label">प्रसारण घंटे</string>
+    <string name="badge_live_hours_value">%1$s घंटे</string>
+    <string name="badge_live_views_label">कुल व्यूज़</string>
 </resources>
