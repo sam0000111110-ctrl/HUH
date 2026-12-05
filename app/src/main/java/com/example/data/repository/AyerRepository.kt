@@ -267,7 +267,7 @@ class AyerRepository(
 
     private suspend fun handleSecurityErrorResponse(
         res: retrofit2.Response<*>,
-        fallback: String
+        fallback: () -> String
     ): String {
         val (code, msg) = BackendPlatformApi.extractErrorInfo(res, fallback)
         when (code) {
@@ -435,7 +435,7 @@ class AyerRepository(
                     _subscriptionStatus.value = body.subscription
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 } else {
-                    handleSecurityErrorResponse(res, "تعذر مزامنة الحساب")
+                    handleSecurityErrorResponse(res) { context.getString(R.string.err_account_sync_failed) }
                 }
                 val blocksRes = api.getBlocks(bearer)
                 if (blocksRes.isSuccessful && blocksRes.body() != null) {
@@ -541,7 +541,7 @@ class AyerRepository(
             val httpRes = backendRes.getOrNull()
             if (httpRes != null) {
                 if (!httpRes.isSuccessful) {
-                    val errMsg = handleSecurityErrorResponse(httpRes, "تعذر التحقق من العمر (+18).")
+                    val errMsg = handleSecurityErrorResponse(httpRes) { context.getString(R.string.err_age_verification_failed) }
                     return Result.failure(IllegalStateException(errMsg))
                 }
                 val sub = httpRes.body()?.submission
@@ -891,7 +891,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(res.body()!!.boostedUntilMs)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تفعيل تعزيز الظهور.")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_boost_activate_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(IllegalStateException(t.localizedMessage ?: "تعذر الاتصال بالخادم المالي."))
@@ -936,7 +936,7 @@ class AyerRepository(
             } else {
                 Result.failure(
                     IllegalStateException(
-                        BackendPlatformApi.extractErrorMessage(res, "تعذر تأكيد الاشتراك من الخادم")
+                        BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subscription_confirm_failed) }
                     )
                 )
             }
@@ -957,7 +957,7 @@ class AyerRepository(
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 Result.success(Unit)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث رصيد المحفظة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_wallet_refresh_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -994,7 +994,7 @@ class AyerRepository(
                     )
                 )
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "فشل التحقق من عملية الشراء لدى الخادم.")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_purchase_verify_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(IllegalStateException(t.localizedMessage ?: "تعذر الاتصال بخادم التحقق المالي."))
@@ -1011,7 +1011,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(credited)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تم استلام المكافأة اليومية بالفعل.")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_daily_bonus_already_claimed) }))
             }
         } catch (t: Throwable) {
             Result.failure(IllegalStateException(t.localizedMessage ?: "تعذر الاتصال بالخادم"))
@@ -1073,7 +1073,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(Unit)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر إرسال طلب الانضمام كمضيف")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_host_apply_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1113,7 +1113,7 @@ class AyerRepository(
             } else {
                 Result.failure(
                     IllegalStateException(
-                        BackendPlatformApi.extractErrorMessage(res, "تعذر إتمام عملية الدفع لفتح المحتوى.")
+                        BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_paid_content_payment_failed) }
                     )
                 )
             }
@@ -1147,7 +1147,7 @@ class AyerRepository(
                 _myPayouts.value = dash.payouts
                 Result.success(Unit)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحميل بيانات الوكالة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1176,7 +1176,7 @@ class AyerRepository(
                 val id = notificationDao.insertNotification(notif)
                 Result.success(notif.copy(id = id))
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر إضافة الوكيل الفرعي")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subagent_add_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1212,7 +1212,7 @@ class AyerRepository(
                 refreshAgencyDashboard()
                 Result.success(created.request)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تقديم طلب السحب")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_withdraw_request_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1226,7 +1226,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminAgeVerifications(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.submissions)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب طلبات +18")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب طلبات +18" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1238,7 +1238,7 @@ class AyerRepository(
         return try {
             val res = api.reviewAdminAgeVerification(bearer, targetUid, ReviewAgeRequestDto(decision, reason))
             if (res.isSuccessful) Result.success(Unit)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر مراجعة طلب +18")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر مراجعة طلب +18" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1250,7 +1250,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminPayouts(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.payouts)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب طلبات السحب")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب طلبات السحب" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1265,7 +1265,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(Unit)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث حالة طلب السحب")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث حالة طلب السحب" }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1302,7 +1302,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(res.body()!!.user)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث صلاحيات المستخدم")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث صلاحيات المستخدم" }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1321,7 +1321,7 @@ class AyerRepository(
             if (res.isSuccessful && res.body() != null) {
                 Result.success(res.body()!!)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث حالة الحساب")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث حالة الحساب" }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1334,7 +1334,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminHostApplications(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.applications)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب طلبات المضيفين")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب طلبات المضيفين" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1355,7 +1355,7 @@ class AyerRepository(
                 ReviewHostApplicationRequestDto(decision, hostCommissionPercent, reason)
             )
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.user)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر مراجعة طلب المضيف")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر مراجعة طلب المضيف" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1367,7 +1367,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminAuditLogs(bearer, limit)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.logs)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب سجل التدقيق")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب سجل التدقيق" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1396,7 +1396,7 @@ class AyerRepository(
                 )
             )
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res, "تعذر إرسال عينة الفحص")))
+            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res) { "تعذر إرسال عينة الفحص" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1408,7 +1408,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminModerationSamples(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.samples)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب عينات الإشراف الآلي")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب عينات الإشراف الآلي" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1428,7 +1428,7 @@ class AyerRepository(
                 ReviewModerationSampleRequestDto(decision, note)
             )
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.sample)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر حسم عينة الإشراف")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حسم عينة الإشراف" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1440,7 +1440,7 @@ class AyerRepository(
         return try {
             val res = api.emergencyStopStream(bearer, streamId, EmergencyStopStreamRequestDto(reason))
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res, "تعذر تنفيذ الإيقاف الطارئ للبث")))
+            else Result.failure(IllegalStateException(handleSecurityErrorResponse(res) { "تعذر تنفيذ الإيقاف الطارئ للبث" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1452,7 +1452,7 @@ class AyerRepository(
         return try {
             val res = api.getEconomyConfigAdmin(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب إعدادات الاقتصاد")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب إعدادات الاقتصاد" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1476,7 +1476,7 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(res.body()!!)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر تحديث إعدادات العمولة العامة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث إعدادات العمولة العامة" }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1489,7 +1489,7 @@ class AyerRepository(
         return try {
             val res = api.getBadgeConfig(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب إعدادات الشارات")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب إعدادات الشارات" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1501,7 +1501,7 @@ class AyerRepository(
         return try {
             val res = api.getMyBadgeStatus(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب حالة الشارة")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_badge_status_failed) }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1513,7 +1513,7 @@ class AyerRepository(
         return try {
             val res = api.getBadgeLevelsAdmin(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب مستويات الشارات")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب مستويات الشارات" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1525,7 +1525,7 @@ class AyerRepository(
         return try {
             val res = api.updateBadgeLevelsAdmin(bearer, UpdateBadgeLevelsRequestDto(levels = levels))
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر حفظ مستويات الشارات")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ مستويات الشارات" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1537,7 +1537,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminBadgeUsers(bearer, phoneOnly)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.users)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب قائمة شارات المستخدمين")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب قائمة شارات المستخدمين" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1549,7 +1549,7 @@ class AyerRepository(
         return try {
             val res = api.listAdminReports(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.reports)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب البلاغات")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب البلاغات" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1561,7 +1561,7 @@ class AyerRepository(
         return try {
             val res = api.resolveAdminReport(bearer, reportId, ResolveReportRequestDto(status, actionTaken))
             if (res.isSuccessful) Result.success(Unit)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر البت في البلاغ")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر البت في البلاغ" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1607,7 +1607,7 @@ class AyerRepository(
         if (api != null && bearer != null) {
             val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
             if (res?.isSuccessful != true) {
-                return Result.failure(IllegalStateException(res?.let { BackendPlatformApi.extractErrorMessage(it, "تعذر حذف الحساب من الخادم") } ?: "تعذر الاتصال بالخادم"))
+                return Result.failure(IllegalStateException(res?.let { BackendPlatformApi.extractErrorMessage(it) { context.getString(R.string.err_account_delete_failed) } } ?: "تعذر الاتصال بالخادم"))
             }
         }
         val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
@@ -1775,7 +1775,7 @@ class AyerRepository(
             if (res.isSuccessful && res.body() != null) {
                 Result.success(res.body()!!.streams.map { it.toRoomModel() })
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر جلب البثوث المباشرة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_live_streams_fetch_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1803,7 +1803,7 @@ class AyerRepository(
                 )
             )
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر بدء البث المباشر")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_live_stream_start_failed) }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1815,7 +1815,7 @@ class AyerRepository(
         return try {
             val res = api.joinLiveStream(bearer, streamId)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر الانضمام للبث")))
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_live_stream_join_failed) }))
         } catch (t: Throwable) {
             Result.failure(t)
         }
@@ -1867,7 +1867,7 @@ class AyerRepository(
                 }
                 Result.success(body)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر الانضمام لطابور المطابقة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_match_queue_join_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -1887,7 +1887,7 @@ class AyerRepository(
                 }
                 Result.success(body)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res, "تعذر متابعة طابور المطابقة")))
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_match_queue_continue_failed) }))
             }
         } catch (t: Throwable) {
             Result.failure(t)

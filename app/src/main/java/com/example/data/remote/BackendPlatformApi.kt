@@ -1168,5 +1168,26 @@ interface BackendPlatformApi {
         fun extractErrorMessage(response: Response<*>, fallback: String): String {
             return extractErrorInfo(response, fallback).second
         }
+
+        /**
+         * The same lookup with a lazy fallback, so a caller can resolve the fallback text from
+         * resources only when the server did not send a message of its own.
+         */
+        fun extractErrorInfo(response: Response<*>, fallback: () -> String): Pair<String, String> {
+            return try {
+                val raw = response.errorBody()?.string().orEmpty()
+                if (raw.isBlank()) return "" to fallback()
+                val json = JSONObject(raw)
+                val code = json.optString("error").orEmpty()
+                val msg = json.optString("message").takeIf { it.isNotBlank() } ?: fallback()
+                code to msg
+            } catch (_: Throwable) {
+                "" to fallback()
+            }
+        }
+
+        fun extractErrorMessage(response: Response<*>, fallback: () -> String): String {
+            return extractErrorInfo(response, fallback).second
+        }
     }
 }
