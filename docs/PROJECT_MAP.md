@@ -25,7 +25,7 @@ Ops: deploy/ (Caddy, prod compose, backup.sh), scripts/, runner/, .github/workfl
 Web: web/ (privacy, delete-account, index)     Store: store/google-play/     Docs: docs/
 ```
 
-Sizes: V (wc -l). Backend has 24 route families under `/api` (26 admin routes), 51 test files (~320 test cases). Android has 34 JVM test files and 1 empty instrumented test (`ExampleInstrumentedTest.kt`).
+Sizes: V (wc -l). Backend has 24 route families under `/api` (26 admin routes), 51 test files (~320 test cases). Android has about 36 JVM test files and 1 empty instrumented test (`ExampleInstrumentedTest.kt`).
 
 ## 2. Cross-cutting findings (apply to many parts)
 
@@ -55,7 +55,7 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 - Needs: enable Storage and deploy `storage.rules` (owner); two-phone chat test incl. media, offline, block (U); add indexes after the device test lists errors (code).
 
 ### 3.4 Calls (LiveKit)
-- Token minting, signaling, billing, reconciliation, recovery, rollout cohort, admission control, network watcher. 51 backend call tests and a fault matrix in CI (V). Details in `GAP_REVIEW.md`.
+- Token minting, signaling, billing, reconciliation, recovery, rollout cohort, admission control, network watcher. call backend tests (callEngine, callReliability, callAdmission, callRollout and others) and a fault matrix in CI (V). Details in `GAP_REVIEW.md`.
 - Gaps (V): interruption policy, degradation ladder, `CallNetworkPolicy`, signaling seq/dedupe/resender are present but not wired; foreground service type is `microphone|camera` in the manifest and must be checked against current Android docs; no alert rules file; no preflight before ringing; no battery-optimisation prompt.
 - Needs: LiveKit project, TURN, webhook (owner); two-phone baseline incl. network switch and TURN-only before any flag (U); load run with `scripts/load` and a measured `CALL_MAX_CONCURRENT_CALLS` (owner decision, no default); the code gaps above behind flags.
 - Decisions for Sam: automatic Wi-Fi to mobile data, SFU/second TURN provider, Redis. Not built.
