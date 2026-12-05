@@ -1132,4 +1132,22 @@
     <string name="vm_message_send_failed">Le message n\'a pas pu être envoyé.</string>
     <string name="vm_message_translate_failed">Le message n\'a pas pu être traduit.</string>
     <string name="vm_content_unlock_payment_failed">Le paiement pour débloquer ce contenu n\'a pas abouti.</string>
+    <string name="vm_comment_blocked_user">\'%1$s\' a été bloqué pour les commentaires sur le direct 🛡️</string>
+    <string name="vm_comment_unblocked_user">\'%1$s\' a été débloqué et peut de nouveau commenter ✅</string>
+    <string name="vm_restricted_word_added">Le mot restreint \'%1$s\' a été ajouté et le chat filtré 🚫</string>
+    <string name="vm_restricted_word_removed">\'%1$s\' a été retiré de la liste des restrictions ✅</string>
+    <string name="vm_payout_requested_detail">Demande de retrait de %1$s points (≈ $%2$s) envoyée pour vérification 🏦</string>
+    <string name="vm_subagent_registered">L\'agent \'%1$s\' a été enregistré dans ton réseau officiel</string>
+    <string name="vm_call_rejected_incoming_caller">Appel entrant de %1$s refusé</string>
+    <string name="vm_call_rejected_participant">Appel de %1$s refusé</string>
+    <string name="vm_calls_blocked_user">Les appels sont désactivés pour l\'utilisateur %1$s 🚫</string>
+    <string name="vm_calls_enabled_user">Les appels sont activés pour l\'utilisateur %1$s ✅</string>
+    <string name="vm_vip_exemption_granted">L\'utilisateur %1$s a reçu une exemption VIP 💎</string>
+    <string name="vm_vip_exemption_revoked">L\'exemption VIP de l\'utilisateur %1$s a été retirée</string>
+    <string name="vm_clip_approved">Ton clip a été validé (%1$s secondes) !</string>
+    <string name="vm_rating_thanks">Merci pour tes %1$s/5 étoiles ! Ton avis nous aide à améliorer Ayer ⭐</string>
+    <string name="vm_video_duration_range">La vidéo doit durer entre 4 et %1$s secondes.</string>
+    <string name="vm_voice_note_duration_range">Un message vocal doit durer entre une seconde et %1$s secondes.</string>
+    <string name="vm_profile_visibility_saved">Visibilité du profil enregistrée : %1$s 🔒</string>
+    <string name="vm_dm_permissions_saved">Autorisations de messages privés enregistrées : %1$s 💬</string>
 </resources>

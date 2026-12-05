@@ -1351,7 +1351,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 repository.setStreamViewerBlocked(streamId, targetUid, true)
             }
         }
-        _uiNotice.value = "تم حظر '$trimmed' من التعليق في البث 🛡️"
+        _uiNotice.value = msg(R.string.vm_comment_blocked_user, trimmed)
     }
 
     fun unblockStreamUser(username: String) {
@@ -1366,7 +1366,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 repository.setStreamViewerBlocked(streamId, targetUid, false)
             }
         }
-        _uiNotice.value = "تم إلغاء حظر '$trimmed' والسماح له بالتعليق مجدداً ✅"
+        _uiNotice.value = msg(R.string.vm_comment_unblocked_user, trimmed)
     }
 
     fun addRestrictedKeyword(keyword: String) {
@@ -1377,13 +1377,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _streamMessages.value = _streamMessages.value.filter { msg ->
             !msg.originalText.contains(trimmed, ignoreCase = true)
         }
-        _uiNotice.value = "تمت إضافة الكلمة المقيدة '$trimmed' وتصفية المحادثة 🚫"
+        _uiNotice.value = msg(R.string.vm_restricted_word_added, trimmed)
     }
 
     fun removeRestrictedKeyword(keyword: String) {
         val trimmed = keyword.trim()
         _streamRestrictedKeywords.value = _streamRestrictedKeywords.value - trimmed
-        _uiNotice.value = "تمت إزالة الكلمة '$trimmed' من قائمة القيود ✅"
+        _uiNotice.value = msg(R.string.vm_restricted_word_removed, trimmed)
     }
 
     fun clearLiveStreamChat() {
@@ -1517,7 +1517,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 ibanOrAccount = ibanOrAccount
             )
             if (res.isSuccess) {
-                _uiNotice.value = "تم تقديم طلب سحب $amountCoins نقطة (≈ $${String.format(Locale.US, "%.2f", amountCoins / 250.0)}) للمراجعة الإدارية 🏦"
+                _uiNotice.value = msg(R.string.vm_payout_requested_detail, amountCoins, String.format(Locale.US, "%.2f", amountCoins / 250.0))
                 onComplete(true)
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_request_failed)
@@ -1602,7 +1602,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (res.isSuccess) {
                 val notif = res.getOrNull()!!
                 _activeInAppNotification.value = notif
-                _uiNotice.value = "تم تسجيل الوكيل '$name' في شبكتك الرسمية"
+                _uiNotice.value = msg(R.string.vm_subagent_registered, name)
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_sub_agent_add_failed)
             }
@@ -2139,7 +2139,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     durationSeconds = 0
                 )
             }
-            _uiNotice.value = "تم رفض المكالمة الواردة من ${invite.callerName}"
+            _uiNotice.value = msg(R.string.vm_call_rejected_incoming_caller, invite.callerName)
         }
     }
 
@@ -2172,7 +2172,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     CallLifecycleState.REJECTED -> {
-                        _uiNotice.value = "تم رفض المكالمة من ${current.participantName}"
+                        _uiNotice.value = msg(R.string.vm_call_rejected_participant, current.participantName)
                         endCallSession(targetStatus = CallLifecycleState.REJECTED, reason = "REJECTED_BY_CALLEE")
                     }
                     CallLifecycleState.ENDED, CallLifecycleState.CANCELLED -> {
@@ -2704,14 +2704,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleUserCallBlock(userId: String, blocked: Boolean) {
         viewModelScope.launch {
             callGovernanceManager.toggleUserCallBlock(userId, blocked)
-            _uiNotice.value = if (blocked) "تم إيقاف المكالمات للمستخدم $userId 🚫" else "تم تفعيل المكالمات للمستخدم $userId ✅"
+            _uiNotice.value = if (blocked) msg(R.string.vm_calls_blocked_user, userId) else msg(R.string.vm_calls_enabled_user, userId)
         }
     }
 
     fun toggleUserVipExemption(userId: String, exempt: Boolean) {
         viewModelScope.launch {
             callGovernanceManager.toggleUserVipExemption(userId, exempt)
-            _uiNotice.value = if (exempt) "تم منح المستخدم $userId استثناء VIP 💎" else "تم إلغاء استثناء المستخدم $userId"
+            _uiNotice.value = if (exempt) msg(R.string.vm_vip_exemption_granted, userId) else msg(R.string.vm_vip_exemption_revoked, userId)
         }
     }
 
@@ -2774,7 +2774,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 stream
             }
         }
-        _uiNotice.value = "تم اعتماد مقطع البث المتحرك ($durationSeconds ثوانٍ) بنجاح!"
+        _uiNotice.value = msg(R.string.vm_clip_approved, durationSeconds)
     }
 
     fun addAgencyStreamFromAdmin(stream: LiveStreamRoom) {
@@ -2830,7 +2830,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun recordUserRating(rating: Int, tags: List<String>) {
         _showRateUsDialog.value = false
-        _uiNotice.value = "شكراً لتقييمك الرائع ($rating/5 نجوم)! تم حفظ رأيك لمساعدتنا في تحسين تجربة Ayer ⭐"
+        _uiNotice.value = msg(R.string.vm_rating_thanks, rating)
     }
 
     fun submitStreamReport(
@@ -3217,7 +3217,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
             val durationMs = com.example.util.VideoRenditionHelper.readDurationMs(app, videoUri)
             if (durationMs == null || !com.example.util.VideoRenditionHelper.isSellable(durationMs)) {
-                _uiNotice.value = "الفيديو لازم يكون بين 4 و${com.example.util.VideoRenditionHelper.MAX_SECONDS} ثانية."
+                _uiNotice.value = msg(R.string.vm_video_duration_range, com.example.util.VideoRenditionHelper.MAX_SECONDS)
                 return@launch
             }
             _uiNotice.value = "جاري تجهيز الفيديو..."
@@ -3286,7 +3286,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         voiceAudioBase64: String? = null
     ) {
         if (durationSec <= 0 || durationSec > MAX_VOICE_NOTE_SECONDS) {
-            _uiNotice.value = "مدة الرسالة الصوتية يجب أن تكون بين ثانية و$MAX_VOICE_NOTE_SECONDS ثانية."
+            _uiNotice.value = msg(R.string.vm_voice_note_duration_range, MAX_VOICE_NOTE_SECONDS)
             return
         }
         if (voiceAudioBase64 != null && voiceAudioBase64.length > MAX_VOICE_NOTE_BASE64_CHARS) {
@@ -3455,13 +3455,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun setProfileVisibility(option: com.example.data.model.ProfileVisibilityOption) {
         _profileVisibility.value = option
         persistPrivacyToFirestore()
-        _uiNotice.value = "تم حفظ رؤية البروفايل: ${option.title} 🔒"
+        _uiNotice.value = msg(R.string.vm_profile_visibility_saved, option.title)
     }
 
     fun setDirectMessagePermission(permission: com.example.data.model.DirectMessagePermission) {
         _directMessagePermission.value = permission
         persistPrivacyToFirestore()
-        _uiNotice.value = "تم حفظ صلاحيات الرسائل الخاصة: ${permission.title} 💬"
+        _uiNotice.value = msg(R.string.vm_dm_permissions_saved, permission.title)
     }
 
     fun setShowOnlineStatus(enabled: Boolean) {

@@ -1132,4 +1132,22 @@
     <string name="vm_message_send_failed">Não foi possível enviar a mensagem.</string>
     <string name="vm_message_translate_failed">Não foi possível traduzir a mensagem.</string>
     <string name="vm_content_unlock_payment_failed">O pagamento para desbloquear este conteúdo não foi concluído.</string>
+    <string name="vm_comment_blocked_user">\'%1$s\' foi bloqueado de comentar na transmissão 🛡️</string>
+    <string name="vm_comment_unblocked_user">\'%1$s\' foi desbloqueado e pode comentar de novo ✅</string>
+    <string name="vm_restricted_word_added">A palavra restrita \'%1$s\' foi adicionada e o chat filtrado 🚫</string>
+    <string name="vm_restricted_word_removed">\'%1$s\' foi removido da lista de restrições ✅</string>
+    <string name="vm_payout_requested_detail">Solicitação de saque de %1$s pontos (≈ $%2$s) enviada para análise 🏦</string>
+    <string name="vm_subagent_registered">O agente \'%1$s\' foi registrado na sua rede oficial</string>
+    <string name="vm_call_rejected_incoming_caller">A chamada recebida de %1$s foi recusada</string>
+    <string name="vm_call_rejected_participant">A chamada de %1$s foi recusada</string>
+    <string name="vm_calls_blocked_user">As chamadas estão desativadas para o usuário %1$s 🚫</string>
+    <string name="vm_calls_enabled_user">As chamadas estão ativadas para o usuário %1$s ✅</string>
+    <string name="vm_vip_exemption_granted">O usuário %1$s recebeu isenção VIP 💎</string>
+    <string name="vm_vip_exemption_revoked">A isenção VIP do usuário %1$s foi removida</string>
+    <string name="vm_clip_approved">Seu clipe foi aprovado (%1$s segundos)!</string>
+    <string name="vm_rating_thanks">Obrigado pelas %1$s/5 estrelas! Sua opinião nos ajuda a melhorar o Ayer ⭐</string>
+    <string name="vm_video_duration_range">O vídeo deve ter entre 4 e %1$s segundos.</string>
+    <string name="vm_voice_note_duration_range">Um recado de voz deve ter entre um segundo e %1$s segundos.</string>
+    <string name="vm_profile_visibility_saved">Visibilidade do perfil salva: %1$s 🔒</string>
+    <string name="vm_dm_permissions_saved">Permissões de mensagens diretas salvas: %1$s 💬</string>
 </resources>
