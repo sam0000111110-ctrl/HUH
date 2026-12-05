@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Benachrichtigungsverlauf gelöscht.</string>
     <string name="vm_call_user_blocked">Dieser Nutzer ist blockiert, der Anruf kann nicht starten 🚫</string>
     <string name="vm_call_already_active">Es läuft bereits ein aktives Gespräch</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Auf einen reinen Sprachanruf umgestellt, um dein Video-Limit einzuhalten ⚙️</string>
+    <string name="vm_call_media_service_unavailable">Der Anruf konnte nicht starten: Der Mediendienst ist auf dem Server nicht eingerichtet.</string>
+    <string name="vm_call_finish_current_first">Du hast bereits ein aktives Gespräch. Beende zuerst den laufenden Anruf.</string>
+    <string name="vm_call_peer_left">Die andere Person hat das Gespräch verlassen, die Verbindung wurde beendet.</string>
+    <string name="vm_call_max_duration_ended">Der Anruf wurde automatisch beendet, weil die maximale Länge eines Anrufs erreicht war.</string>
+    <string name="vm_call_mic_muted">Mikrofon stummgeschaltet 🔇</string>
+    <string name="vm_call_mic_on">Mikrofon ist an 🎙️</string>
+    <string name="vm_call_camera_on">Kamera eingeschaltet 📹</string>
+    <string name="vm_call_camera_off_avatar">Kamera aus, dein Avatar wird gezeigt 👤</string>
+    <string name="vm_call_switched_front">Zur Frontkamera gewechselt 🤳</string>
+    <string name="vm_call_switched_back">Zur Rückkamera gewechselt 🔄</string>
+    <string name="vm_call_camera_switch_retry">Kamera konnte nicht gewechselt werden, bitte versuch es erneut ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Kamera konnte nicht gewechselt werden, ein Wechsel läuft bereits ⚠️</string>
+    <string name="vm_call_camera_switch_error">Beim Wechsel der Kamera ist ein Fehler aufgetreten ⚠️</string>
+    <string name="vm_call_torch_rear_only">Die Taschenlampe funktioniert nur mit der Rückkamera ⚠️</string>
+    <string name="vm_call_torch_on">Taschenlampe an 🔦</string>
+    <string name="vm_call_torch_off">Taschenlampe aus 💡</string>
+    <string name="vm_call_speaker_on">Lautsprecher an 🔊</string>
+    <string name="vm_call_earpiece_on">Auf den Hörer umgeschaltet 📱</string>
+    <string name="vm_call_audio_priority_on">Audio-Priorität ist an: Der Ton läuft flüssig weiter, auch wenn das Video stockt</string>
+    <string name="vm_call_audio_priority_off">Audio-Priorität ausgeschaltet</string>
+    <string name="vm_call_translation_on">Live-KI-Übersetzung für den Anruf ist an 🌐</string>
+    <string name="vm_call_translation_off">Live-Übersetzung für den Anruf wurde ausgeschaltet</string>
 </resources>

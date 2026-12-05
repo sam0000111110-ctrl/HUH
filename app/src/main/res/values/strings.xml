@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">تم مسح سجل الإشعارات.</string>
     <string name="vm_call_user_blocked">هذا المستخدم محظور — لا يمكن بدء المكالمة 🚫</string>
     <string name="vm_call_already_active">يوجد اتصال نشط بالفعل</string>
+    <string name="vm_call_audio_only_due_to_video_limits">تم التحويل إلى مكالمة صوتية فقط وفق حدود استهلاك الفيديو ⚙️</string>
+    <string name="vm_call_media_service_unavailable">تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم.</string>
+    <string name="vm_call_finish_current_first">يوجد اتصال نشط حالياً — أنهِ المكالمة الحالية أولاً.</string>
+    <string name="vm_call_peer_left">غادر الطرف الآخر المكالمة — تم إغلاق الاتصال.</string>
+    <string name="vm_call_max_duration_ended">تم إنهاء المكالمة تلقائياً للوصول إلى الحد الأقصى لمدة المكالمة الواحدة.</string>
+    <string name="vm_call_mic_muted">تم كتم الميكروفون 🔇</string>
+    <string name="vm_call_mic_on">الميكروفون يعمل الآن 🎙️</string>
+    <string name="vm_call_camera_on">تم تشغيل الكاميرا 📹</string>
+    <string name="vm_call_camera_off_avatar">تم إيقاف الكاميرا، جاري عرض الصورة الرمزية 👤</string>
+    <string name="vm_call_switched_front">تم التبديل للكاميرا الأمامية 🤳</string>
+    <string name="vm_call_switched_back">تم التبديل للكاميرا الخلفية 🔄</string>
+    <string name="vm_call_camera_switch_retry">تعذر تبديل الكاميرا، يرجى المحاولة مرة أخرى ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">تعذر تبديل الكاميرا، العملية جارية بالفعل ⚠️</string>
+    <string name="vm_call_camera_switch_error">حدث خطأ أثناء تبديل الكاميرا ⚠️</string>
+    <string name="vm_call_torch_rear_only">فلاش الكشاف متاح فقط مع الكاميرا الخلفية ⚠️</string>
+    <string name="vm_call_torch_on">تم تشغيل كشاف الفلاش 🔦</string>
+    <string name="vm_call_torch_off">تم إيقاف كشاف الفلاش 💡</string>
+    <string name="vm_call_speaker_on">تم تفعيل مكبر الصوت (Speaker) 🔊</string>
+    <string name="vm_call_earpiece_on">تم التحويل إلى سماعة الأذن (Earpiece) 📱</string>
+    <string name="vm_call_audio_priority_on">أولوية الصوت مفعلة: الصوت مستمر بدون تقطيع حتى لو تجمد الفيديو</string>
+    <string name="vm_call_audio_priority_off">تم تعطيل أولوية الصوت</string>
+    <string name="vm_call_translation_on">الترجمة الفورية بالذكاء الاصطناعي للمكالمة: مفعلة 🌐</string>
+    <string name="vm_call_translation_off">تم إيقاف الترجمة الفورية للمكالمة</string>
 </resources>

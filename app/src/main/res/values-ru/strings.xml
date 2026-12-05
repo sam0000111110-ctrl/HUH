@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">История уведомлений очищена.</string>
     <string name="vm_call_user_blocked">Этот пользователь заблокирован, звонок начать нельзя 🚫</string>
     <string name="vm_call_already_active">Уже есть активный звонок</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Переключено на аудиозвонок, чтобы не превышать лимит видео ⚙️</string>
+    <string name="vm_call_media_service_unavailable">Звонок не начался: медиасервис не настроен на сервере.</string>
+    <string name="vm_call_finish_current_first">У вас уже есть активный звонок. Сначала завершите текущий.</string>
+    <string name="vm_call_peer_left">Собеседник вышел из звонка, соединение закрыто.</string>
+    <string name="vm_call_max_duration_ended">Звонок завершился автоматически: достигнута максимальная длительность.</string>
+    <string name="vm_call_mic_muted">Микрофон выключен 🔇</string>
+    <string name="vm_call_mic_on">Микрофон включён 🎙️</string>
+    <string name="vm_call_camera_on">Камера включена 📹</string>
+    <string name="vm_call_camera_off_avatar">Камера выключена, показываем ваш аватар 👤</string>
+    <string name="vm_call_switched_front">Переключено на фронтальную камеру 🤳</string>
+    <string name="vm_call_switched_back">Переключено на основную камеру 🔄</string>
+    <string name="vm_call_camera_switch_retry">Не удалось переключить камеру, попробуйте ещё раз ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Не удалось переключить камеру: переключение уже идёт ⚠️</string>
+    <string name="vm_call_camera_switch_error">При переключении камеры произошла ошибка ⚠️</string>
+    <string name="vm_call_torch_rear_only">Фонарик работает только с основной камерой ⚠️</string>
+    <string name="vm_call_torch_on">Фонарик включён 🔦</string>
+    <string name="vm_call_torch_off">Фонарик выключен 💡</string>
+    <string name="vm_call_speaker_on">Динамик включён 🔊</string>
+    <string name="vm_call_earpiece_on">Переключено на динамик телефона 📱</string>
+    <string name="vm_call_audio_priority_on">Приоритет звука включён: звук идёт ровно, даже если видео зависает</string>
+    <string name="vm_call_audio_priority_off">Приоритет звука отключён</string>
+    <string name="vm_call_translation_on">Живой ИИ-перевод звонка включён 🌐</string>
+    <string name="vm_call_translation_off">Живой перевод звонка выключен</string>
 </resources>

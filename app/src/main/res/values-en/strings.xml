@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Notification history cleared.</string>
     <string name="vm_call_user_blocked">This user is blocked, so the call cannot start 🚫</string>
     <string name="vm_call_already_active">There is already an active call</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Switched to a voice-only call to stay within your video usage limit ⚙️</string>
+    <string name="vm_call_media_service_unavailable">The call could not start: the media service is not configured on the server.</string>
+    <string name="vm_call_finish_current_first">You already have an active call. End the current call first.</string>
+    <string name="vm_call_peer_left">The other person left the call, so the connection was closed.</string>
+    <string name="vm_call_max_duration_ended">The call ended automatically because it reached the maximum length for a single call.</string>
+    <string name="vm_call_mic_muted">Microphone muted 🔇</string>
+    <string name="vm_call_mic_on">Microphone is on 🎙️</string>
+    <string name="vm_call_camera_on">Camera turned on 📹</string>
+    <string name="vm_call_camera_off_avatar">Camera off, showing your avatar 👤</string>
+    <string name="vm_call_switched_front">Switched to the front camera 🤳</string>
+    <string name="vm_call_switched_back">Switched to the back camera 🔄</string>
+    <string name="vm_call_camera_switch_retry">Could not switch the camera, please try again ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Could not switch the camera, a switch is already in progress ⚠️</string>
+    <string name="vm_call_camera_switch_error">Something went wrong while switching the camera ⚠️</string>
+    <string name="vm_call_torch_rear_only">The flashlight only works with the back camera ⚠️</string>
+    <string name="vm_call_torch_on">Flashlight on 🔦</string>
+    <string name="vm_call_torch_off">Flashlight off 💡</string>
+    <string name="vm_call_speaker_on">Speaker on 🔊</string>
+    <string name="vm_call_earpiece_on">Switched to the earpiece 📱</string>
+    <string name="vm_call_audio_priority_on">Audio priority is on: sound keeps playing smoothly even if the video freezes</string>
+    <string name="vm_call_audio_priority_off">Audio priority turned off</string>
+    <string name="vm_call_translation_on">Live AI translation for the call is on 🌐</string>
+    <string name="vm_call_translation_off">Live translation for the call was turned off</string>
 </resources>

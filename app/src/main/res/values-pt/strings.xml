@@ -1169,4 +1169,27 @@
     <string name="vm_notifications_cleared">Histórico de notificações apagado.</string>
     <string name="vm_call_user_blocked">Este usuário está bloqueado, a chamada não pode começar 🚫</string>
     <string name="vm_call_already_active">Já existe uma chamada ativa</string>
+    <string name="vm_call_audio_only_due_to_video_limits">Mudou para chamada só de voz para respeitar seu limite de vídeo ⚙️</string>
+    <string name="vm_call_media_service_unavailable">A chamada não pôde começar: o serviço de mídia não está configurado no servidor.</string>
+    <string name="vm_call_finish_current_first">Você já tem uma chamada ativa. Encerre a chamada atual primeiro.</string>
+    <string name="vm_call_peer_left">A outra pessoa saiu da chamada e a conexão foi encerrada.</string>
+    <string name="vm_call_max_duration_ended">A chamada terminou automaticamente ao atingir a duração máxima por chamada.</string>
+    <string name="vm_call_mic_muted">Microfone silenciado 🔇</string>
+    <string name="vm_call_mic_on">O microfone está ligado 🎙️</string>
+    <string name="vm_call_camera_on">Câmera ligada 📹</string>
+    <string name="vm_call_camera_off_avatar">Câmera desligada, mostrando seu avatar 👤</string>
+    <string name="vm_call_switched_front">Mudou para a câmera frontal 🤳</string>
+    <string name="vm_call_switched_back">Mudou para a câmera traseira 🔄</string>
+    <string name="vm_call_camera_switch_retry">Não foi possível trocar a câmera, tente de novo ⚠️</string>
+    <string name="vm_call_camera_switch_in_progress">Não foi possível trocar a câmera, já há uma troca em andamento ⚠️</string>
+    <string name="vm_call_camera_switch_error">Ocorreu um erro ao trocar a câmera ⚠️</string>
+    <string name="vm_call_torch_rear_only">A lanterna só funciona com a câmera traseira ⚠️</string>
+    <string name="vm_call_torch_on">Lanterna ligada 🔦</string>
+    <string name="vm_call_torch_off">Lanterna desligada 💡</string>
+    <string name="vm_call_speaker_on">Alto-falante ativado 🔊</string>
+    <string name="vm_call_earpiece_on">Mudou para o fone 📱</string>
+    <string name="vm_call_audio_priority_on">Prioridade de áudio ativada: o som continua fluido mesmo se o vídeo travar</string>
+    <string name="vm_call_audio_priority_off">Prioridade de áudio desativada</string>
+    <string name="vm_call_translation_on">A tradução com IA ao vivo está ativada 🌐</string>
+    <string name="vm_call_translation_off">A tradução ao vivo da chamada foi desativada</string>
 </resources>
