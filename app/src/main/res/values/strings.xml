@@ -965,4 +965,24 @@
     <string name="call_audio_priority_subtitle">يضمن استمرار الصوت بدون تقطيع حتى لو توقف الفيديو</string>
     <string name="call_captions_title">الترجمة الفورية للمكالمة (Live Captions)</string>
     <string name="call_captions_subtitle">ترجمة حية فورية تظهر أسفل الشاشة للطرفين</string>
+    <string name="share_target_whatsapp">واتساب</string>
+    <string name="share_target_telegram">تيليجرام</string>
+    <string name="share_target_x">X (تويتر)</string>
+    <string name="share_target_facebook">فيسبوك</string>
+    <string name="share_target_instagram">انستغرام</string>
+    <string name="share_target_snapchat">سناب شات</string>
+    <string name="share_message">🔴 انضم الآن لبث %1$s على تطبيق Ayer!\n«%2$s»\nرابط البث: %3$s</string>
+    <string name="share_sheet_title">مشاركة البث المباشر</string>
+    <string name="share_sheet_subtitle">شارك بث %1$s مع أصدقائك عبر المنصات</string>
+    <string name="share_host">المضيف: %1$s</string>
+    <string name="share_direct_apps">مشاركة مباشرة للتطبيقات:</string>
+    <string name="share_copy_section">أو نسخ رابط البث المباشر:</string>
+    <string name="share_copied">تم النسخ! ✓</string>
+    <string name="share_copy_link">نسخ الرابط</string>
+    <string name="share_other_options">خيارات مشاركة أخرى عبر النظام...</string>
+    <string name="share_clip_label">رابط بث Ayer</string>
+    <string name="share_toast_copied">تم نسخ رابط البث إلى الحافظة بنجاح 📋</string>
+    <string name="share_subject">بث مباشر على Ayer</string>
+    <string name="share_chooser_platform">مشاركة عبر %1$s</string>
+    <string name="share_chooser_system">مشاركة البث المباشر عبر</string>
 </resources>

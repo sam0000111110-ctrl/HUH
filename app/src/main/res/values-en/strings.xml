@@ -965,4 +965,24 @@
     <string name="call_audio_priority_subtitle">Keeps audio clear even if the video stops</string>
     <string name="call_captions_title">Live call captions</string>
     <string name="call_captions_subtitle">Live captions shown at the bottom for both sides</string>
+    <string name="share_target_whatsapp">WhatsApp</string>
+    <string name="share_target_telegram">Telegram</string>
+    <string name="share_target_x">X (Twitter)</string>
+    <string name="share_target_facebook">Facebook</string>
+    <string name="share_target_instagram">Instagram</string>
+    <string name="share_target_snapchat">Snapchat</string>
+    <string name="share_message">🔴 Join %1$s live on Ayer now!\n«%2$s»\nStream link: %3$s</string>
+    <string name="share_sheet_title">Share the live stream</string>
+    <string name="share_sheet_subtitle">Share %1$s\'s stream with your friends</string>
+    <string name="share_host">Host: %1$s</string>
+    <string name="share_direct_apps">Share straight to an app:</string>
+    <string name="share_copy_section">Or copy the stream link:</string>
+    <string name="share_copied">Copied! ✓</string>
+    <string name="share_copy_link">Copy link</string>
+    <string name="share_other_options">Other sharing options on your phone...</string>
+    <string name="share_clip_label">Ayer stream link</string>
+    <string name="share_toast_copied">Stream link copied to the clipboard 📋</string>
+    <string name="share_subject">Live on Ayer</string>
+    <string name="share_chooser_platform">Share via %1$s</string>
+    <string name="share_chooser_system">Share the live stream with</string>
 </resources>
