@@ -1379,4 +1379,5 @@
     <string name="call_block_server_not_configured">Server panggilan sedang offline. Panggilan tidak bisa dimulai.</string>
     <string name="call_block_accept_user_calls_disabled">Panggilan ditangguhkan untuk salah satu pihak oleh admin.</string>
     <string name="call_block_backend_accept">Panggilan ini tidak bisa lagi diterima (sudah berakhir atau ditutup).</string>
+    <string name="up_badges_empty">Belum ada lencana. Lencana Anda akan muncul di sini setelah siaran atau hadiah pertama.</string>
 </resources>

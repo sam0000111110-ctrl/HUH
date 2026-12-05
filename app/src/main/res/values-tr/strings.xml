@@ -1379,4 +1379,5 @@
     <string name="call_block_server_not_configured">Arama sunucusu şu anda çevrimdışı. Arama başlatılamadı.</string>
     <string name="call_block_accept_user_calls_disabled">Aramalar taraflardan biri için yönetim tarafından askıya alındı.</string>
     <string name="call_block_backend_accept">Bu arama artık kabul edilemez (bitti veya kapatıldı).</string>
+    <string name="up_badges_empty">Henüz rozet yok. Rozetleriniz ilk yayınınızdan veya hediyenizden sonra burada görünecek.</string>
 </resources>

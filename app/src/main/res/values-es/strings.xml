@@ -1379,4 +1379,5 @@
     <string name="call_block_server_not_configured">El servidor de llamadas está desconectado ahora. No se pudo iniciar la llamada.</string>
     <string name="call_block_accept_user_calls_disabled">Las llamadas están suspendidas para una de las dos partes por la administración.</string>
     <string name="call_block_backend_accept">Esta llamada ya no se puede aceptar (terminó o se cerró).</string>
+    <string name="up_badges_empty">Aún no hay insignias. Tus insignias aparecerán aquí tras tu primera transmisión o regalo.</string>
 </resources>
