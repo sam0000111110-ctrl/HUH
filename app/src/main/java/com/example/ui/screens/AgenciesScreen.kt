@@ -122,7 +122,8 @@ fun AgenciesScreen(
     var showInviteDialog by remember { mutableStateOf(false) }
     var showAdminCommissionModal by remember { mutableStateOf(false) }
     var showAdminAddStreamModal by remember { mutableStateOf(false) }
-    var showBankPayoutModal by remember { mutableStateOf(false) }
+    val showBankPayoutModalState = remember { mutableStateOf(false) }
+    var showBankPayoutModal by showBankPayoutModalState
     var referralCopied by remember { mutableStateOf(false) }
     var newAgentName by remember { mutableStateOf("") }
     var newAgentCountry by remember { mutableStateOf("المملكة العربية السعودية") }
@@ -512,243 +513,11 @@ fun AgenciesScreen(
         }
 
         if (selectedTab == 0) {
-            // Sub Agents list
-            items(subAgentsList) { subAgent ->
-                SubAgentCard(
-                    item = subAgent,
-                    commissionPercent = userProfile.agentCommissionPercent
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-            }
+            agenciesSubAgentsTab(subAgentsList, userProfile)
         } else if (selectedTab == 1) {
-            // Agency & Influencer Notifications Center Tab
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF160927)),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AyerPrimary.copy(alpha = 0.6f))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.agency_commission_alerts),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = stringResource(R.string.agency_alerts_subtitle),
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFD3C5EE)
-                                )
-                            }
-                            if (unreadNotificationCount > 0) {
-                                Surface(
-                                    color = AyerGold.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.agency_new_count, unreadNotificationCount),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AyerGold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (unreadNotificationCount > 0) {
-                                TextButton(
-                                    onClick = { viewModel.markAllNotificationsAsRead() },
-                                    modifier = Modifier.testTag("agency_mark_all_read")
-                                ) {
-                                    Text(stringResource(R.string.agency_mark_all_read), fontSize = 11.sp, color = AyerCyan)
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.width(1.dp))
-                            }
-
-                            TextButton(
-                                onClick = onOpenNotificationCenter,
-                                modifier = Modifier.testTag("agency_open_center_btn")
-                            ) {
-                                Text(stringResource(R.string.agency_open_notif_center), fontSize = 11.sp, color = AyerGold)
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-            }
-
-            if (notifications.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = AyerSurfaceElevated),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MonetizationOn,
-                                contentDescription = null,
-                                tint = Color.Gray,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = stringResource(R.string.agency_no_notifications),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.LightGray
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.agency_no_notifications_hint),
-                                fontSize = 12.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(notifications, key = { it.id }) { item ->
-                    NotificationItemCard(
-                        notification = item,
-                        onClick = { viewModel.markNotificationAsRead(item.id) }
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
+            agenciesNotificationsTab(notifications, unreadNotificationCount, viewModel, onOpenNotificationCenter)
         } else {
-            // Cash Out & Payout Requests History
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AyerSurfaceElevated),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(text = stringResource(R.string.agency_withdrawable_balance), fontSize = 12.sp, color = Color.LightGray)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.agency_coins_points, withdrawableCoins),
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = AyerGold
-                        )
-                        Text(
-                            text = stringResource(R.string.agency_usd_equiv, String.format("%.2f", withdrawableCoins / 250.0)),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF00E676)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { showBankPayoutModal = true },
-                            enabled = featureFlags.payoutsEnabled,
-                            colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("open_bank_payout_modal_button")
-                        ) {
-                            Icon(imageVector = Icons.Default.AccountBalance, contentDescription = null, tint = Color.Black)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (featureFlags.payoutsEnabled) stringResource(R.string.agency_request_payout) else stringResource(R.string.agency_payouts_paused),
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = stringResource(R.string.agency_payout_history, myPayouts.size),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HuhTheme.colors.textPrimary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                if (myPayouts.isEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = AyerSurfaceElevated),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.agency_no_payouts),
-                            fontSize = 12.sp,
-                            color = Color.LightGray,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-            }
-
-            if (myPayouts.isNotEmpty()) {
-                items(myPayouts, key = { it.id }) { payout ->
-                    AgencyPayoutCard(payout = payout)
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Security and Compliance Banner
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AyerSurfaceVariant),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = Color(0xFF00E676))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.agency_privacy_title),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.agency_privacy_body),
-                            fontSize = 11.sp,
-                            color = Color.LightGray,
-                            lineHeight = 16.sp
-                        )
-                    }
-                }
-            }
+            agenciesPayoutsTab(featureFlags, myPayouts, showBankPayoutModalState, withdrawableCoins)
         }
     }
 
@@ -1173,7 +942,7 @@ fun AgenciesScreen(
 }
 
 @Composable
-private fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
+internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
     val (statusLabel, statusColor) = when (payout.status) {
         "APPROVED" -> stringResource(R.string.agency_status_approved) to Color(0xFF00E5FF)
         "PAID" -> stringResource(R.string.agency_status_transferred) to Color(0xFF00E676)
