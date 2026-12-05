@@ -936,6 +936,10 @@
     <string name="report_firestore_note">Bildirim anında zaman damgasıyla doğrudan Firestore sunucusuna gider</string>
     <string name="report_submit">Bildirimi gönder ve yayını işaretle 🛡️</string>
     <string name="common_done">Tamam</string>
+    <string name="gifts_feed_title">Uygulamadaki son hediyeler</string>
+    <string name="gifts_received_title">Alınan hediyeler</string>
+    <string name="gifts_received_count">%1$d hediye</string>
+    <string name="gifts_from_sender">%1$s kişisinden</string>
     <string name="rate_highlight_calls">⚡ Hızlı WebRTC aramaları</string>
     <string name="rate_highlight_translation">🌐 Doğru canlı çeviri</string>
     <string name="rate_highlight_gifts">🎁 Hediyeler ve canlı etkileşim</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">Video dursa bile ses net kalır</string>
     <string name="call_captions_title">Canlı arama altyazıları</string>
     <string name="call_captions_subtitle">İki taraf için ekranın altında canlı altyazı</string>
-    <string name="gifts_feed_title">Uygulamadaki son hediyeler</string>
-    <string name="gifts_received_title">Alınan hediyeler</string>
-    <string name="gifts_received_count">%1$d hediye</string>
-    <string name="gifts_from_sender">%1$s kişisinden</string>
 </resources>

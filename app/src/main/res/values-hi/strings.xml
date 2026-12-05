@@ -936,6 +936,10 @@
     <string name="report_firestore_note">शिकायत सीधे Firestore सर्वर पर तुरंत समय-चिह्न के साथ जाती है</string>
     <string name="report_submit">शिकायत भेजें और स्ट्रीम चिह्नित करें 🛡️</string>
     <string name="common_done">हो गया</string>
+    <string name="gifts_feed_title">ऐप में नवीनतम उपहार</string>
+    <string name="gifts_received_title">मिले उपहार</string>
+    <string name="gifts_received_count">%1$d उपहार</string>
+    <string name="gifts_from_sender">%1$s से</string>
     <string name="rate_highlight_calls">⚡ तेज़ WebRTC कॉल</string>
     <string name="rate_highlight_translation">🌐 सटीक लाइव अनुवाद</string>
     <string name="rate_highlight_gifts">🎁 उपहार और लाइव बातचीत</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">वीडियो रुकने पर भी ऑडियो साफ़ रहता है</string>
     <string name="call_captions_title">कॉल के लाइव कैप्शन</string>
     <string name="call_captions_subtitle">दोनों पक्षों के लिए नीचे लाइव कैप्शन</string>
-    <string name="gifts_feed_title">ऐप में नवीनतम उपहार</string>
-    <string name="gifts_received_title">मिले उपहार</string>
-    <string name="gifts_received_count">%1$d उपहार</string>
-    <string name="gifts_from_sender">%1$s से</string>
 </resources>

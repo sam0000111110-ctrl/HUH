@@ -936,6 +936,10 @@
     <string name="report_firestore_note">Laporan langsung ke server Firestore dengan cap waktu instan</string>
     <string name="report_submit">Kirim laporan dan tandai siaran 🛡️</string>
     <string name="common_done">Selesai</string>
+    <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
+    <string name="gifts_received_title">Hadiah diterima</string>
+    <string name="gifts_received_count">%1$d hadiah</string>
+    <string name="gifts_from_sender">Dari %1$s</string>
     <string name="rate_highlight_calls">⚡ Panggilan WebRTC cepat</string>
     <string name="rate_highlight_translation">🌐 Terjemahan langsung akurat</string>
     <string name="rate_highlight_gifts">🎁 Hadiah dan interaksi langsung</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">Menjaga audio tetap jernih meski video berhenti</string>
     <string name="call_captions_title">Teks langsung panggilan</string>
     <string name="call_captions_subtitle">Teks langsung di bagian bawah untuk kedua pihak</string>
-    <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
-    <string name="gifts_received_title">Hadiah diterima</string>
-    <string name="gifts_received_count">%1$d hadiah</string>
-    <string name="gifts_from_sender">Dari %1$s</string>
 </resources>

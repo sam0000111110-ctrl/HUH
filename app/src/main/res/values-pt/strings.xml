@@ -936,6 +936,10 @@
     <string name="report_firestore_note">A denúncia vai direto ao servidor Firestore com registro de hora imediato</string>
     <string name="report_submit">Enviar a denúncia e marcar a transmissão 🛡️</string>
     <string name="common_done">Pronto</string>
+    <string name="gifts_feed_title">Últimos presentes no app</string>
+    <string name="gifts_received_title">Presentes recebidos</string>
+    <string name="gifts_received_count">%1$d presentes</string>
+    <string name="gifts_from_sender">De %1$s</string>
     <string name="rate_highlight_calls">⚡ Chamadas WebRTC rápidas</string>
     <string name="rate_highlight_translation">🌐 Tradução ao vivo precisa</string>
     <string name="rate_highlight_gifts">🎁 Presentes e interação ao vivo</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">Mantém o áudio claro mesmo se o vídeo parar</string>
     <string name="call_captions_title">Legendas ao vivo da chamada</string>
     <string name="call_captions_subtitle">Legendas ao vivo na parte inferior para os dois lados</string>
-    <string name="gifts_feed_title">Últimos presentes no app</string>
-    <string name="gifts_received_title">Presentes recebidos</string>
-    <string name="gifts_received_count">%1$d presentes</string>
-    <string name="gifts_from_sender">De %1$s</string>
 </resources>

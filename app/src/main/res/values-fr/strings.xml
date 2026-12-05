@@ -936,6 +936,10 @@
     <string name="report_firestore_note">Le signalement part directement vers le serveur Firestore avec un horodatage immédiat</string>
     <string name="report_submit">Envoyer le signalement et marquer le direct 🛡️</string>
     <string name="common_done">Terminé</string>
+    <string name="gifts_feed_title">Derniers cadeaux dans l\'application</string>
+    <string name="gifts_received_title">Cadeaux reçus</string>
+    <string name="gifts_received_count">%1$d cadeaux</string>
+    <string name="gifts_from_sender">De %1$s</string>
     <string name="rate_highlight_calls">⚡ Appels WebRTC rapides</string>
     <string name="rate_highlight_translation">🌐 Traduction en direct précise</string>
     <string name="rate_highlight_gifts">🎁 Cadeaux et interaction en direct</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">Garde l\'audio clair même si la vidéo s\'arrête</string>
     <string name="call_captions_title">Sous-titres en direct de l\'appel</string>
     <string name="call_captions_subtitle">Sous-titres en direct en bas pour les deux côtés</string>
-    <string name="gifts_feed_title">Derniers cadeaux dans l\'application</string>
-    <string name="gifts_received_title">Cadeaux reçus</string>
-    <string name="gifts_received_count">%1$d cadeaux</string>
-    <string name="gifts_from_sender">De %1$s</string>
 </resources>

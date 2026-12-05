@@ -936,6 +936,10 @@
     <string name="report_firestore_note">Die Meldung geht direkt an den Firestore-Server, mit sofortigem Zeitstempel</string>
     <string name="report_submit">Meldung senden und Stream markieren 🛡️</string>
     <string name="common_done">Fertig</string>
+    <string name="gifts_feed_title">Neueste Geschenke in der App</string>
+    <string name="gifts_received_title">Erhaltene Geschenke</string>
+    <string name="gifts_received_count">%1$d Geschenke</string>
+    <string name="gifts_from_sender">Von %1$s</string>
     <string name="rate_highlight_calls">⚡ Schnelle WebRTC-Anrufe</string>
     <string name="rate_highlight_translation">🌐 Genaue Live-Übersetzung</string>
     <string name="rate_highlight_gifts">🎁 Geschenke und Live-Interaktion</string>
@@ -977,8 +981,4 @@
     <string name="call_audio_priority_subtitle">Hält Audio klar, auch wenn das Video stoppt</string>
     <string name="call_captions_title">Live-Untertitel im Anruf</string>
     <string name="call_captions_subtitle">Live-Untertitel unten am Bildschirm für beide Seiten</string>
-    <string name="gifts_feed_title">Neueste Geschenke in der App</string>
-    <string name="gifts_received_title">Erhaltene Geschenke</string>
-    <string name="gifts_received_count">%1$d Geschenke</string>
-    <string name="gifts_from_sender">Von %1$s</string>
 </resources>
