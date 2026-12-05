@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">इस उपयोगकर्ता की गोपनीयता सीधे संदेश रोकती है।</string>
     <string name="err_auth_save_push_token">सूचना टोकन सहेजने के लिए साइन इन आवश्यक है।</string>
     <string name="err_auth_delete_user_data">उपयोगकर्ता डेटा हटाने के लिए साइन इन आवश्यक है।</string>
+    <string name="err_account_sync_failed">खाता सिंक नहीं हो सका</string>
+    <string name="err_boost_activate_failed">प्रोफ़ाइल बूस्ट सक्रिय नहीं हो सका।</string>
+    <string name="err_subscription_confirm_failed">सर्वर से सदस्यता की पुष्टि नहीं हो सकी</string>
+    <string name="err_wallet_refresh_failed">वॉलेट बैलेंस अपडेट नहीं हो सका</string>
+    <string name="err_purchase_verify_failed">सर्वर खरीदारी सत्यापित नहीं कर सका।</string>
+    <string name="err_daily_bonus_already_claimed">रोज़ाना इनाम पहले ही लिया जा चुका है।</string>
+    <string name="err_host_apply_failed">मेज़बान आवेदन नहीं भेजा जा सका</string>
+    <string name="err_paid_content_payment_failed">सामग्री खोलने का भुगतान पूरा नहीं हो सका।</string>
+    <string name="err_agency_data_failed">एजेंसी डेटा लोड नहीं हो सका</string>
+    <string name="err_subagent_add_failed">सब-एजेंट जोड़ा नहीं जा सका</string>
+    <string name="err_withdraw_request_failed">निकासी अनुरोध नहीं भेजा जा सका</string>
+    <string name="err_account_delete_failed">सर्वर से खाता हटाया नहीं जा सका</string>
+    <string name="err_live_streams_fetch_failed">लाइव स्ट्रीम लोड नहीं हो सकीं</string>
+    <string name="err_live_stream_start_failed">लाइव स्ट्रीम शुरू नहीं हो सकी</string>
+    <string name="err_live_stream_join_failed">स्ट्रीम में शामिल नहीं हो सके</string>
+    <string name="err_match_queue_join_failed">मैच कतार में शामिल नहीं हो सके</string>
+    <string name="err_match_queue_continue_failed">मैच कतार जारी नहीं रखी जा सकी</string>
+    <string name="err_badge_status_failed">बैज स्थिति लोड नहीं हो सकी</string>
+    <string name="err_age_verification_failed">उम्र सत्यापित नहीं हो सकी (+18)।</string>
 </resources>

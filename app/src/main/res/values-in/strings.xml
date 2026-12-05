@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">Privasi pengguna ini memblokir pesan langsung.</string>
     <string name="err_auth_save_push_token">Perlu masuk untuk menyimpan token notifikasi.</string>
     <string name="err_auth_delete_user_data">Perlu masuk untuk menghapus data pengguna.</string>
+    <string name="err_account_sync_failed">Akun gagal disinkronkan</string>
+    <string name="err_boost_activate_failed">Boost profil gagal diaktifkan.</string>
+    <string name="err_subscription_confirm_failed">Langganan gagal dikonfirmasi ke server</string>
+    <string name="err_wallet_refresh_failed">Saldo dompet gagal diperbarui</string>
+    <string name="err_purchase_verify_failed">Server gagal memverifikasi pembelian.</string>
+    <string name="err_daily_bonus_already_claimed">Hadiah harian sudah diambil.</string>
+    <string name="err_host_apply_failed">Permintaan host gagal dikirim</string>
+    <string name="err_paid_content_payment_failed">Pembayaran untuk membuka konten gagal diselesaikan.</string>
+    <string name="err_agency_data_failed">Data agensi gagal dimuat</string>
+    <string name="err_subagent_add_failed">Sub-agen gagal ditambahkan</string>
+    <string name="err_withdraw_request_failed">Permintaan penarikan gagal diajukan</string>
+    <string name="err_account_delete_failed">Akun gagal dihapus dari server</string>
+    <string name="err_live_streams_fetch_failed">Siaran langsung gagal dimuat</string>
+    <string name="err_live_stream_start_failed">Siaran langsung gagal dimulai</string>
+    <string name="err_live_stream_join_failed">Gagal bergabung ke siaran</string>
+    <string name="err_match_queue_join_failed">Gagal bergabung ke antrean pencocokan</string>
+    <string name="err_match_queue_continue_failed">Antrean pencocokan gagal dilanjutkan</string>
+    <string name="err_badge_status_failed">Status lencana gagal dimuat</string>
+    <string name="err_age_verification_failed">Usia gagal diverifikasi (+18).</string>
 </resources>
