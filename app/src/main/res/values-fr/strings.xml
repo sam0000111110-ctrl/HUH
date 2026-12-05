@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Touche pour répondre ou refuser l appel</string>
     <string name="nm_decline">Refuser</string>
     <string name="nm_answer">Répondre</string>
+    <string name="call_block_invalid_participants">Données des participants à l\'appel non valides.</string>
+    <string name="call_block_rate_limited">Vous avez atteint la limite des demandes d\'appel répétées. Patientez une minute.</string>
+    <string name="call_block_user_calls_disabled">L\'administration a désactivé les appels pour ce compte.</string>
+    <string name="call_block_callee_calls_disabled">L\'autre personne ne peut pas recevoir d\'appels pour le moment.</string>
+    <string name="call_block_budget_exceeded">Les nouveaux appels sont suspendus car %1$d%% du budget mensuel est consommé.</string>
+    <string name="call_block_user_daily_limit">Vous avez atteint votre limite quotidienne d\'appels (%1$d min).</string>
+    <string name="call_block_user_video_daily_limit">Vous avez épuisé votre limite quotidienne d\'appels vidéo (%1$d min).</string>
+    <string name="call_block_auth_required">Connectez-vous avec un compte Google pour passer un appel sécurisé.</string>
+    <string name="call_block_invalid_session">Impossible d\'obtenir les informations de la salle d\'appel depuis le serveur.</string>
+    <string name="call_block_backend_policy">Le serveur a refusé l\'appel selon la politique de budget ou d\'usage.</string>
+    <string name="call_block_backend_error">Impossible de démarrer l\'appel via le serveur (%1$d). Réessayez plus tard.</string>
+    <string name="call_block_backend_unreachable">Impossible de vérifier l\'appel auprès du serveur. Vérifiez votre connexion internet.</string>
+    <string name="call_block_server_not_configured">Le serveur d\'appels est hors ligne. Impossible de démarrer l\'appel.</string>
+    <string name="call_block_accept_user_calls_disabled">Les appels sont suspendus pour l\'une des deux parties par l\'administration.</string>
+    <string name="call_block_backend_accept">Cet appel ne peut plus être accepté (terminé ou fermé).</string>
 </resources>

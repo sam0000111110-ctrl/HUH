@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Toque para atender ou recusar a chamada</string>
     <string name="nm_decline">Recusar</string>
     <string name="nm_answer">Atender</string>
+    <string name="call_block_invalid_participants">Dados dos participantes da chamada inválidos.</string>
+    <string name="call_block_rate_limited">Atingiu o limite de pedidos de chamada repetidos. Aguarde um minuto.</string>
+    <string name="call_block_user_calls_disabled">A administração desativou as chamadas para esta conta.</string>
+    <string name="call_block_callee_calls_disabled">A outra pessoa não pode receber chamadas agora.</string>
+    <string name="call_block_budget_exceeded">As novas chamadas estão em pausa porque %1$d%% do orçamento mensal foi usado.</string>
+    <string name="call_block_user_daily_limit">Atingiu o seu limite diário de chamadas (%1$d min).</string>
+    <string name="call_block_user_video_daily_limit">Esgotou o seu limite diário de videochamadas (%1$d min).</string>
+    <string name="call_block_auth_required">Entre com uma conta Google para fazer uma chamada segura.</string>
+    <string name="call_block_invalid_session">Não foi possível obter os dados da sala de chamada do servidor.</string>
+    <string name="call_block_backend_policy">O servidor recusou a chamada pela política de orçamento ou uso.</string>
+    <string name="call_block_backend_error">Não foi possível iniciar a chamada pelo servidor (%1$d). Tente mais tarde.</string>
+    <string name="call_block_backend_unreachable">Não foi possível verificar a chamada no servidor. Verifique a ligação à internet.</string>
+    <string name="call_block_server_not_configured">O servidor de chamadas está offline agora. Não foi possível iniciar a chamada.</string>
+    <string name="call_block_accept_user_calls_disabled">As chamadas estão suspensas para uma das partes pela administração.</string>
+    <string name="call_block_backend_accept">Esta chamada já não pode ser aceite (terminou ou foi fechada).</string>
 </resources>

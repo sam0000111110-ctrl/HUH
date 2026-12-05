@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Ketuk untuk menjawab atau menolak panggilan</string>
     <string name="nm_decline">Tolak</string>
     <string name="nm_answer">Jawab</string>
+    <string name="call_block_invalid_participants">Data peserta panggilan tidak valid.</string>
+    <string name="call_block_rate_limited">Batas permintaan panggilan berulang telah terlampaui. Tunggu satu menit.</string>
+    <string name="call_block_user_calls_disabled">Panggilan untuk akun ini dinonaktifkan oleh admin.</string>
+    <string name="call_block_callee_calls_disabled">Orang lain sedang tidak dapat menerima panggilan.</string>
+    <string name="call_block_budget_exceeded">Panggilan baru dijeda karena %1$d%% anggaran operasional bulanan terpakai.</string>
+    <string name="call_block_user_daily_limit">Anda telah mencapai batas panggilan harian (%1$d menit).</string>
+    <string name="call_block_user_video_daily_limit">Batas panggilan video harian Anda sudah habis (%1$d menit).</string>
+    <string name="call_block_auth_required">Masuk dengan akun Google untuk melakukan panggilan aman.</string>
+    <string name="call_block_invalid_session">Tidak bisa mendapatkan data ruang panggilan dari server.</string>
+    <string name="call_block_backend_policy">Server menolak panggilan sesuai kebijakan anggaran atau penggunaan.</string>
+    <string name="call_block_backend_error">Panggilan tidak bisa dimulai lewat server (%1$d). Coba lagi nanti.</string>
+    <string name="call_block_backend_unreachable">Tidak bisa memverifikasi panggilan ke server. Periksa koneksi internet Anda.</string>
+    <string name="call_block_server_not_configured">Server panggilan sedang offline. Panggilan tidak bisa dimulai.</string>
+    <string name="call_block_accept_user_calls_disabled">Panggilan ditangguhkan untuk salah satu pihak oleh admin.</string>
+    <string name="call_block_backend_accept">Panggilan ini tidak bisa lagi diterima (sudah berakhir atau ditutup).</string>
 </resources>

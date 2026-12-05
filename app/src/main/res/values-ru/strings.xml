@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Нажмите, чтобы ответить или отклонить</string>
     <string name="nm_decline">Отклонить</string>
     <string name="nm_answer">Ответить</string>
+    <string name="call_block_invalid_participants">Некорректные данные участников звонка.</string>
+    <string name="call_block_rate_limited">Превышен лимит повторных запросов на звонок. Подождите минуту.</string>
+    <string name="call_block_user_calls_disabled">Администратор отключил звонки для этого аккаунта.</string>
+    <string name="call_block_callee_calls_disabled">Другой человек сейчас не может принимать звонки.</string>
+    <string name="call_block_budget_exceeded">Новые звонки приостановлены: израсходовано %1$d%% месячного бюджета.</string>
+    <string name="call_block_user_daily_limit">Вы достигли дневного лимита звонков (%1$d мин).</string>
+    <string name="call_block_user_video_daily_limit">Вы исчерпали дневной лимит видеозвонков (%1$d мин).</string>
+    <string name="call_block_auth_required">Войдите в аккаунт Google, чтобы совершить защищённый звонок.</string>
+    <string name="call_block_invalid_session">Не удалось получить данные комнаты звонка с сервера.</string>
+    <string name="call_block_backend_policy">Сервер отклонил звонок по политике бюджета или использования.</string>
+    <string name="call_block_backend_error">Не удалось начать звонок через сервер (%1$d). Попробуйте позже.</string>
+    <string name="call_block_backend_unreachable">Не удалось проверить звонок на сервере. Проверьте подключение к интернету.</string>
+    <string name="call_block_server_not_configured">Сервер звонков сейчас недоступен. Не удалось начать звонок.</string>
+    <string name="call_block_accept_user_calls_disabled">Звонки приостановлены для одной из сторон администратором.</string>
+    <string name="call_block_backend_accept">Этот звонок больше нельзя принять (он завершён или закрыт).</string>
 </resources>

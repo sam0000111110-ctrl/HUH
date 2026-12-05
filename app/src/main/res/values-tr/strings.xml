@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Aramayı yanıtlamak veya reddetmek için dokun</string>
     <string name="nm_decline">Reddet</string>
     <string name="nm_answer">Yanıtla</string>
+    <string name="call_block_invalid_participants">Arama katılımcı bilgileri geçersiz.</string>
+    <string name="call_block_rate_limited">Tekrarlanan arama isteği sınırı aşıldı. Lütfen bir dakika bekleyin.</string>
+    <string name="call_block_user_calls_disabled">Bu hesap için arama yapma yetkisi yönetim tarafından kapatıldı.</string>
+    <string name="call_block_callee_calls_disabled">Karşı taraf şu anda arama alamıyor.</string>
+    <string name="call_block_budget_exceeded">Aylık bütçenin %1$d%% kadarı kullanıldığı için yeni aramalar duraklatıldı.</string>
+    <string name="call_block_user_daily_limit">Günlük arama sınırına ulaştınız (%1$d dk).</string>
+    <string name="call_block_user_video_daily_limit">Günlük görüntülü arama sınırınızı doldurdunuz (%1$d dk).</string>
+    <string name="call_block_auth_required">Güvenli arama için lütfen bir Google hesabıyla giriş yapın.</string>
+    <string name="call_block_invalid_session">Arama odası bilgileri sunucudan alınamadı.</string>
+    <string name="call_block_backend_policy">Sunucu, bütçe veya kullanım politikası gereği aramayı reddetti.</string>
+    <string name="call_block_backend_error">Arama sunucu üzerinden başlatılamadı (%1$d). Daha sonra tekrar deneyin.</string>
+    <string name="call_block_backend_unreachable">Arama sunucuda doğrulanamadı. İnternet bağlantınızı kontrol edin.</string>
+    <string name="call_block_server_not_configured">Arama sunucusu şu anda çevrimdışı. Arama başlatılamadı.</string>
+    <string name="call_block_accept_user_calls_disabled">Aramalar taraflardan biri için yönetim tarafından askıya alındı.</string>
+    <string name="call_block_backend_accept">Bu arama artık kabul edilemez (bitti veya kapatıldı).</string>
 </resources>

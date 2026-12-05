@@ -1364,4 +1364,19 @@
     <string name="nm_call_plain_text">Tap to answer or decline the call</string>
     <string name="nm_decline">Decline</string>
     <string name="nm_answer">Answer</string>
+    <string name="call_block_invalid_participants">Invalid call participant details.</string>
+    <string name="call_block_rate_limited">You\'ve hit the limit for repeated call requests. Please wait a minute.</string>
+    <string name="call_block_user_calls_disabled">Making calls has been disabled for this account by admin.</string>
+    <string name="call_block_callee_calls_disabled">The other person can\'t receive calls right now.</string>
+    <string name="call_block_budget_exceeded">New calls are paused because %1$d%% of the monthly operating budget is used.</string>
+    <string name="call_block_user_daily_limit">You\'ve reached your daily call limit (%1$d min).</string>
+    <string name="call_block_user_video_daily_limit">You\'ve used up your daily video call limit (%1$d min).</string>
+    <string name="call_block_auth_required">Please sign in with a Google account to make a secure call.</string>
+    <string name="call_block_invalid_session">Couldn\'t get the call room details from the server.</string>
+    <string name="call_block_backend_policy">The server rejected the call under the budget or usage policy.</string>
+    <string name="call_block_backend_error">Couldn\'t start the call through the server (%1$d). Try again later.</string>
+    <string name="call_block_backend_unreachable">Couldn\'t verify the call with the server. Check your internet connection.</string>
+    <string name="call_block_server_not_configured">The call server is offline right now. Couldn\'t start the call.</string>
+    <string name="call_block_accept_user_calls_disabled">Calls are suspended for one of the two sides by admin.</string>
+    <string name="call_block_backend_accept">This call can no longer be accepted (it ended or was closed).</string>
 </resources>
