@@ -134,3 +134,13 @@ Rollout and proof (L3, Sam decides): `CALL_ROLLOUT_PERCENT` gives a stable cohor
 ## Status of this file
 
 Updated as work lands. Call-gap items are listed in `docs/call-reliability/GAP_REVIEW.md` once that PR merges.
+
+### Local data (Room)
+
+The app keeps a local Room database (`com.example.data.local.AyerDatabase`, version 11) with six tables: `users`, `transactions`, `notifications`, `call_records`, `call_governance_config`, `call_admin_alerts`. The server stays the source of truth; the local copy is a cache so screens open without a round trip.
+
+- L1: `app/src/test/java/com/example/data/local/AyerDatabaseSchemaTest.kt` checks that the committed schema is version 11, carries an identity hash, and still describes all six tables. CI also fails when a build regenerates a schema that differs from the committed `app/schemas/` copy, so a schema change without a re-export cannot merge.
+- L1 (audit, no code): there is no retry and no backoff anywhere under `app/src/main/java/com/example/data/`. A failed write is reported to the screen and dropped; the next read refills from the server. There is no offline write queue and no conflict resolution, so a write made offline is lost rather than replayed.
+- L2: no migration has run against a database created by an older install. Migrations exist from 8 to 11, and the app is pre-release, so no install older than 8 exists.
+- Not built: a `MigrationTest` needs a version 10 schema to migrate from, and only version 11 has ever been exported. It can be written the first time a v12 is needed, when the v11 file is the "from" side.
+- Not built: an offline queue, retry with backoff, and a "pending sync" indicator.

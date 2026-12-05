@@ -18,6 +18,12 @@ class CallAudioRouter(context: Context) {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var isActive = false
 
+    /**
+     * Where focus changes go. Until the call screen sets this the router behaves exactly as
+     * before: it asks for focus and ignores what happens to it.
+     */
+    var onAudioFocusChange: ((Int) -> Unit)? = null
+
     fun startCallAudio(speakerOn: Boolean) {
         val am = audioManager ?: return
         try {
@@ -36,14 +42,14 @@ class CallAudioRouter(context: Context) {
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                     .setAudioAttributes(attrs)
                     .setAcceptsDelayedFocusGain(false)
-                    .setOnAudioFocusChangeListener { }
+                    .setOnAudioFocusChangeListener { change -> onAudioFocusChange?.invoke(change) }
                     .build()
                 audioFocusRequest = req
                 am.requestAudioFocus(req)
             } else {
                 @Suppress("DEPRECATION")
                 am.requestAudioFocus(
-                    null,
+                    { change -> onAudioFocusChange?.invoke(change) },
                     AudioManager.STREAM_VOICE_CALL,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
                 )
