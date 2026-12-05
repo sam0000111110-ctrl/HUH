@@ -124,12 +124,14 @@ jobs:
       - name: Unit tests
         if: steps.app_changed.outputs.changed == 'true'
         run: gradle :app:testDebugUnitTest --no-daemon --build-cache
-      # Lint and the R8 build are diagnostic: they report but do not fail the job, so they
-      # run together in one Gradle invocation instead of paying for configuration twice.
-      - name: Lint and the R8 release build (reported, not enforced)
+      # Both are enforced now. They are separate steps on purpose: when they ran as one
+      # Gradle invocation, lint failing meant the R8 build never ran at all.
+      - name: Lint (enforced)
         if: steps.app_changed.outputs.changed == 'true'
-        run: gradle :app:lintDebug :app:minifyReleaseWithR8 --no-daemon --build-cache
-        continue-on-error: true
+        run: gradle :app:lintDebug --no-daemon --build-cache
+      - name: R8 release build (enforced)
+        if: steps.app_changed.outputs.changed == 'true'
+        run: gradle :app:minifyReleaseWithR8 --no-daemon --build-cache
       - name: Lint findings (text)
         if: always() && steps.app_changed.outputs.changed == 'true'
         run: cat app/build/reports/lint-results.txt 2>/dev/null | head -400 || true

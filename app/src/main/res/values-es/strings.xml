@@ -920,4 +920,5 @@
     <string name="category_just_chatting">Charla</string>
     <string name="category_challenges_pk">Retos y PK</string>
     <string name="category_lifestyle">Estilo de vida</string>
+    <string name="gifts_feed_title">Últimos regalos en la app</string>
 </resources>

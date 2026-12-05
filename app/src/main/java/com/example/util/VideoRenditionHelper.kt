@@ -4,7 +4,9 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -28,6 +30,7 @@ import kotlinx.coroutines.withContext
  * The server has no video tooling, so these files are made here. A modified client could
  * upload wrong ones; reports, takedown and the refund cover that.
  */
+@OptIn(UnstableApi::class)
 object VideoRenditionHelper {
 
     const val STAGE_COUNT = 4

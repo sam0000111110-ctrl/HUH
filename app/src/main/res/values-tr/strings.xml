@@ -920,4 +920,5 @@
     <string name="category_just_chatting">Sohbet</string>
     <string name="category_challenges_pk">Mücadele ve PK</string>
     <string name="category_lifestyle">Yaşam</string>
+    <string name="gifts_feed_title">Uygulamadaki son hediyeler</string>
 </resources>

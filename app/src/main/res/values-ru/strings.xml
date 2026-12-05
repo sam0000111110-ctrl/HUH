@@ -920,4 +920,5 @@
     <string name="category_just_chatting">Общение</string>
     <string name="category_challenges_pk">Челленджи и PK</string>
     <string name="category_lifestyle">Лайфстайл</string>
+    <string name="gifts_feed_title">Последние подарки в приложении</string>
 </resources>
