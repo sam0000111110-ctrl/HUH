@@ -1288,4 +1288,26 @@
     <string name="vm_friend_request_sent">Freundschaftsanfrage an %1$s gesendet ✅</string>
     <string name="vm_friendship_accepted_now">Freundschaft angenommen</string>
     <string name="vm_friendship_blocked">Nutzer blockiert</string>
+    <string name="vm_age_verify_login_required">Bitte melde dich zuerst an.</string>
+    <string name="vm_age_verified">Alter bestätigt (18+), dein Konto ist jetzt aktiv.</string>
+    <string name="vm_age_request_sent">Dein 18+-Antrag wurde gesendet und wartet auf die Prüfung.</string>
+    <string name="vm_age_request_failed">Die Verifizierungsanfrage konnte nicht gesendet werden.</string>
+    <string name="vm_private_image_locked">📷 Gesperrtes privates Foto (%1$s Punkte)</string>
+    <string name="vm_private_image_sent">Gesperrtes Foto für %1$s Punkte gesendet</string>
+    <string name="vm_private_video_locked">🎬 Gesperrtes privates Video (%1$s Punkte)</string>
+    <string name="vm_private_video_sent">Gesperrtes Video für %1$s Punkte gesendet</string>
+    <string name="vm_voice_note_label">🎤 Sprachnachricht (%1$s Sekunden)</string>
+    <string name="vm_voice_note_label_short">🎤 Sprachnachricht (%1$ss)</string>
+    <string name="vm_voice_note_sent_ok">Sprachnachricht gesendet</string>
+    <string name="vm_call_label_video">Videoanruf</string>
+    <string name="vm_call_label_voice">Sprachanruf</string>
+    <string name="vm_call_log_label_declined">%1$s abgelehnt</string>
+    <string name="vm_call_log_label_missed">%1$s verpasst</string>
+    <string name="vm_call_log_label_budget_blocked">%1$s konnte nicht starten (Budgetrichtlinie)</string>
+    <string name="vm_call_log_label_incomplete">%1$s nicht abgeschlossen</string>
+    <string name="vm_report_sent_moderation">Meldung an das Moderationsteam gesendet, das Konto wird geprüft 🛡️</string>
+    <string name="vm_report_send_failed_retry">Die Meldung konnte nicht gesendet werden, bitte später erneut versuchen.</string>
+    <string name="vm_unlock_insufficient_points">Dein Punkteguthaben reicht nicht, um diesen Inhalt freizuschalten (%1$s Punkte nötig)</string>
+    <string name="vm_unlock_points_deducted_continue">%1$s Punkte abgezogen, weiter aufdecken für das ganze Foto</string>
+    <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
 </resources>

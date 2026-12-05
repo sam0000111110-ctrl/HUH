@@ -1288,4 +1288,26 @@
     <string name="vm_friend_request_sent">Заявка в друзья отправлена: %1$s ✅</string>
     <string name="vm_friendship_accepted_now">Дружба принята</string>
     <string name="vm_friendship_blocked">Пользователь заблокирован</string>
+    <string name="vm_age_verify_login_required">Сначала войдите в аккаунт.</string>
+    <string name="vm_age_verified">Возраст подтверждён (18+), аккаунт активирован.</string>
+    <string name="vm_age_request_sent">Запрос на проверку 18+ отправлен и ждёт рассмотрения.</string>
+    <string name="vm_age_request_failed">Не удалось отправить запрос на проверку.</string>
+    <string name="vm_private_image_locked">📷 Закрытое личное фото (%1$s баллов)</string>
+    <string name="vm_private_image_sent">Закрытое фото отправлено за %1$s баллов</string>
+    <string name="vm_private_video_locked">🎬 Закрытое личное видео (%1$s баллов)</string>
+    <string name="vm_private_video_sent">Закрытое видео отправлено за %1$s баллов</string>
+    <string name="vm_voice_note_label">🎤 Голосовое сообщение (%1$s секунд)</string>
+    <string name="vm_voice_note_label_short">🎤 Голосовое (%1$sс)</string>
+    <string name="vm_voice_note_sent_ok">Голосовое сообщение отправлено</string>
+    <string name="vm_call_label_video">Видеозвонок</string>
+    <string name="vm_call_label_voice">Аудиозвонок</string>
+    <string name="vm_call_log_label_declined">%1$s отклонён</string>
+    <string name="vm_call_log_label_missed">%1$s пропущен</string>
+    <string name="vm_call_log_label_budget_blocked">%1$s не удалось начать (политика бюджета)</string>
+    <string name="vm_call_log_label_incomplete">%1$s не завершён</string>
+    <string name="vm_report_sent_moderation">Жалоба отправлена модераторам, аккаунт проверят 🛡️</string>
+    <string name="vm_report_send_failed_retry">Не удалось отправить жалобу, попробуйте позже.</string>
+    <string name="vm_unlock_insufficient_points">Баллов не хватает, чтобы открыть этот контент (нужно %1$s)</string>
+    <string name="vm_unlock_points_deducted_continue">Списано %1$s баллов, продолжайте открывать фото</string>
+    <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
 </resources>
