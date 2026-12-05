@@ -158,11 +158,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.text.AppCopyKeys
+import com.example.ui.text.agencyLevelText
 import com.example.ui.text.appCopy
 import androidx.compose.ui.res.stringResource
 import com.example.data.model.PointTransaction
 import com.example.data.model.UserProfile
-import com.example.data.model.currentAgencyLevel
 import com.example.data.remote.FeatureFlagsDto
 import com.example.ui.AyerViewModel
 import com.example.ui.components.ReceivedGiftsStrip
@@ -174,6 +174,7 @@ import com.example.ui.components.LanguageSelectionBottomSheet
 import com.example.ui.components.LanguageSelectionSettingRow
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
+import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.HuhTheme
 import com.example.util.QrMatrixGenerator
@@ -1291,7 +1292,7 @@ fun AgencyAffiliationCard(
                     border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.4f))
                 ) {
                     Text(
-                        text = userProfile.currentAgencyLevel,
+                        text = userProfile.agencyLevelText().asString(),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerCyan,

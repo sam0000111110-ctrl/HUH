@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">Yalnızca doğrulanmış 18+ hesaplar ve VIP paket alanlar</string>
     <string name="dm_nobody_title">Özel mesajlar kapalı</string>
     <string name="dm_nobody_desc">Kimse sana özel mesaj gönderemez</string>
+    <string name="match_chat_video">Video</string>
+    <string name="match_chat_voice">Ses</string>
+    <string name="match_chat_text">Metin</string>
+    <string name="rank_diamond_lv4">Lv.4 Elmas 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>

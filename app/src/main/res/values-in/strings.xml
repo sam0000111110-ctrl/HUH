@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">Hanya akun terverifikasi 18+ dan pembeli paket VIP</string>
     <string name="dm_nobody_title">Pesan pribadi nonaktif</string>
     <string name="dm_nobody_desc">Tidak ada yang bisa mengirim pesan pribadi</string>
+    <string name="match_chat_video">Video</string>
+    <string name="match_chat_voice">Suara</string>
+    <string name="match_chat_text">Teks</string>
+    <string name="rank_diamond_lv4">Lv.4 Berlian 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>
