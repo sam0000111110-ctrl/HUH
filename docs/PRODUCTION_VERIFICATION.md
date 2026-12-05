@@ -144,3 +144,11 @@ The app keeps a local Room database (`com.example.data.local.AyerDatabase`, vers
 - L1 (audit, no code): outside that one path there is still no retry and no backoff anywhere under `app/src/main/java/com/example/data/`. Every other failed write is reported to the screen and dropped.
 - L2: nothing here has run on a device with a real database. Two things need a device: that `MIGRATION_11_12` produces a table Room accepts on an install that was already on 11, and that a report queued in airplane mode is really sent on reconnect.
 - Not built: an offline queue for any write other than the stream report; a "pending sync" indicator in the UI; a `MigrationTest` (it needs a version 11 schema as the "from" side, which is now committed, so it can be written the next time the database changes).
+
+## What changed on 2026-12-05
+
+- Lint and the R8 release build are now enforced in CI as two separate steps (`ci.yml`, PR #168). They used to run as one Gradle invocation with `continue-on-error`, so a lint failure meant the R8 build never ran at all. Both now fail the Android job: proven on PR #168, where "Lint (enforced)" and "R8 release build (enforced)" both ran and passed.
+- The Room schema gate is in the same job: if a build regenerates `app/schemas` and the committed file differs, the job fails instead of letting a migration be written against a stale baseline (PR #170).
+- The offline write queue is in main behind `offlineWriteQueue`, off by default (PR #171). What still needs a device is listed in the Room section above.
+- CI runs on GitHub-hosted runners. `HUH_USE_LOCAL_RUNNER` stays `0`; it is flipped to `1` only for a deliberate on-PC run. The scheduled fallback watchdog is not reliable (GitHub never fired its cron in the first hour it existed), so when the variable is flipped the watchdog is triggered by hand: `gh workflow run ci-fallback.yml -f dry_run=false`. See `docs/SELF_HOSTED_RUNNER_DESIGN.md`.
+- Localization: the hard-coded Arabic copy in the live-stream UI is being moved into the 10 locale resource sets, one screen per PR. Done so far: rate dialog, live-stream report dialog, moderation sheet, share sheet, emoji picker (emote names and category chips included). Enforced lint now fails CI on any missing or malformed translation, which is how a bad `%` in one translated string was caught before merge.
