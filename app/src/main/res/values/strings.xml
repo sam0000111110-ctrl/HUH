@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">استلام +%1$d 🎁</string>
     <string name="missions_paused_button">متوقف مؤقتاً</string>
     <string name="missions_points_chip">+%1$d نقطة</string>
+    <string name="wallet_vip_default_title">عضوية VIP الشهرية</string>
+    <string name="wallet_vip_active_until">عضويتك فعّالة حتى %1$s</string>
+    <string name="wallet_vip_perks">+%1$d نقطة كل %2$d يوماً، وتعزيز مجاني للظهور</string>
+    <string name="wallet_vip_auto_renew">تتجدد تلقائياً من Google Play</string>
+    <string name="wallet_vip_no_auto_renew">لن تتجدد تلقائياً، وتنتهي في نهاية الفترة المدفوعة</string>
+    <string name="wallet_vip_subscribe_button">اشترك مقابل %1$s شهرياً</string>
 </resources>

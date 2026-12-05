@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">Получить +%1$d 🎁</string>
     <string name="missions_paused_button">Приостановлено</string>
     <string name="missions_points_chip">+%1$d баллов</string>
+    <string name="wallet_vip_default_title">Ежемесячная VIP-подписка</string>
+    <string name="wallet_vip_active_until">Подписка активна до %1$s</string>
+    <string name="wallet_vip_perks">+%1$d баллов каждые %2$d дней и бесплатное продвижение профиля</string>
+    <string name="wallet_vip_auto_renew">Продлевается автоматически через Google Play</string>
+    <string name="wallet_vip_no_auto_renew">Не продлевается автоматически; заканчивается в конце оплаченного периода</string>
+    <string name="wallet_vip_subscribe_button">Оформить за %1$s в месяц</string>
 </resources>

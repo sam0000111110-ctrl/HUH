@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">+%1$d प्राप्त करें 🎁</string>
     <string name="missions_paused_button">रोका गया</string>
     <string name="missions_points_chip">+%1$d पॉइंट</string>
+    <string name="wallet_vip_default_title">मासिक VIP सदस्यता</string>
+    <string name="wallet_vip_active_until">आपकी सदस्यता %1$s तक सक्रिय है</string>
+    <string name="wallet_vip_perks">हर %2$d दिन में +%1$d पॉइंट और मुफ़्त प्रोफ़ाइल बूस्ट</string>
+    <string name="wallet_vip_auto_renew">Google Play से अपने आप नवीनीकृत होती है</string>
+    <string name="wallet_vip_no_auto_renew">अपने आप नवीनीकृत नहीं होगी; भुगतान की अवधि के अंत में समाप्त हो जाएगी</string>
+    <string name="wallet_vip_subscribe_button">%1$s प्रति माह में सदस्यता लें</string>
 </resources>

@@ -1488,4 +1488,10 @@
     <string name="missions_claim_button">+%1$d al 🎁</string>
     <string name="missions_paused_button">Durduruldu</string>
     <string name="missions_points_chip">+%1$d puan</string>
+    <string name="wallet_vip_default_title">Aylık VIP üyelik</string>
+    <string name="wallet_vip_active_until">Üyeliğin %1$s tarihine kadar aktif</string>
+    <string name="wallet_vip_perks">Her %2$d günde +%1$d puan ve ücretsiz profil öne çıkarma</string>
+    <string name="wallet_vip_auto_renew">Google Play üzerinden otomatik yenilenir</string>
+    <string name="wallet_vip_no_auto_renew">Otomatik yenilenmez; ödenen dönemin sonunda biter</string>
+    <string name="wallet_vip_subscribe_button">Ayda %1$s karşılığında abone ol</string>
 </resources>
