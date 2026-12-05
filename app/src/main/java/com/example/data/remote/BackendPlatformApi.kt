@@ -89,7 +89,9 @@ data class FeatureFlagsDto(
     val missionRewardsEnabled: Boolean = false,
     val paidMediaEnabled: Boolean = false,
     val paidVideoEnabled: Boolean = false,
-    val agenciesEnabled: Boolean = false
+    val agenciesEnabled: Boolean = false,
+    // Keep a failed write on the device and replay it later. Off by default.
+    val offlineWriteQueue: Boolean = false
 )
 
 /**
