@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">تم تعطيل أولوية الصوت</string>
     <string name="vm_call_translation_on">الترجمة الفورية بالذكاء الاصطناعي للمكالمة: مفعلة 🌐</string>
     <string name="vm_call_translation_off">تم إيقاف الترجمة الفورية للمكالمة</string>
+    <string name="vm_call_budget_saved">تم حفظ وتفعيل إعدادات الميزانية وحدود المكالمات ✅</string>
+    <string name="vm_agency_stream_added">تمت إضافة بث الوكالة الجديد للشريط المتحرك خلف الكرة الأرضية!</string>
+    <string name="vm_mission_reward_claimed">تم استلام مكافأة المهمة بنجاح! 🎁</string>
+    <string name="vm_report_sent_security">تم إرسال البلاغ بنجاح ووضع علامة مراجعة أمنية في Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">يلزم معرّف مستخدم صالح لإرسال طلب الصداقة.</string>
+    <string name="vm_friend_request_accepted">تم قبول طلب الصداقة بنجاح!</string>
+    <string name="vm_friend_request_rejected">تم رفض طلب الصداقة</string>
+    <string name="vm_user_blocked_all_interactions">تم حظر المستخدم وإخفاء جميع تفاعلاته 🛡️</string>
+    <string name="vm_friendship_removed">تمت إزالة الصداقة بنجاح</string>
+    <string name="vm_message_user_blocked">هذا المستخدم محظور ولا يمكن مراسلته 🚫</string>
+    <string name="vm_paid_video_not_enabled">الفيديو المدفوع غير مفعّل بعد.</string>
+    <string name="vm_video_preparing">جاري تجهيز الفيديو...</string>
+    <string name="vm_video_prepare_failed">تعذر تجهيز الفيديو. جرّب فيديو تاني.</string>
+    <string name="vm_video_too_large">الفيديو كبير جداً. جرّب فيديو أقصر أو بجودة أقل.</string>
+    <string name="vm_video_upload_failed">تعذر رفع الفيديو. حاول تاني.</string>
+    <string name="vm_voice_note_too_large">المقطع الصوتي كبير جداً ولا يمكن إرساله. جرّب مقطعاً أقصر.</string>
+    <string name="vm_voice_note_too_long">المقطع الصوتي طويل جداً ولا يمكن إرساله عبر السحابة.</string>
+    <string name="vm_chat_history_cleared">تم مسح سجل رسائلك في المحادثة بنجاح</string>
+    <string name="vm_online_status_visible">حالة الاتصال بالإنترنت ظاهرة الآن 🟢</string>
+    <string name="vm_online_status_hidden">تم إخفاء حالة الاتصال 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">تم إخفاء الدولة والمدينة في المطابقة 🌍</string>
+    <string name="vm_match_location_shown">سيتم إظهار الدولة والمدينة 📍</string>
+    <string name="vm_paid_content_paused">ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة.</string>
 </resources>

@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Priorité audio désactivée</string>
     <string name="vm_call_translation_on">La traduction IA en direct est activée 🌐</string>
     <string name="vm_call_translation_off">La traduction en direct de l\'appel a été désactivée</string>
+    <string name="vm_call_budget_saved">Réglages de budget et de limites d\'appels enregistrés et appliqués ✅</string>
+    <string name="vm_agency_stream_added">Le nouveau direct de l\'agence a été ajouté au bandeau derrière le globe !</string>
+    <string name="vm_mission_reward_claimed">Récompense de mission récupérée ! 🎁</string>
+    <string name="vm_report_sent_security">Signalement envoyé et marqué pour vérification de sécurité dans Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Un identifiant utilisateur valide est nécessaire pour envoyer une demande d\'ami.</string>
+    <string name="vm_friend_request_accepted">Demande d\'ami acceptée !</string>
+    <string name="vm_friend_request_rejected">Demande d\'ami refusée</string>
+    <string name="vm_user_blocked_all_interactions">Utilisateur bloqué, toutes ses interactions sont masquées 🛡️</string>
+    <string name="vm_friendship_removed">Amitié supprimée</string>
+    <string name="vm_message_user_blocked">Cet utilisateur est bloqué, tu ne peux pas lui écrire 🚫</string>
+    <string name="vm_paid_video_not_enabled">La vidéo payante n\'est pas encore activée.</string>
+    <string name="vm_video_preparing">Préparation de la vidéo...</string>
+    <string name="vm_video_prepare_failed">Impossible de préparer la vidéo. Essaie une autre vidéo.</string>
+    <string name="vm_video_too_large">La vidéo est trop lourde. Essaie une vidéo plus courte ou de moindre qualité.</string>
+    <string name="vm_video_upload_failed">Impossible de mettre la vidéo en ligne. Réessaie.</string>
+    <string name="vm_voice_note_too_large">Le message vocal est trop lourd pour être envoyé. Essaie plus court.</string>
+    <string name="vm_voice_note_too_long">Le message vocal est trop long pour être envoyé via le cloud.</string>
+    <string name="vm_chat_history_cleared">Tes messages de cette conversation ont été effacés</string>
+    <string name="vm_online_status_visible">Ton statut en ligne est visible maintenant 🟢</string>
+    <string name="vm_online_status_hidden">Ton statut en ligne est masqué 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Le pays et la ville sont masqués dans la mise en relation 🌍</string>
+    <string name="vm_match_location_shown">Le pays et la ville seront affichés 📍</string>
+    <string name="vm_paid_content_paused">Le déblocage de contenu payant est suspendu pendant la vérification.</string>
 </resources>

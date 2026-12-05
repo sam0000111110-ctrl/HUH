@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Ses önceliği kapatıldı</string>
     <string name="vm_call_translation_on">Arama için canlı yapay zekâ çevirisi açık 🌐</string>
     <string name="vm_call_translation_off">Arama için canlı çeviri kapatıldı</string>
+    <string name="vm_call_budget_saved">Bütçe ve arama limiti ayarları kaydedildi ve uygulandı ✅</string>
+    <string name="vm_agency_stream_added">Yeni ajans yayını dünyanın arkasındaki şeride eklendi!</string>
+    <string name="vm_mission_reward_claimed">Görev ödülü alındı! 🎁</string>
+    <string name="vm_report_sent_security">Bildirim gönderildi ve Firestore\'da güvenlik incelemesi için işaretlendi 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Arkadaşlık isteği göndermek için geçerli bir kullanıcı kimliği gerekir.</string>
+    <string name="vm_friend_request_accepted">Arkadaşlık isteği kabul edildi!</string>
+    <string name="vm_friend_request_rejected">Arkadaşlık isteği reddedildi</string>
+    <string name="vm_user_blocked_all_interactions">Kullanıcı engellendi ve tüm etkileşimleri gizlendi 🛡️</string>
+    <string name="vm_friendship_removed">Arkadaşlık kaldırıldı</string>
+    <string name="vm_message_user_blocked">Bu kullanıcı engelli, ona mesaj gönderemezsiniz 🚫</string>
+    <string name="vm_paid_video_not_enabled">Ücretli video henüz etkin değil.</string>
+    <string name="vm_video_preparing">Video hazırlanıyor...</string>
+    <string name="vm_video_prepare_failed">Video hazırlanamadı. Başka bir video deneyin.</string>
+    <string name="vm_video_too_large">Video çok büyük. Daha kısa veya daha düşük kaliteli bir video deneyin.</string>
+    <string name="vm_video_upload_failed">Video yüklenemedi. Tekrar deneyin.</string>
+    <string name="vm_voice_note_too_large">Sesli mesaj göndermek için çok büyük. Daha kısa bir tane deneyin.</string>
+    <string name="vm_voice_note_too_long">Sesli mesaj bulut üzerinden gönderilemeyecek kadar uzun.</string>
+    <string name="vm_chat_history_cleared">Bu sohbetteki mesajlarınız temizlendi</string>
+    <string name="vm_online_status_visible">Çevrimiçi durumunuz artık görünüyor 🟢</string>
+    <string name="vm_online_status_hidden">Çevrimiçi durumunuz gizlendi 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Eşleştirmede ülke ve şehir artık gizli 🌍</string>
+    <string name="vm_match_location_shown">Ülke ve şehir gösterilecek 📍</string>
+    <string name="vm_paid_content_paused">Ücretli içerik açma inceleme sırasında duraklatıldı.</string>
 </resources>

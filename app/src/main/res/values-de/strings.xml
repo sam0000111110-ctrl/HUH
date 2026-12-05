@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Audio-Priorität ausgeschaltet</string>
     <string name="vm_call_translation_on">Live-KI-Übersetzung für den Anruf ist an 🌐</string>
     <string name="vm_call_translation_off">Live-Übersetzung für den Anruf wurde ausgeschaltet</string>
+    <string name="vm_call_budget_saved">Budget- und Anruflimit-Einstellungen gespeichert und angewendet ✅</string>
+    <string name="vm_agency_stream_added">Der neue Agentur-Stream wurde dem Laufband hinter dem Globus hinzugefügt!</string>
+    <string name="vm_mission_reward_claimed">Missionsbelohnung abgeholt! 🎁</string>
+    <string name="vm_report_sent_security">Meldung gesendet und in Firestore zur Sicherheitsprüfung markiert 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Für eine Freundschaftsanfrage wird eine gültige Nutzer-ID benötigt.</string>
+    <string name="vm_friend_request_accepted">Freundschaftsanfrage angenommen!</string>
+    <string name="vm_friend_request_rejected">Freundschaftsanfrage abgelehnt</string>
+    <string name="vm_user_blocked_all_interactions">Nutzer blockiert, alle Interaktionen sind ausgeblendet 🛡️</string>
+    <string name="vm_friendship_removed">Freundschaft entfernt</string>
+    <string name="vm_message_user_blocked">Dieser Nutzer ist blockiert, du kannst ihm nicht schreiben 🚫</string>
+    <string name="vm_paid_video_not_enabled">Bezahlte Videos sind noch nicht aktiviert.</string>
+    <string name="vm_video_preparing">Das Video wird vorbereitet...</string>
+    <string name="vm_video_prepare_failed">Das Video konnte nicht vorbereitet werden. Versuch ein anderes Video.</string>
+    <string name="vm_video_too_large">Das Video ist zu groß. Versuch ein kürzeres Video oder niedrigere Qualität.</string>
+    <string name="vm_video_upload_failed">Das Video konnte nicht hochgeladen werden. Versuch es erneut.</string>
+    <string name="vm_voice_note_too_large">Die Sprachnachricht ist zu groß zum Senden. Nimm eine kürzere.</string>
+    <string name="vm_voice_note_too_long">Die Sprachnachricht ist zu lang, um sie über die Cloud zu senden.</string>
+    <string name="vm_chat_history_cleared">Deine Nachrichten in diesem Chat wurden gelöscht</string>
+    <string name="vm_online_status_visible">Dein Online-Status ist jetzt sichtbar 🟢</string>
+    <string name="vm_online_status_hidden">Dein Online-Status ist ausgeblendet 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Land und Stadt sind in der Partnersuche jetzt ausgeblendet 🌍</string>
+    <string name="vm_match_location_shown">Land und Stadt werden angezeigt 📍</string>
+    <string name="vm_paid_content_paused">Das Freischalten bezahlter Inhalte ist während der Prüfung pausiert.</string>
 </resources>

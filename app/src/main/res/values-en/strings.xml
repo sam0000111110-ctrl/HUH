@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Audio priority turned off</string>
     <string name="vm_call_translation_on">Live AI translation for the call is on 🌐</string>
     <string name="vm_call_translation_off">Live translation for the call was turned off</string>
+    <string name="vm_call_budget_saved">Budget and call limit settings saved and applied ✅</string>
+    <string name="vm_agency_stream_added">The new agency stream was added to the ticker behind the globe!</string>
+    <string name="vm_mission_reward_claimed">Mission reward claimed! 🎁</string>
+    <string name="vm_report_sent_security">Report sent and flagged for security review in Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">A valid user ID is needed to send a friend request.</string>
+    <string name="vm_friend_request_accepted">Friend request accepted!</string>
+    <string name="vm_friend_request_rejected">Friend request declined</string>
+    <string name="vm_user_blocked_all_interactions">User blocked and all their interactions are hidden 🛡️</string>
+    <string name="vm_friendship_removed">Friendship removed</string>
+    <string name="vm_message_user_blocked">This user is blocked, so you cannot message them 🚫</string>
+    <string name="vm_paid_video_not_enabled">Paid video is not enabled yet.</string>
+    <string name="vm_video_preparing">Preparing the video...</string>
+    <string name="vm_video_prepare_failed">Could not prepare the video. Try another video.</string>
+    <string name="vm_video_too_large">The video is too large. Try a shorter video or lower quality.</string>
+    <string name="vm_video_upload_failed">Could not upload the video. Try again.</string>
+    <string name="vm_voice_note_too_large">The voice note is too large to send. Try a shorter one.</string>
+    <string name="vm_voice_note_too_long">The voice note is too long to send through the cloud.</string>
+    <string name="vm_chat_history_cleared">Your messages in this chat were cleared</string>
+    <string name="vm_online_status_visible">Your online status is visible now 🟢</string>
+    <string name="vm_online_status_hidden">Your online status is hidden 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Country and city are now hidden in matchmaking 🌍</string>
+    <string name="vm_match_location_shown">Country and city will be shown 📍</string>
+    <string name="vm_paid_content_paused">Paid content unlocking is paused while it is under review.</string>
 </resources>

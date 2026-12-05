@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">ऑडियो प्राथमिकता बंद की गई</string>
     <string name="vm_call_translation_on">कॉल के लिए लाइव AI अनुवाद चालू है 🌐</string>
     <string name="vm_call_translation_off">कॉल का लाइव अनुवाद बंद किया गया</string>
+    <string name="vm_call_budget_saved">बजट और कॉल सीमा सेटिंग्स सहेजी और लागू की गईं ✅</string>
+    <string name="vm_agency_stream_added">नया एजेंसी स्ट्रीम ग्लोब के पीछे टिकर में जोड़ा गया!</string>
+    <string name="vm_mission_reward_claimed">मिशन इनाम प्राप्त हुआ! 🎁</string>
+    <string name="vm_report_sent_security">रिपोर्ट भेजी गई और Firestore में सुरक्षा समीक्षा के लिए चिह्नित की गई 🛡️</string>
+    <string name="vm_friend_request_invalid_user">मित्र अनुरोध भेजने के लिए मान्य उपयोगकर्ता ID चाहिए।</string>
+    <string name="vm_friend_request_accepted">मित्र अनुरोध स्वीकार किया गया!</string>
+    <string name="vm_friend_request_rejected">मित्र अनुरोध अस्वीकार किया गया</string>
+    <string name="vm_user_blocked_all_interactions">उपयोगकर्ता ब्लॉक किया गया और उसकी सभी गतिविधियाँ छिपा दी गईं 🛡️</string>
+    <string name="vm_friendship_removed">मित्रता हटाई गई</string>
+    <string name="vm_message_user_blocked">यह उपयोगकर्ता ब्लॉक है, आप इसे संदेश नहीं भेज सकते 🚫</string>
+    <string name="vm_paid_video_not_enabled">सशुल्क वीडियो अभी चालू नहीं है।</string>
+    <string name="vm_video_preparing">वीडियो तैयार हो रहा है...</string>
+    <string name="vm_video_prepare_failed">वीडियो तैयार नहीं हो सका। दूसरा वीडियो आज़माएँ।</string>
+    <string name="vm_video_too_large">वीडियो बहुत बड़ा है। छोटा वीडियो या कम क्वालिटी आज़माएँ।</string>
+    <string name="vm_video_upload_failed">वीडियो अपलोड नहीं हो सका। फिर कोशिश करें।</string>
+    <string name="vm_voice_note_too_large">वॉइस नोट भेजने के लिए बहुत बड़ा है। छोटा नोट आज़माएँ।</string>
+    <string name="vm_voice_note_too_long">वॉइस नोट इतना लंबा है कि क्लाउड से नहीं भेजा जा सकता।</string>
+    <string name="vm_chat_history_cleared">इस चैट में आपके संदेश साफ़ कर दिए गए</string>
+    <string name="vm_online_status_visible">आपकी ऑनलाइन स्थिति अब दिख रही है 🟢</string>
+    <string name="vm_online_status_hidden">आपकी ऑनलाइन स्थिति छिपा दी गई 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">मैचमेकिंग में देश और शहर अब छिपे हैं 🌍</string>
+    <string name="vm_match_location_shown">देश और शहर दिखाए जाएँगे 📍</string>
+    <string name="vm_paid_content_paused">समीक्षा के दौरान सशुल्क सामग्री खोलना रोका गया है।</string>
 </resources>

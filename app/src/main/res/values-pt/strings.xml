@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Prioridade de áudio desativada</string>
     <string name="vm_call_translation_on">A tradução com IA ao vivo está ativada 🌐</string>
     <string name="vm_call_translation_off">A tradução ao vivo da chamada foi desativada</string>
+    <string name="vm_call_budget_saved">Configurações de orçamento e limites de chamadas salvas e aplicadas ✅</string>
+    <string name="vm_agency_stream_added">A nova transmissão da agência foi adicionada à faixa atrás do globo!</string>
+    <string name="vm_mission_reward_claimed">Recompensa da missão resgatada! 🎁</string>
+    <string name="vm_report_sent_security">Denúncia enviada e marcada para análise de segurança no Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">É preciso um ID de usuário válido para enviar um pedido de amizade.</string>
+    <string name="vm_friend_request_accepted">Pedido de amizade aceito!</string>
+    <string name="vm_friend_request_rejected">Pedido de amizade recusado</string>
+    <string name="vm_user_blocked_all_interactions">Usuário bloqueado e todas as interações dele estão ocultas 🛡️</string>
+    <string name="vm_friendship_removed">Amizade removida</string>
+    <string name="vm_message_user_blocked">Este usuário está bloqueado, você não pode enviar mensagens 🚫</string>
+    <string name="vm_paid_video_not_enabled">O vídeo pago ainda não está ativado.</string>
+    <string name="vm_video_preparing">Preparando o vídeo...</string>
+    <string name="vm_video_prepare_failed">Não foi possível preparar o vídeo. Tente outro vídeo.</string>
+    <string name="vm_video_too_large">O vídeo é muito grande. Tente um vídeo mais curto ou com menos qualidade.</string>
+    <string name="vm_video_upload_failed">Não foi possível enviar o vídeo. Tente de novo.</string>
+    <string name="vm_voice_note_too_large">O recado de voz é muito grande para enviar. Tente um mais curto.</string>
+    <string name="vm_voice_note_too_long">O recado de voz é longo demais para enviar pela nuvem.</string>
+    <string name="vm_chat_history_cleared">Suas mensagens nesta conversa foram apagadas</string>
+    <string name="vm_online_status_visible">Seu status online agora está visível 🟢</string>
+    <string name="vm_online_status_hidden">Seu status online está oculto 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">País e cidade agora estão ocultos no pareamento 🌍</string>
+    <string name="vm_match_location_shown">País e cidade serão exibidos 📍</string>
+    <string name="vm_paid_content_paused">O desbloqueio de conteúdo pago está pausado durante a revisão.</string>
 </resources>
