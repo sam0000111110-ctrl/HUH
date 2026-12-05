@@ -93,6 +93,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
     internal fun msg(@StringRes id: Int, vararg args: Any): String =
         getApplication<Application>().getString(id, *args)
+
+    /**
+     * The user-facing text for a failure: a typed [com.example.data.AyerError] becomes its
+     * resource, anything else keeps the message it already carried, and a null throwable or a
+     * blank message falls back to the caller's generic string.
+     */
+    internal fun noticeFor(error: Throwable?, @StringRes fallback: Int): String = when {
+        error is com.example.data.AyerError -> msg(error.resId, *error.args.toTypedArray())
+        error?.message != null -> error.message!!
+        else -> msg(fallback)
+    }
     internal val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
@@ -415,7 +426,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_boost_activated)
                 },
                 onFailure = { err ->
-                    _uiNotice.value = err.message ?: msg(R.string.vm_boost_failed)
+                    _uiNotice.value = noticeFor(err, R.string.vm_boost_failed)
                 }
             )
         }
@@ -514,7 +525,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             msg(R.string.vm_play_verify_added, credited)
                         }
                     } else {
-                        _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_purchase_confirm_failed)
+                        _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_purchase_confirm_failed)
                     }
                 }
             },
@@ -527,7 +538,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     val grant = res.getOrNull()
                     _uiNotice.value = when {
                         res.isFailure || grant == null ->
-                            res.exceptionOrNull()?.message ?: msg(R.string.vm_subscription_confirm_failed)
+                            noticeFor(res.exceptionOrNull(), R.string.vm_subscription_confirm_failed)
                         grant.active ->
                             msg(R.string.vm_vip_granted, grant.creditedCoins)
                         else ->
@@ -945,7 +956,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { err ->
                     _matchingStatus.value = MatchingStatus.Idle
-                    _uiNotice.value = err.message ?: msg(R.string.vm_match_server_failed)
+                    _uiNotice.value = noticeFor(err, R.string.vm_match_server_failed)
                 }
             )
         }
@@ -1120,7 +1131,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_stream_started)
                 },
                 onFailure = { err ->
-                    _uiNotice.value = err.message ?: msg(R.string.vm_stream_start_failed)
+                    _uiNotice.value = noticeFor(err, R.string.vm_stream_start_failed)
                 }
             )
         }
@@ -1155,7 +1166,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: msg(R.string.vm_stream_room_connect_failed)
+                _uiNotice.value = noticeFor(err, R.string.vm_stream_room_connect_failed)
             }
         }
     }
@@ -1220,7 +1231,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.sendStreamMessage(streamId, sender, text)
             if (res.isFailure) {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_comment_send_failed)
+                _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_comment_send_failed)
             }
         }
         recordChatMessageSent()
@@ -1322,7 +1333,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_stream_chat_cleared_all)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_chat_clear_failed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_chat_clear_failed)
             }
         }
     }
@@ -1387,7 +1398,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_daily_points_claimed, res.getOrNull() ?: 10)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_daily_points_already_claimed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_daily_points_already_claimed)
             }
         }
     }
@@ -1443,7 +1454,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_host_application_submitted)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_host_apply_failed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_host_apply_failed)
             }
         }
     }
@@ -1462,7 +1473,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 refreshLiveStreams()
                 _uiNotice.value = msg(R.string.vm_stream_stopped_security)
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_emergency_stop_failed)
+                _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_emergency_stop_failed)
             }
         }
     }
@@ -1490,7 +1501,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = msg(R.string.vm_account_deleted)
                 onResult(true)
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_account_delete_failed)
+                _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_account_delete_failed)
                 onResult(false)
             }
         }
@@ -2248,7 +2259,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             res.onSuccess { translated ->
                 _activeCallSession.value = _activeCallSession.value?.copy(liveSubtitles = translated)
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: msg(R.string.vm_live_translate_failed)
+                _uiNotice.value = noticeFor(err, R.string.vm_live_translate_failed)
             }
         }
     }
@@ -2638,7 +2649,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_friend_request_sent, name)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_friend_request_send_failed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_friend_request_send_failed)
             }
         }
     }
@@ -2654,7 +2665,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiNotice.value = msg(R.string.vm_friend_request_accepted)
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_request_accept_failed)
+                _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_request_accept_failed)
             }
         }
     }
@@ -2694,7 +2705,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val isVerified = userProfile.value?.ageVerified == true
         val check = repository.canSendDirectMessage(friendId, isFriend, isVerified)
         if (check.isFailure) {
-            _uiNotice.value = check.exceptionOrNull()?.message ?: msg(R.string.vm_dm_privacy_blocked)
+            _uiNotice.value = noticeFor(check.exceptionOrNull(), R.string.vm_dm_privacy_blocked)
             return false
         }
         return true
@@ -2714,7 +2725,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             val res = repository.sendPrivateMessage(friendId, newMsg, text)
             if (res.isFailure) {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_message_send_failed)
+                _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_message_send_failed)
             }
         }
     }
@@ -2803,7 +2814,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_private_image_sent, newMsg.mediaPriceCoins)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_image_send_failed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_image_send_failed)
             }
         }
     }
@@ -2880,7 +2891,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = if (res.isSuccess) {
                     msg(R.string.vm_private_video_sent, newMsg.mediaPriceCoins)
                 } else {
-                    res.exceptionOrNull()?.message ?: msg(R.string.vm_video_send_failed)
+                    noticeFor(res.exceptionOrNull(), R.string.vm_video_send_failed)
                 }
             } finally {
                 outDir.deleteRecursively()
@@ -2930,7 +2941,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_voice_note_sent_ok)
             } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_voice_note_send_failed)
+                noticeFor(res.exceptionOrNull(), R.string.vm_voice_note_send_failed)
             }
         }
     }
@@ -2969,7 +2980,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _privateChatMessages.value = map
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: msg(R.string.vm_message_translate_failed)
+                _uiNotice.value = noticeFor(err, R.string.vm_message_translate_failed)
             }
         }
     }
@@ -3166,7 +3177,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     msg(R.string.vm_unlock_success)
                 }
             } else {
-                _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: msg(R.string.vm_content_unlock_payment_failed)
+                _uiNotice.value = noticeFor(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed)
             }
         }
     }
