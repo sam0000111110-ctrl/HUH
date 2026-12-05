@@ -1514,4 +1514,15 @@
     <string name="rank_diamond_lv4">Lv.4 Diamant 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Ayer-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rang: %4$s\n📍 Land: %5$s\n💎 Punktestand: %6$d Punkte\n🔥 Tages-Serie: %7$d Tage in Folge\n🌐 Einladungscode: %8$s\n\nKomm zu Ayer für Live-Streams und Chats:\n%9$s</string>
+    <string name="err_play_store_unavailable_coins">Google Play ist auf diesem Gerät gerade nicht verfügbar. Punkte können ohne offizielle Prüfung nicht aufgeladen werden.</string>
+    <string name="err_play_price_loading">Die Preise für das Paket (%1$s) werden von Google Play geladen. Versuch es gleich noch einmal.</string>
+    <string name="err_play_payment_sheet_failed">Das Zahlungsfenster konnte nicht geöffnet werden (%1$s)</string>
+    <string name="err_play_purchase_cancelled">Der Kauf wurde abgebrochen.</string>
+    <string name="err_play_payment_failed">Die Zahlung über Google Play konnte nicht abgeschlossen werden: %1$s</string>
+    <string name="err_play_store_unavailable_subscription">Google Play ist auf diesem Gerät gerade nicht verfügbar. Das Abo kann ohne offizielle Prüfung nicht aktiviert werden.</string>
+    <string name="err_subscription_unavailable">Das Monatsabo ist derzeit nicht verfügbar.</string>
+    <string name="err_subscription_loading">Die Abo-Details werden von Google Play geladen. Versuch es gleich noch einmal.</string>
+    <string name="err_subscription_no_plan">Derzeit ist kein Abo-Plan von Google Play verfügbar.</string>
+    <string name="err_subscription_sheet_failed">Das Abo-Fenster konnte nicht geöffnet werden (%1$s)</string>
+    <string name="err_play_payment_pending">Die Zahlung ist bei Google Play noch offen. Die Punkte werden nach der Bestätigung automatisch gutgeschrieben.</string>
 </resources>

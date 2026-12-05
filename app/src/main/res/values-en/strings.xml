@@ -1514,4 +1514,15 @@
     <string name="rank_diamond_lv4">Lv.4 Diamond 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Ayer profile | Dating and live streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rank: %4$s\n📍 Country: %5$s\n💎 Points balance: %6$d points\n🔥 Daily streak: %7$d days in a row\n🌐 Invite code: %8$s\n\nJoin Ayer for live streaming and chats:\n%9$s</string>
+    <string name="err_play_store_unavailable_coins">Google Play isn\'t available on this device right now. Coins can\'t be topped up without official verification.</string>
+    <string name="err_play_price_loading">Loading the prices for package (%1$s) from Google Play. Try again in a moment.</string>
+    <string name="err_play_payment_sheet_failed">Couldn\'t open the payment window (%1$s)</string>
+    <string name="err_play_purchase_cancelled">The purchase was cancelled.</string>
+    <string name="err_play_payment_failed">Couldn\'t complete the payment through Google Play: %1$s</string>
+    <string name="err_play_store_unavailable_subscription">Google Play isn\'t available on this device right now. The subscription can\'t be activated without official verification.</string>
+    <string name="err_subscription_unavailable">The monthly subscription isn\'t available right now.</string>
+    <string name="err_subscription_loading">Loading the subscription details from Google Play. Try again in a moment.</string>
+    <string name="err_subscription_no_plan">No subscription plan is available from Google Play right now.</string>
+    <string name="err_subscription_sheet_failed">Couldn\'t open the subscription window (%1$s)</string>
+    <string name="err_play_payment_pending">The payment is pending with Google Play. The coins are added automatically once it\'s confirmed.</string>
 </resources>

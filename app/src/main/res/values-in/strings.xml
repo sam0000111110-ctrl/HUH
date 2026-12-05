@@ -1514,4 +1514,15 @@
     <string name="rank_diamond_lv4">Lv.4 Berlian 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Profil Ayer | Kencan dan siaran langsung\n━━━━━━━━━━━━━━━━━━━━\n👤 Nama: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Peringkat: %4$s\n📍 Negara: %5$s\n💎 Saldo poin: %6$d poin\n🔥 Rangkaian harian: %7$d hari berturut-turut\n🌐 Kode undangan: %8$s\n\nGabung Ayer untuk siaran langsung dan obrolan:\n%9$s</string>
+    <string name="err_play_store_unavailable_coins">Google Play tidak tersedia di perangkat ini saat ini. Poin tidak bisa diisi tanpa verifikasi resmi.</string>
+    <string name="err_play_price_loading">Memuat harga paket (%1$s) dari Google Play. Coba lagi sebentar.</string>
+    <string name="err_play_payment_sheet_failed">Tidak bisa membuka jendela pembayaran (%1$s)</string>
+    <string name="err_play_purchase_cancelled">Pembelian dibatalkan.</string>
+    <string name="err_play_payment_failed">Tidak bisa menyelesaikan pembayaran lewat Google Play: %1$s</string>
+    <string name="err_play_store_unavailable_subscription">Google Play tidak tersedia di perangkat ini saat ini. Langganan tidak bisa diaktifkan tanpa verifikasi resmi.</string>
+    <string name="err_subscription_unavailable">Langganan bulanan tidak tersedia saat ini.</string>
+    <string name="err_subscription_loading">Memuat detail langganan dari Google Play. Coba lagi sebentar.</string>
+    <string name="err_subscription_no_plan">Tidak ada paket langganan dari Google Play saat ini.</string>
+    <string name="err_subscription_sheet_failed">Tidak bisa membuka jendela langganan (%1$s)</string>
+    <string name="err_play_payment_pending">Pembayaran tertunda di Google Play. Poin ditambahkan otomatis setelah dikonfirmasi.</string>
 </resources>

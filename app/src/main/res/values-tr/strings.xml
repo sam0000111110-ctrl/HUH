@@ -1514,4 +1514,15 @@
     <string name="rank_diamond_lv4">Lv.4 Elmas 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Ayer profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n👑 Rütbe: %4$s\n📍 Ülke: %5$s\n💎 Puan bakiyesi: %6$d puan\n🔥 Günlük seri: %7$d gün üst üste\n🌐 Davet kodu: %8$s\n\nCanlı yayın ve sohbet için Ayer\'e katıl:\n%9$s</string>
+    <string name="err_play_store_unavailable_coins">Google Play şu anda bu cihazda kullanılamıyor. Resmi doğrulama olmadan puan yüklenemez.</string>
+    <string name="err_play_price_loading">Paket (%1$s) fiyatları Google Play\'den yükleniyor. Birazdan tekrar dene.</string>
+    <string name="err_play_payment_sheet_failed">Ödeme penceresi açılamadı (%1$s)</string>
+    <string name="err_play_purchase_cancelled">Satın alma iptal edildi.</string>
+    <string name="err_play_payment_failed">Google Play üzerinden ödeme tamamlanamadı: %1$s</string>
+    <string name="err_play_store_unavailable_subscription">Google Play şu anda bu cihazda kullanılamıyor. Abonelik resmi doğrulama olmadan etkinleştirilemez.</string>
+    <string name="err_subscription_unavailable">Aylık abonelik şu anda kullanılamıyor.</string>
+    <string name="err_subscription_loading">Abonelik ayrıntıları Google Play\'den yükleniyor. Birazdan tekrar dene.</string>
+    <string name="err_subscription_no_plan">Google Play\'de şu anda kullanılabilir abonelik planı yok.</string>
+    <string name="err_subscription_sheet_failed">Abonelik penceresi açılamadı (%1$s)</string>
+    <string name="err_play_payment_pending">Ödeme Google Play\'de beklemede. Onaylandığında puanlar otomatik eklenir.</string>
 </resources>
