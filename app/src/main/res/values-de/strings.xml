@@ -1329,7 +1329,6 @@
     <string name="nc_title">Benachrichtigungen</string>
     <string name="nc_close">Schließen</string>
     <string name="nc_subtitle">Hinweise zu Creators und Agenten</string>
-    <string name="nc_unread_count">%1$d ungelesene Benachrichtigungen</string>
     <string name="nc_all_read">Alle Benachrichtigungen gelesen</string>
     <string name="nc_tab_all">Alle (%1$d)</string>
     <string name="nc_tab_commissions">Provisionen 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Anrufe sind für eine der beiden Seiten von der Verwaltung ausgesetzt.</string>
     <string name="call_block_backend_accept">Dieser Anruf kann nicht mehr angenommen werden (beendet oder geschlossen).</string>
     <string name="up_badges_empty">Noch keine Abzeichen. Deine Abzeichen erscheinen hier nach deinem ersten Stream oder Geschenk.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d ungelesene Benachrichtigung</item>
+        <item quantity="two">%1$d ungelesene Benachrichtigungen</item>
+        <item quantity="few">%1$d ungelesene Benachrichtigungen</item>
+        <item quantity="many">%1$d ungelesene Benachrichtigungen</item>
+        <item quantity="other">%1$d ungelesene Benachrichtigungen</item>
+    </plurals>
 </resources>

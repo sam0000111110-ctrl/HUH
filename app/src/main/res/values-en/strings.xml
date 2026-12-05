@@ -1329,7 +1329,6 @@
     <string name="nc_title">Notifications</string>
     <string name="nc_close">Close</string>
     <string name="nc_subtitle">Creator and agent alerts</string>
-    <string name="nc_unread_count">%1$d unread notifications</string>
     <string name="nc_all_read">All notifications read</string>
     <string name="nc_tab_all">All (%1$d)</string>
     <string name="nc_tab_commissions">Commissions 💰</string>
@@ -1380,4 +1379,11 @@
     <string name="call_block_accept_user_calls_disabled">Calls are suspended for one of the two sides by admin.</string>
     <string name="call_block_backend_accept">This call can no longer be accepted (it ended or was closed).</string>
     <string name="up_badges_empty">No badges yet. Your badges will appear here after your first stream or gift.</string>
+    <plurals name="nc_unread_count">
+        <item quantity="one">%1$d unread notification</item>
+        <item quantity="two">%1$d unread notifications</item>
+        <item quantity="few">%1$d unread notifications</item>
+        <item quantity="many">%1$d unread notifications</item>
+        <item quantity="other">%1$d unread notifications</item>
+    </plurals>
 </resources>
