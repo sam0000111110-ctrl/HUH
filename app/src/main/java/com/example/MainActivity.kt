@@ -19,6 +19,7 @@ import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.ProvideAppLanguage
 import com.example.ui.screens.AgeVerificationGateScreen
 import com.example.ui.screens.LoginScreen
+import com.example.ui.submitAgeVerification
 import com.example.ui.theme.AyerTheme
 import com.example.util.AppPreferencesStore
 import com.example.util.authStateFlow

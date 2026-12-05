@@ -1,0 +1,394 @@
+package com.example.ui
+
+import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.data.model.LiveStreamRoom
+import com.example.data.model.effectiveAdminRole
+import java.util.Locale
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+// Admin, moderation and payout operations of AyerViewModel. Moved verbatim from
+// AyerViewModel.kt; the members they use are internal so they stay reachable.
+
+/**
+ * Attaches the moderation sampler to the host's own video track. The track is
+ * published asynchronously by LiveKit, so we wait briefly for it instead of guessing.
+ * Each sample goes to the backend, which owns the provider, the budget and the
+ * decision to end the stream.
+ */
+internal fun AyerViewModel.startStreamModerationSampling(streamId: String) {
+    stopStreamModerationSampling()
+    streamModerationJob = viewModelScope.launch {
+        val track = withTimeoutOrNull(20_000) {
+            callLiveKitEngine.localVideoTrack.filterNotNull().first()
+        } ?: return@launch
+        streamModerationSampler.start(track) { base64Jpeg ->
+            val result = repository.submitModerationSample(
+                streamId = streamId,
+                sampleType = "STREAM_FRAME",
+                imageBase64 = base64Jpeg
+            )
+            val body = result.getOrNull() ?: return@start
+            if (body.streamEnded) {
+                _uiNotice.value = msg(R.string.vm_stream_stopped_policy)
+                closeLiveStream()
+            }
+        }
+    }
+}
+
+internal fun AyerViewModel.stopStreamModerationSampling() {
+    streamModerationJob?.cancel()
+    streamModerationJob = null
+    streamModerationSampler.stop()
+}
+
+internal fun AyerViewModel.addRestrictedKeyword(keyword: String) {
+    if (keyword.isBlank()) return
+    val trimmed = keyword.trim()
+    _streamRestrictedKeywords.value = _streamRestrictedKeywords.value + trimmed
+    // Automatically filter any existing message containing the newly restricted keyword
+    _streamMessages.value = _streamMessages.value.filter { msg ->
+        !msg.originalText.contains(trimmed, ignoreCase = true)
+    }
+    _uiNotice.value = msg(R.string.vm_restricted_word_added, trimmed)
+}
+
+internal fun AyerViewModel.removeRestrictedKeyword(keyword: String) {
+    val trimmed = keyword.trim()
+    _streamRestrictedKeywords.value = _streamRestrictedKeywords.value - trimmed
+    _uiNotice.value = msg(R.string.vm_restricted_word_removed, trimmed)
+}
+
+internal fun AyerViewModel.requestBankPayout(
+    amountCoins: Int,
+    payoutMethod: String,
+    bankAccountHolder: String,
+    bankName: String,
+    ibanOrAccount: String,
+    onComplete: (Boolean) -> Unit = {}
+) {
+    if (!featureFlags.value.payoutsEnabled) {
+        _uiNotice.value = msg(R.string.vm_payouts_paused)
+        onComplete(false)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.requestBankPayout(
+            amountCoins = amountCoins,
+            payoutMethod = payoutMethod,
+            bankAccountHolder = bankAccountHolder,
+            bankName = bankName,
+            ibanOrAccount = ibanOrAccount
+        )
+        if (res.isSuccess) {
+            _uiNotice.value = msg(R.string.vm_payout_requested_detail, amountCoins, String.format(Locale.US, "%.2f", amountCoins / 250.0))
+            onComplete(true)
+        } else {
+            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_request_failed)
+            onComplete(false)
+        }
+    }
+}
+
+internal fun AyerViewModel.updateAgentCommissionFromAdmin(percent: Int) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
+        _uiNotice.value = msg(R.string.vm_commission_edit_super_admin_only)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.updateEconomyConfigAdmin(agentCommissionPercent = percent)
+        _uiNotice.value = if (res.isSuccess) {
+            res.getOrNull()?.let { _adminEconomyConfig.value = it }
+            msg(R.string.vm_admin_commission_updated, percent, res.getOrNull()?.platformCommissionPercent ?: 30)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_commission_update_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.refreshMyBadgeStatus() {
+    viewModelScope.launch {
+        repository.fetchMyBadgeStatus().onSuccess {
+            _myBadgeStatus.value = it
+        }
+    }
+}
+
+internal fun AyerViewModel.saveBadgeLevelsFromAdmin(levels: List<com.example.data.remote.BadgeLevelDto>) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canWriteBadges(role)) {
+        _uiNotice.value = msg(R.string.vm_badge_levels_super_admin_only)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.updateBadgeLevelsAdmin(levels)
+        if (res.isSuccess) {
+            _adminBadgeLevels.value = res.getOrNull() ?: levels
+            _uiNotice.value = msg(R.string.vm_badge_levels_saved)
+            refreshMyBadgeStatus()
+        } else {
+            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_badge_levels_save_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.recruitNewSubAgent(name: String, country: String) {
+    if (!featureFlags.value.agenciesEnabled) {
+        _uiNotice.value = msg(R.string.vm_subagents_paused)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.recruitSubAgentResult(name, country)
+        if (res.isSuccess) {
+            val notif = res.getOrNull()!!
+            _activeInAppNotification.value = notif
+            _uiNotice.value = msg(R.string.vm_subagent_registered, name)
+        } else {
+            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_sub_agent_add_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.loadAdminQueues() {
+    val profile = userProfile.value ?: return
+    val role = profile.effectiveAdminRole
+    if (role == com.example.data.model.AdminRoleScopes.NONE) return
+    viewModelScope.launch {
+        if (com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
+            repository.fetchAdminAgeVerifications("PENDING_REVIEW").onSuccess {
+                _adminAgeVerifications.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
+            repository.fetchAdminPayouts("ALL").onSuccess {
+                _adminPayouts.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
+            repository.fetchAdminReports("PENDING_REVIEW").onSuccess {
+                _adminReports.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
+            repository.fetchEconomyConfigAdmin().onSuccess {
+                _adminEconomyConfig.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReadBadges(role)) {
+            repository.fetchAdminBadgeUsers(phoneOnly = true).onSuccess {
+                _adminBadgeUsers.value = it
+            }
+            repository.fetchBadgeLevelsAdmin().onSuccess {
+                _adminBadgeLevels.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
+            repository.fetchAdminHostApplications("PENDING").onSuccess {
+                _adminHostApplications.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
+            repository.fetchAdminModerationSamples("QUEUE").onSuccess {
+                _adminModerationSamples.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReadAuditLogs(role)) {
+            repository.fetchAdminAuditLogs(100).onSuccess {
+                _adminAuditLogs.value = it
+            }
+        }
+    }
+}
+
+internal fun AyerViewModel.reviewAgeVerificationAdmin(targetUid: String, decision: String, reason: String? = null) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_review_age18)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.reviewAdminAgeVerification(targetUid, decision, reason)
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_verification_updated, decision)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_verification_status_update_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.reviewPayoutAdmin(requestId: String, decision: String, note: String? = null, paymentReference: String? = null) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_review_payouts)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.reviewAdminPayout(requestId, decision, note, paymentReference)
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_payout_updated, decision)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_status_update_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.updateUserRolesAdmin(
+    targetUid: String,
+    isAgent: Boolean?,
+    isHost: Boolean?,
+    agentCommissionPercent: Int?,
+    agencyName: String?,
+    isAdmin: Boolean? = null,
+    adminRole: String? = null
+) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    val editingAdmin = isAdmin != null || adminRole != null
+    val allowed = if (editingAdmin) {
+        com.example.data.model.AdminRoleScopes.canAssignAdminRoles(role)
+    } else {
+        com.example.data.model.AdminRoleScopes.canWriteAgencyRoles(role)
+    }
+    if (!allowed) {
+        _uiNotice.value = msg(R.string.vm_role_no_edit_ranks)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.updateUserRolesAdmin(
+            targetUid = targetUid.trim(),
+            isAgent = isAgent,
+            isHost = isHost,
+            isAdmin = isAdmin,
+            adminRole = adminRole,
+            agentCommissionPercent = agentCommissionPercent,
+            agencyName = agencyName
+        )
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_permissions_updated, targetUid)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_permissions_update_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.updateUserStatusAdmin(targetUid: String, status: String, reason: String) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canManageUserStatus(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_block_accounts)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.updateUserStatusAdmin(targetUid.trim(), status, reason.trim())
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_account_status_updated, status)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_account_status_update_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.reviewHostApplicationAdmin(targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_review_hosts)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.reviewAdminHostApplication(targetUid, decision, hostCommissionPercent, reason)
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_host_request_updated, decision)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_host_review_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.reviewModerationSampleAdmin(sampleId: String, decision: String, note: String? = null) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_review_moderation_samples)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.reviewAdminModerationSample(sampleId, decision, note)
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_moderation_sample_decided, decision)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_moderation_sample_review_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.resolveReportAdmin(reportId: String, status: String, actionTaken: String) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
+        _uiNotice.value = msg(R.string.vm_role_no_resolve_reports)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.resolveAdminReport(reportId, status, actionTaken)
+        _uiNotice.value = if (res.isSuccess) {
+            loadAdminQueues()
+            msg(R.string.vm_admin_report_resolved, actionTaken)
+        } else {
+            res.exceptionOrNull()?.message ?: msg(R.string.vm_report_resolve_failed)
+        }
+    }
+}
+
+internal fun AyerViewModel.getSubAgents(): List<com.example.data.model.SubAgentItem> = repository.getSubAgents()
+
+internal fun AyerViewModel.addAgencyStreamFromAdmin(stream: LiveStreamRoom) {
+    _rawLiveStreams.value = listOf(stream) + _rawLiveStreams.value
+    _uiNotice.value = msg(R.string.vm_agency_stream_added)
+}
+
+internal fun AyerViewModel.submitAgeVerification(dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) {
+    val firebaseUser = auth?.currentUser
+    if (firebaseUser == null) {
+        _ageVerificationError.value = msg(R.string.vm_age_verify_login_required)
+        return
+    }
+    viewModelScope.launch {
+        _isSubmittingAgeVerification.value = true
+        _ageVerificationError.value = null
+        val displayName = userProfile.value?.name?.takeIf { it.isNotBlank() }
+            ?: firebaseUser.displayName
+            ?: firebaseUser.email?.substringBefore('@')
+            ?: msg(R.string.vm_default_user_name)
+        val result = repository.submitAgeVerification(
+            uid = firebaseUser.uid,
+            displayName = displayName,
+            email = firebaseUser.email.orEmpty(),
+            dobInput = dob,
+            acceptedTerms = acceptedTerms,
+            acceptedPrivacy = acceptedPrivacy
+        )
+        _isSubmittingAgeVerification.value = false
+        result.fold(
+            onSuccess = {
+                val approvedNow = userProfile.value?.ageVerified == true ||
+                    repository.userProfile.firstOrNull()?.ageVerified == true
+                _uiNotice.value = if (approvedNow) {
+                    msg(R.string.vm_age_verified)
+                } else {
+                    msg(R.string.vm_age_request_sent)
+                }
+            },
+            onFailure = { err ->
+                _ageVerificationError.value = err.message ?: msg(R.string.vm_age_request_failed)
+            }
+        )
+    }
+}

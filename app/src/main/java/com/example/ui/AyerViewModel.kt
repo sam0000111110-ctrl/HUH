@@ -87,36 +87,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.EglBase
 import org.webrtc.VideoTrack
 
-/**
- * Typealias providing direct compatibility for VideoCallViewModel
- */
-typealias VideoCallViewModel = AyerViewModel
-
-sealed class MatchingStatus {
-    object Idle : MatchingStatus()
-    object Searching : MatchingStatus()
-    data class Found(val candidate: MatchCandidate) : MatchingStatus()
-    data class Connected(
-        val candidate: MatchCandidate,
-        val chatType: MatchChatType = MatchChatType.VIDEO
-    ) : MatchingStatus()
-}
-
-// A voice note is stored inside the chat document, so it needs a hard ceiling:
-// five minutes and roughly half a megabyte of base64.
-private const val MAX_VOICE_NOTE_SECONDS = 300
-private const val MAX_VOICE_NOTE_BASE64_CHARS = 700_000
-
-private const val MAX_MATCH_POLL_FAILURES = 5
-
-/** Mirrors `MAX_PAID_MEDIA_COINS` on the server: the most a seller can charge for one image. */
-private const val MAX_PAID_MEDIA_PRICE_COINS = 1000
 
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
-    private fun msg(@StringRes id: Int, vararg args: Any): String =
+    internal fun msg(@StringRes id: Int, vararg args: Any): String =
         getApplication<Application>().getString(id, *args)
-    private val repository: AyerRepository
+    internal val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
     val userProfile: StateFlow<UserProfile?>
@@ -142,34 +118,34 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val aiTranslationService by lazy { com.example.ai.AiTranslationService() }
 
-    private val _adminAgeVerifications = MutableStateFlow<List<com.example.data.remote.AdminAgeVerificationItemDto>>(emptyList())
+    internal val _adminAgeVerifications = MutableStateFlow<List<com.example.data.remote.AdminAgeVerificationItemDto>>(emptyList())
     val adminAgeVerifications: StateFlow<List<com.example.data.remote.AdminAgeVerificationItemDto>> = _adminAgeVerifications.asStateFlow()
 
-    private val _adminPayouts = MutableStateFlow<List<com.example.data.remote.PayoutRequestDto>>(emptyList())
+    internal val _adminPayouts = MutableStateFlow<List<com.example.data.remote.PayoutRequestDto>>(emptyList())
     val adminPayouts: StateFlow<List<com.example.data.remote.PayoutRequestDto>> = _adminPayouts.asStateFlow()
 
-    private val _adminReports = MutableStateFlow<List<com.example.data.remote.ModerationReportDto>>(emptyList())
+    internal val _adminReports = MutableStateFlow<List<com.example.data.remote.ModerationReportDto>>(emptyList())
     val adminReports: StateFlow<List<com.example.data.remote.ModerationReportDto>> = _adminReports.asStateFlow()
 
-    private val _adminEconomyConfig = MutableStateFlow(com.example.data.remote.EconomyConfigDto())
+    internal val _adminEconomyConfig = MutableStateFlow(com.example.data.remote.EconomyConfigDto())
     val adminEconomyConfig: StateFlow<com.example.data.remote.EconomyConfigDto> = _adminEconomyConfig.asStateFlow()
 
-    private val _myBadgeStatus = MutableStateFlow<com.example.data.remote.MyBadgeStatusDto?>(null)
+    internal val _myBadgeStatus = MutableStateFlow<com.example.data.remote.MyBadgeStatusDto?>(null)
     val myBadgeStatus: StateFlow<com.example.data.remote.MyBadgeStatusDto?> = _myBadgeStatus.asStateFlow()
 
-    private val _adminBadgeUsers = MutableStateFlow<List<com.example.data.remote.BadgeUserDto>>(emptyList())
+    internal val _adminBadgeUsers = MutableStateFlow<List<com.example.data.remote.BadgeUserDto>>(emptyList())
     val adminBadgeUsers: StateFlow<List<com.example.data.remote.BadgeUserDto>> = _adminBadgeUsers.asStateFlow()
 
-    private val _adminBadgeLevels = MutableStateFlow<List<com.example.data.remote.BadgeLevelDto>>(emptyList())
+    internal val _adminBadgeLevels = MutableStateFlow<List<com.example.data.remote.BadgeLevelDto>>(emptyList())
     val adminBadgeLevels: StateFlow<List<com.example.data.remote.BadgeLevelDto>> = _adminBadgeLevels.asStateFlow()
 
-    private val _adminHostApplications = MutableStateFlow<List<com.example.data.remote.BackendUserDto>>(emptyList())
+    internal val _adminHostApplications = MutableStateFlow<List<com.example.data.remote.BackendUserDto>>(emptyList())
     val adminHostApplications: StateFlow<List<com.example.data.remote.BackendUserDto>> = _adminHostApplications.asStateFlow()
 
-    private val _adminModerationSamples = MutableStateFlow<List<com.example.data.remote.ModerationSampleDto>>(emptyList())
+    internal val _adminModerationSamples = MutableStateFlow<List<com.example.data.remote.ModerationSampleDto>>(emptyList())
     val adminModerationSamples: StateFlow<List<com.example.data.remote.ModerationSampleDto>> = _adminModerationSamples.asStateFlow()
 
-    private val _adminAuditLogs = MutableStateFlow<List<com.example.data.remote.AuditLogItemDto>>(emptyList())
+    internal val _adminAuditLogs = MutableStateFlow<List<com.example.data.remote.AuditLogItemDto>>(emptyList())
     val adminAuditLogs: StateFlow<List<com.example.data.remote.AuditLogItemDto>> = _adminAuditLogs.asStateFlow()
 
     val playBillingManager: PlayBillingManager
@@ -195,10 +171,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _ageVerificationSubmission = MutableStateFlow<AgeVerificationSubmissionDoc?>(null)
     val ageVerificationSubmission: StateFlow<AgeVerificationSubmissionDoc?> = _ageVerificationSubmission.asStateFlow()
 
-    private val _isSubmittingAgeVerification = MutableStateFlow(false)
+    internal val _isSubmittingAgeVerification = MutableStateFlow(false)
     val isSubmittingAgeVerification: StateFlow<Boolean> = _isSubmittingAgeVerification.asStateFlow()
 
-    private val _ageVerificationError = MutableStateFlow<String?>(null)
+    internal val _ageVerificationError = MutableStateFlow<String?>(null)
     val ageVerificationError: StateFlow<String?> = _ageVerificationError.asStateFlow()
 
     // Account Security & Transparency State
@@ -286,8 +262,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val callLiveKitEngine: CallLiveKitEngine by lazy { CallLiveKitEngine(getApplication()) }
     // Samples the broadcaster's own video for the moderation provider. Idle unless a
     // live stream is being hosted.
-    private val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
-    private var streamModerationJob: Job? = null
+    internal val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
+    internal var streamModerationJob: Job? = null
     private val callAudioRouter: CallAudioRouter by lazy {
         CallAudioRouter(getApplication()).also { router ->
             router.onAudioFocusChange = { change -> handleCallAudioFocusChange(change) }
@@ -340,7 +316,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val remoteVideoTrack: StateFlow<VideoTrack?> = _remoteVideoTrack.asStateFlow()
 
     // Active in-app heads-up notification alert for influencers
-    private val _activeInAppNotification = MutableStateFlow<AppNotification?>(null)
+    internal val _activeInAppNotification = MutableStateFlow<AppNotification?>(null)
     val activeInAppNotification = _activeInAppNotification.asStateFlow()
 
     // Matching Engine State
@@ -377,7 +353,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private var matchPollingJob: Job? = null
 
     // Live Stream State
-    private val _rawLiveStreams = MutableStateFlow<List<LiveStreamRoom>>(emptyList())
+    internal val _rawLiveStreams = MutableStateFlow<List<LiveStreamRoom>>(emptyList())
     val liveStreams: StateFlow<List<LiveStreamRoom>>
 
     private val _activeBroadcastIsHost = MutableStateFlow(false)
@@ -389,14 +365,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedLiveStream = MutableStateFlow<LiveStreamRoom?>(null)
     val selectedLiveStream = _selectedLiveStream.asStateFlow()
 
-    private val _streamMessages = MutableStateFlow<List<StreamMessage>>(emptyList())
+    internal val _streamMessages = MutableStateFlow<List<StreamMessage>>(emptyList())
     val streamMessages = _streamMessages.asStateFlow()
 
     // Live Stream Creator Moderation Dashboard State
     private val _streamBlockedUsers = MutableStateFlow<Set<String>>(emptySet())
     val streamBlockedUsers = _streamBlockedUsers.asStateFlow()
 
-    private val _streamRestrictedKeywords = MutableStateFlow<Set<String>>(emptySet())
+    internal val _streamRestrictedKeywords = MutableStateFlow<Set<String>>(emptySet())
     val streamRestrictedKeywords = _streamRestrictedKeywords.asStateFlow()
 
     private val _activeStreamViewers = MutableStateFlow<List<String>>(emptyList())
@@ -464,7 +440,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val serverPricing = _serverPricing.asStateFlow()
 
     // Alert & Snackbar state
-    private val _uiNotice = MutableStateFlow<String?>(null)
+    internal val _uiNotice = MutableStateFlow<String?>(null)
     val uiNotice = _uiNotice.asStateFlow()
 
     /**
@@ -497,7 +473,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val completedMissionsClaimCount = _completedMissionsClaimCount.asStateFlow()
 
     // Firebase Auth State
-    private val auth: FirebaseAuth? = try {
+    internal val auth: FirebaseAuth? = try {
         FirebaseAuth.getInstance()
     } catch (e: Exception) {
         null
@@ -1205,38 +1181,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Attaches the moderation sampler to the host's own video track. The track is
-     * published asynchronously by LiveKit, so we wait briefly for it instead of guessing.
-     * Each sample goes to the backend, which owns the provider, the budget and the
-     * decision to end the stream.
-     */
-    private fun startStreamModerationSampling(streamId: String) {
-        stopStreamModerationSampling()
-        streamModerationJob = viewModelScope.launch {
-            val track = withTimeoutOrNull(20_000) {
-                callLiveKitEngine.localVideoTrack.filterNotNull().first()
-            } ?: return@launch
-            streamModerationSampler.start(track) { base64Jpeg ->
-                val result = repository.submitModerationSample(
-                    streamId = streamId,
-                    sampleType = "STREAM_FRAME",
-                    imageBase64 = base64Jpeg
-                )
-                val body = result.getOrNull() ?: return@start
-                if (body.streamEnded) {
-                    _uiNotice.value = msg(R.string.vm_stream_stopped_policy)
-                    closeLiveStream()
-                }
-            }
-        }
-    }
-
-    private fun stopStreamModerationSampling() {
-        streamModerationJob?.cancel()
-        streamModerationJob = null
-        streamModerationSampler.stop()
-    }
 
     fun setBroadcastMuted(muted: Boolean) {
         viewModelScope.launch { callLiveKitEngine.setMicrophoneMuted(muted) }
@@ -1369,22 +1313,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _uiNotice.value = msg(R.string.vm_comment_unblocked_user, trimmed)
     }
 
-    fun addRestrictedKeyword(keyword: String) {
-        if (keyword.isBlank()) return
-        val trimmed = keyword.trim()
-        _streamRestrictedKeywords.value = _streamRestrictedKeywords.value + trimmed
-        // Automatically filter any existing message containing the newly restricted keyword
-        _streamMessages.value = _streamMessages.value.filter { msg ->
-            !msg.originalText.contains(trimmed, ignoreCase = true)
-        }
-        _uiNotice.value = msg(R.string.vm_restricted_word_added, trimmed)
-    }
-
-    fun removeRestrictedKeyword(keyword: String) {
-        val trimmed = keyword.trim()
-        _streamRestrictedKeywords.value = _streamRestrictedKeywords.value - trimmed
-        _uiNotice.value = msg(R.string.vm_restricted_word_removed, trimmed)
-    }
 
     fun clearLiveStreamChat() {
         val streamId = _selectedLiveStream.value?.id ?: return
@@ -1495,36 +1423,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun requestBankPayout(
-        amountCoins: Int,
-        payoutMethod: String,
-        bankAccountHolder: String,
-        bankName: String,
-        ibanOrAccount: String,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        if (!featureFlags.value.payoutsEnabled) {
-            _uiNotice.value = msg(R.string.vm_payouts_paused)
-            onComplete(false)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.requestBankPayout(
-                amountCoins = amountCoins,
-                payoutMethod = payoutMethod,
-                bankAccountHolder = bankAccountHolder,
-                bankName = bankName,
-                ibanOrAccount = ibanOrAccount
-            )
-            if (res.isSuccess) {
-                _uiNotice.value = msg(R.string.vm_payout_requested_detail, amountCoins, String.format(Locale.US, "%.2f", amountCoins / 250.0))
-                onComplete(true)
-            } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_request_failed)
-                onComplete(false)
-            }
-        }
-    }
 
     fun withdrawHostEarnings(coins: Int) {
         if (!featureFlags.value.payoutsEnabled) {
@@ -1549,240 +1447,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateAgentCommissionFromAdmin(percent: Int) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
-            _uiNotice.value = msg(R.string.vm_commission_edit_super_admin_only)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.updateEconomyConfigAdmin(agentCommissionPercent = percent)
-            _uiNotice.value = if (res.isSuccess) {
-                res.getOrNull()?.let { _adminEconomyConfig.value = it }
-                msg(R.string.vm_admin_commission_updated, percent, res.getOrNull()?.platformCommissionPercent ?: 30)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_commission_update_failed)
-            }
-        }
-    }
-
-    fun refreshMyBadgeStatus() {
-        viewModelScope.launch {
-            repository.fetchMyBadgeStatus().onSuccess {
-                _myBadgeStatus.value = it
-            }
-        }
-    }
-
-    fun saveBadgeLevelsFromAdmin(levels: List<com.example.data.remote.BadgeLevelDto>) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canWriteBadges(role)) {
-            _uiNotice.value = msg(R.string.vm_badge_levels_super_admin_only)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.updateBadgeLevelsAdmin(levels)
-            if (res.isSuccess) {
-                _adminBadgeLevels.value = res.getOrNull() ?: levels
-                _uiNotice.value = msg(R.string.vm_badge_levels_saved)
-                refreshMyBadgeStatus()
-            } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_badge_levels_save_failed)
-            }
-        }
-    }
-
-    fun recruitNewSubAgent(name: String, country: String) {
-        if (!featureFlags.value.agenciesEnabled) {
-            _uiNotice.value = msg(R.string.vm_subagents_paused)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.recruitSubAgentResult(name, country)
-            if (res.isSuccess) {
-                val notif = res.getOrNull()!!
-                _activeInAppNotification.value = notif
-                _uiNotice.value = msg(R.string.vm_subagent_registered, name)
-            } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_sub_agent_add_failed)
-            }
-        }
-    }
-
-    fun loadAdminQueues() {
-        val profile = userProfile.value ?: return
-        val role = profile.effectiveAdminRole
-        if (role == com.example.data.model.AdminRoleScopes.NONE) return
-        viewModelScope.launch {
-            if (com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
-                repository.fetchAdminAgeVerifications("PENDING_REVIEW").onSuccess {
-                    _adminAgeVerifications.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
-                repository.fetchAdminPayouts("ALL").onSuccess {
-                    _adminPayouts.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
-                repository.fetchAdminReports("PENDING_REVIEW").onSuccess {
-                    _adminReports.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
-                repository.fetchEconomyConfigAdmin().onSuccess {
-                    _adminEconomyConfig.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canReadBadges(role)) {
-                repository.fetchAdminBadgeUsers(phoneOnly = true).onSuccess {
-                    _adminBadgeUsers.value = it
-                }
-                repository.fetchBadgeLevelsAdmin().onSuccess {
-                    _adminBadgeLevels.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
-                repository.fetchAdminHostApplications("PENDING").onSuccess {
-                    _adminHostApplications.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
-                repository.fetchAdminModerationSamples("QUEUE").onSuccess {
-                    _adminModerationSamples.value = it
-                }
-            }
-            if (com.example.data.model.AdminRoleScopes.canReadAuditLogs(role)) {
-                repository.fetchAdminAuditLogs(100).onSuccess {
-                    _adminAuditLogs.value = it
-                }
-            }
-        }
-    }
-
-    fun reviewAgeVerificationAdmin(targetUid: String, decision: String, reason: String? = null) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canReviewAge(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_review_age18)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.reviewAdminAgeVerification(targetUid, decision, reason)
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_verification_updated, decision)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_verification_status_update_failed)
-            }
-        }
-    }
-
-    fun reviewPayoutAdmin(requestId: String, decision: String, note: String? = null, paymentReference: String? = null) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canReviewPayouts(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_review_payouts)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.reviewAdminPayout(requestId, decision, note, paymentReference)
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_payout_updated, decision)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_status_update_failed)
-            }
-        }
-    }
-
-    fun updateUserRolesAdmin(
-        targetUid: String,
-        isAgent: Boolean?,
-        isHost: Boolean?,
-        agentCommissionPercent: Int?,
-        agencyName: String?,
-        isAdmin: Boolean? = null,
-        adminRole: String? = null
-    ) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        val editingAdmin = isAdmin != null || adminRole != null
-        val allowed = if (editingAdmin) {
-            com.example.data.model.AdminRoleScopes.canAssignAdminRoles(role)
-        } else {
-            com.example.data.model.AdminRoleScopes.canWriteAgencyRoles(role)
-        }
-        if (!allowed) {
-            _uiNotice.value = msg(R.string.vm_role_no_edit_ranks)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.updateUserRolesAdmin(
-                targetUid = targetUid.trim(),
-                isAgent = isAgent,
-                isHost = isHost,
-                isAdmin = isAdmin,
-                adminRole = adminRole,
-                agentCommissionPercent = agentCommissionPercent,
-                agencyName = agencyName
-            )
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_permissions_updated, targetUid)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_permissions_update_failed)
-            }
-        }
-    }
-
-    fun updateUserStatusAdmin(targetUid: String, status: String, reason: String) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canManageUserStatus(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_block_accounts)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.updateUserStatusAdmin(targetUid.trim(), status, reason.trim())
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_account_status_updated, status)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_account_status_update_failed)
-            }
-        }
-    }
-
-    fun reviewHostApplicationAdmin(targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_review_hosts)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.reviewAdminHostApplication(targetUid, decision, hostCommissionPercent, reason)
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_host_request_updated, decision)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_host_review_failed)
-            }
-        }
-    }
-
-    fun reviewModerationSampleAdmin(sampleId: String, decision: String, note: String? = null) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canReviewModerationSamples(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_review_moderation_samples)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.reviewAdminModerationSample(sampleId, decision, note)
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_moderation_sample_decided, decision)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_moderation_sample_review_failed)
-            }
-        }
-    }
 
     fun emergencyStopLiveStream(streamId: String, reason: String = "إيقاف طارئ لحماية السلامة (+18)") {
         viewModelScope.launch {
@@ -1802,22 +1466,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun resolveReportAdmin(reportId: String, status: String, actionTaken: String) {
-        val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
-        if (!com.example.data.model.AdminRoleScopes.canModerateReports(role)) {
-            _uiNotice.value = msg(R.string.vm_role_no_resolve_reports)
-            return
-        }
-        viewModelScope.launch {
-            val res = repository.resolveAdminReport(reportId, status, actionTaken)
-            _uiNotice.value = if (res.isSuccess) {
-                loadAdminQueues()
-                msg(R.string.vm_admin_report_resolved, actionTaken)
-            } else {
-                res.exceptionOrNull()?.message ?: msg(R.string.vm_report_resolve_failed)
-            }
-        }
-    }
 
     fun blockUser(targetUid: String) {
         viewModelScope.launch {
@@ -2605,7 +2253,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
-
     fun disposeWebRTCResources() {
         try {
             webRTCManager?.disposeCallResources()
@@ -2715,7 +2362,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun getSubAgents(): List<com.example.data.model.SubAgentItem> = repository.getSubAgents()
 
     fun clearNotice() {
         _uiNotice.value = null
@@ -2777,10 +2423,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _uiNotice.value = msg(R.string.vm_clip_approved, durationSeconds)
     }
 
-    fun addAgencyStreamFromAdmin(stream: LiveStreamRoom) {
-        _rawLiveStreams.value = listOf(stream) + _rawLiveStreams.value
-        _uiNotice.value = msg(R.string.vm_agency_stream_added)
-    }
 
     // ==========================================
     // Daily Missions, Reporting & Leaderboard
@@ -2890,44 +2532,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // Firebase Auth & +18 Age Verification Methods
     // ==========================================
 
-    fun submitAgeVerification(dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) {
-        val firebaseUser = auth?.currentUser
-        if (firebaseUser == null) {
-            _ageVerificationError.value = msg(R.string.vm_age_verify_login_required)
-            return
-        }
-        viewModelScope.launch {
-            _isSubmittingAgeVerification.value = true
-            _ageVerificationError.value = null
-            val displayName = userProfile.value?.name?.takeIf { it.isNotBlank() }
-                ?: firebaseUser.displayName
-                ?: firebaseUser.email?.substringBefore('@')
-                ?: msg(R.string.vm_default_user_name)
-            val result = repository.submitAgeVerification(
-                uid = firebaseUser.uid,
-                displayName = displayName,
-                email = firebaseUser.email.orEmpty(),
-                dobInput = dob,
-                acceptedTerms = acceptedTerms,
-                acceptedPrivacy = acceptedPrivacy
-            )
-            _isSubmittingAgeVerification.value = false
-            result.fold(
-                onSuccess = {
-                    val approvedNow = userProfile.value?.ageVerified == true ||
-                        repository.userProfile.firstOrNull()?.ageVerified == true
-                    _uiNotice.value = if (approvedNow) {
-                        msg(R.string.vm_age_verified)
-                    } else {
-                        msg(R.string.vm_age_request_sent)
-                    }
-                },
-                onFailure = { err ->
-                    _ageVerificationError.value = err.message ?: msg(R.string.vm_age_request_failed)
-                }
-            )
-        }
-    }
 
     fun getCurrentUserEmail(): String? {
         return auth?.currentUser?.email

@@ -75,10 +75,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,13 +82,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
@@ -100,14 +99,16 @@ import com.example.data.model.LiveStreamRoom
 import com.example.data.model.StreamMessage
 import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
+import com.example.ui.addRestrictedKeyword
 import com.example.ui.components.AnimatedViewerCountBadge
 import com.example.ui.components.CachedLiveStreamVideoCard
 import com.example.ui.components.CoinBalanceBadge
 import com.example.ui.components.FloatingReactionItem
 import com.example.ui.components.FloatingReactionsOverlay
+import com.example.ui.components.GiftFeedStrip
 import com.example.ui.components.LiveGiftAnimationOverlay
-import com.example.ui.components.LiveStreamGlobeBackground
 import com.example.ui.components.LiveStreamEmojiPickerSheet
+import com.example.ui.components.LiveStreamGlobeBackground
 import com.example.ui.components.LiveStreamModerationSheet
 import com.example.ui.components.LiveStreamReportDialog
 import com.example.ui.components.LiveStreamShareSheet
@@ -117,8 +118,8 @@ import com.example.ui.components.StreamCardSkeleton
 import com.example.ui.components.StreamCategory
 import com.example.ui.components.StreamCategoryFilterBar
 import com.example.ui.components.StreamLiveDurationBadge
-import com.example.ui.components.GiftFeedStrip
 import com.example.ui.components.StreamSkeletonGrid
+import com.example.ui.removeRestrictedKeyword
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -126,6 +127,7 @@ import com.example.ui.theme.AyerSecondary
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
+import kotlinx.coroutines.delay
 
 @Composable
 fun LiveStreamScreen(
