@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Não há nenhum plano de subscrição disponível no Google Play neste momento.</string>
     <string name="err_subscription_sheet_failed">Não foi possível abrir a janela de subscrição (%1$s)</string>
     <string name="err_play_payment_pending">O pagamento está pendente no Google Play. Os pontos são adicionados automaticamente assim que for confirmado.</string>
+    <string name="notif_fallback_user_name">Utilizador Ayer</string>
+    <string name="notif_fallback_partner_name">Contacto Ayer</string>
+    <string name="notif_fallback_new_message">enviou-te uma mensagem nova</string>
+    <string name="notif_fallback_mission_title">Missão diária</string>
+    <string name="notif_fallback_earnings_title">Novos ganhos e comissão 💰</string>
+    <string name="notif_fallback_earnings_body">Os teus ganhos foram adicionados à carteira</string>
+    <string name="notif_fallback_generic_body">Nova notificação do Ayer</string>
 </resources>

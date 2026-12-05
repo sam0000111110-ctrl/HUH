@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">لا توجد خطة اشتراك متاحة من متجر Google Play حالياً.</string>
     <string name="err_subscription_sheet_failed">تعذر فتح نافذة الاشتراك (%1$s)</string>
     <string name="err_play_payment_pending">عملية الدفع قيد الانتظار لدى Google Play. ستُضاف النقاط تلقائياً فور التفعيل.</string>
+    <string name="notif_fallback_user_name">مستخدم Ayer</string>
+    <string name="notif_fallback_partner_name">شريك في Ayer</string>
+    <string name="notif_fallback_new_message">أرسل لك رسالة جديدة</string>
+    <string name="notif_fallback_mission_title">المهمة اليومية</string>
+    <string name="notif_fallback_earnings_title">دفعة أرباح وعمولة جديدة 💰</string>
+    <string name="notif_fallback_earnings_body">تم إضافة أرباحك إلى محفظتك</string>
+    <string name="notif_fallback_generic_body">إشعار جديد من تطبيق Ayer</string>
 </resources>

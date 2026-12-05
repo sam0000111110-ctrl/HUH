@@ -1,6 +1,7 @@
 package com.example.fcm
 
 import android.util.Log
+import com.example.R
 import com.example.data.model.NotificationType
 import com.example.data.remote.FirestoreChatService
 import com.example.util.AyerNotificationManager
@@ -52,7 +53,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 val callId = data["call_id"] ?: "call_${System.currentTimeMillis()}"
                 val roomName = data["room_name"] ?: "ayer_1on1_$callId"
                 val callerId = data["caller_id"] ?: "remote_caller"
-                val callerName = data["caller_name"] ?: notification?.title ?: "مستخدم Ayer"
+                val callerName = data["caller_name"] ?: notification?.title ?: getString(R.string.notif_fallback_user_name)
                 val isVideo = data["call_type"]?.equals("VIDEO", ignoreCase = true) ?: true
                 com.example.calls.IncomingCallBus.emitIncomingCall(
                     com.example.calls.IncomingCallInvite(
@@ -87,8 +88,8 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 }
             }
             "chat_message" -> {
-                val senderName = data["sender_name"] ?: notification?.title ?: "شريك في Ayer"
-                val messageText = data["message_text"] ?: notification?.body ?: "أرسل لك رسالة جديدة"
+                val senderName = data["sender_name"] ?: notification?.title ?: getString(R.string.notif_fallback_partner_name)
+                val messageText = data["message_text"] ?: notification?.body ?: getString(R.string.notif_fallback_new_message)
                 val partnerId = data["partner_id"]
                 AyerNotificationManager.sendChatMessageNotification(
                     context = applicationContext,
@@ -98,7 +99,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
             "daily_mission_claim" -> {
-                val missionTitle = data["mission_title"] ?: "المهمة اليومية"
+                val missionTitle = data["mission_title"] ?: getString(R.string.notif_fallback_mission_title)
                 val rewardCoins = data["reward_coins"]?.toIntOrNull() ?: 50
                 AyerNotificationManager.sendDailyMissionReadyNotification(
                     context = applicationContext,
@@ -107,8 +108,8 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
             "commission_payout" -> {
-                val title = notification?.title ?: "دفعة أرباح وعمولة جديدة 💰"
-                val body = notification?.body ?: (data["amount"] ?: "تم إضافة أرباحك إلى محفظتك")
+                val title = notification?.title ?: getString(R.string.notif_fallback_earnings_title)
+                val body = notification?.body ?: (data["amount"] ?: getString(R.string.notif_fallback_earnings_body))
                 AyerNotificationManager.sendSystemNotification(
                     context = applicationContext,
                     notificationId = (System.currentTimeMillis() % 10000).toInt(),
@@ -119,7 +120,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
             }
             else -> {
                 val title = notification?.title ?: data["title"] ?: "Ayer Live"
-                val body = notification?.body ?: data["body"] ?: "إشعار جديد من تطبيق Ayer"
+                val body = notification?.body ?: data["body"] ?: getString(R.string.notif_fallback_generic_body)
                 AyerNotificationManager.sendSystemNotification(
                     context = applicationContext,
                     notificationId = (System.currentTimeMillis() % 10000).toInt(),

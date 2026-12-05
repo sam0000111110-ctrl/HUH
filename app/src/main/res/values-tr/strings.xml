@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Google Play\'de şu anda kullanılabilir abonelik planı yok.</string>
     <string name="err_subscription_sheet_failed">Abonelik penceresi açılamadı (%1$s)</string>
     <string name="err_play_payment_pending">Ödeme Google Play\'de beklemede. Onaylandığında puanlar otomatik eklenir.</string>
+    <string name="notif_fallback_user_name">Ayer kullanıcısı</string>
+    <string name="notif_fallback_partner_name">Ayer partneri</string>
+    <string name="notif_fallback_new_message">sana yeni bir mesaj gönderdi</string>
+    <string name="notif_fallback_mission_title">Günlük görev</string>
+    <string name="notif_fallback_earnings_title">Yeni kazanç ve komisyon 💰</string>
+    <string name="notif_fallback_earnings_body">Kazancın cüzdanına eklendi</string>
+    <string name="notif_fallback_generic_body">Ayer\'den yeni bildirim</string>
 </resources>

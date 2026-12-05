@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Tidak ada paket langganan dari Google Play saat ini.</string>
     <string name="err_subscription_sheet_failed">Tidak bisa membuka jendela langganan (%1$s)</string>
     <string name="err_play_payment_pending">Pembayaran tertunda di Google Play. Poin ditambahkan otomatis setelah dikonfirmasi.</string>
+    <string name="notif_fallback_user_name">Pengguna Ayer</string>
+    <string name="notif_fallback_partner_name">Partner Ayer</string>
+    <string name="notif_fallback_new_message">mengirimimu pesan baru</string>
+    <string name="notif_fallback_mission_title">Misi harian</string>
+    <string name="notif_fallback_earnings_title">Pendapatan dan komisi baru 💰</string>
+    <string name="notif_fallback_earnings_body">Pendapatanmu ditambahkan ke dompet</string>
+    <string name="notif_fallback_generic_body">Notifikasi baru dari Ayer</string>
 </resources>
