@@ -2691,7 +2691,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun updateCallGovernanceConfig(config: CallGovernanceConfigEntity) {
         viewModelScope.launch {
             callGovernanceManager.updateGovernanceConfig(config)
-            _uiNotice.value = "تم حفظ وتفعيل إعدادات الميزانية وحدود المكالمات ✅"
+            _uiNotice.value = msg(R.string.vm_call_budget_saved)
         }
     }
 
@@ -2779,7 +2779,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addAgencyStreamFromAdmin(stream: LiveStreamRoom) {
         _rawLiveStreams.value = listOf(stream) + _rawLiveStreams.value
-        _uiNotice.value = "تمت إضافة بث الوكالة الجديد للشريط المتحرك خلف الكرة الأرضية!"
+        _uiNotice.value = msg(R.string.vm_agency_stream_added)
     }
 
     // ==========================================
@@ -2802,7 +2802,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val success = repository.claimDailyMissionReward(missionId)
             if (success) {
                 _completedMissionsClaimCount.value += 1
-                _uiNotice.value = "تم استلام مكافأة المهمة بنجاح! 🎁"
+                _uiNotice.value = msg(R.string.vm_mission_reward_claimed)
 
                 // Trigger 'Rate Us' dialog after completing 2 or more daily missions
                 if (_completedMissionsClaimCount.value >= 2) {
@@ -2853,7 +2853,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 details = details
             )
             val result = repository.submitLiveStreamReport(report)
-            _uiNotice.value = "تم إرسال البلاغ بنجاح ووضع علامة مراجعة أمنية في Firestore 🛡️"
+            _uiNotice.value = msg(R.string.vm_report_sent_security)
             onResult(result.isSuccess)
         }
     }
@@ -3013,7 +3013,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun sendFriendRequest(targetUid: String, name: String, country: String) {
         val myUid = currentUserUid()
         if (targetUid.isBlank() || myUid.isBlank()) {
-            _uiNotice.value = "يلزم معرّف مستخدم صالح لإرسال طلب الصداقة."
+            _uiNotice.value = msg(R.string.vm_friend_request_invalid_user)
             return
         }
         val myName = userProfile.value?.name?.ifBlank { "مستخدم HUH" } ?: "مستخدم HUH"
@@ -3043,7 +3043,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _rawFriendsList.value = _rawFriendsList.value.map {
                     if (it.id == friendId) it.copy(status = FriendshipStatus.ACCEPTED, lastMessage = "تم قبول الصداقة الآن") else it
                 }
-                _uiNotice.value = "تم قبول طلب الصداقة بنجاح!"
+                _uiNotice.value = msg(R.string.vm_friend_request_accepted)
             } else {
                 _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_request_accept_failed)
             }
@@ -3054,7 +3054,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.rejectOrUnfriend(friendId)
             _rawFriendsList.value = _rawFriendsList.value.filter { it.id != friendId }
-            _uiNotice.value = "تم رفض طلب الصداقة"
+            _uiNotice.value = msg(R.string.vm_friend_request_rejected)
         }
     }
 
@@ -3064,7 +3064,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _rawFriendsList.value = _rawFriendsList.value.map {
                 if (it.id == friendId) it.copy(status = FriendshipStatus.BLOCKED, lastMessage = "تم حظر المستخدم") else it
             }
-            _uiNotice.value = "تم حظر المستخدم وإخفاء جميع تفاعلاته 🛡️"
+            _uiNotice.value = msg(R.string.vm_user_blocked_all_interactions)
         }
     }
 
@@ -3072,13 +3072,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.rejectOrUnfriend(friendId)
             _rawFriendsList.value = _rawFriendsList.value.filter { it.id != friendId }
-            _uiNotice.value = "تمت إزالة الصداقة بنجاح"
+            _uiNotice.value = msg(R.string.vm_friendship_removed)
         }
     }
 
     private suspend fun verifyPrivateMessageAllowed(friendId: String): Boolean {
         if (blockedUserIds.value.contains(friendId)) {
-            _uiNotice.value = "هذا المستخدم محظور ولا يمكن مراسلته 🚫"
+            _uiNotice.value = msg(R.string.vm_message_user_blocked)
             return false
         }
         val isFriend = _rawFriendsList.value.any { it.id == friendId && it.status == FriendshipStatus.ACCEPTED }
@@ -3208,7 +3208,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun sendPrivateVideoMessage(friendId: String, videoUri: android.net.Uri, priceCoins: Int) {
         if (!featureFlags.value.paidVideoEnabled) {
-            _uiNotice.value = "الفيديو المدفوع غير مفعّل بعد."
+            _uiNotice.value = msg(R.string.vm_paid_video_not_enabled)
             return
         }
         val myUid = currentUserUid()
@@ -3220,17 +3220,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = msg(R.string.vm_video_duration_range, com.example.util.VideoRenditionHelper.MAX_SECONDS)
                 return@launch
             }
-            _uiNotice.value = "جاري تجهيز الفيديو..."
+            _uiNotice.value = msg(R.string.vm_video_preparing)
             val outDir = java.io.File(app.cacheDir, "paid_video_${System.currentTimeMillis()}")
             val files = com.example.util.VideoRenditionHelper.renderStages(app, videoUri, durationMs, outDir)
             if (files == null) {
                 outDir.deleteRecursively()
-                _uiNotice.value = "تعذر تجهيز الفيديو. جرّب فيديو تاني."
+                _uiNotice.value = msg(R.string.vm_video_prepare_failed)
                 return@launch
             }
             try {
                 if (files.any { it.length() > StorageMediaHelper.MAX_VIDEO_BYTES }) {
-                    _uiNotice.value = "الفيديو كبير جداً. جرّب فيديو أقصر أو بجودة أقل."
+                    _uiNotice.value = msg(R.string.vm_video_too_large)
                     return@launch
                 }
                 val pendingMsg = PrivateChatMessage(
@@ -3252,7 +3252,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     urls.add(url)
                 }
                 if (urls.size != com.example.util.VideoRenditionHelper.STAGE_COUNT) {
-                    _uiNotice.value = "تعذر رفع الفيديو. حاول تاني."
+                    _uiNotice.value = msg(R.string.vm_video_upload_failed)
                     return@launch
                 }
                 val tierPaths = (1..com.example.util.VideoRenditionHelper.STAGE_COUNT).map {
@@ -3290,11 +3290,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (voiceAudioBase64 != null && voiceAudioBase64.length > MAX_VOICE_NOTE_BASE64_CHARS) {
-            _uiNotice.value = "المقطع الصوتي كبير جداً ولا يمكن إرساله. جرّب مقطعاً أقصر."
+            _uiNotice.value = msg(R.string.vm_voice_note_too_large)
             return
         }
         if (voiceFilePath != null && voiceAudioBase64.isNullOrBlank()) {
-            _uiNotice.value = "المقطع الصوتي طويل جداً ولا يمكن إرساله عبر السحابة."
+            _uiNotice.value = msg(R.string.vm_voice_note_too_long)
             return
         }
         val myUid = currentUserUid()
@@ -3421,7 +3421,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val currentMap = _privateChatMessages.value.toMutableMap()
             currentMap[friendId] = emptyList()
             _privateChatMessages.value = currentMap
-            _uiNotice.value = "تم مسح سجل رسائلك في المحادثة بنجاح"
+            _uiNotice.value = msg(R.string.vm_chat_history_cleared)
         }
     }
 
@@ -3467,13 +3467,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun setShowOnlineStatus(enabled: Boolean) {
         _showOnlineStatus.value = enabled
         persistPrivacyToFirestore()
-        _uiNotice.value = if (enabled) "حالة الاتصال بالإنترنت ظاهرة الآن 🟢" else "تم إخفاء حالة الاتصال 👁️‍🗨️"
+        _uiNotice.value = if (enabled) msg(R.string.vm_online_status_visible) else msg(R.string.vm_online_status_hidden)
     }
 
     fun setHideLocationInMatch(enabled: Boolean) {
         _hideLocationInMatch.value = enabled
         persistPrivacyToFirestore()
-        _uiNotice.value = if (enabled) "تم إخفاء الدولة والمدينة في المطابقة 🌍" else "سيتم إظهار الدولة والمدينة 📍"
+        _uiNotice.value = if (enabled) msg(R.string.vm_match_location_hidden) else msg(R.string.vm_match_location_shown)
     }
 
     fun submitUserReport(targetUserId: String, targetUserName: String, reason: String, details: String, chatId: String? = null, messageId: String? = null) {
@@ -3522,7 +3522,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun unlockMediaMessage(friendId: String, messageId: String, price: Int, stage: Int? = null) {
         if (!featureFlags.value.paidMediaEnabled) {
-            _uiNotice.value = "ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_paid_content_paused)
             return
         }
         // Staged reveal charges only this stage's slice of the price; a full unlock needs

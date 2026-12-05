@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Приоритет звука отключён</string>
     <string name="vm_call_translation_on">Живой ИИ-перевод звонка включён 🌐</string>
     <string name="vm_call_translation_off">Живой перевод звонка выключен</string>
+    <string name="vm_call_budget_saved">Настройки бюджета и лимитов звонков сохранены и применены ✅</string>
+    <string name="vm_agency_stream_added">Новый стрим агентства добавлен в бегущую строку за глобусом!</string>
+    <string name="vm_mission_reward_claimed">Награда за задание получена! 🎁</string>
+    <string name="vm_report_sent_security">Жалоба отправлена и отмечена для проверки безопасности в Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Чтобы отправить заявку в друзья, нужен действительный ID пользователя.</string>
+    <string name="vm_friend_request_accepted">Заявка в друзья принята!</string>
+    <string name="vm_friend_request_rejected">Заявка в друзья отклонена</string>
+    <string name="vm_user_blocked_all_interactions">Пользователь заблокирован, все его действия скрыты 🛡️</string>
+    <string name="vm_friendship_removed">Дружба удалена</string>
+    <string name="vm_message_user_blocked">Этот пользователь заблокирован, написать ему нельзя 🚫</string>
+    <string name="vm_paid_video_not_enabled">Платное видео пока не включено.</string>
+    <string name="vm_video_preparing">Готовим видео...</string>
+    <string name="vm_video_prepare_failed">Не удалось подготовить видео. Попробуйте другое видео.</string>
+    <string name="vm_video_too_large">Видео слишком большое. Попробуйте короче или в меньшем качестве.</string>
+    <string name="vm_video_upload_failed">Не удалось загрузить видео. Попробуйте ещё раз.</string>
+    <string name="vm_voice_note_too_large">Голосовое сообщение слишком большое для отправки. Запишите короче.</string>
+    <string name="vm_voice_note_too_long">Голосовое сообщение слишком длинное для отправки через облако.</string>
+    <string name="vm_chat_history_cleared">Ваши сообщения в этом чате удалены</string>
+    <string name="vm_online_status_visible">Ваш статус в сети теперь виден 🟢</string>
+    <string name="vm_online_status_hidden">Ваш статус в сети скрыт 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Страна и город теперь скрыты при подборе 🌍</string>
+    <string name="vm_match_location_shown">Страна и город будут показаны 📍</string>
+    <string name="vm_paid_content_paused">Разблокировка платного контента приостановлена на время проверки.</string>
 </resources>

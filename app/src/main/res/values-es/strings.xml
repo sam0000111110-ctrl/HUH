@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Prioridad de audio desactivada</string>
     <string name="vm_call_translation_on">La traducción con IA en vivo está activada 🌐</string>
     <string name="vm_call_translation_off">Se desactivó la traducción en vivo de la llamada</string>
+    <string name="vm_call_budget_saved">Ajustes de presupuesto y límites de llamadas guardados y aplicados ✅</string>
+    <string name="vm_agency_stream_added">¡El nuevo directo de la agencia se añadió a la cinta tras el globo!</string>
+    <string name="vm_mission_reward_claimed">¡Recompensa de misión recibida! 🎁</string>
+    <string name="vm_report_sent_security">Reporte enviado y marcado para revisión de seguridad en Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Se necesita un ID de usuario válido para enviar una solicitud de amistad.</string>
+    <string name="vm_friend_request_accepted">¡Solicitud de amistad aceptada!</string>
+    <string name="vm_friend_request_rejected">Solicitud de amistad rechazada</string>
+    <string name="vm_user_blocked_all_interactions">Usuario bloqueado y todas sus interacciones quedan ocultas 🛡️</string>
+    <string name="vm_friendship_removed">Amistad eliminada</string>
+    <string name="vm_message_user_blocked">Este usuario está bloqueado, no puedes enviarle mensajes 🚫</string>
+    <string name="vm_paid_video_not_enabled">El vídeo de pago aún no está activado.</string>
+    <string name="vm_video_preparing">Preparando el vídeo...</string>
+    <string name="vm_video_prepare_failed">No se pudo preparar el vídeo. Prueba con otro vídeo.</string>
+    <string name="vm_video_too_large">El vídeo es demasiado grande. Prueba uno más corto o con menos calidad.</string>
+    <string name="vm_video_upload_failed">No se pudo subir el vídeo. Inténtalo de nuevo.</string>
+    <string name="vm_voice_note_too_large">La nota de voz es demasiado grande para enviarla. Prueba una más corta.</string>
+    <string name="vm_voice_note_too_long">La nota de voz es demasiado larga para enviarla por la nube.</string>
+    <string name="vm_chat_history_cleared">Se borraron tus mensajes de este chat</string>
+    <string name="vm_online_status_visible">Tu estado en línea ahora es visible 🟢</string>
+    <string name="vm_online_status_hidden">Tu estado en línea está oculto 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">El país y la ciudad ahora están ocultos en el emparejamiento 🌍</string>
+    <string name="vm_match_location_shown">Se mostrarán el país y la ciudad 📍</string>
+    <string name="vm_paid_content_paused">El desbloqueo de contenido de pago está en pausa mientras se revisa.</string>
 </resources>

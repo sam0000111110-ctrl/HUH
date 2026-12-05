@@ -1192,4 +1192,27 @@
     <string name="vm_call_audio_priority_off">Prioritas audio dimatikan</string>
     <string name="vm_call_translation_on">Terjemahan AI langsung untuk panggilan aktif 🌐</string>
     <string name="vm_call_translation_off">Terjemahan langsung panggilan dimatikan</string>
+    <string name="vm_call_budget_saved">Pengaturan anggaran dan batas panggilan disimpan dan diterapkan ✅</string>
+    <string name="vm_agency_stream_added">Siaran agensi baru ditambahkan ke ticker di belakang globe!</string>
+    <string name="vm_mission_reward_claimed">Hadiah misi diklaim! 🎁</string>
+    <string name="vm_report_sent_security">Laporan terkirim dan ditandai untuk peninjauan keamanan di Firestore 🛡️</string>
+    <string name="vm_friend_request_invalid_user">Perlu ID pengguna yang valid untuk mengirim permintaan pertemanan.</string>
+    <string name="vm_friend_request_accepted">Permintaan pertemanan diterima!</string>
+    <string name="vm_friend_request_rejected">Permintaan pertemanan ditolak</string>
+    <string name="vm_user_blocked_all_interactions">Pengguna diblokir dan semua interaksinya disembunyikan 🛡️</string>
+    <string name="vm_friendship_removed">Pertemanan dihapus</string>
+    <string name="vm_message_user_blocked">Pengguna ini diblokir, Anda tidak bisa mengirim pesan 🚫</string>
+    <string name="vm_paid_video_not_enabled">Video berbayar belum diaktifkan.</string>
+    <string name="vm_video_preparing">Menyiapkan video...</string>
+    <string name="vm_video_prepare_failed">Tidak bisa menyiapkan video. Coba video lain.</string>
+    <string name="vm_video_too_large">Video terlalu besar. Coba video lebih pendek atau kualitas lebih rendah.</string>
+    <string name="vm_video_upload_failed">Video gagal diunggah. Coba lagi.</string>
+    <string name="vm_voice_note_too_large">Pesan suara terlalu besar untuk dikirim. Coba yang lebih pendek.</string>
+    <string name="vm_voice_note_too_long">Pesan suara terlalu panjang untuk dikirim lewat cloud.</string>
+    <string name="vm_chat_history_cleared">Pesan Anda di obrolan ini telah dihapus</string>
+    <string name="vm_online_status_visible">Status online Anda sekarang terlihat 🟢</string>
+    <string name="vm_online_status_hidden">Status online Anda disembunyikan 👁️‍🗨️</string>
+    <string name="vm_match_location_hidden">Negara dan kota kini disembunyikan dalam pencocokan 🌍</string>
+    <string name="vm_match_location_shown">Negara dan kota akan ditampilkan 📍</string>
+    <string name="vm_paid_content_paused">Pembukaan konten berbayar dijeda selama peninjauan.</string>
 </resources>
