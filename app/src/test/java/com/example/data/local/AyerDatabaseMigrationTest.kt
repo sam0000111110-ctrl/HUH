@@ -219,8 +219,9 @@ class AyerDatabaseMigrationTest {
         )
     }
 
+    /** The exported file wraps the schema in a `database` object; everything below reads that. */
     private fun readSchema(version: Int): JSONObject =
-        JSONObject(File(schemaRoot(), "$version.json").readText())
+        JSONObject(File(schemaRoot(), "$version.json").readText()).getJSONObject("database")
 
     private fun schemaVersionsOnDisk(): List<Int> =
         schemaRoot().listFiles()
@@ -249,7 +250,7 @@ class AyerDatabaseMigrationTest {
         db.query("PRAGMA table_info(`$table`)").use { cursor ->
             val name = cursor.getColumnIndexOrThrow("name")
             val type = cursor.getColumnIndexOrThrow("type")
-            val notNull = cursor.getColumnIndexOrThrow("notNull")
+            val notNull = cursor.getColumnIndexOrThrow("notnull")
             val pk = cursor.getColumnIndexOrThrow("pk")
             buildMap {
                 while (cursor.moveToNext()) {
