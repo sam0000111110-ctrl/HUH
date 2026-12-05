@@ -921,4 +921,7 @@
     <string name="category_challenges_pk">Челленджи и PK</string>
     <string name="category_lifestyle">Лайфстайл</string>
     <string name="gifts_feed_title">Последние подарки в приложении</string>
+    <string name="gifts_received_title">Полученные подарки</string>
+    <string name="gifts_received_count">Подарков: %1$d</string>
+    <string name="gifts_from_sender">От %1$s</string>
 </resources>

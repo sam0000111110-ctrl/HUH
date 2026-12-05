@@ -921,4 +921,7 @@
     <string name="category_challenges_pk">Tantangan &amp; PK</string>
     <string name="category_lifestyle">Gaya hidup</string>
     <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
+    <string name="gifts_received_title">Hadiah diterima</string>
+    <string name="gifts_received_count">%1$d hadiah</string>
+    <string name="gifts_from_sender">Dari %1$s</string>
 </resources>

@@ -921,4 +921,7 @@
     <string name="category_challenges_pk">Challenges &amp; PK</string>
     <string name="category_lifestyle">Lifestyle</string>
     <string name="gifts_feed_title">Neueste Geschenke in der App</string>
+    <string name="gifts_received_title">Erhaltene Geschenke</string>
+    <string name="gifts_received_count">%1$d Geschenke</string>
+    <string name="gifts_from_sender">Von %1$s</string>
 </resources>

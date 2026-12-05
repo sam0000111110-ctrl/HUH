@@ -921,4 +921,7 @@
     <string name="category_challenges_pk">Défis et PK</string>
     <string name="category_lifestyle">Style de vie</string>
     <string name="gifts_feed_title">Derniers cadeaux dans l\'application</string>
+    <string name="gifts_received_title">Cadeaux reçus</string>
+    <string name="gifts_received_count">%1$d cadeaux</string>
+    <string name="gifts_from_sender">De %1$s</string>
 </resources>
