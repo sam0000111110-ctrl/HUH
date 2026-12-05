@@ -103,14 +103,6 @@ android {
     compose = true
     buildConfig = true
   }
-  // The exported Room schemas are read by the migration test, so the JVM test source set
-  // needs them on its asset path (MigrationTestHelper resolves them by their asset name).
-  sourceSets {
-    getByName("test") {
-      assets.srcDirs(files("$projectDir/schemas"))
-    }
-  }
-
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
@@ -215,7 +207,6 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
-  testImplementation(libs.androidx.room.testing)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
