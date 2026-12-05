@@ -1257,4 +1257,16 @@
     <string name="vm_call_quality_adaptive">Automatische adaptive Qualität ist an (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Datensparmodus ist an (360p), um Bandbreite zu sparen 📶</string>
     <string name="vm_call_quality_hd">Beste Qualität ist an, Full-HD-Video (1080p) 💎</string>
+    <string name="vm_admin_commission_updated">Globale Agenturprovision auf %1$s % aktualisiert (Plattformanteil %2$s %)</string>
+    <string name="vm_admin_verification_updated">Prüfstatus (18+) geändert auf %1$s</string>
+    <string name="vm_admin_payout_updated">Status der Auszahlungsanfrage geändert auf %1$s</string>
+    <string name="vm_admin_permissions_updated">Berechtigungen für Konto %1$s aktualisiert</string>
+    <string name="vm_admin_account_status_updated">Kontostatus auf %1$s geändert und aktive Sitzungen beendet</string>
+    <string name="vm_admin_host_request_updated">Host-Antrag geändert auf %1$s</string>
+    <string name="vm_admin_moderation_sample_decided">Automatische Moderationsprobe entschieden (%1$s)</string>
+    <string name="vm_admin_report_resolved">Meldung abgeschlossen (%1$s)</string>
+    <string name="vm_call_log_missed">Verpasster oder abgebrochener Anruf mit %1$s (0 Sekunden)</string>
+    <string name="vm_call_log_declined">Anruf mit %1$s wurde abgelehnt</string>
+    <string name="vm_call_log_failed">Der Anruf mit %1$s kam nicht zustande</string>
+    <string name="vm_call_log_ended_duration">Anruf beendet (Dauer: %1$s Min. %2$s Sek.)</string>
 </resources>

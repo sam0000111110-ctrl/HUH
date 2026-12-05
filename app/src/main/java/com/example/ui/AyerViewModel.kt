@@ -1559,7 +1559,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.updateEconomyConfigAdmin(agentCommissionPercent = percent)
             _uiNotice.value = if (res.isSuccess) {
                 res.getOrNull()?.let { _adminEconomyConfig.value = it }
-                "تم تحديث نسبة عمولة الوكلاء العامة إلى $percent% (حصة المنصة ${res.getOrNull()?.platformCommissionPercent ?: 30}%)"
+                msg(R.string.vm_admin_commission_updated, percent, res.getOrNull()?.platformCommissionPercent ?: 30)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_commission_update_failed)
             }
@@ -1670,7 +1670,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.reviewAdminAgeVerification(targetUid, decision, reason)
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم تحديث حالة التحقق (+18) إلى $decision"
+                msg(R.string.vm_admin_verification_updated, decision)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_verification_status_update_failed)
             }
@@ -1687,7 +1687,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.reviewAdminPayout(requestId, decision, note, paymentReference)
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم تحديث حالة طلب السحب إلى $decision"
+                msg(R.string.vm_admin_payout_updated, decision)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_status_update_failed)
             }
@@ -1726,7 +1726,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم تحديث صلاحيات الحساب $targetUid بنجاح"
+                msg(R.string.vm_admin_permissions_updated, targetUid)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_permissions_update_failed)
             }
@@ -1743,7 +1743,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.updateUserStatusAdmin(targetUid.trim(), status, reason.trim())
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم تحديث حالة الحساب إلى $status وإنهاء جلساته النشطة فوراً"
+                msg(R.string.vm_admin_account_status_updated, status)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_account_status_update_failed)
             }
@@ -1760,7 +1760,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.reviewAdminHostApplication(targetUid, decision, hostCommissionPercent, reason)
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم تحديث طلب المضيف إلى $decision"
+                msg(R.string.vm_admin_host_request_updated, decision)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_host_review_failed)
             }
@@ -1777,7 +1777,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.reviewAdminModerationSample(sampleId, decision, note)
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم البت في عينة الفحص الآلي ($decision)"
+                msg(R.string.vm_admin_moderation_sample_decided, decision)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_moderation_sample_review_failed)
             }
@@ -1812,7 +1812,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.resolveAdminReport(reportId, status, actionTaken)
             _uiNotice.value = if (res.isSuccess) {
                 loadAdminQueues()
-                "تم حسم البلاغ ($actionTaken)"
+                msg(R.string.vm_admin_report_resolved, actionTaken)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_report_resolve_failed)
             }
@@ -2673,13 +2673,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiNotice.value = when (finalStatus) {
                     CallLifecycleState.MISSED.name, CallLifecycleState.CANCELLED.name ->
-                        "مكالمة فائتة/ملغاة مع ${endedSession.participantName} (0 ثانية)"
+                        msg(R.string.vm_call_log_missed, endedSession.participantName)
                     CallLifecycleState.REJECTED.name ->
-                        "تم رفض المكالمة مع ${endedSession.participantName}"
+                        msg(R.string.vm_call_log_declined, endedSession.participantName)
                     CallLifecycleState.FAILED.name ->
-                        "تعذر إتمام المكالمة مع ${endedSession.participantName}"
+                        msg(R.string.vm_call_log_failed, endedSession.participantName)
                     else ->
-                        "انتهت المكالمة (المدة الفعلية: ${finalSec / 60} دقيقة و ${finalSec % 60} ثانية)"
+                        msg(R.string.vm_call_log_ended_duration, finalSec / 60, finalSec % 60)
                 }
             }
         }
