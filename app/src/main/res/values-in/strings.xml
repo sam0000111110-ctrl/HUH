@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">Server agensi tidak dapat dijangkau</string>
     <string name="err_finance_server_unavailable">Server keuangan belum siap</string>
     <string name="err_server_unavailable">Server belum siap</string>
+    <string name="err_buy_requires_finance_server">Tidak bisa membeli tanpa koneksi ke server keuangan.</string>
+    <string name="err_subscription_requires_server">Langganan tidak bisa diaktifkan tanpa server verifikasi resmi.</string>
+    <string name="err_coins_require_server">Koin tidak bisa diisi tanpa server verifikasi resmi.</string>
+    <string name="err_daily_bonus_requires_server">Mengambil hadiah harian butuh koneksi ke server akun.</string>
+    <string name="err_agencies_paused">Agensi dan permintaan host dijeda untuk peninjauan.</string>
+    <string name="err_host_apply_requires_server">Mendaftar sebagai host butuh koneksi ke server resmi.</string>
+    <string name="err_paid_content_paused">Konten berbayar dijeda untuk peninjauan.</string>
+    <string name="err_paid_content_requires_server">Membuka konten berbayar butuh koneksi ke server keuangan.</string>
+    <string name="err_conversation_id_missing">ID percakapan tidak tersedia.</string>
+    <string name="err_agency_panel_paused">Panel agensi dijeda untuk peninjauan.</string>
+    <string name="err_subagents_paused">Pendaftaran sub-agen dijeda untuk peninjauan.</string>
+    <string name="err_withdrawals_paused">Permintaan penarikan dijeda untuk peninjauan.</string>
+    <string name="err_withdraw_requires_server">Pembayaran butuh koneksi ke server keuangan</string>
 </resources>

@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">خادم الوكالات غير متصل</string>
     <string name="err_finance_server_unavailable">الخادم المالي غير مهيأ</string>
     <string name="err_server_unavailable">الخادم غير مهيأ</string>
+    <string name="err_buy_requires_finance_server">لا يمكن الشراء بدون اتصال بالخادم المالي.</string>
+    <string name="err_subscription_requires_server">لا يمكن تفعيل الاشتراك بدون الاتصال بخادم التحقق الرسمي.</string>
+    <string name="err_coins_require_server">لا يمكن شحن النقاط بدون الاتصال بخادم التحقق الرسمي.</string>
+    <string name="err_daily_bonus_requires_server">يتطلب استلام المكافأة اليومية اتصالاً بخادم الحسابات.</string>
+    <string name="err_agencies_paused">ميزة الوكالات وطلبات المضيفين متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="err_host_apply_requires_server">يتطلب التقديم كمضيف اتصالاً بالخادم الرسمي.</string>
+    <string name="err_paid_content_paused">ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="err_paid_content_requires_server">يتطلب فتح المحتوى المدفوع الاتصال بالخادم المالي.</string>
+    <string name="err_conversation_id_missing">معرّف المحادثة غير متاح.</string>
+    <string name="err_agency_panel_paused">لوحة الوكالات متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="err_subagents_paused">ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="err_withdrawals_paused">طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="err_withdraw_requires_server">خدمة سحب الأرباح تتطلب الاتصال بالخادم المالي</string>
 </resources>

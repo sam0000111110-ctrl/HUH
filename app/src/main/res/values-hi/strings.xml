@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">एजेंसी सर्वर उपलब्ध नहीं है</string>
     <string name="err_finance_server_unavailable">वित्तीय सर्वर तैयार नहीं है</string>
     <string name="err_server_unavailable">सर्वर तैयार नहीं है</string>
+    <string name="err_buy_requires_finance_server">वित्तीय सर्वर से कनेक्शन के बिना खरीद नहीं हो सकती।</string>
+    <string name="err_subscription_requires_server">आधिकारिक सत्यापन सर्वर के बिना सदस्यता सक्रिय नहीं हो सकती।</string>
+    <string name="err_coins_require_server">आधिकारिक सत्यापन सर्वर के बिना सिक्के नहीं भरे जा सकते।</string>
+    <string name="err_daily_bonus_requires_server">रोज़ाना इनाम लेने के लिए खाता सर्वर से कनेक्शन चाहिए।</string>
+    <string name="err_agencies_paused">एजेंसियाँ और मेज़बान अनुरोध समीक्षा के लिए रोके गए हैं।</string>
+    <string name="err_host_apply_requires_server">मेज़बान के रूप में आवेदन के लिए आधिकारिक सर्वर से कनेक्शन चाहिए।</string>
+    <string name="err_paid_content_paused">सशुल्क सामग्री समीक्षा के लिए रोकी गई है।</string>
+    <string name="err_paid_content_requires_server">सशुल्क सामग्री खोलने के लिए वित्तीय सर्वर से कनेक्शन चाहिए।</string>
+    <string name="err_conversation_id_missing">बातचीत की आईडी उपलब्ध नहीं है।</string>
+    <string name="err_agency_panel_paused">एजेंसी पैनल समीक्षा के लिए रोका गया है।</string>
+    <string name="err_subagents_paused">सब-एजेंट पंजीकरण समीक्षा के लिए रोका गया है।</string>
+    <string name="err_withdrawals_paused">निकासी अनुरोध समीक्षा के लिए रोके गए हैं।</string>
+    <string name="err_withdraw_requires_server">भुगतान के लिए वित्तीय सर्वर से कनेक्शन चाहिए</string>
 </resources>

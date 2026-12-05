@@ -1398,4 +1398,17 @@
     <string name="err_agency_server_unavailable">The agency server is unreachable</string>
     <string name="err_finance_server_unavailable">The finance server isn\'t ready</string>
     <string name="err_server_unavailable">The server isn\'t ready</string>
+    <string name="err_buy_requires_finance_server">You can\'t buy without a connection to the finance server.</string>
+    <string name="err_subscription_requires_server">The subscription can\'t be activated without the official verification server.</string>
+    <string name="err_coins_require_server">Coins can\'t be topped up without the official verification server.</string>
+    <string name="err_daily_bonus_requires_server">Claiming the daily reward needs a connection to the accounts server.</string>
+    <string name="err_agencies_paused">Agencies and host requests are paused for review.</string>
+    <string name="err_host_apply_requires_server">Applying as a host needs a connection to the official server.</string>
+    <string name="err_paid_content_paused">Paid content is paused for review.</string>
+    <string name="err_paid_content_requires_server">Opening paid content needs a connection to the finance server.</string>
+    <string name="err_conversation_id_missing">The conversation id isn\'t available.</string>
+    <string name="err_agency_panel_paused">The agency panel is paused for review.</string>
+    <string name="err_subagents_paused">Sub-agent registration is paused for review.</string>
+    <string name="err_withdrawals_paused">Withdrawal requests are paused for review.</string>
+    <string name="err_withdraw_requires_server">Payouts need a connection to the finance server</string>
 </resources>
