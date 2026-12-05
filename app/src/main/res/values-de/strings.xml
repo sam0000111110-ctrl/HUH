@@ -1379,4 +1379,5 @@
     <string name="call_block_server_not_configured">Der Anrufserver ist derzeit offline. Der Anruf konnte nicht gestartet werden.</string>
     <string name="call_block_accept_user_calls_disabled">Anrufe sind für eine der beiden Seiten von der Verwaltung ausgesetzt.</string>
     <string name="call_block_backend_accept">Dieser Anruf kann nicht mehr angenommen werden (beendet oder geschlossen).</string>
+    <string name="up_badges_empty">Noch keine Abzeichen. Deine Abzeichen erscheinen hier nach deinem ersten Stream oder Geschenk.</string>
 </resources>

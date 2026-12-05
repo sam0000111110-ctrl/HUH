@@ -1379,4 +1379,5 @@
     <string name="call_block_server_not_configured">Сервер звонков сейчас недоступен. Не удалось начать звонок.</string>
     <string name="call_block_accept_user_calls_disabled">Звонки приостановлены для одной из сторон администратором.</string>
     <string name="call_block_backend_accept">Этот звонок больше нельзя принять (он завершён или закрыт).</string>
+    <string name="up_badges_empty">Значков пока нет. Они появятся здесь после первой трансляции или подарка.</string>
 </resources>
