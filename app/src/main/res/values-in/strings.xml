@@ -1288,4 +1288,26 @@
     <string name="vm_friend_request_sent">Permintaan pertemanan dikirim ke %1$s ✅</string>
     <string name="vm_friendship_accepted_now">Pertemanan diterima</string>
     <string name="vm_friendship_blocked">Pengguna diblokir</string>
+    <string name="vm_age_verify_login_required">Silakan masuk dulu.</string>
+    <string name="vm_age_verified">Usia terverifikasi (18+) dan akun Anda kini aktif.</string>
+    <string name="vm_age_request_sent">Permintaan verifikasi 18+ Anda terkirim dan menunggu peninjauan.</string>
+    <string name="vm_age_request_failed">Permintaan verifikasi tidak bisa dikirim.</string>
+    <string name="vm_private_image_locked">📷 Foto pribadi terkunci (%1$s poin)</string>
+    <string name="vm_private_image_sent">Foto terkunci terkirim seharga %1$s poin</string>
+    <string name="vm_private_video_locked">🎬 Video pribadi terkunci (%1$s poin)</string>
+    <string name="vm_private_video_sent">Video terkunci terkirim seharga %1$s poin</string>
+    <string name="vm_voice_note_label">🎤 Pesan suara (%1$s detik)</string>
+    <string name="vm_voice_note_label_short">🎤 Pesan suara (%1$s dtk)</string>
+    <string name="vm_voice_note_sent_ok">Pesan suara terkirim</string>
+    <string name="vm_call_label_video">Panggilan video</string>
+    <string name="vm_call_label_voice">Panggilan suara</string>
+    <string name="vm_call_log_label_declined">%1$s ditolak</string>
+    <string name="vm_call_log_label_missed">%1$s terlewat</string>
+    <string name="vm_call_log_label_budget_blocked">%1$s tidak bisa dimulai (kebijakan anggaran)</string>
+    <string name="vm_call_log_label_incomplete">%1$s tidak selesai</string>
+    <string name="vm_report_sent_moderation">Laporan dikirim ke tim moderasi dan akun akan ditinjau 🛡️</string>
+    <string name="vm_report_send_failed_retry">Laporan gagal dikirim, coba lagi nanti.</string>
+    <string name="vm_unlock_insufficient_points">Saldo poin Anda tidak cukup untuk membuka konten ini (butuh %1$s poin)</string>
+    <string name="vm_unlock_points_deducted_continue">%1$s poin dipotong, terus geser untuk melihat foto penuh</string>
+    <string name="vm_unlock_success">Poin dipotong dan konten terbuka!</string>
 </resources>

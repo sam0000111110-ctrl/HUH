@@ -1288,4 +1288,26 @@
     <string name="vm_friend_request_sent">تم إرسال طلب الصداقة إلى %1$s ✅</string>
     <string name="vm_friendship_accepted_now">تم قبول الصداقة الآن</string>
     <string name="vm_friendship_blocked">تم حظر المستخدم</string>
+    <string name="vm_age_verify_login_required">يلزم تسجيل الدخول أولاً.</string>
+    <string name="vm_age_verified">تم التحقق من العمر (+18) وتفعيل الحساب بنجاح.</string>
+    <string name="vm_age_request_sent">تم إرسال طلب التحقق (+18) بنجاح وهو بانتظار مراجعة الإدارة.</string>
+    <string name="vm_age_request_failed">تعذر إرسال طلب التحقق.</string>
+    <string name="vm_private_image_locked">📷 صورة خاصة مغلقة (%1$s نقطة)</string>
+    <string name="vm_private_image_sent">تم إرسال الصورة المغلقة مقابل %1$s نقطة بنجاح</string>
+    <string name="vm_private_video_locked">🎬 فيديو خاص مغلق (%1$s نقطة)</string>
+    <string name="vm_private_video_sent">تم إرسال الفيديو المغلق مقابل %1$s نقطة بنجاح</string>
+    <string name="vm_voice_note_label">🎤 رسالة صوتية (%1$s ثانية)</string>
+    <string name="vm_voice_note_label_short">🎤 رسالة صوتية (%1$sث)</string>
+    <string name="vm_voice_note_sent_ok">تم إرسال الرسالة الصوتية بنجاح</string>
+    <string name="vm_call_label_video">مكالمة فيديو</string>
+    <string name="vm_call_label_voice">مكالمة صوتية</string>
+    <string name="vm_call_log_label_declined">%1$s مرفوضة</string>
+    <string name="vm_call_log_label_missed">%1$s فائتة</string>
+    <string name="vm_call_log_label_budget_blocked">تعذر إجراء %1$s (سياسة الميزانية)</string>
+    <string name="vm_call_log_label_incomplete">%1$s لم تكتمل</string>
+    <string name="vm_report_sent_moderation">تم إرسال البلاغ إلى فريق الإشراف وسيتم مراجعة الحساب 🛡️</string>
+    <string name="vm_report_send_failed_retry">تعذر إرسال البلاغ، يرجى المحاولة لاحقاً.</string>
+    <string name="vm_unlock_insufficient_points">عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى (%1$s نقطة مطلوبة)</string>
+    <string name="vm_unlock_points_deducted_continue">تم خصم %1$s نقطة - استمر في المسح لإظهار الصورة كاملة</string>
+    <string name="vm_unlock_success">تم خصم النقاط وفتح المحتوى بنجاح!</string>
 </resources>

@@ -2893,7 +2893,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun submitAgeVerification(dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) {
         val firebaseUser = auth?.currentUser
         if (firebaseUser == null) {
-            _ageVerificationError.value = "يلزم تسجيل الدخول أولاً."
+            _ageVerificationError.value = msg(R.string.vm_age_verify_login_required)
             return
         }
         viewModelScope.launch {
@@ -2917,13 +2917,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     val approvedNow = userProfile.value?.ageVerified == true ||
                         repository.userProfile.firstOrNull()?.ageVerified == true
                     _uiNotice.value = if (approvedNow) {
-                        "تم التحقق من العمر (+18) وتفعيل الحساب بنجاح."
+                        msg(R.string.vm_age_verified)
                     } else {
-                        "تم إرسال طلب التحقق (+18) بنجاح وهو بانتظار مراجعة الإدارة."
+                        msg(R.string.vm_age_request_sent)
                     }
                 },
                 onFailure = { err ->
-                    _ageVerificationError.value = err.message ?: "تعذر إرسال طلب التحقق."
+                    _ageVerificationError.value = err.message ?: msg(R.string.vm_age_request_failed)
                 }
             )
         }
@@ -3185,14 +3185,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.sendPrivateMessage(
                 friendId,
                 newMsg,
-                "📷 صورة خاصة مغلقة (${newMsg.mediaPriceCoins} نقطة)"
+                msg(R.string.vm_private_image_locked, newMsg.mediaPriceCoins)
             )
             val finalUri = newMsg.mediaUri
             if (res.isSuccess && !finalUri.isNullOrBlank()) {
                 sentPaidMediaCache[newMsg.id] = finalUri
             }
             _uiNotice.value = if (res.isSuccess) {
-                "تم إرسال الصورة المغلقة مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
+                msg(R.string.vm_private_image_sent, newMsg.mediaPriceCoins)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_image_send_failed)
             }
@@ -3266,10 +3266,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val res = repository.sendPrivateMessage(
                     friendId,
                     newMsg,
-                    "🎬 فيديو خاص مغلق (${newMsg.mediaPriceCoins} نقطة)"
+                    msg(R.string.vm_private_video_locked, newMsg.mediaPriceCoins)
                 )
                 _uiNotice.value = if (res.isSuccess) {
-                    "تم إرسال الفيديو المغلق مقابل ${newMsg.mediaPriceCoins} نقطة بنجاح"
+                    msg(R.string.vm_private_video_sent, newMsg.mediaPriceCoins)
                 } else {
                     res.exceptionOrNull()?.message ?: msg(R.string.vm_video_send_failed)
                 }
@@ -3302,7 +3302,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (!verifyPrivateMessageAllowed(friendId)) return@launch
             val pendingMsg = PrivateChatMessage(
                 senderId = myUid.ifBlank { "me" },
-                text = "🎤 رسالة صوتية (${durationSec} ثانية)",
+                text = msg(R.string.vm_voice_note_label, durationSec),
                 isVoiceMessage = true,
                 voiceDurationSeconds = durationSec,
                 voiceFilePath = voiceFilePath,
@@ -3317,9 +3317,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 pendingMsg
             }
-            val res = repository.sendPrivateMessage(friendId, newMsg, "🎤 رسالة صوتية (${durationSec}ث)")
+            val res = repository.sendPrivateMessage(friendId, newMsg, msg(R.string.vm_voice_note_label_short, durationSec))
             _uiNotice.value = if (res.isSuccess) {
-                "تم إرسال الرسالة الصوتية بنجاح"
+                msg(R.string.vm_voice_note_sent_ok)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_voice_note_send_failed)
             }
@@ -3388,13 +3388,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         status: String,
         durationSeconds: Int
     ) {
-        val callLabel = if (isVideo) "مكالمة فيديو" else "مكالمة صوتية"
+        val callLabel = if (isVideo) msg(R.string.vm_call_label_video) else msg(R.string.vm_call_label_voice)
         val statusSummary = when (status) {
             CallLifecycleState.ENDED.name -> "$callLabel (${String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)})"
-            CallLifecycleState.REJECTED.name -> "$callLabel مرفوضة"
-            CallLifecycleState.MISSED.name, CallLifecycleState.CANCELLED.name -> "$callLabel فائتة"
-            CallLifecycleState.BLOCKED_BUDGET.name -> "تعذر إجراء $callLabel (سياسة الميزانية)"
-            else -> "$callLabel لم تكتمل"
+            CallLifecycleState.REJECTED.name -> msg(R.string.vm_call_log_label_declined, callLabel)
+            CallLifecycleState.MISSED.name, CallLifecycleState.CANCELLED.name -> msg(R.string.vm_call_log_label_missed, callLabel)
+            CallLifecycleState.BLOCKED_BUDGET.name -> msg(R.string.vm_call_log_label_budget_blocked, callLabel)
+            else -> msg(R.string.vm_call_log_label_incomplete, callLabel)
         }
         val myUid = currentUserUid()
         val msg = PrivateChatMessage(
@@ -3494,9 +3494,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             val res = repository.submitUserProfileReport(report)
             _uiNotice.value = if (res.isSuccess) {
-                "تم إرسال البلاغ إلى فريق الإشراف وسيتم مراجعة الحساب 🛡️"
+                msg(R.string.vm_report_sent_moderation)
             } else {
-                "تعذر إرسال البلاغ، يرجى المحاولة لاحقاً."
+                msg(R.string.vm_report_send_failed_retry)
             }
         }
     }
@@ -3536,7 +3536,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val currentProfile = userProfile.value
         if (currentProfile == null || currentProfile.pointsBalance < stageCost) {
             promptInsufficientCoins(
-                "عذراً، رصيدك الحالي من النقاط لا يكفي لفتح هذا المحتوى ($stageCost نقطة مطلوبة)",
+                msg(R.string.vm_unlock_insufficient_points, stageCost),
                 stageCost
             )
             return
@@ -3548,9 +3548,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage)
             if (unlockRes.isSuccess) {
                 _uiNotice.value = if (stage != null && stage < 4) {
-                    "تم خصم $stageCost نقطة - استمر في المسح لإظهار الصورة كاملة"
+                    msg(R.string.vm_unlock_points_deducted_continue, stageCost)
                 } else {
-                    "تم خصم النقاط وفتح المحتوى بنجاح!"
+                    msg(R.string.vm_unlock_success)
                 }
             } else {
                 _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: msg(R.string.vm_content_unlock_payment_failed)
