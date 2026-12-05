@@ -46,8 +46,8 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 
 ### 3.2 Auth, profile, age verification
 - Google Sign-In, profile sync, owner-only identity doc, age gate with manual admin review (V code; rules tests V). Sign-in provider enabled in console: U.
-- Needs, owner: enable Google provider; decide manual review vs an ID-check provider (privacy policy must match); real device sign-in, re-auth on delete.
-- Needs, code: none blocking. If a provider is chosen, an adapter behind a flag.
+- Needs, owner: enable Google provider; age check is decided: manual, self-declared date of birth, no ID provider (`AGE_VERIFICATION.md`); open question is auto-approve vs admin queue; real device sign-in, re-auth on delete.
+- Needs, code: none blocking.
 
 ### 3.3 Random match and private chat
 - Firestore chat service (1,155 lines), match backend `/api/match/*`, media to Storage with base64 fallback, refunds on failed match (tests V: `matchRefund`, `matchDocWiring`).
@@ -136,6 +136,6 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 1. Refactor the giant UI and ViewModel files before launch, or after?
 2. Admin console inside the consumer app, or a separate build/web page?
 3. Moderation provider choice and budget; CSAM hash matching provider.
-4. Age check: manual review only, or a paid ID provider?
+4. Age check is decided (manual, self-declared). Still open: auto-approve adults, or keep the admin queue.
 5. Scale-out plan (Redis or shared state) and expected concurrent calls.
 6. The parked economy items: platform cut % on paid images, paid-video price floor and max, daily bonus cap 30 or 40.
