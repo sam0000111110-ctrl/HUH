@@ -920,4 +920,20 @@
     <string name="category_just_chatting">Sohbet</string>
     <string name="category_challenges_pk">Mücadele ve PK</string>
     <string name="category_lifestyle">Yaşam</string>
+    <string name="report_reason_inappropriate">Uygunsuz veya müstehcen içerik 🔞</string>
+    <string name="report_reason_harassment">Taciz, zorbalık veya hakaret 🚫</string>
+    <string name="report_reason_scam">Dolandırıcılık tanıtımı veya şüpheli dış bağlantılar ⚠️</string>
+    <string name="report_reason_violence">Şiddet içeren içerik veya nefret söylemi ⚔️</string>
+    <string name="report_reason_impersonation">Kimlik taklidi veya telif hakkı ihlali 👤</string>
+    <string name="report_reason_other">Diğer (aşağıda açıklayın) 📝</string>
+    <string name="report_title">Canlı yayını bildir 🛡️</string>
+    <string name="report_host">Yayın sahibi: %1$s</string>
+    <string name="report_sent_title">Bildirim gönderildi!</string>
+    <string name="report_sent_body">Bildiriminiz güvenli Firestore sunucusuna kaydedildi ve bu yayın hemen incelenmek üzere işaretlendi. Moderasyon ekibi topluluğu korumak için şu anda kontrol ediyor.</string>
+    <string name="report_choose_reason">Bir neden seçin:</string>
+    <string name="report_details_label">Ek ayrıntılar (isteğe bağlı):</string>
+    <string name="report_details_hint">Moderatörlerin incelemesine yardımcı olacak her şeyi yazın...</string>
+    <string name="report_firestore_note">Bildirim anında zaman damgasıyla doğrudan Firestore sunucusuna gider</string>
+    <string name="report_submit">Bildirimi gönder ve yayını işaretle 🛡️</string>
+    <string name="common_done">Tamam</string>
 </resources>

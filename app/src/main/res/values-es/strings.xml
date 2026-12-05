@@ -920,4 +920,20 @@
     <string name="category_just_chatting">Charla</string>
     <string name="category_challenges_pk">Retos y PK</string>
     <string name="category_lifestyle">Estilo de vida</string>
+    <string name="report_reason_inappropriate">Contenido inapropiado o explícito 🔞</string>
+    <string name="report_reason_harassment">Acoso, intimidación o insultos 🚫</string>
+    <string name="report_reason_scam">Promoción de estafas o enlaces externos sospechosos ⚠️</string>
+    <string name="report_reason_violence">Contenido violento o discurso de odio ⚔️</string>
+    <string name="report_reason_impersonation">Suplantación de identidad o infracción de derechos de autor 👤</string>
+    <string name="report_reason_other">Otro (explica abajo) 📝</string>
+    <string name="report_title">Denunciar la transmisión 🛡️</string>
+    <string name="report_host">Anfitrión: %1$s</string>
+    <string name="report_sent_title">¡Denuncia enviada!</string>
+    <string name="report_sent_body">Tu denuncia quedó registrada en el servidor seguro de Firestore y esta transmisión está marcada para revisión inmediata. El equipo de moderación la revisa ahora para proteger a la comunidad.</string>
+    <string name="report_choose_reason">Elige un motivo:</string>
+    <string name="report_details_label">Detalles adicionales (opcional):</string>
+    <string name="report_details_hint">Añade lo que ayude a los moderadores a revisar la denuncia...</string>
+    <string name="report_firestore_note">La denuncia va directa al servidor Firestore con marca de tiempo instantánea</string>
+    <string name="report_submit">Enviar la denuncia y marcar la transmisión 🛡️</string>
+    <string name="common_done">Listo</string>
 </resources>

@@ -46,12 +46,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -65,14 +68,15 @@ fun LiveStreamReportDialog(
     onSubmitReport: (reason: String, details: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val reportReasons = remember {
+    val context = LocalContext.current
+    val reportReasons = remember(context) {
         listOf(
-            "محتوى غير لائق أو خادش للحياء 🔞",
-            "تحرش أو تنمر أو إساءة لفظية 🚫",
-            "ترويج للاحتيال أو روابط خارجية مشبوهة ⚠️",
-            "محتوى عنيف أو تحريض على الكراهية ⚔️",
-            "انتحال شخصية أو انتهاك حقوق الملكية 👤",
-            "أخرى (يرجى التوضيح أدناه) 📝"
+            context.getString(R.string.report_reason_inappropriate),
+            context.getString(R.string.report_reason_harassment),
+            context.getString(R.string.report_reason_scam),
+            context.getString(R.string.report_reason_violence),
+            context.getString(R.string.report_reason_impersonation),
+            context.getString(R.string.report_reason_other)
         )
     }
 
@@ -110,13 +114,13 @@ fun LiveStreamReportDialog(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "الإبلاغ عن البث المباشر 🛡️",
+                            text = stringResource(R.string.report_title),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "مضيف البث: $hostName",
+                            text = stringResource(R.string.report_host, hostName),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -129,7 +133,7 @@ fun LiveStreamReportDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق",
+                        contentDescription = stringResource(R.string.friends_close),
                         tint = HuhTheme.colors.textTertiary
                     )
                 }
@@ -163,14 +167,14 @@ fun LiveStreamReportDialog(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "تم إرسال البلاغ بنجاح!",
+                                text = stringResource(R.string.report_sent_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF10B981)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "تم تسجيل البلاغ في سيرفر Firestore الأمني ووضع علامة مراجعة فورية على هذا البث. فريق الإشراف يتحقق الآن لحماية المجتمع.",
+                                text = stringResource(R.string.report_sent_body),
                                 fontSize = 11.sp,
                                 color = HuhTheme.colors.textSecondary,
                                 lineHeight = 16.sp
@@ -180,7 +184,7 @@ fun LiveStreamReportDialog(
                 } else {
                     // Form state
                     Text(
-                        text = "اختر سبب البلاغ:",
+                        text = stringResource(R.string.report_choose_reason),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HuhTheme.colors.textPrimary
@@ -225,7 +229,7 @@ fun LiveStreamReportDialog(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "تفاصيل إضافية (اختياري):",
+                        text = stringResource(R.string.report_details_label),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HuhTheme.colors.textPrimary
@@ -237,7 +241,7 @@ fun LiveStreamReportDialog(
                         onValueChange = { if (it.length <= 250) detailsText = it },
                         placeholder = {
                             Text(
-                                "اذكر أي تفاصيل تساعد المشرفين في مراجعة البلاغ بدقة...",
+                                context.getString(R.string.report_details_hint),
                                 fontSize = 11.sp
                             )
                         },
@@ -275,7 +279,7 @@ fun LiveStreamReportDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "يتم إرسال البلاغ مباشرة لسيرفر Firestore مع التوثيق الزمني الفوري",
+                                text = stringResource(R.string.report_firestore_note),
                                 fontSize = 10.sp,
                                 color = AyerCyan
                             )
@@ -292,7 +296,7 @@ fun LiveStreamReportDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.testTag("close_report_success_button")
                 ) {
-                    Text("تم", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_done), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             } else {
                 Button(
@@ -319,7 +323,7 @@ fun LiveStreamReportDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
-                        text = "إرسال البلاغ وتثبيت العلامة 🛡️",
+                        text = stringResource(R.string.report_submit),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -334,7 +338,7 @@ fun LiveStreamReportDialog(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, HuhTheme.colors.outline)
                 ) {
-                    Text("إلغاء", color = HuhTheme.colors.textSecondary, fontSize = 12.sp)
+                    Text(stringResource(R.string.friends_cancel), color = HuhTheme.colors.textSecondary, fontSize = 12.sp)
                 }
             }
         }

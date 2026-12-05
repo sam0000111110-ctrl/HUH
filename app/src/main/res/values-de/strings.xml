@@ -920,4 +920,20 @@
     <string name="category_just_chatting">Just Chatting</string>
     <string name="category_challenges_pk">Challenges &amp; PK</string>
     <string name="category_lifestyle">Lifestyle</string>
+    <string name="report_reason_inappropriate">Unangemessene oder explizite Inhalte 🔞</string>
+    <string name="report_reason_harassment">Belästigung, Mobbing oder verbale Angriffe 🚫</string>
+    <string name="report_reason_scam">Werbung für Betrug oder verdächtige externe Links ⚠️</string>
+    <string name="report_reason_violence">Gewaltinhalte oder Hassrede ⚔️</string>
+    <string name="report_reason_impersonation">Identitätsbetrug oder Urheberrechtsverletzung 👤</string>
+    <string name="report_reason_other">Sonstiges (bitte unten erklären) 📝</string>
+    <string name="report_title">Live-Stream melden 🛡️</string>
+    <string name="report_host">Host des Streams: %1$s</string>
+    <string name="report_sent_title">Meldung gesendet!</string>
+    <string name="report_sent_body">Deine Meldung wurde auf dem sicheren Firestore-Server gespeichert und dieser Stream zur sofortigen Prüfung markiert. Das Moderationsteam prüft jetzt, um die Community zu schützen.</string>
+    <string name="report_choose_reason">Grund auswählen:</string>
+    <string name="report_details_label">Weitere Details (optional):</string>
+    <string name="report_details_hint">Nenne alles, was dem Moderationsteam bei der Prüfung hilft...</string>
+    <string name="report_firestore_note">Die Meldung geht direkt an den Firestore-Server, mit sofortigem Zeitstempel</string>
+    <string name="report_submit">Meldung senden und Stream markieren 🛡️</string>
+    <string name="common_done">Fertig</string>
 </resources>

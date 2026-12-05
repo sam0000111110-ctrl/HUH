@@ -924,4 +924,20 @@
     <string name="gifts_received_title">الهدايا المستلمة</string>
     <string name="gifts_received_count">%1$d هدية</string>
     <string name="gifts_from_sender">من %1$s</string>
+    <string name="report_reason_inappropriate">محتوى غير لائق أو خادش للحياء 🔞</string>
+    <string name="report_reason_harassment">تحرش أو تنمر أو إساءة لفظية 🚫</string>
+    <string name="report_reason_scam">ترويج للاحتيال أو روابط خارجية مشبوهة ⚠️</string>
+    <string name="report_reason_violence">محتوى عنيف أو تحريض على الكراهية ⚔️</string>
+    <string name="report_reason_impersonation">انتحال شخصية أو انتهاك حقوق الملكية 👤</string>
+    <string name="report_reason_other">أخرى (يرجى التوضيح أدناه) 📝</string>
+    <string name="report_title">الإبلاغ عن البث المباشر 🛡️</string>
+    <string name="report_host">مضيف البث: %1$s</string>
+    <string name="report_sent_title">تم إرسال البلاغ بنجاح!</string>
+    <string name="report_sent_body">تم تسجيل البلاغ في سيرفر Firestore الأمني ووضع علامة مراجعة فورية على هذا البث. فريق الإشراف يتحقق الآن لحماية المجتمع.</string>
+    <string name="report_choose_reason">اختر سبب البلاغ:</string>
+    <string name="report_details_label">تفاصيل إضافية (اختياري):</string>
+    <string name="report_details_hint">اذكر أي تفاصيل تساعد المشرفين في مراجعة البلاغ بدقة...</string>
+    <string name="report_firestore_note">يتم إرسال البلاغ مباشرة لسيرفر Firestore مع التوثيق الزمني الفوري</string>
+    <string name="report_submit">إرسال البلاغ وتثبيت العلامة 🛡️</string>
+    <string name="common_done">تم</string>
 </resources>

@@ -924,4 +924,20 @@
     <string name="gifts_received_title">Gifts received</string>
     <string name="gifts_received_count">%1$d gifts</string>
     <string name="gifts_from_sender">from %1$s</string>
+    <string name="report_reason_inappropriate">Inappropriate or explicit content 🔞</string>
+    <string name="report_reason_harassment">Harassment, bullying or verbal abuse 🚫</string>
+    <string name="report_reason_scam">Scam promotion or suspicious external links ⚠️</string>
+    <string name="report_reason_violence">Violent content or hate speech ⚔️</string>
+    <string name="report_reason_impersonation">Impersonation or copyright infringement 👤</string>
+    <string name="report_reason_other">Other (please explain below) 📝</string>
+    <string name="report_title">Report the live stream 🛡️</string>
+    <string name="report_host">Stream host: %1$s</string>
+    <string name="report_sent_title">Report sent!</string>
+    <string name="report_sent_body">Your report was recorded on the secure Firestore server and this stream is flagged for immediate review. The moderation team is checking now to protect the community.</string>
+    <string name="report_choose_reason">Choose a reason:</string>
+    <string name="report_details_label">Extra details (optional):</string>
+    <string name="report_details_hint">Add anything that helps the moderators review this report...</string>
+    <string name="report_firestore_note">The report goes straight to the Firestore server with an instant timestamp</string>
+    <string name="report_submit">Send the report and flag the stream 🛡️</string>
+    <string name="common_done">Done</string>
 </resources>

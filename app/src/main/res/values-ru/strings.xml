@@ -920,4 +920,20 @@
     <string name="category_just_chatting">Общение</string>
     <string name="category_challenges_pk">Челленджи и PK</string>
     <string name="category_lifestyle">Лайфстайл</string>
+    <string name="report_reason_inappropriate">Неприемлемый или откровенный контент 🔞</string>
+    <string name="report_reason_harassment">Домогательства, травля или оскорбления 🚫</string>
+    <string name="report_reason_scam">Реклама мошенничества или подозрительные ссылки ⚠️</string>
+    <string name="report_reason_violence">Насилие или разжигание ненависти ⚔️</string>
+    <string name="report_reason_impersonation">Выдача себя за другого или нарушение авторских прав 👤</string>
+    <string name="report_reason_other">Другое (опишите ниже) 📝</string>
+    <string name="report_title">Пожаловаться на трансляцию 🛡️</string>
+    <string name="report_host">Ведущий трансляции: %1$s</string>
+    <string name="report_sent_title">Жалоба отправлена!</string>
+    <string name="report_sent_body">Ваша жалоба записана на защищённом сервере Firestore, а трансляция отмечена для немедленной проверки. Команда модерации уже проверяет её, чтобы защитить сообщество.</string>
+    <string name="report_choose_reason">Выберите причину:</string>
+    <string name="report_details_label">Дополнительные детали (необязательно):</string>
+    <string name="report_details_hint">Добавьте то, что поможет модераторам проверить жалобу...</string>
+    <string name="report_firestore_note">Жалоба уходит прямо на сервер Firestore с мгновенной отметкой времени</string>
+    <string name="report_submit">Отправить жалобу и отметить трансляцию 🛡️</string>
+    <string name="common_done">Готово</string>
 </resources>

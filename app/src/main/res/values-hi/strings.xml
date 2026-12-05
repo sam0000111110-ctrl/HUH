@@ -920,4 +920,20 @@
     <string name="category_just_chatting">बातचीत</string>
     <string name="category_challenges_pk">चुनौतियाँ और PK</string>
     <string name="category_lifestyle">लाइफ़स्टाइल</string>
+    <string name="report_reason_inappropriate">अनुचित या अश्लील सामग्री 🔞</string>
+    <string name="report_reason_harassment">उत्पीड़न, धमकाना या गाली-गलौज 🚫</string>
+    <string name="report_reason_scam">धोखाधड़ी का प्रचार या संदिग्ध बाहरी लिंक ⚠️</string>
+    <string name="report_reason_violence">हिंसक सामग्री या घृणा फैलाना ⚔️</string>
+    <string name="report_reason_impersonation">प्रतिरूपण या कॉपीराइट उल्लंघन 👤</string>
+    <string name="report_reason_other">अन्य (नीचे बताएं) 📝</string>
+    <string name="report_title">लाइव स्ट्रीम की शिकायत करें 🛡️</string>
+    <string name="report_host">स्ट्रीम होस्ट: %1$s</string>
+    <string name="report_sent_title">शिकायत भेज दी गई!</string>
+    <string name="report_sent_body">आपकी शिकायत सुरक्षित Firestore सर्वर पर दर्ज हो गई और इस स्ट्रीम पर तुरंत समीक्षा का निशान लगा दिया गया है। मॉडरेशन टीम समुदाय की सुरक्षा के लिए अभी जाँच कर रही है।</string>
+    <string name="report_choose_reason">कारण चुनें:</string>
+    <string name="report_details_label">अतिरिक्त विवरण (वैकल्पिक):</string>
+    <string name="report_details_hint">जो बात मॉडरेटर की समीक्षा में मदद करे, लिखें...</string>
+    <string name="report_firestore_note">शिकायत सीधे Firestore सर्वर पर तुरंत समय-चिह्न के साथ जाती है</string>
+    <string name="report_submit">शिकायत भेजें और स्ट्रीम चिह्नित करें 🛡️</string>
+    <string name="common_done">हो गया</string>
 </resources>
