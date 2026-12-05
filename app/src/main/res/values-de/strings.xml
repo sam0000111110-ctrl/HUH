@@ -1132,4 +1132,22 @@
     <string name="vm_message_send_failed">Die Nachricht konnte nicht gesendet werden.</string>
     <string name="vm_message_translate_failed">Die Nachricht konnte nicht übersetzt werden.</string>
     <string name="vm_content_unlock_payment_failed">Die Zahlung zum Freischalten dieses Inhalts ist fehlgeschlagen.</string>
+    <string name="vm_comment_blocked_user">\'%1$s\' wurde vom Kommentieren im Stream blockiert 🛡️</string>
+    <string name="vm_comment_unblocked_user">\'%1$s\' wurde entsperrt und darf wieder kommentieren ✅</string>
+    <string name="vm_restricted_word_added">Das gesperrte Wort \'%1$s\' wurde hinzugefügt und der Chat gefiltert 🚫</string>
+    <string name="vm_restricted_word_removed">\'%1$s\' wurde aus der Sperrliste entfernt ✅</string>
+    <string name="vm_payout_requested_detail">Auszahlungsanfrage über %1$s Punkte (≈ $%2$s) wurde zur Prüfung eingereicht 🏦</string>
+    <string name="vm_subagent_registered">Der Agent \'%1$s\' wurde in deinem offiziellen Netzwerk registriert</string>
+    <string name="vm_call_rejected_incoming_caller">Eingehender Anruf von %1$s abgelehnt</string>
+    <string name="vm_call_rejected_participant">Anruf von %1$s abgelehnt</string>
+    <string name="vm_calls_blocked_user">Anrufe für Nutzer %1$s sind jetzt aus 🚫</string>
+    <string name="vm_calls_enabled_user">Anrufe für Nutzer %1$s sind jetzt an ✅</string>
+    <string name="vm_vip_exemption_granted">Nutzer %1$s wurde eine VIP-Ausnahme gewährt 💎</string>
+    <string name="vm_vip_exemption_revoked">VIP-Ausnahme für Nutzer %1$s entfernt</string>
+    <string name="vm_clip_approved">Dein Clip wurde freigegeben (%1$s Sekunden)!</string>
+    <string name="vm_rating_thanks">Danke für %1$s/5 Sterne! Dein Feedback hilft uns, Ayer besser zu machen ⭐</string>
+    <string name="vm_video_duration_range">Das Video muss zwischen 4 und %1$s Sekunden lang sein.</string>
+    <string name="vm_voice_note_duration_range">Eine Sprachnachricht muss zwischen einer Sekunde und %1$s Sekunden lang sein.</string>
+    <string name="vm_profile_visibility_saved">Profil-Sichtbarkeit gespeichert: %1$s 🔒</string>
+    <string name="vm_dm_permissions_saved">Rechte für Direktnachrichten gespeichert: %1$s 💬</string>
 </resources>

@@ -1132,4 +1132,22 @@
     <string name="vm_message_send_failed">تعذر إرسال الرسالة.</string>
     <string name="vm_message_translate_failed">تعذر ترجمة الرسالة.</string>
     <string name="vm_content_unlock_payment_failed">تعذر إتمام عملية الدفع لفتح المحتوى.</string>
+    <string name="vm_comment_blocked_user">تم حظر \'%1$s\' من التعليق في البث 🛡️</string>
+    <string name="vm_comment_unblocked_user">تم إلغاء حظر \'%1$s\' والسماح له بالتعليق مجدداً ✅</string>
+    <string name="vm_restricted_word_added">تمت إضافة الكلمة المقيدة \'%1$s\' وتصفية المحادثة 🚫</string>
+    <string name="vm_restricted_word_removed">تمت إزالة الكلمة \'%1$s\' من قائمة القيود ✅</string>
+    <string name="vm_payout_requested_detail">تم تقديم طلب سحب %1$s نقطة (≈ $%2$s) للمراجعة الإدارية 🏦</string>
+    <string name="vm_subagent_registered">تم تسجيل الوكيل \'%1$s\' في شبكتك الرسمية</string>
+    <string name="vm_call_rejected_incoming_caller">تم رفض المكالمة الواردة من %1$s</string>
+    <string name="vm_call_rejected_participant">تم رفض المكالمة من %1$s</string>
+    <string name="vm_calls_blocked_user">تم إيقاف المكالمات للمستخدم %1$s 🚫</string>
+    <string name="vm_calls_enabled_user">تم تفعيل المكالمات للمستخدم %1$s ✅</string>
+    <string name="vm_vip_exemption_granted">تم منح المستخدم %1$s استثناء VIP 💎</string>
+    <string name="vm_vip_exemption_revoked">تم إلغاء استثناء المستخدم %1$s</string>
+    <string name="vm_clip_approved">تم اعتماد مقطع البث المتحرك (%1$s ثوانٍ) بنجاح!</string>
+    <string name="vm_rating_thanks">شكراً لتقييمك الرائع (%1$s/5 نجوم)! تم حفظ رأيك لمساعدتنا في تحسين تجربة Ayer ⭐</string>
+    <string name="vm_video_duration_range">الفيديو لازم يكون بين 4 و%1$s ثانية.</string>
+    <string name="vm_voice_note_duration_range">مدة الرسالة الصوتية يجب أن تكون بين ثانية و%1$s ثانية.</string>
+    <string name="vm_profile_visibility_saved">تم حفظ رؤية البروفايل: %1$s 🔒</string>
+    <string name="vm_dm_permissions_saved">تم حفظ صلاحيات الرسائل الخاصة: %1$s 💬</string>
 </resources>

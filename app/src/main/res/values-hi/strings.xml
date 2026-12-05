@@ -1132,4 +1132,22 @@
     <string name="vm_message_send_failed">संदेश नहीं भेजा जा सका।</string>
     <string name="vm_message_translate_failed">संदेश का अनुवाद नहीं हो सका।</string>
     <string name="vm_content_unlock_payment_failed">इस सामग्री को खोलने का भुगतान पूरा नहीं हुआ।</string>
+    <string name="vm_comment_blocked_user">\'%1$s\' को स्ट्रीम पर टिप्पणी करने से रोका गया 🛡️</string>
+    <string name="vm_comment_unblocked_user">\'%1$s\' का ब्लॉक हटाया गया और अब फिर टिप्पणी कर सकता है ✅</string>
+    <string name="vm_restricted_word_added">प्रतिबंधित शब्द \'%1$s\' जोड़ा गया और चैट फ़िल्टर की गई 🚫</string>
+    <string name="vm_restricted_word_removed">\'%1$s\' को प्रतिबंधित सूची से हटाया गया ✅</string>
+    <string name="vm_payout_requested_detail">%1$s पॉइंट (≈ $%2$s) की भुगतान राशि समीक्षा के लिए भेजी गई 🏦</string>
+    <string name="vm_subagent_registered">एजेंट \'%1$s\' आपके आधिकारिक नेटवर्क में पंजीकृत हुआ</string>
+    <string name="vm_call_rejected_incoming_caller">%1$s से आने वाली कॉल अस्वीकार की गई</string>
+    <string name="vm_call_rejected_participant">%1$s से कॉल अस्वीकार की गई</string>
+    <string name="vm_calls_blocked_user">उपयोगकर्ता %1$s के लिए कॉल बंद कर दी गईं 🚫</string>
+    <string name="vm_calls_enabled_user">उपयोगकर्ता %1$s के लिए कॉल चालू कर दी गईं ✅</string>
+    <string name="vm_vip_exemption_granted">उपयोगकर्ता %1$s को VIP छूट दी गई 💎</string>
+    <string name="vm_vip_exemption_revoked">उपयोगकर्ता %1$s की VIP छूट हटाई गई</string>
+    <string name="vm_clip_approved">आपका क्लिप स्वीकृत हुआ (%1$s सेकंड)!</string>
+    <string name="vm_rating_thanks">%1$s/5 स्टार के लिए धन्यवाद! आपकी राय से हम Ayer को बेहतर बनाते हैं ⭐</string>
+    <string name="vm_video_duration_range">वीडियो 4 से %1$s सेकंड के बीच होना चाहिए।</string>
+    <string name="vm_voice_note_duration_range">वॉइस नोट एक सेकंड से %1$s सेकंड के बीच होना चाहिए।</string>
+    <string name="vm_profile_visibility_saved">प्रोफ़ाइल दृश्यता सहेजी गई: %1$s 🔒</string>
+    <string name="vm_dm_permissions_saved">निजी संदेश अनुमतियाँ सहेजी गईं: %1$s 💬</string>
 </resources>
