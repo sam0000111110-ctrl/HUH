@@ -1115,4 +1115,21 @@
     <string name="livestream_send_desc">Enviar el mensaje</string>
     <string name="livestream_send_gift_desc">Enviar un regalo al anfitrión</string>
     <string name="livestream_send_like_desc">Enviar un me gusta</string>
+    <string name="vm_boost_failed">No se pudo activar el impulso de visibilidad.</string>
+    <string name="vm_purchase_confirm_failed">El servidor no pudo confirmar la compra.</string>
+    <string name="vm_match_server_failed">No se pudo conectar con el servidor de emparejamiento en vivo.</string>
+    <string name="vm_stream_start_failed">No se pudo iniciar el directo.</string>
+    <string name="vm_stream_room_connect_failed">No se pudo conectar con la sala del directo.</string>
+    <string name="vm_comment_send_failed">No se pudo enviar el comentario.</string>
+    <string name="vm_payout_request_failed">No se pudo enviar la solicitud de pago.</string>
+    <string name="vm_badge_levels_save_failed">No se pudieron guardar los niveles de insignias.</string>
+    <string name="vm_sub_agent_add_failed">No se pudo añadir el subagente.</string>
+    <string name="vm_emergency_stop_failed">No se pudo ejecutar la parada de emergencia.</string>
+    <string name="vm_account_delete_failed">No se pudo eliminar la cuenta.</string>
+    <string name="vm_live_translate_failed">La traducción en directo falló.</string>
+    <string name="vm_request_accept_failed">No se pudo aceptar la solicitud.</string>
+    <string name="vm_dm_privacy_blocked">La privacidad de este usuario bloquea los mensajes directos.</string>
+    <string name="vm_message_send_failed">No se pudo enviar el mensaje.</string>
+    <string name="vm_message_translate_failed">No se pudo traducir el mensaje.</string>
+    <string name="vm_content_unlock_payment_failed">El pago para desbloquear este contenido no se completó.</string>
 </resources>

@@ -438,7 +438,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_boost_activated)
                 },
                 onFailure = { err ->
-                    _uiNotice.value = err.message ?: "تعذر تفعيل تعزيز الظهور."
+                    _uiNotice.value = err.message ?: msg(R.string.vm_boost_failed)
                 }
             )
         }
@@ -537,7 +537,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             "تم التحقق من Google Play وإضافة +$credited نقطة إلى محفظتك 🎉"
                         }
                     } else {
-                        _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر تأكيد عملية الشراء من الخادم."
+                        _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_purchase_confirm_failed)
                     }
                 }
             },
@@ -968,7 +968,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { err ->
                     _matchingStatus.value = MatchingStatus.Idle
-                    _uiNotice.value = err.message ?: "تعذر الاتصال بخادم المطابقة المباشر."
+                    _uiNotice.value = err.message ?: msg(R.string.vm_match_server_failed)
                 }
             )
         }
@@ -1143,7 +1143,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_stream_started)
                 },
                 onFailure = { err ->
-                    _uiNotice.value = err.message ?: "تعذر بدء البث المباشر."
+                    _uiNotice.value = err.message ?: msg(R.string.vm_stream_start_failed)
                 }
             )
         }
@@ -1178,7 +1178,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: "تعذر الاتصال بغرفة البث."
+                _uiNotice.value = err.message ?: msg(R.string.vm_stream_room_connect_failed)
             }
         }
     }
@@ -1275,7 +1275,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.sendStreamMessage(streamId, sender, text)
             if (res.isFailure) {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر إرسال التعليق."
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_comment_send_failed)
             }
         }
         recordChatMessageSent()
@@ -1520,7 +1520,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = "تم تقديم طلب سحب $amountCoins نقطة (≈ $${String.format(Locale.US, "%.2f", amountCoins / 250.0)}) للمراجعة الإدارية 🏦"
                 onComplete(true)
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر تقديم طلب السحب."
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_request_failed)
                 onComplete(false)
             }
         }
@@ -1587,7 +1587,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = "تم حفظ مستويات شارات البث بنجاح ✅"
                 refreshMyBadgeStatus()
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر حفظ مستويات الشارات"
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_badge_levels_save_failed)
             }
         }
     }
@@ -1604,7 +1604,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _activeInAppNotification.value = notif
                 _uiNotice.value = "تم تسجيل الوكيل '$name' في شبكتك الرسمية"
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر إضافة الوكيل الفرعي"
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_sub_agent_add_failed)
             }
         }
     }
@@ -1797,7 +1797,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 refreshLiveStreams()
                 _uiNotice.value = "تم إيقاف البث فوراً وإحالة الواقعة للإشراف الأمني 🛑"
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر تنفيذ الإيقاف الطارئ"
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_emergency_stop_failed)
             }
         }
     }
@@ -1841,7 +1841,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = "تم حذف حسابك وجميع بياناتك نهائياً ✅"
                 onResult(true)
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر حذف الحساب"
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_account_delete_failed)
                 onResult(false)
             }
         }
@@ -2599,7 +2599,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             res.onSuccess { translated ->
                 _activeCallSession.value = _activeCallSession.value?.copy(liveSubtitles = translated)
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: "تعذر الترجمة الفورية."
+                _uiNotice.value = err.message ?: msg(R.string.vm_live_translate_failed)
             }
         }
     }
@@ -3045,7 +3045,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiNotice.value = "تم قبول طلب الصداقة بنجاح!"
             } else {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر قبول الطلب"
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_request_accept_failed)
             }
         }
     }
@@ -3085,7 +3085,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val isVerified = userProfile.value?.ageVerified == true
         val check = repository.canSendDirectMessage(friendId, isFriend, isVerified)
         if (check.isFailure) {
-            _uiNotice.value = check.exceptionOrNull()?.message ?: "خصوصية المستخدم تمنع الرسائل الخاصة."
+            _uiNotice.value = check.exceptionOrNull()?.message ?: msg(R.string.vm_dm_privacy_blocked)
             return false
         }
         return true
@@ -3105,7 +3105,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             )
             val res = repository.sendPrivateMessage(friendId, newMsg, text)
             if (res.isFailure) {
-                _uiNotice.value = res.exceptionOrNull()?.message ?: "تعذر إرسال الرسالة."
+                _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_message_send_failed)
             }
         }
     }
@@ -3360,7 +3360,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _privateChatMessages.value = map
             }.onFailure { err ->
-                _uiNotice.value = err.message ?: "تعذر ترجمة الرسالة."
+                _uiNotice.value = err.message ?: msg(R.string.vm_message_translate_failed)
             }
         }
     }
@@ -3553,7 +3553,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     "تم خصم النقاط وفتح المحتوى بنجاح!"
                 }
             } else {
-                _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: "تعذر إتمام عملية الدفع لفتح المحتوى."
+                _uiNotice.value = unlockRes.exceptionOrNull()?.message ?: msg(R.string.vm_content_unlock_payment_failed)
             }
         }
     }

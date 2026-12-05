@@ -1115,4 +1115,21 @@
     <string name="livestream_send_desc">إرسال الرسالة</string>
     <string name="livestream_send_gift_desc">إرسال هدية للمضيف</string>
     <string name="livestream_send_like_desc">إرسال إعجاب</string>
+    <string name="vm_boost_failed">تعذر تفعيل تعزيز الظهور.</string>
+    <string name="vm_purchase_confirm_failed">تعذر تأكيد عملية الشراء من الخادم.</string>
+    <string name="vm_match_server_failed">تعذر الاتصال بخادم المطابقة المباشر.</string>
+    <string name="vm_stream_start_failed">تعذر بدء البث المباشر.</string>
+    <string name="vm_stream_room_connect_failed">تعذر الاتصال بغرفة البث.</string>
+    <string name="vm_comment_send_failed">تعذر إرسال التعليق.</string>
+    <string name="vm_payout_request_failed">تعذر تقديم طلب السحب.</string>
+    <string name="vm_badge_levels_save_failed">تعذر حفظ مستويات الشارات</string>
+    <string name="vm_sub_agent_add_failed">تعذر إضافة الوكيل الفرعي</string>
+    <string name="vm_emergency_stop_failed">تعذر تنفيذ الإيقاف الطارئ</string>
+    <string name="vm_account_delete_failed">تعذر حذف الحساب</string>
+    <string name="vm_live_translate_failed">تعذر الترجمة الفورية.</string>
+    <string name="vm_request_accept_failed">تعذر قبول الطلب</string>
+    <string name="vm_dm_privacy_blocked">خصوصية المستخدم تمنع الرسائل الخاصة.</string>
+    <string name="vm_message_send_failed">تعذر إرسال الرسالة.</string>
+    <string name="vm_message_translate_failed">تعذر ترجمة الرسالة.</string>
+    <string name="vm_content_unlock_payment_failed">تعذر إتمام عملية الدفع لفتح المحتوى.</string>
 </resources>
