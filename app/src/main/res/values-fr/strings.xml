@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Connexion rétablie 📶</string>
     <string name="vm_call_status_back_online">De retour en ligne, l\'appel continue 📶</string>
     <string name="vm_call_status_no_audio">Aucun son de l\'autre côté, vérification de la connexion...</string>
+    <string name="vm_last_login_never">Non enregistré</string>
+    <string name="vm_login_protection_enabled">La protection de connexion Google est activée 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Préférence d\'alertes de sécurité mise à jour</string>
+    <string name="vm_play_verify_bonus">Vérifié avec Google Play : +%1$s points, plus un bonus de premier achat de +%2$s points 🎉</string>
+    <string name="vm_play_verify_added">Vérifié avec Google Play et +%1$s points ajoutés à ton portefeuille 🎉</string>
+    <string name="vm_vip_granted">Adhésion VIP activée : +%1$s points et un boost gratuit de 24 heures 👑</string>
+    <string name="vm_subscription_play_pending">L\'abonnement a été reçu, mais Google ne le considère pas encore comme payé, donc aucun point n\'a été ajouté.</string>
+    <string name="vm_call_ended_low_balance">L\'appel s\'est terminé faute de solde. Recharge des points et lance un nouvel appel.</string>
+    <string name="vm_auth_session_active">Session d\'authentification active</string>
+    <string name="vm_match_insufficient_coins">Solde insuffisant. Il te faut %1$s points pour trouver quelqu\'un avec ce filtre.</string>
+    <string name="vm_stream_chat_cleared_all">Chat du direct effacé pour tout le monde 🧹</string>
+    <string name="vm_gift_insufficient_balance">Ton solde (%1$s points) ne suffit pas pour envoyer %2$s (%3$s points)</string>
+    <string name="vm_daily_points_claimed">Tu as récupéré +%1$s points gratuits du jour ! 🎁</string>
+    <string name="vm_host_application_submitted">Ta candidature pour devenir hôte vérifié a été envoyée. L\'administration va l\'examiner.</string>
+    <string name="vm_call_low_balance_warning">Il te reste moins d\'une minute de solde. Recharge pour que l\'appel ne coupe pas.</string>
+    <string name="vm_call_quality_adaptive">Qualité adaptative automatique activée (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Mode économie de données activé (360p) pour économiser la bande passante 📶</string>
+    <string name="vm_call_quality_hd">Qualité maximale activée, vidéo Full HD (1080p) 💎</string>
 </resources>

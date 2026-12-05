@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Conexão restabelecida 📶</string>
     <string name="vm_call_status_back_online">De volta online, a chamada segue 📶</string>
     <string name="vm_call_status_no_audio">Sem áudio da outra pessoa, verificando a conexão...</string>
+    <string name="vm_last_login_never">Não registrado</string>
+    <string name="vm_login_protection_enabled">A proteção de login do Google está ativada 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Preferência de alertas de segurança atualizada</string>
+    <string name="vm_play_verify_bonus">Verificado com o Google Play: +%1$s pontos, mais um bônus de primeira compra de +%2$s pontos 🎉</string>
+    <string name="vm_play_verify_added">Verificado com o Google Play e +%1$s pontos adicionados à sua carteira 🎉</string>
+    <string name="vm_vip_granted">Assinatura VIP ativada: +%1$s pontos e um impulso grátis de 24 horas 👑</string>
+    <string name="vm_subscription_play_pending">A assinatura foi recebida, mas o Google ainda não a considera paga, então nenhum ponto foi adicionado.</string>
+    <string name="vm_call_ended_low_balance">A chamada terminou porque seu saldo acabou. Recarregue pontos e inicie outra chamada.</string>
+    <string name="vm_auth_session_active">Sessão de autenticação ativa</string>
+    <string name="vm_match_insufficient_coins">Saldo insuficiente. Você precisa de %1$s pontos para parear com este filtro.</string>
+    <string name="vm_stream_chat_cleared_all">Chat da transmissão apagado para todos 🧹</string>
+    <string name="vm_gift_insufficient_balance">Seu saldo (%1$s pontos) não basta para enviar %2$s (%3$s pontos)</string>
+    <string name="vm_daily_points_claimed">Você resgatou +%1$s pontos diários grátis! 🎁</string>
+    <string name="vm_host_application_submitted">Sua candidatura para entrar como anfitrião verificado foi enviada. A administração vai analisar.</string>
+    <string name="vm_call_low_balance_warning">Resta menos de um minuto de saldo. Recarregue para a chamada não cair.</string>
+    <string name="vm_call_quality_adaptive">Qualidade adaptativa automática ativada (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Modo economia de dados ativado (360p) para poupar banda 📶</string>
+    <string name="vm_call_quality_hd">Qualidade máxima ativada, vídeo Full HD (1080p) 💎</string>
 </resources>

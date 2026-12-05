@@ -1239,4 +1239,22 @@
     <string name="vm_call_status_reconnected">Связь восстановлена 📶</string>
     <string name="vm_call_status_back_online">Снова в сети, звонок идёт 📶</string>
     <string name="vm_call_status_no_audio">Нет звука от собеседника, проверяем соединение...</string>
+    <string name="vm_last_login_never">Не записано</string>
+    <string name="vm_login_protection_enabled">Защита входа через Google включена 🔒</string>
+    <string name="vm_security_alerts_pref_updated">Настройка оповещений безопасности обновлена</string>
+    <string name="vm_play_verify_bonus">Подтверждено через Google Play: +%1$s баллов и бонус за первую покупку +%2$s баллов 🎉</string>
+    <string name="vm_play_verify_added">Подтверждено через Google Play, +%1$s баллов добавлено в кошелёк 🎉</string>
+    <string name="vm_vip_granted">VIP-подписка активирована: +%1$s баллов и бесплатное продвижение на 24 часа 👑</string>
+    <string name="vm_subscription_play_pending">Подписка получена, но Google пока не считает её оплаченной, поэтому баллы не начислены.</string>
+    <string name="vm_call_ended_low_balance">Звонок завершился: баланс закончился. Пополните баллы и начните новый звонок.</string>
+    <string name="vm_auth_session_active">Активный сеанс входа</string>
+    <string name="vm_match_insufficient_coins">Недостаточно баллов. Для подбора с этим фильтром нужно %1$s баллов.</string>
+    <string name="vm_stream_chat_cleared_all">Чат эфира очищен для всех 🧹</string>
+    <string name="vm_gift_insufficient_balance">Вашего баланса (%1$s баллов) не хватает, чтобы отправить %2$s (%3$s баллов)</string>
+    <string name="vm_daily_points_claimed">Вы получили +%1$s бесплатных баллов на сегодня! 🎁</string>
+    <string name="vm_host_application_submitted">Заявка на статус проверенного ведущего отправлена. Администрация её рассмотрит.</string>
+    <string name="vm_call_low_balance_warning">Осталось меньше минуты баланса. Пополните, чтобы звонок не прервался.</string>
+    <string name="vm_call_quality_adaptive">Автоматическое адаптивное качество включено (LiveKit Simulcast) ⚡</string>
+    <string name="vm_call_quality_data_saver">Режим экономии трафика включён (360p) 📶</string>
+    <string name="vm_call_quality_hd">Включено лучшее качество, Full HD (1080p) 💎</string>
 </resources>

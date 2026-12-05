@@ -205,7 +205,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _isTwoFactorAuthEnabled = MutableStateFlow(true)
     val isTwoFactorAuthEnabled: StateFlow<Boolean> = _isTwoFactorAuthEnabled.asStateFlow()
 
-    private val _lastLoginTimestamp = MutableStateFlow("غير مسجل")
+    private val _lastLoginTimestamp = MutableStateFlow(msg(R.string.vm_last_login_never))
     val lastLoginTimestamp: StateFlow<String> = _lastLoginTimestamp.asStateFlow()
 
     private val _lastLoginIpAndDevice = MutableStateFlow(
@@ -216,9 +216,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun setTwoFactorAuthEnabled(enabled: Boolean) {
         _isTwoFactorAuthEnabled.value = enabled
         _uiNotice.value = if (enabled) {
-            "حماية تسجيل الدخول عبر Google مفعلة 🔒"
+            msg(R.string.vm_login_protection_enabled)
         } else {
-            "تم تحديث تفضيل تنبيهات الأمان"
+            msg(R.string.vm_security_alerts_pref_updated)
         }
     }
 
@@ -532,9 +532,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         val credited = credit?.creditedCoins ?: 0
                         val bonus = credit?.firstPurchaseBonusCoins ?: 0
                         _uiNotice.value = if (bonus > 0) {
-                            "تم التحقق من Google Play: +$credited نقطة، ومكافأة أول شحنة +$bonus نقطة 🎉"
+                            msg(R.string.vm_play_verify_bonus, credited, bonus)
                         } else {
-                            "تم التحقق من Google Play وإضافة +$credited نقطة إلى محفظتك 🎉"
+                            msg(R.string.vm_play_verify_added, credited)
                         }
                     } else {
                         _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_purchase_confirm_failed)
@@ -552,9 +552,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         res.isFailure || grant == null ->
                             res.exceptionOrNull()?.message ?: msg(R.string.vm_subscription_confirm_failed)
                         grant.active ->
-                            "تم تفعيل عضوية VIP: +${grant.creditedCoins} نقطة، وتعزيز مجاني لمدة 24 ساعة 👑"
+                            msg(R.string.vm_vip_granted, grant.creditedCoins)
                         else ->
-                            "تم استلام الاشتراك، لكن Google لا يعتبره مدفوعاً حالياً، ولم تُضف نقاط."
+                            msg(R.string.vm_subscription_play_pending)
                     }
                 }
             }
@@ -627,7 +627,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val outOfCoins = event.reason.equals("OUT_OF_COINS", ignoreCase = true)
                 if (outOfCoins) {
                     promptInsufficientCoins(
-                        "انتهت المكالمة لأن رصيدك خلص. اشحن النقاط وابدأ مكالمة جديدة.",
+                        msg(R.string.vm_call_ended_low_balance),
                         callCoinsPerMinute()
                     )
                 }
@@ -751,7 +751,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         _lastLoginTimestamp.value = if (lastSignInMs != null && lastSignInMs > 0L) {
                             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(lastSignInMs))
                         } else {
-                            "جلسة مصادقة نشطة"
+                            msg(R.string.vm_auth_session_active)
                         }
                         _isTwoFactorAuthEnabled.value = true
                         authSessionSyncJob = launch {
@@ -797,7 +797,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         _ageVerificationSubmission.value = null
                         _rawFriendsList.value = emptyList()
                         _firestoreBlockedUsers.value = emptySet()
-                        _lastLoginTimestamp.value = "غير مسجل"
+                        _lastLoginTimestamp.value = msg(R.string.vm_last_login_never)
                     }
                 }
             }
@@ -903,7 +903,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val cost = calculateMatchCost()
         val currentBalance = userProfile.value?.pointsBalance ?: 0
         if (currentBalance < cost) {
-            promptInsufficientCoins("رصيدك غير كافٍ! تحتاج $cost نقطة للمطابقة بهذا الفلتر.", cost)
+            promptInsufficientCoins(msg(R.string.vm_match_insufficient_coins, cost), cost)
             return
         }
         matchPollingJob?.cancel()
@@ -1391,7 +1391,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.clearStreamMessages(streamId)
             _uiNotice.value = if (res.isSuccess) {
-                "تم مسح محادثة البث للجميع 🧹"
+                msg(R.string.vm_stream_chat_cleared_all)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_chat_clear_failed)
             }
@@ -1414,7 +1414,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val price = giftPriceFor(gift)
         if (balance < price) {
             promptInsufficientCoins(
-                "رصيدك (${balance} نقطة) لا يكفي لإرسال ${gift.name} ($price نقطة)",
+                msg(R.string.vm_gift_insufficient_balance, balance, gift.name, price),
                 price
             )
             return
@@ -1456,7 +1456,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.claimDailyRewardResult()
             _uiNotice.value = if (res.isSuccess) {
-                "تم استلام +${res.getOrNull() ?: 10} نقاط مجانية يومية بنجاح! 🎁"
+                msg(R.string.vm_daily_points_claimed, res.getOrNull() ?: 10)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_daily_points_already_claimed)
             }
@@ -1542,7 +1542,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.applyForHost("الوكالة الماسية")
             _uiNotice.value = if (res.isSuccess) {
-                "تم تقديم طلب انضمامك كمضيف معتمد. سيتم مراجعة الطلب من الإدارة."
+                msg(R.string.vm_host_application_submitted)
             } else {
                 res.exceptionOrNull()?.message ?: msg(R.string.vm_host_apply_failed)
             }
@@ -2347,7 +2347,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     if (perMinute > 0 && liveBalance < perMinute * 2) {
                         callLowBalanceWarned = true
                         _uiNotice.value =
-                            "باقي معاك أقل من دقيقة رصيد. اشحن النقاط عشان المكالمة متقطعش."
+                            msg(R.string.vm_call_low_balance_warning)
                     }
                 }
 
@@ -2561,9 +2561,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         _activeCallSession.value = current.copy(qualityMode = mode)
         val msg = when (mode) {
-            CallQualityMode.ADAPTIVE_SMART -> "تم تفعيل الجودة التكيفية التلقائية (LiveKit Simulcast) ⚡"
-            CallQualityMode.DATA_SAVER -> "تم تفعيل وضع توفير البيانات (360p) لتوفير الباندويدث 📶"
-            CallQualityMode.HIGH_DEFINITION -> "تم تفعيل أفضل جودة فيديو فائقة الوضوح (1080p HD) 💎"
+            CallQualityMode.ADAPTIVE_SMART -> msg(R.string.vm_call_quality_adaptive)
+            CallQualityMode.DATA_SAVER -> msg(R.string.vm_call_quality_data_saver)
+            CallQualityMode.HIGH_DEFINITION -> msg(R.string.vm_call_quality_hd)
         }
         _uiNotice.value = msg
     }
