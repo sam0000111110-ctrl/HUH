@@ -1095,4 +1095,24 @@
     <string name="vm_payouts_paused">As solicitações de saque estão pausadas durante a revisão.</string>
     <string name="vm_payout_bank_details_required">Preencha os dados da sua conta bancária no formulário de saque para que o pedido seja analisado.</string>
     <string name="vm_host_agency_payouts_paused">Os pagamentos de anfitriões e agências estão pausados durante a revisão.</string>
+    <string name="livestream_status_live">Ao vivo</string>
+    <string name="livestream_status_ready">Pronto</string>
+    <string name="livestream_start_label">Iniciar transmissão</string>
+    <string name="livestream_start_desc">Iniciar a transmissão ao vivo</string>
+    <string name="livestream_stop_label">Parar</string>
+    <string name="livestream_stop_desc">Parar a transmissão ao vivo</string>
+    <string name="livestream_camera_front">Frontal 🤳</string>
+    <string name="livestream_camera_back">Traseira 📷</string>
+    <string name="livestream_camera_to_back">Mudar para a câmera traseira</string>
+    <string name="livestream_camera_to_front">Mudar para a câmera frontal</string>
+    <string name="livestream_resume">Continuar</string>
+    <string name="livestream_viewers_desc">Número de espectadores</string>
+    <string name="livestream_close_desc">Fechar a transmissão</string>
+    <string name="livestream_points_support">%1$s pontos de apoio</string>
+    <string name="livestream_your_balance">Seu saldo: %1$s</string>
+    <string name="livestream_topup">+ Recarregar</string>
+    <string name="livestream_chat_hint">Envie um comentário ao anfitrião... 💬</string>
+    <string name="livestream_send_desc">Enviar a mensagem</string>
+    <string name="livestream_send_gift_desc">Enviar um presente ao anfitrião</string>
+    <string name="livestream_send_like_desc">Enviar curtida</string>
 </resources>

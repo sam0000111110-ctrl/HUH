@@ -1095,4 +1095,24 @@
     <string name="vm_payouts_paused">समीक्षा के दौरान भुगतान अनुरोध फ़िलहाल रुके हुए हैं।</string>
     <string name="vm_payout_bank_details_required">अनुरोध की समीक्षा के लिए भुगतान फ़ॉर्म में अपने बैंक खाते का विवरण भरें।</string>
     <string name="vm_host_agency_payouts_paused">समीक्षा के दौरान मेज़बान और एजेंसी भुगतान फ़िलहाल रुके हुए हैं।</string>
+    <string name="livestream_status_live">लाइव</string>
+    <string name="livestream_status_ready">तैयार</string>
+    <string name="livestream_start_label">स्ट्रीम शुरू करें</string>
+    <string name="livestream_start_desc">लाइव स्ट्रीम शुरू करें</string>
+    <string name="livestream_stop_label">रोकें</string>
+    <string name="livestream_stop_desc">लाइव स्ट्रीम रोकें</string>
+    <string name="livestream_camera_front">सामने 🤳</string>
+    <string name="livestream_camera_back">पीछे 📷</string>
+    <string name="livestream_camera_to_back">पिछले कैमरा पर स्विच करें</string>
+    <string name="livestream_camera_to_front">सामने के कैमरा पर स्विच करें</string>
+    <string name="livestream_resume">जारी रखें</string>
+    <string name="livestream_viewers_desc">दर्शक संख्या</string>
+    <string name="livestream_close_desc">स्ट्रीम बंद करें</string>
+    <string name="livestream_points_support">%1$s सपोर्ट पॉइंट</string>
+    <string name="livestream_your_balance">आपका बैलेंस: %1$s</string>
+    <string name="livestream_topup">+ रीचार्ज</string>
+    <string name="livestream_chat_hint">मेज़बान को टिप्पणी भेजें... 💬</string>
+    <string name="livestream_send_desc">संदेश भेजें</string>
+    <string name="livestream_send_gift_desc">मेज़बान को उपहार भेजें</string>
+    <string name="livestream_send_like_desc">लाइक भेजें</string>
 </resources>

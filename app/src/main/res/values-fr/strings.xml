@@ -1095,4 +1095,24 @@
     <string name="vm_payouts_paused">Les demandes de retrait sont suspendues pendant la vérification.</string>
     <string name="vm_payout_bank_details_required">Renseignez vos coordonnées bancaires dans le formulaire de retrait pour que la demande soit examinée.</string>
     <string name="vm_host_agency_payouts_paused">Les paiements des hôtes et des agences sont suspendus pendant la vérification.</string>
+    <string name="livestream_status_live">En direct</string>
+    <string name="livestream_status_ready">Prêt</string>
+    <string name="livestream_start_label">Démarrer le direct</string>
+    <string name="livestream_start_desc">Démarrer le direct</string>
+    <string name="livestream_stop_label">Arrêter</string>
+    <string name="livestream_stop_desc">Arrêter le direct</string>
+    <string name="livestream_camera_front">Avant 🤳</string>
+    <string name="livestream_camera_back">Arrière 📷</string>
+    <string name="livestream_camera_to_back">Passer à la caméra arrière</string>
+    <string name="livestream_camera_to_front">Passer à la caméra avant</string>
+    <string name="livestream_resume">Continuer</string>
+    <string name="livestream_viewers_desc">Nombre de spectateurs</string>
+    <string name="livestream_close_desc">Fermer le direct</string>
+    <string name="livestream_points_support">%1$s points de soutien</string>
+    <string name="livestream_your_balance">Votre solde : %1$s</string>
+    <string name="livestream_topup">+ Recharger</string>
+    <string name="livestream_chat_hint">Envoyez un commentaire à l\'hôte... 💬</string>
+    <string name="livestream_send_desc">Envoyer le message</string>
+    <string name="livestream_send_gift_desc">Envoyer un cadeau à l\'hôte</string>
+    <string name="livestream_send_like_desc">Envoyer un j\'aime</string>
 </resources>

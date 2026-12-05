@@ -72,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -319,7 +320,7 @@ fun StreamControlPanel(
                             )
                     )
                     Text(
-                        text = if (isStreaming) "مباشر" else "جاهز",
+                        text = if (isStreaming) stringResource(R.string.livestream_status_live) else stringResource(R.string.livestream_status_ready),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isStreaming) Color(0xFFFF5252) else Color.LightGray
@@ -330,8 +331,8 @@ fun StreamControlPanel(
             // 1. Start Stream Button
             StreamControlButton(
                 icon = Icons.Default.PlayArrow,
-                label = "بدء البث",
-                contentDescription = "بدء البث المباشر (Start Stream)",
+                label = stringResource(R.string.livestream_start_label),
+                contentDescription = stringResource(R.string.livestream_start_desc),
                 isActive = !isStreaming,
                 highlightColor = Color(0xFF00E676),
                 onClick = onStartStream,
@@ -341,8 +342,8 @@ fun StreamControlPanel(
             // 2. Stop Stream Button
             StreamControlButton(
                 icon = Icons.Default.Stop,
-                label = "إيقاف",
-                contentDescription = "إيقاف البث المباشر (Stop Stream)",
+                label = stringResource(R.string.livestream_stop_label),
+                contentDescription = stringResource(R.string.livestream_stop_desc),
                 isActive = isStreaming,
                 highlightColor = Color(0xFFFF1744),
                 onClick = onStopStream,
@@ -352,8 +353,8 @@ fun StreamControlPanel(
             // 3. Camera Switch Button (Front / Back Flip)
             StreamControlButton(
                 icon = Icons.Default.Cameraswitch,
-                label = if (isFrontCamera) "أمامية 🤳" else "خلفية 📷",
-                contentDescription = if (isFrontCamera) "التبديل إلى الكاميرا الخلفية (Switch Camera)" else "التبديل إلى الكاميرا الأمامية (Switch Camera)",
+                label = if (isFrontCamera) stringResource(R.string.livestream_camera_front) else stringResource(R.string.livestream_camera_back),
+                contentDescription = if (isFrontCamera) stringResource(R.string.livestream_camera_to_back) else stringResource(R.string.livestream_camera_to_front),
                 isActive = true,
                 highlightColor = AyerGold,
                 isLoading = isSwitchingCamera,
@@ -647,7 +648,7 @@ fun ViewerCountAndPointsDisplay(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "متابعة",
+                            text = stringResource(R.string.livestream_resume),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -682,7 +683,7 @@ fun ViewerCountAndPointsDisplay(
                         )
                         Icon(
                             imageVector = Icons.Default.Visibility,
-                            contentDescription = "عدد المشاهدين",
+                            contentDescription = stringResource(R.string.livestream_viewers_desc),
                             tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )
@@ -707,7 +708,7 @@ fun ViewerCountAndPointsDisplay(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق البث",
+                        contentDescription = stringResource(R.string.livestream_close_desc),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -739,7 +740,7 @@ fun ViewerCountAndPointsDisplay(
                 ) {
                     Text(text = "💎", fontSize = 13.sp)
                     Text(
-                        text = "${formatNumber(pointsCount)} نقطة دعم",
+                        text = stringResource(R.string.livestream_points_support, formatNumber(pointsCount)),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerGold,
@@ -764,13 +765,13 @@ fun ViewerCountAndPointsDisplay(
                 ) {
                     Text(text = "🪙", fontSize = 12.sp)
                     Text(
-                        text = "$userCoinsBalance رصيدك",
+                        text = stringResource(R.string.livestream_your_balance, userCoinsBalance),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
                     Text(
-                        text = "+شحن",
+                        text = stringResource(R.string.livestream_topup),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerCyan
@@ -867,7 +868,7 @@ fun ChatOverlay(
                 onValueChange = { textInput = it },
                 placeholder = {
                     Text(
-                        text = "أرسل تعليقاً للمضيف... 💬",
+                        text = stringResource(R.string.livestream_chat_hint),
                         fontSize = 12.sp,
                         color = Color.LightGray.copy(alpha = 0.8f)
                     )
@@ -903,7 +904,7 @@ fun ChatOverlay(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "إرسال الرسالة",
+                    contentDescription = stringResource(R.string.livestream_send_desc),
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
@@ -923,7 +924,7 @@ fun ChatOverlay(
             ) {
                 Icon(
                     imageVector = Icons.Default.Redeem,
-                    contentDescription = "إرسال هدية للمضيف",
+                    contentDescription = stringResource(R.string.livestream_send_gift_desc),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
@@ -940,7 +941,7 @@ fun ChatOverlay(
             ) {
                 Icon(
                     imageVector = Icons.Default.Favorite,
-                    contentDescription = "إرسال إعجاب",
+                    contentDescription = stringResource(R.string.livestream_send_like_desc),
                     tint = Color(0xFFFF4081),
                     modifier = Modifier.size(22.dp)
                 )
