@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Horas de transmissão</string>
     <string name="badge_live_hours_value">%1$s horas</string>
     <string name="badge_live_views_label">Visualizações totais</string>
+    <string name="call_notif_fallback_title">Chamada em curso</string>
+    <string name="call_channel_name">Chamadas em curso - Ayer</string>
+    <string name="call_channel_desc">Mostra o estado da chamada de voz ou vídeo ativa</string>
+    <string name="call_notif_video_label">Videochamada em curso</string>
+    <string name="call_notif_voice_label">Chamada de voz em curso</string>
+    <string name="call_notif_tap_to_return">Toca para voltar ao ecrã da chamada</string>
+    <string name="call_notif_hangup">Terminar chamada</string>
 </resources>

@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">ساعات البث</string>
     <string name="badge_live_hours_value">%1$s ساعة</string>
     <string name="badge_live_views_label">إجمالي المشاهدات</string>
+    <string name="call_notif_fallback_title">مكالمة جارية</string>
+    <string name="call_channel_name">المكالمات الجارية - Ayer</string>
+    <string name="call_channel_desc">يعرض حالة المكالمة الصوتية أو المرئية النشطة</string>
+    <string name="call_notif_video_label">مكالمة فيديو جارية</string>
+    <string name="call_notif_voice_label">مكالمة صوتية جارية</string>
+    <string name="call_notif_tap_to_return">اضغط للعودة إلى شاشة المكالمة</string>
+    <string name="call_notif_hangup">إنهاء المكالمة</string>
 </resources>

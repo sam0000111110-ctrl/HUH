@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Часы эфира</string>
     <string name="badge_live_hours_value">%1$s ч</string>
     <string name="badge_live_views_label">Всего просмотров</string>
+    <string name="call_notif_fallback_title">Идёт вызов</string>
+    <string name="call_channel_name">Текущие вызовы - Ayer</string>
+    <string name="call_channel_desc">Показывает состояние активного голосового или видеовызова</string>
+    <string name="call_notif_video_label">Идёт видеовызов</string>
+    <string name="call_notif_voice_label">Идёт голосовой вызов</string>
+    <string name="call_notif_tap_to_return">Нажмите, чтобы вернуться к экрану вызова</string>
+    <string name="call_notif_hangup">Завершить вызов</string>
 </resources>

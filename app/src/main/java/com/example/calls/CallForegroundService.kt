@@ -73,7 +73,7 @@ class CallForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, null -> {
-                val partnerName = intent?.getStringExtra(EXTRA_CALLER_NAME) ?: "مكالمة جارية"
+                val partnerName = intent?.getStringExtra(EXTRA_CALLER_NAME) ?: getString(R.string.call_notif_fallback_title)
                 val isVideo = intent?.getBooleanExtra(EXTRA_IS_VIDEO, false) ?: false
                 ensureChannel()
                 val notification = buildNotification(partnerName, isVideo)
@@ -111,10 +111,10 @@ class CallForegroundService : Service() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "المكالمات الجارية - Ayer",
+                getString(R.string.call_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "يعرض حالة المكالمة الصوتية أو المرئية النشطة"
+                description = getString(R.string.call_channel_desc)
                 setSound(null, null)
             }
             nm.createNotificationChannel(channel)
@@ -143,16 +143,20 @@ class CallForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val callLabel = if (isVideo) "مكالمة فيديو جارية" else "مكالمة صوتية جارية"
+        val callLabel = if (isVideo) {
+            getString(R.string.call_notif_video_label)
+        } else {
+            getString(R.string.call_notif_voice_label)
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("$callLabel • $partnerName")
-            .setContentText("اضغط للعودة إلى شاشة المكالمة")
+            .setContentText(getString(R.string.call_notif_tap_to_return))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openPending)
-            .addAction(0, "إنهاء المكالمة", hangupPending)
+            .addAction(0, getString(R.string.call_notif_hangup), hangupPending)
             .build()
     }
 }

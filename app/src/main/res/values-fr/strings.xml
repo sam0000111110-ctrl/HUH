@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Heures de diffusion</string>
     <string name="badge_live_hours_value">%1$s heures</string>
     <string name="badge_live_views_label">Vues au total</string>
+    <string name="call_notif_fallback_title">Appel en cours</string>
+    <string name="call_channel_name">Appels en cours - Ayer</string>
+    <string name="call_channel_desc">Affiche l\'état de l\'appel vocal ou vidéo actif</string>
+    <string name="call_notif_video_label">Appel vidéo en cours</string>
+    <string name="call_notif_voice_label">Appel vocal en cours</string>
+    <string name="call_notif_tap_to_return">Touchez pour revenir à l\'écran d\'appel</string>
+    <string name="call_notif_hangup">Terminer l\'appel</string>
 </resources>
