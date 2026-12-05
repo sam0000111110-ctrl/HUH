@@ -89,6 +89,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.ui.text.asString
+import com.example.ui.text.titleText
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,7 +177,7 @@ fun SearchingReal3DGlobeView(
                 .fillMaxWidth(0.96f),
             destinationLabel = "${destinationCountry.flag} ${countryDisplayName(destinationCountry.code)}",
             chatTypeEmoji = selectedChatType.iconEmoji,
-            chatTypeTitle = selectedChatType.title,
+            chatTypeTitle = selectedChatType.titleText().asString(),
             latencyMs = 22
         )
 
@@ -253,7 +255,7 @@ fun SearchingReal3DGlobeView(
                         border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.5f))
                     ) {
                         Text(
-                            text = "${selectedChatType.iconEmoji} ${selectedChatType.title} (${selectedChatType.cost}🪙)",
+                            text = "${selectedChatType.iconEmoji} ${selectedChatType.titleText().asString()} (${selectedChatType.cost}🪙)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -514,7 +516,11 @@ fun PartnerFoundGlobeZoomView(
                             Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
-                                text = stringResource(R.string.match_opening_chat, chatType.title, chatType.iconEmoji),
+                                text = stringResource(
+                                    R.string.match_opening_chat,
+                                    chatType.titleText().asString(),
+                                    chatType.iconEmoji
+                                ),
                                 fontSize = 11.sp,
                                 color = AyerCyan
                             )

@@ -1508,4 +1508,9 @@
     <string name="dm_verified_vip_desc">Seuls les comptes vérifiés 18+ et les acheteurs de packs VIP</string>
     <string name="dm_nobody_title">Messages privés désactivés</string>
     <string name="dm_nobody_desc">Personne ne peut vous envoyer de message privé</string>
+    <string name="match_chat_video">Vidéo</string>
+    <string name="match_chat_voice">Voix</string>
+    <string name="match_chat_text">Texte</string>
+    <string name="rank_diamond_lv4">Lv.4 Diamant 💎</string>
+    <string name="rank_basic_lv1">Lv.1 🌟</string>
 </resources>
