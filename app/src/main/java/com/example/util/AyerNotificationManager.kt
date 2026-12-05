@@ -24,12 +24,6 @@ object AyerNotificationManager {
     const val CHANNEL_ID_INCOMING_CALLS = "ayer_incoming_calls"
     const val CHANNEL_ID_CALL_ADMIN_ALERTS = "ayer_call_admin_alerts"
 
-    private const val CHANNEL_NAME_INFLUENCER = "إشعارات العمولات والإحالات - Ayer"
-    private const val CHANNEL_NAME_CHAT = "رسائل المحادثات المباشرة - Ayer"
-    private const val CHANNEL_NAME_MISSIONS = "المهمات والمكافآت اليومية - Ayer"
-    private const val CHANNEL_NAME_INCOMING_CALLS = "المكالمات الواردة - Ayer"
-    private const val CHANNEL_NAME_CALL_ADMIN_ALERTS = "تنبيهات إدارة وميزانية المكالمات - Ayer"
-
     fun initNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -37,10 +31,10 @@ object AyerNotificationManager {
             // 1. Influencer Channel
             val influencerChannel = NotificationChannel(
                 CHANNEL_ID_INFLUENCER_ALERTS,
-                CHANNEL_NAME_INFLUENCER,
+                context.getString(R.string.nm_channel_influencer),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "تنبيهات فورية للمؤثرين والوكلاء عند انضمام إحالة جديدة أو استلام دفعة أرباح"
+                description = context.getString(R.string.nm_channel_influencer_desc)
                 enableLights(true)
                 lightColor = Color.MAGENTA
                 enableVibration(true)
@@ -51,10 +45,10 @@ object AyerNotificationManager {
             // 2. Chat Messages Channel
             val chatChannel = NotificationChannel(
                 CHANNEL_ID_CHAT_MESSAGES,
-                CHANNEL_NAME_CHAT,
+                context.getString(R.string.nm_channel_chat),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "تنبيهات فورية عند وصول رسالة نصية أو طلب اتصال من الشركاء والأصدقاء"
+                description = context.getString(R.string.nm_channel_chat_desc)
                 enableLights(true)
                 lightColor = Color.CYAN
                 enableVibration(true)
@@ -65,10 +59,10 @@ object AyerNotificationManager {
             // 3. Daily Missions & Rewards Channel
             val missionsChannel = NotificationChannel(
                 CHANNEL_ID_DAILY_MISSIONS,
-                CHANNEL_NAME_MISSIONS,
+                context.getString(R.string.nm_channel_missions),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "إشعارات عند اكتمال المهمات اليومية واستعداد مكافآت النقاط للاستلام"
+                description = context.getString(R.string.nm_channel_missions_desc)
                 enableLights(true)
                 lightColor = Color.YELLOW
                 enableVibration(true)
@@ -78,10 +72,10 @@ object AyerNotificationManager {
             // 4. Incoming 1-on-1 Calls Channel
             val callChannel = NotificationChannel(
                 CHANNEL_ID_INCOMING_CALLS,
-                CHANNEL_NAME_INCOMING_CALLS,
+                context.getString(R.string.nm_channel_calls),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "تنبيهات المكالمات الصوتية والمرئية الفردية الواردة"
+                description = context.getString(R.string.nm_channel_calls_desc)
                 enableLights(true)
                 lightColor = Color.GREEN
                 enableVibration(true)
@@ -92,10 +86,10 @@ object AyerNotificationManager {
             // 5. Call Budget & Security Admin Alerts Channel
             val callAdminChannel = NotificationChannel(
                 CHANNEL_ID_CALL_ADMIN_ALERTS,
-                CHANNEL_NAME_CALL_ADMIN_ALERTS,
+                context.getString(R.string.nm_channel_call_admin),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "تنبيهات الأدمن حول الميزانية الشهرية للمكالمات أو ارتفاع الفشل أو الاستخدام غير الطبيعي"
+                description = context.getString(R.string.nm_channel_call_admin_desc)
                 enableLights(true)
                 lightColor = Color.RED
                 enableVibration(true)
@@ -128,7 +122,7 @@ object AyerNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_CHAT_MESSAGES)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("💬 رسالة جديدة من $senderName")
+            .setContentTitle(context.getString(R.string.nm_chat_new_message, senderName))
             .setContentText(messageText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -168,9 +162,9 @@ object AyerNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_DAILY_MISSIONS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("🎁 مهمة يومية جاهزة للاستلام!")
-            .setContentText("أكملت '$missionTitle' بنجاح! اضغط لاستلام +$rewardCoins نقطة مجانية 💎")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("أكملت '$missionTitle' بنجاح! اضغط لاستلام +$rewardCoins نقطة مجانية ورصيد فوري في محفظتك."))
+            .setContentTitle(context.getString(R.string.nm_mission_ready_title))
+            .setContentText(context.getString(R.string.nm_mission_ready_text, missionTitle, rewardCoins))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.nm_mission_ready_big, missionTitle, rewardCoins)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSound(soundUri)
             .setColor(0xFFFFB300.toInt()) // Gold
@@ -206,10 +200,10 @@ object AyerNotificationManager {
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         val subText = when (type) {
-            NotificationType.NEW_REFERRAL -> "إحالة جديدة 👥"
-            NotificationType.COMMISSION_PAYOUT -> "دفعة عمولة 💰"
-            NotificationType.WITHDRAWAL_PAID -> "سحب أرباح 🏦"
-            NotificationType.SYSTEM_ALERT -> "نظام Ayer"
+            NotificationType.NEW_REFERRAL -> context.getString(R.string.nm_type_referral)
+            NotificationType.COMMISSION_PAYOUT -> context.getString(R.string.nm_type_commission)
+            NotificationType.WITHDRAWAL_PAID -> context.getString(R.string.nm_type_withdrawal)
+            NotificationType.SYSTEM_ALERT -> context.getString(R.string.nm_type_system)
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_INFLUENCER_ALERTS)
@@ -270,11 +264,21 @@ object AyerNotificationManager {
         val ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        val title = if (isVideo) "📹 مكالمة فيديو واردة من $callerName" else "📞 مكالمة صوتية واردة من $callerName"
+        val title = if (isVideo) {
+            context.getString(R.string.nm_incoming_video, callerName)
+        } else {
+            context.getString(R.string.nm_incoming_audio, callerName)
+        }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_INCOMING_CALLS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
-            .setContentText(if (plan.withCallActions) "رد أو رفض من الإشعار" else "اضغط للرد أو رفض المكالمة")
+            .setContentText(
+                if (plan.withCallActions) {
+                    context.getString(R.string.nm_call_actions_text)
+                } else {
+                    context.getString(R.string.nm_call_plain_text)
+                }
+            )
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSound(ringtoneUri)
@@ -341,8 +345,8 @@ object AyerNotificationManager {
             builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent))
         } else {
             builder
-                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "رفض", declineIntent)
-                .addAction(android.R.drawable.ic_menu_call, "رد", answerIntent)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, context.getString(R.string.nm_decline), declineIntent)
+                .addAction(android.R.drawable.ic_menu_call, context.getString(R.string.nm_answer), answerIntent)
         }
         builder.addPerson(caller)
 

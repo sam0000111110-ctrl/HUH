@@ -36,7 +36,7 @@ class ExampleRobolectricTest {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val channel = manager.getNotificationChannel(AyerNotificationManager.CHANNEL_ID_INFLUENCER_ALERTS)
     assertNotNull(channel)
-    assertEquals("إشعارات العمولات والإحالات - Ayer", channel.name)
+    assertEquals(context.getString(R.string.nm_channel_influencer), channel.name)
   }
 
   @Test
