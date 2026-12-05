@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Aucune formule d\'abonnement n\'est disponible sur Google Play pour le moment.</string>
     <string name="err_subscription_sheet_failed">Impossible d\'ouvrir la fenêtre d\'abonnement (%1$s)</string>
     <string name="err_play_payment_pending">Le paiement est en attente auprès de Google Play. Les points sont ajoutés automatiquement dès confirmation.</string>
+    <string name="notif_fallback_user_name">Utilisateur Ayer</string>
+    <string name="notif_fallback_partner_name">Contact Ayer</string>
+    <string name="notif_fallback_new_message">vous a envoyé un nouveau message</string>
+    <string name="notif_fallback_mission_title">Mission du jour</string>
+    <string name="notif_fallback_earnings_title">Nouveaux gains et commission 💰</string>
+    <string name="notif_fallback_earnings_body">Vos gains ont été ajoutés à votre portefeuille</string>
+    <string name="notif_fallback_generic_body">Nouvelle notification d\'Ayer</string>
 </resources>

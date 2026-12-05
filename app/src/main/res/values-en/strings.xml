@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">No subscription plan is available from Google Play right now.</string>
     <string name="err_subscription_sheet_failed">Couldn\'t open the subscription window (%1$s)</string>
     <string name="err_play_payment_pending">The payment is pending with Google Play. The coins are added automatically once it\'s confirmed.</string>
+    <string name="notif_fallback_user_name">Ayer user</string>
+    <string name="notif_fallback_partner_name">Ayer partner</string>
+    <string name="notif_fallback_new_message">sent you a new message</string>
+    <string name="notif_fallback_mission_title">Daily mission</string>
+    <string name="notif_fallback_earnings_title">New earnings and commission 💰</string>
+    <string name="notif_fallback_earnings_body">Your earnings were added to your wallet</string>
+    <string name="notif_fallback_generic_body">New notification from Ayer</string>
 </resources>

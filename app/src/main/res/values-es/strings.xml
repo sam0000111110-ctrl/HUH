@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Ahora mismo no hay ningún plan de suscripción disponible en Google Play.</string>
     <string name="err_subscription_sheet_failed">No se pudo abrir la ventana de suscripción (%1$s)</string>
     <string name="err_play_payment_pending">El pago está pendiente en Google Play. Los puntos se añaden automáticamente en cuanto se confirme.</string>
+    <string name="notif_fallback_user_name">Usuario de Ayer</string>
+    <string name="notif_fallback_partner_name">Contacto de Ayer</string>
+    <string name="notif_fallback_new_message">te envió un mensaje nuevo</string>
+    <string name="notif_fallback_mission_title">Misión diaria</string>
+    <string name="notif_fallback_earnings_title">Nuevos ingresos y comisión 💰</string>
+    <string name="notif_fallback_earnings_body">Tus ingresos se añadieron a tu cartera</string>
+    <string name="notif_fallback_generic_body">Nueva notificación de Ayer</string>
 </resources>

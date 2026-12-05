@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Derzeit ist kein Abo-Plan von Google Play verfügbar.</string>
     <string name="err_subscription_sheet_failed">Das Abo-Fenster konnte nicht geöffnet werden (%1$s)</string>
     <string name="err_play_payment_pending">Die Zahlung ist bei Google Play noch offen. Die Punkte werden nach der Bestätigung automatisch gutgeschrieben.</string>
+    <string name="notif_fallback_user_name">Ayer-Nutzer</string>
+    <string name="notif_fallback_partner_name">Ayer-Partner</string>
+    <string name="notif_fallback_new_message">hat dir eine neue Nachricht gesendet</string>
+    <string name="notif_fallback_mission_title">Tägliche Mission</string>
+    <string name="notif_fallback_earnings_title">Neue Einnahmen und Provision 💰</string>
+    <string name="notif_fallback_earnings_body">Deine Einnahmen wurden deiner Wallet gutgeschrieben</string>
+    <string name="notif_fallback_generic_body">Neue Benachrichtigung von Ayer</string>
 </resources>

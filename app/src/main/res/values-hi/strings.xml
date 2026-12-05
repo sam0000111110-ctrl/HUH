@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Google Play से अभी कोई सदस्यता प्लान उपलब्ध नहीं है।</string>
     <string name="err_subscription_sheet_failed">सदस्यता विंडो नहीं खुल सकी (%1$s)</string>
     <string name="err_play_payment_pending">भुगतान Google Play पर लंबित है। पुष्टि होते ही पॉइंट अपने आप जुड़ जाएँगे।</string>
+    <string name="notif_fallback_user_name">Ayer उपयोगकर्ता</string>
+    <string name="notif_fallback_partner_name">Ayer साथी</string>
+    <string name="notif_fallback_new_message">ने आपको नया संदेश भेजा</string>
+    <string name="notif_fallback_mission_title">दैनिक मिशन</string>
+    <string name="notif_fallback_earnings_title">नई कमाई और कमीशन 💰</string>
+    <string name="notif_fallback_earnings_body">आपकी कमाई आपके वॉलेट में जोड़ दी गई</string>
+    <string name="notif_fallback_generic_body">Ayer से नई सूचना</string>
 </resources>

@@ -1525,4 +1525,11 @@
     <string name="err_subscription_no_plan">Сейчас нет доступных планов подписки в Google Play.</string>
     <string name="err_subscription_sheet_failed">Не удалось открыть окно подписки (%1$s)</string>
     <string name="err_play_payment_pending">Платёж ожидает подтверждения в Google Play. Баллы добавятся автоматически после подтверждения.</string>
+    <string name="notif_fallback_user_name">Пользователь Ayer</string>
+    <string name="notif_fallback_partner_name">Партнёр в Ayer</string>
+    <string name="notif_fallback_new_message">отправил вам новое сообщение</string>
+    <string name="notif_fallback_mission_title">Задание дня</string>
+    <string name="notif_fallback_earnings_title">Новый доход и комиссия 💰</string>
+    <string name="notif_fallback_earnings_body">Ваш доход добавлен в кошелёк</string>
+    <string name="notif_fallback_generic_body">Новое уведомление от Ayer</string>
 </resources>
