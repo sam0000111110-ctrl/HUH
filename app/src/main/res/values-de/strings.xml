@@ -1494,4 +1494,7 @@
     <string name="wallet_vip_auto_renew">Verlängert sich automatisch über Google Play</string>
     <string name="wallet_vip_no_auto_renew">Verlängert sich nicht automatisch und endet am Ende des bezahlten Zeitraums</string>
     <string name="wallet_vip_subscribe_button">Für %1$s pro Monat abonnieren</string>
+    <string name="cd_logo_friends">HUH-Logo, Freunde</string>
+    <string name="cd_search_streams">Live-Streams durchsuchen</string>
+    <string name="cd_close_search">Suche schließen</string>
 </resources>

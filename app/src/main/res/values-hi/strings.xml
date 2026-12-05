@@ -1494,4 +1494,7 @@
     <string name="wallet_vip_auto_renew">Google Play से अपने आप नवीनीकृत होती है</string>
     <string name="wallet_vip_no_auto_renew">अपने आप नवीनीकृत नहीं होगी; भुगतान की अवधि के अंत में समाप्त हो जाएगी</string>
     <string name="wallet_vip_subscribe_button">%1$s प्रति माह में सदस्यता लें</string>
+    <string name="cd_logo_friends">HUH लोगो, मित्र</string>
+    <string name="cd_search_streams">लाइव स्ट्रीम खोजें</string>
+    <string name="cd_close_search">खोज बंद करें</string>
 </resources>

@@ -1494,4 +1494,7 @@
     <string name="wallet_vip_auto_renew">Google Play üzerinden otomatik yenilenir</string>
     <string name="wallet_vip_no_auto_renew">Otomatik yenilenmez; ödenen dönemin sonunda biter</string>
     <string name="wallet_vip_subscribe_button">Ayda %1$s karşılığında abone ol</string>
+    <string name="cd_logo_friends">HUH logosu, arkadaşlar</string>
+    <string name="cd_search_streams">Canlı yayınlarda ara</string>
+    <string name="cd_close_search">Aramayı kapat</string>
 </resources>
