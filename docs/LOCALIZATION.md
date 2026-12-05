@@ -102,6 +102,9 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   filters on, not display copy; the label the user sees comes from `R.string.category_*`. Changing
   the literal changes what gets written to the backend, so it needs a data migration, not a
   translation.
+  The same applies to the `aliases` in `StreamCategoryFilterBar`: they are the Arabic and English
+  category names a stored stream may carry, used only for matching (the chip label comes from
+  `R.string.category_*`), so they stay as they are.
 
 - **Values written into Firestore documents.** `FirestoreChatService` writes Arabic strings into
   documents other clients read: `lastMessage` ("تم إرسال طلب الصداقة", "تم قبول الصداقة الآن",

@@ -1494,4 +1494,7 @@
     <string name="wallet_vip_auto_renew">Diperpanjang otomatis lewat Google Play</string>
     <string name="wallet_vip_no_auto_renew">Tidak diperpanjang otomatis; berakhir di akhir periode berbayar</string>
     <string name="wallet_vip_subscribe_button">Berlangganan %1$s per bulan</string>
+    <string name="cd_logo_friends">Logo HUH, teman</string>
+    <string name="cd_search_streams">Cari siaran langsung</string>
+    <string name="cd_close_search">Tutup pencarian</string>
 </resources>

@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -646,7 +647,7 @@ fun MainScreenTopBar(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.huh_app_logo_1789389783248),
-                            contentDescription = "HUH Logo - الأصدقاء",
+                            contentDescription = stringResource(R.string.cd_logo_friends),
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(8.dp))
@@ -671,7 +672,7 @@ fun MainScreenTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "بحث في البثوث",
+                                contentDescription = stringResource(R.string.cd_search_streams),
                                 tint = HuhTheme.colors.gold,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -699,7 +700,7 @@ fun MainScreenTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "إغلاق البحث",
+                                contentDescription = stringResource(R.string.cd_close_search),
                                 tint = HuhTheme.colors.textSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
