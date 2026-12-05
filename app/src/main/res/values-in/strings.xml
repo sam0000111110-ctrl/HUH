@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Poin dipotong dan konten terbuka!</string>
     <string name="report_reason_child_safety">Keselamatan anak: konten yang melibatkan anak di bawah umur atau eksploitasi anak</string>
     <string name="vm_report_sent_child_safety">Laporan dikirim ke tim moderasi sebagai kasus keselamatan anak yang mendesak</string>
+    <string name="lb_title">Papan peringkat dan kreator 🏆</string>
+    <string name="lb_subtitle">Host diperingkat berdasarkan total poin</string>
+    <string name="lb_refresh">Segarkan papan peringkat</string>
+    <string name="lb_tab_global">Peringkat global 🌍</string>
+    <string name="lb_tab_agency">Peringkat agensi berlian 🏢</string>
+    <string name="lb_range_today">Hari ini</string>
+    <string name="lb_range_week">Minggu ini</string>
+    <string name="lb_range_all">Sepanjang waktu</string>
+    <string name="lb_live_badge">Langsung 🔴</string>
+    <string name="lb_followers_count">%1$d pengikut</string>
+    <string name="lb_your_rank_title">Peringkatmu saat ini ⭐</string>
+    <string name="lb_you">Kamu</string>
+    <string name="lb_cta_share">Siaran langsung dan ikut setiap hari untuk naik ke puncak</string>
+    <string name="lb_your_points">Poin yang dihitung</string>
 </resources>

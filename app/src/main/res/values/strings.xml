@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">تم خصم النقاط وفتح المحتوى بنجاح!</string>
     <string name="report_reason_child_safety">سلامة الأطفال: محتوى يخص قاصرين أو استغلال أطفال 🛡️</string>
     <string name="vm_report_sent_child_safety">تم إرسال البلاغ إلى فريق الإشراف كحالة سلامة أطفال بأولوية قصوى 🛡️</string>
+    <string name="lb_title">لوحة المتصدرين وصُنّاع المحتوى 🏆</string>
+    <string name="lb_subtitle">ترتيب المضيفين بحسب إجمالي النقاط المكتسبة</string>
+    <string name="lb_refresh">تحديث الترتيب</string>
+    <string name="lb_tab_global">الترتيب العالمي 🌍</string>
+    <string name="lb_tab_agency">ترتيب الوكالة الماسية 🏢</string>
+    <string name="lb_range_today">اليوم</string>
+    <string name="lb_range_week">هذا الأسبوع</string>
+    <string name="lb_range_all">كل الأوقات</string>
+    <string name="lb_live_badge">مباشر 🔴</string>
+    <string name="lb_followers_count">%1$d متابع</string>
+    <string name="lb_your_rank_title">موقعك الحالي في الترتيب ⭐</string>
+    <string name="lb_you">أنت</string>
+    <string name="lb_cta_share">شارك بالبثوث والتفاعل اليومي لتصعد للمراكز الأولى</string>
+    <string name="lb_your_points">نقاطك المحسوبة</string>
 </resources>

@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Pontos descontados e conteúdo desbloqueado!</string>
     <string name="report_reason_child_safety">Segurança infantil: conteúdo com menores ou exploração infantil</string>
     <string name="vm_report_sent_child_safety">Denúncia enviada à equipe de moderação como caso urgente de segurança infantil</string>
+    <string name="lb_title">Ranking e criadores 🏆</string>
+    <string name="lb_subtitle">Anfitriões classificados por pontos totais</string>
+    <string name="lb_refresh">Atualizar ranking</string>
+    <string name="lb_tab_global">Ranking global 🌍</string>
+    <string name="lb_tab_agency">Ranking da agência diamante 🏢</string>
+    <string name="lb_range_today">Hoje</string>
+    <string name="lb_range_week">Esta semana</string>
+    <string name="lb_range_all">Todo o período</string>
+    <string name="lb_live_badge">Ao vivo 🔴</string>
+    <string name="lb_followers_count">%1$d seguidores</string>
+    <string name="lb_your_rank_title">Sua posição atual ⭐</string>
+    <string name="lb_you">Você</string>
+    <string name="lb_cta_share">Transmita e participe todos os dias para subir ao topo</string>
+    <string name="lb_your_points">Seus pontos contados</string>
 </resources>

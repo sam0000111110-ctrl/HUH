@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Points déduits et contenu débloqué !</string>
     <string name="report_reason_child_safety">Protection de l\'enfance : contenu impliquant un mineur ou exploitation d\'enfants</string>
     <string name="vm_report_sent_child_safety">Signalement envoyé à l\'équipe de modération comme cas urgent de protection de l\'enfance</string>
+    <string name="lb_title">Classement et créateurs 🏆</string>
+    <string name="lb_subtitle">Hôtes classés par points cumulés</string>
+    <string name="lb_refresh">Actualiser le classement</string>
+    <string name="lb_tab_global">Classement mondial 🌍</string>
+    <string name="lb_tab_agency">Classement de l\'agence diamant 🏢</string>
+    <string name="lb_range_today">Aujourd\'hui</string>
+    <string name="lb_range_week">Cette semaine</string>
+    <string name="lb_range_all">Tous les temps</string>
+    <string name="lb_live_badge">En direct 🔴</string>
+    <string name="lb_followers_count">%1$d abonnés</string>
+    <string name="lb_your_rank_title">Ta position actuelle ⭐</string>
+    <string name="lb_you">Toi</string>
+    <string name="lb_cta_share">Diffuse et participe chaque jour pour grimper dans le classement</string>
+    <string name="lb_your_points">Tes points comptés</string>
 </resources>

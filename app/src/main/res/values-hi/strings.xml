@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">पॉइंट कटे और सामग्री खुल गई!</string>
     <string name="report_reason_child_safety">बाल सुरक्षा: नाबालिग से जुड़ी सामग्री या बाल शोषण</string>
     <string name="vm_report_sent_child_safety">रिपोर्ट बाल सुरक्षा के अत्यावश्यक मामले के रूप में मॉडरेशन टीम को भेजी गई</string>
+    <string name="lb_title">लीडरबोर्ड और क्रिएटर 🏆</string>
+    <string name="lb_subtitle">कुल कमाए अंकों के अनुसार मेज़बानों की रैंकिंग</string>
+    <string name="lb_refresh">लीडरबोर्ड रीफ़्रेश करें</string>
+    <string name="lb_tab_global">वैश्विक रैंकिंग 🌍</string>
+    <string name="lb_tab_agency">डायमंड एजेंसी रैंकिंग 🏢</string>
+    <string name="lb_range_today">आज</string>
+    <string name="lb_range_week">इस हफ़्ते</string>
+    <string name="lb_range_all">अब तक</string>
+    <string name="lb_live_badge">लाइव 🔴</string>
+    <string name="lb_followers_count">%1$d फ़ॉलोअर</string>
+    <string name="lb_your_rank_title">आपकी मौजूदा रैंक ⭐</string>
+    <string name="lb_you">आप</string>
+    <string name="lb_cta_share">ऊपर पहुँचने के लिए रोज़ लाइव जाएँ और भाग लें</string>
+    <string name="lb_your_points">आपके गिने गए अंक</string>
 </resources>

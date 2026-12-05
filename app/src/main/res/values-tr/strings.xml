@@ -1312,4 +1312,18 @@
     <string name="vm_unlock_success">Puan düşüldü ve içerik açıldı!</string>
     <string name="report_reason_child_safety">Çocuk güvenliği: reşit olmayanları içeren içerik veya çocuk istismarı</string>
     <string name="vm_report_sent_child_safety">Bildirim, acil çocuk güvenliği vakası olarak moderasyon ekibine gönderildi</string>
+    <string name="lb_title">Liderlik tablosu ve içerik üreticileri 🏆</string>
+    <string name="lb_subtitle">Sunucular toplam kazanılan puana göre sıralanır</string>
+    <string name="lb_refresh">Liderlik tablosunu yenile</string>
+    <string name="lb_tab_global">Küresel sıralama 🌍</string>
+    <string name="lb_tab_agency">Elmas ajans sıralaması 🏢</string>
+    <string name="lb_range_today">Bugün</string>
+    <string name="lb_range_week">Bu hafta</string>
+    <string name="lb_range_all">Tüm zamanlar</string>
+    <string name="lb_live_badge">Canlı 🔴</string>
+    <string name="lb_followers_count">%1$d takipçi</string>
+    <string name="lb_your_rank_title">Mevcut sıralaman ⭐</string>
+    <string name="lb_you">Sen</string>
+    <string name="lb_cta_share">Zirveye çıkmak için her gün yayına katıl</string>
+    <string name="lb_your_points">Sayılan puanların</string>
 </resources>
