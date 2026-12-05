@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,12 +48,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -64,7 +67,7 @@ import kotlinx.coroutines.launch
 
 data class SocialShareTarget(
     val id: String,
-    val name: String,
+    @StringRes val nameRes: Int,
     val packageName: String,
     val iconEmoji: String,
     val brandColor: Color
@@ -73,42 +76,42 @@ data class SocialShareTarget(
 val SupportedSocialMediaPlatforms = listOf(
     SocialShareTarget(
         id = "whatsapp",
-        name = "واتساب",
+        nameRes = R.string.share_target_whatsapp,
         packageName = "com.whatsapp",
         iconEmoji = "💬",
         brandColor = Color(0xFF25D366)
     ),
     SocialShareTarget(
         id = "telegram",
-        name = "تيليجرام",
+        nameRes = R.string.share_target_telegram,
         packageName = "org.telegram.messenger",
         iconEmoji = "✈️",
         brandColor = Color(0xFF2AABEE)
     ),
     SocialShareTarget(
         id = "x",
-        name = "X (تويتر)",
+        nameRes = R.string.share_target_x,
         packageName = "com.twitter.android",
         iconEmoji = "𝕏",
         brandColor = Color(0xFF1DA1F2)
     ),
     SocialShareTarget(
         id = "facebook",
-        name = "فيسبوك",
+        nameRes = R.string.share_target_facebook,
         packageName = "com.facebook.katana",
         iconEmoji = "👥",
         brandColor = Color(0xFF1877F2)
     ),
     SocialShareTarget(
         id = "instagram",
-        name = "انستغرام",
+        nameRes = R.string.share_target_instagram,
         packageName = "com.instagram.android",
         iconEmoji = "📸",
         brandColor = Color(0xFFE1306C)
     ),
     SocialShareTarget(
         id = "snapchat",
-        name = "سناب شات",
+        nameRes = R.string.share_target_snapchat,
         packageName = "com.snapchat.android",
         iconEmoji = "👻",
         brandColor = Color(0xFFFFFC00)
@@ -131,7 +134,7 @@ fun LiveStreamShareSheet(
     var isCopied by remember { mutableStateOf(false) }
 
     val streamShareUrl = "https://ayer.app/live/${stream.id}"
-    val shareMessageText = "🔴 انضم الآن لبث ${stream.hostName} على تطبيق Ayer!\n«${stream.title}»\nرابط البث: $streamShareUrl"
+    val shareMessageText = stringResource(R.string.share_message, stream.hostName, stream.title, streamShareUrl)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -170,13 +173,13 @@ fun LiveStreamShareSheet(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "مشاركة البث المباشر",
+                            text = stringResource(R.string.share_sheet_title),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "شارك بث ${stream.hostName} مع أصدقائك عبر المنصات",
+                            text = stringResource(R.string.share_sheet_subtitle, stream.hostName),
                             fontSize = 12.sp,
                             color = Color(0xFF94A3B8)
                         )
@@ -221,7 +224,7 @@ fun LiveStreamShareSheet(
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "المضيف: ${stream.hostName}",
+                                text = stringResource(R.string.share_host, stream.hostName),
                                 fontSize = 11.sp,
                                 color = AyerGold,
                                 fontWeight = FontWeight.SemiBold
@@ -241,7 +244,7 @@ fun LiveStreamShareSheet(
 
             // Social Media Platforms Horizontal List
             Text(
-                text = "مشاركة مباشرة للتطبيقات:",
+                text = stringResource(R.string.share_direct_apps),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFCBD5E1)
@@ -281,7 +284,7 @@ fun LiveStreamShareSheet(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = platform.name,
+                            text = stringResource(platform.nameRes),
                             fontSize = 11.sp,
                             color = Color.White,
                             fontWeight = FontWeight.Medium,
@@ -295,7 +298,7 @@ fun LiveStreamShareSheet(
 
             // Copy Link Bar with feedback
             Text(
-                text = "أو نسخ رابط البث المباشر:",
+                text = stringResource(R.string.share_copy_section),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFCBD5E1)
@@ -355,7 +358,7 @@ fun LiveStreamShareSheet(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (isCopied) "تم النسخ! ✓" else "نسخ الرابط",
+                            text = if (isCopied) stringResource(R.string.share_copied) else stringResource(R.string.share_copy_link),
                             color = if (isCopied) Color(0xFF00E676) else AyerCyan,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -396,7 +399,7 @@ fun LiveStreamShareSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "خيارات مشاركة أخرى عبر النظام...",
+                        text = stringResource(R.string.share_other_options),
                         fontSize = 12.sp,
                         color = Color(0xFFCBD5E1),
                         fontWeight = FontWeight.Medium
@@ -414,9 +417,9 @@ fun LiveStreamShareSheet(
  */
 private fun copyStreamLink(context: Context, url: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    val clip = ClipData.newPlainText("رابط بث Ayer", url)
+    val clip = ClipData.newPlainText(context.getString(R.string.share_clip_label), url)
     clipboard?.setPrimaryClip(clip)
-    Toast.makeText(context, "تم نسخ رابط البث إلى الحافظة بنجاح 📋", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.share_toast_copied), Toast.LENGTH_SHORT).show()
 }
 
 /**
@@ -432,7 +435,7 @@ private fun launchSocialShare(
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             setPackage(platform.packageName)
-            putExtra(Intent.EXTRA_SUBJECT, "بث مباشر على Ayer")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_subject))
             putExtra(Intent.EXTRA_TEXT, textToShare)
         }
         context.startActivity(intent)
@@ -440,10 +443,10 @@ private fun launchSocialShare(
         // Fallback: If app is not installed, launch the standard system chooser
         val chooserIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "بث مباشر على Ayer")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_subject))
             putExtra(Intent.EXTRA_TEXT, textToShare)
         }
-        val chooser = Intent.createChooser(chooserIntent, "مشاركة عبر ${platform.name}")
+        val chooser = Intent.createChooser(chooserIntent, context.getString(R.string.share_chooser_platform, context.getString(platform.nameRes)))
         context.startActivity(chooser)
     }
 }
@@ -454,9 +457,9 @@ private fun launchSocialShare(
 private fun openSystemSharesheet(context: Context, textToShare: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "بث مباشر على Ayer")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_subject))
         putExtra(Intent.EXTRA_TEXT, textToShare)
     }
-    val shareIntent = Intent.createChooser(sendIntent, "مشاركة البث المباشر عبر")
+    val shareIntent = Intent.createChooser(sendIntent, context.getString(R.string.share_chooser_system))
     context.startActivity(shareIntent)
 }
