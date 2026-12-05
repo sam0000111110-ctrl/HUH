@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -139,7 +141,7 @@ fun LiveStreamModerationSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Shield,
-                            contentDescription = "درع الإشراف",
+                            contentDescription = stringResource(R.string.mod_shield_desc),
                             tint = Color.White,
                             modifier = Modifier.size(22.dp)
                         )
@@ -147,13 +149,13 @@ fun LiveStreamModerationSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "لوحة إشراف البث 🛡️",
+                            text = stringResource(R.string.mod_title),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "حظر المستخدمين، الكلمات المحظورة، ومسح المحادثة فورياً",
+                            text = stringResource(R.string.mod_subtitle),
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8)
                         )
@@ -169,7 +171,7 @@ fun LiveStreamModerationSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق",
+                        contentDescription = stringResource(R.string.friends_close),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -180,9 +182,9 @@ fun LiveStreamModerationSheet(
 
             // Navigation Tabs (0: Blocked Users, 1: Restricted Keywords, 2: Chat Moderation)
             val tabs = listOf(
-                "المستخدمون المحظورون (${blockedUsers.size})",
-                "الكلمات المقيدة (${restrictedKeywords.size})",
-                "إدارة المحادثة 🧹"
+                stringResource(R.string.mod_tab_blocked, blockedUsers.size),
+                stringResource(R.string.mod_tab_keywords, restrictedKeywords.size),
+                stringResource(R.string.mod_tab_chat)
             )
 
             TabRow(
@@ -233,7 +235,7 @@ fun LiveStreamModerationSheet(
                                 value = newUserToBlockInput,
                                 onValueChange = { newUserToBlockInput = it },
                                 placeholder = {
-                                    Text("اكتب اسم المستخدم لحظره...", fontSize = 12.sp, color = Color.Gray)
+                                    Text(stringResource(R.string.mod_block_hint), fontSize = 12.sp, color = Color.Gray)
                                 },
                                 singleLine = true,
                                 modifier = Modifier
@@ -272,7 +274,7 @@ fun LiveStreamModerationSheet(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("حظر", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(stringResource(R.string.mod_block_action), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
 
@@ -281,7 +283,7 @@ fun LiveStreamModerationSheet(
                         // Quick action: Active Viewers List with 1-tap block
                         if (activeViewers.isNotEmpty()) {
                             Text(
-                                text = "المشاهدون النشطون في البث (انقر للحظر السريع):",
+                                text = stringResource(R.string.mod_active_viewers),
                                 fontSize = 11.sp,
                                 color = Color(0xFF94A3B8),
                                 modifier = Modifier.padding(bottom = 6.dp)
@@ -300,7 +302,7 @@ fun LiveStreamModerationSheet(
                                         },
                                         label = {
                                             Text(
-                                                text = if (isBlocked) "$viewer (محظور)" else viewer,
+                                                text = if (isBlocked) stringResource(R.string.mod_viewer_blocked, viewer) else viewer,
                                                 fontSize = 11.sp
                                             )
                                         },
@@ -326,7 +328,7 @@ fun LiveStreamModerationSheet(
 
                         // Blocked Users List
                         Text(
-                            text = "قائمة المحظورين حالياً:",
+                            text = stringResource(R.string.mod_blocked_list_title),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AyerGold
@@ -350,7 +352,7 @@ fun LiveStreamModerationSheet(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "لا يوجد أي مستخدم محظور في هذا البث",
+                                        text = stringResource(R.string.mod_blocked_empty),
                                         fontSize = 12.sp,
                                         color = Color.LightGray
                                     )
@@ -400,7 +402,7 @@ fun LiveStreamModerationSheet(
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                                 modifier = Modifier.height(30.dp).testTag("unblock_button_$user")
                                             ) {
-                                                Text("إلغاء الحظر", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Text(stringResource(R.string.mod_unblock), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -414,7 +416,7 @@ fun LiveStreamModerationSheet(
                 1 -> {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "أي رسالة تحتوي على هذه الكلمات سيتم فلترتها ومنع ظهورها تلقائياً للمشاهدين 🚫",
+                            text = stringResource(R.string.mod_keywords_hint),
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8)
                         )
@@ -429,7 +431,7 @@ fun LiveStreamModerationSheet(
                                 value = newKeywordInput,
                                 onValueChange = { newKeywordInput = it },
                                 placeholder = {
-                                    Text("أضف كلمة أو عبارة مقيدة جديدة...", fontSize = 12.sp, color = Color.Gray)
+                                    Text(stringResource(R.string.mod_keyword_input_hint), fontSize = 12.sp, color = Color.Gray)
                                 },
                                 singleLine = true,
                                 modifier = Modifier
@@ -468,7 +470,7 @@ fun LiveStreamModerationSheet(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("إضافة", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                Text(stringResource(R.string.mod_add), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                             }
                         }
 
@@ -476,7 +478,7 @@ fun LiveStreamModerationSheet(
 
                         // Keyword Chips Grid
                         Text(
-                            text = "قائمة الكلمات والعبارات المحظورة (${restrictedKeywords.size}):",
+                            text = stringResource(R.string.mod_keywords_list_title, restrictedKeywords.size),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AyerGold
@@ -496,7 +498,7 @@ fun LiveStreamModerationSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "لا توجد كلمات مقيدة حالياً. أضف كلمات لمنع الإساءة.",
+                                        text = stringResource(R.string.mod_keywords_empty),
                                         fontSize = 12.sp,
                                         color = Color.LightGray
                                     )
@@ -539,7 +541,7 @@ fun LiveStreamModerationSheet(
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         Icon(
                                                             imageVector = Icons.Default.Close,
-                                                            contentDescription = "حذف الكلمة",
+                                                            contentDescription = stringResource(R.string.mod_delete_keyword),
                                                             tint = Color(0xFFEF4444),
                                                             modifier = Modifier
                                                                 .size(14.dp)
@@ -590,7 +592,7 @@ fun LiveStreamModerationSheet(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 Text(
-                                    text = "مسح سجل محادثة البث فورياً 🧹",
+                                    text = stringResource(R.string.mod_clear_chat_title),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -599,7 +601,7 @@ fun LiveStreamModerationSheet(
                                 Spacer(modifier = Modifier.height(6.dp))
 
                                 Text(
-                                    text = "سيؤدي هذا الإجراء إلى حذف جميع الرسائل السابقة فورياً من شاشة البث لدى جميع المشاهدين في الوقت الفعلي مع إشعار نظام أمان.",
+                                    text = stringResource(R.string.mod_clear_chat_body),
                                     fontSize = 11.sp,
                                     color = Color(0xFF94A3B8),
                                     textAlign = TextAlign.Center,
@@ -625,7 +627,7 @@ fun LiveStreamModerationSheet(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "مسح المحادثة الآن (Clear Chat)",
+                                        text = stringResource(R.string.mod_clear_chat_action),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
@@ -656,13 +658,13 @@ fun LiveStreamModerationSheet(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "نظام الحماية الفوري نشط",
+                                        text = stringResource(R.string.mod_protection_active),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AyerCyan
                                     )
                                     Text(
-                                        text = "يتم فحص كل تعليق فور إرساله ضد قائمة الكلمات المقيدة والمستخدمين المحظورين.",
+                                        text = stringResource(R.string.mod_protection_desc),
                                         fontSize = 10.sp,
                                         color = Color(0xFF94A3B8)
                                     )
@@ -685,12 +687,12 @@ fun LiveStreamModerationSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(imageVector = Icons.Default.DeleteSweep, contentDescription = null, tint = Color(0xFFEF4444))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("تأكيد مسح محادثة البث", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.mod_confirm_title), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Text(
-                    "هل أنت متأكد من رغبتك في مسح جميع رسائل المحادثة الحالية؟ لا يمكن التراجع عن هذا الإجراء وسيتم تنظيف الشاشة لجميع المشاهدين فوراً.",
+                    stringResource(R.string.mod_confirm_body),
                     fontSize = 13.sp,
                     color = Color.LightGray
                 )
@@ -704,12 +706,12 @@ fun LiveStreamModerationSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                     modifier = Modifier.testTag("confirm_clear_chat_dialog_button")
                 ) {
-                    Text("نعم، امسح المحادثة", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.mod_confirm_yes), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmClearChatDialog = false }) {
-                    Text("إلغاء", color = Color.White)
+                    Text(stringResource(R.string.friends_cancel), color = Color.White)
                 }
             },
             containerColor = Color(0xFF1E293B),
