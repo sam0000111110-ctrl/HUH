@@ -1257,4 +1257,16 @@
     <string name="vm_call_quality_adaptive">Автоматическое адаптивное качество включено (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Режим экономии трафика включён (360p) 📶</string>
     <string name="vm_call_quality_hd">Включено лучшее качество, Full HD (1080p) 💎</string>
+    <string name="vm_admin_commission_updated">Глобальная комиссия агентств обновлена до %1$s % (доля платформы %2$s %)</string>
+    <string name="vm_admin_verification_updated">Статус проверки (18+) изменён на %1$s</string>
+    <string name="vm_admin_payout_updated">Статус запроса на выплату изменён на %1$s</string>
+    <string name="vm_admin_permissions_updated">Разрешения аккаунта %1$s обновлены</string>
+    <string name="vm_admin_account_status_updated">Статус аккаунта изменён на %1$s, активные сеансы завершены</string>
+    <string name="vm_admin_host_request_updated">Заявка ведущего изменена на %1$s</string>
+    <string name="vm_admin_moderation_sample_decided">Образец автоматической модерации рассмотрен (%1$s)</string>
+    <string name="vm_admin_report_resolved">Жалоба закрыта (%1$s)</string>
+    <string name="vm_call_log_missed">Пропущенный или отменённый звонок с %1$s (0 секунд)</string>
+    <string name="vm_call_log_declined">Звонок с %1$s отклонён</string>
+    <string name="vm_call_log_failed">Звонок с %1$s не состоялся</string>
+    <string name="vm_call_log_ended_duration">Звонок завершён (фактическая длительность: %1$s мин %2$s с)</string>
 </resources>

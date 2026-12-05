@@ -1257,4 +1257,16 @@
     <string name="vm_call_quality_adaptive">Otomatik uyarlanabilir kalite açık (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Bant genişliği tasarrufu için veri tasarrufu açık (360p) 📶</string>
     <string name="vm_call_quality_hd">En iyi kalite açık, Full HD video (1080p) 💎</string>
+    <string name="vm_admin_commission_updated">Genel ajans komisyonu %1$s% olarak güncellendi (platform payı %2$s%)</string>
+    <string name="vm_admin_verification_updated">Doğrulama durumu (18+) %1$s olarak değiştirildi</string>
+    <string name="vm_admin_payout_updated">Ödeme talebi durumu %1$s olarak değiştirildi</string>
+    <string name="vm_admin_permissions_updated">%1$s hesabının izinleri güncellendi</string>
+    <string name="vm_admin_account_status_updated">Hesap durumu %1$s olarak değiştirildi ve etkin oturumları sonlandırıldı</string>
+    <string name="vm_admin_host_request_updated">Sunucu başvurusu %1$s olarak değiştirildi</string>
+    <string name="vm_admin_moderation_sample_decided">Otomatik moderasyon örneği karara bağlandı (%1$s)</string>
+    <string name="vm_admin_report_resolved">Bildirim sonuçlandırıldı (%1$s)</string>
+    <string name="vm_call_log_missed">%1$s ile cevapsız/iptal arama (0 saniye)</string>
+    <string name="vm_call_log_declined">%1$s ile arama reddedildi</string>
+    <string name="vm_call_log_failed">%1$s ile arama tamamlanamadı</string>
+    <string name="vm_call_log_ended_duration">Arama sona erdi (gerçek süre: %1$s dk %2$s sn)</string>
 </resources>
