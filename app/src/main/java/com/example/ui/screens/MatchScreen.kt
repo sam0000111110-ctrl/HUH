@@ -249,29 +249,32 @@ fun MatchScreen(
     }
 }
 
+/**
+ * A country the user can filter matches by. [code] is the value the backend knows and the only
+ * identity of the row; the display name always comes from resources through [countryDisplayName],
+ * so no Arabic copy lives in this list.
+ */
 data class CountryFilterItem(
     val code: String,
-    val name: String,
     val flag: String,
-    val capital: String,
     val costExtra: Int
 )
 
 val AYER_AVAILABLE_COUNTRIES = listOf(
-    CountryFilterItem("ANY", "كل العالم", "🌐", "العالم", 0),
-    CountryFilterItem("SA", "السعودية", "🇸🇦", "الرياض", 2),
-    CountryFilterItem("EG", "مصر", "🇪🇬", "القاهرة", 2),
-    CountryFilterItem("AE", "الإمارات", "🇦🇪", "دبي", 2),
-    CountryFilterItem("KW", "الكويت", "🇰🇼", "الكويت", 2),
-    CountryFilterItem("QA", "قطر", "🇶🇦", "الدوحة", 2),
-    CountryFilterItem("BH", "البحرين", "🇧🇭", "المنامة", 2),
-    CountryFilterItem("OM", "عُمان", "🇴🇲", "مسقط", 2),
-    CountryFilterItem("JO", "الأردن", "🇯🇴", "عمّان", 2),
-    CountryFilterItem("MA", "المغرب", "🇲🇦", "الرباط", 2)
+    CountryFilterItem("ANY", "🌐", 0),
+    CountryFilterItem("SA", "🇸🇦", 2),
+    CountryFilterItem("EG", "🇪🇬", 2),
+    CountryFilterItem("AE", "🇦🇪", 2),
+    CountryFilterItem("KW", "🇰🇼", 2),
+    CountryFilterItem("QA", "🇶🇦", 2),
+    CountryFilterItem("BH", "🇧🇭", 2),
+    CountryFilterItem("OM", "🇴🇲", 2),
+    CountryFilterItem("JO", "🇯🇴", 2),
+    CountryFilterItem("MA", "🇲🇦", 2)
 )
 
 @Composable
-private fun countryDisplayName(code: String): String = stringResource(
+fun countryDisplayName(code: String): String = stringResource(
     when (code) {
         "SA" -> R.string.country_sa
         "EG" -> R.string.country_eg
@@ -581,7 +584,7 @@ fun CompactTransparentFilterBar(
                                 Text(text = country.flag, fontSize = 16.sp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = country.name,
+                                    text = countryDisplayName(country.code),
                                     fontSize = 12.sp,
                                     fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isPicked) AyerGold else HuhTheme.colors.textPrimary

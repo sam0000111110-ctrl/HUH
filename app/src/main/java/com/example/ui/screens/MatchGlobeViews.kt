@@ -173,7 +173,7 @@ fun SearchingReal3DGlobeView(
         ConnectingStatusBanner(
             modifier = Modifier
                 .fillMaxWidth(0.96f),
-            destinationLabel = "${destinationCountry.flag} ${destinationCountry.name}",
+            destinationLabel = "${destinationCountry.flag} ${countryDisplayName(destinationCountry.code)}",
             chatTypeEmoji = selectedChatType.iconEmoji,
             chatTypeTitle = selectedChatType.title,
             latencyMs = 22
@@ -262,7 +262,7 @@ fun SearchingReal3DGlobeView(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.match_destination, destinationCountry.flag, destinationCountry.name),
+                        text = stringResource(R.string.match_destination, destinationCountry.flag, countryDisplayName(destinationCountry.code)),
                         fontSize = 12.sp,
                         color = Color.White
                     )
