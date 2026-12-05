@@ -78,6 +78,14 @@ Each row: what CI already proves (L1), what must be checked by hand (L2) with pa
 - L3: `PAYOUTS_ENABLED` only after KYC, tax and licensing decisions. Watch payments-alerts daily for the first week.
 - Rollback: `PAYOUTS_ENABLED=false` stops new payouts, it does not claw back paid ones.
 
+### Play RTDN authentication (`PLAY_RTDN_AUTH`, default `secret`)
+
+A Pub/Sub push subscription cannot send the `x-rtdn-secret` header the route checks today; it can send a Google-signed OIDC token (https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions). `PLAY_RTDN_AUTH=oidc` (or `either` while switching) makes the route accept that token. Needs `PLAY_RTDN_OIDC_AUDIENCE` (the audience set on the subscription) and `PLAY_RTDN_OIDC_EMAIL` (the push auth service account); without both it fails closed.
+- L1: `backend/test/rtdnOidc.test.js` (valid token, wrong audience, wrong email, wrong issuer, expired, bad signature, unconfigured, all three modes on the real route) with a locally generated key. Google's real JWKS was not contacted by any test.
+- L2: create the push subscription with an auth service account and audience, press Send Test Message in Play Console (Monetize > Monetization setup), expect the delivery to return 200 in `either` mode. Then a real refund in a license-tester account must claw back coins.
+- L3: after a week of clean deliveries in `either`, switch to `oidc`.
+- Rollback: `PLAY_RTDN_AUTH=secret` (the default) and restart.
+
 ### Calls (reliability flags)
 
 Everything is unit tested and simulated in CI only. CI cannot see a real call. Before ANY call flag is on for anyone, run this baseline on two devices with the flags OFF, and record the numbers. It is the control the later results are compared against.
