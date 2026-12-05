@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Land und Stadt sind in der Partnersuche jetzt ausgeblendet 🌍</string>
     <string name="vm_match_location_shown">Land und Stadt werden angezeigt 📍</string>
     <string name="vm_paid_content_paused">Das Freischalten bezahlter Inhalte ist während der Prüfung pausiert.</string>
+    <string name="vm_subscription_confirm_failed">Der Server konnte das Abo nicht bestätigen.</string>
+    <string name="vm_chat_clear_failed">Der Chat konnte nicht gelöscht werden.</string>
+    <string name="vm_daily_points_already_claimed">Du hast die Punkte für heute schon abgeholt. Komm morgen wieder.</string>
+    <string name="vm_host_apply_failed">Der Host-Antrag konnte nicht gesendet werden.</string>
+    <string name="vm_commission_update_failed">Die Provision konnte nicht aktualisiert werden</string>
+    <string name="vm_verification_status_update_failed">Der Prüfstatus konnte nicht aktualisiert werden</string>
+    <string name="vm_payout_status_update_failed">Die Auszahlungsanfrage konnte nicht aktualisiert werden</string>
+    <string name="vm_permissions_update_failed">Die Berechtigungen konnten nicht aktualisiert werden</string>
+    <string name="vm_account_status_update_failed">Der Kontostatus konnte nicht aktualisiert werden</string>
+    <string name="vm_host_review_failed">Der Host-Antrag konnte nicht geprüft werden</string>
+    <string name="vm_moderation_sample_review_failed">Die Moderationsprobe konnte nicht geprüft werden</string>
+    <string name="vm_report_resolve_failed">Die Meldung konnte nicht abgeschlossen werden</string>
+    <string name="vm_friend_request_send_failed">Die Freundschaftsanfrage konnte nicht gesendet werden</string>
+    <string name="vm_image_send_failed">Das Bild konnte nicht gesendet werden.</string>
+    <string name="vm_video_send_failed">Das Video konnte nicht gesendet werden.</string>
+    <string name="vm_voice_note_send_failed">Die Sprachnachricht konnte nicht gesendet werden.</string>
 </resources>

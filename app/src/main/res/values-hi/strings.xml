@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">मैचमेकिंग में देश और शहर अब छिपे हैं 🌍</string>
     <string name="vm_match_location_shown">देश और शहर दिखाए जाएँगे 📍</string>
     <string name="vm_paid_content_paused">समीक्षा के दौरान सशुल्क सामग्री खोलना रोका गया है।</string>
+    <string name="vm_subscription_confirm_failed">सर्वर सदस्यता की पुष्टि नहीं कर सका।</string>
+    <string name="vm_chat_clear_failed">बातचीत साफ़ नहीं हो सकी।</string>
+    <string name="vm_daily_points_already_claimed">आप आज के पॉइंट पहले ही ले चुके हैं। कल फिर आएँ।</string>
+    <string name="vm_host_apply_failed">होस्ट आवेदन सबमिट नहीं हो सका।</string>
+    <string name="vm_commission_update_failed">कमीशन अपडेट नहीं हो सका</string>
+    <string name="vm_verification_status_update_failed">सत्यापन स्थिति अपडेट नहीं हो सकी</string>
+    <string name="vm_payout_status_update_failed">भुगतान अनुरोध अपडेट नहीं हो सका</string>
+    <string name="vm_permissions_update_failed">अनुमतियाँ अपडेट नहीं हो सकीं</string>
+    <string name="vm_account_status_update_failed">खाता स्थिति अपडेट नहीं हो सकी</string>
+    <string name="vm_host_review_failed">होस्ट आवेदन की समीक्षा नहीं हो सकी</string>
+    <string name="vm_moderation_sample_review_failed">मॉडरेशन नमूने की समीक्षा नहीं हो सकी</string>
+    <string name="vm_report_resolve_failed">रिपोर्ट हल नहीं हो सकी</string>
+    <string name="vm_friend_request_send_failed">मित्र अनुरोध नहीं भेजा जा सका</string>
+    <string name="vm_image_send_failed">तस्वीर नहीं भेजी जा सकी।</string>
+    <string name="vm_video_send_failed">वीडियो नहीं भेजा जा सका।</string>
+    <string name="vm_voice_note_send_failed">वॉइस नोट नहीं भेजा जा सका।</string>
 </resources>

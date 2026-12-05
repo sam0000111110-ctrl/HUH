@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Страна и город теперь скрыты при подборе 🌍</string>
     <string name="vm_match_location_shown">Страна и город будут показаны 📍</string>
     <string name="vm_paid_content_paused">Разблокировка платного контента приостановлена на время проверки.</string>
+    <string name="vm_subscription_confirm_failed">Сервер не смог подтвердить подписку.</string>
+    <string name="vm_chat_clear_failed">Не удалось очистить переписку.</string>
+    <string name="vm_daily_points_already_claimed">Вы уже получили баллы за сегодня. Возвращайтесь завтра.</string>
+    <string name="vm_host_apply_failed">Не удалось отправить заявку ведущего.</string>
+    <string name="vm_commission_update_failed">Не удалось обновить комиссию</string>
+    <string name="vm_verification_status_update_failed">Не удалось обновить статус проверки</string>
+    <string name="vm_payout_status_update_failed">Не удалось обновить запрос на выплату</string>
+    <string name="vm_permissions_update_failed">Не удалось обновить разрешения</string>
+    <string name="vm_account_status_update_failed">Не удалось обновить статус аккаунта</string>
+    <string name="vm_host_review_failed">Не удалось рассмотреть заявку ведущего</string>
+    <string name="vm_moderation_sample_review_failed">Не удалось рассмотреть образец модерации</string>
+    <string name="vm_report_resolve_failed">Не удалось закрыть жалобу</string>
+    <string name="vm_friend_request_send_failed">Не удалось отправить заявку в друзья</string>
+    <string name="vm_image_send_failed">Не удалось отправить изображение.</string>
+    <string name="vm_video_send_failed">Не удалось отправить видео.</string>
+    <string name="vm_voice_note_send_failed">Не удалось отправить голосовое сообщение.</string>
 </resources>

@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Negara dan kota kini disembunyikan dalam pencocokan 🌍</string>
     <string name="vm_match_location_shown">Negara dan kota akan ditampilkan 📍</string>
     <string name="vm_paid_content_paused">Pembukaan konten berbayar dijeda selama peninjauan.</string>
+    <string name="vm_subscription_confirm_failed">Server tidak bisa mengonfirmasi langganan.</string>
+    <string name="vm_chat_clear_failed">Tidak bisa menghapus obrolan.</string>
+    <string name="vm_daily_points_already_claimed">Poin hari ini sudah Anda klaim. Kembali besok.</string>
+    <string name="vm_host_apply_failed">Lamaran host tidak bisa dikirim.</string>
+    <string name="vm_commission_update_failed">Komisi tidak bisa diperbarui</string>
+    <string name="vm_verification_status_update_failed">Status verifikasi tidak bisa diperbarui</string>
+    <string name="vm_payout_status_update_failed">Permintaan pencairan tidak bisa diperbarui</string>
+    <string name="vm_permissions_update_failed">Izin tidak bisa diperbarui</string>
+    <string name="vm_account_status_update_failed">Status akun tidak bisa diperbarui</string>
+    <string name="vm_host_review_failed">Lamaran host tidak bisa ditinjau</string>
+    <string name="vm_moderation_sample_review_failed">Sampel moderasi tidak bisa ditinjau</string>
+    <string name="vm_report_resolve_failed">Laporan tidak bisa diselesaikan</string>
+    <string name="vm_friend_request_send_failed">Permintaan pertemanan tidak bisa dikirim</string>
+    <string name="vm_image_send_failed">Gambar tidak bisa dikirim.</string>
+    <string name="vm_video_send_failed">Video tidak bisa dikirim.</string>
+    <string name="vm_voice_note_send_failed">Pesan suara tidak bisa dikirim.</string>
 </resources>

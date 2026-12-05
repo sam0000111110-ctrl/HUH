@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Eşleştirmede ülke ve şehir artık gizli 🌍</string>
     <string name="vm_match_location_shown">Ülke ve şehir gösterilecek 📍</string>
     <string name="vm_paid_content_paused">Ücretli içerik açma inceleme sırasında duraklatıldı.</string>
+    <string name="vm_subscription_confirm_failed">Sunucu aboneliği doğrulayamadı.</string>
+    <string name="vm_chat_clear_failed">Sohbet temizlenemedi.</string>
+    <string name="vm_daily_points_already_claimed">Bugünün puanlarını zaten aldınız. Yarın tekrar gelin.</string>
+    <string name="vm_host_apply_failed">Sunucu başvurusu gönderilemedi.</string>
+    <string name="vm_commission_update_failed">Komisyon güncellenemedi</string>
+    <string name="vm_verification_status_update_failed">Doğrulama durumu güncellenemedi</string>
+    <string name="vm_payout_status_update_failed">Ödeme talebi güncellenemedi</string>
+    <string name="vm_permissions_update_failed">İzinler güncellenemedi</string>
+    <string name="vm_account_status_update_failed">Hesap durumu güncellenemedi</string>
+    <string name="vm_host_review_failed">Sunucu başvurusu incelenemedi</string>
+    <string name="vm_moderation_sample_review_failed">Moderasyon örneği incelenemedi</string>
+    <string name="vm_report_resolve_failed">Bildirim sonuçlandırılamadı</string>
+    <string name="vm_friend_request_send_failed">Arkadaşlık isteği gönderilemedi</string>
+    <string name="vm_image_send_failed">Görsel gönderilemedi.</string>
+    <string name="vm_video_send_failed">Video gönderilemedi.</string>
+    <string name="vm_voice_note_send_failed">Sesli mesaj gönderilemedi.</string>
 </resources>

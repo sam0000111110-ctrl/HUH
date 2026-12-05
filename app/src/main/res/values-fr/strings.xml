@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Le pays et la ville sont masqués dans la mise en relation 🌍</string>
     <string name="vm_match_location_shown">Le pays et la ville seront affichés 📍</string>
     <string name="vm_paid_content_paused">Le déblocage de contenu payant est suspendu pendant la vérification.</string>
+    <string name="vm_subscription_confirm_failed">Le serveur n\'a pas pu confirmer l\'abonnement.</string>
+    <string name="vm_chat_clear_failed">Impossible d\'effacer la conversation.</string>
+    <string name="vm_daily_points_already_claimed">Tu as déjà récupéré les points du jour. Reviens demain.</string>
+    <string name="vm_host_apply_failed">La candidature d\'hôte n\'a pas pu être envoyée.</string>
+    <string name="vm_commission_update_failed">Impossible de mettre à jour la commission</string>
+    <string name="vm_verification_status_update_failed">Impossible de mettre à jour le statut de vérification</string>
+    <string name="vm_payout_status_update_failed">Impossible de mettre à jour la demande de retrait</string>
+    <string name="vm_permissions_update_failed">Impossible de mettre à jour les autorisations</string>
+    <string name="vm_account_status_update_failed">Impossible de mettre à jour le statut du compte</string>
+    <string name="vm_host_review_failed">Impossible d\'examiner la candidature d\'hôte</string>
+    <string name="vm_moderation_sample_review_failed">Impossible d\'examiner l\'échantillon de modération</string>
+    <string name="vm_report_resolve_failed">Impossible de traiter le signalement</string>
+    <string name="vm_friend_request_send_failed">Impossible d\'envoyer la demande d\'ami</string>
+    <string name="vm_image_send_failed">Impossible d\'envoyer l\'image.</string>
+    <string name="vm_video_send_failed">Impossible d\'envoyer la vidéo.</string>
+    <string name="vm_voice_note_send_failed">Impossible d\'envoyer le message vocal.</string>
 </resources>

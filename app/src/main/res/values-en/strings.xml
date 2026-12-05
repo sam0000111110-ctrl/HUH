@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">Country and city are now hidden in matchmaking 🌍</string>
     <string name="vm_match_location_shown">Country and city will be shown 📍</string>
     <string name="vm_paid_content_paused">Paid content unlocking is paused while it is under review.</string>
+    <string name="vm_subscription_confirm_failed">The server could not confirm the subscription.</string>
+    <string name="vm_chat_clear_failed">Could not clear the conversation.</string>
+    <string name="vm_daily_points_already_claimed">You already claimed today\'s points. Come back tomorrow.</string>
+    <string name="vm_host_apply_failed">Could not submit the host application.</string>
+    <string name="vm_commission_update_failed">Could not update the commission</string>
+    <string name="vm_verification_status_update_failed">Could not update the verification status</string>
+    <string name="vm_payout_status_update_failed">Could not update the payout request</string>
+    <string name="vm_permissions_update_failed">Could not update the permissions</string>
+    <string name="vm_account_status_update_failed">Could not update the account status</string>
+    <string name="vm_host_review_failed">Could not review the host application</string>
+    <string name="vm_moderation_sample_review_failed">Could not review the moderation sample</string>
+    <string name="vm_report_resolve_failed">Could not resolve the report</string>
+    <string name="vm_friend_request_send_failed">Could not send the friend request</string>
+    <string name="vm_image_send_failed">Could not send the image.</string>
+    <string name="vm_video_send_failed">Could not send the video.</string>
+    <string name="vm_voice_note_send_failed">Could not send the voice note.</string>
 </resources>
