@@ -1514,4 +1514,15 @@
     <string name="rank_diamond_lv4">Lv.4 Diamante 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Perfil de Ayer | Citas y transmisión en vivo\n━━━━━━━━━━━━━━━━━━━━\n👤 Nombre: %1$s\n🎖️ Nivel: Lv.%2$d (%3$s)\n👑 Rango: %4$s\n📍 País: %5$s\n💎 Saldo de puntos: %6$d puntos\n🔥 Racha diaria: %7$d días seguidos\n🌐 Código de invitación: %8$s\n\nÚnete a Ayer para transmisiones en vivo y chats:\n%9$s</string>
+    <string name="err_play_store_unavailable_coins">Google Play no está disponible en este dispositivo ahora mismo. No se pueden recargar puntos sin verificación oficial.</string>
+    <string name="err_play_price_loading">Cargando los precios del paquete (%1$s) desde Google Play. Inténtalo en un momento.</string>
+    <string name="err_play_payment_sheet_failed">No se pudo abrir la ventana de pago (%1$s)</string>
+    <string name="err_play_purchase_cancelled">La compra se canceló.</string>
+    <string name="err_play_payment_failed">No se pudo completar el pago con Google Play: %1$s</string>
+    <string name="err_play_store_unavailable_subscription">Google Play no está disponible en este dispositivo ahora mismo. La suscripción no se puede activar sin verificación oficial.</string>
+    <string name="err_subscription_unavailable">La suscripción mensual no está disponible ahora mismo.</string>
+    <string name="err_subscription_loading">Cargando los detalles de la suscripción desde Google Play. Inténtalo en un momento.</string>
+    <string name="err_subscription_no_plan">Ahora mismo no hay ningún plan de suscripción disponible en Google Play.</string>
+    <string name="err_subscription_sheet_failed">No se pudo abrir la ventana de suscripción (%1$s)</string>
+    <string name="err_play_payment_pending">El pago está pendiente en Google Play. Los puntos se añaden automáticamente en cuanto se confirme.</string>
 </resources>

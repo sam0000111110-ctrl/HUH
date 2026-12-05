@@ -14,6 +14,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.example.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +56,9 @@ class PlayBillingManager(
             return digest.joinToString("") { "%02x".format(it) }
         }
     }
+
+    // Kept so the error copy can come from resources; the client itself uses applicationContext.
+    private val appContext: Context = context.applicationContext
 
     private val _isBillingReady = MutableStateFlow(false)
     val isBillingReady: StateFlow<Boolean> = _isBillingReady.asStateFlow()
@@ -160,13 +164,13 @@ class PlayBillingManager(
     fun launchPurchaseFlow(activity: Activity?, productId: String, userUid: String? = null) {
         val client = billingClient
         if (client == null || !client.isReady || activity == null) {
-            onBillingError("متجر Google Play غير متاح على هذا الجهاز حالياً. لا يمكن شحن النقاط بدون تحقق رسمي.")
+            onBillingError(appContext.getString(R.string.err_play_store_unavailable_coins))
             return
         }
         val details = productDetailsById[productId]
         if (details == null) {
             queryProductCatalog()
-            onBillingError("جاري تحميل أسعار باقة ($productId) من متجر Google Play. يرجى المحاولة بعد لحظات.")
+            onBillingError(appContext.getString(R.string.err_play_price_loading, productId))
             return
         }
 
@@ -184,7 +188,7 @@ class PlayBillingManager(
 
         val result = client.launchBillingFlow(activity, flowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            onBillingError("تعذر فتح نافذة الدفع (${result.debugMessage})")
+            onBillingError(appContext.getString(R.string.err_play_payment_sheet_failed, result.debugMessage))
         }
     }
 
@@ -194,10 +198,10 @@ class PlayBillingManager(
                 purchases?.forEach { handlePurchase(it) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                onBillingError("تم إلغاء عملية الشراء.")
+                onBillingError(appContext.getString(R.string.err_play_purchase_cancelled))
             }
             else -> {
-                onBillingError("تعذر إتمام الدفع عبر Google Play: ${billingResult.debugMessage}")
+                onBillingError(appContext.getString(R.string.err_play_payment_failed, billingResult.debugMessage))
             }
         }
     }
@@ -266,22 +270,22 @@ class PlayBillingManager(
     fun launchSubscriptionFlow(activity: Activity?, productId: String, userUid: String? = null) {
         val client = billingClient
         if (client == null || !client.isReady || activity == null) {
-            onBillingError("متجر Google Play غير متاح على هذا الجهاز حالياً. لا يمكن تفعيل الاشتراك بدون تحقق رسمي.")
+            onBillingError(appContext.getString(R.string.err_play_store_unavailable_subscription))
             return
         }
         if (!subscriptionsEnabled) {
-            onBillingError("الاشتراك الشهري غير متاح حالياً.")
+            onBillingError(appContext.getString(R.string.err_subscription_unavailable))
             return
         }
         val details = subscriptionDetailsById[productId]
         if (details == null) {
             querySubscriptionProducts()
-            onBillingError("جاري تحميل تفاصيل الاشتراك من متجر Google Play. يرجى المحاولة بعد لحظات.")
+            onBillingError(appContext.getString(R.string.err_subscription_loading))
             return
         }
         val offerToken = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
         if (offerToken.isNullOrBlank()) {
-            onBillingError("لا توجد خطة اشتراك متاحة من متجر Google Play حالياً.")
+            onBillingError(appContext.getString(R.string.err_subscription_no_plan))
             return
         }
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -295,7 +299,7 @@ class PlayBillingManager(
         }
         val result = client.launchBillingFlow(activity, flowParamsBuilder.build())
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            onBillingError("تعذر فتح نافذة الاشتراك (${result.debugMessage})")
+            onBillingError(appContext.getString(R.string.err_subscription_sheet_failed, result.debugMessage))
         }
     }
 
@@ -308,7 +312,7 @@ class PlayBillingManager(
                 }
             }
             Purchase.PurchaseState.PENDING -> {
-                onBillingError("عملية الدفع قيد الانتظار لدى Google Play. ستُضاف النقاط تلقائياً فور التفعيل.")
+                onBillingError(appContext.getString(R.string.err_play_payment_pending))
             }
             else -> Unit
         }
