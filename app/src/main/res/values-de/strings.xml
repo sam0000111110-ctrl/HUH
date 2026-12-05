@@ -1513,4 +1513,5 @@
     <string name="match_chat_text">Text</string>
     <string name="rank_diamond_lv4">Lv.4 Diamant 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <string name="profile_share_text">🌟 Ayer-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rang: %4$s\n📍 Land: %5$s\n💎 Punktestand: %6$d Punkte\n🔥 Tages-Serie: %7$d Tage in Folge\n🌐 Einladungscode: %8$s\n\nKomm zu Ayer für Live-Streams und Chats:\n%9$s</string>
 </resources>

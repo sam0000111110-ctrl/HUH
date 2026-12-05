@@ -1513,4 +1513,5 @@
     <string name="match_chat_text">Texto</string>
     <string name="rank_diamond_lv4">Lv.4 Diamante 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <string name="profile_share_text">🌟 Perfil Ayer | Encontros e transmissão em direto\n━━━━━━━━━━━━━━━━━━━━\n👤 Nome: %1$s\n🎖️ Nível: Lv.%2$d (%3$s)\n👑 Cargo: %4$s\n📍 País: %5$s\n💎 Saldo de pontos: %6$d pontos\n🔥 Sequência diária: %7$d dias seguidos\n🌐 Código de convite: %8$s\n\nJunta-te ao Ayer para transmissões em direto e conversas:\n%9$s</string>
 </resources>

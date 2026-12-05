@@ -143,7 +143,3 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
   real device first, because a missing glyph renders as a box.
 - The store listing, privacy policy and the web pages.
-- The profile share text in `UserProfileScreen` is one Arabic template (name, level, rank, country,
-  points, streak, invite code) handed to the system share sheet. It is user-facing copy, so it needs
-  its own pass: the template moves to resources with a positional arg per value, and its rank line
-  then uses `agencyLevelText()` like the in-app badges.

@@ -1513,4 +1513,5 @@
     <string name="match_chat_text">Metin</string>
     <string name="rank_diamond_lv4">Lv.4 Elmas 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <string name="profile_share_text">🌟 Ayer profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n👑 Rütbe: %4$s\n📍 Ülke: %5$s\n💎 Puan bakiyesi: %6$d puan\n🔥 Günlük seri: %7$d gün üst üste\n🌐 Davet kodu: %8$s\n\nCanlı yayın ve sohbet için Ayer\'e katıl:\n%9$s</string>
 </resources>
