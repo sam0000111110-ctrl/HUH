@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">País e cidade agora estão ocultos no pareamento 🌍</string>
     <string name="vm_match_location_shown">País e cidade serão exibidos 📍</string>
     <string name="vm_paid_content_paused">O desbloqueio de conteúdo pago está pausado durante a revisão.</string>
+    <string name="vm_subscription_confirm_failed">O servidor não conseguiu confirmar a assinatura.</string>
+    <string name="vm_chat_clear_failed">Não foi possível apagar a conversa.</string>
+    <string name="vm_daily_points_already_claimed">Você já resgatou os pontos de hoje. Volte amanhã.</string>
+    <string name="vm_host_apply_failed">Não foi possível enviar a candidatura de anfitrião.</string>
+    <string name="vm_commission_update_failed">Não foi possível atualizar a comissão</string>
+    <string name="vm_verification_status_update_failed">Não foi possível atualizar o status de verificação</string>
+    <string name="vm_payout_status_update_failed">Não foi possível atualizar a solicitação de saque</string>
+    <string name="vm_permissions_update_failed">Não foi possível atualizar as permissões</string>
+    <string name="vm_account_status_update_failed">Não foi possível atualizar o status da conta</string>
+    <string name="vm_host_review_failed">Não foi possível revisar a candidatura de anfitrião</string>
+    <string name="vm_moderation_sample_review_failed">Não foi possível revisar a amostra de moderação</string>
+    <string name="vm_report_resolve_failed">Não foi possível resolver a denúncia</string>
+    <string name="vm_friend_request_send_failed">Não foi possível enviar o pedido de amizade</string>
+    <string name="vm_image_send_failed">Não foi possível enviar a imagem.</string>
+    <string name="vm_video_send_failed">Não foi possível enviar o vídeo.</string>
+    <string name="vm_voice_note_send_failed">Não foi possível enviar o recado de voz.</string>
 </resources>

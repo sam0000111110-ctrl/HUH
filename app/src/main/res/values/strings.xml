@@ -1215,4 +1215,20 @@
     <string name="vm_match_location_hidden">تم إخفاء الدولة والمدينة في المطابقة 🌍</string>
     <string name="vm_match_location_shown">سيتم إظهار الدولة والمدينة 📍</string>
     <string name="vm_paid_content_paused">ميزة فتح المحتوى المدفوع متوقفة مؤقتاً أثناء المراجعة.</string>
+    <string name="vm_subscription_confirm_failed">تعذر تأكيد الاشتراك من الخادم.</string>
+    <string name="vm_chat_clear_failed">تعذر مسح المحادثة.</string>
+    <string name="vm_daily_points_already_claimed">لقد استلمت نقاط اليوم بالفعل! عُد غداً.</string>
+    <string name="vm_host_apply_failed">تعذر تقديم طلب المضيف.</string>
+    <string name="vm_commission_update_failed">تعذر تحديث العمولة</string>
+    <string name="vm_verification_status_update_failed">تعذر تحديث حالة التحقق</string>
+    <string name="vm_payout_status_update_failed">تعذر تحديث طلب السحب</string>
+    <string name="vm_permissions_update_failed">تعذر تحديث الصلاحيات</string>
+    <string name="vm_account_status_update_failed">تعذر تحديث حالة الحساب</string>
+    <string name="vm_host_review_failed">تعذر مراجعة طلب المضيف</string>
+    <string name="vm_moderation_sample_review_failed">تعذر مراجعة عينة الفحص</string>
+    <string name="vm_report_resolve_failed">تعذر البت في البلاغ</string>
+    <string name="vm_friend_request_send_failed">تعذر إرسال طلب الصداقة</string>
+    <string name="vm_image_send_failed">تعذر إرسال الصورة.</string>
+    <string name="vm_video_send_failed">تعذر إرسال الفيديو.</string>
+    <string name="vm_voice_note_send_failed">تعذر إرسال الرسالة الصوتية.</string>
 </resources>
