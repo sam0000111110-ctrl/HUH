@@ -1,6 +1,6 @@
 # Local CI runner for HUH: current state and safe design
 
-Status: design only. Nothing in this PR changes CI. Sam has not yet confirmed he wants it switched on.
+Status: Sam said yes (2026-12-05). The runner image and compose already existed; this change adds the automatic GitHub-hosted fallback (`.github/workflows/ci-fallback.yml`) and ordered setup steps in `docs/local-ci.md`. The switch stays off (`HUH_USE_LOCAL_RUNNER=0`) until Sam registers the runner and flips it himself.
 
 ## Facts first (checked 2026-12-05 against the GitHub API and the repo)
 
@@ -24,7 +24,7 @@ Status: design only. Nothing in this PR changes CI. Sam has not yet confirmed he
 ## Gaps against Sam's rules
 
 1. Registration uses a fine-grained token with Administration read/write on the repo, stored in `runner/.env` on his PC. That token can change repo settings, so it is stronger than a one-hour registration token. Safer: he types a fresh registration token (valid one hour) for each start, or stores the PAT in a Docker secret with a short expiry. Decision for Sam.
-2. No automatic fallback when the PC is off. With the variable at `1`, jobs wait in the queue (docs/local-ci.md says up to about 24 hours). Today the fallback is manual: set the variable back to `0`. A scheduled check that flips it automatically needs a workflow with permission to write repository variables, which means another token. Not designed in yet.
+2. Fallback when the PC is off: added in `ci-fallback.yml`. Every 10 minutes, on GitHub-hosted, it looks for CI jobs that asked for the self-hosted runner and have waited over 10 minutes, cancels that run and dispatches the same CI on GitHub-hosted for the branch. It uses the built-in token only. NOT tested end to end: it only matters once the variable is `1`, and the first real test is turning the runner off during a PR. A cancelled run stays in the PR's check list next to the new one; how GitHub weighs them for a required check was not verified, so read the latest `CI gate` conclusion.
 3. "Only my own PRs and pushes": the current expression allows any same-repo pull request. With a public repo, only collaborators can open those, so this holds as long as collaborator access stays limited. Keep "Require approval for all external contributors" enabled in Settings, Actions, General. I did not verify that setting (the API token may not read it).
 4. A runner inside a container still runs workflow code from the branch. Anyone who can push a branch to the repo can run code on the PC. Keep the collaborator list to Sam only.
 

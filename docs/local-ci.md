@@ -84,3 +84,22 @@ collaborators" ← "Require approval for all external contributors". وصلاح�
 توكن الـ workflow على `read` بس، ومفيش صلاحية approve للـ PRs من التوكن.
 
 لو الريبو رجع private في يوم، الشرط الرابع (head repo) بيفضل مفيد كحماية زيادة.
+
+## 3) ترتيب التشغيل (Windows PowerShell + WSL) والرجوع لـ GitHub تلقائيا
+
+التوكن بتعمله انت بنفسك وبتكتبه في الملف على جهازك بس. ما تبعتوش في أي شات ولا تحطه في الريبو.
+- Fine-grained PAT على ريبو `sam0000111110-ctrl/HUH` فقط (مش اللي فيه مشروع تاني، ومش inconnect)، صلاحية Administration: Read and write، مدة انتهاء 30 يوم.
+- لو أي توكن اتبعت في شات، اعتبره اتسرب: امسحه من GitHub واعمل واحد جديد.
+
+1. PowerShell: `wsl` (يفتح WSL)
+2. WSL: `cd ~/HUH && git pull origin main`
+3. WSL: `cp runner/.env.example runner/.env && nano runner/.env` (الصق التوكن، احفظ)
+4. WSL: `docker compose -f runner/docker-compose.runner.yml up -d --build` ثم `docker logs -f huh-ci-runner` لحد "Listening for Jobs"
+5. على GitHub: Settings، Actions، General، "Fork pull request workflows from outside collaborators" = Require approval for all external contributors
+6. على GitHub: Settings، Secrets and variables، Actions، Variables: `HUH_USE_LOCAL_RUNNER` = `1`
+
+للرجوع لـ GitHub فورا: غيّر `HUH_USE_LOCAL_RUNNER` لـ `0` (وبعدها `docker compose -f runner/docker-compose.runner.yml down` لو عايز توقف الكونتينر).
+
+لو الجهاز اتقفل والمتغير `1`: الـ workflow اسمه `CI fallback` بيشتغل على GitHub كل 10 دقايق، ولو لقى job مستني الـ runner أكتر من 10 دقايق بيلغي الـ run ويشغّل نفس الـ CI على GitHub، فـ "CI gate" بيطلع نتيجته على نفس الـ commit. ده اتكتب لكن لسه ما اتجربش فعليا.
+
+العزل: الكونتينر مالوش أي mount (لا oozox ولا classify-app ولا keystore ولا docker socket)، الـ PRs من fork وDependabot وأي تشغيل يدوي بتروح GitHub دايما.
