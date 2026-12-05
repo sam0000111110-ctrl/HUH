@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d ungelesene Benachrichtigungen</item>
         <item quantity="other">%1$d ungelesene Benachrichtigungen</item>
     </plurals>
+    <string name="err_login_required">Anmeldung erforderlich</string>
+    <string name="err_login_required_first">Bitte melde dich zuerst an.</string>
+    <string name="err_login_invalid">Eine gültige Anmeldung ist erforderlich</string>
+    <string name="err_login_google_subscription">Bitte melde dich mit einem Google-Konto an, bevor du abonnierst.</string>
+    <string name="err_login_google_purchase">Bitte melde dich mit einem Google-Konto an, bevor du kaufst.</string>
+    <string name="err_admin_server_unavailable">Der Admin-Server ist nicht bereit</string>
+    <string name="err_stream_server_unavailable">Der Streaming-Server ist nicht bereit</string>
+    <string name="err_match_server_unavailable">Der Matching-Server ist nicht bereit</string>
+    <string name="err_moderation_server_unavailable">Der Moderations-Server ist nicht bereit</string>
+    <string name="err_agency_server_unavailable">Der Agentur-Server ist nicht erreichbar</string>
+    <string name="err_finance_server_unavailable">Der Finanz-Server ist nicht bereit</string>
+    <string name="err_server_unavailable">Der Server ist nicht bereit</string>
 </resources>

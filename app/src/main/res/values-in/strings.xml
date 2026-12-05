@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d notifikasi belum dibaca</item>
         <item quantity="other">%1$d notifikasi belum dibaca</item>
     </plurals>
+    <string name="err_login_required">Perlu masuk</string>
+    <string name="err_login_required_first">Silakan masuk terlebih dahulu.</string>
+    <string name="err_login_invalid">Perlu masuk yang valid</string>
+    <string name="err_login_google_subscription">Masuk dengan akun Google sebelum berlangganan.</string>
+    <string name="err_login_google_purchase">Masuk dengan akun Google sebelum membeli.</string>
+    <string name="err_admin_server_unavailable">Server admin belum siap</string>
+    <string name="err_stream_server_unavailable">Server siaran belum siap</string>
+    <string name="err_match_server_unavailable">Server pencocokan belum siap</string>
+    <string name="err_moderation_server_unavailable">Server moderasi belum siap</string>
+    <string name="err_agency_server_unavailable">Server agensi tidak dapat dijangkau</string>
+    <string name="err_finance_server_unavailable">Server keuangan belum siap</string>
+    <string name="err_server_unavailable">Server belum siap</string>
 </resources>

@@ -89,7 +89,7 @@ internal fun AyerViewModel.requestBankPayout(
             _uiNotice.value = msg(R.string.vm_payout_requested_detail, amountCoins, String.format(Locale.US, "%.2f", amountCoins / 250.0))
             onComplete(true)
         } else {
-            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_request_failed)
+            _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_payout_request_failed)
             onComplete(false)
         }
     }
@@ -107,7 +107,7 @@ internal fun AyerViewModel.updateAgentCommissionFromAdmin(percent: Int) {
             res.getOrNull()?.let { _adminEconomyConfig.value = it }
             msg(R.string.vm_admin_commission_updated, percent, res.getOrNull()?.platformCommissionPercent ?: 30)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_commission_update_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_commission_update_failed)
         }
     }
 }
@@ -133,7 +133,7 @@ internal fun AyerViewModel.saveBadgeLevelsFromAdmin(levels: List<com.example.dat
             _uiNotice.value = msg(R.string.vm_badge_levels_saved)
             refreshMyBadgeStatus()
         } else {
-            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_badge_levels_save_failed)
+            _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_badge_levels_save_failed)
         }
     }
 }
@@ -150,7 +150,7 @@ internal fun AyerViewModel.recruitNewSubAgent(name: String, country: String) {
             _activeInAppNotification.value = notif
             _uiNotice.value = msg(R.string.vm_subagent_registered, name)
         } else {
-            _uiNotice.value = res.exceptionOrNull()?.message ?: msg(R.string.vm_sub_agent_add_failed)
+            _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_sub_agent_add_failed)
         }
     }
 }
@@ -218,7 +218,7 @@ internal fun AyerViewModel.reviewAgeVerificationAdmin(targetUid: String, decisio
             loadAdminQueues()
             msg(R.string.vm_admin_verification_updated, decision)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_verification_status_update_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_verification_status_update_failed)
         }
     }
 }
@@ -235,7 +235,7 @@ internal fun AyerViewModel.reviewPayoutAdmin(requestId: String, decision: String
             loadAdminQueues()
             msg(R.string.vm_admin_payout_updated, decision)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_payout_status_update_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_payout_status_update_failed)
         }
     }
 }
@@ -274,7 +274,7 @@ internal fun AyerViewModel.updateUserRolesAdmin(
             loadAdminQueues()
             msg(R.string.vm_admin_permissions_updated, targetUid)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_permissions_update_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_permissions_update_failed)
         }
     }
 }
@@ -291,7 +291,7 @@ internal fun AyerViewModel.updateUserStatusAdmin(targetUid: String, status: Stri
             loadAdminQueues()
             msg(R.string.vm_admin_account_status_updated, status)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_account_status_update_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_account_status_update_failed)
         }
     }
 }
@@ -308,7 +308,7 @@ internal fun AyerViewModel.reviewHostApplicationAdmin(targetUid: String, decisio
             loadAdminQueues()
             msg(R.string.vm_admin_host_request_updated, decision)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_host_review_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_host_review_failed)
         }
     }
 }
@@ -325,7 +325,7 @@ internal fun AyerViewModel.reviewModerationSampleAdmin(sampleId: String, decisio
             loadAdminQueues()
             msg(R.string.vm_admin_moderation_sample_decided, decision)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_moderation_sample_review_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_moderation_sample_review_failed)
         }
     }
 }
@@ -342,7 +342,7 @@ internal fun AyerViewModel.resolveReportAdmin(reportId: String, status: String, 
             loadAdminQueues()
             msg(R.string.vm_admin_report_resolved, actionTaken)
         } else {
-            res.exceptionOrNull()?.message ?: msg(R.string.vm_report_resolve_failed)
+            noticeFor(res.exceptionOrNull(), R.string.vm_report_resolve_failed)
         }
     }
 }
@@ -387,7 +387,7 @@ internal fun AyerViewModel.submitAgeVerification(dob: String, acceptedTerms: Boo
                 }
             },
             onFailure = { err ->
-                _ageVerificationError.value = err.message ?: msg(R.string.vm_age_request_failed)
+                _ageVerificationError.value = noticeFor(err, R.string.vm_age_request_failed)
             }
         )
     }

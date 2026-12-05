@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d अपठित सूचनाएँ</item>
         <item quantity="other">%1$d अपठित सूचनाएँ</item>
     </plurals>
+    <string name="err_login_required">साइन इन आवश्यक है</string>
+    <string name="err_login_required_first">कृपया पहले साइन इन करें।</string>
+    <string name="err_login_invalid">मान्य साइन इन आवश्यक है</string>
+    <string name="err_login_google_subscription">सदस्यता लेने से पहले Google खाते से साइन इन करें।</string>
+    <string name="err_login_google_purchase">खरीदने से पहले Google खाते से साइन इन करें।</string>
+    <string name="err_admin_server_unavailable">एडमिन सर्वर तैयार नहीं है</string>
+    <string name="err_stream_server_unavailable">स्ट्रीम सर्वर तैयार नहीं है</string>
+    <string name="err_match_server_unavailable">मैचिंग सर्वर तैयार नहीं है</string>
+    <string name="err_moderation_server_unavailable">मॉडरेशन सर्वर तैयार नहीं है</string>
+    <string name="err_agency_server_unavailable">एजेंसी सर्वर उपलब्ध नहीं है</string>
+    <string name="err_finance_server_unavailable">वित्तीय सर्वर तैयार नहीं है</string>
+    <string name="err_server_unavailable">सर्वर तैयार नहीं है</string>
 </resources>

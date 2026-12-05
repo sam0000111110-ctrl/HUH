@@ -2,6 +2,8 @@ package com.example.data.repository
 
 import android.content.Context
 import com.example.BuildConfig
+import com.example.R
+import com.example.data.AyerError
 import org.json.JSONObject
 import com.example.data.local.NotificationDao
 import com.example.data.local.PendingWriteDao
@@ -876,7 +878,7 @@ class AyerRepository(
      */
     suspend fun purchaseProfileBoost(amountCoins: Int): Result<Long> {
         val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن الشراء بدون اتصال بالخادم المالي."))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول أولاً."))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required_first))
         return try {
             val res = api.buyProfileBoost(
                 bearer,
@@ -915,7 +917,7 @@ class AyerRepository(
         orderId: String?
     ): Result<PlaySubscriptionGrant> {
         val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن تفعيل الاشتراك بدون الاتصال بخادم التحقق الرسمي."))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول بحساب Google قبل الاشتراك."))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_google_subscription))
         return try {
             val res = api.verifyPlaySubscription(
                 bearer,
@@ -944,8 +946,8 @@ class AyerRepository(
     }
 
     suspend fun refreshWalletFromBackend(): Result<Unit> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("الخادم المالي غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل دخول صالح"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
         return try {
             val res = api.getWalletSummary(bearer)
             if (res.isSuccessful && res.body() != null) {
@@ -971,7 +973,7 @@ class AyerRepository(
         orderId: String?
     ): Result<PlayPurchaseCredit> {
         val api = platformApi ?: return Result.failure(IllegalStateException("لا يمكن شحن النقاط بدون الاتصال بخادم التحقق الرسمي."))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول بحساب Google قبل الشراء."))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_google_purchase))
         return try {
             val res = api.verifyPlayPurchase(
                 bearer,
@@ -1001,7 +1003,7 @@ class AyerRepository(
 
     suspend fun claimDailyRewardResult(): Result<Int> {
         val api = platformApi ?: return Result.failure(IllegalStateException("يتطلب استلام المكافأة اليومية اتصالاً بخادم الحسابات."))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("يرجى تسجيل الدخول أولاً."))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required_first))
         return try {
             val res = api.claimDailyBonus(bearer, getInstallDeviceIdHash())
             if (res.isSuccessful && res.body() != null) {
@@ -1124,8 +1126,8 @@ class AyerRepository(
         if (!_featureFlags.value.agenciesEnabled) {
             return Result.failure(IllegalStateException("لوحة الوكالات متوقفة مؤقتاً أثناء المراجعة."))
         }
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الوكالات غير متصل"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.getAgencyDashboard(bearer)
             if (res.isSuccessful && res.body() != null) {
@@ -1156,8 +1158,8 @@ class AyerRepository(
         if (!_featureFlags.value.agenciesEnabled) {
             return Result.failure(IllegalStateException("ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة."))
         }
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الوكالات غير متصل"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.recruitSubAgent(
                 bearer,
@@ -1192,7 +1194,7 @@ class AyerRepository(
             return Result.failure(IllegalStateException("طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة."))
         }
         val api = platformApi ?: return Result.failure(IllegalStateException("خدمة سحب الأرباح تتطلب الاتصال بالخادم المالي"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.createPayoutRequest(
                 bearer,
@@ -1219,8 +1221,8 @@ class AyerRepository(
 
     // Admin Endpoints
     suspend fun fetchAdminAgeVerifications(status: String = "PENDING_REVIEW"): Result<List<AdminAgeVerificationItemDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminAgeVerifications(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.submissions)
@@ -1231,8 +1233,8 @@ class AyerRepository(
     }
 
     suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result<Unit> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.reviewAdminAgeVerification(bearer, targetUid, ReviewAgeRequestDto(decision, reason))
             if (res.isSuccessful) Result.success(Unit)
@@ -1243,8 +1245,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminPayouts(status: String? = null): Result<List<PayoutRequestDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminPayouts(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.payouts)
@@ -1255,8 +1257,8 @@ class AyerRepository(
     }
 
     suspend fun reviewAdminPayout(requestId: String, decision: String, note: String? = null, paymentReference: String? = null): Result<Unit> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.reviewAdminPayout(bearer, requestId, ReviewPayoutRequestDto(decision, note, paymentReference))
             if (res.isSuccessful) {
@@ -1280,8 +1282,8 @@ class AyerRepository(
         hostCommissionPercent: Int? = null,
         agencyName: String? = null
     ): Result<BackendUserDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.updateUserRolesAdmin(
                 bearer,
@@ -1312,8 +1314,8 @@ class AyerRepository(
         status: String,
         reason: String
     ): Result<UpdateUserStatusResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.updateUserStatusAdmin(bearer, targetUid, UpdateUserStatusRequestDto(status, reason))
             if (res.isSuccessful && res.body() != null) {
@@ -1327,8 +1329,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result<List<BackendUserDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminHostApplications(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.applications)
@@ -1344,8 +1346,8 @@ class AyerRepository(
         hostCommissionPercent: Int? = null,
         reason: String? = null
     ): Result<BackendUserDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.reviewAdminHostApplication(
                 bearer,
@@ -1360,8 +1362,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminAuditLogs(limit: Int = 100): Result<List<AuditLogItemDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminAuditLogs(bearer, limit)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.logs)
@@ -1379,8 +1381,8 @@ class AyerRepository(
         textContent: String = "",
         clientSignalHint: String? = null
     ): Result<SubmitModerationSampleResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإشراف غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_moderation_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.submitModerationSample(
                 bearer,
@@ -1401,8 +1403,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminModerationSamples(status: String = "QUEUE"): Result<List<ModerationSampleDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminModerationSamples(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.samples)
@@ -1417,8 +1419,8 @@ class AyerRepository(
         decision: String,
         note: String? = null
     ): Result<ModerationSampleDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.reviewAdminModerationSample(
                 bearer,
@@ -1433,8 +1435,8 @@ class AyerRepository(
     }
 
     suspend fun emergencyStopLiveStream(streamId: String, reason: String = ""): Result<EmergencyStopStreamResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم البث غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_stream_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.emergencyStopStream(bearer, streamId, EmergencyStopStreamRequestDto(reason))
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
@@ -1445,8 +1447,8 @@ class AyerRepository(
     }
 
     suspend fun fetchEconomyConfigAdmin(): Result<EconomyConfigDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.getEconomyConfigAdmin(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
@@ -1460,8 +1462,8 @@ class AyerRepository(
         hostCommissionPercent: Int? = null,
         agentCommissionPercent: Int? = null
     ): Result<EconomyConfigDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.updateEconomyConfigAdmin(
                 bearer,
@@ -1482,8 +1484,8 @@ class AyerRepository(
     }
 
     suspend fun fetchBadgeConfig(): Result<List<BadgeLevelDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("الخادم غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.getBadgeConfig(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
@@ -1506,8 +1508,8 @@ class AyerRepository(
     }
 
     suspend fun fetchBadgeLevelsAdmin(): Result<List<BadgeLevelDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.getBadgeLevelsAdmin(bearer)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
@@ -1518,8 +1520,8 @@ class AyerRepository(
     }
 
     suspend fun updateBadgeLevelsAdmin(levels: List<BadgeLevelDto>): Result<List<BadgeLevelDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.updateBadgeLevelsAdmin(bearer, UpdateBadgeLevelsRequestDto(levels = levels))
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
@@ -1530,8 +1532,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result<List<BadgeUserDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminBadgeUsers(bearer, phoneOnly)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.users)
@@ -1542,8 +1544,8 @@ class AyerRepository(
     }
 
     suspend fun fetchAdminReports(status: String = "PENDING_REVIEW"): Result<List<ModerationReportDto>> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.listAdminReports(bearer, status)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.reports)
@@ -1554,8 +1556,8 @@ class AyerRepository(
     }
 
     suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result<Unit> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم الإدارة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.resolveAdminReport(bearer, reportId, ResolveReportRequestDto(status, actionTaken))
             if (res.isSuccessful) Result.success(Unit)
@@ -1787,8 +1789,8 @@ class AyerRepository(
         hostCountry: String,
         hostCountryCode: String
     ): Result<StreamSessionResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم البث غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_stream_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.startLiveStream(
                 bearer,
@@ -1808,8 +1810,8 @@ class AyerRepository(
     }
 
     suspend fun joinLiveBroadcast(streamId: String): Result<StreamSessionResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم البث غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_stream_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.joinLiveStream(bearer, streamId)
             if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
@@ -1841,8 +1843,8 @@ class AyerRepository(
         genderFilter: String,
         countryFilter: String
     ): Result<MatchJoinPollResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم المطابقة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_match_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.joinMatchQueue(
                 bearer,
@@ -1873,8 +1875,8 @@ class AyerRepository(
     }
 
     suspend fun pollMatchQueue(): Result<MatchJoinPollResponseDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("خادم المطابقة غير مهيأ"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول"))
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_match_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
         return try {
             val res = api.pollMatchQueue(bearer)
             if (res.isSuccessful && res.body() != null) {

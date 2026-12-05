@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d okunmamış bildirim</item>
         <item quantity="other">%1$d okunmamış bildirim</item>
     </plurals>
+    <string name="err_login_required">Giriş gerekli</string>
+    <string name="err_login_required_first">Lütfen önce giriş yapın.</string>
+    <string name="err_login_invalid">Geçerli bir giriş gerekli</string>
+    <string name="err_login_google_subscription">Abone olmadan önce bir Google hesabıyla giriş yapın.</string>
+    <string name="err_login_google_purchase">Satın almadan önce bir Google hesabıyla giriş yapın.</string>
+    <string name="err_admin_server_unavailable">Yönetim sunucusu hazır değil</string>
+    <string name="err_stream_server_unavailable">Yayın sunucusu hazır değil</string>
+    <string name="err_match_server_unavailable">Eşleştirme sunucusu hazır değil</string>
+    <string name="err_moderation_server_unavailable">Moderasyon sunucusu hazır değil</string>
+    <string name="err_agency_server_unavailable">Ajans sunucusuna ulaşılamıyor</string>
+    <string name="err_finance_server_unavailable">Finans sunucusu hazır değil</string>
+    <string name="err_server_unavailable">Sunucu hazır değil</string>
 </resources>

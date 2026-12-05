@@ -1386,4 +1386,16 @@
         <item quantity="many">%1$d notifications non lues</item>
         <item quantity="other">%1$d notifications non lues</item>
     </plurals>
+    <string name="err_login_required">Connexion requise</string>
+    <string name="err_login_required_first">Connectez-vous d\'abord.</string>
+    <string name="err_login_invalid">Une connexion valide est requise</string>
+    <string name="err_login_google_subscription">Connectez-vous avec un compte Google avant de vous abonner.</string>
+    <string name="err_login_google_purchase">Connectez-vous avec un compte Google avant d\'acheter.</string>
+    <string name="err_admin_server_unavailable">Le serveur d\'administration n\'est pas prêt</string>
+    <string name="err_stream_server_unavailable">Le serveur de diffusion n\'est pas prêt</string>
+    <string name="err_match_server_unavailable">Le serveur de mise en relation n\'est pas prêt</string>
+    <string name="err_moderation_server_unavailable">Le serveur de modération n\'est pas prêt</string>
+    <string name="err_agency_server_unavailable">Le serveur des agences est injoignable</string>
+    <string name="err_finance_server_unavailable">Le serveur financier n\'est pas prêt</string>
+    <string name="err_server_unavailable">Le serveur n\'est pas prêt</string>
 </resources>
