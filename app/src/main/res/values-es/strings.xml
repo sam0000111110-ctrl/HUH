@@ -920,6 +920,10 @@
     <string name="category_just_chatting">Charla</string>
     <string name="category_challenges_pk">Retos y PK</string>
     <string name="category_lifestyle">Estilo de vida</string>
+    <string name="gifts_feed_title">Últimos regalos en la app</string>
+    <string name="gifts_received_title">Regalos recibidos</string>
+    <string name="gifts_received_count">%1$d regalos</string>
+    <string name="gifts_from_sender">De %1$s</string>
     <string name="rate_highlight_calls">⚡ Llamadas WebRTC rápidas</string>
     <string name="rate_highlight_translation">🌐 Traducción en vivo precisa</string>
     <string name="rate_highlight_gifts">🎁 Regalos e interacción en vivo</string>

@@ -920,6 +920,10 @@
     <string name="category_just_chatting">Sohbet</string>
     <string name="category_challenges_pk">Mücadele ve PK</string>
     <string name="category_lifestyle">Yaşam</string>
+    <string name="gifts_feed_title">Uygulamadaki son hediyeler</string>
+    <string name="gifts_received_title">Alınan hediyeler</string>
+    <string name="gifts_received_count">%1$d hediye</string>
+    <string name="gifts_from_sender">%1$s kişisinden</string>
     <string name="rate_highlight_calls">⚡ Hızlı WebRTC aramaları</string>
     <string name="rate_highlight_translation">🌐 Doğru canlı çeviri</string>
     <string name="rate_highlight_gifts">🎁 Hediyeler ve canlı etkileşim</string>

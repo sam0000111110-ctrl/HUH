@@ -920,6 +920,10 @@
     <string name="category_just_chatting">बातचीत</string>
     <string name="category_challenges_pk">चुनौतियाँ और PK</string>
     <string name="category_lifestyle">लाइफ़स्टाइल</string>
+    <string name="gifts_feed_title">ऐप में नवीनतम उपहार</string>
+    <string name="gifts_received_title">मिले उपहार</string>
+    <string name="gifts_received_count">%1$d उपहार</string>
+    <string name="gifts_from_sender">%1$s से</string>
     <string name="rate_highlight_calls">⚡ तेज़ WebRTC कॉल</string>
     <string name="rate_highlight_translation">🌐 सटीक लाइव अनुवाद</string>
     <string name="rate_highlight_gifts">🎁 उपहार और लाइव बातचीत</string>
