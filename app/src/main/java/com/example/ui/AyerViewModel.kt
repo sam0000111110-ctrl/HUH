@@ -4,14 +4,30 @@ import android.app.Activity
 import android.app.Application
 import android.media.AudioManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.auth.FirebaseAuth
 import com.example.R
 import com.example.billing.PlayBillingManager
-import com.example.data.remote.SubscriptionStatusDto
+import com.example.calls.CallAdminAlertEntity
+import com.example.calls.CallAudioFocusChange
+import com.example.calls.CallAudioRouter
+import com.example.calls.CallForegroundService
+import com.example.calls.CallGovernanceConfigEntity
+import com.example.calls.CallGovernanceManager
+import com.example.calls.CallInitiationOutcome
+import com.example.calls.CallInterruptionRouting
+import com.example.calls.CallLifecycleState
+import com.example.calls.CallLiveKitEngine
+import com.example.calls.CallMonitoringSnapshot
+import com.example.calls.CallReliabilityRuntime
+import com.example.calls.CallType
+import com.example.calls.FirestoreCallSignalingService
+import com.example.calls.IncomingCallBus
+import com.example.calls.IncomingCallInvite
+import com.example.calls.InterruptionAction
 import com.example.data.local.AyerDatabase
 import com.example.data.model.ActiveCallSession
 import com.example.data.model.AgeVerificationSubmissionDoc
@@ -37,34 +53,17 @@ import com.example.data.model.StreamMessage
 import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
-import com.example.calls.CallAudioFocusChange
-import com.example.calls.CallAudioRouter
-import com.example.calls.CallAdminAlertEntity
-import com.example.calls.CallForegroundService
-import com.example.calls.CallGovernanceConfigEntity
-import com.example.calls.CallGovernanceManager
-import com.example.calls.CallInitiationOutcome
-import com.example.calls.CallInterruptionRouting
-import com.example.calls.CallReliabilityRuntime
-import com.example.calls.CallLifecycleState
-import com.example.calls.CallLiveKitEngine
-import com.example.calls.CallMonitoringSnapshot
-import com.example.calls.CallType
-import com.example.calls.FirestoreCallSignalingService
-import com.example.calls.IncomingCallBus
-import com.example.calls.InterruptionAction
-import com.example.calls.IncomingCallInvite
+import com.example.data.remote.SubscriptionStatusDto
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
+import com.example.util.AyerNotificationManager
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
-import com.example.util.AyerNotificationManager
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.webrtc.WebRTCManager
-import org.webrtc.EglBase
-import org.webrtc.VideoTrack
+import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,8 +75,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
@@ -85,6 +84,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.webrtc.EglBase
+import org.webrtc.VideoTrack
 
 /**
  * Typealias providing direct compatibility for VideoCallViewModel
@@ -112,6 +113,9 @@ private const val MAX_MATCH_POLL_FAILURES = 5
 private const val MAX_PAID_MEDIA_PRICE_COINS = 1000
 
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
+    // User-facing notices come from resources so every locale gets the same message.
+    private fun msg(@StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().getString(id, *args)
     private val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
@@ -265,7 +269,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             scope = viewModelScope,
             onExpire = { callId: String, reason: String ->
                 if (_activeCallSession.value?.callId == callId) {
-                    _uiNotice.value = "انتهت المكالمة: الطرف الآخر ما رجعش خلال المهلة."
+                    _uiNotice.value = msg(R.string.vm_call_ended_timeout)
                     endCallSession(targetStatus = CallLifecycleState.ENDED, reason = reason)
                 }
             }
@@ -431,7 +435,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             res.fold(
                 onSuccess = { until ->
                     _boostedUntilMs.value = until
-                    _uiNotice.value = "تم تفعيل تعزيز الظهور لمدة 24 ساعة ✅"
+                    _uiNotice.value = msg(R.string.vm_boost_activated)
                 },
                 onFailure = { err ->
                     _uiNotice.value = err.message ?: "تعذر تفعيل تعزيز الظهور."
@@ -826,15 +830,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun claimEngagementReward() {
         if (!featureFlags.value.missionRewardsEnabled) {
-            _uiNotice.value = "مكافآت المهام متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_missions_paused)
             return
         }
         viewModelScope.launch {
             val success = repository.claimDailyMilestoneReward()
             if (success) {
-                _uiNotice.value = "تهانينا! استلمت +50 نقطة مكافأة إكمال مهام التفاعل اليومي 🏆"
+                _uiNotice.value = msg(R.string.vm_daily_missions_reward)
             } else {
-                _uiNotice.value = "يجب جمع 100 نقطة تفاعل على الأقل لاستلام المكافأة اليومية 🎯"
+                _uiNotice.value = msg(R.string.vm_daily_missions_min_points)
             }
         }
     }
@@ -855,7 +859,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             repository.updateAccountSettings(name, bio, country, phoneNumber, avatarResId, avatarCustomUri)
-            _uiNotice.value = "تم تحديث الملف الشخصي والصورة بنجاح ✅"
+            _uiNotice.value = msg(R.string.vm_profile_updated)
         }
     }
 
@@ -946,7 +950,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                                 consecutiveFailures += 1
                                 if (consecutiveFailures >= MAX_MATCH_POLL_FAILURES) {
                                     _matchingStatus.value = MatchingStatus.Idle
-                                    _uiNotice.value = "تعذر الاتصال بخادم المطابقة. تحقق من اتصالك وحاول مرة أخرى."
+                                    _uiNotice.value = msg(R.string.vm_match_connect_failed)
                                     break
                                 }
                                 delay(minOf(2000L * consecutiveFailures, 10_000L))
@@ -993,7 +997,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 enableVideo = (resolvedType == MatchChatType.VIDEO),
                 publishMedia = true,
                 endOnRemoteLeave = true,
-                onReconnecting = { _uiNotice.value = "جارٍ إعادة الاتصال..." },
+                onReconnecting = { _uiNotice.value = msg(R.string.vm_reconnecting) },
                 onReconnected = {},
                 onRemoteParticipantLeft = { endCurrentMatch() },
                 onConnectionQualityWeak = {},
@@ -1127,8 +1131,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             enableVideo = true,
                             publishMedia = true,
                             endOnRemoteLeave = false,
-                            onReconnecting = { _uiNotice.value = "جارٍ استعادة اتصال البث..." },
-                            onReconnected = { _uiNotice.value = "تمت استعادة اتصال البث" },
+                            onReconnecting = { _uiNotice.value = msg(R.string.vm_stream_reconnecting) },
+                            onReconnected = { _uiNotice.value = msg(R.string.vm_stream_reconnected) },
                             onRemoteParticipantLeft = {},
                             onConnectionQualityWeak = {},
                             onDisconnected = {}
@@ -1136,7 +1140,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         startStreamModerationSampling(room.id)
                     }
                     refreshLiveStreams()
-                    _uiNotice.value = "تم بدء البث المباشر بنجاح! 🔴"
+                    _uiNotice.value = msg(R.string.vm_stream_started)
                 },
                 onFailure = { err ->
                     _uiNotice.value = err.message ?: "تعذر بدء البث المباشر."
@@ -1221,7 +1225,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val body = result.getOrNull() ?: return@start
                 if (body.streamEnded) {
-                    _uiNotice.value = "تم إيقاف البث آلياً بعد رصد مخالفة لسياسة المحتوى."
+                    _uiNotice.value = msg(R.string.vm_stream_stopped_policy)
                     closeLiveStream()
                 }
             }
@@ -1252,7 +1256,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         // Check if sender is blocked by creator
         if (_streamBlockedUsers.value.contains(sender)) {
-            _uiNotice.value = "تم حظرك من إرسال التعليقات في هذا البث من قِبل المضيف 🚫"
+            _uiNotice.value = msg(R.string.vm_chat_blocked_by_host)
             return
         }
 
@@ -1262,7 +1266,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             lowerText.contains(kw.lowercase().trim())
         }
         if (containsRestricted) {
-            _uiNotice.value = "تم حجب التعليق لاحتوائه على كلمات محظورة في هذا البث ⚠️"
+            _uiNotice.value = msg(R.string.vm_comment_filtered)
             return
         }
 
@@ -1323,7 +1327,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
                 ?: userProfile.value?.uid.orEmpty()
                 if (myUid.isNotBlank() && blocked.contains(myUid)) {
-                    _uiNotice.value = "تم حظرك من هذا البث من قِبل المضيف 🚫"
+                    _uiNotice.value = msg(R.string.vm_stream_blocked_by_host)
                     closeLiveStream()
                 }
             }
@@ -1438,7 +1442,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 delay(3000)
                 _activeGiftEffect.value = null
             } else {
-                _uiNotice.value = "تعذر إرسال الهدية. يرجى المحاولة مجدداً."
+                _uiNotice.value = msg(R.string.vm_gift_send_failed)
             }
         }
     }
@@ -1466,7 +1470,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun purchaseVipSubscription(activity: Activity?) {
         val plan = _serverPricing.value?.subscription
         if (plan == null) {
-            _uiNotice.value = "الاشتراك الشهري غير متاح حالياً."
+            _uiNotice.value = msg(R.string.vm_subscription_unavailable)
             return
         }
         val currentUid: String? = auth?.currentUser?.uid ?: userProfile.value?.uid?.takeIf { it.isNotBlank() }
@@ -1476,7 +1480,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun purchasePackage(coinPackage: CoinPackage, activity: Activity? = null) {
         if (activity == null) {
-            _uiNotice.value = "تعذر فتح Google Play Billing: الشاشة غير نشطة."
+            _uiNotice.value = msg(R.string.vm_billing_screen_inactive)
             return
         }
         val currentUid: String? = auth?.currentUser?.uid ?: userProfile.value?.uid?.takeIf { it.isNotBlank() }
@@ -1500,7 +1504,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         onComplete: (Boolean) -> Unit = {}
     ) {
         if (!featureFlags.value.payoutsEnabled) {
-            _uiNotice.value = "طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_payouts_paused)
             onComplete(false)
             return
         }
@@ -1524,15 +1528,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun withdrawHostEarnings(coins: Int) {
         if (!featureFlags.value.payoutsEnabled) {
-            _uiNotice.value = "طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_payouts_paused)
             return
         }
-        _uiNotice.value = "يرجى تعبئة بيانات الحساب البنكي في نموذج سحب الأرباح لتقديم الطلب للمراجعة."
+        _uiNotice.value = msg(R.string.vm_payout_bank_details_required)
     }
 
     fun applyAsHost() {
         if (!featureFlags.value.agenciesEnabled) {
-            _uiNotice.value = "طلبات المضيفين والوكالات متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_host_agency_payouts_paused)
             return
         }
         viewModelScope.launch {
@@ -2790,7 +2794,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun claimDailyMissionReward(missionId: String, onResult: (Boolean) -> Unit = {}) {
         if (!featureFlags.value.missionRewardsEnabled) {
-            _uiNotice.value = "مكافآت المهام متوقفة مؤقتاً أثناء المراجعة."
+            _uiNotice.value = msg(R.string.vm_missions_paused)
             onResult(false)
             return
         }
