@@ -116,6 +116,7 @@ import com.example.ui.components.StandardStreamCategories
 import com.example.ui.components.StreamCardSkeleton
 import com.example.ui.components.StreamCategory
 import com.example.ui.components.StreamCategoryFilterBar
+import com.example.ui.components.StreamCategoryMatcher
 import com.example.ui.components.StreamLiveDurationBadge
 import com.example.ui.components.GiftFeedStrip
 import com.example.ui.components.StreamSkeletonGrid
@@ -183,18 +184,7 @@ fun LiveStreamBrowseList(
 
     val allStreams by viewModel.liveStreams.collectAsStateWithLifecycle()
     val filteredStreams = remember(allStreams, selectedCategoryId) {
-        if (selectedCategoryId == "ALL" || selectedCategoryId == "الكل") {
-            allStreams
-        } else {
-            allStreams.filter { room ->
-                room.category.equals(selectedCategoryId, ignoreCase = true) ||
-                (selectedCategoryId == "Gaming" && (room.category.contains("ألعاب", ignoreCase = true) || room.category.contains("Gaming", ignoreCase = true))) ||
-                (selectedCategoryId == "Music" && (room.category.contains("موسيقى", ignoreCase = true) || room.category.contains("Music", ignoreCase = true))) ||
-                (selectedCategoryId == "Just Chatting" && (room.category.contains("تعارف", ignoreCase = true) || room.category.contains("سوالف", ignoreCase = true) || room.category.contains("Chat", ignoreCase = true))) ||
-                (selectedCategoryId == "Challenges & PK" && (room.category.contains("تحديات", ignoreCase = true) || room.category.contains("PK", ignoreCase = true))) ||
-                (selectedCategoryId == "Lifestyle" && (room.category.contains("حياة", ignoreCase = true) || room.category.contains("Lifestyle", ignoreCase = true)))
-            }
-        }
+        allStreams.filter { room -> StreamCategoryMatcher.matches(room.category, selectedCategoryId) }
     }
 
     LaunchedEffect(selectedCategoryId) {
