@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">Die Privatsphäre-Einstellungen dieses Nutzers blockieren Direktnachrichten.</string>
     <string name="err_auth_save_push_token">Zum Speichern des Benachrichtigungs-Tokens ist eine Anmeldung erforderlich.</string>
     <string name="err_auth_delete_user_data">Zum Löschen der Nutzerdaten ist eine Anmeldung erforderlich.</string>
+    <string name="err_account_sync_failed">Konto konnte nicht synchronisiert werden</string>
+    <string name="err_boost_activate_failed">Die Profil-Boost konnte nicht aktiviert werden.</string>
+    <string name="err_subscription_confirm_failed">Das Abo konnte nicht beim Server bestätigt werden</string>
+    <string name="err_wallet_refresh_failed">Das Guthaben konnte nicht aktualisiert werden</string>
+    <string name="err_purchase_verify_failed">Der Server konnte den Kauf nicht bestätigen.</string>
+    <string name="err_daily_bonus_already_claimed">Die tägliche Belohnung wurde bereits abgeholt.</string>
+    <string name="err_host_apply_failed">Der Host-Antrag konnte nicht gesendet werden</string>
+    <string name="err_paid_content_payment_failed">Die Zahlung zum Freischalten des Inhalts konnte nicht abgeschlossen werden.</string>
+    <string name="err_agency_data_failed">Die Agenturdaten konnten nicht geladen werden</string>
+    <string name="err_subagent_add_failed">Der Unteragent konnte nicht hinzugefügt werden</string>
+    <string name="err_withdraw_request_failed">Der Auszahlungsantrag konnte nicht gestellt werden</string>
+    <string name="err_account_delete_failed">Das Konto konnte nicht vom Server gelöscht werden</string>
+    <string name="err_live_streams_fetch_failed">Die Live-Streams konnten nicht geladen werden</string>
+    <string name="err_live_stream_start_failed">Der Live-Stream konnte nicht gestartet werden</string>
+    <string name="err_live_stream_join_failed">Der Stream konnte nicht betreten werden</string>
+    <string name="err_match_queue_join_failed">Die Match-Warteschlange konnte nicht betreten werden</string>
+    <string name="err_match_queue_continue_failed">Die Match-Warteschlange konnte nicht fortgesetzt werden</string>
+    <string name="err_badge_status_failed">Der Abzeichen-Status konnte nicht geladen werden</string>
+    <string name="err_age_verification_failed">Das Alter konnte nicht geprüft werden (+18).</string>
 </resources>

@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">La confidentialité de cet utilisateur bloque les messages privés.</string>
     <string name="err_auth_save_push_token">Une connexion est requise pour enregistrer le jeton de notification.</string>
     <string name="err_auth_delete_user_data">Une connexion est requise pour supprimer les données de l\'utilisateur.</string>
+    <string name="err_account_sync_failed">Impossible de synchroniser le compte</string>
+    <string name="err_boost_activate_failed">Impossible d\'activer le boost de profil.</string>
+    <string name="err_subscription_confirm_failed">Impossible de confirmer l\'abonnement auprès du serveur</string>
+    <string name="err_wallet_refresh_failed">Impossible d\'actualiser le solde du portefeuille</string>
+    <string name="err_purchase_verify_failed">Le serveur n\'a pas pu vérifier l\'achat.</string>
+    <string name="err_daily_bonus_already_claimed">La récompense quotidienne a déjà été récupérée.</string>
+    <string name="err_host_apply_failed">Impossible d\'envoyer la demande d\'hôte</string>
+    <string name="err_paid_content_payment_failed">Impossible de finaliser le paiement pour débloquer le contenu.</string>
+    <string name="err_agency_data_failed">Impossible de charger les données de l\'agence</string>
+    <string name="err_subagent_add_failed">Impossible d\'ajouter le sous-agent</string>
+    <string name="err_withdraw_request_failed">Impossible d\'envoyer la demande de retrait</string>
+    <string name="err_account_delete_failed">Impossible de supprimer le compte du serveur</string>
+    <string name="err_live_streams_fetch_failed">Impossible de charger les diffusions en direct</string>
+    <string name="err_live_stream_start_failed">Impossible de démarrer la diffusion en direct</string>
+    <string name="err_live_stream_join_failed">Impossible de rejoindre la diffusion</string>
+    <string name="err_match_queue_join_failed">Impossible de rejoindre la file de mise en relation</string>
+    <string name="err_match_queue_continue_failed">Impossible de poursuivre la file de mise en relation</string>
+    <string name="err_badge_status_failed">Impossible de charger l\'état du badge</string>
+    <string name="err_age_verification_failed">Impossible de vérifier l\'âge (+18).</string>
 </resources>

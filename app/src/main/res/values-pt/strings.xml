@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">A privacidade deste utilizador bloqueia mensagens diretas.</string>
     <string name="err_auth_save_push_token">É necessário iniciar sessão para guardar o token de notificações.</string>
     <string name="err_auth_delete_user_data">É necessário iniciar sessão para eliminar os dados do utilizador.</string>
+    <string name="err_account_sync_failed">Não foi possível sincronizar a conta</string>
+    <string name="err_boost_activate_failed">Não foi possível ativar o impulso de perfil.</string>
+    <string name="err_subscription_confirm_failed">Não foi possível confirmar a subscrição no servidor</string>
+    <string name="err_wallet_refresh_failed">Não foi possível atualizar o saldo da carteira</string>
+    <string name="err_purchase_verify_failed">O servidor não conseguiu verificar a compra.</string>
+    <string name="err_daily_bonus_already_claimed">A recompensa diária já foi recebida.</string>
+    <string name="err_host_apply_failed">Não foi possível enviar o pedido de anfitrião</string>
+    <string name="err_paid_content_payment_failed">Não foi possível concluir o pagamento para desbloquear o conteúdo.</string>
+    <string name="err_agency_data_failed">Não foi possível carregar os dados da agência</string>
+    <string name="err_subagent_add_failed">Não foi possível adicionar o subagente</string>
+    <string name="err_withdraw_request_failed">Não foi possível enviar o pedido de levantamento</string>
+    <string name="err_account_delete_failed">Não foi possível eliminar a conta do servidor</string>
+    <string name="err_live_streams_fetch_failed">Não foi possível carregar as transmissões em direto</string>
+    <string name="err_live_stream_start_failed">Não foi possível iniciar a transmissão em direto</string>
+    <string name="err_live_stream_join_failed">Não foi possível entrar na transmissão</string>
+    <string name="err_match_queue_join_failed">Não foi possível entrar na fila de emparelhamento</string>
+    <string name="err_match_queue_continue_failed">Não foi possível continuar a fila de emparelhamento</string>
+    <string name="err_badge_status_failed">Não foi possível carregar o estado do emblema</string>
+    <string name="err_age_verification_failed">Não foi possível verificar a idade (+18).</string>
 </resources>

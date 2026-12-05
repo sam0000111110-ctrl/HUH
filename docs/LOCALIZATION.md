@@ -111,6 +111,11 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   stored code plus a display-time lookup, not a string move. A non-Arabic user therefore still sees
   Arabic in the chat list preview and in a profile with no name — a known gap, tracked here rather
   than fixed by translation.
+- **Admin-console failure text.** The fallback messages for the admin operations in
+  `AyerRepository` (the +18 review queue, payouts, audit log, moderation samples, badge levels,
+  reports, economy settings) stay Arabic in the code: they are read by the admin screens, like the
+  alert rows above. The user-facing fallbacks in the same file are localized (`err_*`), and the
+  server's own message still wins over both when it sends one.
 
 ## Not covered yet
 

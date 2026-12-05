@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">This user\'s privacy settings block direct messages.</string>
     <string name="err_auth_save_push_token">Sign-in is required to save the notification token.</string>
     <string name="err_auth_delete_user_data">Sign-in is required to delete user data.</string>
+    <string name="err_account_sync_failed">Couldn\'t sync the account</string>
+    <string name="err_boost_activate_failed">Couldn\'t activate the profile boost.</string>
+    <string name="err_subscription_confirm_failed">Couldn\'t confirm the subscription with the server</string>
+    <string name="err_wallet_refresh_failed">Couldn\'t refresh the wallet balance</string>
+    <string name="err_purchase_verify_failed">The server couldn\'t verify the purchase.</string>
+    <string name="err_daily_bonus_already_claimed">The daily reward has already been claimed.</string>
+    <string name="err_host_apply_failed">Couldn\'t send the host application</string>
+    <string name="err_paid_content_payment_failed">Couldn\'t complete the payment to unlock the content.</string>
+    <string name="err_agency_data_failed">Couldn\'t load the agency data</string>
+    <string name="err_subagent_add_failed">Couldn\'t add the sub-agent</string>
+    <string name="err_withdraw_request_failed">Couldn\'t submit the withdrawal request</string>
+    <string name="err_account_delete_failed">Couldn\'t delete the account from the server</string>
+    <string name="err_live_streams_fetch_failed">Couldn\'t load the live streams</string>
+    <string name="err_live_stream_start_failed">Couldn\'t start the live stream</string>
+    <string name="err_live_stream_join_failed">Couldn\'t join the stream</string>
+    <string name="err_match_queue_join_failed">Couldn\'t join the match queue</string>
+    <string name="err_match_queue_continue_failed">Couldn\'t continue the match queue</string>
+    <string name="err_badge_status_failed">Couldn\'t load the badge status</string>
+    <string name="err_age_verification_failed">Couldn\'t verify the age (+18).</string>
 </resources>

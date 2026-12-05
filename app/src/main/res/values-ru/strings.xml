@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">Настройки приватности этого пользователя блокируют личные сообщения.</string>
     <string name="err_auth_save_push_token">Чтобы сохранить токен уведомлений, нужно войти в аккаунт.</string>
     <string name="err_auth_delete_user_data">Чтобы удалить данные пользователя, нужно войти в аккаунт.</string>
+    <string name="err_account_sync_failed">Не удалось синхронизировать аккаунт</string>
+    <string name="err_boost_activate_failed">Не удалось включить продвижение профиля.</string>
+    <string name="err_subscription_confirm_failed">Не удалось подтвердить подписку на сервере</string>
+    <string name="err_wallet_refresh_failed">Не удалось обновить баланс кошелька</string>
+    <string name="err_purchase_verify_failed">Сервер не смог подтвердить покупку.</string>
+    <string name="err_daily_bonus_already_claimed">Ежедневная награда уже получена.</string>
+    <string name="err_host_apply_failed">Не удалось отправить заявку хоста</string>
+    <string name="err_paid_content_payment_failed">Не удалось завершить оплату для открытия контента.</string>
+    <string name="err_agency_data_failed">Не удалось загрузить данные агентства</string>
+    <string name="err_subagent_add_failed">Не удалось добавить субагента</string>
+    <string name="err_withdraw_request_failed">Не удалось отправить заявку на вывод</string>
+    <string name="err_account_delete_failed">Не удалось удалить аккаунт с сервера</string>
+    <string name="err_live_streams_fetch_failed">Не удалось загрузить прямые трансляции</string>
+    <string name="err_live_stream_start_failed">Не удалось начать прямую трансляцию</string>
+    <string name="err_live_stream_join_failed">Не удалось присоединиться к трансляции</string>
+    <string name="err_match_queue_join_failed">Не удалось встать в очередь подбора</string>
+    <string name="err_match_queue_continue_failed">Не удалось продолжить очередь подбора</string>
+    <string name="err_badge_status_failed">Не удалось загрузить статус значка</string>
+    <string name="err_age_verification_failed">Не удалось подтвердить возраст (+18).</string>
 </resources>

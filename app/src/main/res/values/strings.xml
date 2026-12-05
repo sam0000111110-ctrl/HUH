@@ -1432,4 +1432,23 @@
     <string name="err_privacy_blocks_dm">خصوصية هذا المستخدم تمنع استقبال رسائل مباشرة.</string>
     <string name="err_auth_save_push_token">المصادقة مطلوبة لحفظ رمز الإشعارات.</string>
     <string name="err_auth_delete_user_data">المصادقة مطلوبة لحذف بيانات المستخدم.</string>
+    <string name="err_account_sync_failed">تعذر مزامنة الحساب</string>
+    <string name="err_boost_activate_failed">تعذر تفعيل تعزيز الظهور.</string>
+    <string name="err_subscription_confirm_failed">تعذر تأكيد الاشتراك من الخادم</string>
+    <string name="err_wallet_refresh_failed">تعذر تحديث رصيد المحفظة</string>
+    <string name="err_purchase_verify_failed">فشل التحقق من عملية الشراء لدى الخادم.</string>
+    <string name="err_daily_bonus_already_claimed">تم استلام المكافأة اليومية بالفعل.</string>
+    <string name="err_host_apply_failed">تعذر إرسال طلب الانضمام كمضيف</string>
+    <string name="err_paid_content_payment_failed">تعذر إتمام عملية الدفع لفتح المحتوى.</string>
+    <string name="err_agency_data_failed">تعذر تحميل بيانات الوكالة</string>
+    <string name="err_subagent_add_failed">تعذر إضافة الوكيل الفرعي</string>
+    <string name="err_withdraw_request_failed">تعذر تقديم طلب السحب</string>
+    <string name="err_account_delete_failed">تعذر حذف الحساب من الخادم</string>
+    <string name="err_live_streams_fetch_failed">تعذر جلب البثوث المباشرة</string>
+    <string name="err_live_stream_start_failed">تعذر بدء البث المباشر</string>
+    <string name="err_live_stream_join_failed">تعذر الانضمام للبث</string>
+    <string name="err_match_queue_join_failed">تعذر الانضمام لطابور المطابقة</string>
+    <string name="err_match_queue_continue_failed">تعذر متابعة طابور المطابقة</string>
+    <string name="err_badge_status_failed">تعذر جلب حالة الشارة</string>
+    <string name="err_age_verification_failed">تعذر التحقق من العمر (+18).</string>
 </resources>
