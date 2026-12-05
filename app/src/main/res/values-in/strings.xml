@@ -920,6 +920,22 @@
     <string name="category_just_chatting">Obrolan</string>
     <string name="category_challenges_pk">Tantangan &amp; PK</string>
     <string name="category_lifestyle">Gaya hidup</string>
+    <string name="report_reason_inappropriate">Konten tidak pantas atau eksplisit 🔞</string>
+    <string name="report_reason_harassment">Pelecehan, perundungan atau makian 🚫</string>
+    <string name="report_reason_scam">Promosi penipuan atau tautan luar mencurigakan ⚠️</string>
+    <string name="report_reason_violence">Konten kekerasan atau ujaran kebencian ⚔️</string>
+    <string name="report_reason_impersonation">Peniruan identitas atau pelanggaran hak cipta 👤</string>
+    <string name="report_reason_other">Lainnya (jelaskan di bawah) 📝</string>
+    <string name="report_title">Laporkan siaran langsung 🛡️</string>
+    <string name="report_host">Host siaran: %1$s</string>
+    <string name="report_sent_title">Laporan terkirim!</string>
+    <string name="report_sent_body">Laporan Anda tercatat di server Firestore yang aman dan siaran ini ditandai untuk peninjauan segera. Tim moderasi sedang memeriksa untuk melindungi komunitas.</string>
+    <string name="report_choose_reason">Pilih alasan:</string>
+    <string name="report_details_label">Detail tambahan (opsional):</string>
+    <string name="report_details_hint">Tulis apa pun yang membantu moderator meninjau laporan ini...</string>
+    <string name="report_firestore_note">Laporan langsung ke server Firestore dengan cap waktu instan</string>
+    <string name="report_submit">Kirim laporan dan tandai siaran 🛡️</string>
+    <string name="common_done">Selesai</string>
     <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
     <string name="gifts_received_title">Hadiah diterima</string>
     <string name="gifts_received_count">%1$d hadiah</string>
@@ -992,8 +1008,4 @@
     <string name="mod_confirm_title">Konfirmasi bersihkan chat siaran</string>
     <string name="mod_confirm_body">Hapus semua pesan di chat saat ini? Ini tidak bisa dibatalkan dan chat langsung dibersihkan untuk semua penonton.</string>
     <string name="mod_confirm_yes">Ya, bersihkan chat</string>
-    <string name="gifts_feed_title">Hadiah terbaru di aplikasi</string>
-    <string name="gifts_received_title">Hadiah diterima</string>
-    <string name="gifts_received_count">%1$d hadiah</string>
-    <string name="gifts_from_sender">Dari %1$s</string>
 </resources>
