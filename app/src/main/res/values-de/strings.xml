@@ -1231,4 +1231,12 @@
     <string name="vm_image_send_failed">Das Bild konnte nicht gesendet werden.</string>
     <string name="vm_video_send_failed">Das Video konnte nicht gesendet werden.</string>
     <string name="vm_voice_note_send_failed">Die Sprachnachricht konnte nicht gesendet werden.</string>
+    <string name="vm_call_status_verifying_policy">Richtlinie wird geprüft, Verbindung wird vorbereitet...</string>
+    <string name="vm_call_status_ringing">Es klingelt bei %1$s...</string>
+    <string name="vm_call_status_active_encrypted">Aktives, verschlüsseltes Gespräch 🔒</string>
+    <string name="vm_call_status_reconnecting">Verbindung kurz unterbrochen, wir versuchen, das Gespräch zurückzuholen...</string>
+    <string name="vm_call_status_retrying">Verbindung kurz unterbrochen, neuer Versuch...</string>
+    <string name="vm_call_status_reconnected">Verbindung wiederhergestellt 📶</string>
+    <string name="vm_call_status_back_online">Wieder online, das Gespräch läuft 📶</string>
+    <string name="vm_call_status_no_audio">Kein Ton von der anderen Seite, Verbindung wird geprüft...</string>
 </resources>

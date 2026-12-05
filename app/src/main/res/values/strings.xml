@@ -1231,4 +1231,12 @@
     <string name="vm_image_send_failed">تعذر إرسال الصورة.</string>
     <string name="vm_video_send_failed">تعذر إرسال الفيديو.</string>
     <string name="vm_voice_note_send_failed">تعذر إرسال الرسالة الصوتية.</string>
+    <string name="vm_call_status_verifying_policy">جاري التحقق من السياسة وتجهيز الاتصال...</string>
+    <string name="vm_call_status_ringing">يرن الآن لدى %1$s...</string>
+    <string name="vm_call_status_active_encrypted">مكالمة نشطة ومشفرة 🔒</string>
+    <string name="vm_call_status_reconnecting">انقطع الاتصال مؤقتاً — بنحاول نرجّع المكالمة...</string>
+    <string name="vm_call_status_retrying">انقطع الاتصال مؤقتاً — جاري إعادة المحاولة...</string>
+    <string name="vm_call_status_reconnected">تمت استعادة الاتصال بنجاح 📶</string>
+    <string name="vm_call_status_back_online">رجع الاتصال — المكالمة شغالة 📶</string>
+    <string name="vm_call_status_no_audio">لا يصل صوت من الطرف الآخر — جاري التحقق من الاتصال...</string>
 </resources>

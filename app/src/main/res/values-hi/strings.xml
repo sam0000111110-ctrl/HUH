@@ -1231,4 +1231,12 @@
     <string name="vm_image_send_failed">तस्वीर नहीं भेजी जा सकी।</string>
     <string name="vm_video_send_failed">वीडियो नहीं भेजा जा सका।</string>
     <string name="vm_voice_note_send_failed">वॉइस नोट नहीं भेजा जा सका।</string>
+    <string name="vm_call_status_verifying_policy">नीति जाँची जा रही है और कनेक्शन तैयार हो रहा है...</string>
+    <string name="vm_call_status_ringing">%1$s के पास रिंग हो रही है...</string>
+    <string name="vm_call_status_active_encrypted">सक्रिय, एन्क्रिप्टेड कॉल 🔒</string>
+    <string name="vm_call_status_reconnecting">कनेक्शन कुछ देर टूटा, कॉल वापस लाने की कोशिश कर रहे हैं...</string>
+    <string name="vm_call_status_retrying">कनेक्शन कुछ देर टूटा, फिर कोशिश हो रही है...</string>
+    <string name="vm_call_status_reconnected">कनेक्शन बहाल हुआ 📶</string>
+    <string name="vm_call_status_back_online">फिर से ऑनलाइन, कॉल चल रही है 📶</string>
+    <string name="vm_call_status_no_audio">दूसरी ओर से आवाज़ नहीं आ रही, कनेक्शन जाँचा जा रहा है...</string>
 </resources>

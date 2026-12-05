@@ -1231,4 +1231,12 @@
     <string name="vm_image_send_failed">Gambar tidak bisa dikirim.</string>
     <string name="vm_video_send_failed">Video tidak bisa dikirim.</string>
     <string name="vm_voice_note_send_failed">Pesan suara tidak bisa dikirim.</string>
+    <string name="vm_call_status_verifying_policy">Memeriksa kebijakan dan menyiapkan koneksi...</string>
+    <string name="vm_call_status_ringing">Berdering di %1$s...</string>
+    <string name="vm_call_status_active_encrypted">Panggilan aktif dan terenkripsi 🔒</string>
+    <string name="vm_call_status_reconnecting">Koneksi sempat terputus, mencoba memulihkan panggilan...</string>
+    <string name="vm_call_status_retrying">Koneksi sempat terputus, mencoba ulang...</string>
+    <string name="vm_call_status_reconnected">Koneksi pulih 📶</string>
+    <string name="vm_call_status_back_online">Kembali online, panggilan berjalan 📶</string>
+    <string name="vm_call_status_no_audio">Tidak ada suara dari lawan bicara, memeriksa koneksi...</string>
 </resources>

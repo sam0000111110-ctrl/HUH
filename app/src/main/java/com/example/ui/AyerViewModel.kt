@@ -1922,7 +1922,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             qualityMode = CallQualityMode.ADAPTIVE_SMART,
             isAudioPriorityWhenWeak = true,
             isNetworkWeak = false,
-            statusHint = "جاري التحقق من السياسة وتجهيز الاتصال...",
+            statusHint = msg(R.string.vm_call_status_verifying_policy),
             liveSubtitles = null
         )
 
@@ -1986,7 +1986,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         isSpeakerOn = effectiveIsVideo,
                         downgradedToAudio = outcome.downgradedToAudio,
                         callState = CallLifecycleState.RINGING_OUTGOING,
-                        statusHint = "يرن الآن لدى ${candidate.name}..."
+                        statusHint = msg(R.string.vm_call_status_ringing, candidate.name)
                     )
 
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
@@ -2084,7 +2084,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         isSpeakerOn = effectiveIsVideo,
                         downgradedToAudio = outcome.downgradedToAudio,
                         isTranslationEnabled = _isTranslationEnabled.value,
-                        statusHint = "مكالمة نشطة ومشفرة 🔒"
+                        statusHint = msg(R.string.vm_call_status_active_encrypted)
                     )
                     try {
                         val rtc = webRTCManager
@@ -2153,7 +2153,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             callGovernanceManager.markCallAccepted(targetCallId, resolvedActor)
             _activeCallSession.value = _activeCallSession.value?.copy(
                 callState = CallLifecycleState.ACTIVE,
-                statusHint = "مكالمة نشطة ومشفرة 🔒"
+                statusHint = msg(R.string.vm_call_status_active_encrypted)
             )
             startConnectedCallTimer()
         }
@@ -2202,7 +2202,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _activeCallSession.value = _activeCallSession.value?.copy(
             callState = CallLifecycleState.RECONNECTING,
             isNetworkWeak = true,
-            statusHint = "انقطع الاتصال مؤقتاً — بنحاول نرجّع المكالمة..."
+            statusHint = msg(R.string.vm_call_status_reconnecting)
         )
         peerGraceController.arm(callId, reason, graceMs)
     }
@@ -2228,7 +2228,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     callState = CallLifecycleState.RECONNECTING,
                     reconnectAttempt = cur.reconnectAttempt + 1,
                     isNetworkWeak = true,
-                    statusHint = "انقطع الاتصال مؤقتاً — جاري إعادة المحاولة..."
+                    statusHint = msg(R.string.vm_call_status_retrying)
                 )
                 viewModelScope.launch {
                     callGovernanceManager.markConnectionState(callId, actorId, isReconnecting = true)
@@ -2239,7 +2239,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _activeCallSession.value = cur.copy(
                     callState = CallLifecycleState.ACTIVE,
                     isNetworkWeak = false,
-                    statusHint = "تمت استعادة الاتصال بنجاح 📶"
+                    statusHint = msg(R.string.vm_call_status_reconnected)
                 )
                 viewModelScope.launch {
                     callGovernanceManager.markConnectionState(callId, actorId, isReconnecting = false)
@@ -2261,7 +2261,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _activeCallSession.value = _activeCallSession.value?.copy(
                         callState = CallLifecycleState.ACTIVE,
                         isNetworkWeak = false,
-                        statusHint = "رجع الاتصال — المكالمة شغالة 📶"
+                        statusHint = msg(R.string.vm_call_status_back_online)
                     )
                 }
             },
@@ -2273,7 +2273,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // window and the recovery ladder, so a slow moment never hangs up on its own.
                 _activeCallSession.value = _activeCallSession.value?.copy(
                     isNetworkWeak = true,
-                    statusHint = "لا يصل صوت من الطرف الآخر — جاري التحقق من الاتصال..."
+                    statusHint = msg(R.string.vm_call_status_no_audio)
                 )
             },
             onDisconnected = { reason ->
