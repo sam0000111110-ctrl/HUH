@@ -11,7 +11,7 @@ import org.junit.Test
  *
  * Room exports this JSON from the entities themselves, so it is only worth keeping if it is
  * current. Two things guard it: this test (the file exists, it is the version the database
- * declares, and it still describes the six tables), and the CI step that fails when a build
+ * declares, and it still describes the seven tables), and the CI step that fails when a build
  * regenerates a schema that differs from the committed one.
  */
 class AyerDatabaseSchemaTest {
@@ -20,8 +20,8 @@ class AyerDatabaseSchemaTest {
 
     private fun database(): Map<*, *> {
         val candidates = listOf(
-            File("schemas/com.example.data.local.AyerDatabase/11.json"),
-            File("app/schemas/com.example.data.local.AyerDatabase/11.json")
+            File("schemas/com.example.data.local.AyerDatabase/12.json"),
+            File("app/schemas/com.example.data.local.AyerDatabase/12.json")
         )
         val file = candidates.firstOrNull { it.exists() }
             ?: error("Room schema not found. Looked in: ${candidates.joinToString { it.absolutePath }}")
@@ -34,7 +34,7 @@ class AyerDatabaseSchemaTest {
     @Test
     fun committedSchemaIsTheVersionTheDatabaseDeclares() {
         val db = database()
-        assertEquals(11, (db["version"] as Double).toInt())
+        assertEquals(12, (db["version"] as Double).toInt())
         assertTrue(
             "identity hash is empty, so Room could not have validated this schema",
             (db["identityHash"] as String).isNotBlank()
@@ -50,6 +50,7 @@ class AyerDatabaseSchemaTest {
                 "call_governance_config",
                 "call_records",
                 "notifications",
+                "pending_writes",
                 "transactions",
                 "users"
             ),

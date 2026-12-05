@@ -2,7 +2,9 @@ package com.example.data.repository
 
 import android.content.Context
 import com.example.BuildConfig
+import org.json.JSONObject
 import com.example.data.local.NotificationDao
+import com.example.data.local.PendingWriteDao
 import com.example.data.local.TransactionDao
 import com.example.data.local.UserDao
 import com.example.data.model.AgeVerificationSubmissionDoc
@@ -47,6 +49,9 @@ import com.example.data.remote.CreateReportRequestDto
 import com.example.data.remote.EconomyConfigDto
 import com.example.data.remote.EmergencyStopStreamRequestDto
 import com.example.data.remote.EmergencyStopStreamResponseDto
+import com.example.data.offline.OfflineWriteQueue
+import com.example.data.offline.PendingWrite
+import com.example.data.offline.RoomPendingWriteStore
 import com.example.data.remote.FeatureFlagsDto
 import com.example.data.remote.FirestoreChatService
 import com.example.data.remote.JoinMatchRequestDto
@@ -98,6 +103,7 @@ class AyerRepository(
     private val userDao: UserDao,
     private val transactionDao: TransactionDao,
     private val notificationDao: NotificationDao,
+    private val pendingWriteDao: PendingWriteDao? = null,
     private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi()
 ) {
     companion object {
@@ -599,8 +605,31 @@ class AyerRepository(
         firestoreChatService.stopObserving()
     }
 
+    /**
+     * The offline write queue, when the app was given a database to keep it in. Off unless the
+     * server turns the `offlineWriteQueue` flag on, and every caller asks the queue itself, so a
+     * flag that flips off takes effect on the next write without any other change.
+     */
+    private val offlineQueue: OfflineWriteQueue? by lazy {
+        pendingWriteDao?.let { dao ->
+            OfflineWriteQueue(RoomPendingWriteStore(dao), enabled = { _featureFlags.value.offlineWriteQueue })
+        }
+    }
+
+    /**
+     * Sends a live-stream report. A report that fails for a connection reason is kept on disk and
+     * replayed later when the offline queue is on; the caller still sees the failure it saw
+     * before, so the screen behaves the same either way.
+     */
     suspend fun submitLiveStreamReport(report: LiveStreamReport): Result<Boolean> {
         val result = firestoreChatService.submitStreamModerationReport(report)
+        if (result.isFailure) {
+            offlineQueue?.enqueue(
+                kind = OfflineWriteQueue.KIND_STREAM_REPORT,
+                idempotencyKey = report.id,
+                payload = encodeStreamReport(report)
+            )
+        }
         if (result.isSuccess) {
             notificationDao.insertNotification(
                 AppNotification(
@@ -611,6 +640,68 @@ class AyerRepository(
             )
         }
         return result
+    }
+
+    /**
+     * Replays whatever the queue is allowed to try now, oldest first, and stops at the first
+     * write that fails again so ordering is never broken. Returns how many landed.
+     */
+    suspend fun drainOfflineQueue(limit: Int = 20): Int {
+        val queue = offlineQueue ?: return 0
+        var sent = 0
+        for (write in queue.due(limit)) {
+            val ok = when (write.kind) {
+                OfflineWriteQueue.KIND_STREAM_REPORT -> {
+                    val report = decodeStreamReport(write.payload)
+                    report != null && firestoreChatService.submitStreamModerationReport(report).isSuccess
+                }
+                else -> false
+            }
+            if (ok) {
+                queue.recordSuccess(write)
+                sent += 1
+            } else {
+                queue.recordFailure(write)
+                break
+            }
+        }
+        return sent
+    }
+
+    /** How many writes are waiting. Reads nothing unless the queue exists. */
+    suspend fun pendingOfflineWrites(): Int = offlineQueue?.pendingCount() ?: 0
+
+    private fun encodeStreamReport(report: LiveStreamReport): String {
+        val json = JSONObject()
+        json.put("id", report.id)
+        json.put("streamId", report.streamId)
+        json.put("streamTitle", report.streamTitle)
+        json.put("hostName", report.hostName)
+        json.put("reporterId", report.reporterId)
+        json.put("reporterName", report.reporterName)
+        json.put("reason", report.reason)
+        json.put("details", report.details)
+        json.put("chatId", report.chatId ?: "")
+        json.put("messageId", report.messageId ?: "")
+        return json.toString()
+    }
+
+    private fun decodeStreamReport(payload: String): LiveStreamReport? = try {
+        val json = JSONObject(payload)
+        LiveStreamReport(
+            id = json.getString("id"),
+            streamId = json.getString("streamId"),
+            streamTitle = json.getString("streamTitle"),
+            hostName = json.getString("hostName"),
+            reporterId = json.getString("reporterId"),
+            reporterName = json.getString("reporterName"),
+            reason = json.getString("reason"),
+            details = json.optString("details"),
+            chatId = json.optString("chatId").ifBlank { null },
+            messageId = json.optString("messageId").ifBlank { null }
+        )
+    } catch (_: Throwable) {
+        null
     }
 
     suspend fun recordChatMessageEngagement() {
