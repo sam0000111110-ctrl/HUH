@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">O registo de subagentes está em pausa para revisão.</string>
     <string name="err_withdrawals_paused">Os pedidos de levantamento estão em pausa para revisão.</string>
     <string name="err_withdraw_requires_server">Os pagamentos precisam de ligação ao servidor financeiro</string>
+    <string name="err_auth_age_verification">É necessário iniciar sessão antes da verificação de idade.</string>
+    <string name="err_auth_send_messages">É necessário iniciar sessão para enviar mensagens.</string>
+    <string name="err_invalid_message_text">O texto da mensagem não é válido.</string>
+    <string name="err_auth_send_comments">É necessário iniciar sessão para publicar comentários.</string>
+    <string name="err_invalid_comment_text">O texto do comentário não é válido.</string>
+    <string name="err_auth_required">É necessário iniciar sessão.</string>
+    <string name="err_invalid_viewer_id">O id do espectador não é válido.</string>
+    <string name="err_auth_send_reports">É necessário iniciar sessão para enviar denúncias.</string>
+    <string name="err_auth_update_account">É necessário iniciar sessão para atualizar a conta.</string>
+    <string name="err_auth_update_privacy">É necessário iniciar sessão para atualizar a privacidade.</string>
+    <string name="err_auth_required_plain">Início de sessão necessário</string>
+    <string name="err_invalid_friend_id">O id do amigo não é válido</string>
+    <string name="err_invalid_recipient_id">O id do destinatário não é válido</string>
+    <string name="err_blocked_by_you">Bloqueou este utilizador, por isso não pode enviar mensagens.</string>
+    <string name="err_account_private">Esta conta é privada e está oculta neste momento.</string>
+    <string name="err_dm_disabled">Este utilizador desativou as mensagens diretas.</string>
+    <string name="err_friends_only">Este utilizador só aceita mensagens de amigos.</string>
+    <string name="err_verified_only">As mensagens estão disponíveis apenas para contas verificadas +18.</string>
+    <string name="err_privacy_blocks_dm">A privacidade deste utilizador bloqueia mensagens diretas.</string>
+    <string name="err_auth_save_push_token">É necessário iniciar sessão para guardar o token de notificações.</string>
+    <string name="err_auth_delete_user_data">É necessário iniciar sessão para eliminar os dados do utilizador.</string>
 </resources>

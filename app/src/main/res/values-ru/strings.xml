@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">Регистрация субагентов приостановлена на проверку.</string>
     <string name="err_withdrawals_paused">Заявки на вывод приостановлены на проверку.</string>
     <string name="err_withdraw_requires_server">Для выплат нужно подключение к финансовому серверу</string>
+    <string name="err_auth_age_verification">Перед проверкой возраста нужно войти в аккаунт.</string>
+    <string name="err_auth_send_messages">Чтобы отправлять сообщения, нужно войти в аккаунт.</string>
+    <string name="err_invalid_message_text">Текст сообщения недействителен.</string>
+    <string name="err_auth_send_comments">Чтобы писать комментарии, нужно войти в аккаунт.</string>
+    <string name="err_invalid_comment_text">Текст комментария недействителен.</string>
+    <string name="err_auth_required">Требуется вход в аккаунт.</string>
+    <string name="err_invalid_viewer_id">Идентификатор зрителя недействителен.</string>
+    <string name="err_auth_send_reports">Чтобы отправлять жалобы, нужно войти в аккаунт.</string>
+    <string name="err_auth_update_account">Чтобы обновить аккаунт, нужно войти в аккаунт.</string>
+    <string name="err_auth_update_privacy">Чтобы обновить настройки приватности, нужно войти в аккаунт.</string>
+    <string name="err_auth_required_plain">Требуется вход</string>
+    <string name="err_invalid_friend_id">Идентификатор друга недействителен</string>
+    <string name="err_invalid_recipient_id">Идентификатор получателя недействителен</string>
+    <string name="err_blocked_by_you">Вы заблокировали этого пользователя, поэтому нельзя отправлять сообщения.</string>
+    <string name="err_account_private">Этот аккаунт сейчас закрыт и скрыт.</string>
+    <string name="err_dm_disabled">Этот пользователь отключил личные сообщения.</string>
+    <string name="err_friends_only">Этот пользователь принимает сообщения только от друзей.</string>
+    <string name="err_verified_only">Сообщения доступны только подтверждённым аккаунтам +18.</string>
+    <string name="err_privacy_blocks_dm">Настройки приватности этого пользователя блокируют личные сообщения.</string>
+    <string name="err_auth_save_push_token">Чтобы сохранить токен уведомлений, нужно войти в аккаунт.</string>
+    <string name="err_auth_delete_user_data">Чтобы удалить данные пользователя, нужно войти в аккаунт.</string>
 </resources>

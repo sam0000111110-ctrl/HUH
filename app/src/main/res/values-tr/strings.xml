@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">Alt ajans kaydı inceleme için duraklatıldı.</string>
     <string name="err_withdrawals_paused">Para çekme talepleri inceleme için duraklatıldı.</string>
     <string name="err_withdraw_requires_server">Ödemeler için finans sunucusuna bağlantı gerekir</string>
+    <string name="err_auth_age_verification">Yaş doğrulamasından önce giriş gerekli.</string>
+    <string name="err_auth_send_messages">Mesaj göndermek için giriş gerekli.</string>
+    <string name="err_invalid_message_text">Mesaj metni geçersiz.</string>
+    <string name="err_auth_send_comments">Yorum göndermek için giriş gerekli.</string>
+    <string name="err_invalid_comment_text">Yorum metni geçersiz.</string>
+    <string name="err_auth_required">Giriş gerekli.</string>
+    <string name="err_invalid_viewer_id">İzleyici kimliği geçersiz.</string>
+    <string name="err_auth_send_reports">Bildirim göndermek için giriş gerekli.</string>
+    <string name="err_auth_update_account">Hesabı güncellemek için giriş gerekli.</string>
+    <string name="err_auth_update_privacy">Gizliliği güncellemek için giriş gerekli.</string>
+    <string name="err_auth_required_plain">Giriş gerekli</string>
+    <string name="err_invalid_friend_id">Arkadaş kimliği geçersiz</string>
+    <string name="err_invalid_recipient_id">Alıcı kimliği geçersiz</string>
+    <string name="err_blocked_by_you">Bu kullanıcıyı engellediniz, bu yüzden mesaj gönderemezsiniz.</string>
+    <string name="err_account_private">Bu hesap şu anda gizli ve görünmez.</string>
+    <string name="err_dm_disabled">Bu kullanıcı doğrudan mesajları kapatmış.</string>
+    <string name="err_friends_only">Bu kullanıcı yalnızca arkadaşlarından mesaj kabul ediyor.</string>
+    <string name="err_verified_only">Mesajlar yalnızca doğrulanmış +18 hesaplara açık.</string>
+    <string name="err_privacy_blocks_dm">Bu kullanıcının gizlilik ayarları doğrudan mesajları engelliyor.</string>
+    <string name="err_auth_save_push_token">Bildirim jetonunu kaydetmek için giriş gerekli.</string>
+    <string name="err_auth_delete_user_data">Kullanıcı verilerini silmek için giriş gerekli.</string>
 </resources>

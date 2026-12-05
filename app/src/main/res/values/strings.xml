@@ -1411,4 +1411,25 @@
     <string name="err_subagents_paused">ميزة تسجيل الوكلاء الفرعيين متوقفة مؤقتاً أثناء المراجعة.</string>
     <string name="err_withdrawals_paused">طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة.</string>
     <string name="err_withdraw_requires_server">خدمة سحب الأرباح تتطلب الاتصال بالخادم المالي</string>
+    <string name="err_auth_age_verification">المصادقة مطلوبة قبل توثيق العمر.</string>
+    <string name="err_auth_send_messages">المصادقة مطلوبة لإرسال الرسائل.</string>
+    <string name="err_invalid_message_text">نص الرسالة غير صالح.</string>
+    <string name="err_auth_send_comments">المصادقة مطلوبة لإرسال التعليقات.</string>
+    <string name="err_invalid_comment_text">نص التعليق غير صالح.</string>
+    <string name="err_auth_required">المصادقة مطلوبة.</string>
+    <string name="err_invalid_viewer_id">معرّف المشاهد غير صالح.</string>
+    <string name="err_auth_send_reports">المصادقة مطلوبة لإرسال البلاغات.</string>
+    <string name="err_auth_update_account">المصادقة مطلوبة لتحديث الحساب.</string>
+    <string name="err_auth_update_privacy">المصادقة مطلوبة لتحديث الخصوصية.</string>
+    <string name="err_auth_required_plain">المصادقة مطلوبة</string>
+    <string name="err_invalid_friend_id">معرّف الصديق غير صالح</string>
+    <string name="err_invalid_recipient_id">معرّف المستلم غير صالح</string>
+    <string name="err_blocked_by_you">قمت بحظر هذا المستخدم — لا يمكن إرسال رسائل.</string>
+    <string name="err_account_private">حساب هذا المستخدم خاص ومخفي حالياً.</string>
+    <string name="err_dm_disabled">أوقف هذا المستخدم استقبال الرسائل الخاصة.</string>
+    <string name="err_friends_only">هذا المستخدم يقبل الرسائل من الأصدقاء فقط.</string>
+    <string name="err_verified_only">الرسائل متاحة للحسابات الموثقة +18 فقط.</string>
+    <string name="err_privacy_blocks_dm">خصوصية هذا المستخدم تمنع استقبال رسائل مباشرة.</string>
+    <string name="err_auth_save_push_token">المصادقة مطلوبة لحفظ رمز الإشعارات.</string>
+    <string name="err_auth_delete_user_data">المصادقة مطلوبة لحذف بيانات المستخدم.</string>
 </resources>
