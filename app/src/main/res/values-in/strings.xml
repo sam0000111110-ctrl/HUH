@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Kirim hadiah penyemangat</string>
     <string name="mission_gifts_desc">Kirim hadiah terverifikasi di siaran langsung (diverifikasi server)</string>
     <string name="mission_gifts_unit">hadiah</string>
+    <string name="missions_card_title">Misi dan hadiah 🎯</string>
+    <string name="missions_card_subtitle">Selesaikan aktivitas dan dapatkan poin tambahan setiap hari</string>
+    <string name="missions_card_completed_count">%1$d / %2$d selesai</string>
+    <string name="missions_card_progress_label">Progres misi hari ini</string>
+    <string name="missions_rewards_paused_note">Mengklaim hadiah misi dijeda sementara selama peninjauan.</string>
+    <string name="missions_all_done">Selamat! Kamu menyelesaikan semua misi hari ini dan mengambil semua hadiahnya 🏆</string>
+    <string name="missions_claimed">Sudah diambil</string>
+    <string name="missions_claim_button">Ambil +%1$d 🎁</string>
+    <string name="missions_paused_button">Dijeda</string>
+    <string name="missions_points_chip">+%1$d poin</string>
 </resources>

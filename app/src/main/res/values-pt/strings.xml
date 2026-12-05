@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Enviar um presente de incentivo</string>
     <string name="mission_gifts_desc">Envia um presente verificado numa transmissão em direto (verificado pelo servidor)</string>
     <string name="mission_gifts_unit">presente</string>
+    <string name="missions_card_title">Missões e recompensas 🎯</string>
+    <string name="missions_card_subtitle">Conclui atividades e ganha pontos extra todos os dias</string>
+    <string name="missions_card_completed_count">%1$d / %2$d concluídas</string>
+    <string name="missions_card_progress_label">Progresso das missões de hoje</string>
+    <string name="missions_rewards_paused_note">O levantamento das recompensas de missão está em pausa durante a revisão.</string>
+    <string name="missions_all_done">Parabéns! Concluíste todas as missões de hoje e recebeste todas as recompensas 🏆</string>
+    <string name="missions_claimed">Recebido</string>
+    <string name="missions_claim_button">Receber +%1$d 🎁</string>
+    <string name="missions_paused_button">Em pausa</string>
+    <string name="missions_points_chip">+%1$d pontos</string>
 </resources>

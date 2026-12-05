@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Envoyer un cadeau d\'encouragement</string>
     <string name="mission_gifts_desc">Envoyez un cadeau vérifié dans un direct (vérifié par le serveur)</string>
     <string name="mission_gifts_unit">cadeau</string>
+    <string name="missions_card_title">Missions et récompenses 🎯</string>
+    <string name="missions_card_subtitle">Accomplissez des activités et gagnez des points en plus chaque jour</string>
+    <string name="missions_card_completed_count">%1$d / %2$d terminées</string>
+    <string name="missions_card_progress_label">Progression des missions du jour</string>
+    <string name="missions_rewards_paused_note">Le retrait des récompenses de mission est suspendu pendant la vérification.</string>
+    <string name="missions_all_done">Bravo ! Vous avez terminé toutes les missions du jour et récupéré toutes les récompenses 🏆</string>
+    <string name="missions_claimed">Récupéré</string>
+    <string name="missions_claim_button">Récupérer +%1$d 🎁</string>
+    <string name="missions_paused_button">En pause</string>
+    <string name="missions_points_chip">+%1$d points</string>
 </resources>

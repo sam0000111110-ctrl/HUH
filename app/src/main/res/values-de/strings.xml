@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">Ein aufmunterndes Geschenk senden</string>
     <string name="mission_gifts_desc">Sende ein Geschenk, das im Live-Stream bestätigt wird (vom Server bestätigt)</string>
     <string name="mission_gifts_unit">Geschenk</string>
+    <string name="missions_card_title">Tagesmissionen und Belohnungen 🎯</string>
+    <string name="missions_card_subtitle">Erledige Aufgaben und sammle jeden Tag zusätzliche Punkte</string>
+    <string name="missions_card_completed_count">%1$d / %2$d erledigt</string>
+    <string name="missions_card_progress_label">Fortschritt der heutigen Missionen</string>
+    <string name="missions_rewards_paused_note">Das Abholen der Missionsbelohnungen ist während der Prüfung pausiert.</string>
+    <string name="missions_all_done">Glückwunsch! Du hast alle heutigen Missionen erledigt und alle Belohnungen erhalten 🏆</string>
+    <string name="missions_claimed">Abgeholt</string>
+    <string name="missions_claim_button">Abholen +%1$d 🎁</string>
+    <string name="missions_paused_button">Pausiert</string>
+    <string name="missions_points_chip">+%1$d Punkte</string>
 </resources>

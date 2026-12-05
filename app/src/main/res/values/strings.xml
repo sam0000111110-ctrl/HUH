@@ -1478,4 +1478,14 @@
     <string name="mission_gifts_title">إرسال هدية تشجيعية</string>
     <string name="mission_gifts_desc">أرسل هدية موثقة في البث المباشر (موثّق من الخادم)</string>
     <string name="mission_gifts_unit">هدية</string>
+    <string name="missions_card_title">المهام اليومية والمكافآت 🎯</string>
+    <string name="missions_card_subtitle">أكمل الأنشطة واكسب نقاط إضافية يومياً</string>
+    <string name="missions_card_completed_count">%1$d / %2$d مكتمل</string>
+    <string name="missions_card_progress_label">نسبة إنجاز مهام اليوم</string>
+    <string name="missions_rewards_paused_note">استلام مكافآت المهام متوقف مؤقتاً أثناء المراجعة.</string>
+    <string name="missions_all_done">مبروك! تم إتمام جميع مهام اليوم وحصدت كافة المكافآت بنجاح 🏆</string>
+    <string name="missions_claimed">تم الاستلام</string>
+    <string name="missions_claim_button">استلام +%1$d 🎁</string>
+    <string name="missions_paused_button">متوقف مؤقتاً</string>
+    <string name="missions_points_chip">+%1$d نقطة</string>
 </resources>

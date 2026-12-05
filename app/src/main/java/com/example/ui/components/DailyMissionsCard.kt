@@ -103,13 +103,13 @@ fun DailyMissionsCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "المهام اليومية والمكافآت 🎯",
+                            text = stringResource(R.string.missions_card_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "أكمل الأنشطة واكسب نقاط إضافية يومياً",
+                            text = stringResource(R.string.missions_card_subtitle),
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
@@ -122,7 +122,11 @@ fun DailyMissionsCard(
                     border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
                 ) {
                     Text(
-                        text = "$completedCount / $totalMissionsCount مكتمل",
+                        text = stringResource(
+                            R.string.missions_card_completed_count,
+                            completedCount,
+                            totalMissionsCount
+                        ),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = AyerGold,
@@ -140,7 +144,7 @@ fun DailyMissionsCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "نسبة إنجاز مهام اليوم",
+                        text = stringResource(R.string.missions_card_progress_label),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
@@ -173,7 +177,7 @@ fun DailyMissionsCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "استلام مكافآت المهام متوقف مؤقتاً أثناء المراجعة.",
+                        text = stringResource(R.string.missions_rewards_paused_note),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AyerGold,
@@ -219,7 +223,7 @@ fun DailyMissionsCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "مبروك! تم إتمام جميع مهام اليوم وحصدت كافة المكافآت بنجاح 🏆",
+                            text = stringResource(R.string.missions_all_done),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = AyerGold
@@ -318,7 +322,7 @@ fun MissionItemRow(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "تم الاستلام",
+                                text = stringResource(R.string.missions_claimed),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF10B981)
@@ -334,7 +338,11 @@ fun MissionItemRow(
                         modifier = Modifier.testTag("claim_mission_${mission.id}")
                     ) {
                         Text(
-                            text = if (missionRewardsEnabled) "استلام +${mission.rewardPoints} 🎁" else "متوقف مؤقتاً",
+                            text = if (missionRewardsEnabled) {
+                                stringResource(R.string.missions_claim_button, mission.rewardPoints)
+                            } else {
+                                stringResource(R.string.missions_paused_button)
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White
@@ -347,7 +355,7 @@ fun MissionItemRow(
                         border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.3f))
                     ) {
                         Text(
-                            text = "+${mission.rewardPoints} نقطة",
+                            text = stringResource(R.string.missions_points_chip, mission.rewardPoints),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = AyerGold,
