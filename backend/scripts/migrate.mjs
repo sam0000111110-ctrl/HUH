@@ -1,3 +1,4 @@
+import { buildPostgresSsl } from '../src/postgresSsl.js';
 import { loadMigrations, runMigrations, getMigrationStatus } from '../src/migrator.js';
 
 const args = new Set(process.argv.slice(2));
@@ -34,7 +35,8 @@ async function main() {
   const { Pool } = await import('pg');
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined
+    // Same verification rules as the server: certificate checked unless explicitly opted out.
+    ssl: buildPostgresSsl(process.env)
   });
 
   try {
