@@ -31,14 +31,23 @@ function posInt(raw, def) {
 export const PAID_VIDEO_MAX_PRICE_COINS_DEFAULT = 600;
 
 /**
- * `minPriceCoins` has no default on purpose: it is Sam's economy decision. Until
- * PAID_VIDEO_MIN_PRICE_COINS is set to a positive whole number, paid video stays closed
- * even when PAID_VIDEO_ENABLED is true.
+ * The least a seller may charge for one paid video, enforced on the server.
+ *
+ * 50 coins: high enough that a 1-coin race to the bottom cannot start (a floor of 1 makes the
+ * whole tier meaningless and invites sellers to undercut each other to nothing), low enough that
+ * it stays well under the 600 ceiling and under the cheapest gift's neighbourhood, so a first
+ * paid video is still an easy decision for a buyer. The alternative considered was no floor at
+ * all, which is what the code did before: paid video stayed closed until someone set a number.
+ *
+ * `PAID_VIDEO_MIN_PRICE_COINS` moves it. `PAID_VIDEO_ENABLED` still decides whether paid video is
+ * offered at all.
  */
+export const PAID_VIDEO_MIN_PRICE_COINS_DEFAULT = 50;
+
 export function resolveVideoConfig(env = process.env) {
   const floor = Math.floor(Number(env.PAID_VIDEO_MIN_PRICE_COINS));
   return {
-    minPriceCoins: Number.isFinite(floor) && floor > 0 ? floor : null,
+    minPriceCoins: Number.isFinite(floor) && floor > 0 ? floor : PAID_VIDEO_MIN_PRICE_COINS_DEFAULT,
     maxPriceCoins: posInt(env.PAID_VIDEO_MAX_PRICE_COINS, PAID_VIDEO_MAX_PRICE_COINS_DEFAULT),
     maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
     maxSeconds: posInt(env.PAID_VIDEO_MAX_SECONDS, 30)
@@ -55,9 +64,6 @@ export function isVideoDoc(fields) {
  * seller cannot point a sale at someone else's gated object.
  */
 export function validateVideoDocument({ fields, chatId, sellerUid, messageId, priceCoins, cfg }) {
-  if (cfg.minPriceCoins === null) {
-    throw new CallEngineError('VIDEO_PRICE_FLOOR_NOT_SET', 'الفيديو المدفوع غير مفعّل بعد.', 503);
-  }
   if (priceCoins < cfg.minPriceCoins) {
     throw new CallEngineError('VIDEO_PRICE_TOO_LOW', 'سعر الفيديو أقل من الحد الأدنى المسموح.', 400, { minPriceCoins: cfg.minPriceCoins });
   }

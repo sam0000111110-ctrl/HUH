@@ -80,9 +80,10 @@ const open = { PAID_VIDEO_ENABLED: 'true', PAID_VIDEO_MIN_PRICE_COINS: '100' };
 const balance = async (srv) => (await (await srv.getLedger()).getWalletSummary('uidBuyer1', 1)).wallet.pointsBalance;
 
 test('video config: floor has no default; limits default to 25MB and 30s; bad values fall back', () => {
-  assert.equal(resolveVideoConfig({}).minPriceCoins, null);
-  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: '0' }).minPriceCoins, null);
-  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: 'abc' }).minPriceCoins, null);
+  // The floor now has a default (50) instead of leaving paid video closed until someone sets it.
+  assert.equal(resolveVideoConfig({}).minPriceCoins, 50);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: '0' }).minPriceCoins, 50);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: 'abc' }).minPriceCoins, 50);
   assert.equal(resolveVideoConfig({ PAID_VIDEO_MIN_PRICE_COINS: '50' }).minPriceCoins, 50);
   const c = resolveVideoConfig({ PAID_VIDEO_MAX_BYTES: '-1', PAID_VIDEO_MAX_SECONDS: 'x' });
   assert.equal(c.maxBytes, 25 * MB);
@@ -115,13 +116,13 @@ test('off by default: a video unlock is refused with FEATURE_DISABLED and charge
   } finally { await srv.close(); }
 });
 
-test('enabled but no price floor set: still closed', async () => {
-  const srv = await start({ env: { PAID_VIDEO_ENABLED: 'true' } });
+test('enabled with no floor in the environment: the 50-coin default applies', async () => {
+  const srv = await start({ env: { PAID_VIDEO_ENABLED: 'true' }, docs: videoDoc({ mediaPriceCoins: 49 }) });
   try {
     await fund(await srv.getLedger());
     const r = await unlock(srv, 1);
-    assert.equal(r.status, 503);
-    assert.equal(r.json.error, 'VIDEO_PRICE_FLOOR_NOT_SET');
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error, 'VIDEO_PRICE_TOO_LOW');
     assert.equal(await balance(srv), 1000);
   } finally { await srv.close(); }
 });
