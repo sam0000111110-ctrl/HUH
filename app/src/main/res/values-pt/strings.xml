@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">Chamada de voz em curso</string>
     <string name="call_notif_tap_to_return">Toca para voltar ao ecrã da chamada</string>
     <string name="call_notif_hangup">Terminar chamada</string>
+    <string name="tx_tag_purchase">#Carregamento</string>
+    <string name="tx_tag_gift_sent">#PresenteEnviado</string>
+    <string name="tx_tag_earnings">#Ganhos</string>
+    <string name="tx_tag_daily_free">#BonusDiario</string>
+    <string name="tx_tag_match_calls">#EmparelhamentosChamadas</string>
+    <string name="tx_tag_generic">#Historico</string>
 </resources>

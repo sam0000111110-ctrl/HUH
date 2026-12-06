@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">مكالمة صوتية جارية</string>
     <string name="call_notif_tap_to_return">اضغط للعودة إلى شاشة المكالمة</string>
     <string name="call_notif_hangup">إنهاء المكالمة</string>
+    <string name="tx_tag_purchase">#شحن_نقاط</string>
+    <string name="tx_tag_gift_sent">#هدية_مرسلة</string>
+    <string name="tx_tag_earnings">#أرباح_ووكالات</string>
+    <string name="tx_tag_daily_free">#مكافأة_يومية</string>
+    <string name="tx_tag_match_calls">#مطابقة_ومكالمات</string>
+    <string name="tx_tag_generic">#سجل_العمليات</string>
 </resources>
