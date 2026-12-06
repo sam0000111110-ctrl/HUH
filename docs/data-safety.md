@@ -7,7 +7,7 @@ Not legal advice.
 ## Security practices
 - Data is encrypted in transit: HTTPS/TLS only, cleartext traffic disabled in `network_security_config.xml`.
 - You provide a way to request deletion: in app (Profile → Delete account) and on the web page (`web/delete-account.html`). See `docs/account-deletion.md`.
-- Deletion covers only what `docs/account-deletion.md` lists. Chat messages, chat media and stream records are not deleted today (gap G4 there), so the "data deletion" answers below are only correct once that gap closes or the retention is declared.
+- Deletion covers the types declared below: account and profile, chat messages the user sent, the chat images and voice notes those messages point at, streams, calls, reports, unlocks, and paid media nobody has bought. A stream chat under an open report is kept until the report closes. Purchase, gift and ledger records are kept for 5 years after the last transaction; a database backup can hold the deleted rows for up to 14 days. `docs/account-deletion.md` lists every collection and field.
 - Backups are disabled in the app (`allowBackup=false`, data extraction rules exclude the database and shared preferences).
 
 ## Data types
