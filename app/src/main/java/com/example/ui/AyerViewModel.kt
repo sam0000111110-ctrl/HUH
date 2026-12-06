@@ -3333,6 +3333,22 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Asks for the buyer's coins back on a paid message. The server owns the decision and sends
+     * the sentence the buyer reads, so a refusal is shown as the server wrote it, never reworded
+     * here: the same call can refund at once, queue a review, or refuse with a reason.
+     */
+    fun requestPaidMediaRefund(friendId: String, messageId: String) {
+        viewModelScope.launch {
+            val res = repository.requestPaidMediaRefund(friendId, messageId)
+            _uiNotice.value = if (res.isSuccess) {
+                res.getOrNull() ?: msg(R.string.vm_refund_request_failed)
+            } else {
+                noticeFor(res.exceptionOrNull(), R.string.vm_refund_request_failed)
+            }
+        }
+    }
+
     fun clearUiNotice() {
         _uiNotice.value = null
     }

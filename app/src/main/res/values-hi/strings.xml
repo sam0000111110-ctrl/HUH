@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">देखने के लिए: %1$d कॉइन</string>
     <string name="pchat_paid_media_paused">समीक्षा के दौरान पेड मीडिया अनलॉक रुका हुआ है</string>
     <string name="pchat_swipe_to_open">इमेज खोलने के लिए स्वाइप या टैप करें</string>
+    <string name="pchat_request_refund">रिफ़ंड का अनुरोध करें</string>
     <string name="pchat_paused">रुका हुआ</string>
     <string name="pchat_send_private_image">निजी लॉक इमेज भेजें</string>
     <string name="pchat_pick_image_hint">अपने डिवाइस से इमेज चुनें और तय करें कि दूसरा व्यक्ति इसे खोलने के लिए कितने कॉइन देगा:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">आपका पॉइंट बैलेंस इस सामग्री को खोलने के लिए काफ़ी नहीं है (%1$s पॉइंट चाहिए)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s पॉइंट कटे, पूरी तस्वीर देखने के लिए खिसकाते रहें</string>
     <string name="vm_unlock_success">पॉइंट कटे और सामग्री खुल गई!</string>
+    <string name="vm_refund_request_failed">रिफ़ंड अनुरोध नहीं भेजा जा सका। फिर से कोशिश करें।</string>
     <string name="report_reason_child_safety">बाल सुरक्षा: नाबालिग से जुड़ी सामग्री या बाल शोषण</string>
     <string name="vm_report_sent_child_safety">रिपोर्ट बाल सुरक्षा के अत्यावश्यक मामले के रूप में मॉडरेशन टीम को भेजी गई</string>
     <string name="lb_title">लीडरबोर्ड और क्रिएटर 🏆</string>

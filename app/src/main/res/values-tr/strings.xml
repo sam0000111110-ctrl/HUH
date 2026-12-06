@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">İzlemek için: %1$d jeton</string>
     <string name="pchat_paid_media_paused">İnceleme sırasında ücretli medya açma duraklatıldı</string>
     <string name="pchat_swipe_to_open">Görseli açmak için kaydır veya dokun</string>
+    <string name="pchat_request_refund">İade iste</string>
     <string name="pchat_paused">Duraklatıldı</string>
     <string name="pchat_send_private_image">Kilitli özel görsel gönder</string>
     <string name="pchat_pick_image_hint">Cihazından bir görsel seç ve karşı tarafın açması için gereken jetonu belirle:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Bu içeriği açmak için puan bakiyeniz yetersiz (%1$s puan gerekli)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s puan düşüldü, fotoğrafın tamamı için kaydırmaya devam edin</string>
     <string name="vm_unlock_success">Puan düşüldü ve içerik açıldı!</string>
+    <string name="vm_refund_request_failed">İade isteği gönderilemedi. Tekrar dene.</string>
     <string name="report_reason_child_safety">Çocuk güvenliği: reşit olmayanları içeren içerik veya çocuk istismarı</string>
     <string name="vm_report_sent_child_safety">Bildirim, acil çocuk güvenliği vakası olarak moderasyon ekibine gönderildi</string>
     <string name="lb_title">Liderlik tablosu ve içerik üreticileri 🏆</string>

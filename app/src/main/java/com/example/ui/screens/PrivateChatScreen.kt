@@ -436,7 +436,8 @@ fun PrivateChatScreen(
                                     viewModel.paidMediaUnlockProgress(friend.id, msg.id)
                                 },
                                 // The bubble itself shows this only to the recipient.
-                                onReportMedia = { viewModel.reportPaidMediaMessage(friend.id, friend.name, msg.id) }
+                                onReportMedia = { viewModel.reportPaidMediaMessage(friend.id, friend.name, msg.id) },
+                                onRequestRefund = { viewModel.requestPaidMediaRefund(friend.id, msg.id) }
                             )
                         }
                     }

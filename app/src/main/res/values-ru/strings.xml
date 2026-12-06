@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">Стоимость просмотра: %1$d монет</string>
     <string name="pchat_paid_media_paused">Открытие платных медиа приостановлено на время проверки</string>
     <string name="pchat_swipe_to_open">Смахните или нажмите, чтобы открыть фото</string>
+    <string name="pchat_request_refund">Запросить возврат</string>
     <string name="pchat_paused">Приостановлено</string>
     <string name="pchat_send_private_image">Отправить закрытое личное фото</string>
     <string name="pchat_pick_image_hint">Выберите фото на устройстве и укажите, сколько монет заплатит собеседник за его открытие:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Баллов не хватает, чтобы открыть этот контент (нужно %1$s)</string>
     <string name="vm_unlock_points_deducted_continue">Списано %1$s баллов, продолжайте открывать фото</string>
     <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
+    <string name="vm_refund_request_failed">Не удалось отправить запрос на возврат. Попробуй ещё раз.</string>
     <string name="report_reason_child_safety">Безопасность детей: контент с участием несовершеннолетних или эксплуатация детей</string>
     <string name="vm_report_sent_child_safety">Жалоба отправлена команде модерации как срочный случай безопасности детей</string>
     <string name="lb_title">Таблица лидеров и авторы 🏆</string>

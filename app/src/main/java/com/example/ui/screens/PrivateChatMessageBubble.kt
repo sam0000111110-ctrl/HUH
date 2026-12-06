@@ -121,7 +121,9 @@ fun ChatMessageBubble(
     // stage 1..4 unlocks one paid slice; null unlocks everything still locked
     onUnlock: (Int?) -> Unit,
     loadUnlockProgress: (suspend () -> Float?)? = null,
-    onReportMedia: (() -> Unit)? = null
+    onReportMedia: (() -> Unit)? = null,
+    // A buyer asking for their coins back; the server decides and sends the sentence.
+    onRequestRefund: (() -> Unit)? = null
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -385,6 +387,21 @@ fun ChatMessageBubble(
                         modifier = Modifier
                             .align(Alignment.End)
                             .clickable { onReportMedia() }
+                    )
+                }
+                // Only a buyer who paid can ask, and only for content they can still see:
+                // anything the platform removed is refunded without asking.
+                if (!isMe && message.mediaPriceCoins > 0 && message.isUnlocked &&
+                    !message.mediaRemovedByModeration && onRequestRefund != null
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.pchat_request_refund),
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clickable { onRequestRefund() }
                     )
                 }
             }

@@ -71,6 +71,7 @@ import com.example.data.remote.ReviewHostApplicationRequestDto
 import com.example.data.remote.ReviewModerationSampleRequestDto
 import com.example.data.remote.ReviewPayoutRequestDto
 import com.example.data.remote.SendGiftRequestDto
+import com.example.data.remote.PaidMediaRefundRequestDto
 import com.example.data.remote.StartStreamRequestDto
 import com.example.data.remote.StreamSessionResponseDto
 import com.example.data.remote.SubmitAgeVerificationRequestDto
@@ -1124,6 +1125,45 @@ class AyerRepository(
                 Result.failure(
                     IllegalStateException(
                         BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_paid_content_payment_failed) }
+                    )
+                )
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * Asks the server for the buyer's coins back on a paid message. The sentence that comes back
+     * is the server's own (refunded, queued for review, or refused with a reason), because the
+     * decision is the server's and the client must not reword it.
+     */
+    suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<String> {
+        if (!_featureFlags.value.paidMediaEnabled) {
+            return Result.failure(AyerError(R.string.err_paid_content_paused))
+        }
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty()
+        if (myUid.isBlank() || friendId.isBlank()) {
+            return Result.failure(AyerError(R.string.err_conversation_id_missing))
+        }
+        val chatId = firestoreChatService.privateChatId(myUid, friendId)
+        return try {
+            val res = api.requestPaidMediaRefund(
+                bearer,
+                PaidMediaRefundRequestDto(chatId = chatId, messageId = messageId)
+            )
+            val sentence = res.body()?.message?.takeIf { it.isNotBlank() }
+            if (res.isSuccessful && sentence != null) {
+                Result.success(sentence)
+            } else {
+                // A 409 refusal carries the sentence in the error body, not the response body.
+                Result.failure(
+                    IllegalStateException(
+                        sentence ?: BackendPlatformApi.extractErrorMessage(res) {
+                            context.getString(R.string.vm_refund_request_failed)
+                        }
                     )
                 )
             }

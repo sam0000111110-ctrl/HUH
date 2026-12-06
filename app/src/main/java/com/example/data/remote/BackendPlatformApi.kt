@@ -160,6 +160,21 @@ data class UnlockPaidMediaRequestDto(
     val stage: Int? = null
 )
 
+/** A buyer asking for their coins back on one paid message. The price is never sent. */
+data class PaidMediaRefundRequestDto(
+    val chatId: String,
+    val messageId: String
+)
+
+/** The server's answer: its status, its reason and the sentence the buyer should read. */
+data class PaidMediaRefundResponseDto(
+    val messageId: String? = null,
+    val status: String? = null,
+    val reason: String? = null,
+    val message: String? = null,
+    val requestId: String? = null
+)
+
 data class SendGiftRequestDto(
     val recipientUid: String,
     val giftId: String,
@@ -863,6 +878,17 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Body body: UnlockPaidMediaRequestDto
     ): Response<WalletSummaryResponseDto>
+
+    /**
+     * A buyer asking for their coins back on a paid image or video. The server decides: a failed
+     * delivery is refunded at once, anything else waits for a reviewer, and a refusal comes back
+     * as 409 carrying the sentence the buyer should read. The client never decides eligibility.
+     */
+    @POST("api/paid-media/refund")
+    suspend fun requestPaidMediaRefund(
+        @Header("Authorization") bearerToken: String,
+        @Body body: PaidMediaRefundRequestDto
+    ): Response<PaidMediaRefundResponseDto>
 
     @POST("api/billing/verify-play-subscription")
     suspend fun verifyPlaySubscription(
