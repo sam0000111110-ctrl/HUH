@@ -1831,6 +1831,9 @@ export class MemoryLedgerStore {
         return { senderWallet: { ...wallet }, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
+      if (!allowMediaUnlock && (!this.users.has(recipientUid) || this.users.get(recipientUid).deletedAt)) {
+        throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+      }
       const recipient = this._ensureUserSync({ uid: recipientUid });
 
       if (sender.wallet.pointsBalance < cost) {
@@ -2249,6 +2252,10 @@ export class MemoryLedgerStore {
       }
       if (reqItem.status === 'PAID' || reqItem.status === 'REJECTED') {
         throw new CallEngineError('PAYOUT_ALREADY_FINALIZED', 'تم البت في طلب السحب هذا مسبقاً', 409);
+      }
+      if (reqItem.status === 'APPROVED' && normalized === 'APPROVED') {
+        const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
+        return { request: this._publicPayoutView(reqItem), wallet, duplicate: true };
       }
 
       const nowMs = this.now();
@@ -3167,6 +3174,15 @@ export class PostgresLedgerStore {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Serialises two calls that carry the same idempotency key. Without it both read "not done yet",
+   * and the loser of the race hits the unique index: the debit still happens once, but the caller
+   * gets a raw 23505 (a 500) instead of the original result.
+   */
+  async _lockIdempotencyKeyTx(client, key) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [String(key)]);
   }
 
   async _ensureUserTx(client, { uid, displayName = '', email = '', phoneNumber = '' }) {
@@ -4248,6 +4264,7 @@ export class PostgresLedgerStore {
         throw new CallEngineError('INVALID_AMOUNT', 'قيمة الحجز يجب أن تكون عدداً صحيحاً موجباً', 400);
       }
       const key = String(idempotencyKey || `hold_${uid}_${crypto.randomUUID()}`);
+      await this._lockIdempotencyKeyTx(c, key);
       const existingHold = await c.query(`SELECT * FROM ledger_holds WHERE idempotency_key = $1`, [key]);
       if (existingHold.rowCount > 0) {
         const h = this._mapHold(existingHold.rows[0]);
@@ -4392,6 +4409,7 @@ export class PostgresLedgerStore {
     }
     const key = `match_refund_${matchId}_${uid}`;
     return this._withTx(async (c) => {
+      await this._lockIdempotencyKeyTx(c, key);
       const dupRes = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (dupRes.rowCount > 0) {
         const { wallet } = await this._ensureUserTx(c, { uid });
@@ -4480,6 +4498,7 @@ export class PostgresLedgerStore {
         throw new CallEngineError('INVALID_AMOUNT', 'قيمة الخصم غير صالحة', 400);
       }
       const key = String(idempotencyKey || `spend_${uid}_${crypto.randomUUID()}`);
+      await this._lockIdempotencyKeyTx(c, key);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {
         const { wallet } = await this._ensureUserTx(c, { uid });
@@ -4616,6 +4635,7 @@ export class PostgresLedgerStore {
       const nowMs = this.now();
       const dayKey = new Date(nowMs).toISOString().slice(0, 10);
       const idempotencyKey = `mission_${uid}_${dayKey}_${cleanId}`;
+      await this._lockIdempotencyKeyTx(c, idempotencyKey);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [idempotencyKey]);
       if (existing.rowCount > 0) {
         throw new CallEngineError('MISSION_ALREADY_CLAIMED', 'تم استلام مكافأة هذه المهمة اليوم بالفعل.', 409);
@@ -4735,12 +4755,23 @@ export class PostgresLedgerStore {
       const authoritativeGiftName = catalogGift.name;
 
       const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
+      await this._lockIdempotencyKeyTx(c, key);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {
         const { wallet } = await this._ensureUserTx(c, { uid: senderUid });
         return { senderWallet: wallet, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
+      // A gift to a uid that does not exist used to create a user row, which parked coins on a
+      // ghost account and let a suspended or blocked recipient keep earning. A paid-media unlock is
+      // the exception: its recipient is the seller of the media, so the charge is not refused when
+      // that row is missing (a deleted seller), which is the behaviour the paid-media tests pin.
+      if (!allowMediaUnlock) {
+        const recipientRow = await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL`, [recipientUid]);
+        if (recipientRow.rowCount === 0) {
+          throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+        }
+      }
       const recipient = await this._ensureUserTx(c, { uid: recipientUid });
       if (sender.wallet.pointsBalance < cost) {
         throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ لإرسال هذه الهدية', 402);
@@ -5161,6 +5192,12 @@ export class PostgresLedgerStore {
       }
       if (reqRow.status === 'PAID' || reqRow.status === 'REJECTED') {
         throw new CallEngineError('PAYOUT_ALREADY_FINALIZED', 'تم البت في هذا الطلب مسبقاً', 409);
+      }
+      // Approving twice used to be accepted: it overwrote the payment reference and wrote another
+      // audit row. An approval is a decision, so repeating it returns the same request unchanged.
+      if (reqRow.status === 'APPROVED' && norm === 'APPROVED') {
+        const wRes = await c.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [reqRow.uid]);
+        return { request: this._mapPayoutRequest(reqRow), wallet: this._mapWallet(wRes.rows[0]), duplicate: true };
       }
 
       const earliestMs = reqRow.earliest_review_at ? new Date(reqRow.earliest_review_at).getTime() : 0;
