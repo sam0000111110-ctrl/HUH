@@ -17,7 +17,6 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 | 2 | Every "not enough coins" message opens the store; a call that ends for `OUT_OF_COINS` says so, with a warning one minute before | 1d | Three spend sites and the call end branch; strings in all ten locales |
 | 3 | A "request a refund" action on the paid-media sheet (the route is built and tested, nothing in the app calls it) | 4h | A buyer can ask without going through support, and the refusal sentence appears on the sheet |
 | 4 | One scrub pass for accounts that still carry `email` and `dob` on the readable `users/{uid}` profile | 4h | A script that lists the documents and, after a dry run, removes the two fields; run against the real project before release |
-| 5 | Firestore composite indexes file (`firestore.indexes.json`) | 2h | The file exists with the indexes the failing device queries name, and `firebase deploy --only firestore:indexes` succeeds |
 
 ### Blocks scale, or a second backend instance
 
@@ -46,7 +45,9 @@ badge (**#254**), the call-flag audit and the deleted `turnConfig` flag (**#247,
 paid-media refund path with its migration, tests and economy rows (**#257**), the `huh_sub_monthly`
 Play steps (**#255**, `docs/PLAY_CONSOLE_SUBSCRIPTION.md`), and the flag audit corrected to say that
 `signalingReliability` and `audioPriority` are real switches, not inert ones (**#258**), and the second-ring
-refusal, which now shows its own notice in all ten locales instead of a bare `409` (**#262**).
+refusal, which now shows its own notice in all ten locales instead of a bare `409` (**#262**), and the
+collection-group indexes the backend's retention and deletion queries need, with a test that keeps the
+file in step with the code (**this PR**).
 
 ## 2. Decisions or data only Sam can supply
 
