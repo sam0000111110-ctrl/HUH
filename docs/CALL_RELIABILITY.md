@@ -4,8 +4,8 @@ Everything in the call-reliability work ships **off**. A build with no environme
 exactly like the build before this work. Turning a behaviour on is one server environment
 variable plus a restart, and turning it off is the same variable set back to `false`.
 
-One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: six of the flags below
-have no production reader yet (`signalingReliability`, `osSurvival`, `degradationLadder`,
+One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: five of the flags below
+have no production reader yet (`signalingReliability`, `degradationLadder`,
 `causeAttribution`, `audioPriority`, `dataSaver`). They resolve and are served, and flipping one
 changes nothing. The table marks them. `turnConfig` used to be on that list and is gone: the app
 takes TURN from LiveKit's join response, so there was nothing for it to switch on.
@@ -40,7 +40,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
 | `honestConnected` | "Connected" only after media is confirmed flowing both ways | set `false` |
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
-| `osSurvival` | Background and lock-screen survival work | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `osSurvival` | A live call holds a partial wake lock so the CPU stays awake with the screen off | set `false` (the battery-optimisation prompt is not wired to a screen yet; see FLAG_AUDIT.md) |
 | `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
 | `degradationLadder` | Step down and step back up, with hysteresis and cooldown | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
