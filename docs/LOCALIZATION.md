@@ -98,6 +98,7 @@ Hindi and Indonesian are LTR, so each screen also needs:
   chat service: typed errors carry a `@StringRes` id that the UI resolves.
 - Not verified: on-device rendering in any locale. RTL layout, notification previews and the long
   German and Russian strings have not been seen on a device, and CI cannot check any of it.
+  [LOCALE_DEVICE_CHECKLIST.md](LOCALE_DEVICE_CHECKLIST.md) is the phone pass that closes this.
 
 
 ## Deliberately not localized
