@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
+import { getClientIp } from './hardening.js';
 
 const GOOGLE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 let cachedCerts = null;
@@ -171,11 +172,8 @@ function timingSafeCompareStrings(a, b) {
 }
 
 function extractClientIp(req, env) {
-  if (env.TRUST_PROXY === 'true' && req.headers['x-forwarded-for']) {
-    const first = String(req.headers['x-forwarded-for']).split(',')[0].trim();
-    if (first) return first;
-  }
-  return String(req.socket?.remoteAddress || req.connection?.remoteAddress || req.ip || '127.0.0.1').trim();
+  const ip = getClientIp(req, env);
+  return String(ip && ip !== 'unknown' ? ip : (req.connection?.remoteAddress || req.ip || '127.0.0.1')).trim();
 }
 
 function isIpAllowedForAdminKey(clientIp, env) {

@@ -192,7 +192,9 @@ test('a sent gift shows up in the public feed and on the recipient profile', asy
     assert.equal(entry.recipientUid, 'seller');
     assert.ok(entry.giftName.length > 0);
 
-    const profile = await api(srv.baseUrl, 'GET', '/api/users/seller/public', null);
+    const anon = await api(srv.baseUrl, 'GET', '/api/users/seller/public', null);
+    assert.equal(anon.status, 401, 'a public profile needs a signed-in caller');
+    const profile = await api(srv.baseUrl, 'GET', '/api/users/seller/public', 'u:buyer');
     assert.equal(profile.status, 200);
     assert.equal(profile.json.giftsReceivedCount, 1);
     assert.equal(profile.json.recentGifts[0].giftId, 'gift_crown');

@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Private-chat media. Objects live under private_chats/{chatId}/{uid}/{file}, so the
-// uid segment ties every write to the signed-in user. Any signed-in account can read
-// this prefix, so it is only for media every participant may see.
+// uid segment ties every write to the signed-in user. Only the two participants of the chat
+// (read from the chat id) can read it.
 //
 // Paid media is different: it uploads under paid_media/, which NO client can read.
 // The backend copies the object onto the chat path and hands the buyer a fresh
@@ -14,8 +14,17 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    // A private chat id is the two uids sorted and joined with "_" (see privateChatId in the app
+    // and expectedChatId in the backend). The caller is a participant when the id starts or ends
+    // with their uid. Reading a chat's media no longer works for a signed-in stranger who learns
+    // the path.
+    function isChatParticipant(chatId) {
+      return signedIn() &&
+        (chatId.matches(request.auth.uid + '_.+') || chatId.matches('.+_' + request.auth.uid));
+    }
+
     match /private_chats/{chatId}/{uid}/{fileName} {
-      allow read: if signedIn();
+      allow read: if isChatParticipant(chatId);
       allow create, update: if signedIn() &&
         request.auth.uid == uid &&
         request.resource.size > 0 &&
@@ -46,7 +55,7 @@ service firebase.storage {
     // Buyers read like ordinary chat media, but NO client can write or delete - a
     // seller deleting their own upload can no longer leave a buyer at a dead link.
     match /delivered_paid/{chatId}/{fileName} {
-      allow read: if signedIn();
+      allow read: if isChatParticipant(chatId);
       allow write: if false;
     }
 

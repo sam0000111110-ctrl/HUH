@@ -18,10 +18,22 @@ export function applySecurityHeaders(res) {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
 }
 
+/**
+ * The caller's address. With TRUST_PROXY=true the proxy's own entry is the one to trust: each
+ * proxy appends the address it saw, so the entries on the LEFT are whatever the client sent.
+ * TRUST_PROXY_HOPS is how many trusted proxies sit in front of this server (default 1, a
+ * single load balancer). The address is read that many entries from the RIGHT.
+ */
 export function getClientIp(req, env = process.env) {
   if (env.TRUST_PROXY === 'true') {
-    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (fwd) return fwd;
+    const entries = String(req.headers['x-forwarded-for'] || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hops = Math.max(1, Math.floor(Number(env.TRUST_PROXY_HOPS) || 1));
+    if (entries.length > 0) {
+      return entries[Math.max(0, entries.length - hops)];
+    }
   }
   return req.socket?.remoteAddress || 'unknown';
 }
@@ -116,6 +128,7 @@ export function validateProductionEnv(env = process.env) {
   for (const key of required) if (!String(env[key] || '').trim()) problems.push(`${key} is required in production`);
   if (env.ALLOW_DEV_AUTH === 'true') problems.push('ALLOW_DEV_AUTH must not be true in production');
   if (env.ALLOW_ADMIN_API_KEY_IN_PROD === 'true') problems.push('ALLOW_ADMIN_API_KEY_IN_PROD must not be true in production');
+  if (env.ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID === 'true') problems.push('ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID must not be true in production: it lets a purchase token be credited to any account');
   const url = String(env.LIVEKIT_URL || '');
   if (url && !/^wss:\/\//i.test(url)) problems.push('LIVEKIT_URL must use wss://');
   if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || ''}${env.FIREBASE_PROJECT_ID || ''}`)) {

@@ -32,6 +32,24 @@ export function signHs256Jwt(payload, apiSecret) {
   return `${signingInput}.${signature}`;
 }
 
+/**
+ * Verifies a LiveKit webhook Authorization token against the exact body that arrived.
+ * LiveKit signs a `sha256` claim (base64 of the body hash), so a captured token cannot be
+ * replayed with a different body. A token without that claim is refused.
+ */
+export function verifyLivekitWebhook(token, apiSecret, rawBody, nowSec = Math.floor(Date.now() / 1000)) {
+  const payload = verifyHs256Jwt(token, apiSecret, nowSec);
+  if (typeof payload.sha256 !== 'string' || !payload.sha256) {
+    throw new Error('Webhook token has no body hash');
+  }
+  const actual = crypto.createHash('sha256').update(String(rawBody ?? ''), 'utf8').digest();
+  const claimed = Buffer.from(payload.sha256, 'base64');
+  if (claimed.length !== actual.length || !crypto.timingSafeEqual(claimed, actual)) {
+    throw new Error('Webhook body does not match the signed hash');
+  }
+  return payload;
+}
+
 export function verifyHs256Jwt(token, apiSecret, nowSec = Math.floor(Date.now() / 1000)) {
   if (!token || typeof token !== 'string') {
     throw new Error('Missing JWT token');

@@ -1804,7 +1804,8 @@ class AyerRepository(
     suspend fun fetchPublicProfile(uid: String): com.example.data.remote.PublicProfileResponseDto? {
         if (uid.isBlank()) return null
         val api = platformApi ?: return null
-        val res = runCatching { api.getPublicProfile(uid) }.getOrNull() ?: return null
+        val bearer = getBearerHeader() ?: return null
+        val res = runCatching { api.getPublicProfile(bearer, uid) }.getOrNull() ?: return null
         if (!res.isSuccessful) return null
         return res.body()
     }

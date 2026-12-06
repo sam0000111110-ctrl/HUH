@@ -19,6 +19,13 @@ Internal testing will not go live until these are done, and they are the ones th
 - **App access**: the reviewers need a working account. Give them a test login and the coins needed to reach the paid features, or they will reject the build for inaccessible functionality.
 - **Government apps / financial features / health**: answer no unless they apply.
 
+### Declarations the manifest forces (file these before the first upload)
+- **Full-screen intent** (`USE_FULL_SCREEN_INTENT`): Play Console, App content, "Full-screen intent permission". Declare the core use as incoming calls. Without the declaration Android 14+ can withhold the permission and Play flags the app.
+- **Foreground service types** (`FOREGROUND_SERVICE_CAMERA`, `FOREGROUND_SERVICE_MICROPHONE`): App content, "Foreground service permissions". Declare the active call service for both types and attach a short video showing the in-call notification while the camera or microphone is on.
+- **Camera and microphone permissions**: describe them in the Data safety form as used for live calls, not stored.
+- **Data safety form**: must list display name and gift/rank stats as visible to other signed-in users (public profile route needs a login since 6 Dec 2026).
+- **Account deletion**: the form asks for the in-app path and a web URL; the in-app route is `DELETE /api/account`.
+
 ## 3. Set up internal testing
 1. **Testing → Internal testing → Create new release**.
 2. Upload the signed AAB (`app/build/outputs/bundle/release/app-release.aab` from `./scripts/build-release.sh`).
