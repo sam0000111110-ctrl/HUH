@@ -68,6 +68,18 @@ Rule for every incident: change one thing at a time, write down what you changed
 - If the mapping for a shipped version is lost, do not reuse that version: cut a new `versionCode`.
   A stack trace you cannot read is a bug you cannot fix.
 
+## Scale: one backend instance
+- Three things live in process memory: the per-user rate limits (`RateLimiter` in
+  `backend/src/hardening.js`), the match queue, and live call state. A second instance would split all
+  three silently, so `validateProductionEnv` refuses to start in production with `INSTANCE_COUNT` or
+  `REPLICA_COUNT` above 1.
+- Run one instance. If it cannot keep up, give it more CPU and memory first: what it runs out of is
+  capacity, not concurrency.
+- Before running more than one instance, the per-user limits have to move to Redis or the edge and call
+  state has to leave the process (the match queue too). Until that is done, a load balancer over two
+  instances lets a user double-spend the per-minute limit and loses calls that landed on the other
+  instance.
+
 ## Secrets
 - Admin key, LiveKit key, Play service account, database password, `METRICS_TOKEN`, `PLAY_RTDN_SECRET`: rotate by creating the new one in the provider console, updating the host secret, restarting, then deleting the old one. Never put any of them in chat, the repo, or an issue.
 - Any secret that was pasted in a chat is considered leaked: rotate it.
