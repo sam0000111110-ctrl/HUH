@@ -69,6 +69,7 @@ Rule for every incident: change one thing at a time, write down what you changed
   A stack trace you cannot read is a bug you cannot fix.
 
 ## Scale: one backend instance
+- **Hard requirement at launch: exactly one backend instance.** Not a preference. Redis and moving call state out of the process are a later scale step, taken only when one instance runs out of capacity.
 - Three things live in process memory: the per-user rate limits (`RateLimiter` in
   `backend/src/hardening.js`), the match queue, and live call state. A second instance would split all
   three silently, so `validateProductionEnv` refuses to start in production with `INSTANCE_COUNT` or
