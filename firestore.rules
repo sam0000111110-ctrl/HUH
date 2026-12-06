@@ -21,7 +21,7 @@ service cloud.firestore {
     // name. A sender with no profile document yet keeps the old behaviour until they have one.
     function streamSenderNameIsOwn(uid, name) {
       return !exists(/databases/$(database)/documents/users/$(uid)) ||
-        name == get(/databases/$(database)/documents/users/$(uid)).data.get('displayName', '');
+        name == get(/databases/$(database)/documents/users/$(uid)).data.displayName;
     }
 
     function isAdmin() {
