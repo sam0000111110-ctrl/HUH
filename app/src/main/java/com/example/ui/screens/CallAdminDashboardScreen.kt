@@ -96,6 +96,7 @@ import com.example.ui.reviewHostApplicationAdmin
 import com.example.ui.reviewModerationSampleAdmin
 import com.example.ui.reviewPayoutAdmin
 import com.example.ui.saveBadgeLevelsFromAdmin
+import com.example.ui.saveGiftCatalogFromAdmin
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
