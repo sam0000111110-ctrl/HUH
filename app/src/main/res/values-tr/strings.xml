@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">Bu normalden uzun sürüyor. Bağlantını kontrol et; bağlantı gelince uygulama kendi devam eder.</string>
     <string name="friends_load_failed">Arkadaş listen yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="tx_load_failed">İşlem geçmişin yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="gifts_feed_load_failed">Canlı hediye akışı yüklenemedi.</string>
 </resources>

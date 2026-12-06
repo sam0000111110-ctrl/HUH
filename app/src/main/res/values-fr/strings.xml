@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">Cela prend plus de temps que d\'habitude. Vérifie ta connexion ; l\'appli reprend seule dès qu\'elle revient.</string>
     <string name="friends_load_failed">Impossible de charger tes amis. Vérifie ta connexion et réessaie.</string>
     <string name="tx_load_failed">Impossible de charger ton historique de transactions. Vérifie ta connexion et réessaie.</string>
+    <string name="gifts_feed_load_failed">Impossible de charger le fil des cadeaux en direct.</string>
 </resources>

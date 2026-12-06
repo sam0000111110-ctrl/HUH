@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">इसमें सामान्य से अधिक समय लग रहा है। अपना कनेक्शन जाँचें; कनेक्शन आने पर ऐप अपने आप आगे बढ़ेगा।</string>
     <string name="friends_load_failed">आपकी मित्र सूची लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="tx_load_failed">आपका लेन-देन इतिहास लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="gifts_feed_load_failed">लाइव उपहार फ़ीड लोड नहीं हो सका।</string>
 </resources>

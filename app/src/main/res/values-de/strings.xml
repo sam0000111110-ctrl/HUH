@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">Das dauert länger als üblich. Prüfe deine Verbindung; die App macht von selbst weiter, sobald sie wieder da ist.</string>
     <string name="friends_load_failed">Freunde konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="tx_load_failed">Der Transaktionsverlauf konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="gifts_feed_load_failed">Der Live-Geschenke-Feed konnte nicht geladen werden.</string>
 </resources>
