@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">Cost: %1$d coins to view</string>
     <string name="pchat_paid_media_paused">Paid media unlocking is paused during review</string>
     <string name="pchat_swipe_to_open">Swipe or tap to open the image</string>
+    <string name="pchat_request_refund">Request a refund</string>
     <string name="pchat_paused">Paused</string>
     <string name="pchat_send_private_image">Send a private locked image</string>
     <string name="pchat_pick_image_hint">Pick an image from your device and set the coins the other person pays to unlock it:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Sorry, your points balance is not enough to unlock this content (%1$s points needed)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s points deducted, keep revealing to show the full photo</string>
     <string name="vm_unlock_success">Points deducted and the content is unlocked!</string>
+    <string name="vm_refund_request_failed">Couldn\'t send the refund request. Try again.</string>
     <string name="report_reason_child_safety">Child safety: content involving a minor or child exploitation</string>
     <string name="vm_report_sent_child_safety">Report sent to the moderation team as an urgent child-safety case</string>
     <string name="lb_title">Leaderboard and creators 🏆</string>

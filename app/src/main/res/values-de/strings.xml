@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">Kosten: %1$d Münzen zum Ansehen</string>
     <string name="pchat_paid_media_paused">Das Freischalten bezahlter Medien ist während der Prüfung pausiert</string>
     <string name="pchat_swipe_to_open">Wischen oder tippen, um das Bild zu öffnen</string>
+    <string name="pchat_request_refund">Rückerstattung anfragen</string>
     <string name="pchat_paused">Pausiert</string>
     <string name="pchat_send_private_image">Gesperrtes privates Bild senden</string>
     <string name="pchat_pick_image_hint">Wähle ein Bild von deinem Gerät und lege fest, wie viele Münzen die andere Person zum Öffnen zahlt:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Dein Punkteguthaben reicht nicht, um diesen Inhalt freizuschalten (%1$s Punkte nötig)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s Punkte abgezogen, weiter aufdecken für das ganze Foto</string>
     <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
+    <string name="vm_refund_request_failed">Die Rückerstattung konnte nicht angefragt werden. Versuch es erneut.</string>
     <string name="report_reason_child_safety">Kinderschutz: Inhalte mit Minderjährigen oder Kindesausbeutung</string>
     <string name="vm_report_sent_child_safety">Meldung als dringender Kinderschutzfall an das Moderationsteam gesendet</string>
     <string name="lb_title">Bestenliste und Creator 🏆</string>

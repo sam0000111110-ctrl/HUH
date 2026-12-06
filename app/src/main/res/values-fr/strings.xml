@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">Coût : %1$d pièces pour voir</string>
     <string name="pchat_paid_media_paused">Le déverrouillage des médias payants est suspendu pendant la vérification</string>
     <string name="pchat_swipe_to_open">Glissez ou touchez pour ouvrir l\'image</string>
+    <string name="pchat_request_refund">Demander un remboursement</string>
     <string name="pchat_paused">En pause</string>
     <string name="pchat_send_private_image">Envoyer une image privée verrouillée</string>
     <string name="pchat_pick_image_hint">Choisissez une image sur votre appareil et fixez les pièces que l\'autre personne paiera pour l\'ouvrir :</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Ton solde de points ne suffit pas pour débloquer ce contenu (%1$s points requis)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s points déduits, continue à révéler pour voir la photo entière</string>
     <string name="vm_unlock_success">Points déduits et contenu débloqué !</string>
+    <string name="vm_refund_request_failed">Impossible d\'envoyer la demande de remboursement. Réessaie.</string>
     <string name="report_reason_child_safety">Protection de l\'enfance : contenu impliquant un mineur ou exploitation d\'enfants</string>
     <string name="vm_report_sent_child_safety">Signalement envoyé à l\'équipe de modération comme cas urgent de protection de l\'enfance</string>
     <string name="lb_title">Classement et créateurs 🏆</string>

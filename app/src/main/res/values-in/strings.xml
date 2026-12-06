@@ -245,6 +245,7 @@
     <string name="pchat_unlock_cost">Biaya: %1$d koin untuk melihat</string>
     <string name="pchat_paid_media_paused">Pembukaan media berbayar dijeda selama peninjauan</string>
     <string name="pchat_swipe_to_open">Geser atau ketuk untuk membuka gambar</string>
+    <string name="pchat_request_refund">Minta pengembalian</string>
     <string name="pchat_paused">Dijeda</string>
     <string name="pchat_send_private_image">Kirim gambar pribadi terkunci</string>
     <string name="pchat_pick_image_hint">Pilih gambar dari perangkat dan tentukan koin yang dibayar orang lain untuk membukanya:</string>
@@ -1306,6 +1307,7 @@
     <string name="vm_unlock_insufficient_points">Saldo poin Anda tidak cukup untuk membuka konten ini (butuh %1$s poin)</string>
     <string name="vm_unlock_points_deducted_continue">%1$s poin dipotong, terus geser untuk melihat foto penuh</string>
     <string name="vm_unlock_success">Poin dipotong dan konten terbuka!</string>
+    <string name="vm_refund_request_failed">Permintaan pengembalian gagal dikirim. Coba lagi.</string>
     <string name="report_reason_child_safety">Keselamatan anak: konten yang melibatkan anak di bawah umur atau eksploitasi anak</string>
     <string name="vm_report_sent_child_safety">Laporan dikirim ke tim moderasi sebagai kasus keselamatan anak yang mendesak</string>
     <string name="lb_title">Papan peringkat dan kreator 🏆</string>
