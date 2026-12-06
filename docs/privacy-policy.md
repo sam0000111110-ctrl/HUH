@@ -18,6 +18,7 @@ Ayer is a live-streaming and 1-on-1 chat app for adults (18+). The app is operat
 | Profile details: bio, photos, interests, levels, badges | You | Your profile, matching, the app's features |
 | Private messages, images and voice notes you send | You, in chats | Deliver them to the person you sent them to |
 | Public stream chat messages and gifts | You, in live streams | Show the chat to viewers, deliver gifts |
+| A frame of your own camera while you are live (one every 45 seconds) | The app, while you stream | Check the stream against the rules and end it if it breaks them |
 | Call metadata: who called whom, start time, duration, status | The app's call server | Show call history, bill call minutes correctly |
 | Call audio and video | LiveKit, during a call | Carry the call. The app does not record or store call media |
 | Coin balance, purchases, gifts, ledger entries | Google Play Billing and the app's server | Run the coin economy, keep accounting records, handle refunds |
@@ -42,6 +43,7 @@ We do not use your data for advertising, we do not sell it, and the app contains
 | Google Firebase (Authentication, Firestore, Cloud Messaging, Crashlytics, AI Logic) | Account, profile, messages, images, push token, crash data, text you translate | Hosting, storage, notifications, crash reports, translation |
 | LiveKit | Call audio and video, and the room metadata needed to connect | Carry calls |
 | Google Play | Purchase and subscription data | Process payments |
+| The moderation provider we configure (Google Cloud Vision, Sightengine or OpenAI; none if the built-in local check is used) | The live-stream frames above and the verdict | Detect a stream that breaks the rules |
 
 These providers process data on our behalf. Text you choose to translate is sent to Google's Gemini model through Firebase AI Logic to produce the translation.
 
