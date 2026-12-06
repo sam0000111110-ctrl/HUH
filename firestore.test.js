@@ -574,3 +574,17 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
     })
   );
 });
+
+test("stream chat: a message cannot be posted under another user's name", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({ uid: ALICE_UID, displayName: "Alice" });
+    await ctx.firestore().collection("streams").doc("stream_name_1").set({ hostId: BOB_UID, title: "t", blockedViewerUids: [] });
+  });
+  const msg = (senderId, name) => ({ senderId, senderName: name, originalText: "hi", createdAt: Date.now() });
+  const msgs = aliceDb.collection("streams").doc("stream_name_1").collection("messages");
+  await assertSucceeds(msgs.doc("m1").set(msg(ALICE_UID, "Alice")));
+  await assertFails(msgs.doc("m2").set(msg(ALICE_UID, "Mallory")));
+  await assertSucceeds(msgs.doc("m3").set(msg(BOB_UID, "Whatever")));
+});

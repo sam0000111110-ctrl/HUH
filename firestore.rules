@@ -16,6 +16,14 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // A stream chat message carries the sender's display name, which every viewer renders. It has
+    // to be the name on the sender's own profile document, so nobody can post under someone else's
+    // name. A sender with no profile document yet keeps the old behaviour until they have one.
+    function streamSenderNameIsOwn(uid, name) {
+      return !exists(/databases/$(database)/documents/users/$(uid)) ||
+        name == get(/databases/$(database)/documents/users/$(uid)).data.get('displayName', '');
+    }
+
     function isAdmin() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
@@ -273,6 +281,7 @@ service cloud.firestore {
           request.resource.data.senderId == request.auth.uid &&
           !(request.auth.uid in get(/databases/$(database)/documents/streams/$(streamId)).data.get('blockedViewerUids', [])) &&
           request.resource.data.senderName is string &&
+          streamSenderNameIsOwn(request.auth.uid, request.resource.data.senderName) &&
           request.resource.data.originalText is string &&
           request.resource.data.originalText.size() >= 1 &&
           request.resource.data.originalText.size() <= 1000;
