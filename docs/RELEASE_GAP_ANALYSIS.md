@@ -13,9 +13,7 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 
 | # | Item | Size | Done means |
 |---|---|---|---|
-| 1 | The three call flags that still change nothing (`degradationLadder`, `causeAttribution`, `dataSaver`), each wired behind itself or deleted | 4-6d | Each has a call site behind its flag, a flag-off and flag-on test, and a device row; `FLAG_AUDIT.md` has no inert entry left. `dataSaver` is the expensive one: LiveKit 2.30.0 publishes the camera through `setCameraEnabled(Boolean)`, which takes no options, so a bitrate cap means rebuilding the camera publish path around an explicit track |
-| 2 | Every "not enough coins" message opens the store; a call that ends for `OUT_OF_COINS` says so, with a warning one minute before | 1d | Three spend sites and the call end branch; strings in all ten locales |
-| 3 | One scrub pass for accounts that still carry `email` and `dob` on the readable `users/{uid}` profile | 4h | A script that lists the documents and, after a dry run, removes the two fields; run against the real project before release |
+| 1 | The one call flag that still changes nothing (`dataSaver`), wired behind itself or deleted | 3-4d | `CallNetworkPolicy` has a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, so a bitrate cap means rebuilding the camera publish path around an explicit `VideoTrackPublishOptions(videoEncoding = VideoEncoding(...))` track, with a flag-off and flag-on test and a device row. `degradationLadder` and `causeAttribution` are wired as of **#260**; `FLAG_AUDIT.md` then has no inert entry left |
 
 ### Blocks scale, or a second backend instance
 
@@ -46,8 +44,9 @@ Play steps (**#255**, `docs/PLAY_CONSOLE_SUBSCRIPTION.md`), and the flag audit c
 refusal, which now shows its own notice in all ten locales instead of a bare `409` (**#262**), and the
 collection-group indexes the backend's retention and deletion queries need, with a test that keeps the
 file in step with the code (**#264**), the call-alert delivery job, which is off until a webhook URL is
-configured (**#265**), and the buyer's refund action on the paid-media bubble, which calls the route from
-#257 (**#263**).
+configured (**#265**), the buyer's refund action on the paid-media bubble, which calls the route from
+#257 (**#263**), the email/dob scrub pass with its dry run (**#266**), and the short-balance branch that
+opens the store from the profile boost and the paid-media unlock as well (**#267**).
 
 ## 2. Decisions or data only Sam can supply
 
