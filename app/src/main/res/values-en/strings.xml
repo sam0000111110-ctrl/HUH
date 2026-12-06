@@ -962,7 +962,7 @@
     <string name="call_options">Call options</string>
     <string name="call_network_weak">⚠️ Weak connection: video lowered, audio kept clear (Audio Priority) ⚡</string>
     <string name="call_cause_my_network">Your connection is weak</string>
-    <string name="call_cause_peer_network">The other side's connection is weak</string>
+    <string name="call_cause_peer_network">The other side\'s connection is weak</string>
     <string name="call_cause_my_device">Your microphone is not sending audio</string>
     <string name="call_banner_data_saver">📶 Data saver: low-bandwidth 360p</string>
     <string name="call_banner_hd">💎 High quality: 1080p Full HD</string>
