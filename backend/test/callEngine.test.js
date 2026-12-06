@@ -124,6 +124,8 @@ test('Rate limiting blocks abusive rapid call initiation and raises admin alert'
   const clock = createClock();
   const engine = new AuthoritativeCallEngine({ apiKey: 'k', apiSecret: 's', nowProvider: clock.now });
   engine.updateConfig({ rateLimitCallsPerMinute: 3 });
+  // Rate limiting is about attempts per minute, so lift the one-outgoing-call product limit here.
+  engine.setOutgoingLimit({ maxOutgoingPerUser: 5 });
 
   engine.initiateCall({ callerId: 'spammer', calleeId: 'u2' });
   engine.initiateCall({ callerId: 'spammer', calleeId: 'u3' });

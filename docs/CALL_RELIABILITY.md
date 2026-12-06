@@ -85,6 +85,7 @@ bounds:
 | `pushRetryIntervalMs` | 5000 | 1000..15000 |
 | `notificationTimeoutMs` | 45000 | 5000..120000 |
 | `maxConcurrentCalls` (`CALL_MAX_CONCURRENT_CALLS`) | 0 = no limit | 0..100000 |
+| `maxOutgoingPerUser` (`CALL_MAX_OUTGOING_PER_USER`) | 1 | 1..5 |
 
 ## Stable rollout and control group
 

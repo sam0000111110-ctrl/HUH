@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AuthoritativeCallEngine, CALL_TYPES } from '../src/callEngine.js';
+import { AuthoritativeCallEngine, CALL_TYPES, CALL_STATUS } from '../src/callEngine.js';
 import { defaultCallReliabilityConfig, resolveCallReliabilityConfig } from '../src/callReliability.js';
 
 function makeEngine() {
@@ -54,4 +54,37 @@ test('the cap comes from CALL_MAX_CONCURRENT_CALLS and is clamped', () => {
   assert.equal(on.flags.admissionControl, true);
   assert.equal(on.admission.maxConcurrentCalls, 40);
   assert.equal(resolveCallReliabilityConfig({ CALL_MAX_CONCURRENT_CALLS: '-5' }).admission.maxConcurrentCalls, 0);
+});
+
+test('one outgoing call per account: a second ring is refused with a clear reason, the first untouched', () => {
+  const engine = makeEngine();
+  const first = engine.initiateCall({ callerId: 'caller1', calleeId: 'b1', callType: CALL_TYPES.AUDIO }).call;
+  assert.throws(
+    () => engine.initiateCall({ callerId: 'caller1', calleeId: 'b2', callType: CALL_TYPES.AUDIO }),
+    (err) => err.code === 'CALL_ALREADY_IN_PROGRESS' && err.statusCode === 409 && /مكالمة/.test(err.message)
+  );
+  assert.equal(engine.calls.size, 1);
+  assert.equal(engine.calls.get(first.callId).status, first.status);
+  // Another account is unaffected.
+  engine.initiateCall({ callerId: 'caller2', calleeId: 'b3', callType: CALL_TYPES.AUDIO });
+  assert.equal(engine.calls.size, 2);
+});
+
+test('once the first call ends, the same account can start another', () => {
+  const engine = makeEngine();
+  const first = engine.initiateCall({ callerId: 'caller1', calleeId: 'b1', callType: CALL_TYPES.AUDIO }).call;
+  engine.calls.get(first.callId).status = CALL_STATUS.ENDED;
+  const second = engine.initiateCall({ callerId: 'caller1', calleeId: 'b2', callType: CALL_TYPES.AUDIO }).call;
+  assert.equal(second.status, CALL_STATUS.DIALING);
+});
+
+test('the outgoing limit is configurable and defaults to 1', () => {
+  assert.equal(defaultCallReliabilityConfig().admission.maxOutgoingPerUser, 1);
+  assert.equal(resolveCallReliabilityConfig({ CALL_MAX_OUTGOING_PER_USER: '2' }).admission.maxOutgoingPerUser, 2);
+  assert.equal(resolveCallReliabilityConfig({ CALL_MAX_OUTGOING_PER_USER: '0' }).admission.maxOutgoingPerUser, 1);
+  const engine = makeEngine();
+  engine.setOutgoingLimit({ maxOutgoingPerUser: 2 });
+  engine.initiateCall({ callerId: 'caller1', calleeId: 'b1', callType: CALL_TYPES.AUDIO });
+  engine.initiateCall({ callerId: 'caller1', calleeId: 'b2', callType: CALL_TYPES.AUDIO });
+  assert.throws(() => engine.initiateCall({ callerId: 'caller1', calleeId: 'b3', callType: CALL_TYPES.AUDIO }));
 });
