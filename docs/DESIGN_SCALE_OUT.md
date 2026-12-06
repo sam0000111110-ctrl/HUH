@@ -1,6 +1,12 @@
 # Scaling out: shared state and billing (design)
 
-Status: design, not implemented. Target load, from Sam: 1,000 concurrent calls, 300 live streams,
+Status: **parked** (6 December 2026). Sam decided the launch target is up to 1,000 concurrent
+users on **one** instance, and scaling out comes later. Nothing here is wired: `stateStore.js`
+exists as unused groundwork, no flag is read, no behaviour changed. The design stays as the plan for
+when the number arrives. The one thing kept from it now is the billing work (staggered per-call
+timers, idempotent charges), which does not need Redis.
+
+Original status: design, not implemented. Target load, from Sam: 1,000 concurrent calls, 300 live streams,
 4,000 viewers, 30,000 active users, from first launch.
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
