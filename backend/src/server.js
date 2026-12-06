@@ -180,6 +180,7 @@ const MONEY_ROUTES = new Set([
   '/api/billing/verify-play-subscription',
   '/api/payouts/request',
   '/api/paid-media/unlock',
+  '/api/paid-media/refund',
   '/api/match/join'
 ]);
 
@@ -2052,6 +2053,32 @@ export function createCallServer({
             }).catch(() => {});
           }
           return sendJson(res, 200, { report: resolved });
+        }
+
+        // The buyer refund queue: what buyers asked for, and the decision on each one. Approving
+        // pays exactly what the buyer paid, seller first and the platform covering the shortfall,
+        // through the same ledger path a moderation takedown uses.
+        if (method === 'GET' && pathname === '/api/admin/paid-media/refunds') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          const status = parsedUrl.searchParams.get('status') || 'PENDING';
+          const result = await activeLedger.listPaidMediaRefundRequests(status, { limit: 100 });
+          return sendJson(res, 200, result);
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/paid-media/refunds/decide') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          const body = await readJsonBody(req);
+          const requestId = String(body.requestId || '').trim();
+          if (!requestId) {
+            return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف الطلب مطلوب' });
+          }
+          const result = await activeLedger.decidePaidMediaRefund({
+            requestId,
+            reviewerUid: user.uid,
+            approve: body.approve === true,
+            note: String(body.note || '')
+          });
+          return sendJson(res, 200, result);
         }
 
         // Takedown lever for one specific paid image: removes the content from

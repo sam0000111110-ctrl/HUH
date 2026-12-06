@@ -246,6 +246,14 @@ function createStatefulPgHarness() {
     }
     // Gift catalog, gift events and rank tiers (migration 008).
     // VIP subscription (migration 009): two tables and their indexes, nothing to seed.
+    // Migration 014: the buyer-initiated refund queue, its two indexes, nothing to seed.
+    if (
+      q.includes('CREATE TABLE IF NOT EXISTS media_refund_requests') ||
+      q.includes('CREATE INDEX IF NOT EXISTS idx_media_refund_requests_status') ||
+      q.includes('CREATE UNIQUE INDEX IF NOT EXISTS idx_media_refund_requests_pending')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
     if (
       q.includes('CREATE TABLE IF NOT EXISTS subscriptions') ||
       q.includes('CREATE TABLE IF NOT EXISTS subscription_grants') ||

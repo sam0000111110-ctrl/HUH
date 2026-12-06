@@ -1,7 +1,8 @@
 import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
+import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists } from '../paidMediaDelivery.js';
+import { paidMediaObjectExists, paidMediaDeliveryFailed } from '../paidMediaDelivery.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
@@ -54,6 +55,24 @@ export function createWalletRoutes({
     // Kept for older builds: the live catalog, priced by the admin panel, not the constant.
     'GET /api/wallet/gifts': async ({ res, activeLedger }) =>
       sendJson(res, 200, { gifts: await activeLedger.getGiftCatalog() }),
+
+
+    // A buyer asks for their coins back for one paid image. The price, the purchase and the
+    // monthly cap all come from the ledger; the request only says which message. Whether the
+    // delivery failed is the server's own answer from the chat documents, so a client cannot
+    // claim it to skip the review.
+    'POST /api/paid-media/refund': async ({ req, res, user, activeLedger }) => {
+      assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'المحتوى المدفوع');
+      const body = await readJsonBody(req);
+      const chatId = String(body.chatId || '').trim();
+      const messageId = String(body.messageId || '').trim();
+      if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
+        throw new CallEngineError('INVALID_REQUEST', 'معرّف المحادثة والرسالة مطلوبان', 400);
+      }
+      const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId });
+      const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed });
+      return sendJson(res, result.status === 'REFUSED' ? 409 : 200, result);
+    },
 
     'POST /api/wallet/daily-bonus': async ({ req, res, user, activeLedger }) => {
       const deviceId = req.headers['x-device-id'] || null;
