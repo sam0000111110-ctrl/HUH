@@ -7,6 +7,7 @@ Not legal advice.
 ## Security practices
 - Data is encrypted in transit: HTTPS/TLS only, cleartext traffic disabled in `network_security_config.xml`.
 - You provide a way to request deletion: in app (Profile → Delete account) and on the web page (`web/delete-account.html`). See `docs/account-deletion.md`.
+- Deletion covers only what `docs/account-deletion.md` lists. Chat messages, chat media and stream records are not deleted today (gap G4 there), so the "data deletion" answers below are only correct once that gap closes or the retention is declared.
 - Backups are disabled in the app (`allowBackup=false`, data extraction rules exclude the database and shared preferences).
 
 ## Data types
