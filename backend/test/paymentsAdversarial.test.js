@@ -260,7 +260,7 @@ test('ATTACK: a subscription period is granted once per Play order, never re-gra
   const ledger = new MemoryLedgerStore({ env: {} });
   await ledger.init();
   const until = Date.now() + 30 * 86400000;
-  const base = { uid: 'u:s', planId: 'sub_vip_monthly', productId: 'ayer_sub_monthly', purchaseToken: 'sub_tok', activeUntilMs: until };
+  const base = { uid: 'u:s', planId: 'sub_vip_monthly', productId: 'huh_sub_monthly', purchaseToken: 'sub_tok', activeUntilMs: until };
   const a = await ledger.grantSubscriptionPeriod({ ...base, orderId: 'GPA.1' });
   const b = await ledger.grantSubscriptionPeriod({ ...base, orderId: 'GPA.1' });
   assert.equal(a.duplicate, false);
@@ -284,7 +284,7 @@ test('ATTACK: another account cannot collect a grant against a token already gra
   const ledger = new MemoryLedgerStore({ env: {} });
   await ledger.init();
   const until = Date.now() + 30 * 86400000;
-  const base = { planId: 'sub_vip_monthly', productId: 'ayer_sub_monthly', purchaseToken: 'sub_tok2', activeUntilMs: until };
+  const base = { planId: 'sub_vip_monthly', productId: 'huh_sub_monthly', purchaseToken: 'sub_tok2', activeUntilMs: until };
   await ledger.grantSubscriptionPeriod({ ...base, uid: 'u:owner', orderId: 'GPA.9' });
   await assert.rejects(
     () => ledger.grantSubscriptionPeriod({ ...base, uid: 'u:thief', orderId: 'GPA.9..1' }),

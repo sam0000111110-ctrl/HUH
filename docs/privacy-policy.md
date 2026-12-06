@@ -2,12 +2,12 @@
 
 Last updated: [TO FILL: date]
 
-[TO FILL: the legal name of the company or person that operates Ayer, and a contact address for privacy requests. Until these are filled this document cannot be published.]
+[TO FILL: the legal name of the company or person that operates HUH, and a contact address for privacy requests. Until these are filled this document cannot be published.]
 
-This policy describes what the Ayer app ("the app") collects, why, who it is shared with, and how to get it deleted. It was written against the app's code, not from a template: every row below names where the data comes from.
+This policy describes what the HUH app ("the app") collects, why, who it is shared with, and how to get it deleted. It was written against the app's code, not from a template: every row below names where the data comes from.
 
 ## Who we are
-Ayer is a live-streaming and 1-on-1 chat app for adults (18+). The app is operated by [TO FILL: operator].
+HUH is a live-streaming and 1-on-1 chat app for adults (18+). The app is operated by [TO FILL: operator].
 
 ## What we collect
 

@@ -20,7 +20,7 @@ const rtdn = (base, payload, secret = 'rtdn_secret') => fetch(`${base}/api/billi
 
 async function grant(ledger, uid, token) {
   return ledger.grantSubscriptionPeriod({
-    uid, planId: 'sub_vip_monthly', productId: 'ayer_sub_monthly', purchaseToken: token,
+    uid, planId: 'sub_vip_monthly', productId: 'huh_sub_monthly', purchaseToken: token,
     orderId: `GPA.${token}`, activeUntilMs: Date.now() + 30 * 86400000
   });
 }
@@ -31,7 +31,7 @@ test('a revoked subscription ends access and takes the period coins back', async
     const ledger = await s.getLedger();
     await grant(ledger, 'u:sub1', 'st1');
     assert.equal((await ledger.getWalletSummary('u:sub1')).wallet.pointsBalance, 700);
-    const r = await rtdn(s.base, { subscriptionNotification: { notificationType: 12, purchaseToken: 'st1', subscriptionId: 'ayer_sub_monthly' } });
+    const r = await rtdn(s.base, { subscriptionNotification: { notificationType: 12, purchaseToken: 'st1', subscriptionId: 'huh_sub_monthly' } });
     assert.equal(r.status, 200);
     const w = (await ledger.getWalletSummary('u:sub1')).wallet;
     assert.equal(w.pointsBalance, 0);

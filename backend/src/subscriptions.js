@@ -15,7 +15,9 @@ export const SUBSCRIPTION_PLANS = Object.freeze({
   [SUBSCRIPTION_PLAN_ID]: {
     planId: SUBSCRIPTION_PLAN_ID,
     // Matches the Play Console subscription product id. The base plan is the one billed monthly.
-    productId: 'ayer_sub_monthly',
+    // Renamed from `ayer_sub_monthly` with the HUH branding. Nothing was ever created in the Play
+    // Console under the old id, so the old one is superseded and must not be created now.
+    productId: 'huh_sub_monthly',
     basePlanId: 'monthly',
     titleAr: 'عضوية VIP الشهرية',
     titleEn: 'VIP monthly',

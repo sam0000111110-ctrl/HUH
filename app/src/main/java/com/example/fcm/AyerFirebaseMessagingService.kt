@@ -119,7 +119,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
             else -> {
-                val title = notification?.title ?: data["title"] ?: "Ayer Live"
+                val title = notification?.title ?: data["title"] ?: "HUH Live"
                 val body = notification?.body ?: data["body"] ?: getString(R.string.notif_fallback_generic_body)
                 AyerNotificationManager.sendSystemNotification(
                     context = applicationContext,

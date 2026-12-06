@@ -254,7 +254,7 @@ export const DEFAULT_ECONOMY_CONFIG = Object.freeze({
 
 function generateReferralCode(uid) {
   const hash = crypto.createHash('sha256').update(String(uid)).digest('hex').slice(0, 6).toUpperCase();
-  return `AYER-${hash}`;
+  return `HUH-${hash}`;
 }
 
 function hashDeviceId(deviceId) {
@@ -471,7 +471,7 @@ export class MemoryLedgerStore {
       const isTreasury = safeUid === PLATFORM_TREASURY_UID;
       user = {
         uid: safeUid,
-        displayName: isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم Ayer'),
+        displayName: isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم HUH'),
         email: email || '',
         phoneNumber: sanitizePhoneNumber(phoneNumber),
         photoUrl: null,
@@ -3027,7 +3027,7 @@ export class PostgresLedgerStore {
          updated_at = NOW()`,
       [
         safeUid,
-        isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم Ayer'),
+        isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم HUH'),
         email || '',
         sanitizePhoneNumber(phoneNumber),
         generateReferralCode(safeUid),
