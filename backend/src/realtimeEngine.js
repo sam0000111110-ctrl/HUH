@@ -37,6 +37,49 @@ export class RealtimeBroadcastAndMatchEngine {
     this.activeMatches = new Map(); // matchId -> match object
     this.userActiveMatch = new Map(); // uid -> { matchId, partner, token, expiresAtMs, chatType, roomName }
     this.streams = new Map(); // streamId -> stream object
+    // Hard cap on live broadcasts. Sam's decision (6 Dec 2026): over the cap a host waits in a
+    // short queue and then gets a clear "busy" answer; the stream never starts and nothing is
+    // charged. Calls behave differently on purpose - see docs/CAPACITY_LIMITS.md.
+    this.streamAdmission = { enabled: false, maxConcurrentStreams: 0, queueTimeoutMs: 15_000 };
+  }
+
+  setStreamAdmission({ enabled = false, maxConcurrentStreams = 0, queueTimeoutMs = 15_000 } = {}) {
+    this.streamAdmission = {
+      enabled: Boolean(enabled) && Number(maxConcurrentStreams) > 0,
+      maxConcurrentStreams: Math.max(0, Number(maxConcurrentStreams) || 0),
+      queueTimeoutMs: Math.max(0, Number(queueTimeoutMs) || 0)
+    };
+    return this.streamAdmission;
+  }
+
+  liveStreamCount() {
+    let count = 0;
+    for (const s of this.streams.values()) if (s.status === 'LIVE') count += 1;
+    return count;
+  }
+
+  /**
+   * Waits for a broadcast slot, up to the configured timeout. Throws STREAM_CAPACITY_BUSY when the
+   * wait runs out, so the app can tell the host to try again instead of leaving a spinner.
+   */
+  async admitBroadcastSlot({ timeoutMs = null, pollMs = 200, sleep = null } = {}) {
+    const { enabled, maxConcurrentStreams } = this.streamAdmission;
+    if (!enabled || maxConcurrentStreams <= 0) return { queuedMs: 0 };
+    const wait = timeoutMs === null ? this.streamAdmission.queueTimeoutMs : Math.max(0, Number(timeoutMs) || 0);
+    const nap = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    const startedAt = Date.now();
+    while (this.liveStreamCount() >= maxConcurrentStreams) {
+      if (Date.now() - startedAt >= wait) {
+        throw new CallEngineError(
+          'STREAM_CAPACITY_BUSY',
+          'في بثوث كتير دلوقتي. استنى شوية وحاول تبدأ البث تاني، مفيش حاجة اتخصمت.',
+          503,
+          { retryAfterSeconds: 30, queuedMs: Date.now() - startedAt }
+        );
+      }
+      await nap(Math.min(pollMs, Math.max(1, wait - (Date.now() - startedAt))));
+    }
+    return { queuedMs: Date.now() - startedAt };
   }
 
   _mintToken({ identity, name, roomName, canPublish, canSubscribe = true, metadata = {} }) {
