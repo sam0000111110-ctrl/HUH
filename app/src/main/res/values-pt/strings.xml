@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">Não foi possível carregar seus amigos. Verifique sua conexão e tente de novo.</string>
     <string name="tx_load_failed">Não foi possível carregar seu histórico de transações. Verifique sua conexão e tente de novo.</string>
     <string name="gifts_feed_load_failed">Não foi possível carregar o mural de presentes ao vivo.</string>
+    <string name="chat_thread_load_failed">Não foi possível carregar esta conversa. Verifique sua conexão e tente de novo.</string>
 </resources>

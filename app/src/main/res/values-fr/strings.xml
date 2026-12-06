@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">Impossible de charger tes amis. Vérifie ta connexion et réessaie.</string>
     <string name="tx_load_failed">Impossible de charger ton historique de transactions. Vérifie ta connexion et réessaie.</string>
     <string name="gifts_feed_load_failed">Impossible de charger le fil des cadeaux en direct.</string>
+    <string name="chat_thread_load_failed">Impossible de charger cette conversation. Vérifie ta connexion et réessaie.</string>
 </resources>

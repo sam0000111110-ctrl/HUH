@@ -125,6 +125,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _privateChatMessages = MutableStateFlow<Map<String, List<PrivateChatMessage>>>(emptyMap())
     val privateChatMessages = _privateChatMessages.asStateFlow()
+
+    /** Whether the open private chat thread has loaded, is still loading, or failed to load. */
+    enum class ThreadLoadState { LOADING, READY, FAILED }
+
+    private val _privateChatLoadState = MutableStateFlow(ThreadLoadState.LOADING)
+    val privateChatLoadState: StateFlow<ThreadLoadState> = _privateChatLoadState.asStateFlow()
     val subAgentsList: StateFlow<List<com.example.data.model.SubAgentItem>>
     val myPayouts: StateFlow<List<com.example.data.remote.PayoutRequestDto>>
 
@@ -2705,8 +2711,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         if (activePrivateChatFriendId == friendId && privateChatJob?.isActive == true) return
         activePrivateChatFriendId = friendId
         privateChatJob?.cancel()
+        _privateChatLoadState.value = ThreadLoadState.LOADING
         privateChatJob = viewModelScope.launch {
-            repository.observePrivateChatMessages(myUid, friendId).collect { msgs ->
+            repository.observePrivateChatMessages(
+                myUid,
+                friendId,
+                onSnapshot = { _privateChatLoadState.value = ThreadLoadState.READY },
+                onError = { _privateChatLoadState.value = ThreadLoadState.FAILED }
+            ).collect { msgs ->
                 val hydrated = msgs.map { msg ->
                     val cached = sentPaidMediaCache[msg.id]
                     if (msg.mediaUri == null && msg.senderId == myUid && cached != null) {
@@ -2726,6 +2738,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob?.cancel()
         privateChatJob = null
         activePrivateChatFriendId = null
+        _privateChatLoadState.value = ThreadLoadState.LOADING
+    }
+
+    /** Retry for a private chat thread whose read failed. */
+    fun retryPrivateChat() {
+        val friendId = activePrivateChatFriendId
+        if (friendId.isNullOrBlank()) return
+        activePrivateChatFriendId = null
+        openPrivateChat(friendId)
     }
 
     fun sendFriendRequest(name: String, country: String) {

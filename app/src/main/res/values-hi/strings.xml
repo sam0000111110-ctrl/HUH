@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">आपकी मित्र सूची लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="tx_load_failed">आपका लेन-देन इतिहास लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="gifts_feed_load_failed">लाइव उपहार फ़ीड लोड नहीं हो सका।</string>
+    <string name="chat_thread_load_failed">यह बातचीत लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
 </resources>

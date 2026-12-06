@@ -865,7 +865,9 @@ class FirestoreChatService(private val context: Context) {
 
     fun observePrivateChatMessages(
         myUid: String,
-        friendUid: String
+        friendUid: String,
+        onSnapshot: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
     ): Flow<List<com.example.data.model.PrivateChatMessage>> = callbackFlow {
         val fs = firestore
         val authUid = currentUid()
@@ -883,9 +885,13 @@ class FirestoreChatService(private val context: Context) {
             .limitToLast(PRIVATE_CHAT_WINDOW)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
+                    // A failed read emits nothing, so without this the thread looks like a chat
+                    // whose history disappeared.
+                    onError(error)
                     handleFirestoreError(error, OperationType.LIST, path)
                     return@addSnapshotListener
                 }
+                onSnapshot()
                 val msgs = snapshot?.documents?.mapNotNull { doc ->
                     runCatching {
                         com.example.data.model.PrivateChatMessage(
