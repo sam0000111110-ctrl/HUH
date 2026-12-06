@@ -236,6 +236,10 @@ function createStatefulPgHarness() {
       }
       return { rowCount: 0, rows: [] };
     }
+    // Migration 015: updated_at index on call_sessions, nothing to seed.
+    if (q.includes('CREATE INDEX IF NOT EXISTS idx_call_sessions_updated_at')) {
+      return { rowCount: 0, rows: [] };
+    }
     // App copy overrides (migration 006). These tests exercise the ledger and the call
     // store, so the copy table only has to exist and answer with nothing.
     if (
@@ -1078,7 +1082,9 @@ function createStatefulPgHarness() {
       state.callGovernanceConfig = JSON.parse(params[0]);
       return { rowCount: 1, rows: [] };
     }
-    if (q.startsWith('SELECT payload_json FROM call_sessions')) {
+    // Boot read: whole current month plus newest 2000 (callStore.js loadState). The shim has no
+    // clock column, so it answers with every stored session.
+    if (q.startsWith('SELECT payload_json FROM call_sessions') || q.includes('FROM call_sessions') && q.includes('UNION')) {
       const rows = Array.from(state.callSessions.values()).map((c) => ({ payload_json: JSON.parse(JSON.stringify(c)) }));
       return { rowCount: rows.length, rows };
     }
