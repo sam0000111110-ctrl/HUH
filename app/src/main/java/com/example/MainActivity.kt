@@ -25,6 +25,30 @@ import com.example.util.AppPreferencesStore
 import com.example.util.authStateFlow
 import com.example.util.configureAppCheck
 import com.google.firebase.auth.FirebaseAuth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.AyerPrimary
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,8 +132,14 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
             val canEnterMain = userProfile?.ageVerified == true &&
                 userProfile?.underageLocked != true &&
                 accountStatus !in setOf("SUSPENDED", "BANNED")
+            // The flow starts with an empty profile, so "not loaded yet" is a blank uid. Without
+            // this, a verified user saw the age-verification gate on every cold start until the
+            // document arrived, and an offline start left them there with nothing to do.
+            val profileLoaded = userProfile?.uid?.isNotBlank() == true
 
-            if (canEnterMain) {
+            if (!profileLoaded) {
+                StartupProfileGate(onSignOut = { viewModel.logoutUser() })
+            } else if (canEnterMain) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.example.ui.text.LocalAppCopy provides viewModel.appCopy
                 ) {
@@ -126,6 +156,63 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
                     },
                     onSignOut = { viewModel.logoutUser() }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Shown while the profile document is still on its way.
+ *
+ * It waits instead of guessing, and after a few seconds it says why it is taking so long
+ * without taking away the one action that still works offline: signing out.
+ */
+@Composable
+private fun StartupProfileGate(onSignOut: () -> Unit) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(8_000)
+        slow = true
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF030712))
+            .testTag("startup_profile_gate"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(24.dp)
+        ) {
+            CircularProgressIndicator(color = AyerPrimary, strokeWidth = 3.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.startup_profile_loading),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center
+            )
+            if (slow) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.startup_profile_slow),
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(14.dp))
+                TextButton(
+                    onClick = onSignOut,
+                    modifier = Modifier.testTag("startup_sign_out")
+                ) {
+                    Text(
+                        text = stringResource(R.string.up_logout),
+                        color = AyerPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

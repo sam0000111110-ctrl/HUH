@@ -1559,4 +1559,6 @@
     <string name="perm_open_settings">सेटिंग्स खोलें</string>
     <string name="live_load_failed">लाइव स्ट्रीम लोड नहीं हो सकीं। अपना कनेक्शन जाँचें और फिर से प्रयास करें।</string>
     <string name="live_retry">फिर से प्रयास करें</string>
+    <string name="startup_profile_loading">आपका खाता लोड हो रहा है...</string>
+    <string name="startup_profile_slow">इसमें सामान्य से अधिक समय लग रहा है। अपना कनेक्शन जाँचें; कनेक्शन आने पर ऐप अपने आप आगे बढ़ेगा।</string>
 </resources>

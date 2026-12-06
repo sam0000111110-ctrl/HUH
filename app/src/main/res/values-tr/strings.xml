@@ -1559,4 +1559,6 @@
     <string name="perm_open_settings">Ayarları aç</string>
     <string name="live_load_failed">Canlı yayınlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="live_retry">Tekrar dene</string>
+    <string name="startup_profile_loading">Hesabın yükleniyor...</string>
+    <string name="startup_profile_slow">Bu normalden uzun sürüyor. Bağlantını kontrol et; bağlantı gelince uygulama kendi devam eder.</string>
 </resources>
