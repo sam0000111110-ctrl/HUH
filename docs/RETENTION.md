@@ -1,6 +1,6 @@
 # Retention enforcement
 
-The job that makes the retention periods on the published pages true. Code: `backend/src/retentionPurge.js`, migration `012_retention_purge.sql`, tests `backend/test/retentionPurge.test.js`.
+The job that makes the retention periods on the published pages true. Code: `backend/src/retentionPurge.js`, migrations `012_retention_purge.sql` and `013_record_retention_windows.sql`, tests `backend/test/retentionPurge.test.js`.
 
 ## What it purges
 
@@ -8,6 +8,11 @@ The job that makes the retention periods on the published pages true. Code: `bac
 |---|---|---|
 | Money records (`ledger_entries`, `iap_transactions`) | 5 years after the account's last transaction | `RETENTION_DEFAULTS.moneyRetentionYears` in `retentionPurge.js`, overridable with `RETENTION_MONEY_YEARS` |
 | Soft-deleted `users` row, its `wallet_accounts` row and its settled `ledger_holds` | 30 days after the deletion, and only once nothing of the account is left inside the money window | `RETENTION_DEFAULTS.softDeletedUserGraceDays`, overridable with `RETENTION_SOFT_DELETED_GRACE_DAYS` |
+| Call records (`call_completions`, `call_sessions`) | 12 months after the call | `RETENTION_DEFAULTS.callRecordMonths`, overridable with `RETENTION_CALL_RECORD_MONTHS` |
+| Raw stream rows (`broadcast_sessions`) | 12 months after the stream ended | `RETENTION_DEFAULTS.streamRecordMonths`, overridable with `RETENTION_STREAM_RECORD_MONTHS` |
+| Moderation evidence (`moderation_samples`) | 180 days after capture, and longer while a report that references it is open | `RETENTION_DEFAULTS.moderationEvidenceDays`, overridable with `RETENTION_MODERATION_EVIDENCE_DAYS` |
+
+The call window covers an abuse investigation and a billing dispute long after the fact without keeping a permanent call history. The stream window removes the raw row of a finished stream; the aggregates ranks are computed from (`broadcaster_stats`: total hours, total views) are **never** deleted, and neither are the spend totals in `ledger_entries`, which follow the money window. A sample is kept while a `PENDING_REVIEW` report names its stream or its user, and is removed on a later pass once that report closes.
 
 Five years covers the card chargeback window and the audit cover an accounting review asks for. The number is set in exactly one place: change it there, and nowhere else.
 
@@ -29,8 +34,10 @@ To turn it on: `RETENTION_PURGE_ENABLED=true`, leave `RETENTION_PURGE_DRY_RUN=tr
 
 - **Never delete a record an open obligation references.** An account with an `ACTIVE` hold, a `PENDING_REVIEW` or `APPROVED` payout, or a `PENDING_REVIEW` moderation report naming it is kept.
 - **An unanswerable check is not a passed check.** If any safety query fails, the account is kept and the next pass retries it.
+- **An unreadable report set keeps the evidence.** The moderation window reads the open-report set before it deletes anything. If that read fails, nothing in that window is deleted and the next pass tries again: an unreadable report set is not an empty one. The `NOT EXISTS` guard repeats the rule inside the `DELETE`, so a report opened between the read and the delete still keeps its evidence.
+- **One table failing does not stop the pass.** Each window is its own transaction and its own result entry in `details.records`. A window that fails leaves its rows in place, marks `ok: false`, and the rest of the pass still runs.
 - **Bounded, oldest-first batches.** `RETENTION_BATCH_SIZE` (default 200, max 1000) rows per pass, ordered by `deleted_at`, so a long backfill never locks a table. A pass that fails part way leaves the rest for the next one, and each account's work is one transaction: it either commits completely or not at all.
-- **Every deletion is recorded before the rows go.** Each account writes one `retention_purge_deletions` row per table with the row count and the cutoff, so what was removed survives after the rows are gone.
+- **Every deletion is recorded before the rows go.** Each account writes one `retention_purge_deletions` row per table with the row count and the cutoff, so what was removed survives after the rows are gone. A record-window batch writes the same kind of row with `uid` NULL and `window_name` set (`callCompletions`, `callSessions`, `broadcastSessions`, `moderationEvidence`), so a reader can tell which window removed what without parsing the table name.
 
 ## The append-only exception
 
@@ -38,6 +45,7 @@ To turn it on: `RETENTION_PURGE_ENABLED=true`, leave `RETENTION_PURGE_DRY_RUN=tr
 
 ## What it does not cover
 
-- Call, stream and moderation records: no retention period has been decided for them, so nothing purges them.
+- `moderation_reports` themselves, `call_alerts`, `moderation_daily_usage` and `daily_activity_counters`: these are records of a decision or an aggregate, not the raw record or the evidence, and no period is set for them here.
+- Media objects in Storage: their lifetime follows the message or stream that carries them (`contentPurge.js`), not this job.
 - Anything still inside a window, by definition, and anything held by an open obligation.
 - The in-memory ledger: the job returns `skipped: 'no-postgres-ledger'`, because there is nothing durable to purge.

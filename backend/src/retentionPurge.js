@@ -8,6 +8,14 @@
 //     by RETENTION_MONEY_YEARS).
 //   * a soft-deleted account row once its grace period has passed AND nothing of it is left in a
 //     window, so the row cannot disappear while a record that references it still has to exist.
+//   * call records (`call_completions`, `call_sessions`) 12 months after the call, so abuse can
+//     still be investigated and a billing dispute answered long after the fact, without keeping a
+//     permanent call history.
+//   * raw stream rows (`broadcast_sessions`) 12 months after the stream. The aggregates ranks are
+//     computed from (`broadcaster_stats`: total hours, total views) are never touched, and neither
+//     are the spend totals in the ledger.
+//   * moderation evidence (`moderation_samples`) 180 days after it was captured, and longer while a
+//     report that references it is still open. An unreadable report set keeps all of it.
 //
 // Safety rules, in the same spirit as the content purge:
 //
@@ -28,10 +36,19 @@ import { createHash } from 'node:crypto';
  *   5 years covers the card chargeback window and the audit cover an accounting review needs.
  * softDeletedUserGraceDays: how long a soft-deleted users row is kept after the deletion, once
  *   nothing of the account is left inside a window.
+ * callRecordMonths: how long a finished call's record is kept after the call, counted from when the
+ *   call row was last written. 12 months covers an abuse investigation and a billing dispute.
+ * streamRecordMonths: how long the raw row of a finished stream is kept. The aggregates that ranks
+ *   depend on live in broadcaster_stats and are kept.
+ * moderationEvidenceDays: how long a moderation sample (the evidence itself) is kept after capture,
+ *   extended while a report that references it is open.
  */
 export const RETENTION_DEFAULTS = {
   moneyRetentionYears: 5,
   softDeletedUserGraceDays: 30,
+  callRecordMonths: 12,
+  streamRecordMonths: 12,
+  moderationEvidenceDays: 180,
   batchSize: 200,
   dryRun: true,
   enabled: false
@@ -55,6 +72,9 @@ export function resolveRetentionConfig(env = {}) {
     dryRun: bool(env.RETENTION_PURGE_DRY_RUN, RETENTION_DEFAULTS.dryRun),
     moneyRetentionYears: num(env.RETENTION_MONEY_YEARS, RETENTION_DEFAULTS.moneyRetentionYears),
     softDeletedUserGraceDays: num(env.RETENTION_SOFT_DELETED_GRACE_DAYS, RETENTION_DEFAULTS.softDeletedUserGraceDays),
+    callRecordMonths: num(env.RETENTION_CALL_RECORD_MONTHS, RETENTION_DEFAULTS.callRecordMonths),
+    streamRecordMonths: num(env.RETENTION_STREAM_RECORD_MONTHS, RETENTION_DEFAULTS.streamRecordMonths),
+    moderationEvidenceDays: num(env.RETENTION_MODERATION_EVIDENCE_DAYS, RETENTION_DEFAULTS.moderationEvidenceDays),
     batchSize: Math.min(1000, Math.max(1, Math.floor(num(env.RETENTION_BATCH_SIZE, RETENTION_DEFAULTS.batchSize))))
   };
 }
@@ -87,6 +107,8 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     wouldDelete: [],
     moneyCutoff: moneyCutoff.toISOString(),
     graceCutoff: graceCutoff.toISOString(),
+    /** The record windows, one entry per table, filled by the second half of the pass. */
+    records: {},
     ok: false
   };
   if (typeof query !== 'function') return summary;
@@ -175,9 +197,188 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     }
   }
 
+  // The record windows are independent of account deletion: they run on their own rows, not on a
+  // soft-deleted account, so they run after the account pass and cannot be skipped by it failing.
+  try {
+    await purgeRecordWindows({ query, withTransaction, config: resolved, now, summary });
+  } catch {
+    summary.failed += 1;
+  }
+
   summary.ok = summary.failed === 0;
   await writeRunLog({ query, summary, dryRun: summary.dryRun });
   return summary;
+}
+
+/** A calendar-month cutoff: 12 months before `now` is the same day last year, not 365 days back. */
+export function monthsBefore(ms, months) {
+  const date = new Date(ms);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  return date;
+}
+
+/**
+ * The three record windows. Each one deletes at most `batchSize` rows, oldest first, and only after
+ * writing the row count it removed. Dry run counts and stops.
+ */
+async function purgeRecordWindows({ query, withTransaction, config, now, summary }) {
+  const dryRun = config.dryRun !== false;
+  const batch = config.batchSize;
+
+  // 1. Call records: the completion row and the session metadata, 12 months after the call.
+  const callCutoff = monthsBefore(now, config.callRecordMonths);
+  await purgeRecordWindow({
+    query,
+    withTransaction,
+    dryRun,
+    batch,
+    summary,
+    name: 'callCompletions',
+    table: 'call_completions',
+    keyColumn: 'call_id',
+    timeColumn: 'created_at',
+    cutoff: callCutoff,
+    cutoffParam: callCutoff.toISOString(),
+    extraWhere: ''
+  });
+  await purgeRecordWindow({
+    query,
+    withTransaction,
+    dryRun,
+    batch,
+    summary,
+    name: 'callSessions',
+    table: 'call_sessions',
+    keyColumn: 'call_id',
+    timeColumn: 'updated_at',
+    cutoff: callCutoff,
+    cutoffParam: callCutoff.toISOString(),
+    extraWhere: ''
+  });
+
+  // 2. Stream raw rows: the finished broadcast's own row only. broadcaster_stats (total hours,
+  //    total views) and the ledger's spend totals are aggregates and are never deleted here.
+  const streamCutoff = monthsBefore(now, config.streamRecordMonths);
+  await purgeRecordWindow({
+    query,
+    withTransaction,
+    dryRun,
+    batch,
+    summary,
+    name: 'broadcastSessions',
+    table: 'broadcast_sessions',
+    keyColumn: 'id',
+    timeColumn: 'ended_at_ms',
+    cutoff: streamCutoff,
+    cutoffParam: streamCutoff.getTime(),
+    extraWhere: ''
+  });
+
+  // 3. Moderation evidence, report-safe.
+  await purgeModerationEvidence({ query, withTransaction, config, now, dryRun, batch, summary });
+}
+
+async function purgeRecordWindow({ query, withTransaction, dryRun, batch, summary, name, table, keyColumn, timeColumn, cutoff, cutoffParam, extraWhere }) {
+  const where = `WHERE ${timeColumn} <= $1${extraWhere}`;
+  const entry = { table, cutoff: cutoff.toISOString(), deleted: 0, wouldDelete: 0, ok: false };
+  summary.records[name] = entry;
+  try {
+    if (dryRun) {
+      const counted = await query(`SELECT count(*)::int AS n FROM ${table} ${where}`, [cutoffParam]);
+      entry.wouldDelete = Number(counted?.rows?.[0]?.n || 0);
+      const sample = await query(
+        `SELECT ${keyColumn} AS k FROM ${table} ${where} ORDER BY ${timeColumn} ASC LIMIT $2`,
+        [cutoffParam, Math.min(20, batch)]
+      );
+      entry.wouldDeleteIds = (sample?.rows || []).map((row) => hashId(row.k)).slice(0, 20);
+      entry.ok = true;
+      return;
+    }
+    if (typeof withTransaction !== 'function') throw new Error('a transaction runner is required to delete');
+    await withTransaction(async (tx) => {
+      const deleted = await tx.query(
+        `DELETE FROM ${table} WHERE ${keyColumn} IN (
+           SELECT ${keyColumn} FROM ${table} ${where} ORDER BY ${timeColumn} ASC LIMIT $2)`,
+        [cutoffParam, batch]
+      );
+      const count = deleted?.rowCount || 0;
+      if (count > 0) {
+        await tx.query(
+          `INSERT INTO retention_purge_deletions (uid, table_name, row_count, money_cutoff, window_name)
+           VALUES (NULL, $1, $2, $3, $4)`,
+          [table, count, cutoff.toISOString(), name]
+        );
+      }
+      entry.deleted = count;
+    });
+    entry.ok = true;
+  } catch {
+    // Nothing was committed for this table; the rows stay and the next pass retries them.
+    entry.ok = false;
+    summary.failed += 1;
+  }
+}
+
+/**
+ * Moderation evidence: 180 days after capture, and longer while a report that references it is open.
+ *
+ * The open-report set is read first, and a set we could not read means nothing is deleted at all:
+ * an unreadable report set is not an empty one. The NOT EXISTS guard below repeats the same rule
+ * inside the DELETE, so a report opened between the read and the delete still keeps its evidence.
+ */
+async function purgeModerationEvidence({ query, withTransaction, config, now, dryRun, batch, summary }) {
+  const cutoff = new Date(now - config.moderationEvidenceDays * DAY_MS);
+  const entry = { table: 'moderation_samples', cutoff: cutoff.toISOString(), deleted: 0, wouldDelete: 0, ok: false };
+  summary.records.moderationEvidence = entry;
+
+  try {
+    await query(`SELECT DISTINCT stream_id, target_user_id FROM moderation_reports WHERE status = 'PENDING_REVIEW'`);
+  } catch {
+    // Fail safe: keep every sample and try again next pass.
+    entry.skipped = 'open-reports-unreadable';
+    entry.ok = false;
+    return;
+  }
+
+  const guard = `AND NOT EXISTS (
+      SELECT 1 FROM moderation_reports r
+       WHERE r.status = 'PENDING_REVIEW'
+         AND (r.stream_id = moderation_samples.stream_id OR r.target_user_id = moderation_samples.user_uid))`;
+  const where = `WHERE created_at <= $1 ${guard}`;
+  try {
+    if (dryRun) {
+      const counted = await query(`SELECT count(*)::int AS n FROM moderation_samples ${where}`, [cutoff.toISOString()]);
+      entry.wouldDelete = Number(counted?.rows?.[0]?.n || 0);
+      const sample = await query(
+        `SELECT id AS k FROM moderation_samples ${where} ORDER BY created_at ASC LIMIT $2`,
+        [cutoff.toISOString(), Math.min(20, batch)]
+      );
+      entry.wouldDeleteIds = (sample?.rows || []).map((row) => hashId(row.k)).slice(0, 20);
+      entry.ok = true;
+      return;
+    }
+    if (typeof withTransaction !== 'function') throw new Error('a transaction runner is required to delete');
+    await withTransaction(async (tx) => {
+      const deleted = await tx.query(
+        `DELETE FROM moderation_samples WHERE id IN (
+           SELECT id FROM moderation_samples ${where} ORDER BY created_at ASC LIMIT $2)`,
+        [cutoff.toISOString(), batch]
+      );
+      const count = deleted?.rowCount || 0;
+      if (count > 0) {
+        await tx.query(
+          `INSERT INTO retention_purge_deletions (uid, table_name, row_count, money_cutoff, window_name)
+           VALUES (NULL, 'moderation_samples', $1, $2, $3)`,
+          [count, cutoff.toISOString(), 'moderationEvidence']
+        );
+      }
+      entry.deleted = count;
+    });
+    entry.ok = true;
+  } catch {
+    entry.ok = false;
+    summary.failed += 1;
+  }
 }
 
 async function hasOpenObligation({ query, uid }) {
@@ -218,7 +419,8 @@ async function writeRunLog({ query, summary, dryRun }) {
     failed: summary.failed,
     dryRun,
     moneyCutoff: summary.moneyCutoff,
-    graceCutoff: summary.graceCutoff
+    graceCutoff: summary.graceCutoff,
+    records: summary.records
   };
   try {
     await query(

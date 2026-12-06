@@ -115,11 +115,25 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 Two different things gate the published copy, and they are not the same switch:
 
 1. **Identity placeholders.** Operator legal name, address and contact email are still placeholders (`docs/PRODUCTION_CHECKLIST.md`). Filling them in says nothing about retention.
-2. **Retention enforcement.** The deletion of an account's content is built and enforced by the code above. The money side is now enforced too: `retentionPurge.js` (migration `012_retention_purge.sql`, `docs/RETENTION.md`) deletes money records past 5 years after the last transaction, and a soft-deleted `users` row once its grace period has passed and nothing of it is left inside the money window. It never deletes an account with an open hold, payout or report, and an unanswerable check keeps the account instead of deleting it.
+2. **Retention enforcement.** The deletion of an account's content is built and enforced by the code above. Every retention period the public pages state is now carried out by one job: `retentionPurge.js` (migrations `012_retention_purge.sql` and `013_record_retention_windows.sql`, `docs/RETENTION.md`). It deletes money records past 5 years after the last transaction, a soft-deleted `users` row once its grace period has passed and nothing of it is left inside the money window, call records 12 months after the call, the raw row of a finished stream 12 months after it ended (the rank aggregates in `broadcaster_stats` are kept), and moderation evidence 180 days after capture, extended while a report that references it is open. It never deletes an account with an open hold, payout or report, never deletes evidence an open report references, and an unanswerable check keeps the record instead of deleting it.
 
-   One thing is still open: the job ships **off, and dry-run when on**. Until `RETENTION_PURGE_ENABLED` is set and a dry-run pass has been read, the money-retention sentence describes what the code does when switched on, not what is running today. Flip the flag after reading a dry-run pass; `docs/RETENTION.md` says how.
+   One thing is still open: the job ships **off, and dry-run when on**. Until it is switched on and a dry-run pass has been read, every retention sentence on the public pages describes what the code does when switched on, not what is running today. The order is:
 
-So "initial cleanup landed" (the deletion now deletes what it says) and "retention policy enforced" (every period on the page is carried out by a job) are different states. Today the first is true. The second is true in code for money records and account rows, and becomes true in production the moment the purge flag is flipped after a dry-run review; call, stream and moderation records still have no decided period, so nothing purges them.
+   1. `RETENTION_PURGE_ENABLED=true`, leaving `RETENTION_PURGE_DRY_RUN` at its default `true`. The job starts and only counts and logs.
+   2. Read at least one `RETENTION_PURGE_DRY_RUN` row in `audit_logs`. `details` carries the account cutoffs and `details.records`, one entry per record table with `wouldDelete` and hashed ids.
+   3. `RETENTION_PURGE_DRY_RUN=false`. From that pass on the periods are carried out.
+
+   **Which published sentences depend on those two flags.** Until step 3, these are commitments, not descriptions:
+
+   - Privacy policy and the web privacy page: "Purchase, gift and ledger records are kept for 5 years after your last transaction" (the 5-year expiry itself; the deletion of the account is not gated).
+   - Privacy policy and the web privacy page: "Call records ... are kept for 12 months after the call, then deleted."
+   - Privacy policy and the web privacy page: "The record of a finished stream ... is kept for 12 months, then deleted."
+   - Privacy policy and the web privacy page: "Moderation evidence ... is kept for 180 days, and longer while a report that depends on it is still open."
+   - The account deletion page's line about purchase, gift and ledger records being kept for 5 years.
+
+   Sentences that do **not** depend on those flags: the deletion list itself (content deletion runs today, on every request), the stream-chat-under-review line, and the 14-day backup line (a Google Cloud project setting, not this job).
+
+So "initial cleanup landed" (the deletion now deletes what it says) and "retention policy enforced" (every period on the page is carried out by a job) are different states. Today the first is true. The second is true in code for money records, account rows, call records, stream records and moderation evidence, and becomes true in production the moment the purge flag is flipped after a dry-run review. Nothing on the retention side is left undecided.
 
 ## 6. What Play needs, mapped
 
@@ -132,6 +146,6 @@ So "initial cleanup landed" (the deletion now deletes what it says) and "retenti
 | Answers sheet kept in sync with the build | `docs/data-safety.md`, updated with this change |
 
 ## 7. Not determined from the code
-- the retention period for safety and abuse records. Money is decided (5 years after the last transaction); abuse and fraud records are kept, with no period written into the code.
+- ~~the retention period for safety and abuse records~~ decided: call records 12 months after the call, raw stream rows 12 months after the stream, moderation evidence 180 days and longer while a report is open. Records of a decision (`moderation_reports`, `call_alerts`) are kept with no period; see `docs/RETENTION.md`.
 - the backup window as a project setting: the published pages state a 14-day database backup with no separate backup of the chat, profile or media stores. That setting lives in the Google Cloud project, not in this repo, and is worth confirming there before publishing.
 - the contact address and the operator's legal name for the published pages (the open item in `docs/PRODUCTION_CHECKLIST.md`).

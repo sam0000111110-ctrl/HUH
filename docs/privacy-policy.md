@@ -59,6 +59,9 @@ Account data and content are kept while your account exists. When you delete you
 - A stream chat that is still under review is kept until that report is closed, because it is the evidence the review needs. The deletion log records that it was kept and why.
 - Paid images a buyer has already bought stay with that buyer: they are the buyer's purchase, not your inventory.
 - Purchase, gift and ledger records are kept for 5 years after your last transaction, because accounting and tax rules require it. They are not used for anything else.
+- Call records (who called whom, when, how long the call lasted and how it ended) are kept for 12 months after the call, then deleted. Abuse reports and billing questions are answered inside that period.
+- The record of a finished stream (when it ran, how many people joined) is kept for 12 months, then deleted. The totals your level and rank are based on (total broadcast hours and total views) are kept, without the individual stream record.
+- Moderation evidence (frames the moderation check captured) is kept for 180 days, and longer while a report that depends on it is still open.
 - A database backup taken in the 14 days before you delete your account can still contain your deleted rows until that backup expires. Chat, profile and media stores are not backed up separately.
 
 ## Your choices
