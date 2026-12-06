@@ -759,15 +759,22 @@ export class AuthoritativeCallEngine {
    * mutates billedMinutes, so a failed ledger write is retried with the same
    * idempotency key instead of silently dropping revenue or double charging.
    */
-  tickBilling({ nowMs = this.now() } = {}) {
+  tickBilling({ nowMs = this.now(), callId = null, minOverdueMs = 0 } = {}) {
     const charges = [];
     if (!(this.coinsPerMinute > 0)) return charges;
-    for (const call of this.calls.values()) {
+    const calls = callId ? [this.calls.get(callId)].filter(Boolean) : this.calls.values();
+    for (const call of calls) {
       if (call.status !== CALL_STATUS.ACTIVE) continue;
       if (call.finalized || call.acceptedAt == null) continue;
       const elapsedMinutes = Math.floor(this._connectedMs(call, nowMs) / 60000);
       const billed = Number(call.billedMinutes || 0);
       for (let minuteIndex = billed + 1; minuteIndex <= elapsedMinutes; minuteIndex += 1) {
+        // Backstop sweeps skip minutes that are still inside their normal window: the
+        // per-call timer owns those, and charging them here would put the burst back.
+        if (minOverdueMs > 0) {
+          const dueAtMs = Number(call.acceptedAt) + minuteIndex * 60000;
+          if (nowMs - dueAtMs < minOverdueMs) continue;
+        }
         charges.push({
           callId: call.callId,
           callerId: call.callerId,
