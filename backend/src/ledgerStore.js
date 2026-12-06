@@ -2793,6 +2793,11 @@ export class MemoryLedgerStore {
         user.dob = null;
         user.bio = '';
         user.photoUrl = null;
+        // The phone number is how a person is identified; a deleted account must not keep it.
+        user.phoneNumber = '';
+        user.gender = '';
+        user.country = '';
+        user.countryCode = '';
         user.updatedAtMs = this.now();
       }
       this.ageVerifications.delete(uid);
@@ -5889,7 +5894,11 @@ export class PostgresLedgerStore {
   async deleteUserAccount({ uid }) {
     return this._withTx(async (c) => {
       await c.query(
-        `UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', dob=NULL, bio='', photo_url=NULL, updated_at=NOW() WHERE uid=$2`,
+        // phone_number is the identifier a person is known by: a deleted account keeps none of it,
+        // along with the rest of the profile text. Money rows (wallet, ledger, payouts) stay for the
+        // financial record, and they are keyed by uid, not by anything that identifies the person.
+        `UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+                bio='', photo_url=NULL, gender='', country='', country_code='', updated_at=NOW() WHERE uid=$2`,
         [this.now(), uid]
       );
       await c.query(`DELETE FROM age_verifications WHERE uid=$1`, [uid]);
