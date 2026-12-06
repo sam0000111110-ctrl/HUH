@@ -466,6 +466,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // The public gift feed and the gifts this account received. Both are public data on the
     // server; nothing here is private to the two people in a gift.
     private val _giftFeed = MutableStateFlow<List<com.example.data.repository.GiftFeedRow>>(emptyList())
+    private val _giftFeedLoadFailed = MutableStateFlow(false)
+    /** True when the public gift feed could not be read, so the strip can say so instead of vanishing. */
+    val giftFeedLoadFailed: StateFlow<Boolean> = _giftFeedLoadFailed.asStateFlow()
     val giftFeed = _giftFeed.asStateFlow()
 
     private val _myReceivedGifts = MutableStateFlow<List<com.example.data.repository.GiftReceivedRow>>(emptyList())
@@ -2474,7 +2477,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             _giftCatalog.value = catalog
             repository.fetchMyRank()?.let { _myRank.value = it }
             refreshBoostStatus()
-            _giftFeed.value = repository.fetchGiftFeed(catalog = catalog)
+            applyGiftFeed(repository.fetchGiftFeed(catalog = catalog))
             repository.fetchPricing()?.let { pricing ->
                 _serverPricing.value = pricing
                 // The store shows the VIP card only when the server has the plan on sale.
@@ -2492,10 +2495,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun applyGiftFeed(rows: List<com.example.data.repository.GiftFeedRow>?) {
+        if (rows == null) {
+            _giftFeedLoadFailed.value = true
+            return
+        }
+        _giftFeedLoadFailed.value = false
+        _giftFeed.value = rows
+    }
+
+    /** Retry for the public gift feed after a failed read. */
+    fun retryGiftFeed() {
+        viewModelScope.launch { applyGiftFeed(repository.fetchGiftFeed(catalog = _giftCatalog.value)) }
+    }
+
     /** Pull just the feed, for a screen that opened after the first refresh. */
     fun refreshGiftFeed() {
         viewModelScope.launch {
-            _giftFeed.value = repository.fetchGiftFeed(catalog = _giftCatalog.value)
+            applyGiftFeed(repository.fetchGiftFeed(catalog = _giftCatalog.value))
         }
     }
     fun getLiveStreams(): List<LiveStreamRoom> = liveStreams.value

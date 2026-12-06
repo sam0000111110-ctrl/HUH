@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">Está tardando más de lo normal. Comprueba tu conexión; la app continúa sola cuando vuelva.</string>
     <string name="friends_load_failed">No se pudo cargar tu lista de amigos. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="tx_load_failed">No se pudo cargar tu historial de transacciones. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="gifts_feed_load_failed">No se pudo cargar el muro de regalos en directo.</string>
 </resources>

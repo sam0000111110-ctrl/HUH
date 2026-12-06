@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app continues on its own when it comes back.</string>
     <string name="friends_load_failed">Couldn\'t load your friends. Check your connection and try again.</string>
     <string name="tx_load_failed">Couldn\'t load your transaction history. Check your connection and try again.</string>
+    <string name="gifts_feed_load_failed">Couldn\'t load the live gift feed.</string>
 </resources>

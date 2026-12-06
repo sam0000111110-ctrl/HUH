@@ -149,6 +149,7 @@ fun LiveStreamScreen(
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
         val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
         val giftFeed by viewModel.giftFeed.collectAsStateWithLifecycle()
+        val giftFeedLoadFailed by viewModel.giftFeedLoadFailed.collectAsStateWithLifecycle()
         val myRank by viewModel.myRank.collectAsStateWithLifecycle()
         val isFlagged = flaggedStreamIds.contains(selectedStream.id)
         val canEmergencyStop = isHost || AdminRoleScopes.canModerateReports(
@@ -162,6 +163,8 @@ fun LiveStreamScreen(
             userBalance = userBalance,
             gifts = viewModel.getGifts(),
             giftFeed = giftFeed,
+            giftFeedLoadFailed = giftFeedLoadFailed,
+            onRetryGiftFeed = { viewModel.retryGiftFeed() },
             giftDiscountPercent = myRank?.giftDiscountPercent ?: 0,
             blockedUsers = blockedUsers,
             restrictedKeywords = restrictedKeywords,
@@ -218,6 +221,8 @@ fun LiveRoomViewer(
     userBalance: Int,
     gifts: List<GiftItem>,
     giftFeed: List<com.example.data.repository.GiftFeedRow> = emptyList(),
+    giftFeedLoadFailed: Boolean = false,
+    onRetryGiftFeed: () -> Unit = {},
     /** Rank benefit: percent off every gift price, from the server. */
     giftDiscountPercent: Int = 0,
     blockedUsers: Set<String> = emptySet(),
@@ -1075,7 +1080,10 @@ fun LiveRoomViewer(
                 // The public feed: a gift is visible to everyone, not only to the two people in it.
                 GiftFeedStrip(
                     rows = giftFeed,
-                    title = stringResource(R.string.gifts_feed_title)
+                    title = stringResource(R.string.gifts_feed_title),
+                    loadFailed = giftFeedLoadFailed,
+                    retryLabel = stringResource(R.string.live_retry),
+                    onRetry = onRetryGiftFeed
                 )
                 if (giftFeed.isNotEmpty()) Spacer(modifier = Modifier.height(16.dp))
 

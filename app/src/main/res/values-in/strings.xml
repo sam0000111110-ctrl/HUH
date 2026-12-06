@@ -1556,4 +1556,5 @@
     <string name="startup_profile_slow">Ini lebih lama dari biasanya. Periksa koneksimu; aplikasi lanjut sendiri saat koneksi kembali.</string>
     <string name="friends_load_failed">Daftar teman gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
     <string name="tx_load_failed">Riwayat transaksi gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
+    <string name="gifts_feed_load_failed">Feed hadiah langsung gagal dimuat.</string>
 </resources>

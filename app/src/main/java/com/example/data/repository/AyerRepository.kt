@@ -1722,10 +1722,14 @@ class AyerRepository(
     }
 
     /** The public gift feed: newest public gifts across the app. */
-    suspend fun fetchGiftFeed(limit: Int = 20, catalog: List<GiftItem> = emptyList()): List<GiftFeedRow> {
-        val api = platformApi ?: return emptyList()
-        val res = runCatching { api.getGiftFeed(limit) }.getOrNull() ?: return emptyList()
-        if (!res.isSuccessful) return emptyList()
+    /**
+     * The public gift feed. Null means the feed could not be read, which the caller has to tell
+     * apart from a feed with nothing in it: an empty list is a quiet feed, not a failed request.
+     */
+    suspend fun fetchGiftFeed(limit: Int = 20, catalog: List<GiftItem> = emptyList()): List<GiftFeedRow>? {
+        val api = platformApi ?: return null
+        val res = runCatching { api.getGiftFeed(limit) }.getOrNull() ?: return null
+        if (!res.isSuccessful) return null
         return GiftCatalogMapper.feedRows(res.body()?.gifts, catalog.ifEmpty { getAvailableGifts() })
     }
 
