@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -92,6 +93,7 @@ import androidx.compose.ui.res.stringResource
 import com.example.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -122,6 +124,7 @@ fun PrivateChatScreen(
     BackHandler(onBack = onBack)
 
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
+    val threadLoadState by viewModel.privateChatLoadState.collectAsStateWithLifecycle()
     val isDark = HuhTheme.colors.isDark
     var textInput by remember { mutableStateOf("") }
     var selectedTextColor by remember { mutableStateOf(if (isDark) "#FFFFFF" else "#0F172A") }
@@ -345,6 +348,46 @@ fun PrivateChatScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                // An empty thread after a failed read is not an empty conversation: the two
+                // people have a history, the app just could not read it.
+                if (messages.isEmpty() && threadLoadState == AyerViewModel.ThreadLoadState.LOADING) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = HuhTheme.colors.primary)
+                    }
+                } else if (messages.isEmpty() && threadLoadState == AyerViewModel.ThreadLoadState.FAILED) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp)
+                            .testTag("chat_thread_load_failed"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_thread_load_failed),
+                            fontSize = 13.sp,
+                            color = HuhTheme.colors.textSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = { viewModel.retryPrivateChat() },
+                            colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("retry_chat_thread_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.live_retry),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier

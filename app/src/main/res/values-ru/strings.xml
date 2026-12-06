@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">Не удалось загрузить список друзей. Проверьте соединение и повторите попытку.</string>
     <string name="tx_load_failed">Не удалось загрузить историю операций. Проверьте соединение и повторите попытку.</string>
     <string name="gifts_feed_load_failed">Не удалось загрузить ленту подарков.</string>
+    <string name="chat_thread_load_failed">Не удалось загрузить этот разговор. Проверьте соединение и повторите попытку.</string>
 </resources>

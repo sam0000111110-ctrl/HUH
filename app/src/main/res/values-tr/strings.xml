@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">Arkadaş listen yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="tx_load_failed">İşlem geçmişin yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="gifts_feed_load_failed">Canlı hediye akışı yüklenemedi.</string>
+    <string name="chat_thread_load_failed">Bu sohbet yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
 </resources>

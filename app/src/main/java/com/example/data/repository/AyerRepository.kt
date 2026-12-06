@@ -1994,9 +1994,16 @@ class AyerRepository(
 
     fun observePrivateChatMessages(
         myUid: String,
-        friendUid: String
+        friendUid: String,
+        onSnapshot: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
     ): Flow<List<com.example.data.model.PrivateChatMessage>> =
-        firestoreChatService.observePrivateChatMessages(myUid, friendUid)
+        firestoreChatService.observePrivateChatMessages(
+            myUid,
+            friendUid,
+            onSnapshot = onSnapshot,
+            onError = onError
+        )
 
     suspend fun canSendDirectMessage(
         targetUid: String,

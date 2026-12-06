@@ -1557,4 +1557,5 @@
     <string name="friends_load_failed">تعذّر تحميل قائمة الأصدقاء. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
     <string name="tx_load_failed">تعذّر تحميل سجل المعاملات. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
     <string name="gifts_feed_load_failed">تعذّر تحميل الهدايا المباشرة.</string>
+    <string name="chat_thread_load_failed">تعذّر تحميل هذه المحادثة. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
 </resources>
