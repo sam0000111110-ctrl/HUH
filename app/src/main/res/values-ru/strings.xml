@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">Идёт голосовой вызов</string>
     <string name="call_notif_tap_to_return">Нажмите, чтобы вернуться к экрану вызова</string>
     <string name="call_notif_hangup">Завершить вызов</string>
+    <string name="tx_tag_purchase">#Пополнение</string>
+    <string name="tx_tag_gift_sent">#ПодарокОтправлен</string>
+    <string name="tx_tag_earnings">#Доход</string>
+    <string name="tx_tag_daily_free">#БонусДня</string>
+    <string name="tx_tag_match_calls">#ПодборВызовы</string>
+    <string name="tx_tag_generic">#История</string>
 </resources>

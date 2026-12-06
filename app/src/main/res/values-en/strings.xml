@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">Voice call in progress</string>
     <string name="call_notif_tap_to_return">Tap to return to the call screen</string>
     <string name="call_notif_hangup">End call</string>
+    <string name="tx_tag_purchase">#TopUp</string>
+    <string name="tx_tag_gift_sent">#GiftSent</string>
+    <string name="tx_tag_earnings">#Earnings</string>
+    <string name="tx_tag_daily_free">#DailyReward</string>
+    <string name="tx_tag_match_calls">#MatchesCalls</string>
+    <string name="tx_tag_generic">#ActivityLog</string>
 </resources>

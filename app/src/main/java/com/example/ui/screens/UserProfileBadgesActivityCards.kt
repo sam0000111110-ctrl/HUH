@@ -547,12 +547,12 @@ fun RecentActivityFeedCard(
     val activities = remember(transactions) {
         transactions.take(5).map { tx ->
             val (tag, icon, color) = when (tx.type) {
-                "PURCHASE" -> Triple("#شحن_نقاط", Icons.Default.AccountBalanceWallet, Color(0xFF10B981))
-                "GIFT_SENT" -> Triple("#هدية_مرسلة", Icons.Default.CardGiftcard, Color(0xFFFF2A85))
-                "AGENT_COMMISSION", "GIFT_RECEIVE" -> Triple("#أرباح_ووكالات", Icons.Default.WorkspacePremium, Color(0xFFFBBF24))
-                "DAILY_FREE" -> Triple("#مكافأة_يومية", Icons.Default.Star, Color(0xFF38BDF8))
-                "MATCH_SPEND", "CALL_SPEND" -> Triple("#مطابقة_ومكالمات", Icons.Default.Public, Color(0xFFA855F7))
-                else -> Triple("#سجل_العمليات", Icons.Default.MonetizationOn, Color(0xFF10B981))
+                "PURCHASE" -> Triple(context.getString(R.string.tx_tag_purchase), Icons.Default.AccountBalanceWallet, Color(0xFF10B981))
+                "GIFT_SENT" -> Triple(context.getString(R.string.tx_tag_gift_sent), Icons.Default.CardGiftcard, Color(0xFFFF2A85))
+                "AGENT_COMMISSION", "GIFT_RECEIVE" -> Triple(context.getString(R.string.tx_tag_earnings), Icons.Default.WorkspacePremium, Color(0xFFFBBF24))
+                "DAILY_FREE" -> Triple(context.getString(R.string.tx_tag_daily_free), Icons.Default.Star, Color(0xFF38BDF8))
+                "MATCH_SPEND", "CALL_SPEND" -> Triple(context.getString(R.string.tx_tag_match_calls), Icons.Default.Public, Color(0xFFA855F7))
+                else -> Triple(context.getString(R.string.tx_tag_generic), Icons.Default.MonetizationOn, Color(0xFF10B981))
             }
             RecentActivityItem(
                 id = "tx_${tx.id}",

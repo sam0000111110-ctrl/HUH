@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">Sesli görüşme sürüyor</string>
     <string name="call_notif_tap_to_return">Arama ekranına dönmek için dokun</string>
     <string name="call_notif_hangup">Aramayı bitir</string>
+    <string name="tx_tag_purchase">#Yukleme</string>
+    <string name="tx_tag_gift_sent">#HediyeGonderildi</string>
+    <string name="tx_tag_earnings">#Kazanc</string>
+    <string name="tx_tag_daily_free">#GunlukBonus</string>
+    <string name="tx_tag_match_calls">#EslestirmeAramalar</string>
+    <string name="tx_tag_generic">#Gecmis</string>
 </resources>

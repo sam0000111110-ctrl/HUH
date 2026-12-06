@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">Panggilan suara berlangsung</string>
     <string name="call_notif_tap_to_return">Ketuk untuk kembali ke layar panggilan</string>
     <string name="call_notif_hangup">Akhiri panggilan</string>
+    <string name="tx_tag_purchase">#IsiUlang</string>
+    <string name="tx_tag_gift_sent">#HadiahTerkirim</string>
+    <string name="tx_tag_earnings">#Pendapatan</string>
+    <string name="tx_tag_daily_free">#BonusHarian</string>
+    <string name="tx_tag_match_calls">#MatchPanggilan</string>
+    <string name="tx_tag_generic">#Riwayat</string>
 </resources>

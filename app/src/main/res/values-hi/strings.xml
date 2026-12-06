@@ -1546,4 +1546,10 @@
     <string name="call_notif_voice_label">वॉइस कॉल चल रही है</string>
     <string name="call_notif_tap_to_return">कॉल स्क्रीन पर लौटने के लिए टैप करें</string>
     <string name="call_notif_hangup">कॉल समाप्त करें</string>
+    <string name="tx_tag_purchase">#टॉपअप</string>
+    <string name="tx_tag_gift_sent">#उपहार_भेजा</string>
+    <string name="tx_tag_earnings">#कमाई</string>
+    <string name="tx_tag_daily_free">#दैनिक_इनाम</string>
+    <string name="tx_tag_match_calls">#मैच_कॉल</string>
+    <string name="tx_tag_generic">#गतिविधि_लॉग</string>
 </resources>

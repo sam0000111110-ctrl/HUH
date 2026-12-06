@@ -144,6 +144,12 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   never renders blank. Implemented as `badgeNameFor` in `ui/text/ModelCopyText.kt` and covered by
   `BadgeNameDisplayTest`. The stored values are untouched: nothing is written back or migrated.
 
+- **Highlight tags.** `CreateNewHighlightDialog` offers a fixed list of tags ("#بث_مباشر",
+  "#تواصل_عالمي", "#هايلايت", "#إنجاز_الوكالة", "#هدايا_VIP") and saves the chosen one into the
+  highlight, so those are stored values, not display copy: translating them would change what gets
+  written and would split the same tag across languages. The activity-feed tags are different: they
+  are derived from a transaction type code for display only and are localized (`tx_tag_*`).
+
 ## Not covered yet
 
 - Chinese (Simplified or Traditional): the app's custom themes need a CJK font check on a
