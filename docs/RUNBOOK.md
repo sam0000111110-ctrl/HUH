@@ -33,6 +33,11 @@ Rule for every incident: change one thing at a time, write down what you changed
 - First action: if a reliability flag was turned on recently, turn it off (list and order in `docs/CALL_RELIABILITY.md`). If the server is overloaded and `admissionControl` is on, check `CALL_MAX_CONCURRENT_CALLS`; new calls are rejected with SERVER_OVERLOAD and running calls are untouched.
 - Check: LiveKit server health and TURN (a client on a UDP-blocking network must connect via relay). Backend logs for the call id.
 - Not verified on devices: every call flag. Mid-call recovery is done by LiveKit, not by app code.
+- Alert delivery: `backend/scripts/alerts.mjs` posts new call alerts to `ALERT_WEBHOOK_URL` and keeps what it
+  sent in `ALERT_STATE_FILE`. If no alert has arrived, run it once with `--dry-run` first: that shows the alerts
+  the endpoints hold without sending anything. `NOT_CONFIGURED` means the URL is unset (delivery is off by
+  design, not broken); `HTTP_*` or `TIMEOUT` means the channel is down and the alerts are still queued unsent.
+  Deleting the state file re-sends everything the endpoints still hold, which is how to test a new channel.
 
 ## Moderation and abuse reports
 - Know: admin reports queue grows, a stream was ended by the sampler, or a user reports illegal content.

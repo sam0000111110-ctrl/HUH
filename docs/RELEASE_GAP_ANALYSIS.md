@@ -23,7 +23,6 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 | # | Item | Size | Done means |
 |---|---|---|---|
 | 7 | Replace the in-memory per-user rate limiter and the in-process call state dependency with an edge or Redis limit | 1-2d | Two instances behind a load balancer do not let a user double-spend the per-minute limit; or the deployment is documented as one instance and this is deferred with that note in `docs/RUNBOOK.md` |
-| 8 | Deliver the call alerts: the rules already exist and are written up in `docs/call-reliability/ALERTS.md`, but nothing sends them anywhere | 2h | A scheduled job that reads `GET /api/admin/calls/monitoring` and the telemetry summary and sends anything new to the owner's channel; the rules themselves need no work |
 
 ### Small, but visible or blocking a store step
 
@@ -47,7 +46,8 @@ Play steps (**#255**, `docs/PLAY_CONSOLE_SUBSCRIPTION.md`), and the flag audit c
 `signalingReliability` and `audioPriority` are real switches, not inert ones (**#258**), and the second-ring
 refusal, which now shows its own notice in all ten locales instead of a bare `409` (**#262**), and the
 collection-group indexes the backend's retention and deletion queries need, with a test that keeps the
-file in step with the code (**this PR**).
+file in step with the code (**#264**), and the call-alert delivery job, which is off until a webhook URL
+is configured (**this PR**).
 
 ## 2. Decisions or data only Sam can supply
 

@@ -42,9 +42,13 @@ samples, which means only when `telemetry` is on.
 
 ## What is missing, and the smallest honest step
 
-1. **Nothing is delivered.** No email, push or page. The alerts sit in a list an admin can read. The
-   smallest real step is a scheduled job that calls the monitoring endpoint with an admin token and
-   sends anything new to the owner's channel; that is a few lines and needs a token decision.
+1. **Delivery exists but is off until a channel is configured.** `backend/scripts/alerts.mjs` reads
+   both endpoints (`/api/admin/calls/monitoring` and `/api/admin/call-telemetry/summary`), keeps the
+   alerts nobody has seen, and posts them once to `ALERT_WEBHOOK_URL`; the seen-set is a small JSON
+   file at `ALERT_STATE_FILE`, so a persistent alert pages once an hour rather than on every poll.
+   With the URL unset the job says `NOT_CONFIGURED` and sends nothing. What is still missing is the
+   channel itself: one webhook URL from Sam (a chat webhook, a paging service, anything that accepts a
+   JSON POST), plus a scheduler entry to run the script. `--dry-run` prints what it would send.
 2. **The engine's alert list is in memory.** It is persisted with the call store snapshot, but a
    restart before the next snapshot loses the newest rows. The telemetry ones are recomputed on
    demand, so they survive.
