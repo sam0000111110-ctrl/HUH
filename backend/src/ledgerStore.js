@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { paidMediaRefundPolicy, refundEligibility, PAID_MEDIA_REFUND_MESSAGES } from './paidMediaRefund.js';
 import { CallEngineError } from './callEngine.js';
 import {
   encryptSensitiveField,
@@ -25,6 +26,8 @@ export const COINS_PER_USD = 250; // $0.0040/coin < net Play proceeds on cheapes
 export const MIN_PAYOUT_COINS = 500;
 
 export const MEDIA_REFUND_WINDOW_DAYS = 30;
+/** Both refund entry types count against the one-refund-per-buyer-per-month cap. */
+const REFUND_ENTRY_TYPES = new Set(['MEDIA_TAKEDOWN_REFUND', 'MEDIA_REFUND']);
 
 /** True when a GIFT_SENT giftId belongs to this paid image (single unlock or staged `_sN`). */
 export function giftIdBelongsToMedia(giftId, messageId) {
@@ -438,6 +441,9 @@ export class MemoryLedgerStore {
     this.broadcastSessions = new Map(); // streamId -> session record
     this.underageDeviceLocks = new Map(); // deviceHash -> { uid, dobSubmitted, reason, lockedAtMs }
     this.moderationReports = new Map();
+    // Buyer-initiated refund requests for paid media, waiting for an admin decision.
+    this.paidMediaRefundRequests = new Map();
+    this.refundPolicy = paidMediaRefundPolicy(env);
     this.moderationSamples = new Map();
     this.moderationDailyUsage = new Map(); // dayKey -> { dayKey, sampleCount, estimatedCostUsd }
     this.blocks = new Map(); // blockerUid -> Set<blockedUid>
@@ -2777,9 +2783,20 @@ export class MemoryLedgerStore {
    * longer cover is absorbed by the platform and recorded. One refund per buyer per 30 days,
    * so the lever cannot be farmed. Idempotent per (image, buyer).
    */
+  /**
+   * A paid image was removed by moderation: every buyer who paid for it gets the coins back.
+   * The seller pays first (out of host earnings, never into debt); whatever the seller can no
+   * longer cover is absorbed by the platform and recorded. One refund per buyer per 30 days,
+   * so the lever cannot be farmed. Idempotent per (image, buyer).
+   */
+  /**
+   * A paid image was removed by moderation: every buyer who paid for it gets the coins back.
+   * The seller pays first (out of host earnings, never into debt); whatever the seller can no
+   * longer cover is absorbed by the platform and recorded. One refund per buyer per 30 days,
+   * so the lever cannot be farmed. Idempotent per (image, buyer).
+   */
   async refundTakenDownPaidMedia({ messageId, sellerUid = null, actorUid = 'system' }) {
     return this._withLock(() => {
-      const windowMs = MEDIA_REFUND_WINDOW_DAYS * 86_400_000;
       const buyers = new Map();
       for (const e of this.ledger) {
         if (e.entryType !== 'GIFT_SENT' || !giftIdBelongsToMedia(e.metadata?.giftId, messageId)) continue;
@@ -2791,54 +2808,192 @@ export class MemoryLedgerStore {
       const refunds = [];
       const skipped = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
-        const key = `media_refund_${messageId}_${buyerUid}`;
-        if (this.idempotencyKeys.has(key)) { skipped.push({ buyerUid, coins: paid, reason: 'ALREADY_REFUNDED' }); continue; }
-        if (paid <= 0 || !seller) { skipped.push({ buyerUid, coins: paid, reason: 'NOTHING_TO_REFUND' }); continue; }
-        const cutoff = this.now() - windowMs;
-        if (this.ledger.some((e) => e.uid === buyerUid && e.entryType === 'MEDIA_TAKEDOWN_REFUND' && e.createdAtMs > cutoff)) {
-          skipped.push({ buyerUid, coins: paid, reason: 'MONTHLY_LIMIT' });
-          continue;
-        }
-        const nowMs = this.now();
-        const sellerState = this._ensureUserSync({ uid: seller });
-        const recovered = Math.min(paid, Math.max(0, sellerState.wallet.hostEarningsCoins));
-        const absorbed = paid - recovered;
-        const buyerState = this._ensureUserSync({ uid: buyerUid });
-
-        buyerState.wallet.pointsBalance += paid;
-        buyerState.wallet.updatedAtMs = nowMs;
-        this._appendLedgerSync({
-          uid: buyerUid, entryType: 'MEDIA_TAKEDOWN_REFUND', bucket: 'POINTS', delta: paid,
-          balanceAfter: buyerState.wallet.pointsBalance, idempotencyKey: key, referenceId: messageId,
-          description: `استرداد ثمن محتوى مدفوع أُزيل بالإشراف (+${paid} نقطة)`,
-          metadata: { messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed }
-        });
-        if (recovered > 0) {
-          sellerState.wallet.hostEarningsCoins -= recovered;
-          sellerState.wallet.updatedAtMs = nowMs;
-          this._appendLedgerSync({
-            uid: seller, entryType: 'MEDIA_TAKEDOWN_CLAWBACK', bucket: 'HOST_EARNINGS', delta: -recovered,
-            balanceAfter: sellerState.wallet.hostEarningsCoins, idempotencyKey: `${key}_seller`, referenceId: messageId,
-            description: `استرداد أرباح محتوى مدفوع أُزيل بالإشراف (-${recovered} نقطة)`,
-            metadata: { messageId, buyerUid }
-          });
-        }
-        if (absorbed > 0) {
-          this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
-          const total = this.ledger
-            .filter((e) => e.uid === PLATFORM_TREASURY_UID && e.bucket === 'PLATFORM_ABSORBED_REFUNDS')
-            .reduce((a, e) => a + e.delta, 0) + absorbed;
-          this._appendLedgerSync({
-            uid: PLATFORM_TREASURY_UID, entryType: 'PLATFORM_ABSORBED_REFUND', bucket: 'PLATFORM_ABSORBED_REFUNDS', delta: absorbed,
-            balanceAfter: total, idempotencyKey: `${key}_platform`, referenceId: messageId,
-            description: `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`,
-            metadata: { messageId, buyerUid, sellerUid: seller }
-          });
-        }
-        this._auditSync({ actorUid, action: 'PAID_MEDIA_TAKEDOWN_REFUND', targetId: buyerUid, details: { messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } });
-        refunds.push({ buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed });
+        const out = this._refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid, cause: 'TAKEDOWN' });
+        if (out.ok) refunds.push(out.refund);
+        else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
       return { messageId, refunds, skipped };
+    });
+  }
+
+  /**
+   * The one place a buyer is made whole. A takedown refund and a buyer-initiated refund share the
+   * same idempotency key, per (image, buyer), so the same purchase can never be paid twice however
+   * the refund was started. The seller pays first out of host earnings and never goes below zero;
+   * the platform absorbs whatever the seller can no longer cover and records it as such.
+   */
+  _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
+    const key = `media_refund_${messageId}_${buyerUid}`;
+    if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
+    if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    const nowMs = this.now();
+    const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
+    if (this.ledger.some((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff)) {
+      return { ok: false, reason: 'MONTHLY_LIMIT' };
+    }
+    const sellerState = this._ensureUserSync({ uid: seller });
+    const recovered = Math.min(paid, Math.max(0, sellerState.wallet.hostEarningsCoins));
+    const absorbed = paid - recovered;
+    const buyerState = this._ensureUserSync({ uid: buyerUid });
+    const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
+    const label = cause === 'TAKEDOWN'
+      ? 'استرداد ثمن محتوى مدفوع أُزيل بالإشراف'
+      : cause === 'BUYER_AUTO'
+        ? 'استرداد ثمن محتوى مدفوع لم يصل'
+        : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
+
+    buyerState.wallet.pointsBalance += paid;
+    buyerState.wallet.updatedAtMs = nowMs;
+    this._appendLedgerSync({
+      uid: buyerUid, entryType, bucket: 'POINTS', delta: paid,
+      balanceAfter: buyerState.wallet.pointsBalance, idempotencyKey: key, referenceId: messageId,
+      description: `${label} (+${paid} نقطة)`,
+      metadata: { messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
+    });
+    if (recovered > 0) {
+      sellerState.wallet.hostEarningsCoins -= recovered;
+      sellerState.wallet.updatedAtMs = nowMs;
+      this._appendLedgerSync({
+        uid: seller, entryType: 'MEDIA_TAKEDOWN_CLAWBACK', bucket: 'HOST_EARNINGS', delta: -recovered,
+        balanceAfter: sellerState.wallet.hostEarningsCoins, idempotencyKey: `${key}_seller`, referenceId: messageId,
+        description: `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
+        metadata: { messageId, buyerUid, cause }
+      });
+    }
+    if (absorbed > 0) {
+      this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
+      const total = this.ledger
+        .filter((e) => e.uid === PLATFORM_TREASURY_UID && e.bucket === 'PLATFORM_ABSORBED_REFUNDS')
+        .reduce((a, e) => a + e.delta, 0) + absorbed;
+      this._appendLedgerSync({
+        uid: PLATFORM_TREASURY_UID, entryType: 'PLATFORM_ABSORBED_REFUND', bucket: 'PLATFORM_ABSORBED_REFUNDS', delta: absorbed,
+        balanceAfter: total, idempotencyKey: `${key}_platform`, referenceId: messageId,
+        description: `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`,
+        metadata: { messageId, buyerUid, sellerUid: seller, cause }
+      });
+    }
+    this._auditSync({
+      actorUid,
+      action: cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND',
+      targetId: buyerUid,
+      details: { messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
+    });
+    return { ok: true, refund: { buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+  }
+
+  /** What one buyer actually paid for one paid-media message, from the ledger itself. */
+  _paidMediaPurchaseSync({ buyerUid, messageId, sellerUid = null }) {
+    let paid = 0;
+    let paidAtMs = null;
+    let seller = sellerUid;
+    for (const e of this.ledger) {
+      if (e.uid !== buyerUid || e.entryType !== 'GIFT_SENT') continue;
+      if (!giftIdBelongsToMedia(e.metadata?.giftId, messageId)) continue;
+      paid += Math.abs(Number(e.delta) || 0);
+      if (paidAtMs === null || e.createdAtMs < paidAtMs) paidAtMs = e.createdAtMs;
+      seller = seller || e.metadata?.recipientUid || null;
+    }
+    return {
+      paid,
+      paidAtMs: paidAtMs ?? this.now(),
+      seller,
+      alreadyRefunded: this.idempotencyKeys.has(`media_refund_${messageId}_${buyerUid}`)
+    };
+  }
+
+  /**
+   * A buyer asks for their coins back for one paid image.
+   *
+   * Inside the 24-hour window and under the monthly cap, the request is granted on the spot when
+   * the delivery failed (the media is gone or never arrived) and otherwise queued for an admin,
+   * who sees the purchase, the price and the reason. Outside the window or over the cap it is
+   * refused with the sentence the buyer will read. One pending request per (image, buyer).
+   */
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+    return this._withLock(() => {
+      const purchase = this._paidMediaPurchaseSync({ buyerUid, messageId, sellerUid });
+      const nowMs = this.now();
+      const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
+      const refundsInWindow = this.ledger.filter((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff).length;
+      const verdict = refundEligibility({
+        paidCoins: purchase.paid,
+        paidAtMs: purchase.paidAtMs,
+        nowMs,
+        refundsInWindow,
+        alreadyRefunded: purchase.alreadyRefunded,
+        windowHours: this.refundPolicy.windowHours,
+        perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
+        deliveryFailed
+      });
+      if (!verdict.eligible) {
+        return { messageId, status: 'REFUSED', reason: verdict.reason, message: PAID_MEDIA_REFUND_MESSAGES[verdict.reason] };
+      }
+      if (verdict.auto) {
+        const out = this._refundOneBuyerSync({
+          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+        });
+        if (!out.ok) {
+          return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
+        }
+        return { messageId, status: 'REFUNDED', reason: verdict.reason, refund: out.refund, message: PAID_MEDIA_REFUND_MESSAGES.DELIVERY_FAILED };
+      }
+      const pending = Array.from(this.paidMediaRefundRequests.values())
+        .find((r) => r.messageId === messageId && r.buyerUid === buyerUid && r.status === 'PENDING');
+      if (pending) return { messageId, status: 'PENDING', requestId: pending.id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
+      const request = {
+        id: `refund_${crypto.randomUUID()}`,
+        messageId,
+        buyerUid,
+        sellerUid: purchase.seller,
+        coins: purchase.paid,
+        paidAtMs: purchase.paidAtMs,
+        status: 'PENDING',
+        createdAtMs: nowMs,
+        decidedAtMs: null,
+        reviewerUid: null,
+        note: ''
+      };
+      this.paidMediaRefundRequests.set(request.id, request);
+      return { messageId, status: 'PENDING', requestId: request.id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
+    });
+  }
+
+  /** The queue an admin works through: buyer refund requests, newest first. */
+  async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
+    const rows = Array.from(this.paidMediaRefundRequests.values())
+      .filter((r) => !status || r.status === status)
+      .sort((a, b) => b.createdAtMs - a.createdAtMs)
+      .slice(0, limit)
+      .map((r) => ({ ...r }));
+    return { rows, status };
+  }
+
+  /** Approve or reject one queued buyer refund. Approving pays exactly what the buyer paid. */
+  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '' }) {
+    return this._withLock(() => {
+      const request = this.paidMediaRefundRequests.get(requestId);
+      if (!request) throw new CallEngineError('REFUND_REQUEST_NOT_FOUND', 'طلب الاسترداد غير موجود', 404);
+      if (request.status !== 'PENDING') return { duplicate: true, request: { ...request } };
+      let refund = null;
+      if (approve) {
+        const out = this._refundOneBuyerSync({
+          buyerUid: request.buyerUid, paid: request.coins, seller: request.sellerUid,
+          messageId: request.messageId, actorUid: reviewerUid, cause: 'BUYER_APPROVED'
+        });
+        if (!out.ok) {
+          request.status = 'FAILED';
+          request.note = String(note || out.reason);
+          request.decidedAtMs = this.now();
+          request.reviewerUid = reviewerUid;
+          return { request: { ...request }, reason: out.reason };
+        }
+        refund = out.refund;
+      }
+      request.status = approve ? 'APPROVED' : 'REJECTED';
+      request.note = String(note || '');
+      request.decidedAtMs = this.now();
+      request.reviewerUid = reviewerUid;
+      return { request: { ...request }, refund };
     });
   }
 
@@ -2977,6 +3132,7 @@ export class PostgresLedgerStore {
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
     this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
     this.rankGiftDiscountEnabled = resolveRankGiftDiscountEnabled(env);
+    this.refundPolicy = paidMediaRefundPolicy(env);
   }
 
   async init() {
@@ -5662,7 +5818,6 @@ export class PostgresLedgerStore {
 
   async refundTakenDownPaidMedia({ messageId, sellerUid = null, actorUid = 'system' }) {
     return this._withTx(async (c) => {
-      const windowMs = MEDIA_REFUND_WINDOW_DAYS * 86_400_000;
       const rows = await c.query(
         `SELECT uid, delta, metadata FROM ledger_entries
          WHERE entry_type = 'GIFT_SENT' AND starts_with(COALESCE(metadata->>'giftId', ''), $1)`,
@@ -5680,65 +5835,202 @@ export class PostgresLedgerStore {
       const refunds = [];
       const skipped = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
-        const key = `media_refund_${messageId}_${buyerUid}`;
-        const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
-        if (dup.rowCount > 0) { skipped.push({ buyerUid, coins: paid, reason: 'ALREADY_REFUNDED' }); continue; }
-        if (paid <= 0 || !seller) { skipped.push({ buyerUid, coins: paid, reason: 'NOTHING_TO_REFUND' }); continue; }
-        const recent = await c.query(
-          `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type = 'MEDIA_TAKEDOWN_REFUND' AND created_at > $2 LIMIT 1`,
-          [buyerUid, new Date(this.now() - windowMs).toISOString()]
-        );
-        if (recent.rowCount > 0) { skipped.push({ buyerUid, coins: paid, reason: 'MONTHLY_LIMIT' }); continue; }
-
-        await this._ensureUserTx(c, { uid: seller });
-        await this._ensureUserTx(c, { uid: buyerUid });
-        const sellerRow = await c.query(`SELECT host_earnings_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [seller]);
-        const recovered = Math.min(paid, Math.max(0, Number(sellerRow.rows[0]?.host_earnings_coins || 0)));
-        const absorbed = paid - recovered;
-
-        const bUpd = await c.query(
-          `UPDATE wallet_accounts SET points_balance = points_balance + $1, updated_at = NOW() WHERE uid = $2 RETURNING points_balance`,
-          [paid, buyerUid]
-        );
-        await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'MEDIA_TAKEDOWN_REFUND','POINTS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), buyerUid, paid, Number(bUpd.rows[0].points_balance), key, messageId,
-            `استرداد ثمن محتوى مدفوع أُزيل بالإشراف (+${paid} نقطة)`,
-            JSON.stringify({ messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed })]
-        );
-        if (recovered > 0) {
-          const sUpd = await c.query(
-            `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins - $1, updated_at = NOW() WHERE uid = $2 RETURNING host_earnings_coins`,
-            [recovered, seller]
-          );
-          await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'MEDIA_TAKEDOWN_CLAWBACK','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), seller, -recovered, Number(sUpd.rows[0].host_earnings_coins), `${key}_seller`, messageId,
-              `استرداد أرباح محتوى مدفوع أُزيل بالإشراف (-${recovered} نقطة)`, JSON.stringify({ messageId, buyerUid })]
-          );
-        }
-        if (absorbed > 0) {
-          await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
-          const tot = await c.query(
-            `SELECT COALESCE(SUM(delta), 0) AS total FROM ledger_entries WHERE uid = $1 AND bucket = 'PLATFORM_ABSORBED_REFUNDS'`,
-            [PLATFORM_TREASURY_UID]
-          );
-          await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_platform`, messageId,
-              `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`, JSON.stringify({ messageId, buyerUid, sellerUid: seller })]
-          );
-        }
-        await c.query(
-          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAID_MEDIA_TAKEDOWN_REFUND',$2,$3)`,
-          [actorUid, buyerUid, JSON.stringify({ messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed })]
-        );
-        refunds.push({ buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed });
+        const out = await this._refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid, cause: 'TAKEDOWN' });
+        if (out.ok) refunds.push(out.refund);
+        else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
       return { messageId, refunds, skipped };
+    });
+  }
+
+  /** Postgres twin of `_refundOneBuyerSync`: one purchase, one buyer, paid once, whoever asks. */
+  async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
+    const key = `media_refund_${messageId}_${buyerUid}`;
+    const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
+    if (dup.rowCount > 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
+    if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    const recent = await c.query(
+      `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2 LIMIT 1`,
+      [buyerUid, new Date(this.now() - this.refundPolicy.monthDays * 86_400_000).toISOString()]
+    );
+    if (recent.rowCount > 0) return { ok: false, reason: 'MONTHLY_LIMIT' };
+
+    await this._ensureUserTx(c, { uid: seller });
+    await this._ensureUserTx(c, { uid: buyerUid });
+    const sellerRow = await c.query(`SELECT host_earnings_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [seller]);
+    const recovered = Math.min(paid, Math.max(0, Number(sellerRow.rows[0]?.host_earnings_coins || 0)));
+    const absorbed = paid - recovered;
+    const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
+    const label = cause === 'TAKEDOWN'
+      ? 'استرداد ثمن محتوى مدفوع أُزيل بالإشراف'
+      : cause === 'BUYER_AUTO'
+        ? 'استرداد ثمن محتوى مدفوع لم يصل'
+        : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
+
+    const bUpd = await c.query(
+      `UPDATE wallet_accounts SET points_balance = points_balance + $1, updated_at = NOW() WHERE uid = $2 RETURNING points_balance`,
+      [paid, buyerUid]
+    );
+    await c.query(
+      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+       VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
+      [crypto.randomUUID(), buyerUid, entryType, paid, Number(bUpd.rows[0].points_balance), key, messageId,
+        `${label} (+${paid} نقطة)`,
+        JSON.stringify({ messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
+    );
+    if (recovered > 0) {
+      const sUpd = await c.query(
+        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins - $1, updated_at = NOW() WHERE uid = $2 RETURNING host_earnings_coins`,
+        [recovered, seller]
+      );
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'MEDIA_TAKEDOWN_CLAWBACK','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+        [crypto.randomUUID(), seller, -recovered, Number(sUpd.rows[0].host_earnings_coins), `${key}_seller`, messageId,
+          `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`, JSON.stringify({ messageId, buyerUid, cause })]
+      );
+    }
+    if (absorbed > 0) {
+      await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
+      const tot = await c.query(
+        `SELECT COALESCE(SUM(delta), 0) AS total FROM ledger_entries WHERE uid = $1 AND bucket = 'PLATFORM_ABSORBED_REFUNDS'`,
+        [PLATFORM_TREASURY_UID]
+      );
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8)`,
+        [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_platform`, messageId,
+          `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`, JSON.stringify({ messageId, buyerUid, sellerUid: seller, cause })]
+      );
+    }
+    await c.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+      [actorUid, cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND', buyerUid,
+        JSON.stringify({ messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
+    );
+    return { ok: true, refund: { buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+  }
+
+  async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {
+    const rows = await c.query(
+      `SELECT delta, metadata, created_at FROM ledger_entries
+       WHERE uid = $1 AND entry_type = 'GIFT_SENT' AND starts_with(COALESCE(metadata->>'giftId', ''), $2)`,
+      [buyerUid, `media_${messageId}`]
+    );
+    let paid = 0;
+    let paidAtMs = null;
+    let seller = sellerUid;
+    for (const r of rows.rows) {
+      const meta = typeof r.metadata === 'string' ? JSON.parse(r.metadata) : (r.metadata || {});
+      if (!giftIdBelongsToMedia(meta.giftId, messageId)) continue;
+      paid += Math.abs(Number(r.delta) || 0);
+      const at = new Date(r.created_at).getTime();
+      if (paidAtMs === null || at < paidAtMs) paidAtMs = at;
+      seller = seller || meta.recipientUid || null;
+    }
+    const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [`media_refund_${messageId}_${buyerUid}`]);
+    return { paid, paidAtMs: paidAtMs ?? this.now(), seller, alreadyRefunded: dup.rowCount > 0 };
+  }
+
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+    return this._withTx(async (c) => {
+      const purchase = await this._paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid });
+      const nowMs = this.now();
+      const refundsInWindow = Number((await c.query(
+        `SELECT COUNT(*)::int AS n FROM ledger_entries
+         WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2`,
+        [buyerUid, new Date(nowMs - this.refundPolicy.monthDays * 86_400_000).toISOString()]
+      )).rows[0]?.n || 0);
+      const verdict = refundEligibility({
+        paidCoins: purchase.paid,
+        paidAtMs: purchase.paidAtMs,
+        nowMs,
+        refundsInWindow,
+        alreadyRefunded: purchase.alreadyRefunded,
+        windowHours: this.refundPolicy.windowHours,
+        perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
+        deliveryFailed
+      });
+      if (!verdict.eligible) {
+        return { messageId, status: 'REFUSED', reason: verdict.reason, message: PAID_MEDIA_REFUND_MESSAGES[verdict.reason] };
+      }
+      if (verdict.auto) {
+        const out = await this._refundOneBuyerTx(c, {
+          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+        });
+        if (!out.ok) {
+          return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
+        }
+        return { messageId, status: 'REFUNDED', reason: verdict.reason, refund: out.refund, message: PAID_MEDIA_REFUND_MESSAGES.DELIVERY_FAILED };
+      }
+      const pending = await c.query(
+        `SELECT id FROM media_refund_requests WHERE message_id = $1 AND buyer_uid = $2 AND status = 'PENDING' LIMIT 1`,
+        [messageId, buyerUid]
+      );
+      if (pending.rowCount > 0) {
+        return { messageId, status: 'PENDING', requestId: pending.rows[0].id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
+      }
+      const id = `refund_${crypto.randomUUID()}`;
+      await c.query(
+        `INSERT INTO media_refund_requests (id, message_id, buyer_uid, seller_uid, coins, paid_at, status)
+         VALUES ($1,$2,$3,$4,$5,$6,'PENDING')`,
+        [id, messageId, buyerUid, purchase.seller, purchase.paid, new Date(purchase.paidAtMs).toISOString()]
+      );
+      return { messageId, status: 'PENDING', requestId: id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
+    });
+  }
+
+  async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
+    const res = await this._withTx(async (c) => c.query(
+      `SELECT * FROM media_refund_requests ${status ? 'WHERE status = $1' : ''} ORDER BY created_at DESC LIMIT ${status ? 2 : 1}`,
+      status ? [status, limit] : [limit]
+    ));
+    const rows = res.rows.map((r) => ({
+      id: r.id,
+      messageId: r.message_id,
+      buyerUid: r.buyer_uid,
+      sellerUid: r.seller_uid,
+      coins: Number(r.coins),
+      paidAtMs: r.paid_at ? new Date(r.paid_at).getTime() : null,
+      status: r.status,
+      createdAtMs: new Date(r.created_at).getTime(),
+      decidedAtMs: r.decided_at ? new Date(r.decided_at).getTime() : null,
+      reviewerUid: r.reviewer_uid,
+      note: r.note || ''
+    }));
+    return { rows, status };
+  }
+
+  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '' }) {
+    return this._withTx(async (c) => {
+      const res = await c.query(`SELECT * FROM media_refund_requests WHERE id = $1 FOR UPDATE`, [requestId]);
+      if (res.rowCount === 0) throw new CallEngineError('REFUND_REQUEST_NOT_FOUND', 'طلب الاسترداد غير موجود', 404);
+      const request = res.rows[0];
+      if (request.status !== 'PENDING') return { duplicate: true, request };
+      let refund = null;
+      let status = approve ? 'APPROVED' : 'REJECTED';
+      let storedNote = String(note || '');
+      if (approve) {
+        const out = await this._refundOneBuyerTx(c, {
+          buyerUid: request.buyer_uid,
+          paid: Number(request.coins),
+          seller: request.seller_uid,
+          messageId: request.message_id,
+          actorUid: reviewerUid,
+          cause: 'BUYER_APPROVED'
+        });
+        if (!out.ok) {
+          status = 'FAILED';
+          storedNote = String(note || out.reason);
+        } else {
+          refund = out.refund;
+        }
+      }
+      const upd = await c.query(
+        `UPDATE media_refund_requests SET status = $1, note = $2, reviewer_uid = $3, decided_at = NOW() WHERE id = $4 RETURNING *`,
+        [status, storedNote, reviewerUid, requestId]
+      );
+      return { request: upd.rows[0], refund };
     });
   }
 

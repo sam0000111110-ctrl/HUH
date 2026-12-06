@@ -137,3 +137,26 @@ export async function deliverPaidMediaToChat({
   }
   return { delivered: true, mediaUri: buildStorageDownloadUrl(bucket, toPath, downloadToken) };
 }
+
+/**
+ * Whether the buyer got nothing for their coins: the chat message is gone or was tombstoned by
+ * moderation, or the protected payload is gone with it. This is the server's own answer, never a
+ * claim from the client, and it is what turns a refund request from "an admin decides" into
+ * "granted on the spot". If the check itself fails, the answer is `false`: the request then waits
+ * for a human instead of paying automatically on a guess.
+ */
+export async function paidMediaDeliveryFailed({ adminBridge, chatId, messageId }) {
+  if (!adminBridge || typeof adminBridge.getDocument !== 'function') return false;
+  try {
+    const [messageRes, protectedRes] = await Promise.all([
+      adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
+      adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` })
+    ]);
+    const fields = messageRes?.fields || {};
+    if (messageRes?.exists && (fields.mediaRemovedByModeration === true || fields.deleted === true)) return true;
+    if (!messageRes?.exists && !protectedRes?.exists) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
