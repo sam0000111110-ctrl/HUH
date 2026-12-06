@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.BadgeLevelDto
 import com.example.data.remote.MyBadgeStatusDto
+import com.example.ui.text.badgeDisplayName
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.HuhTheme
@@ -184,7 +185,7 @@ fun BroadcastBadgeWidget(
                         fontSize = 15.sp
                     )
                     Text(
-                        text = currentBadge?.nameAr ?: stringResource(R.string.badge_live_empty),
+                        text = currentBadge?.badgeDisplayName() ?: stringResource(R.string.badge_live_empty),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -194,7 +195,7 @@ fun BroadcastBadgeWidget(
                         Text(
                             text = stringResource(
                                 R.string.badge_live_next_level,
-                                nextBadge.nameAr,
+                                nextBadge.badgeDisplayName(),
                                 nextBadge.level
                             ),
                             color = AyerCyan,

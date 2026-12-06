@@ -138,10 +138,11 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   console ("مدير عام (Super Admin)" and the rest). Like the alert rows, they follow the admin's
   Arabic, not the device locale.
 
-- **Server badge names.** `BadgeLevelDto` carries `nameAr` and `nameEn` from the server, and the badge
-  widgets show `nameAr` whatever the device language is. Only the app's own badge copy is localized
-  (`badge_live_*`). Picking `nameEn` for a non-Arabic device is a behaviour decision, not a
-  translation, so it is not done here.
+- **Server badge names.** `BadgeLevelDto` carries `nameAr` and `nameEn` from the server. Display rule
+  (decided 2026-12-06): an Arabic UI shows `nameAr`, any other language shows `nameEn`, and when the
+  chosen field is empty or whitespace-only after trimming, the other field is used, so a badge name
+  never renders blank. Implemented as `badgeNameFor` in `ui/text/ModelCopyText.kt` and covered by
+  `BadgeNameDisplayTest`. The stored values are untouched: nothing is written back or migrated.
 
 ## Not covered yet
 
