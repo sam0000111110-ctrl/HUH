@@ -106,9 +106,20 @@ jobs:
           # Keep the Gradle home between runs and prune what the build no longer uses, so
           # a warm cache stays a cache instead of growing into a download every time.
           cache-cleanup: on-success
-      - name: Placeholder google-services.json (CI only, not a real project)
+      # The real Firebase config is a repository secret, never a file. Until the secret exists the
+      # job writes a placeholder with an obviously fake project, which is enough to compile and to
+      # run the unit tests (they never talk to Firebase).
+      - name: google-services.json (repository secret, else placeholder)
         if: steps.app_changed.outputs.changed == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Wrote app/google-services.json from the repository secret."
+            exit 0
+          fi
+          echo "No GOOGLE_SERVICES_JSON secret; writing the CI placeholder."
           cat > app/google-services.json <<'JSON'
           {
             "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
