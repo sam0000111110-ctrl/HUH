@@ -42,7 +42,6 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   fastDeathDetection: false,
   recoveryLadder: false,
   networkChangeTrigger: false,
-  turnConfig: false,
   honestConnected: false,
   startupSpeed: false,
   osSurvival: false,
@@ -157,6 +156,9 @@ export function defaultCallReliabilityConfig() {
       heartbeatMs: 1000,
       packetStallMs: 3000
     },
+    // `credentialTtlSeconds` is read by the prewarm path (callPrewarm.js). There is no
+    // `turnConfig` flag: the app takes TURN from LiveKit's join response, so a server-issued
+    // ICE/TURN config does not exist to switch on. `forceRelayAfterFailures` has no reader yet.
     turn: {
       credentialTtlSeconds: 3600,
       forceRelayAfterFailures: 2

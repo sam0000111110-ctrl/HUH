@@ -5,6 +5,11 @@ Every flag in `backend/src/callReliability.js` resolves from the environment, is
 not the same as acting: this file records, for each flag, whether anything in the running app or
 server reads it, and what is missing where nothing does.
 
+`turnConfig` was on this list and has been deleted: the app takes TURN from LiveKit's join
+response, so a server-issued ICE/TURN config does not exist for it to switch on. The `turn` block
+of the served config stays, because `credentialTtlSeconds` is read by the prewarm path; its
+`forceRelayAfterFailures` still has no reader.
+
 Checked against `main` on 6 December 2026 by searching `backend/src` and `app/src/main` for each
 flag name and for the class that would consume it, excluding tests and the config DTOs. A flag with
 only test call sites counts as having no reader.
@@ -27,13 +32,12 @@ only test call sites counts as having no reader.
 
 ## Flags that resolve and change nothing today
 
-These seven are switched by the environment and delivered to the app, and no production code path
+These six are switched by the environment and delivered to the app, and no production code path
 reads them. Flipping one today has no effect; it is not a rollback, it is a no-op.
 
 | Flag | Where the value stops | What is missing |
 | --- | --- | --- |
 | `signalingReliability` | `CallSignalingReliability.kt:18` (`isEnabled`), whose helpers are called only from tests | The sequencer, invite dedupe and resender are not called from the signaling service. LiveKit carries media signaling; the only signaling left to sequence is the ring/invite path |
-| `turnConfig` | Served in the `turn` block of the config; no client reads it | Nothing consumes `credentialTtlSeconds` or `forceRelayAfterFailures`, and the app takes TURN from LiveKit's join response. The flag stays off until a server-issued ICE config exists |
 | `osSurvival` | The DTO field only | No reader: no battery-optimisation exemption prompt, no wake lock, no foreground-service change tied to it |
 | `degradationLadder` | `CallDegradationLadder` (`CallDegradation.kt:24`), constructed only in tests | Nothing steps video down and back up during a call |
 | `causeAttribution` | `CauseAttributor` (`CallDegradation.kt:92`), called only in tests | Nothing decides "my network / peer's network / my device" before acting |
@@ -45,7 +49,7 @@ call site, not the logic.
 
 ## What this means for the rollout doc
 
-`docs/CALL_RELIABILITY.md` lists all eighteen flags with "set `false`" as the rollback. For the seven
+`docs/CALL_RELIABILITY.md` lists all eighteen flags with "set `false`" as the rollback. For the six
 above that rollback is meaningless today, because there is nothing on to turn off. The table in that
 file marks them, and this file says what each one needs before it is a real switch.
 

@@ -32,7 +32,6 @@ class CallReliabilityConfigTest {
       config.flags.fastDeathDetection,
       config.flags.recoveryLadder,
       config.flags.networkChangeTrigger,
-      config.flags.turnConfig,
       config.flags.honestConnected,
       config.flags.startupSpeed,
       config.flags.osSurvival,
