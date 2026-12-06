@@ -1941,8 +1941,12 @@ class AyerRepository(
     fun observeFirestoreBlockedUsers(uid: String): Flow<Set<String>> =
         firestoreChatService.observeBlockedUsers(uid)
 
-    fun observeFriends(uid: String): Flow<List<com.example.data.model.FriendItem>> =
-        firestoreChatService.observeFriends(uid)
+    fun observeFriends(
+        uid: String,
+        onSnapshot: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ): Flow<List<com.example.data.model.FriendItem>> =
+        firestoreChatService.observeFriends(uid, onSnapshot = onSnapshot, onError = onError)
 
     fun observePrivacySettings(uid: String): Flow<FirestoreChatService.PrivacySettingsSnapshot?> =
         firestoreChatService.observePrivacySettings(uid)
