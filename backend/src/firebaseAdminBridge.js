@@ -233,6 +233,79 @@ export class FirebaseAdminBridge {
     return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
   }
 
+  /**
+   * Lists documents of one collection reading only the named fields.
+   *
+   * A scrub pass over every profile must not download every profile: with a field mask the response
+   * carries those fields and nothing else, so a million users is a few megabytes instead of a copy of
+   * the database. Returns clean document paths like `users/abc`.
+   */
+  async listDocuments({ collectionId, fieldPaths = [], pageSize = 300, pageToken = null } = {}) {
+    const collection = String(collectionId || '').replace(/^\/+|\/+$/g, '');
+    if (!collection) throw new Error('A collection id is required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:listDocuments', { collectionId: collection, fieldPaths, pageSize, pageToken });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, documents: [], nextPageToken: null };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const params = new URLSearchParams({ pageSize: String(Math.min(1000, Math.max(1, pageSize))) });
+    for (const field of Array.isArray(fieldPaths) ? fieldPaths : []) {
+      params.append('mask.fieldPaths', String(field));
+    }
+    if (pageToken) params.set('pageToken', String(pageToken));
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}?${params.toString()}`;
+    const res = await this.fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore list failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const json = await res.json().catch(() => ({}));
+    const marker = '/documents/';
+    const documents = (Array.isArray(json.documents) ? json.documents : []).map((doc) => {
+      const name = String(doc?.name || '');
+      const path = name.includes(marker) ? name.slice(name.indexOf(marker) + marker.length) : name;
+      return { path, fields: fromFirestoreFields(doc?.fields || {}) };
+    });
+    return { configured: true, documents, nextPageToken: json.nextPageToken || null };
+  }
+
+  /**
+   * Removes fields from one document without touching anything else.
+   *
+   * Firestore deletes a field when it appears in the update mask and not in the body, so this is a
+   * PATCH with the mask and an empty body. `currentDocument.exists=true` makes a missing document a
+   * 404 instead of a newly created empty one, which matters when the point is to remove data.
+   */
+  async deleteDocumentFields({ path, fieldPaths = [] } = {}) {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
+    const fields = (Array.isArray(fieldPaths) ? fieldPaths : []).map((f) => String(f || '').trim()).filter(Boolean);
+    if (!cleanPath) throw new Error('A Firestore document path is required');
+    if (fields.length === 0) return { configured: true, ok: true, cleared: [] };
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:deleteDocumentFields', { path: cleanPath, fieldPaths: fields });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, cleared: [] };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const mask = fields.map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&');
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}?${mask}&currentDocument.exists=true`;
+    const res = await this.fetchImpl(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({})
+    });
+    if (res.status === 404) return { configured: true, ok: true, existed: false, cleared: [] };
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore field delete failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true, existed: true, cleared: fields };
+  }
+
   /** Deletes one Firestore document (Admin bypasses rules). */
   async deleteDocument({ path } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
