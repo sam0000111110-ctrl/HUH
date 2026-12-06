@@ -6,6 +6,17 @@
 // Nothing here may fail the deletion itself: the server calls it after the account is
 // already soft-deleted, so a throw would hand the user an error while the account is gone.
 // Every step is idempotent, so a retry after a partial run finishes the job.
+//
+// Three rules make the deletion safe rather than fast:
+//
+// 1. Content a report is still reviewing is kept. The report's own status is the gate, so a
+//    chat cannot be deleted out from under an open review.
+// 2. If the report state cannot be read, nothing that might be report-linked is deleted. An
+//    unreadable report set is not an empty report set.
+// 3. Whatever has to wait is written down first. A kept chat, or a media object that would not
+//    delete, becomes a row in `content_purge_queue` before the message that references it is
+//    touched, so a retry never has to guess what was lost. `contentPurge.js` drives the queue.
+import { createHash } from 'node:crypto';
 import { CHAT_MEDIA_PREFIX, parseStorageDownloadUrl } from './paidMediaDelivery.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
 
@@ -13,19 +24,69 @@ const MESSAGE_COLLECTION = 'messages';
 const REPORT_COLLECTION = 'reports';
 const OPEN_REPORT_STATUS = 'PENDING_REVIEW';
 
+/** Where work that could not finish now is written down, so a later run can finish it. */
+export const PURGE_QUEUE_COLLECTION = 'content_purge_queue';
+export const PURGE_KIND_OPEN_REPORT = 'OPEN_REPORT';
+export const PURGE_KIND_MESSAGE_MEDIA = 'MESSAGE_MEDIA';
+export const PURGE_KIND_ACCOUNT_RETRY = 'ACCOUNT_CONTENT_RETRY';
+
 /** Collection groups and the field that ties a document to the account that owns it. */
 const OWNED_COLLECTIONS = [
   { collectionId: 'streams', fieldPath: 'hostUid' },
   { collectionId: 'calls', fieldPath: 'callerUid' },
-  { collectionId: 'reports', fieldPath: 'reporterId' },
   { collectionId: 'unlocks', fieldPath: 'uid' }
 ];
+
+/** A deterministic id keeps every enqueue idempotent: the same work never queues twice. */
+export function purgeQueueId(kind, key) {
+  const digest = createHash('sha1').update(String(key)).digest('hex').slice(0, 24);
+  return `${kind}_${digest}`;
+}
+
+/**
+ * Streams that still have a report waiting for review.
+ *
+ * @returns {{ ok: boolean, streamIds: Set<string>, reportPaths: string[] }} ok is false when the
+ *   report state could not be read. Callers must not delete report-linked content when it is false.
+ */
+export async function readOpenReportedStreams({ adminBridge }) {
+  const result = { ok: false, streamIds: new Set(), reportPaths: [] };
+  if (typeof adminBridge?.queryCollectionGroupPaths !== 'function') return result;
+  try {
+    const query = await adminBridge.queryCollectionGroupPaths({
+      collectionId: REPORT_COLLECTION,
+      fieldPath: 'status',
+      equalsValue: OPEN_REPORT_STATUS
+    });
+    const paths = Array.isArray(query?.paths) ? query.paths : [];
+    result.reportPaths = paths;
+    let readable = true;
+    for (const path of paths) {
+      let doc = null;
+      try {
+        doc = await adminBridge.getDocument({ path });
+      } catch {
+        // One unreadable report is enough to make the whole set unknown.
+        readable = false;
+        break;
+      }
+      if (!doc || doc.exists === false) continue;
+      const streamId = String(doc.fields?.streamId || '');
+      if (streamId) result.streamIds.add(streamId);
+    }
+    result.ok = readable;
+  } catch {
+    result.ok = false;
+  }
+  return result;
+}
 
 /**
  * Removes one user's own content. Never throws.
  *
  * @returns {{ removedMessages: number, removedObjects: number, removedDocuments: number,
- *             keptForOpenReport: number, errors: number }}
+ *             keptForOpenReport: number, queuedForRetry: number, deferredForUnknownReports: number,
+ *             anonymizedReports: number, errors: number }}
  */
 export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = globalThis.fetch, uid }) {
   const result = {
@@ -33,11 +94,30 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     removedObjects: 0,
     removedDocuments: 0,
     keptForOpenReport: 0,
+    queuedForRetry: 0,
+    deferredForUnknownReports: 0,
+    anonymizedReports: 0,
     errors: 0
   };
   if (!uid || typeof adminBridge?.queryCollectionGroupPaths !== 'function') return result;
 
-  const openStreamIds = await loadOpenReportedStreamIds({ adminBridge }).catch(() => new Set());
+  const reports = await readOpenReportedStreams({ adminBridge });
+  if (!reports.ok) {
+    // Fail safe: a report set we cannot read might be protecting any of this user's chats, and
+    // deleting a chat a moderator is reviewing cannot be undone. Stop, write down that the
+    // account still needs its content cleanup, and let the purge queue retry it.
+    result.deferredForUnknownReports = 1;
+    const queued = await enqueue({
+      adminBridge,
+      kind: PURGE_KIND_ACCOUNT_RETRY,
+      key: uid,
+      fields: { uid, reason: 'REPORTS_UNREADABLE' }
+    });
+    if (queued) result.queuedForRetry += 1;
+    else result.errors += 1;
+    return result;
+  }
+
   const storage = { bucket: '', accessToken: null };
 
   const messagePaths = await pathsFor({ adminBridge, collectionId: MESSAGE_COLLECTION, fieldPath: 'senderId', uid, result });
@@ -47,18 +127,47 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
       if (!doc || doc.exists === false) continue;
       const fields = doc.fields || {};
       const streamId = String(fields.streamId || '');
-      if (streamId && openStreamIds.has(streamId)) {
+      const objectPaths = chatMediaPaths(fields);
+
+      if (streamId && reports.streamIds.has(streamId)) {
         // The only exception in the policy: a stream chat under review is the evidence that
         // review needs. Nothing in the data model points at a single message, so the whole
-        // chat of that stream stays until the report is closed.
+        // chat of that stream stays until the report is closed. The queue row is what makes
+        // sure it is deleted once that happens.
         result.keptForOpenReport += 1;
+        const queued = await enqueue({
+          adminBridge,
+          kind: PURGE_KIND_OPEN_REPORT,
+          key: path,
+          fields: { uid, messagePath: path, streamId, objectPaths: [...objectPaths] }
+        });
+        if (queued) result.queuedForRetry += 1;
+        else result.errors += 1;
         continue;
       }
-      const objectPaths = chatMediaPaths(fields);
+
+      let mediaFailed = false;
       for (const objectPath of objectPaths) {
-        if (await removeObject({ adminBridge, fetchImpl, storage, objectPath })) result.removedObjects += 1;
-        else result.errors += 1;
+        if (await removeObject({ adminBridge, fetchImpl, storage, objectPath })) {
+          result.removedObjects += 1;
+        } else {
+          mediaFailed = true;
+        }
       }
+      if (mediaFailed) {
+        // Keep the message: it is the only durable reference to the object that would not go.
+        // Queue the paths so the retry does not have to recover them from anywhere.
+        const queued = await enqueue({
+          adminBridge,
+          kind: PURGE_KIND_MESSAGE_MEDIA,
+          key: path,
+          fields: { uid, messagePath: path, streamId, objectPaths: [...objectPaths] }
+        });
+        if (queued) result.queuedForRetry += 1;
+        else result.errors += 1;
+        continue;
+      }
+
       await adminBridge.deleteDocument({ path });
       result.removedMessages += 1;
     } catch {
@@ -78,6 +187,34 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     }
   }
 
+  // The user's own reports are different from their other documents: one that is still open is
+  // the evidence behind a review, and deleting it would silently cancel that review and release
+  // the chat it protects. Those stay, with the reporter detached from them.
+  const reportPaths = await pathsFor({ adminBridge, collectionId: REPORT_COLLECTION, fieldPath: 'reporterId', uid, result });
+  for (const path of reportPaths) {
+    try {
+      const doc = await adminBridge.getDocument({ path });
+      const status = String(doc?.fields?.status || '');
+      if (doc && doc.exists !== false && status === OPEN_REPORT_STATUS) {
+        await adminBridge.setDocument({
+          path,
+          merge: true,
+          fields: {
+            reporterId: 'deleted_account',
+            reporterName: '',
+            reporterDeletedAt: new Date().toISOString()
+          }
+        });
+        result.anonymizedReports += 1;
+        continue;
+      }
+      await adminBridge.deleteDocument({ path });
+      result.removedDocuments += 1;
+    } catch {
+      result.errors += 1;
+    }
+  }
+
   return result;
 }
 
@@ -91,21 +228,24 @@ async function pathsFor({ adminBridge, collectionId, fieldPath, uid, result }) {
   }
 }
 
-/** Stream ids that still have a report waiting for review. */
-async function loadOpenReportedStreamIds({ adminBridge }) {
-  const ids = new Set();
-  if (typeof adminBridge.queryCollectionGroupPaths !== 'function') return ids;
-  const query = await adminBridge.queryCollectionGroupPaths({
-    collectionId: REPORT_COLLECTION,
-    fieldPath: 'status',
-    equalsValue: OPEN_REPORT_STATUS
-  });
-  for (const path of query?.paths || []) {
-    const doc = await adminBridge.getDocument({ path }).catch(() => null);
-    const streamId = String(doc?.fields?.streamId || '');
-    if (streamId) ids.add(streamId);
+/** Writes one row to the purge queue. Returns true when the row is durably written. */
+export async function enqueue({ adminBridge, kind, key, fields = {} }) {
+  if (typeof adminBridge?.setDocument !== 'function') return false;
+  try {
+    await adminBridge.setDocument({
+      path: `${PURGE_QUEUE_COLLECTION}/${purgeQueueId(kind, key)}`,
+      merge: true,
+      fields: {
+        ...fields,
+        kind,
+        status: 'PENDING',
+        updatedAt: new Date().toISOString()
+      }
+    });
+    return true;
+  } catch {
+    return false;
   }
-  return ids;
 }
 
 /** Object paths under private_chats/ that belong to this message. */
@@ -121,7 +261,7 @@ function chatMediaPaths(fields) {
   return paths;
 }
 
-async function removeObject({ adminBridge, fetchImpl, storage, objectPath }) {
+export async function removeObject({ adminBridge, fetchImpl, storage, objectPath }) {
   try {
     if (!storage.bucket) {
       const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';

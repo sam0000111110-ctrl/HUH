@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { runContentPurge } from '../src/contentPurge.js';
 
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
@@ -9,21 +10,90 @@ const USER = 'uidWriter1';
 const OTHER = 'uidOther1';
 const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
 
-test('deleting the account removes the messages and media the user wrote, and keeps a stream chat under review', async () => {
+function fakeBridge({ docs, onSet, failReports = false, failDocumentRead = null } = {}) {
+  const store = docs;
+  const writes = [];
+  return {
+    store,
+    writes,
+    getProjectId: () => 'huh-test',
+    getAccessTokenForScope: async () => 'scoped_tok',
+    getDocument: async ({ path }) => {
+      const clean = String(path).replace(/^\/+/, '');
+      if (failDocumentRead && clean.startsWith(failDocumentRead)) throw new Error('firestore read failed');
+      const doc = store.get(clean);
+      return doc ? { configured: true, exists: true, fields: doc } : { configured: true, exists: false, fields: {} };
+    },
+    deleteDocument: async ({ path }) => {
+      const clean = String(path).replace(/^\/+/, '');
+      store.delete(clean);
+      return { configured: true, ok: true };
+    },
+    setDocument: async ({ path, fields = {}, merge = true }) => {
+      const clean = String(path).replace(/^\/+/, '');
+      const next = merge ? { ...(store.get(clean) || {}), ...fields } : { ...fields };
+      store.set(clean, next);
+      writes.push({ path: clean, fields });
+      if (onSet) onSet(clean, next);
+      return { configured: true, ok: true };
+    },
+    // Firestore scopes a collection-group query to one collection name, so the fake does too.
+    queryCollectionGroupPaths: async ({ collectionId, fieldPath, equalsValue }) => {
+      if (failReports && collectionId === 'reports') throw new Error('firestore query failed');
+      return {
+        configured: true,
+        paths: [...store.keys()].filter(
+          (p) => p.split('/').includes(collectionId) && store.get(p)[fieldPath] === equalsValue
+        )
+      };
+    },
+    disableAndRevokeUser: async () => ({ ok: true })
+  };
+}
+
+function fakeFetch({ failStorage = false, sink = [] } = {}) {
+  return async (url, opts = {}) => {
+    if (opts.method === 'DELETE' && url.includes('storage.googleapis.com')) {
+      sink.push(decodeURIComponent(url));
+      return failStorage ? { ok: false, status: 500 } : { ok: true, status: 204 };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+}
+
+async function deleteAccount({ docs, fetchImpl, adminBridge }) {
   const env = { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk_test_key', LIVEKIT_API_SECRET: 'lk-test' };
-  const deletedDocs = [];
-  const gcsDeletes = [];
-  const docs = new Map(Object.entries({
+  const bridge = adminBridge || fakeBridge({ docs });
+  const { server, realtimeEngine } = createCallServer({
+    env,
+    tokenVerifier: async (token) => (token === 'writer_tok' ? { uid: USER, name: 'W', email: 'w@huh.app', isAdmin: false } : null),
+    firebaseAdminBridge: bridge,
+    fetchImpl: fetchImpl || fakeFetch()
+  });
+  realtimeEngine.roomCloser = async () => ({ ok: true });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const addr = server.address();
+    const res = await fetch(`http://127.0.0.1:${addr.port}/api/account`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer writer_tok' }
+    });
+    const json = await res.json();
+    return { status: res.status, json, bridge };
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function baseDocs() {
+  return new Map(Object.entries({
     'private_chats/c1/messages/m1': {
       senderId: USER,
       mediaUri: `${BUCKET_URL}private_chats%2Fc1%2F${USER}%2Fm1.jpg?alt=media&token=t`
     },
-    'private_chats/c1/messages/m2': {
-      senderId: USER,
-      voiceFilePath: `private_chats/c1/${USER}/m2.m4a`
-    },
+    'private_chats/c1/messages/m2': { senderId: USER, voiceFilePath: `private_chats/c1/${USER}/m2.m4a` },
     'messages/m3': { senderId: USER, text: 'hello' },
-    // A stream chat with an open report: the only thing that survives.
+    // A stream chat with an open report: kept, and queued for the purge that runs when it closes.
     'private_chats/c9/messages/m4': { senderId: USER, streamId: 'stream_open' },
     'reports/r1': { status: 'PENDING_REVIEW', streamId: 'stream_open', reporterId: OTHER },
     'reports/r2': { status: 'RESOLVED', streamId: 'stream_closed', reporterId: USER },
@@ -34,114 +104,181 @@ test('deleting the account removes the messages and media the user wrote, and ke
     'private_chats/c2/messages/m9': { senderId: OTHER },
     'streams/s2': { hostUid: OTHER }
   }));
-  const adminBridge = {
-    getProjectId: () => 'huh-test',
-    getAccessTokenForScope: async () => 'scoped_tok',
-    getDocument: async ({ path }) => {
-      const clean = String(path).replace(/^\/+/, '');
-      const doc = docs.get(clean);
-      return doc ? { configured: true, exists: true, fields: doc } : { configured: true, exists: false, fields: {} };
-    },
-    deleteDocument: async ({ path }) => {
-      const clean = String(path).replace(/^\/+/, '');
-      deletedDocs.push(clean);
-      docs.delete(clean);
-      return { configured: true, ok: true };
-    },
-    // Firestore scopes a collection-group query to one collection name, so the fake does too:
-    // a path matches when one of its segments is that collection.
-    queryCollectionGroupPaths: async ({ collectionId, fieldPath, equalsValue }) => ({
-      configured: true,
-      paths: [...docs.keys()].filter(
-        (p) => p.split('/').includes(collectionId) && docs.get(p)[fieldPath] === equalsValue
-      )
-    }),
-    disableAndRevokeUser: async () => ({ ok: true })
-  };
-  const fetchImpl = async (url, opts = {}) => {
-    if (opts.method === 'DELETE' && url.includes('storage.googleapis.com')) {
-      gcsDeletes.push(decodeURIComponent(url));
-      return { ok: true, status: 204 };
-    }
-    return { ok: true, status: 200, json: async () => ({}) };
-  };
-  const { server, realtimeEngine } = createCallServer({
-    env,
-    tokenVerifier: async (token) => (token === 'writer_tok' ? { uid: USER, name: 'W', email: 'w@huh.app', isAdmin: false } : null),
-    firebaseAdminBridge: adminBridge,
-    fetchImpl
-  });
-  realtimeEngine.roomCloser = async () => ({ ok: true });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  try {
-    const addr = server.address();
-    const res = await fetch(`http://127.0.0.1:${addr.port}/api/account`, {
-      method: 'DELETE',
-      headers: { Authorization: 'Bearer writer_tok' }
-    });
-    assert.equal(res.status, 200);
-    const json = await res.json();
-    assert.equal(json.deleted, true);
+}
 
-    // The user's own messages are gone, in both chat shapes.
-    assert.ok(deletedDocs.includes('private_chats/c1/messages/m1'));
-    assert.ok(deletedDocs.includes('private_chats/c1/messages/m2'));
-    assert.ok(deletedDocs.includes('messages/m3'));
-    // Their chat media left Storage.
-    assert.ok(gcsDeletes.some((u) => u.includes(`private_chats/c1/${USER}/m1.jpg`)), 'image object');
-    assert.ok(gcsDeletes.some((u) => u.includes(`private_chats/c1/${USER}/m2.m4a`)), 'voice object');
-    // The stream chat under review stays, and the resolved report and the owned records go.
-    assert.ok(!deletedDocs.includes('private_chats/c9/messages/m4'));
-    assert.ok(deletedDocs.includes('reports/r2'));
-    assert.ok(deletedDocs.includes('streams/s1'));
-    assert.ok(deletedDocs.includes('calls/call1'));
-    assert.ok(deletedDocs.includes(`unlocks/m1_${USER}`));
-    // Nothing of the other user's was touched.
-    assert.ok(!deletedDocs.includes('private_chats/c2/messages/m9'));
-    assert.ok(!deletedDocs.includes('streams/s2'));
-    assert.ok(!gcsDeletes.some((u) => u.includes(OTHER)));
+test('deleting the account removes the messages and media the user wrote, keeps the chat under review, and queues it', async () => {
+  const docs = baseDocs();
+  const sink = [];
+  const { status, json, bridge } = await deleteAccount({ docs, fetchImpl: fakeFetch({ sink }) });
+  assert.equal(status, 200);
+  assert.equal(json.deleted, true);
 
-    assert.ok(json.contentCleanup);
-    assert.equal(json.contentCleanup.keptForOpenReport, 1);
-    assert.equal(json.contentCleanup.removedMessages, 3);
-    assert.equal(json.contentCleanup.errors, 0);
-  } finally {
-    await new Promise((r) => server.close(r));
-  }
+  assert.ok(!docs.has('private_chats/c1/messages/m1'));
+  assert.ok(!docs.has('private_chats/c1/messages/m2'));
+  assert.ok(!docs.has('messages/m3'));
+  assert.ok(sink.some((u) => u.includes(`private_chats/c1/${USER}/m1.jpg`)), 'image object');
+  assert.ok(sink.some((u) => u.includes(`private_chats/c1/${USER}/m2.m4a`)), 'voice object');
+
+  // The chat under review stays, and so does the report protecting it.
+  assert.ok(docs.has('private_chats/c9/messages/m4'));
+  assert.ok(docs.has('reports/r1'));
+  // The user's own resolved report and owned documents go.
+  assert.ok(!docs.has('reports/r2'));
+  assert.ok(!docs.has('streams/s1'));
+  assert.ok(!docs.has('calls/call1'));
+  assert.ok(!docs.has(`unlocks/m1_${USER}`));
+  // Nothing of the other user's was touched.
+  assert.ok(docs.has('private_chats/c2/messages/m9'));
+  assert.ok(docs.has('streams/s2'));
+
+  // The kept chat is written down before anything can forget it.
+  const queued = [...docs.entries()].filter(([p]) => p.startsWith('content_purge_queue/'));
+  assert.equal(queued.length, 1);
+  const fields = queued[0][1];
+  assert.equal(fields.kind, 'OPEN_REPORT');
+  assert.equal(fields.status, 'PENDING');
+  assert.equal(fields.messagePath, 'private_chats/c9/messages/m4');
+  assert.equal(fields.streamId, 'stream_open');
+  assert.deepEqual(fields.objectPaths, []);
+
+  assert.equal(json.contentCleanup.keptForOpenReport, 1);
+  assert.equal(json.contentCleanup.removedMessages, 3);
+  assert.equal(json.contentCleanup.queuedForRetry, 1);
+  assert.equal(json.contentCleanup.errors, 0);
 });
 
-test('a cleanup that throws never fails the account deletion', async () => {
-  const env = { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk_test_key', LIVEKIT_API_SECRET: 'lk-test' };
-  const adminBridge = {
-    getProjectId: () => 'huh-test',
-    getAccessTokenForScope: async () => 'scoped_tok',
-    getDocument: async () => ({ configured: true, exists: false, fields: {} }),
-    deleteDocument: async () => ({ configured: true, ok: true }),
-    queryCollectionGroupPaths: async () => {
-      throw new Error('firestore unavailable');
+test('an unreadable report set deletes nothing and queues the whole cleanup for a retry', async () => {
+  const docs = baseDocs();
+  const sink = [];
+  const bridge = fakeBridge({ docs, failReports: true });
+  const { status, json } = await deleteAccount({ docs, fetchImpl: fakeFetch({ sink }), adminBridge: bridge });
+  assert.equal(status, 200);
+  assert.equal(json.deleted, true);
+
+  // Fail safe: not one message, report or stream was touched.
+  assert.ok(docs.has('private_chats/c1/messages/m1'));
+  assert.ok(docs.has('private_chats/c1/messages/m2'));
+  assert.ok(docs.has('messages/m3'));
+  assert.ok(docs.has('private_chats/c9/messages/m4'));
+  assert.ok(docs.has('reports/r2'));
+  assert.ok(docs.has('streams/s1'));
+  assert.equal(sink.length, 0);
+
+  const queued = [...docs.entries()].filter(([p]) => p.startsWith('content_purge_queue/'));
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0][1].kind, 'ACCOUNT_CONTENT_RETRY');
+  assert.equal(queued[0][1].uid, USER);
+  assert.equal(json.contentCleanup.deferredForUnknownReports, 1);
+  assert.equal(json.contentCleanup.removedMessages, 0);
+});
+
+test('a media object that will not delete keeps its message and queues the object paths', async () => {
+  const docs = baseDocs();
+  const { status, json } = await deleteAccount({ docs, fetchImpl: fakeFetch({ failStorage: true }) });
+  assert.equal(status, 200);
+
+  // The message is the only durable reference to the object, so it stays.
+  assert.ok(docs.has('private_chats/c1/messages/m1'));
+  const queued = [...docs.entries()].filter(([p, v]) => p.startsWith('content_purge_queue/') && v.kind === 'MESSAGE_MEDIA');
+  // Both messages with media stay: each is the only reference to an object that would not go.
+  assert.equal(queued.length, 2);
+  const byPath = new Map(queued.map(([, v]) => [v.messagePath, v]));
+  assert.deepEqual(byPath.get('private_chats/c1/messages/m1').objectPaths, [`private_chats/c1/${USER}/m1.jpg`]);
+  assert.deepEqual(byPath.get('private_chats/c1/messages/m2').objectPaths, [`private_chats/c1/${USER}/m2.m4a`]);
+  // The message with no media still goes.
+  assert.ok(!docs.has('messages/m3'));
+  assert.equal(json.contentCleanup.queuedForRetry, 3); // the open-report chat and the two messages with media
+});
+
+test('an open report the user filed is kept with the reporter detached, not deleted', async () => {
+  const docs = baseDocs();
+  docs.set('reports/r3', { status: 'PENDING_REVIEW', streamId: 'stream_other', reporterId: USER, reporterName: 'W' });
+  const { status, json } = await deleteAccount({ docs });
+  assert.equal(status, 200);
+
+  const kept = docs.get('reports/r3');
+  assert.ok(kept, 'the open report stays as review evidence');
+  assert.equal(kept.status, 'PENDING_REVIEW');
+  assert.equal(kept.reporterId, 'deleted_account');
+  assert.equal(kept.reporterName, '');
+  assert.ok(!docs.has('reports/r2'), 'a resolved report still goes');
+  assert.equal(json.contentCleanup.anonymizedReports, 1);
+});
+
+test('the purge leaves a chat alone while its report is open, and deletes it once the report closes', async () => {
+  const docs = new Map(Object.entries({
+    'content_purge_queue/OPEN_REPORT_x': {
+      kind: 'OPEN_REPORT',
+      status: 'PENDING',
+      uid: USER,
+      messagePath: 'private_chats/c9/messages/m4',
+      streamId: 'stream_open',
+      objectPaths: [`private_chats/c9/${USER}/m4.jpg`]
     },
-    disableAndRevokeUser: async () => ({ ok: true })
-  };
-  const { server, realtimeEngine } = createCallServer({
-    env,
-    tokenVerifier: async (token) => (token === 'writer_tok' ? { uid: USER, name: 'W', email: 'w@huh.app', isAdmin: false } : null),
-    firebaseAdminBridge: adminBridge,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) })
+    'private_chats/c9/messages/m4': {
+      senderId: USER,
+      streamId: 'stream_open',
+      mediaUri: `${BUCKET_URL}private_chats%2Fc9%2F${USER}%2Fm4.jpg?alt=media&token=t`
+    },
+    'reports/r1': { status: 'PENDING_REVIEW', streamId: 'stream_open', reporterId: OTHER }
+  }));
+  const bridge = fakeBridge({ docs });
+  const sink = [];
+
+  const open = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch({ sink }) });
+  assert.equal(open.stillOpen, 1);
+  assert.equal(open.purged, 0);
+  assert.ok(docs.has('private_chats/c9/messages/m4'));
+  assert.ok(docs.has('content_purge_queue/OPEN_REPORT_x'));
+  assert.equal(docs.get('content_purge_queue/OPEN_REPORT_x').attempts, 1);
+  assert.equal(sink.length, 0);
+
+  // The moderator closes the report: the next pass finishes the job.
+  docs.set('reports/r1', { status: 'RESOLVED', streamId: 'stream_open', reporterId: OTHER });
+  const closed = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch({ sink }) });
+  assert.equal(closed.purged, 1);
+  assert.ok(!docs.has('private_chats/c9/messages/m4'));
+  assert.ok(!docs.has('content_purge_queue/OPEN_REPORT_x'));
+  assert.ok(sink.some((u) => u.includes(`private_chats/c9/${USER}/m4.jpg`)));
+});
+
+test('the purge touches nothing while the report set cannot be read', async () => {
+  const docs = new Map(Object.entries({
+    'content_purge_queue/OPEN_REPORT_x': {
+      kind: 'OPEN_REPORT',
+      status: 'PENDING',
+      uid: USER,
+      messagePath: 'private_chats/c9/messages/m4',
+      streamId: 'stream_open',
+      objectPaths: [`private_chats/c9/${USER}/m4.jpg`]
+    },
+    'private_chats/c9/messages/m4': { senderId: USER, streamId: 'stream_open' },
+    'reports/r1': { status: 'PENDING_REVIEW', streamId: 'stream_open', reporterId: OTHER }
+  }));
+  const bridge = fakeBridge({ docs, failReports: true });
+  const sink = [];
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch({ sink }) });
+  assert.equal(summary.deferred, 1);
+  assert.equal(summary.purged, 0);
+  assert.ok(docs.has('private_chats/c9/messages/m4'));
+  assert.ok(docs.has('content_purge_queue/OPEN_REPORT_x'));
+  assert.equal(sink.length, 0);
+});
+
+test('the purge finishes a queued account cleanup once the reports can be read', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_x', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'REPORTS_UNREADABLE'
   });
-  realtimeEngine.roomCloser = async () => ({ ok: true });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  try {
-    const addr = server.address();
-    const res = await fetch(`http://127.0.0.1:${addr.port}/api/account`, {
-      method: 'DELETE',
-      headers: { Authorization: 'Bearer writer_tok' }
-    });
-    assert.equal(res.status, 200);
-    const json = await res.json();
-    assert.equal(json.deleted, true);
-    assert.ok(json.contentCleanup);
-    assert.ok(json.contentCleanup.errors > 0);
-  } finally {
-    await new Promise((r) => server.close(r));
-  }
+  const bridge = fakeBridge({ docs });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  assert.equal(summary.purged, 1);
+  assert.ok(!docs.has('messages/m3'));
+  assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_x'));
+  // The open-report chat is still protected, and its own row is now queued.
+  assert.ok(docs.has('private_chats/c9/messages/m4'));
+  assert.ok([...docs.keys()].some((p) => p.startsWith('content_purge_queue/OPEN_REPORT_')));
 });
