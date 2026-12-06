@@ -29,16 +29,16 @@ only test call sites counts as having no reader.
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:1967`, `AyerFirebaseMessagingService.kt:69` | Pre-warmed token; callee prepares on ring |
 | `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:357` | Refuses a NEW call with 503 once the concurrent cap is reached |
+| `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:99,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
 
 ## Flags that resolve and change nothing today
 
-These six are switched by the environment and delivered to the app, and no production code path
+These five are switched by the environment and delivered to the app, and no production code path
 reads them. Flipping one today has no effect; it is not a rollback, it is a no-op.
 
 | Flag | Where the value stops | What is missing |
 | --- | --- | --- |
 | `signalingReliability` | `CallSignalingReliability.kt:18` (`isEnabled`), whose helpers are called only from tests | The sequencer, invite dedupe and resender are not called from the signaling service. LiveKit carries media signaling; the only signaling left to sequence is the ring/invite path |
-| `osSurvival` | The DTO field only | No reader: no battery-optimisation exemption prompt, no wake lock, no foreground-service change tied to it |
 | `degradationLadder` | `CallDegradationLadder` (`CallDegradation.kt:24`), constructed only in tests | Nothing steps video down and back up during a call |
 | `causeAttribution` | `CauseAttributor` (`CallDegradation.kt:92`), called only in tests | Nothing decides "my network / peer's network / my device" before acting |
 | `audioPriority` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:40,42`), constructed only in tests | The policy is not called by the call path; no sender is told to drop video before audio |
@@ -49,7 +49,7 @@ call site, not the logic.
 
 ## What this means for the rollout doc
 
-`docs/CALL_RELIABILITY.md` lists all eighteen flags with "set `false`" as the rollback. For the six
+`docs/CALL_RELIABILITY.md` lists all seventeen flags with "set `false`" as the rollback. For the five
 above that rollback is meaningless today, because there is nothing on to turn off. The table in that
 file marks them, and this file says what each one needs before it is a real switch.
 

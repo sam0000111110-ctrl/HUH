@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
@@ -31,6 +32,9 @@ class CallForegroundService : Service() {
 
         @Volatile
         var onHangupFromNotification: (() -> Unit)? = null
+
+        /** Held only while a call is live and only when `osSurvival` is on. */
+        private var wakeLock: PowerManager.WakeLock? = null
 
         fun start(context: Context, partnerName: String, isVideo: Boolean) {
             val intent = Intent(context, CallForegroundService::class.java).apply {
@@ -92,9 +96,43 @@ class CallForegroundService : Service() {
                     // Fallback if permissions revoked while backgrounded
                     stopSelf()
                 }
+                acquireWakeLockIfEnabled()
             }
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * `osSurvival` on: keep the CPU awake for the call. Off: nothing is acquired, which is the
+     * behaviour every build before this had.
+     */
+    private fun acquireWakeLockIfEnabled() {
+        if (!CallSurvivalPolicy.holdWakeLock(CallReliabilityRuntime.config())) return
+        if (wakeLock?.isHeld == true) return
+        try {
+            val power = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, CallSurvivalPolicy.WAKE_LOCK_TAG).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Throwable) {
+            // A refused wake lock must never take the call down.
+            wakeLock = null
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Throwable) {
+        } finally {
+            wakeLock = null
+        }
+    }
+
+    override fun onDestroy() {
+        releaseWakeLock()
+        super.onDestroy()
     }
 
     private fun stopForegroundCompat() {
