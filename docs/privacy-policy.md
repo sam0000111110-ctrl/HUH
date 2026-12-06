@@ -51,9 +51,15 @@ These providers process data on our behalf. Text you choose to translate is sent
 Data is stored in Google Cloud (Firestore) and in the app's own database on a server. All traffic uses HTTPS/TLS; cleartext traffic is disabled in the app. Access to a chat is limited to its two participants by server-enforced rules. Paid images are withheld from the buyer until the payment is settled.
 
 ## How long we keep it
-Account data and content are kept while your account exists. When you delete your account, your profile and account data are deleted as described in the account deletion page.
+Account data and content are kept while your account exists. When you delete your account, in the app or on the account deletion page:
 
-**Do not publish this paragraph as written until one of these is true.** Chat messages, chat media and stream records are not removed by the app at deletion time today (`docs/account-deletion.md`, gap G4). Either the code deletes them, or this paragraph says they are kept and for how long. [TO FILL: how long payment and ledger records are kept after deletion, and why. This is an accounting/legal decision, not a code default.]
+- Your profile and account data are deleted: display name, email, date of birth, bio, photo, age-verification record, blocks, friend list and push token.
+- The chat messages you sent are deleted, together with the chat images and voice notes those messages point at. In a one-to-one chat both people read the same messages, so a message you sent also disappears from the other person's chat.
+- The streams you hosted, the calls you started, the reports you filed and the paid images you unlocked are deleted.
+- A stream chat that is still under review is kept until that report is closed, because it is the evidence the review needs. The deletion log records that it was kept and why.
+- Paid images a buyer has already bought stay with that buyer: they are the buyer's purchase, not your inventory.
+- Purchase, gift and ledger records are kept for 5 years after your last transaction, because accounting and tax rules require it. They are not used for anything else.
+- A database backup taken in the 14 days before you delete your account can still contain your deleted rows until that backup expires. Chat, profile and media stores are not backed up separately.
 
 ## Your choices
 - You can edit your profile, hide your online status, change who may message you, and block or report people in the app.

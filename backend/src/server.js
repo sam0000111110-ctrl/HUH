@@ -43,6 +43,7 @@ import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
+import { cleanupContentForDeletedUser } from './contentRetention.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -1102,7 +1103,16 @@ export function createCallServer({
         // delivered to paying buyers stay (they are the buyers' purchases). Cleanup
         // must never fail the deletion itself.
         const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
-        return sendJson(res, 200, { ...deletedRes, mediaCleanup });
+        // What the user wrote goes with them: chat messages, the media those messages point
+        // at, and their stream, call, report and unlock documents. A stream chat still under
+        // review stays until the report is closed, and the count is written to the audit log.
+        const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
+        if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
+          await Promise.resolve(
+            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: contentCleanup })
+          ).catch(() => {});
+        }
+        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup });
       }
 
       // ==========================================================

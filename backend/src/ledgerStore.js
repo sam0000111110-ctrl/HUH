@@ -2753,6 +2753,12 @@ export class MemoryLedgerStore {
     });
   }
 
+  /** Records what the account-deletion content cleanup did, after the account row is gone. */
+  async recordAccountDeletionCleanup({ uid, details = {} }) {
+    this._auditSync({ actorUid: 'system', action: 'ACCOUNT_CONTENT_CLEANUP', targetId: uid, details });
+    return { ok: true };
+  }
+
   async getAuditLogs({ actorUid = null, action = null, targetId = null, limit = 100 } = {}) {
     return this._withLock(() => {
       const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100));
@@ -5611,6 +5617,15 @@ export class PostgresLedgerStore {
       );
       return { deleted: true, uid };
     });
+  }
+
+  /** Records what the account-deletion content cleanup did, after the account row is gone. */
+  async recordAccountDeletionCleanup({ uid, details = {} }) {
+    await this.pool.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system','ACCOUNT_CONTENT_CLEANUP',$1,$2)`,
+      [uid, JSON.stringify(details)]
+    );
+    return { ok: true };
   }
 
   async getAuditLogs({ actorUid = null, action = null, targetId = null, limit = 100 } = {}) {

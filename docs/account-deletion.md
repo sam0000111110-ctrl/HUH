@@ -1,6 +1,6 @@
 # Account deletion: what the code does today
 
-Audit of the shipped code at `25b8221` (2026-12-06). This is the internal document: every claim below names the file and line it came from. The page meant for publishing is `web/delete-account.html`; the Play Console answers are in `docs/data-safety.md`; the policy text is `docs/privacy-policy.md`.
+Audit of the shipped code at `25b8221` (2026-12-06), updated for the content-deletion work merged after it. Gaps G1 to G4 and G6 are closed in the code; what is left is listed in section 5. This is the internal document: every claim below names the file and line it came from. The page meant for publishing is `web/delete-account.html`; the Play Console answers are in `docs/data-safety.md`; the policy text is `docs/privacy-policy.md`.
 
 Where the code does **not** do something the public pages say it does, that is written as a gap in section 5. Nothing here is aspirational.
 
@@ -39,6 +39,11 @@ The order matters: steps 1 and 2 both run **before** step 3, so a failure at ste
 2. `activeLedger.deleteUserAccount` (`ledgerStore.js:5600` for Postgres, `:2734` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
 3. `adminBridge.disableAndRevokeUser` (`firebaseAdminBridge.js:382`) disables the Firebase Auth user and revokes refresh tokens. Failure is swallowed.
 4. `cleanupPaidMediaForDeletedUser` (`paidMediaRetention.js`): for every `protected` document whose `senderId` is the uid, deletes the Storage objects under `paid_media/` (the original plus every staged tier) and then the document. Copies already delivered to buyers under `delivered_paid/` stay, by design. Failure is swallowed.
+5. `cleanupContentForDeletedUser` (`contentRetention.js`), what the user wrote:
+   - a collection-group query on `messages` where `senderId` is the uid, which covers both `private_chats/{chatId}/messages/{id}` and the top-level `messages/{id}`. For each document: the Storage objects its `mediaUri` and `voiceFilePath` point at are deleted when the path starts with `private_chats/`, then the message document.
+   - the exception: a message whose `streamId` still has a `reports` document in `PENDING_REVIEW` is kept and counted in `keptForOpenReport`. Nothing in the data model points at a single message, so the whole chat of that stream stays until the report closes.
+   - then the user's own `streams` (`hostUid`), `calls` (`callerUid`), `reports` (`reporterId`) and `unlocks` (`uid`) documents.
+   - every step is counted, nothing throws, and the counts come back in the response as `contentCleanup` and are written to `audit_logs` as one `ACCOUNT_CONTENT_CLEANUP` row (`ledgerStore.recordAccountDeletionCleanup`). The whole cleanup is idempotent, so a retry after a partial run finishes it.
 
 ## 4. Deleted, kept, not deleted
 
@@ -50,6 +55,9 @@ The order matters: steps 1 and 2 both run **before** step 3, so a failure at ste
 - `user_blocks` rows, both directions
 - live realtime sessions
 - unpaid-for paid media: Storage objects under `paid_media/` and their `protected` documents
+- every `messages` document whose `senderId` is the uid, in `private_chats/{chatId}/messages` and in the top-level `messages`
+- the chat images and voice notes under `private_chats/` those messages point at
+- `streams` documents the uid hosted, `calls` documents it started, `reports` it filed, `unlocks` it owns
 - the device's local database
 
 ### Kept on purpose
@@ -57,16 +65,18 @@ The order matters: steps 1 and 2 both run **before** step 3, so a failure at ste
 - call and stream records: `call_sessions`, `call_completions`, `broadcast_sessions`, `broadcaster_stats`, `daily_activity_counters`
 - safety: `moderation_reports`, `moderation_samples`, `underage_device_locks`, `audit_logs`
 - paid media a buyer already bought (their purchase, not the deleted user's inventory)
+- a stream chat whose stream still has a report in `PENDING_REVIEW`, until that report closes (G9 tracks the purge)
 
-No retention period for any of these is defined in the code, and nothing purges soft-deleted users (gap G5).
+Retention, decided 2026-12-06: money records are kept 5 years after the last transaction. A database backup can hold deleted rows for up to 14 days; there is no separate backup of the chat, profile or media stores. Nothing purges soft-deleted users or expired money records yet (G5).
 
-### Not deleted today
-- Firestore top-level collections the app writes: `messages`, `private_chats`, `streams`, `calls`, `reports`, `matches`, `unlocks`
-- Storage: chat images and voice notes under `private_chats/`; only `paid_media/` is cleaned
-- other users' `friends` documents that point at the uid
-- the buyer's copy of paid media (intended, but not disclosed in the app)
+### Not deleted today, and why
+- `matches` documents that name the uid. A match is one document shared by two people, and deleting it would remove the other person's match from their list too. The other person sees the account as deleted (`users` row rewritten to `حساب محذوف`), which is the behaviour people expect from a dating app. Decided 2026-12-06; reversible by adding `matches` to `OWNED_COLLECTIONS` in `contentRetention.js`.
+- other users' `friends` documents that point at the uid. Those documents belong to the other user's account; the profile they point at is already blank.
+- the buyer's copy of paid media. It is the buyer's purchase, and it is now stated on the deletion page and in Data safety.
 
 ## 5. Gaps, in the order they matter for release
+
+**Resolved.** G1 (server call skipped silently), G2 (Firestore result ignored), G3 (recent-login failure left a half-deleted account) were closed by the deletion hardening; the flow now fails instead of skipping, checks the Firestore result, and re-authenticates before anything irreversible runs (`AccountDeletionReauth`). G4 (messages, chat media and stream content survived deletion) is closed by `contentRetention.js`; G6 (public pages described a different flow) is closed by this change: `web/delete-account.html`, `docs/privacy-policy.md` and `docs/data-safety.md` now describe what section 3 does.
 
 **G1. the server call can be skipped silently.** `AyerRepository.kt:1616` only calls the server when both `platformApi` and the bearer are non-null. With no backend configured, or a session that lost its token, the app deletes the Firestore data and the Auth account and reports success while the server-side account (ledger, wallet, blocks, moderation records) is untouched. *Fix: fail the flow when the server call cannot be made, or queue it.*
 
@@ -76,13 +86,13 @@ No retention period for any of these is defined in the code, and nothing purges 
 
 **G4. messages, chat media and stream content survive deletion.** The confirmation dialog and both public pages say messages are deleted. Nothing deletes `messages`, `private_chats`, `streams`, `calls`, `reports`, `matches`, `unlocks`, or the `private_chats/` Storage objects. This is the gap Play's account-deletion policy is most likely to catch. *Fix options: delete by uid across those collections at deletion time, or declare the retention in Data safety and on the deletion page. The two paths, their cost and their wording are laid out side by side in `docs/account-deletion-retention.md`.*
 
-**G5. no retention period, no purge job.** Money, safety and audit records are kept forever; `deleted_at` is written and never acted on. *Fix: a stated retention period per table plus a scheduled purge.*
+**G5. no purge job.** The retention periods are now decided (money 5 years after the last transaction; a stream chat under an open report until the report closes), but nothing enforces them: `deleted_at` is written and never acted on, and no job deletes expired money records. The published pages state the policy; the enforcement is the remaining work. *Fix: a scheduled purge keyed on `deleted_at` and on the last transaction date, plus a test that it does not touch a row an open report needs.*
 
 **G6. the public pages describe a different flow.** `web/delete-account.html` says "Go to Settings" (the button is on Profile) and lists "profile, messages, media and device tokens" as deleted, which overstates G4. `docs/privacy-policy.md` repeats it in "How long we keep it". *Fix: align both with sections 2 to 4 of this file.*
 
-**G7. the web path is not usable yet.** `web/delete-account.html` still carries PLACEHOLDER values for the contact address and both retention periods, and there is no inbox or process behind it.
+**G7. the web path is not usable yet.** The retention periods are filled in; the contact address is still a PLACEHOLDER (the operator's own fields are the open item in `docs/PRODUCTION_CHECKLIST.md`), and there is no inbox or process behind it.
 
-**G8. buyer copies of paid media are kept, and nothing tells the user.** Intended, but it has to be stated on the deletion page and in Data safety.
+**G8. buyer copies of paid media are kept.** Intended, and now stated on the deletion page and in Data safety.
 
 ## 6. What Play needs, mapped
 
@@ -90,11 +100,11 @@ No retention period for any of these is defined in the code, and nothing purges 
 |---|---|
 | In-app deletion path | present (section 1) |
 | Web deletion path | page exists, contact and retention are placeholders (G7) |
-| Deletion covers the data types declared in Data safety | **not yet**: messages, chat media and stream content survive (G4) |
-| Retention of what is kept is stated | **not yet** (G5, G8) |
-| Answers sheet kept in sync with the build | `docs/data-safety.md`, one row to update once G4 is decided |
+| Deletion covers the data types declared in Data safety | yes: section 3 steps 1 to 5 |
+| Retention of what is kept is stated | stated on both pages; not yet enforced (G5) |
+| Answers sheet kept in sync with the build | `docs/data-safety.md`, updated with this change |
 
 ## 7. Not determined from the code
-- the retention period for money and safety records: an accounting/legal decision, not a code default
-- the Firebase backup window for Firestore and Storage, set in the Google Cloud project, not in this repo
-- the contact address and the operator's legal name for the published pages
+- the retention period for safety and abuse records. Money is decided (5 years after the last transaction); abuse and fraud records are kept, with no period written into the code.
+- the backup window as a project setting: the published pages state a 14-day database backup with no separate backup of the chat, profile or media stores. That setting lives in the Google Cloud project, not in this repo, and is worth confirming there before publishing.
+- the contact address and the operator's legal name for the published pages (the open item in `docs/PRODUCTION_CHECKLIST.md`).
