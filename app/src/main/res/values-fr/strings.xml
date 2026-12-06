@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Impossible de charger cette conversation. Vérifie ta connexion et réessaie.</string>
     <string name="store_prices_stale">La liste des prix n\'a pas pu être actualisée. Les prix affichés ne sont peut-être pas les prix actuels.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Cadeaux (%1$d)</string>
+    <string name="admq_gifts_title">Prix des cadeaux</string>
+    <string name="admq_gifts_body">Modifiez le prix d un cadeau ou désactivez-le. Effet dès la requête suivante, sans mise à jour de l app.</string>
+    <string name="admq_gifts_price">Prix</string>
+    <string name="admq_save_gifts">Enregistrer les cadeaux</string>
+    <string name="vm_gifts_saved">Prix des cadeaux enregistrés ✅</string>
+    <string name="vm_gifts_save_failed">Impossible d enregistrer les cadeaux</string>
+    <string name="vm_gifts_super_admin_only">Seul un super administrateur peut modifier les cadeaux</string>
 </resources>

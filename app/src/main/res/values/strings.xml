@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">تعذّر تحميل هذه المحادثة. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
     <string name="store_prices_stale">تعذّر تحديث قائمة الأسعار. الأسعار المعروضة قد لا تكون الأسعار الحالية.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">هدايا (%1$d)</string>
+    <string name="admq_gifts_title">أسعار الهدايا</string>
+    <string name="admq_gifts_body">غيّر سعر الهدية أو أوقفها. التغيير يسري من الطلب التالي دون تحديث التطبيق.</string>
+    <string name="admq_gifts_price">السعر</string>
+    <string name="admq_save_gifts">حفظ الهدايا</string>
+    <string name="vm_gifts_saved">تم حفظ أسعار الهدايا ✅</string>
+    <string name="vm_gifts_save_failed">تعذر حفظ الهدايا</string>
+    <string name="vm_gifts_super_admin_only">تعديل الهدايا للمدير العام فقط</string>
 </resources>

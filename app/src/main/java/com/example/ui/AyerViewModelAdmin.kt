@@ -138,6 +138,23 @@ internal fun AyerViewModel.saveBadgeLevelsFromAdmin(levels: List<com.example.dat
     }
 }
 
+internal fun AyerViewModel.saveGiftCatalogFromAdmin(gifts: List<com.example.data.remote.AdminGiftDto>) {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
+        _uiNotice.value = msg(R.string.vm_gifts_super_admin_only)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.updateGiftCatalogAdmin(gifts)
+        if (res.isSuccess) {
+            _adminGifts.value = res.getOrNull() ?: gifts
+            _uiNotice.value = msg(R.string.vm_gifts_saved)
+        } else {
+            _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_gifts_save_failed)
+        }
+    }
+}
+
 internal fun AyerViewModel.recruitNewSubAgent(name: String, country: String) {
     if (!featureFlags.value.agenciesEnabled) {
         _uiNotice.value = msg(R.string.vm_subagents_paused)
@@ -178,6 +195,11 @@ internal fun AyerViewModel.loadAdminQueues() {
         if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
             repository.fetchEconomyConfigAdmin().onSuccess {
                 _adminEconomyConfig.value = it
+            }
+        }
+        if (com.example.data.model.AdminRoleScopes.canReadEconomyConfig(role)) {
+            repository.fetchGiftCatalogAdmin().onSuccess {
+                _adminGifts.value = it
             }
         }
         if (com.example.data.model.AdminRoleScopes.canReadBadges(role)) {

@@ -1583,6 +1583,31 @@ class AyerRepository(
         }
     }
 
+    suspend fun fetchGiftCatalogAdmin(): Result<List<com.example.data.remote.AdminGiftDto>> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.getGiftCatalogAdmin(bearer)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.gifts)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ الهدايا" }))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /** Sends the whole catalog: the server validates it, audits it and replaces the old one. */
+    suspend fun updateGiftCatalogAdmin(gifts: List<com.example.data.remote.AdminGiftDto>): Result<List<com.example.data.remote.AdminGiftDto>> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.updateGiftCatalogAdmin(bearer, com.example.data.remote.AdminGiftCatalogDto(gifts = gifts))
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.gifts)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ الهدايا" }))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
     suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result<List<BadgeUserDto>> {
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))

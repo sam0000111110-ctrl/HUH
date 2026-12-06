@@ -96,6 +96,7 @@ import com.example.ui.reviewHostApplicationAdmin
 import com.example.ui.reviewModerationSampleAdmin
 import com.example.ui.reviewPayoutAdmin
 import com.example.ui.saveBadgeLevelsFromAdmin
+import com.example.ui.saveGiftCatalogFromAdmin
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -135,6 +136,7 @@ fun CallAdminDashboardScreen(
     val auditLogsQueue by viewModel.adminAuditLogs.collectAsStateWithLifecycle()
     val badgeUsersQueue by viewModel.adminBadgeUsers.collectAsStateWithLifecycle()
     val badgeLevelsQueue by viewModel.adminBadgeLevels.collectAsStateWithLifecycle()
+    val giftsQueue by viewModel.adminGifts.collectAsStateWithLifecycle()
 
     val rawRole = userProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
     val displayRole = if (rawRole == AdminRoleScopes.NONE) AdminRoleScopes.SUPER_ADMIN else rawRole
@@ -328,7 +330,9 @@ fun CallAdminDashboardScreen(
                     },
                     badgeUsers = badgeUsersQueue,
                     badgeLevels = badgeLevelsQueue,
-                    onSaveBadgeLevels = { levels -> viewModel.saveBadgeLevelsFromAdmin(levels) }
+                    onSaveBadgeLevels = { levels -> viewModel.saveBadgeLevelsFromAdmin(levels) },
+                    gifts = giftsQueue,
+                    onSaveGifts = { gifts -> viewModel.saveGiftCatalogFromAdmin(gifts) }
                 )
             }
         }

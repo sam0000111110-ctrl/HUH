@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Percakapan ini gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
     <string name="store_prices_stale">Daftar harga gagal diperbarui. Harga yang tampil mungkin bukan harga saat ini.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Hadiah (%1$d)</string>
+    <string name="admq_gifts_title">Harga hadiah</string>
+    <string name="admq_gifts_body">Ubah harga hadiah atau matikan. Berlaku mulai permintaan berikutnya, tanpa pembaruan aplikasi.</string>
+    <string name="admq_gifts_price">Harga</string>
+    <string name="admq_save_gifts">Simpan hadiah</string>
+    <string name="vm_gifts_saved">Harga hadiah disimpan ✅</string>
+    <string name="vm_gifts_save_failed">Hadiah tidak dapat disimpan</string>
+    <string name="vm_gifts_super_admin_only">Hanya super admin yang dapat mengubah hadiah</string>
 </resources>

@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Dieses Gespräch konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="store_prices_stale">Die Preisliste konnte nicht aktualisiert werden. Die angezeigten Preise sind möglicherweise nicht aktuell.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Geschenke (%1$d)</string>
+    <string name="admq_gifts_title">Geschenkpreise</string>
+    <string name="admq_gifts_body">Preis eines Geschenks ändern oder es abschalten. Gilt ab der nächsten Anfrage, ohne App-Update.</string>
+    <string name="admq_gifts_price">Preis</string>
+    <string name="admq_save_gifts">Geschenke speichern</string>
+    <string name="vm_gifts_saved">Geschenkpreise gespeichert ✅</string>
+    <string name="vm_gifts_save_failed">Geschenke konnten nicht gespeichert werden</string>
+    <string name="vm_gifts_super_admin_only">Nur ein Super-Admin kann Geschenke bearbeiten</string>
 </resources>

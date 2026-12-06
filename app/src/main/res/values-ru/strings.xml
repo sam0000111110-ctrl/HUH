@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Не удалось загрузить этот разговор. Проверьте соединение и повторите попытку.</string>
     <string name="store_prices_stale">Не удалось обновить прайс-лист. Показанные цены могут быть неактуальными.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Подарки (%1$d)</string>
+    <string name="admq_gifts_title">Цены подарков</string>
+    <string name="admq_gifts_body">Измените цену подарка или отключите его. Действует со следующего запроса, без обновления приложения.</string>
+    <string name="admq_gifts_price">Цена</string>
+    <string name="admq_save_gifts">Сохранить подарки</string>
+    <string name="vm_gifts_saved">Цены подарков сохранены ✅</string>
+    <string name="vm_gifts_save_failed">Не удалось сохранить подарки</string>
+    <string name="vm_gifts_super_admin_only">Подарки может менять только суперадминистратор</string>
 </resources>

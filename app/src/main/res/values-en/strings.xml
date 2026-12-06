@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Couldn\'t load this conversation. Check your connection and try again.</string>
     <string name="store_prices_stale">The price list could not be refreshed. The prices shown may not be the current ones.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Gifts (%1$d)</string>
+    <string name="admq_gifts_title">Gift prices</string>
+    <string name="admq_gifts_body">Change a gift price or switch it off. It applies from the next request, with no app update.</string>
+    <string name="admq_gifts_price">Price</string>
+    <string name="admq_save_gifts">Save gifts</string>
+    <string name="vm_gifts_saved">Gift prices saved ✅</string>
+    <string name="vm_gifts_save_failed">Could not save the gifts</string>
+    <string name="vm_gifts_super_admin_only">Only a super admin can edit gifts</string>
 </resources>
