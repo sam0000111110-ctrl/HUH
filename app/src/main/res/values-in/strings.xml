@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Jam siaran</string>
     <string name="badge_live_hours_value">%1$s jam</string>
     <string name="badge_live_views_label">Total tayangan</string>
+    <string name="call_notif_fallback_title">Panggilan berlangsung</string>
+    <string name="call_channel_name">Panggilan aktif - Ayer</string>
+    <string name="call_channel_desc">Menampilkan status panggilan suara atau video yang aktif</string>
+    <string name="call_notif_video_label">Panggilan video berlangsung</string>
+    <string name="call_notif_voice_label">Panggilan suara berlangsung</string>
+    <string name="call_notif_tap_to_return">Ketuk untuk kembali ke layar panggilan</string>
+    <string name="call_notif_hangup">Akhiri panggilan</string>
 </resources>

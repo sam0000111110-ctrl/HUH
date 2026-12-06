@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Sende-Stunden</string>
     <string name="badge_live_hours_value">%1$s Stunden</string>
     <string name="badge_live_views_label">Aufrufe insgesamt</string>
+    <string name="call_notif_fallback_title">Laufender Anruf</string>
+    <string name="call_channel_name">Laufende Anrufe - Ayer</string>
+    <string name="call_channel_desc">Zeigt den Status des aktiven Sprach- oder Videoanrufs</string>
+    <string name="call_notif_video_label">Laufender Videoanruf</string>
+    <string name="call_notif_voice_label">Laufender Sprachanruf</string>
+    <string name="call_notif_tap_to_return">Tippen, um zum Anrufbildschirm zurückzukehren</string>
+    <string name="call_notif_hangup">Anruf beenden</string>
 </resources>

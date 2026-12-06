@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">प्रसारण घंटे</string>
     <string name="badge_live_hours_value">%1$s घंटे</string>
     <string name="badge_live_views_label">कुल व्यूज़</string>
+    <string name="call_notif_fallback_title">कॉल चल रही है</string>
+    <string name="call_channel_name">चालू कॉल - Ayer</string>
+    <string name="call_channel_desc">सक्रिय वॉइस या वीडियो कॉल की स्थिति दिखाता है</string>
+    <string name="call_notif_video_label">वीडियो कॉल चल रही है</string>
+    <string name="call_notif_voice_label">वॉइस कॉल चल रही है</string>
+    <string name="call_notif_tap_to_return">कॉल स्क्रीन पर लौटने के लिए टैप करें</string>
+    <string name="call_notif_hangup">कॉल समाप्त करें</string>
 </resources>

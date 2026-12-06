@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Broadcast hours</string>
     <string name="badge_live_hours_value">%1$s hours</string>
     <string name="badge_live_views_label">Total views</string>
+    <string name="call_notif_fallback_title">Call in progress</string>
+    <string name="call_channel_name">Ongoing calls - Ayer</string>
+    <string name="call_channel_desc">Shows the state of the active voice or video call</string>
+    <string name="call_notif_video_label">Video call in progress</string>
+    <string name="call_notif_voice_label">Voice call in progress</string>
+    <string name="call_notif_tap_to_return">Tap to return to the call screen</string>
+    <string name="call_notif_hangup">End call</string>
 </resources>

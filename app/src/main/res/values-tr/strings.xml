@@ -1539,4 +1539,11 @@
     <string name="badge_live_hours_label">Yayın saatleri</string>
     <string name="badge_live_hours_value">%1$s saat</string>
     <string name="badge_live_views_label">Toplam görüntüleme</string>
+    <string name="call_notif_fallback_title">Görüşme sürüyor</string>
+    <string name="call_channel_name">Süren aramalar - Ayer</string>
+    <string name="call_channel_desc">Etkin sesli veya görüntülü aramanın durumunu gösterir</string>
+    <string name="call_notif_video_label">Görüntülü görüşme sürüyor</string>
+    <string name="call_notif_voice_label">Sesli görüşme sürüyor</string>
+    <string name="call_notif_tap_to_return">Arama ekranına dönmek için dokun</string>
+    <string name="call_notif_hangup">Aramayı bitir</string>
 </resources>
