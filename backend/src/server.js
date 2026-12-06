@@ -386,6 +386,20 @@ export function createCallServer({
     enabled: callReliabilityConfig.flags.admissionControl,
     maxConcurrentCalls: callReliabilityConfig.admission.maxConcurrentCalls
   });
+  // A plain env cap for the same thing, so an operator can set MAX_CONCURRENT_CALLS without editing
+  // the call-reliability JSON. Over the cap a call is refused with a clear busy message and nothing
+  // is charged (SERVER_OVERLOAD, callEngine.js:541).
+  const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
+  if (envMaxCalls > 0) {
+    callEngine.setAdmission({ enabled: true, maxConcurrentCalls: envMaxCalls });
+  }
+  // Broadcasts: short queue then a clear busy answer, per Sam's decision in docs/CAPACITY_LIMITS.md.
+  realtimeEngine.setStreamAdmission({
+    enabled: Number(env.MAX_CONCURRENT_STREAMS || 0) > 0,
+    maxConcurrentStreams: Number(env.MAX_CONCURRENT_STREAMS || 0),
+    queueTimeoutMs: Number(env.STREAM_QUEUE_TIMEOUT_MS || 15_000)
+  });
+
   // One outgoing call per account at a time, whatever the admission cap says.
   callEngine.setOutgoingLimit({
     maxOutgoingPerUser: callReliabilityConfig.admission.maxOutgoingPerUser
@@ -1410,6 +1424,8 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/streams') {
         const body = await readJsonBody(req);
         const { user: activeUser } = await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        // Over the cap the host waits a few seconds for a slot, then gets a clear busy answer.
+        await realtimeEngine.admitBroadcastSlot();
         const created = realtimeEngine.startBroadcast({
           hostUid: user.uid,
           hostName: body.hostName || activeUser.displayName || user.name || '',
