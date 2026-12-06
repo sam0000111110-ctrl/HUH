@@ -1760,7 +1760,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
                     CallForegroundService.onHangupFromNotification = { endCallSession() }
-                    CallForegroundService.start(getApplication(), candidate.name, effectiveIsVideo)
+                    CallForegroundService.start(getApplication(), candidate.name, effectiveIsVideo, outcome.callId)
 
                     callSignalingService.publishCallInvitation(
                         callId = outcome.callId,
@@ -1865,7 +1865,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
                     CallForegroundService.onHangupFromNotification = { endCallSession() }
-                    CallForegroundService.start(getApplication(), invite.callerName, effectiveIsVideo)
+                    CallForegroundService.start(getApplication(), invite.callerName, effectiveIsVideo, invite.callId)
 
                     callSignalingService.updateCallSignalState(outcome.callId, CallLifecycleState.ACTIVE, myId)
                     observeRemoteCallSignaling(outcome.callId)

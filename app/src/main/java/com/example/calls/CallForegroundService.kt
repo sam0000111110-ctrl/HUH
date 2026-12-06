@@ -13,7 +13,14 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import com.example.BuildConfig
 import com.example.R
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 /**
  * Play-Policy-compliant Foreground Service keeping 1-on-1 call microphone/camera alive
@@ -29,6 +36,7 @@ class CallForegroundService : Service() {
         const val ACTION_HANGUP_FROM_NOTIF = "com.example.calls.ACTION_HANGUP_CALL"
         const val EXTRA_CALLER_NAME = "extra_caller_name"
         const val EXTRA_IS_VIDEO = "extra_is_video"
+        const val EXTRA_CALL_ID = "extra_call_id"
 
         @Volatile
         var onHangupFromNotification: (() -> Unit)? = null
@@ -36,11 +44,15 @@ class CallForegroundService : Service() {
         /** Held only while a call is live and only when `osSurvival` is on. */
         private var wakeLock: PowerManager.WakeLock? = null
 
-        fun start(context: Context, partnerName: String, isVideo: Boolean) {
+        @Volatile
+        private var lastCallId: String? = null
+
+        fun start(context: Context, partnerName: String, isVideo: Boolean, callId: String? = null) {
             val intent = Intent(context, CallForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_CALLER_NAME, partnerName)
                 putExtra(EXTRA_IS_VIDEO, isVideo)
+                if (!callId.isNullOrBlank()) putExtra(EXTRA_CALL_ID, callId)
             }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -63,6 +75,29 @@ class CallForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun endCallOnServer(callId: String?) {
+        if (callId.isNullOrBlank()) return
+        val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
+        val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
+        if (!allowed) return
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                if (token.isNullOrBlank()) return@launch
+                CallBackendApi.create(baseUrl).endCall(
+                    bearerToken = "Bearer $token",
+                    callId = callId,
+                    body = EndCallRequestDto(
+                        finalStatus = CallLifecycleState.ENDED.name,
+                        reason = "HANGUP_FROM_NOTIFICATION"
+                    )
+                )
+            } catch (_: Throwable) {
+                // The server's heartbeat sweeper is still the backstop.
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -71,12 +106,20 @@ class CallForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_HANGUP_FROM_NOTIF -> {
-                onHangupFromNotification?.invoke()
+                val handler = onHangupFromNotification
+                if (handler != null) {
+                    handler.invoke()
+                } else {
+                    // The app process was recreated and the view model's callback is gone. End the
+                    // call on the server directly, as the decline receiver does, so billing stops.
+                    endCallOnServer(intent.getStringExtra(EXTRA_CALL_ID) ?: lastCallId)
+                }
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_START, null -> {
+                intent?.getStringExtra(EXTRA_CALL_ID)?.takeIf { it.isNotBlank() }?.let { lastCallId = it }
                 val partnerName = intent?.getStringExtra(EXTRA_CALLER_NAME) ?: getString(R.string.call_notif_fallback_title)
                 val isVideo = intent?.getBooleanExtra(EXTRA_IS_VIDEO, false) ?: false
                 ensureChannel()
@@ -173,6 +216,7 @@ class CallForegroundService : Service() {
 
         val hangupIntent = Intent(this, CallForegroundService::class.java).apply {
             action = ACTION_HANGUP_FROM_NOTIF
+            lastCallId?.let { putExtra(EXTRA_CALL_ID, it) }
         }
         val hangupPending = PendingIntent.getService(
             this,
