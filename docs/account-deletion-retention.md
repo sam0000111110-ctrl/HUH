@@ -1,5 +1,8 @@
 # Account deletion: what to do about messages, chat media and stream records
 
+**Decided: A.** Sam chose hard deletion on 2026-12-06. The implementation is in progress; the rest of this page keeps the reasoning and the constraints the implementation has to meet, and section "What A has to get right" replaces the old side-by-side.
+
+
 One decision, answered with **A** or **B**. Everything else in the deletion flow is either fixed or tracked in `docs/account-deletion.md`; this is the only part that needs a policy call.
 
 ## Where it stands
@@ -71,3 +74,17 @@ The mechanism already exists: the backend's Firebase admin bridge has `queryColl
 - the retention period for money records (accounting decision, `docs/privacy-policy.md`)
 - whether a deleted account keeps its lifetime rank totals (harmless either way; A's simple version keeps them)
 - the operator's legal name, contact address and the backup window (still placeholders in `web/delete-account.html`)
+
+## What A has to get right
+
+Constraints from the decision, plus what the data model actually allows.
+
+**Scope, as built.** At deletion, by uid: the user's own message documents in `private_chats/{chatId}/messages` and in the top-level `messages`, the Storage objects their `mediaUri` and `voiceFilePath` point at under `private_chats/`, and the `streams`, `calls`, `reports` and `unlocks` documents that belong to them. Paid media is already handled by the existing cleanup, which keeps copies a buyer paid for. Every step stays idempotent and runs after the hardened server soft delete, so a retry finishes rather than duplicating, and a failure is reported instead of being swallowed.
+
+**The open-report exception, as far as the data allows.** Firestore reports (`reports/{id}`) carry `reportType`, `streamId`, `reporterId`, `status`, and no message id; the backend's `moderation_reports` and `moderation_samples` carry a stream id and a target uid, also no message id. So "a message an open report refers to" can only mean the stream chat of a stream that has an open report. That is what the implementation keeps: message documents whose `streamId` belongs to a stream with a report still in `PENDING_REVIEW`, with the reason recorded in the audit log. A 1:1 message cannot be excepted today because nothing points at it; making that possible means writing a message reference into future reports, which is a separate change.
+
+**The other person's view of a 1:1 thread.** Deleting the sender's message documents removes those messages from both sides: the other participant keeps their own messages and loses the other half of the conversation, including any media the deleted user sent them. There is no tombstone and no "deleted account" placeholder, because a tombstone would keep a row per message alive and the point of A is that the content is gone. The empty thread then looks like a thread where the other person said nothing; the chat document itself stays until the other person deletes it or the chat is removed.
+
+**Aggregates.** Rank, badge levels, `broadcaster_stats`, `daily_activity_counters` and the ledger keep the deleted user's lifetime totals. They are counts, not content, and they identify nobody once the profile row is blanked and the uid no longer resolves. Recomputing them would rewrite other people's rank positions after the fact, which is worse than leaving a frozen count behind. This is a decision, not an oversight: state it in the policy.
+
+**Money and backups, as decided.** Money records: 5 years after the last transaction. Backups: the 14-day database dump is the only configured backup, and there is no separate backup of the chat, profile or media stores, so a deletion is undone by a restore only within that window and only for the database.
