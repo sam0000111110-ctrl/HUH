@@ -115,6 +115,9 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   // 0 means "no limit set": admission control then admits everything. The number is Sam's
   // capacity decision, measured with the load scripts, so it has no default.
   maxConcurrentCalls: [0, 100000],
+  // How many calls one account may have outgoing at the same time. 1 is the product default:
+  // tapping call twice, or ringing two people at once, should not tie up two calls.
+  maxOutgoingPerUser: [1, 5],
   rolloutPercent: [0, 100]
 });
 
@@ -174,7 +177,8 @@ export function defaultCallReliabilityConfig() {
       recoveryScoreThreshold: 4
     },
     admission: {
-      maxConcurrentCalls: 0
+      maxConcurrentCalls: 0,
+      maxOutgoingPerUser: 1
     },
     rollout: {
       percent: 100
@@ -253,7 +257,8 @@ export function resolveCallReliabilityConfig(env = process.env) {
       recoveryScoreThreshold: bounded('degrade', 'recoveryScoreThreshold')
     },
     admission: {
-      maxConcurrentCalls: bounded('admission', 'maxConcurrentCalls')
+      maxConcurrentCalls: bounded('admission', 'maxConcurrentCalls'),
+      maxOutgoingPerUser: bounded('admission', 'maxOutgoingPerUser')
     },
     rollout: {
       percent: envInt(env, 'CALL_ROLLOUT_PERCENT', CALL_RELIABILITY_BOUNDS.rolloutPercent, base.rollout.percent)

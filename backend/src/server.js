@@ -357,6 +357,10 @@ export function createCallServer({
     enabled: callReliabilityConfig.flags.admissionControl,
     maxConcurrentCalls: callReliabilityConfig.admission.maxConcurrentCalls
   });
+  // One outgoing call per account at a time, whatever the admission cap says.
+  callEngine.setOutgoingLimit({
+    maxOutgoingPerUser: callReliabilityConfig.admission.maxOutgoingPerUser
+  });
   // Ring retries are bounded by the call-reliability config, and off unless the incoming-call
   // flag is on. A dropped push is otherwise a missed call nobody can explain.
   const ringRetry = new RingRetryScheduler({

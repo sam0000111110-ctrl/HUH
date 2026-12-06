@@ -115,6 +115,25 @@ export class AuthoritativeCallEngine {
     this.admission = { enabled: Boolean(enabled), maxConcurrentCalls: Number.isFinite(cap) && cap > 0 ? cap : 0 };
   }
 
+  /**
+   * How many calls one account may have outgoing at the same time. Set once at boot from
+   * CALL_MAX_OUTGOING_PER_USER (default 1). Calls already running are never touched: this only
+   * refuses a NEW one.
+   */
+  setOutgoingLimit({ maxOutgoingPerUser = 1 } = {}) {
+    const cap = Math.floor(Number(maxOutgoingPerUser));
+    this.outgoingLimit = { maxOutgoingPerUser: Number.isFinite(cap) && cap > 0 ? cap : 1 };
+  }
+
+  _outgoingCallCount(uid) {
+    let n = 0;
+    for (const call of this.calls.values()) {
+      if (call.callerId !== String(uid)) continue;
+      if (call.status === CALL_STATUS.DIALING || call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING) n++;
+    }
+    return n;
+  }
+
   _inProgressCallCount() {
     let n = 0;
     for (const call of this.calls.values()) {
@@ -526,6 +545,16 @@ export class AuthoritativeCallEngine {
         'الخدمة مزدحمة الآن. حاول مرة تانية بعد قليل، مكالمتك لم تبدأ ولم يُخصم منك شيء.',
         503,
         { retryAfterSeconds: 15 }
+      );
+    }
+    // One outgoing call at a time per account: a double tap or a second ring would otherwise tie
+    // up two calls, bill two minutes and leave one of them ringing nobody.
+    const outgoingLimit = this.outgoingLimit?.maxOutgoingPerUser || 1;
+    if (this._outgoingCallCount(callerId) >= outgoingLimit) {
+      throw new CallEngineError(
+        'CALL_ALREADY_IN_PROGRESS',
+        'عندك مكالمة شغّالة بالفعل. اقفلها الأول وبعدين ابدأ مكالمة جديدة، مفيش حاجة اتخصمت.',
+        409
       );
     }
     this._checkAndRecordRateLimit(callerId, nowMs);
