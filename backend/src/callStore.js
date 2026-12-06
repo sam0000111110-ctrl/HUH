@@ -95,7 +95,16 @@ export class PostgresCallStore {
     await this.init();
     const [cfgRes, sessRes, alertRes, logRes] = await Promise.all([
       this.pool.query(`SELECT config_json FROM call_governance_config WHERE id = 1`),
-      this.pool.query(`SELECT payload_json FROM call_sessions ORDER BY updated_at DESC LIMIT 2000`),
+      // The budget stop and the daily/monthly minute caps are counted over this.calls, so the
+      // whole current UTC month must be loaded, not only the newest 2000 rows. Older rows still
+      // come in up to the 2000 limit for history. Rows are keyed by callId when hydrated.
+      this.pool.query(
+        `(SELECT payload_json, updated_at FROM call_sessions
+            WHERE updated_at >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+         UNION
+         (SELECT payload_json, updated_at FROM call_sessions ORDER BY updated_at DESC LIMIT 2000)
+         ORDER BY updated_at DESC`
+      ),
       this.pool.query(`SELECT payload_json FROM call_alerts ORDER BY created_at DESC LIMIT 200`),
       this.pool.query(`SELECT payload_json FROM call_completions ORDER BY logged_at DESC LIMIT 2000`)
     ]);

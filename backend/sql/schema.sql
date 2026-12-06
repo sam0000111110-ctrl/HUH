@@ -244,6 +244,8 @@ CREATE TABLE IF NOT EXISTS call_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_call_sessions_status ON call_sessions (status, updated_at DESC);
+-- Boot loads every call of the current month for the budget/minute caps, so this read must not scan.
+CREATE INDEX IF NOT EXISTS idx_call_sessions_updated_at ON call_sessions (updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS call_alerts (
     alert_id TEXT PRIMARY KEY,
