@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Grund für den Not-Aus</string>
     <string name="live_emergency_safety">Not-Aus zum Schutz der Sicherheit (+18)</string>
     <string name="live_stop_now">Stream sofort stoppen</string>
-    <string name="tx_demo_daily_free">Kostenlose tägliche Anmeldebelohnung</string>
-    <string name="tx_demo_gift_sent">Geschenk gesendet (Goldener Eiffelturm) in Sara Al-Qahtanis Stream</string>
-    <string name="tx_demo_mission">Mission erfüllt: Live-Stream angesehen (+35 Punkte)</string>
-    <string name="tx_demo_purchase">Gold-Paket gekauft (500 Diamantpunkte)</string>
-    <string name="tx_demo_call">Privater Videoanruf (3 Minuten)</string>
-    <string name="tx_demo_commission">Provision für Unteragenten (aktive Empfehlung)</string>
-    <string name="tx_demo_match">Zufälliges Matching mit Länderfilter (Saudi-Arabien)</string>
     <string name="tx_back">Zurück</string>
     <string name="tx_title">Transaktionen und Punkte 📜</string>
     <string name="tx_subtitle">Eine detaillierte Zeitleiste aller Einnahmen und Ausgaben</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Dein Konto wird geladen...</string>
     <string name="startup_profile_slow">Das dauert länger als üblich. Prüfe deine Verbindung; die App macht von selbst weiter, sobald sie wieder da ist.</string>
     <string name="friends_load_failed">Freunde konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="tx_load_failed">Der Transaktionsverlauf konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
 </resources>

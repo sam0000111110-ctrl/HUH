@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -36,7 +37,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -62,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,7 +81,6 @@ import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.AyerSurface
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.HuhTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,78 +100,19 @@ fun TransactionHistoryScreen(
 ) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val walletLoadState by viewModel.walletLoadState.collectAsStateWithLifecycle()
+    // The history comes from the local database, which the server summary keeps current.
+    LaunchedEffect(Unit) { viewModel.refreshWallet() }
 
     var selectedFilter by remember { mutableStateOf(TransactionFilterType.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    // Fallback transactions if Room DB has not accumulated history yet
-    val demoDailyFree = stringResource(R.string.tx_demo_daily_free)
-    val demoGiftSent = stringResource(R.string.tx_demo_gift_sent)
-    val demoMission = stringResource(R.string.tx_demo_mission)
-    val demoPurchase = stringResource(R.string.tx_demo_purchase)
-    val demoCall = stringResource(R.string.tx_demo_call)
-    val demoCommission = stringResource(R.string.tx_demo_commission)
-    val demoMatch = stringResource(R.string.tx_demo_match)
+    // No stand-in rows: an empty history is empty. Anything else would show the user money
+    // movements that never happened.
     val displayTransactions = remember(transactions, selectedFilter, searchQuery) {
-        val baseList = if (transactions.isEmpty()) {
-            listOf(
-                PointTransaction(
-                    id = 1,
-                    type = "DAILY_FREE",
-                    amount = 10,
-                    description = demoDailyFree,
-                    timestamp = System.currentTimeMillis() - 3600000L * 2
-                ),
-                PointTransaction(
-                    id = 2,
-                    type = "GIFT_SENT",
-                    amount = -50,
-                    description = demoGiftSent,
-                    timestamp = System.currentTimeMillis() - 3600000L * 5
-                ),
-                PointTransaction(
-                    id = 3,
-                    type = "MISSION_REWARD",
-                    amount = 35,
-                    description = demoMission,
-                    timestamp = System.currentTimeMillis() - 3600000L * 8
-                ),
-                PointTransaction(
-                    id = 4,
-                    type = "PACKAGE_PURCHASE",
-                    amount = 500,
-                    description = demoPurchase,
-                    timestamp = System.currentTimeMillis() - 3600000L * 24
-                ),
-                PointTransaction(
-                    id = 5,
-                    type = "CALL_SPENT",
-                    amount = -75,
-                    description = demoCall,
-                    timestamp = System.currentTimeMillis() - 3600000L * 30
-                ),
-                PointTransaction(
-                    id = 6,
-                    type = "AGENCY_COMMISSION",
-                    amount = 120,
-                    description = demoCommission,
-                    timestamp = System.currentTimeMillis() - 3600000L * 48
-                ),
-                PointTransaction(
-                    id = 7,
-                    type = "RANDOM_MATCH",
-                    amount = -5,
-                    description = demoMatch,
-                    timestamp = System.currentTimeMillis() - 3600000L * 72
-                )
-            )
-        } else {
-            transactions
-        }
-
-        baseList.filter { item ->
+        transactions.filter { item ->
             val matchesFilter = when (selectedFilter) {
                 TransactionFilterType.ALL -> true
                 TransactionFilterType.EARNINGS_ONLY -> item.amount > 0
@@ -182,13 +127,11 @@ fun TransactionHistoryScreen(
     }
 
     val totalEarned = remember(transactions) {
-        val list = if (transactions.isEmpty()) listOf(10, 35, 500, 120) else transactions.filter { it.amount > 0 }.map { it.amount }
-        list.sum()
+        transactions.filter { it.amount > 0 }.sumOf { it.amount }
     }
 
     val totalSpent = remember(transactions) {
-        val list = if (transactions.isEmpty()) listOf(50, 75, 5) else transactions.filter { it.amount < 0 }.map { -it.amount }
-        list.sum()
+        transactions.filter { it.amount < 0 }.sumOf { -it.amount }
     }
 
     Column(
@@ -239,10 +182,12 @@ fun TransactionHistoryScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = {
+                        // This used to wait 800 ms and change nothing. It now asks the server for
+                        // the wallet summary, and the empty state says so if that fails.
                         if (!isRefreshing) {
                             coroutineScope.launch {
                                 isRefreshing = true
-                                delay(800)
+                                viewModel.refreshWallet()
                                 isRefreshing = false
                             }
                         }
@@ -279,7 +224,7 @@ fun TransactionHistoryScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "${userProfile?.pointsBalance ?: 250}",
+                            text = userProfile?.pointsBalance?.toString() ?: "—",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = AyerGold
@@ -457,8 +402,73 @@ fun TransactionHistoryScreen(
                 }
             }
 
-            // Empty State
-            if (displayTransactions.isEmpty()) {
+            // Empty State: a failed load is not "you have no transactions".
+            if (displayTransactions.isEmpty() && walletLoadState == AyerViewModel.WalletLoadState.LOADING) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = HuhTheme.colors.primary)
+                    }
+                }
+            } else if (displayTransactions.isEmpty() && walletLoadState == AyerViewModel.WalletLoadState.FAILED) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp)
+                            .testTag("transactions_load_failed"),
+                        colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = null,
+                                tint = HuhTheme.colors.textTertiary,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = stringResource(R.string.tx_load_failed),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HuhTheme.colors.textPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    if (!isRefreshing) {
+                                        coroutineScope.launch {
+                                            isRefreshing = true
+                                            viewModel.refreshWallet()
+                                            isRefreshing = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("retry_transactions_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.live_retry),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (displayTransactions.isEmpty()) {
                 item {
                     Card(
                         modifier = Modifier

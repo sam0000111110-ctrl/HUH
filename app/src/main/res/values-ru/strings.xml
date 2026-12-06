@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Причина экстренной остановки</string>
     <string name="live_emergency_safety">Экстренная остановка для защиты безопасности (+18)</string>
     <string name="live_stop_now">Остановить трансляцию сейчас</string>
-    <string name="tx_demo_daily_free">Бесплатная награда за ежедневный вход</string>
-    <string name="tx_demo_gift_sent">Подарок отправлен (Золотая Эйфелева башня) в трансляции Сары Аль-Кахтани</string>
-    <string name="tx_demo_mission">Награда за задание: просмотр трансляции (+35 баллов)</string>
-    <string name="tx_demo_purchase">Куплен золотой пакет (500 алмазных баллов)</string>
-    <string name="tx_demo_call">Приватный видеозвонок (3 минуты)</string>
-    <string name="tx_demo_commission">Комиссия субагентов (активный реферал)</string>
-    <string name="tx_demo_match">Случайный поиск с фильтром по стране (Саудовская Аравия)</string>
     <string name="tx_back">Назад</string>
     <string name="tx_title">Транзакции и баллы 📜</string>
     <string name="tx_subtitle">Подробная история всех начислений и трат</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Загружаем аккаунт...</string>
     <string name="startup_profile_slow">Это занимает больше времени, чем обычно. Проверьте подключение: приложение продолжит само, когда оно вернётся.</string>
     <string name="friends_load_failed">Не удалось загрузить список друзей. Проверьте соединение и повторите попытку.</string>
+    <string name="tx_load_failed">Не удалось загрузить историю операций. Проверьте соединение и повторите попытку.</string>
 </resources>

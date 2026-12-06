@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Motivo de la parada de emergencia</string>
     <string name="live_emergency_safety">Parada de emergencia para proteger la seguridad (+18)</string>
     <string name="live_stop_now">Detener la transmisión ahora</string>
-    <string name="tx_demo_daily_free">Recompensa diaria gratuita por conectarse</string>
-    <string name="tx_demo_gift_sent">Regalo enviado (Torre Eiffel dorada) en la transmisión de Sara Al-Qahtani</string>
-    <string name="tx_demo_mission">Recompensa de misión: viste la transmisión en vivo (+35 puntos)</string>
-    <string name="tx_demo_purchase">Paquete de oro comprado (500 puntos de diamante)</string>
-    <string name="tx_demo_call">Videollamada privada (3 minutos)</string>
-    <string name="tx_demo_commission">Comisión de subagentes (referido activo)</string>
-    <string name="tx_demo_match">Emparejamiento aleatorio con filtro de país (Arabia Saudita)</string>
     <string name="tx_back">Atrás</string>
     <string name="tx_title">Transacciones y puntos 📜</string>
     <string name="tx_subtitle">Una línea de tiempo detallada de cada ingreso y gasto</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Cargando tu cuenta...</string>
     <string name="startup_profile_slow">Está tardando más de lo normal. Comprueba tu conexión; la app continúa sola cuando vuelva.</string>
     <string name="friends_load_failed">No se pudo cargar tu lista de amigos. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="tx_load_failed">No se pudo cargar tu historial de transacciones. Revisa tu conexión e inténtalo de nuevo.</string>
 </resources>
