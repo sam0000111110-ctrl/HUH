@@ -486,7 +486,7 @@ fun UserIdentityHeaderCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    val formattedUserId = "AYER-${userProfile.id * 8921 + 1000}"
+                    val formattedUserId = "HUH-${userProfile.id * 8921 + 1000}"
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(

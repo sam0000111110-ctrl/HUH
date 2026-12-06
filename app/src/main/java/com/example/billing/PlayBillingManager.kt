@@ -40,7 +40,7 @@ class PlayBillingManager(
         // The VIP plan. Its SKU has to exist in the Play Console before the server reports the
         // subscription enabled, so querying it while the feature is off is never attempted.
         val SUBSCRIPTION_PRODUCT_IDS = listOf(
-            "ayer_sub_monthly"
+            "huh_sub_monthly"
         )
         val COIN_PRODUCT_IDS = listOf(
             "ayer_coins_100",

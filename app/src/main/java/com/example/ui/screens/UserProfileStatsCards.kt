@@ -913,7 +913,7 @@ fun UserPointsBalanceCard(
                             color = HuhTheme.colors.textPrimary
                         )
                         Text(
-                            text = "Ayer Coins Wallet",
+                            text = "HUH Coins Wallet",
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textTertiary
                         )

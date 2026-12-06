@@ -502,7 +502,7 @@ fun UserProfileScreen(
             userProfile.country,
             userProfile.pointsBalance,
             engagementState.dailyStreakDays,
-            "AYER-${userProfile.id * 8921 + 1000}",
+            "HUH-${userProfile.id * 8921 + 1000}",
             "https://ayer.app/u/${userProfile.id}"
         )
 
@@ -790,7 +790,7 @@ fun UserProfileScreen(
         }
 
         if (showReportUserBottomSheet) {
-            val reportTargetUid = userProfile.uid.ifBlank { "AYER-${userProfile.id * 8921 + 1000}" }
+            val reportTargetUid = userProfile.uid.ifBlank { "HUH-${userProfile.id * 8921 + 1000}" }
             ReportUserBottomSheet(
                 targetUserId = reportTargetUid,
                 targetUserName = userProfile.name,

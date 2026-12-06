@@ -4,7 +4,7 @@ This is the path from a signed AAB on your PC to a build a small group can insta
 
 ## 1. Create the app in Play Console
 1. Play Console → **Create app**.
-2. App name: `Ayer`. Default language: Arabic.
+2. App name: `HUH`. Default language: Arabic.
 3. App or game: **App**. Free or paid: **Free**.
 4. Accept the declarations, then **Create app**.
 
@@ -36,3 +36,43 @@ Internal testing will not go live until these are done, and they are the ones th
 
 ## 5. When it works
 Internal testing is unlimited in tester count but the build still goes through review. Once the testers confirm the flows in `docs/real-device-test.md`, promote the same release to **Closed** and then **Production**; do not rebuild unless something changed.
+
+## If the applicationId moves off `com.aistudio.ayer.live` (decision-ready)
+
+The applicationId is the app's permanent identity in Play and Firebase. Today it is
+`com.aistudio.ayer.live`, in three places in this repo:
+
+- `app/build.gradle.kts:38` (`applicationId`)
+- `backend/src/server.js:856,936` and `backend/src/playReconciliation.js:41` (the default when
+  `ANDROID_PACKAGE_NAME` is unset; Play purchase verification sends it)
+- `web/index.html:44-45` and `web/privacy.html:6` (the Play link and the policy header)
+
+Nothing in LiveKit references it: the backend mints tokens by user id, and the webhook is a
+server-side URL.
+
+### What it would break, and what must be recreated
+
+| Piece | What happens | What must be done |
+|---|---|---|
+| Play Console listing | The package name is **permanent once the first AAB is uploaded**. There is no rename: a new package is a new app listing with no installs, reviews or ranking | Decide **before** the first upload. After it, the only paths are keeping the old package forever, or publishing a second app and asking users to move |
+| Firebase Android app | `google-services.json` is bound to the package name; Firebase rejects the new one until a matching Android app exists | Create the new Android app in the same Firebase project, download the new `google-services.json`, keep the old one only if the old package is still shipped |
+| Firebase Auth (Google sign-in) | Google sign-in matches the package name and the signing certificate's SHA-1/SHA-256 | Add the new package plus both fingerprints to the OAuth client; with Play App Signing, the fingerprint is Google's, taken from the Play Console |
+| App Check (Play Integrity) | Registered per package name | Register the new package for Play Integrity, and re-check the token on the backend |
+| FCM | Tokens are issued per app instance and app id | Nothing to migrate; devices register again on first launch. `google-services.json` must be the new one |
+| Crashlytics / Analytics | Keyed to the Firebase app | New Firebase app entry; old data stays under the old app |
+| Play Billing | Products, base plans and purchase tokens are per package | Recreate every product (coin packs and `huh_sub_monthly`) under the new package; purchase tokens from the old package are not valid for the new one |
+| Backend purchase verification | Uses `ANDROID_PACKAGE_NAME`, defaulting to the old value | Set `ANDROID_PACKAGE_NAME` to the new package and restart; leaving the default would reject every purchase |
+| Web pages | The Play link and the policy header name the package | Update `web/index.html` and `web/privacy.html` |
+| Play App Signing key | A new package gets its own signing key | New upload key/certificate in CI; the old one signs nothing once the old package is retired |
+| Installed users | An app with a different applicationId is a different app to Android | No in-place upgrade: users must install the new one; the old one can only be updated under its own package |
+
+### The decision this doc is waiting on
+
+- **Move now, before the first upload.** Cost: one Firebase Android app, one OAuth client update,
+  one App Check registration, new product ids (not yet created), and the package string in three
+  files here. Nothing is live, so nothing is lost.
+- **Keep `com.aistudio.ayer.live`.** Cost: the package keeps the old brand in the Play URL and in
+  every install path forever, because it cannot change later.
+
+It must happen before the first upload and never after. That is the whole reason this is written
+down now rather than when it is convenient.

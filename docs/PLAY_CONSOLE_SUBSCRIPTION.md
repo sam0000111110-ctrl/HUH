@@ -9,7 +9,7 @@
 Play Console ← تطبيقك (com.aistudio.ayer.live) ← Monetize ← Products ← Subscriptions ←
 Create subscription.
 
-- **Product ID**: `ayer_sub_monthly` (حرفياً، الكود يتحقق منه على الخادم)
+- **Product ID**: `huh_sub_monthly` (حرفياً، الكود يتحقق منه على الخادم). الاسم القديم `ayer_sub_monthly` أُلغي مع تغيير العلامة، ولم يُنشأ في Play Console قط، فلا تنشئه.
 - **Name**: عضوية VIP الشهرية
 - **Base plan ID**: `monthly`
 - **Billing period**: Monthly
