@@ -1556,4 +1556,5 @@
     <string name="err_account_delete_reauth">Melde dich erneut an und versuche dann, dein Konto zu löschen.</string>
     <string name="err_account_delete_profile_failed">Deine Profildaten konnten nicht entfernt werden, das Anmeldekonto bleibt bestehen. Versuche es erneut.</string>
     <string name="err_account_delete_auth_failed">Deine Daten wurden gelöscht, das Anmeldekonto konnte aber nicht entfernt werden. Versuche es erneut.</string>
+    <string name="perm_open_settings">Einstellungen öffnen</string>
 </resources>

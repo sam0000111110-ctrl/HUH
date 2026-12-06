@@ -1556,4 +1556,5 @@
     <string name="err_account_delete_reauth">Vuelve a iniciar sesión y reintenta eliminar tu cuenta.</string>
     <string name="err_account_delete_profile_failed">No se pudieron eliminar los datos de tu perfil, así que la cuenta de acceso sigue existiendo. Inténtalo otra vez.</string>
     <string name="err_account_delete_auth_failed">Tus datos se eliminaron, pero no se pudo eliminar la cuenta de acceso. Reintenta para terminar.</string>
+    <string name="perm_open_settings">Abrir ajustes</string>
 </resources>
