@@ -57,6 +57,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.R
 import com.example.data.model.GiftItem
 import com.example.ui.theme.AyerCyan
@@ -344,13 +347,29 @@ private fun CenterGiftHeroStage(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(90.dp)
                 ) {
-                    Text(
-                        text = gift.emoji,
-                        fontSize = 68.sp,
-                        modifier = Modifier
-                            .scale(pulseScale)
-                            .rotate(sin(pulseScale * 8f) * 6f)
-                    )
+                    val animContext = LocalContext.current
+                    val animRes = remember(gift.id, gift.animationKey) {
+                        com.example.data.repository.GiftCatalogMapper.animationResourceName(gift)
+                            ?.let { animContext.resources.getIdentifier(it, "raw", animContext.packageName) }
+                            ?: 0
+                    }
+                    if (animRes != 0) {
+                        // Bundled Lottie (Animated Noto Emoji, CC BY 4.0): played once; no asset means the emoji below.
+                        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animRes))
+                        LottieAnimation(
+                            composition = composition,
+                            iterations = 1,
+                            modifier = Modifier.size(90.dp)
+                        )
+                    } else {
+                        Text(
+                            text = gift.emoji,
+                            fontSize = 68.sp,
+                            modifier = Modifier
+                                .scale(pulseScale)
+                                .rotate(sin(pulseScale * 8f) * 6f)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
