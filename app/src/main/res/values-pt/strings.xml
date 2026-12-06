@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Não foi possível carregar esta conversa. Verifique sua conexão e tente de novo.</string>
     <string name="store_prices_stale">Não foi possível atualizar a lista de preços. Os preços mostrados podem não ser os atuais.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Presentes (%1$d)</string>
+    <string name="admq_gifts_title">Preços dos presentes</string>
+    <string name="admq_gifts_body">Altere o preço de um presente ou desative-o. Vale a partir do próximo pedido, sem atualizar o app.</string>
+    <string name="admq_gifts_price">Preço</string>
+    <string name="admq_save_gifts">Salvar presentes</string>
+    <string name="vm_gifts_saved">Preços dos presentes salvos ✅</string>
+    <string name="vm_gifts_save_failed">Não foi possível salvar os presentes</string>
+    <string name="vm_gifts_super_admin_only">Só um superadministrador pode editar presentes</string>
 </resources>

@@ -1131,6 +1131,17 @@ interface BackendPlatformApi {
         @Body body: UpdateBadgeLevelsRequestDto
     ): Response<BadgeLevelsResponseDto>
 
+    @GET("api/admin/gifts")
+    suspend fun getGiftCatalogAdmin(
+        @Header("Authorization") bearerToken: String
+    ): Response<AdminGiftCatalogDto>
+
+    @PUT("api/admin/gifts")
+    suspend fun updateGiftCatalogAdmin(
+        @Header("Authorization") bearerToken: String,
+        @Body body: AdminGiftCatalogDto
+    ): Response<AdminGiftCatalogDto>
+
     @GET("api/admin/badges/users")
     suspend fun listAdminBadgeUsers(
         @Header("Authorization") bearerToken: String,

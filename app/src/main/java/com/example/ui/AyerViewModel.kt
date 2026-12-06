@@ -156,6 +156,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     internal val _adminBadgeLevels = MutableStateFlow<List<com.example.data.remote.BadgeLevelDto>>(emptyList())
     val adminBadgeLevels: StateFlow<List<com.example.data.remote.BadgeLevelDto>> = _adminBadgeLevels.asStateFlow()
+    internal val _adminGifts = MutableStateFlow<List<com.example.data.remote.AdminGiftDto>>(emptyList())
+    val adminGifts: StateFlow<List<com.example.data.remote.AdminGiftDto>> = _adminGifts.asStateFlow()
 
     internal val _adminHostApplications = MutableStateFlow<List<com.example.data.remote.BackendUserDto>>(emptyList())
     val adminHostApplications: StateFlow<List<com.example.data.remote.BackendUserDto>> = _adminHostApplications.asStateFlow()

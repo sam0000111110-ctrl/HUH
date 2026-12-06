@@ -63,6 +63,7 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.BackendUserDto
+import com.example.data.remote.AdminGiftDto
 import com.example.data.remote.BadgeLevelDto
 import com.example.data.remote.BadgeUserDto
 import com.example.data.remote.ModerationReportDto
@@ -85,7 +86,8 @@ private enum class AdminQueueSection(val key: String) {
     USER_STATUS("user_status"),
     ROLES("roles"),
     AUDIT_LOGS("audit_logs"),
-    BADGES("badges")
+    BADGES("badges"),
+    GIFTS("gifts")
 }
 
 @Composable
@@ -108,7 +110,9 @@ fun AdminPlatformQueuesTab(
     onReviewModerationSample: (sampleId: String, decision: String, note: String?) -> Unit = { _, _, _ -> },
     badgeUsers: List<BadgeUserDto> = emptyList(),
     badgeLevels: List<BadgeLevelDto> = emptyList(),
-    onSaveBadgeLevels: (List<BadgeLevelDto>) -> Unit = {}
+    onSaveBadgeLevels: (List<BadgeLevelDto>) -> Unit = {},
+    gifts: List<AdminGiftDto> = emptyList(),
+    onSaveGifts: (List<AdminGiftDto>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val effectiveRole = if (adminRole in AdminRoleScopes.ASSIGNABLE_ROLES) adminRole else AdminRoleScopes.SUPER_ADMIN
@@ -124,6 +128,7 @@ fun AdminPlatformQueuesTab(
             if (AdminRoleScopes.canWriteAgencyRoles(effectiveRole)) add(AdminQueueSection.ROLES)
             if (AdminRoleScopes.canReadAuditLogs(effectiveRole)) add(AdminQueueSection.AUDIT_LOGS)
             if (AdminRoleScopes.canReadBadges(effectiveRole)) add(AdminQueueSection.BADGES)
+            if (AdminRoleScopes.canReadEconomyConfig(effectiveRole)) add(AdminQueueSection.GIFTS)
         }
     }
 
@@ -198,6 +203,7 @@ fun AdminPlatformQueuesTab(
                         AdminQueueSection.ROLES -> stringResource(R.string.admq_tab_agencies)
                         AdminQueueSection.AUDIT_LOGS -> stringResource(R.string.admq_tab_audit, auditLogs.size)
                         AdminQueueSection.BADGES -> stringResource(R.string.admq_tab_badges, badgeUsers.size)
+                        AdminQueueSection.GIFTS -> stringResource(R.string.admq_tab_gifts, gifts.size)
                     }
                     FilterChip(
                         selected = selectedSection == sec,
@@ -731,6 +737,16 @@ fun AdminPlatformQueuesTab(
                 }
             }
 
+            AdminQueueSection.GIFTS -> {
+                item {
+                    GiftCatalogEditorCard(
+                        gifts = gifts,
+                        canEdit = AdminRoleScopes.canWriteEconomyConfig(effectiveRole),
+                        onSave = onSaveGifts
+                    )
+                }
+            }
+
             AdminQueueSection.BADGES -> {
                 item {
                     BadgeLevelsEditorCard(
@@ -878,6 +894,108 @@ private fun BadgeLevelsEditorCard(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(stringResource(R.string.admq_save_badges), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Gift prices and availability. Only the price and the on/off switch are editable: the id, names,
+ * tier and asset keys stay as the server has them, and the whole list goes back because the server
+ * replaces the catalog. The server checks every value again and audits the change.
+ */
+@Composable
+private fun GiftCatalogEditorCard(
+    gifts: List<AdminGiftDto>,
+    canEdit: Boolean,
+    onSave: (List<AdminGiftDto>) -> Unit
+) {
+    var priceInputs by remember(gifts) {
+        mutableStateOf(gifts.associate { it.giftId to it.coinsCost.toString() })
+    }
+    var activeInputs by remember(gifts) {
+        mutableStateOf(gifts.associate { it.giftId to it.isActive })
+    }
+    val prices = gifts.map { priceInputs[it.giftId]?.toIntOrNull() }
+    val anyActive = gifts.any { activeInputs[it.giftId] ?: it.isActive }
+    val valid = gifts.isNotEmpty() && prices.all { it != null && it > 0 } && anyActive
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("gift_catalog_editor_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+        border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                stringResource(R.string.admq_gifts_title),
+                color = AyerGold,
+                fontWeight = FontWeight.Black,
+                fontSize = 14.sp
+            )
+            Text(
+                stringResource(R.string.admq_gifts_body),
+                color = HuhTheme.colors.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            gifts.forEach { gift ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "${gift.emoji} ${gift.name}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(96.dp)
+                    )
+                    OutlinedTextField(
+                        value = priceInputs[gift.giftId] ?: "",
+                        onValueChange = { v -> priceInputs = priceInputs + (gift.giftId to v.filter { c -> c.isDigit() }.take(7)) },
+                        label = { Text(stringResource(R.string.admq_gifts_price), fontSize = 10.sp) },
+                        enabled = canEdit,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("gift_price_input_${gift.giftId}")
+                    )
+                    Switch(
+                        checked = activeInputs[gift.giftId] ?: gift.isActive,
+                        onCheckedChange = { on -> activeInputs = activeInputs + (gift.giftId to on) },
+                        enabled = canEdit,
+                        modifier = Modifier.testTag("gift_active_switch_${gift.giftId}")
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            if (canEdit) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = {
+                        onSave(
+                            gifts.map { gift ->
+                                gift.copy(
+                                    coinsCost = priceInputs[gift.giftId]?.toIntOrNull() ?: gift.coinsCost,
+                                    isActive = activeInputs[gift.giftId] ?: gift.isActive
+                                )
+                            }
+                        )
+                    },
+                    enabled = valid,
+                    colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("gift_catalog_save_btn")
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.admq_save_gifts), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }

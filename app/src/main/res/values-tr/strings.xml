@@ -1566,4 +1566,12 @@
     <string name="chat_thread_load_failed">Bu sohbet yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="store_prices_stale">Fiyat listesi güncellenemedi. Gösterilen fiyatlar güncel olmayabilir.</string>
     <string name="profile_vip_badge">VIP</string>
+    <string name="admq_tab_gifts">Hediyeler (%1$d)</string>
+    <string name="admq_gifts_title">Hediye fiyatları</string>
+    <string name="admq_gifts_body">Bir hediyenin fiyatını değiştirin veya kapatın. Uygulama güncellemesi olmadan bir sonraki istekten itibaren geçerlidir.</string>
+    <string name="admq_gifts_price">Fiyat</string>
+    <string name="admq_save_gifts">Hediyeleri kaydet</string>
+    <string name="vm_gifts_saved">Hediye fiyatları kaydedildi ✅</string>
+    <string name="vm_gifts_save_failed">Hediyeler kaydedilemedi</string>
+    <string name="vm_gifts_super_admin_only">Hediyeleri yalnızca süper yönetici düzenleyebilir</string>
 </resources>

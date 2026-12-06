@@ -86,3 +86,24 @@ data class GiftFeedEntryDto(
 data class GiftFeedResponseDto(
     val gifts: List<GiftFeedEntryDto> = emptyList()
 )
+
+/** One row of the admin catalog (`GET /api/admin/gifts`): the public fields plus availability. */
+@JsonClass(generateAdapter = true)
+data class AdminGiftDto(
+    val giftId: String,
+    val name: String,
+    val nameEn: String = "",
+    val emoji: String = "",
+    val coinsCost: Int,
+    val tier: String = "STANDARD",
+    val animationKey: String = "",
+    val soundKey: String = "",
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true
+)
+
+/** Body and answer of `PUT /api/admin/gifts`: the whole catalog replaces the old one. */
+@JsonClass(generateAdapter = true)
+data class AdminGiftCatalogDto(
+    val gifts: List<AdminGiftDto> = emptyList()
+)

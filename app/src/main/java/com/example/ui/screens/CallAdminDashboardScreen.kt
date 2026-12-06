@@ -135,6 +135,7 @@ fun CallAdminDashboardScreen(
     val auditLogsQueue by viewModel.adminAuditLogs.collectAsStateWithLifecycle()
     val badgeUsersQueue by viewModel.adminBadgeUsers.collectAsStateWithLifecycle()
     val badgeLevelsQueue by viewModel.adminBadgeLevels.collectAsStateWithLifecycle()
+    val giftsQueue by viewModel.adminGifts.collectAsStateWithLifecycle()
 
     val rawRole = userProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
     val displayRole = if (rawRole == AdminRoleScopes.NONE) AdminRoleScopes.SUPER_ADMIN else rawRole
@@ -328,7 +329,9 @@ fun CallAdminDashboardScreen(
                     },
                     badgeUsers = badgeUsersQueue,
                     badgeLevels = badgeLevelsQueue,
-                    onSaveBadgeLevels = { levels -> viewModel.saveBadgeLevelsFromAdmin(levels) }
+                    onSaveBadgeLevels = { levels -> viewModel.saveBadgeLevelsFromAdmin(levels) },
+                    gifts = giftsQueue,
+                    onSaveGifts = { gifts -> viewModel.saveGiftCatalogFromAdmin(gifts) }
                 )
             }
         }
