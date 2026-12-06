@@ -2390,9 +2390,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
   if (String(process.env.REDIS_URL || '').trim()) {
     console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits, the match queue and call state stay per process. Run a single instance.');
-  const pgSslWarning = postgresSslWarning(env);
-  if (pgSslWarning) console.warn(`[ayer-calls-backend] ${pgSslWarning}`);
   }
+  const pgSslWarning = postgresSslWarning(process.env);
+  if (pgSslWarning) console.warn(`[ayer-calls-backend] ${pgSslWarning}`);
   if (process.env.NODE_ENV === 'production' && String(process.env.APP_CHECK_MONEY_MODE || '').toLowerCase() !== 'enforce') {
     console.warn('[ayer-calls-backend] APP_CHECK_MONEY_MODE is not "enforce": coin and payout routes do not require a genuine-app proof');
   }
@@ -2401,9 +2401,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const problem of envProblems) console.error(`[ayer-calls-backend] CONFIG ERROR: ${problem}`);
     process.exit(1);
   }
+  // The rest of this block reads `env`; without this it was a ReferenceError at boot.
+  const env = process.env;
   const envWithDefaultStore = {
-    ...process.env,
-    DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
+    ...env,
+    DATA_FILE: env.DATABASE_URL ? '' : (env.DATA_FILE || './data/calls-store.json')
   };
   const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState, runContentPurgeNow, runRetentionPurgeNow } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
