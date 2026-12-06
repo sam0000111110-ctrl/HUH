@@ -1558,4 +1558,5 @@
     <string name="tx_load_failed">Riwayat transaksi gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
     <string name="gifts_feed_load_failed">Feed hadiah langsung gagal dimuat.</string>
     <string name="chat_thread_load_failed">Percakapan ini gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
+    <string name="store_prices_stale">Daftar harga gagal diperbarui. Harga yang tampil mungkin bukan harga saat ini.</string>
 </resources>

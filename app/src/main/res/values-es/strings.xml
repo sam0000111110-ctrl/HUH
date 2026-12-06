@@ -1558,4 +1558,5 @@
     <string name="tx_load_failed">No se pudo cargar tu historial de transacciones. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="gifts_feed_load_failed">No se pudo cargar el muro de regalos en directo.</string>
     <string name="chat_thread_load_failed">No se pudo cargar esta conversación. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="store_prices_stale">No se pudo actualizar la lista de precios. Es posible que los precios mostrados no sean los actuales.</string>
 </resources>

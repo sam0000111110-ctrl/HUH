@@ -471,6 +471,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     // The public gift feed and the gifts this account received. Both are public data on the
     // server; nothing here is private to the two people in a gift.
+    private val _pricingLoadFailed = MutableStateFlow(false)
+    /** True when the server price list could not be read, so the store is showing bundled prices. */
+    val pricingLoadFailed: StateFlow<Boolean> = _pricingLoadFailed.asStateFlow()
+
     private val _giftFeed = MutableStateFlow<List<com.example.data.repository.GiftFeedRow>>(emptyList())
     private val _giftFeedLoadFailed = MutableStateFlow(false)
     /** True when the public gift feed could not be read, so the strip can say so instead of vanishing. */
@@ -2484,10 +2488,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             repository.fetchMyRank()?.let { _myRank.value = it }
             refreshBoostStatus()
             applyGiftFeed(repository.fetchGiftFeed(catalog = catalog))
-            repository.fetchPricing()?.let { pricing ->
+            val pricing = repository.fetchPricing()
+            if (pricing != null) {
                 _serverPricing.value = pricing
                 // The store shows the VIP card only when the server has the plan on sale.
                 playBillingManager.setSubscriptionsEnabled(pricing.subscription != null)
+                _pricingLoadFailed.value = false
+            } else {
+                // The app falls back to its bundled prices, which may not be what the server
+                // charges today. The store says so instead of showing them as current.
+                _pricingLoadFailed.value = true
             }
             val myUid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
                 ?: userProfile.value?.uid.orEmpty()
