@@ -127,6 +127,7 @@ import com.example.ui.theme.AyerSecondary
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
+import com.example.util.openAppSettings
 @Composable
 fun LiveStreamBrowseList(
     viewModel: AyerViewModel,
@@ -401,12 +402,31 @@ fun LiveStreamBrowseList(
                     )
                 },
                 text = {
-                    Text(
-                        text = permissionDeniedExplanation
-                            ?: stringResource(R.string.live_permissions_body),
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 14.sp
-                    )
+                    Column {
+                        Text(
+                            text = permissionDeniedExplanation
+                                ?: stringResource(R.string.live_permissions_body),
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 14.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        // Android stops asking after the second refusal, so the retry button alone
+                        // is a dead end; this is the way out.
+                        TextButton(
+                            onClick = {
+                                showPermissionRationaleDialog = false
+                                openAppSettings(context)
+                            },
+                            modifier = Modifier.testTag("open_permission_settings_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.perm_open_settings),
+                                color = AyerPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
                 },
                 confirmButton = {
                     Button(

@@ -58,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +97,7 @@ import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.AyerSecondary
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.HuhTheme
+import com.example.util.openAppSettings
 import io.livekit.android.renderer.TextureViewRenderer
 import org.webrtc.EglBase
 import org.webrtc.RendererCommon
@@ -431,17 +433,32 @@ fun CallScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                     if (!permissionWarning.isNullOrBlank()) {
-                        Surface(
-                            color = Color(0xFFD50000).copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = permissionWarning,
-                                color = Color(0xFFFFCDD2),
-                                fontSize = 11.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                color = Color(0xFFD50000).copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = permissionWarning,
+                                    color = Color(0xFFFFCDD2),
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            // The warning already tells the user to enable it from settings;
+                            // this is the button that takes them there.
+                            TextButton(
+                                onClick = { openAppSettings(callContext) },
+                                modifier = Modifier.testTag("call_open_permission_settings")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.perm_open_settings),
+                                    color = AyerCyan,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                     }

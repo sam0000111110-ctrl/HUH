@@ -29,6 +29,6 @@ Status of work that needs a provider account or a human decision. Code-only item
 - `gradlew` and the wrapper jar are not in the repo (CI uses setup-gradle). Generate with `gradle wrapper` locally and commit if wanted.
 - Instrumented and release-build smoke tests (need a device).
 - Firestore indexes file (`firestore.indexes.json`) once queries that need composite indexes are confirmed on the real project.
-- Review Firestore rules where any signed-in user can read a collection (user email and date of birth).
+- Email and date of birth are no longer on the readable `users/{uid}` profile: the app writes them to `users/{uid}/private_settings/identity`, which only the owner and an admin may read, and deletes the old fields on the next sign-in sync (`FirestoreChatService.savePrivateIdentity`). `age_verifications/{uid}` holds the same two fields and is owner-or-admin only in `firestore.rules`. Still open: accounts that have not signed in since that change still carry `email` and `dob` on their profile document, so one scrub pass is needed before release; and `users/{uid}` is readable by any signed-in user unless `profileVisibility` is `PRIVATE_HIDDEN`, which has to stay true for every field added there later.
 - Replace the in-memory rate limiter with an edge/Redis limit before running several instances.
 - App Check enforcement stays off until real traffic is checked in the App Check metrics.

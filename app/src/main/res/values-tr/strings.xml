@@ -1556,4 +1556,5 @@
     <string name="err_account_delete_reauth">Tekrar giriş yap, sonra hesabını silmeyi yeniden dene.</string>
     <string name="err_account_delete_profile_failed">Profil verilerin silinemedi, bu yüzden giriş hesabı kaldı. Tekrar dene.</string>
     <string name="err_account_delete_auth_failed">Verilerin silindi, ama giriş hesabı kaldırılamadı. Tamamlamak için tekrar dene.</string>
+    <string name="perm_open_settings">Ayarları aç</string>
 </resources>

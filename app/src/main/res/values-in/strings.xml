@@ -1556,4 +1556,5 @@
     <string name="err_account_delete_reauth">Masuk lagi, lalu coba hapus akunmu sekali lagi.</string>
     <string name="err_account_delete_profile_failed">Data profilmu tidak bisa dihapus, jadi akun masuk masih ada. Coba lagi.</string>
     <string name="err_account_delete_auth_failed">Datamu sudah dihapus, tetapi akun masuk tidak bisa dihapus. Coba lagi untuk menyelesaikannya.</string>
+    <string name="perm_open_settings">Buka pengaturan</string>
 </resources>
