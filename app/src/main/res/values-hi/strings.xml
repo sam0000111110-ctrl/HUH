@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">सर्वर से कॉल रूम की जानकारी नहीं मिल सकी।</string>
     <string name="call_block_backend_policy">सर्वर ने बजट या उपयोग नीति के तहत कॉल अस्वीकार कर दी।</string>
     <string name="call_block_backend_error">सर्वर से कॉल शुरू नहीं हो सकी (%1$d)। बाद में फिर कोशिश करें।</string>
+    <string name="call_block_already_in_progress">आपकी एक कॉल पहले से चल रही है। पहले उसे खत्म करें, फिर नई कॉल शुरू करें। कुछ भी नहीं काटा गया।</string>
     <string name="call_block_backend_unreachable">सर्वर से कॉल की पुष्टि नहीं हो सकी। अपना इंटरनेट कनेक्शन जाँचें।</string>
     <string name="call_block_server_not_configured">कॉल सर्वर अभी ऑफ़लाइन है। कॉल शुरू नहीं हो सकी।</string>
     <string name="call_block_accept_user_calls_disabled">एडमिन ने किसी एक पक्ष के लिए कॉल रोक दी हैं।</string>

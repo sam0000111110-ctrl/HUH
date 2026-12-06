@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">Arama odası bilgileri sunucudan alınamadı.</string>
     <string name="call_block_backend_policy">Sunucu, bütçe veya kullanım politikası gereği aramayı reddetti.</string>
     <string name="call_block_backend_error">Arama sunucu üzerinden başlatılamadı (%1$d). Daha sonra tekrar deneyin.</string>
+    <string name="call_block_already_in_progress">Zaten devam eden bir aramanız var. Önce onu bitirin, sonra yenisini başlatın. Hiçbir ücret alınmadı.</string>
     <string name="call_block_backend_unreachable">Arama sunucuda doğrulanamadı. İnternet bağlantınızı kontrol edin.</string>
     <string name="call_block_server_not_configured">Arama sunucusu şu anda çevrimdışı. Arama başlatılamadı.</string>
     <string name="call_block_accept_user_calls_disabled">Aramalar taraflardan biri için yönetim tarafından askıya alındı.</string>

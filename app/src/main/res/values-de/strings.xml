@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">Die Daten des Gesprächsraums konnten nicht vom Server geladen werden.</string>
     <string name="call_block_backend_policy">Der Server hat den Anruf gemäß Budget- oder Nutzungsrichtlinie abgelehnt.</string>
     <string name="call_block_backend_error">Der Anruf konnte nicht über den Server gestartet werden (%1$d). Versuche es später erneut.</string>
+    <string name="call_block_already_in_progress">Du hast bereits ein laufendes Gespräch. Beende es zuerst und starte dann ein neues. Es wurde nichts berechnet.</string>
     <string name="call_block_backend_unreachable">Der Anruf konnte nicht beim Server geprüft werden. Prüfe deine Internetverbindung.</string>
     <string name="call_block_server_not_configured">Der Anrufserver ist derzeit offline. Der Anruf konnte nicht gestartet werden.</string>
     <string name="call_block_accept_user_calls_disabled">Anrufe sind für eine der beiden Seiten von der Verwaltung ausgesetzt.</string>

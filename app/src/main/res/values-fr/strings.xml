@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">Impossible d\'obtenir les informations de la salle d\'appel depuis le serveur.</string>
     <string name="call_block_backend_policy">Le serveur a refusé l\'appel selon la politique de budget ou d\'usage.</string>
     <string name="call_block_backend_error">Impossible de démarrer l\'appel via le serveur (%1$d). Réessayez plus tard.</string>
+    <string name="call_block_already_in_progress">Vous avez déjà un appel en cours. Terminez-le d\'abord, puis lancez-en un nouveau. Rien n\'a été débité.</string>
     <string name="call_block_backend_unreachable">Impossible de vérifier l\'appel auprès du serveur. Vérifiez votre connexion internet.</string>
     <string name="call_block_server_not_configured">Le serveur d\'appels est hors ligne. Impossible de démarrer l\'appel.</string>
     <string name="call_block_accept_user_calls_disabled">Les appels sont suspendus pour l\'une des deux parties par l\'administration.</string>

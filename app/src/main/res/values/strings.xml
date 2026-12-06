@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">تعذر الحصول على بيانات غرفة الاتصال من الخادم.</string>
     <string name="call_block_backend_policy">رفض الخادم إنشاء المكالمة وفق سياسة الميزانية أو الاستخدام.</string>
     <string name="call_block_backend_error">تعذر بدء المكالمة عبر الخادم (%1$d). حاول لاحقاً.</string>
+    <string name="call_block_already_in_progress">عندك مكالمة شغّالة بالفعل. اقفلها الأول وابدأ مكالمة جديدة، مفيش حاجة اتخصمت.</string>
     <string name="call_block_backend_unreachable">تعذر التحقق من صلاحية المكالمة عبر الخادم. تحقق من اتصال الإنترنت.</string>
     <string name="call_block_server_not_configured">خادم المكالمات غير متصل حالياً. تعذر بدء المكالمة.</string>
     <string name="call_block_accept_user_calls_disabled">المكالمات موقوفة لأحد الطرفين من الإدارة.</string>

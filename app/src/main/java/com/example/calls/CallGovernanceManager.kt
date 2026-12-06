@@ -365,6 +365,14 @@ class CallGovernanceManager(
                         downgradedToAudio = body.call.downgradedToAudio || downgradedToAudio,
                         maxDurationSeconds = body.maxDurationSeconds
                     )
+                } else if (response.code() == 409) {
+                    // The server still holds an outgoing call for this account: a second ring, a
+                    // double tap, or a session this device no longer knows about. Nothing was
+                    // charged, so say that plainly instead of showing a bare status code.
+                    return@withLock CallInitiationOutcome.Blocked(
+                        code = "CALL_ALREADY_IN_PROGRESS",
+                        reasonRes = R.string.call_block_already_in_progress
+                    )
                 } else if (response.code() in listOf(402, 403, 429)) {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "BACKEND_POLICY_${response.code()}",

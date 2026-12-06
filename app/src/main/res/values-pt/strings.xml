@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">Não foi possível obter os dados da sala de chamada do servidor.</string>
     <string name="call_block_backend_policy">O servidor recusou a chamada pela política de orçamento ou uso.</string>
     <string name="call_block_backend_error">Não foi possível iniciar a chamada pelo servidor (%1$d). Tente mais tarde.</string>
+    <string name="call_block_already_in_progress">Você já tem uma chamada em andamento. Encerre-a primeiro e depois inicie outra. Nada foi cobrado.</string>
     <string name="call_block_backend_unreachable">Não foi possível verificar a chamada no servidor. Verifique a ligação à internet.</string>
     <string name="call_block_server_not_configured">O servidor de chamadas está offline agora. Não foi possível iniciar a chamada.</string>
     <string name="call_block_accept_user_calls_disabled">As chamadas estão suspensas para uma das partes pela administração.</string>

@@ -1367,6 +1367,7 @@
     <string name="call_block_invalid_session">Couldn\'t get the call room details from the server.</string>
     <string name="call_block_backend_policy">The server rejected the call under the budget or usage policy.</string>
     <string name="call_block_backend_error">Couldn\'t start the call through the server (%1$d). Try again later.</string>
+    <string name="call_block_already_in_progress">You already have a call running. End it first, then start a new one. Nothing was charged.</string>
     <string name="call_block_backend_unreachable">Couldn\'t verify the call with the server. Check your internet connection.</string>
     <string name="call_block_server_not_configured">The call server is offline right now. Couldn\'t start the call.</string>
     <string name="call_block_accept_user_calls_disabled">Calls are suspended for one of the two sides by admin.</string>
