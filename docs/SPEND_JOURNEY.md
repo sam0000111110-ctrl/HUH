@@ -44,7 +44,7 @@ Reading of this:
   later every day and eventually skips a day for a user who claims at bedtime.
 
 **Recommendations**
-- **[ECONOMY] Let the cap sit above the mission total** (for example cap 30 while missions pay
+- **[ECONOMY — IN FORCE at 30, see section 7] Let the cap sit above the mission total** (missions pay
   25) so a fully engaged user is never told "you are at the limit". Effect: removes a
   demotivating message from the most engaged users. Risk: none to revenue, it is free coins.
 - **[CODE] Show the next claim time on the daily card** instead of failing with
@@ -79,7 +79,7 @@ What the code does today:
 - **[HIS DECISION] Default the match screen to the cheapest type for a user who has never paid**
   (or show "جرّب مجاناً: 10 مطابقات كتابية من مكافأتك اليومية"). The daily bonus of 10 coins
   already buys ten TEXT matches; the product just does not say so.
-- **[ECONOMY] A first-purchase bonus** (for example +20% on the first pack) is the standard
+- **[ECONOMY — IN FORCE at +20% capped at 500 coins, see section 7] A first-purchase bonus** is the standard
   lever and the code has a clean place for it: `creditPlayPurchase` already knows whether the
   account has purchased before. Needs a decision on size and on whether it is once per account
   or per device.
@@ -101,7 +101,7 @@ What the code does today:
   figure in the same animation area).
 - **[HIS DECISION] A refund or "report this paid image" path.** Without one, the paid-media
   feature asks the buyer to trust an unseen image from a stranger at up to $32–45.
-- **[ECONOMY] Reconsider the paid-media ceiling of 5000 coins.** It is 8× the top gift and 1000×
+- **[ECONOMY — IN FORCE as a server-enforced 600-coin ceiling, see section 7] Reconsider the paid-media ceiling.** It is 8× the top gift and 1000×
   the cheapest, with no preview. A lower ceiling (or a required preview thumbnail) would cut the
   trust cost of the first purchase.
 
@@ -126,8 +126,7 @@ What is missing, from the code:
   of the social loop the app is built around.
 
 **Recommendations**
-- **[ECONOMY] Give rank something concrete** (a small gift-price discount, a badge on the gift
-  feed, or a distinct colour in the live list). Rank is already computed, stored and displayed;
+- **[ECONOMY — IN FORCE as a 2%-per-tier gift discount, see section 7] Give rank something concrete**. Rank is already computed, stored and displayed;
   it is the cheapest retention lever available and needs no new data.
 - **[HIS DECISION] Price the profile boost.** The entry type, the ledger bucket and the refusal
   path already exist; it needs one number and one screen. This is the natural next sink for a
@@ -171,3 +170,21 @@ Two incoherences worth a decision:
 
 Nothing in 1–3 changes a price; 4–8 need the owner's decision and are listed with the code
 already in place so the change is small once decided.
+
+## 7. Economy decisions in force (one edit each)
+
+These are decided and implemented, not proposals. Each one lives in exactly one place in the code,
+with the reasoning and the alternative next to it. Nothing here changes what a user pays in real
+money: every price in currency still comes from Play or the admin console, and the app never sets
+one.
+
+| Decision | Value in force | One edit | Why this value | The alternative, if reversed |
+| --- | --- | --- | --- | --- |
+| Daily free cap above what the missions pay | 30 coins per day (missions pay 10 + 10 + 5 = 25) | `DAILY_FREE_REWARD_CAP_COINS` in `backend/src/ledgerStore.js` (carried into `DEFAULT_ECONOMY_CONFIG.dailyFreeRewardCapCoins`) | The most engaged user should never be told "you are at the limit" right after doing everything | A cap equal to the mission total (25) makes the ceiling bind exactly on the most engaged users |
+| First purchase bonus | +20% on the first pack, capped at 500 coins | `FIRST_PURCHASE_BONUS_PERCENT` and `FIRST_PURCHASE_BONUS_MAX_COINS` in `backend/src/ledgerStore.js`; `FIRST_PURCHASE_BONUS_PERCENT=0` disables it without a deploy | Gives a free user a reason for the first purchase, and the ledger already knows which token is the first | A larger percent (30-50%) costs more per first buyer; a smaller one is barely visible |
+| Rank benefit | Gift price discount, 2% per tier above Bronze, capped at 10% (Silver 2%, Gold 4%, Platinum 6%, Diamond 8%, Legend 10%) | `giftDiscountPercentForIndex` and `GIFT_DISCOUNT_MAX_PERCENT` in `backend/src/ranks.js`; `RANK_GIFT_DISCOUNT_ENABLED=false` turns it off | The user pays less, never more, so it is reversible without anyone losing money. Rank was already computed and displayed and bought the account nothing | A visibility benefit (badge, colour, feed priority) instead of a discount |
+| Paid-media price ceiling | 600 coins, equal to the top gift | `PAID_VIDEO_MAX_PRICE_COINS_DEFAULT` in `backend/src/paidVideo.js`; `PAID_VIDEO_MAX_PRICE_COINS` moves it | The most expensive private item cannot cost more than the loudest public celebration, and a buyer pays for an unseen video from a stranger with no refund path. Enforced on the server, so a modified client cannot exceed it | 1000 coins (round, room for a longer video), or no ceiling, which is what the code did before |
+
+Not decided here, and still with the owner: the paid-media minimum price
+(`PAID_VIDEO_MIN_PRICE_COINS`, no default, so paid video stays closed until it is set), the value of
+`CALL_MAX_CONCURRENT_CALLS`, a monthly product (needs a Play SKU), and a refund path for paid media.

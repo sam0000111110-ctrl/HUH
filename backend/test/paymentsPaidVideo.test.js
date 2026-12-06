@@ -87,6 +87,21 @@ test('video config: floor has no default; limits default to 25MB and 30s; bad va
   const c = resolveVideoConfig({ PAID_VIDEO_MAX_BYTES: '-1', PAID_VIDEO_MAX_SECONDS: 'x' });
   assert.equal(c.maxBytes, 25 * MB);
   assert.equal(c.maxSeconds, 30);
+  // The ceiling is the top gift's price, and one environment variable moves it.
+  assert.equal(resolveVideoConfig({}).maxPriceCoins, 600);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MAX_PRICE_COINS: '1200' }).maxPriceCoins, 1200);
+  assert.equal(resolveVideoConfig({ PAID_VIDEO_MAX_PRICE_COINS: '0' }).maxPriceCoins, 600);
+});
+
+test('above the price ceiling: refused, nothing charged', async () => {
+  const srv = await start({ env: open, docs: videoDoc({ mediaPriceCoins: 601 }) });
+  try {
+    await fund(await srv.getLedger());
+    const r = await unlock(srv, 1);
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error, 'VIDEO_PRICE_TOO_HIGH');
+    assert.equal(await balance(srv), 1000);
+  } finally { await srv.close(); }
 });
 
 test('off by default: a video unlock is refused with FEATURE_DISABLED and charges nothing', async () => {

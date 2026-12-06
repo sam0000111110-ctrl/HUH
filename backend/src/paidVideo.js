@@ -16,6 +16,21 @@ function posInt(raw, def) {
 }
 
 /**
+ * The most a seller may charge for one paid video, enforced on the server.
+ *
+ * 600 coins is the price of the top gift (LEGENDARY), so the most expensive private item in
+ * the app cannot cost more than the loudest public celebration. The reasoning: a buyer pays for
+ * an unseen video from a stranger with no preview and no refund path, so the ceiling is set by
+ * the most expensive thing the product already trusts the user to buy, not by what the seller
+ * would like. The conservative direction for the buyer is lower, and it is the direction that
+ * can be reversed without anyone losing money.
+ *
+ * The alternative considered was 1000 (a round number with room for a longer video). Raising the
+ * ceiling is one environment variable, `PAID_VIDEO_MAX_PRICE_COINS`, and nothing else.
+ */
+export const PAID_VIDEO_MAX_PRICE_COINS_DEFAULT = 600;
+
+/**
  * `minPriceCoins` has no default on purpose: it is Sam's economy decision. Until
  * PAID_VIDEO_MIN_PRICE_COINS is set to a positive whole number, paid video stays closed
  * even when PAID_VIDEO_ENABLED is true.
@@ -24,6 +39,7 @@ export function resolveVideoConfig(env = process.env) {
   const floor = Math.floor(Number(env.PAID_VIDEO_MIN_PRICE_COINS));
   return {
     minPriceCoins: Number.isFinite(floor) && floor > 0 ? floor : null,
+    maxPriceCoins: posInt(env.PAID_VIDEO_MAX_PRICE_COINS, PAID_VIDEO_MAX_PRICE_COINS_DEFAULT),
     maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
     maxSeconds: posInt(env.PAID_VIDEO_MAX_SECONDS, 30)
   };
@@ -44,6 +60,10 @@ export function validateVideoDocument({ fields, chatId, sellerUid, messageId, pr
   }
   if (priceCoins < cfg.minPriceCoins) {
     throw new CallEngineError('VIDEO_PRICE_TOO_LOW', 'سعر الفيديو أقل من الحد الأدنى المسموح.', 400, { minPriceCoins: cfg.minPriceCoins });
+  }
+  // A seller cannot charge more than the ceiling, whatever the client sends.
+  if (cfg.maxPriceCoins && priceCoins > cfg.maxPriceCoins) {
+    throw new CallEngineError('VIDEO_PRICE_TOO_HIGH', 'سعر الفيديو أعلى من الحد الأقصى المسموح.', 400, { maxPriceCoins: cfg.maxPriceCoins });
   }
   const tiers = Array.isArray(fields.mediaTierPaths) ? fields.mediaTierPaths.map((p) => String(p || '').trim()) : [];
   const expected = Array.from({ length: VIDEO_STAGES }, (_, i) => `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_v${i + 1}.mp4`);
