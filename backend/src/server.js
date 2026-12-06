@@ -6,6 +6,7 @@ import { LiveKitRoomClient, verifyHs256Jwt, verifyLivekitWebhook } from './livek
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
 import { CallStateSweeper } from './callStateMachine.js';
+import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
@@ -1666,6 +1667,7 @@ export function createCallServer({
         });
         await persistCallMutation({ calls: [result.call] });
         callTelemetry.markEvent(acceptMatch[1], 'accepted');
+        billingScheduler.sync();
         return sendJson(res, 200, result);
       }
 
@@ -2374,8 +2376,8 @@ export function createCallServer({
    * clock. Runs from the runtime sweeper. A failed write is retried on the next
    * tick with the same idempotency key; an unaffordable minute ends the call.
    */
-  async function billActiveCallMinutes() {
-    const charges = callEngine.tickBilling();
+  async function billActiveCallMinutes({ callId = null, minOverdueMs = 0 } = {}) {
+    const charges = callEngine.tickBilling({ callId, minOverdueMs });
     if (!charges || charges.length === 0) return { charged: 0, ended: [] };
     const ledger = await getLedger();
     const confirmed = [];
@@ -2426,10 +2428,68 @@ export function createCallServer({
     return { charged: confirmed.length, ended };
   }
 
+  // One timer per live call for its next unbilled minute, staggered by callId so 1,000 calls
+  // do not all charge in the same second. See docs/CALL_BILLING.md.
+  const billingScheduler = createCallBillingScheduler({
+    callEngine,
+    billCallMinutes: (opts) => billActiveCallMinutes(opts),
+    spreadMs: Math.max(0, Number(env.CALL_BILLING_SPREAD_MS || 20000)),
+    maxInFlight: Math.max(1, Number(env.CALL_BILLING_MAX_IN_FLIGHT || 16))
+  });
+
+  /**
+   * Charges the last minutes of a call that has already ended. A per-call timer fires at the
+   * minute boundary plus a jitter of up to CALL_BILLING_SPREAD_MS, so a call that ends inside
+   * that window would otherwise never be billed for the minute it just used. This runs from the
+   * sweeper over calls that ended in the last ten minutes, through the same idempotency key, so
+   * it charges each ended minute exactly once whatever ended the call.
+   */
+  async function billEndedCallMinutes({ lookbackMs = 10 * 60 * 1000 } = {}) {
+    const nowMs = callEngine.now();
+    const ended = [];
+    for (const call of callEngine.calls.values()) {
+      if (call.status === 'ACTIVE' || !call.finalized) continue;
+      if (call.acceptedAt == null || call.endedAt == null) continue;
+      if (nowMs - call.endedAt > lookbackMs) continue;
+      const elapsedMinutes = Math.floor(callEngine._connectedMs(call, call.endedAt) / 60000);
+      if (elapsedMinutes <= Number(call.billedMinutes || 0)) continue;
+      ended.push(call);
+    }
+    if (ended.length === 0) return { charged: 0 };
+    const ledger = await getLedger();
+    let charged = 0;
+    for (const call of ended) {
+      const elapsedMinutes = Math.floor(callEngine._connectedMs(call, call.endedAt) / 60000);
+      const billed = Number(call.billedMinutes || 0);
+      for (let minuteIndex = billed + 1; minuteIndex <= elapsedMinutes; minuteIndex += 1) {
+        try {
+          await ledger.spendCoins({
+            uid: call.callerId,
+            amount: callEngine.coinsPerMinute,
+            entryType: 'CALL_MINUTE_CHARGE',
+            description: `دقيقة ${minuteIndex}`,
+            idempotencyKey: `call_${call.callId}_m${minuteIndex}`,
+            referenceId: call.callId,
+            metadata: { callId: call.callId, minuteIndex },
+            fromClient: false
+          });
+          callEngine.confirmBilled(call.callId, minuteIndex);
+          charged += 1;
+        } catch {
+          // Out of coins or a failed write: the call is already over, nothing more to collect.
+          break;
+        }
+      }
+      await persistCallMutation({ calls: [call] }).catch(() => {});
+    }
+    return { charged };
+  }
+
   return {
     server,
     callEngine,
     realtimeEngine,
+    billingScheduler,
     // The durable half of account deletion: finishes what a deletion had to leave behind.
     runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),
     // Retention enforcement: money records past the window and soft-deleted rows past theirs.
@@ -2465,7 +2525,8 @@ export function createCallServer({
     getCallStore: getCallStoreAndHydrate,
     persistNow: save,
     persistCallMutation,
-    billActiveCallMinutes: () => billActiveCallMinutes(),
+    billActiveCallMinutes: (opts) => billActiveCallMinutes(opts),
+    billEndedCallMinutes: (opts) => billEndedCallMinutes(opts),
     sweepCallState: async () => {
       if (!callStateSweeper.enabled) return [];
       const actions = callStateSweeper.sweep({ calls: Array.from(callEngine.calls.values()) });
@@ -2536,8 +2597,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
       // Server-authoritative call state: zombie calls and expired rejoin windows.
       await sweepCallState();
-      // Server-authoritative call billing: charge due minutes to the caller.
-      await billActiveCallMinutes();
+      // Server-authoritative call billing: per-call timers charge each minute; the sweep only
+      // catches minutes a timer missed (restart, clock jump) after a 90 s grace.
+      billingScheduler.sync();
+      await billActiveCallMinutes({ minOverdueMs: 90_000 });
+      // Last minutes of calls that ended inside their jitter window.
+      await billEndedCallMinutes();
     } catch {
       // non-fatal sweeper tick
     }
