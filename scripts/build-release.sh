@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Local signed release build (AAB + APK).
 #
-# The repo has no gradle wrapper and nothing is installed on the host, so the
-# build runs inside the same Docker image as ./scripts/ci-local.sh. Only the
-# repo and the keystore file are mounted (keystore read-only, at the SAME
+# The build runs inside the same Docker image as ./scripts/ci-local.sh, because the host has no
+# Android SDK. The wrapper is committed now (gradlew + gradle-wrapper.jar), but this script still
+# calls the image's own Gradle: a release build should not depend on downloading a distribution at
+# build time. Only the repo and the keystore file are mounted (keystore read-only, at the SAME
 # absolute path it has on the host so storeFile= in keystore.properties
 # resolves unchanged inside the container).
 #
