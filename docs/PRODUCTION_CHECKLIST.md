@@ -21,7 +21,7 @@ Status of work that needs a provider account or a human decision. Code-only item
 - Turning on `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `MISSION_REWARDS_ENABLED` (KYC, tax, payment licensing).
 
 ## Done since this list was written
-- Account deletion exists: in-app flow (profile screen) calls the backend endpoint, removes Firestore data, then the Auth account. Web page in `web/delete-account.html`.
+- Account deletion exists: in-app flow (profile screen) calls the backend endpoint, removes Firestore data, then the Auth account. Web page in `web/delete-account.html`. What it actually deletes, and the eight gaps left before it satisfies Play, are in `docs/account-deletion.md`.
 - Crashlytics (release only), release signing from local `keystore.properties`, backend reads the Firebase Admin key from a mounted file, release builds refuse a non-https `CALL_BACKEND_URL`.
 - Root `README.md` has build and release steps. `docs/PLAY_DATA_SAFETY.md` has the draft Data safety answers.
 
