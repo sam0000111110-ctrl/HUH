@@ -25,7 +25,7 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 | # | Item | Size | Done means |
 |---|---|---|---|
 | 7 | Replace the in-memory per-user rate limiter and the in-process call state dependency with an edge or Redis limit | 1-2d | Two instances behind a load balancer do not let a user double-spend the per-minute limit; or the deployment is documented as one instance and this is deferred with that note in `docs/RUNBOOK.md` |
-| 8 | Alert rules for the call metrics (the admin summary exists, the rules do not) | 3h | `docs/call-reliability/ALERTS.md` with metric, threshold, meaning and action per rule |
+| 8 | Deliver the call alerts: the rules already exist and are written up in `docs/call-reliability/ALERTS.md`, but nothing sends them anywhere | 2h | A scheduled job that reads `GET /api/admin/calls/monitoring` and the telemetry summary and sends anything new to the owner's channel; the rules themselves need no work |
 
 ### Small, but visible or blocking a store step
 
