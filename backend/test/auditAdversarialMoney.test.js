@@ -1,0 +1,178 @@
+// Adversarial money tests against a REAL PostgreSQL server (not the in-memory shim).
+// Runs only when AUDIT_PG_URL or DATABASE_URL is set, so plain `npm test` stays green without a DB.
+// Local run: start a Postgres, then `AUDIT_PG_URL=postgresql://... node --test test/auditAdversarialMoney.test.js`
+process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
+process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
+process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
+process.env.NODE_ENV = 'test';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLedgerStore, COINS_PER_USD } from '../src/ledgerStore.js';
+
+const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
+const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
+
+const env = { ...process.env, DATABASE_URL: URL, FIRST_PURCHASE_BONUS_PERCENT: '0', RANK_GIFT_DISCOUNT_ENABLED: 'false', PAYOUT_SETTLEMENT_HOLD_HOURS: '0' };
+const iso = () => Date.now();
+let seq = 0;
+const uid = (p) => `${p}_${process.pid}_${Date.now().toString(36)}_${++seq}`;
+
+async function makeStore() {
+  return createLedgerStore(env);
+}
+async function adult(store, u) {
+  await store.ensureUser({ uid: u, displayName: u });
+  await store.submitAgeVerification({ uid: u, displayName: u, dob: '1990-01-01', acceptedTermsAt: iso(), acceptedPrivacyAt: iso() });
+  await store.reviewAgeVerification({ reviewerUid: 'audit_admin', targetUid: u, decision: 'APPROVED' });
+  return u;
+}
+async function withCoins(store, u, coins) {
+  await adult(store, u);
+  await store.creditPlayPurchase({
+    uid: u, packageId: 'com.ayer.pkg', productId: 'coins_pack', coinsCredited: coins,
+    priceUsd: coins / COINS_PER_USD, purchaseToken: `tok_${u}`, orderId: `ord_${u}`, purchaseState: 1, acknowledged: true
+  });
+  return u;
+}
+const bal = async (store, u) => (await store.getWalletSummary(u)).wallet.pointsBalance;
+
+test('parallel spends never overdraw and every attempt is accounted for', { skip }, async () => {
+  const store = await makeStore();
+  const u = await withCoins(store, uid('spend'), 100);
+  const results = await Promise.allSettled(Array.from({ length: 25 }, (_, i) =>
+    store.spendCoins({ uid: u, amount: 10, entryType: 'MATCH_SPEND', description: 'audit', idempotencyKey: `sp_${u}_${i}` })));
+  const ok = results.filter((r) => r.status === 'fulfilled').length;
+  const rejected = results.filter((r) => r.status === 'rejected');
+  const codes = [...new Set(rejected.map((r) => r.reason?.code))];
+  assert.equal(await bal(store, u), 0, 'balance must land on exactly zero');
+  assert.equal(ok, 10, `exactly 10 spends should fit in 100 coins, got ${ok}`);
+  assert.deepEqual(codes, ['INSUFFICIENT_COINS'], `rejections must be clean business errors, got ${codes}`);
+});
+
+test('idempotency replay: the same key charged in parallel debits once (money-safe, but some replays surface a raw 23505)', { skip }, async () => {
+  const store = await makeStore();
+  const u = await withCoins(store, uid('idem'), 100);
+  const key = `dup_${u}`;
+  const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
+    store.spendCoins({ uid: u, amount: 10, entryType: 'MATCH_SPEND', description: 'audit', idempotencyKey: key })));
+  assert.equal(await bal(store, u), 90, 'exactly one debit must land');
+  const ok = results.filter((r) => r.status === 'fulfilled');
+  const raw = results.filter((r) => r.status === 'rejected');
+  assert.equal(ok.length + raw.length, 10);
+  // Known defect: the loser of the race gets a raw unique-violation instead of a duplicate result.
+  assert.ok(raw.length > 0, 'EXPECTED DEFECT: concurrent replay currently returns 23505 for the losing calls');
+  assert.ok(raw.every((r) => r.reason?.code === '23505'), `unexpected rejection kinds: ${raw.map((r) => r.reason?.code).join(',')}`);
+});
+
+test('purchase token replay: same user parallel, other user rejected', { skip }, async () => {
+  const store = await makeStore();
+  const u = await adult(store, uid('iap'));
+  const tok = `tok_par_${u}`;
+  const payload = { uid: u, packageId: 'com.ayer.pkg', productId: 'coins_pack', coinsCredited: 250, priceUsd: 1, purchaseToken: tok, purchaseState: 1, acknowledged: true };
+  const rs = await Promise.allSettled(Array.from({ length: 8 }, () => store.creditPlayPurchase(payload)));
+  assert.equal(await bal(store, u), 250, 'one token credits exactly once');
+  assert.ok(rs.some((r) => r.status === 'fulfilled'));
+  const other = await adult(store, uid('iap2'));
+  await assert.rejects(store.creditPlayPurchase({ ...payload, uid: other }), (e) => e.code === 'DUPLICATE_PURCHASE_TOKEN_OTHER_USER');
+  assert.equal(await bal(store, other), 0);
+});
+
+test('tampered amounts are refused', { skip }, async () => {
+  const store = await makeStore();
+  const u = await withCoins(store, uid('tamper'), 100);
+  for (const amount of [10.5, -10, 0, NaN, 1e15, null, 'abc']) {
+    await assert.rejects(
+      store.spendCoins({ uid: u, amount, entryType: 'MATCH_SPEND', description: 'x', idempotencyKey: `t_${u}_${String(amount)}` }),
+      (e) => e.code === 'INVALID_AMOUNT' || e.code === 'INSUFFICIENT_COINS',
+      `amount ${String(amount)} must be refused`);
+  }
+  assert.equal(await bal(store, u), 100);
+});
+
+test('parallel gifts: affordability holds, ledger stays zero-sum', { skip }, async () => {
+  const store = await makeStore();
+  const s = await withCoins(store, uid('gs'), 50);
+  const r = await adult(store, uid('gr'));
+  const rs = await Promise.allSettled(Array.from({ length: 20 }, (_, i) =>
+    store.sendGiftAtomic({ senderUid: s, recipientUid: r, giftId: 'gift_rose', coinsCost: 5, idempotencyKey: `g_${s}_${i}` })));
+  const ok = rs.filter((x) => x.status === 'fulfilled');
+  const bad = rs.filter((x) => x.status === 'rejected').map((x) => x.reason?.code || x.reason?.name);
+  const sb = await bal(store, s);
+  assert.ok(sb >= 0, 'sender balance never negative');
+  assert.equal(ok.length, 10, `10 gifts of 5 coins fit in 50; got ${ok.length}; rejections: ${[...new Set(bad)].join(',')}`);
+  assert.deepEqual([...new Set(bad)], ['INSUFFICIENT_COINS'], `gift rejections must be clean errors, got ${[...new Set(bad)].join(',')}`);
+  const q = await store.pool.query(
+    `SELECT COALESCE(SUM(delta),0)::bigint AS net FROM ledger_entries WHERE idempotency_key LIKE $1`, [`g_${s}_%`]);
+  assert.equal(Number(q.rows[0].net), 0, 'a gift moves coins between sender, recipient and the platform; it must not create or destroy them');
+});
+
+test('simultaneous A->B and B->A gifts both settle', { skip }, async () => {
+  const store = await makeStore();
+  const a = await withCoins(store, uid('ga'), 100);
+  const b = await withCoins(store, uid('gb'), 100);
+  const rs = await Promise.allSettled([
+    store.sendGiftAtomic({ senderUid: a, recipientUid: b, giftId: 'gift_rose', coinsCost: 5, idempotencyKey: `ab_${a}` }),
+    store.sendGiftAtomic({ senderUid: b, recipientUid: a, giftId: 'gift_rose', coinsCost: 5, idempotencyKey: `ba_${b}` })
+  ]);
+  assert.equal(rs.filter((x) => x.status === 'fulfilled').length, 2, 'cross gifts must not deadlock: ' + rs.map((x) => x.status === 'rejected' ? x.reason?.code || x.reason?.message : 'ok').join(' | '));
+});
+
+test('payout: concurrent requests cannot reserve more than the earnings', { skip }, async () => {
+  const store = await makeStore();
+  const sender = await withCoins(store, uid('ps'), 1000);
+  const host = await adult(store, uid('pay'));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < 10; i++) {
+    await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `pg_${host}_${i}` });
+  }
+  const w = (await store.getWalletSummary(host)).wallet;
+  const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
+  assert.ok(earnings >= 500, `need at least MIN_PAYOUT_COINS of earnings, have ${earnings}`);
+  const rs = await Promise.allSettled(Array.from({ length: 5 }, () =>
+    store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' })));
+  const created = rs.filter((x) => x.status === 'fulfilled');
+  const after = (await store.getWalletSummary(host)).wallet;
+  assert.equal(created.length, 1, `only one payout request may exist at a time, created ${created.length}: ${rs.map((x) => x.status === 'rejected' ? (x.reason?.code || x.reason?.message) : 'OK').join(' | ')}`);
+  assert.equal(after.reservedPayoutCoins, earnings, 'reserved coins must equal the single request');
+  assert.equal(after.hostEarningsCoins + after.subAgentsEarningsCoins, 0);
+});
+
+test('payout: paying the same request twice moves the reserved coins once', { skip }, async () => {
+  const store = await makeStore();
+  const sender = await withCoins(store, uid('ps3'), 1000);
+  const host = await adult(store, uid('pay3'));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p3_${host}_${i}` });
+  const w = (await store.getWalletSummary(host)).wallet;
+  const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
+  const { request } = await store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' });
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+  const rs = await Promise.allSettled(Array.from({ length: 4 }, () =>
+    store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'PAID', paymentReference: 'TX' })));
+  const ok = rs.filter((x) => x.status === 'fulfilled');
+  const w2 = (await store.getWalletSummary(host)).wallet;
+  assert.equal(ok.length, 1, `exactly one payment may land, got ${ok.length}: ${rs.map((x) => x.status === 'rejected' ? x.reason?.code : 'OK').join(',')}`);
+  assert.equal(w2.reservedPayoutCoins, 0, 'reserved coins are released exactly once');
+  const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM ledger_entries WHERE entry_type = 'WITHDRAWAL' AND idempotency_key = $1`, [`payout_paid_${request.id}`]);
+  assert.equal(q.rows[0].n, 1, 'exactly one WITHDRAWAL ledger entry');
+});
+
+test('payout: repeated approval is accepted more than once (known gap, no money moves)', { skip }, async () => {
+  const store = await makeStore();
+  const sender = await withCoins(store, uid('ps4'), 1000);
+  const host = await adult(store, uid('pay4'));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p4_${host}_${i}` });
+  const w = (await store.getWalletSummary(host)).wallet;
+  const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
+  const { request } = await store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' });
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+  const rs = await Promise.allSettled(Array.from({ length: 4 }, () =>
+    store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'APPROVED', paymentReference: 'TX' })));
+  const ok = rs.filter((x) => x.status === 'fulfilled');
+  // EXPECTED DEFECT: status only guards PAID/REJECTED, so a request can be "approved" again and again,
+  // each time overwriting the payment reference and writing another audit row.
+  assert.equal(ok.length, 4, 'approval is currently not idempotent');
+  const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM audit_logs WHERE action = 'PAYOUT_APPROVED' AND target_id = $1`, [request.id]);
+  assert.equal(q.rows[0].n, 4, 'four audit rows for one request');
+});

@@ -248,10 +248,38 @@ jobs:
 
   # The single check to require in branch rules. It only reads the results of the jobs above:
   # a skipped job counts as "not applicable", anything else has to be success.
+  postgres-money:
+    # Adversarial money tests run against a real PostgreSQL, not the in-memory shim.
+    # GitHub-hosted only: service containers need Docker.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Adversarial money tests (parallel, replay, tampered amount, payout race)
+        run: node --test backend/test/auditAdversarialMoney.test.js
+        env:
+          AUDIT_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          NODE_ENV: test
   gate:
     name: CI gate
     if: always()
-    needs: [backend, firestore-rules, android, secret-scan, hygiene]
+    needs: [backend, firestore-rules, android, secret-scan, hygiene, postgres-money]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
