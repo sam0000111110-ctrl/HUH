@@ -179,6 +179,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private var lastGiftMessageId: String? = null
     private var activePrivateChatFriendId: String? = null
     private var authSessionSyncJob: Job? = null
+    private var friendsSyncJob: Job? = null
+
+    /** Whether the friend list (the chat list) has loaded, is still loading, or failed to load. */
+    enum class FriendsLoadState { LOADING, READY, FAILED }
+
+    private val _friendsLoadState = MutableStateFlow(FriendsLoadState.LOADING)
+    val friendsLoadState: StateFlow<FriendsLoadState> = _friendsLoadState.asStateFlow()
 
     private val _ageVerificationSubmission = MutableStateFlow<AgeVerificationSubmissionDoc?>(null)
     val ageVerificationSubmission: StateFlow<AgeVerificationSubmissionDoc?> = _ageVerificationSubmission.asStateFlow()
@@ -737,6 +744,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 firebaseAuth.authStateFlow().collect { firebaseUser ->
                     _isUserLoggedIn.value = firebaseUser != null
                     authSessionSyncJob?.cancel()
+                    friendsSyncJob?.cancel()
                     if (firebaseUser != null) {
                         val lastSignInMs = firebaseUser.metadata?.lastSignInTimestamp
                         _lastLoginTimestamp.value = if (lastSignInMs != null && lastSignInMs > 0L) {
@@ -764,11 +772,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                                     _firestoreBlockedUsers.value = blocked
                                 }
                             }
-                            launch {
-                                repository.observeFriends(firebaseUser.uid).collect { friends ->
-                                    _rawFriendsList.value = friends
-                                }
-                            }
+                            startFriendsSync(firebaseUser.uid)
                             launch {
                                 repository.observePrivacySettings(firebaseUser.uid).collect { snap ->
                                     if (snap != null) {
@@ -787,12 +791,42 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         _ageVerificationSubmission.value = null
                         _rawFriendsList.value = emptyList()
+                        _friendsLoadState.value = FriendsLoadState.LOADING
                         _firestoreBlockedUsers.value = emptySet()
                         _lastLoginTimestamp.value = msg(R.string.vm_last_login_never)
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Opens (or reopens) the friends listener, which is the chat list. A failed read leaves the
+     * list empty, so the failure is recorded and the screen offers a retry instead of saying the
+     * user has no friends.
+     */
+    private fun startFriendsSync(uid: String) {
+        friendsSyncJob?.cancel()
+        _friendsLoadState.value = FriendsLoadState.LOADING
+        friendsSyncJob = viewModelScope.launch {
+            repository.observeFriends(
+                uid,
+                onSnapshot = { _friendsLoadState.value = FriendsLoadState.READY },
+                onError = { _friendsLoadState.value = FriendsLoadState.FAILED }
+            ).collect { friends ->
+                _rawFriendsList.value = friends
+                if (_friendsLoadState.value != FriendsLoadState.READY) {
+                    _friendsLoadState.value = FriendsLoadState.READY
+                }
+            }
+        }
+    }
+
+    /** Retry for the chat list after a failed read. */
+    fun retryFriendsSync() {
+        val uid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+            ?: userProfile.value?.uid.orEmpty()
+        if (uid.isNotBlank()) startFriendsSync(uid)
     }
 
     fun startObservingFirestoreMatchMessages(matchId: String) {
@@ -2601,6 +2635,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         outgoingRingJob = null
         authSessionSyncJob?.cancel()
         authSessionSyncJob = null
+        friendsSyncJob?.cancel()
+        friendsSyncJob = null
+        _friendsLoadState.value = FriendsLoadState.LOADING
         privateChatJob?.cancel()
         privateChatJob = null
 

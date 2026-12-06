@@ -1561,4 +1561,5 @@
     <string name="live_retry">Повторить</string>
     <string name="startup_profile_loading">Загружаем аккаунт...</string>
     <string name="startup_profile_slow">Это занимает больше времени, чем обычно. Проверьте подключение: приложение продолжит само, когда оно вернётся.</string>
+    <string name="friends_load_failed">Не удалось загрузить список друзей. Проверьте соединение и повторите попытку.</string>
 </resources>

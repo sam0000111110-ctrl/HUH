@@ -728,7 +728,11 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
-    fun observeFriends(uid: String): Flow<List<com.example.data.model.FriendItem>> = callbackFlow {
+    fun observeFriends(
+        uid: String,
+        onSnapshot: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ): Flow<List<com.example.data.model.FriendItem>> = callbackFlow {
         val fs = firestore
         val authUid = currentUid()
         if (fs == null || uid.isBlank() || authUid != uid) {
@@ -740,9 +744,13 @@ class FirestoreChatService(private val context: Context) {
         val reg = fs.collection("users").document(uid).collection("friends")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
+                    // Nothing is emitted on failure, so without this the list stays empty and the
+                    // screen says "no friends" when the read is what failed.
+                    onError(error)
                     handleFirestoreError(error, OperationType.LIST, path)
                     return@addSnapshotListener
                 }
+                onSnapshot()
                 val items = snapshot?.documents?.mapNotNull { doc ->
                     runCatching {
                         val statusStr = doc.getString("status") ?: "ACCEPTED"

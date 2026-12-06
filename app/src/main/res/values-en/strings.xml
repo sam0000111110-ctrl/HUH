@@ -1561,4 +1561,5 @@
     <string name="live_retry">Try again</string>
     <string name="startup_profile_loading">Loading your account...</string>
     <string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app continues on its own when it comes back.</string>
+    <string name="friends_load_failed">Couldn\'t load your friends. Check your connection and try again.</string>
 </resources>

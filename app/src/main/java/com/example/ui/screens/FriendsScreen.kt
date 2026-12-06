@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +56,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.FriendItem
 import com.example.data.model.FriendshipStatus
 import com.example.ui.AyerViewModel
@@ -75,6 +79,9 @@ fun FriendsScreen(
 
     val acceptedFriends = friends.filter { it.status == FriendshipStatus.ACCEPTED }
     val incomingRequests = friends.filter { it.status == FriendshipStatus.PENDING_INCOMING }
+    // The list is empty while it loads and after a failed read, and "no friends" is the wrong
+    // thing to say in both cases.
+    val friendsLoadState by viewModel.friendsLoadState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -157,7 +164,45 @@ fun FriendsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (selectedTab == 0) {
-                if (acceptedFriends.isEmpty()) {
+                if (acceptedFriends.isEmpty() && friendsLoadState == AyerViewModel.FriendsLoadState.LOADING) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = HuhTheme.colors.primary)
+                    }
+                } else if (acceptedFriends.isEmpty() && friendsLoadState == AyerViewModel.FriendsLoadState.FAILED) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.friends_load_failed),
+                            color = HuhTheme.colors.textSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = { viewModel.retryFriendsSync() },
+                            colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("retry_friends_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.live_retry),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else if (acceptedFriends.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
