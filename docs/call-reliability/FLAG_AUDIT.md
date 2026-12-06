@@ -46,16 +46,19 @@ only test call sites counts as having no reader.
 
 ## Flags that resolve and change nothing today
 
-One flag is left in this state: it is switched by the environment and delivered to the app, and no
-production code path reads it. Flipping it today has no effect; it is not a rollback, it is a no-op.
+One flag was in this state until this change, and it is now wired (with one half left open, stated
+below). For the record of what the state meant: a flag switched by the environment and delivered to
+the app that no production code path reads is not a rollback, it is a no-op.
 
 | Flag | Where the value stops | What is missing |
 | --- | --- | --- |
-| `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls. Wiring it is not a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, and a bitrate cap is only reachable through `VideoTrackPublishOptions(videoEncoding = VideoEncoding(maxBitrate, maxFps))` at `publishVideoTrack`. So the camera publish path has to be rebuilt around an explicit track, which is a call-path change with device risk, not a flag flip |
+| ~~`dataSaver`~~ | Wired: `CallLiveKitEngine.applyDataSaverCap` sets the room's `videoTrackPublishDefaults` (`VideoEncoding(maxBitrate, maxFps)`) before the camera is published, so `setCameraEnabled(Boolean)` publishes at the capped rate. Half-wired on purpose: the **mobile-data** cap is live (`CallNetworkWatcher.isOnMobileData`), the **relayed** cap is not, because LiveKit's public API does not expose the selected ICE candidate pair and capping on a guess would cost quality for nothing. Flag stays OFF by default and no device row has been run yet |
 
-`CallNetworkPolicy` and `CallDegradationLadder` are fully unit-tested and correct; the gap is the
-call site, not the logic. For `dataSaver` the call site is the whole camera publish path, which is
-why it is the most expensive of the three to make real.
+`CallNetworkPolicy` and `CallDegradationLadder` are fully unit-tested and correct; the gap was the
+call site, not the logic. `dataSaver` needed no rebuilt publish path after all: the SDK applies
+`LocalParticipant.videoTrackPublishDefaults` to every camera publish, so the cap is a property set
+before `setCameraEnabled(true)`. What is still missing is the device row (does a capped call look
+acceptable on a real phone on mobile data?) and the relayed half.
 
 ## What this means for the rollout doc
 
