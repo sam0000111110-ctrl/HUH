@@ -460,7 +460,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_boost_activated)
                 },
                 onFailure = { err ->
-                    _uiNotice.value = noticeFor(err, R.string.vm_boost_failed)
+                    showSpendFailure(err, R.string.vm_boost_failed, price)
                 }
             )
         }
@@ -508,6 +508,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissInsufficientCoinsPrompt() {
         _insufficientCoinsPrompt.value = null
+    }
+
+    /**
+     * A refused spend, shown the way the balance allows: a short balance opens the "add coins" prompt
+     * that leads to the store, anything else is a notice with the server's own sentence.
+     */
+    private fun showSpendFailure(error: Throwable?, fallbackRes: Int, needed: Int) {
+        if (error is com.example.data.InsufficientCoinsException) {
+            promptInsufficientCoins(noticeFor(error, fallbackRes), needed)
+        } else {
+            _uiNotice.value = noticeFor(error, fallbackRes)
+        }
     }
 
     private fun promptInsufficientCoins(message: String, needed: Int) {
@@ -3328,7 +3340,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     msg(R.string.vm_unlock_success)
                 }
             } else {
-                _uiNotice.value = noticeFor(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed)
+                showSpendFailure(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed, stageCost)
             }
         }
     }
