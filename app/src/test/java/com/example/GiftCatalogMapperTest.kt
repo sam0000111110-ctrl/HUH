@@ -53,6 +53,9 @@ class GiftCatalogMapperTest {
         assertEquals("gift_rose", GiftCatalogMapper.soundResourceName(GiftItem("gift_rose", "n", 5, "🌹", "")))
         assertEquals("gift_star", GiftCatalogMapper.soundResourceName(GiftItem("x", "n", 5, "⭐", "", soundKey = "star")))
         assertNull(GiftCatalogMapper.soundResourceName(GiftItem("", "n", 5, "🌹", "", soundKey = "")))
+        assertEquals("gift_anim_rose", GiftCatalogMapper.animationResourceName(GiftItem("gift_rose", "n", 5, "🌹", "", animationKey = "gift_rose")))
+        assertEquals("gift_anim_star", GiftCatalogMapper.animationResourceName(GiftItem("x", "n", 5, "⭐", "", animationKey = "star")))
+        assertEquals("gift_anim_crown", GiftCatalogMapper.animationResourceName(GiftItem("gift_crown", "n", 5, "👑", "")))
     }
 
     @Test

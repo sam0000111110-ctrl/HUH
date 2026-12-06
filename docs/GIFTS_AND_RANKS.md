@@ -66,19 +66,13 @@ Gold 2,000, Platinum 6,000, Diamond 15,000, Legend 40,000. Weights live in
 `backend/src/ranks.js` (`DEFAULT_RANK_WEIGHTS`) and are pure arithmetic, so the tiers can be
 retuned without touching the scoring code.
 
-## Assets the app needs from you
+## Gift assets
 
-The catalog already names a slot per gift (`gift_rose`, `gift_heart`, `gift_crown`,
-`gift_diamond`, `gift_car`, `gift_rocket`). Drop these files in and the app plays them with
-no code change; until then it shows the emoji and stays silent.
+Shipped under `app/src/main/res/raw/`, one pair per catalog slot. Sources, authors and licences are in
+`docs/GIFT_ASSET_LICENCES.md`; the CC BY credit shows in the app under Profile, "Licences & credits".
 
-1. **Animation per gift**: one Lottie JSON, transparent background, 1080x1920 safe area,
-   1-3 seconds, played once over the screen.
-   `app/src/main/res/raw/gift_rose.json`, `gift_heart.json`, `gift_crown.json`,
-   `gift_diamond.json`, `gift_car.json`, `gift_rocket.json`.
-2. **Sound per gift**: one short clip, OGG or MP3, under 200 KB, 1-2 seconds, peak-normalised.
-   `app/src/main/res/raw/gift_rose.ogg` and the same name for the other five.
-3. **Optional**: one ambience clip for the LEGENDARY tier (`gift_legendary_ambience.ogg`) if
-   you want the two big gifts to feel different from the rest.
-
-Any new gift you add in the admin panel needs the same two files, or it simply plays nothing.
+- Animation: `gift_anim_<key>.json` (a Lottie, played once in the gift card). It is not `gift_<key>.json`
+  because the sound `gift_<key>.ogg` would then share one resource name and break the build.
+- Sound: `gift_<key>.ogg`.
+- A catalog slot with no file falls back to the emoji and silence, never an error.
+- A new gift added in the admin tab needs the same two files in a new app build, or it plays nothing.

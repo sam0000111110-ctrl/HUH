@@ -115,6 +115,7 @@ fun ProfileScreen(
 
     var showTransactionHistoryScreen by remember { mutableStateOf(false) }
     var showLeaderboardDialog by remember { mutableStateOf(false) }
+    var showLicensesDialog by remember { mutableStateOf(false) }
 
     var showEditAccountDialog by remember { mutableStateOf(false) }
     var editName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
@@ -858,6 +859,9 @@ fun ProfileScreen(
                         color = HuhTheme.colors.textSecondary,
                         lineHeight = 16.sp
                     )
+                    TextButton(onClick = { showLicensesDialog = true }) {
+                        Text("Licences & credits", fontSize = 11.sp, color = HuhTheme.colors.textSecondary)
+                    }
                 }
             }
 
@@ -1238,6 +1242,23 @@ fun ProfileScreen(
                 }
             },
             containerColor = HuhTheme.colors.surfaceElevated
+        )
+    }
+
+    if (showLicensesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicensesDialog = false },
+            confirmButton = { TextButton(onClick = { showLicensesDialog = false }) { Text("OK") } },
+            title = { Text("Licences & credits") },
+            text = {
+                Text(
+                    "Gift animations: Animated Noto Emoji, Copyright Google LLC, licensed under CC BY 4.0 " +
+                        "(https://creativecommons.org/licenses/by/4.0/). Source: https://googlefonts.github.io/noto-emoji-animation/ " +
+                        "Files were used unchanged.\n\n" +
+                        "Gift sounds: Interface Sounds by Kenney (www.kenney.nl), CC0 1.0.\n\n" +
+                        "Lottie for Android by Airbnb, Apache License 2.0."
+                )
+            }
         )
     }
 

@@ -45,6 +45,16 @@ object GiftCatalogMapper {
         return if (key.startsWith("gift_")) key else "gift_$key"
     }
 
+    /**
+     * res/raw file name for a gift's Lottie animation. It is `gift_anim_<key>` and not `gift_<key>`
+     * because `res/raw/gift_rose.ogg` (the sound) and `gift_rose.json` would collide on one resource name.
+     */
+    fun animationResourceName(gift: GiftItem): String? {
+        val key = gift.animationKey.ifBlank { gift.id }.trim().removePrefix("gift_")
+        if (key.isEmpty()) return null
+        return "gift_anim_$key"
+    }
+
     fun rankLabel(rank: RankDto?): String {
         if (rank == null || rank.name.isBlank()) return ""
         return rank.name
