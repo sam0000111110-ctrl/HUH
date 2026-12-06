@@ -30,7 +30,6 @@ data class CallReliabilityFlagsDto(
   val fastDeathDetection: Boolean = false,
   val recoveryLadder: Boolean = false,
   val networkChangeTrigger: Boolean = false,
-  val turnConfig: Boolean = false,
   val honestConnected: Boolean = false,
   val startupSpeed: Boolean = false,
   val osSurvival: Boolean = false,

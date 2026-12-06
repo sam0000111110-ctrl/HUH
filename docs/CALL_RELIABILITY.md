@@ -4,10 +4,11 @@ Everything in the call-reliability work ships **off**. A build with no environme
 exactly like the build before this work. Turning a behaviour on is one server environment
 variable plus a restart, and turning it off is the same variable set back to `false`.
 
-One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: seven of the flags below
-have no production reader yet (`signalingReliability`, `turnConfig`, `osSurvival`,
-`degradationLadder`, `causeAttribution`, `audioPriority`, `dataSaver`). They resolve and are served,
-and flipping one changes nothing. The table marks them.
+One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: six of the flags below
+have no production reader yet (`signalingReliability`, `osSurvival`, `degradationLadder`,
+`causeAttribution`, `audioPriority`, `dataSaver`). They resolve and are served, and flipping one
+changes nothing. The table marks them. `turnConfig` used to be on that list and is gone: the app
+takes TURN from LiveKit's join response, so there was nothing for it to switch on.
 
 ## Where the values live
 
@@ -37,7 +38,6 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
 | `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
 | `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
-| `turnConfig` | Server-issued ICE/TURN config with multiple transports and long-lived credentials | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `honestConnected` | "Connected" only after media is confirmed flowing both ways | set `false` |
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
 | `osSurvival` | Background and lock-screen survival work | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
