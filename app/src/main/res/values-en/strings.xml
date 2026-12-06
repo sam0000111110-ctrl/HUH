@@ -1559,4 +1559,6 @@
     <string name="perm_open_settings">Open settings</string>
     <string name="live_load_failed">Could not load the live streams. Check your connection and try again.</string>
     <string name="live_retry">Try again</string>
+    <string name="startup_profile_loading">Loading your account...</string>
+    <string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app continues on its own when it comes back.</string>
 </resources>

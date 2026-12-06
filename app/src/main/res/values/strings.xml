@@ -1559,4 +1559,6 @@
     <string name="perm_open_settings">فتح الإعدادات</string>
     <string name="live_load_failed">تعذّر تحميل البثوث المباشرة. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
     <string name="live_retry">إعادة المحاولة</string>
+    <string name="startup_profile_loading">جاري تحميل حسابك...</string>
+    <string name="startup_profile_slow">يستغرق التحميل وقتاً أطول من المعتاد. تحقّق من اتصالك، وسيكمل التطبيق تلقائياً عند عودته.</string>
 </resources>

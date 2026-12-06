@@ -1559,4 +1559,6 @@
     <string name="perm_open_settings">Abrir ajustes</string>
     <string name="live_load_failed">No se pudieron cargar las transmisiones en directo. Comprueba tu conexión e inténtalo otra vez.</string>
     <string name="live_retry">Reintentar</string>
+    <string name="startup_profile_loading">Cargando tu cuenta...</string>
+    <string name="startup_profile_slow">Está tardando más de lo normal. Comprueba tu conexión; la app continúa sola cuando vuelva.</string>
 </resources>
