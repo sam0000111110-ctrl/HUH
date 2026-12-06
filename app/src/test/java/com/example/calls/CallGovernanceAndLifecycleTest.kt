@@ -394,6 +394,10 @@ class CallGovernanceAndLifecycleTest {
                             maxDurationSeconds = 1800
                         )
                     )
+                    "ALREADY_IN_PROGRESS" -> retrofit2.Response.error(
+                        409,
+                        "{\"error\":\"CALL_ALREADY_IN_PROGRESS\"}".toResponseBody("application/json".toMediaType())
+                    )
                     else -> retrofit2.Response.error(
                         500,
                         "{\"error\":\"boom\"}".toResponseBody("application/json".toMediaType())
@@ -440,5 +444,20 @@ class CallGovernanceAndLifecycleTest {
         val blankSessionOutcome = authedManager.initiateCall("u1", "سامر", "u2", "سارة", CallType.AUDIO)
         assertTrue(blankSessionOutcome is CallInitiationOutcome.Blocked)
         assertEquals("INVALID_CALL_SESSION", (blankSessionOutcome as CallInitiationOutcome.Blocked).code)
+
+        // 5. Remote API returns HTTP 409 CALL_ALREADY_IN_PROGRESS -> a plain "you already have a
+        // call running, nothing was charged" notice, not a bare status code
+        mode = "ALREADY_IN_PROGRESS"
+        val busyManager = CallGovernanceManager(
+            callDao = db.callDao(),
+            notificationDao = db.notificationDao(),
+            remoteApi = stubApi,
+            authTokenProvider = { "valid-firebase-token" }
+        )
+        val busyOutcome = busyManager.initiateCall("u1", "سامر", "u2", "سارة", CallType.AUDIO)
+        assertTrue(busyOutcome is CallInitiationOutcome.Blocked)
+        val busy = busyOutcome as CallInitiationOutcome.Blocked
+        assertEquals("CALL_ALREADY_IN_PROGRESS", busy.code)
+        assertEquals(com.example.R.string.call_block_already_in_progress, busy.reasonRes)
     }
 }

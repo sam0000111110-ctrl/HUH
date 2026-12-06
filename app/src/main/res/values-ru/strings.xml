@@ -1370,6 +1370,7 @@
     <string name="call_block_invalid_session">Не удалось получить данные комнаты звонка с сервера.</string>
     <string name="call_block_backend_policy">Сервер отклонил звонок по политике бюджета или использования.</string>
     <string name="call_block_backend_error">Не удалось начать звонок через сервер (%1$d). Попробуйте позже.</string>
+    <string name="call_block_already_in_progress">У вас уже идёт звонок. Завершите его, затем начните новый. Деньги не списаны.</string>
     <string name="call_block_backend_unreachable">Не удалось проверить звонок на сервере. Проверьте подключение к интернету.</string>
     <string name="call_block_server_not_configured">Сервер звонков сейчас недоступен. Не удалось начать звонок.</string>
     <string name="call_block_accept_user_calls_disabled">Звонки приостановлены для одной из сторон администратором.</string>

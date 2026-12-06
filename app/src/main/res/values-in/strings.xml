@@ -1370,6 +1370,7 @@
     <string name="call_block_invalid_session">Tidak bisa mendapatkan data ruang panggilan dari server.</string>
     <string name="call_block_backend_policy">Server menolak panggilan sesuai kebijakan anggaran atau penggunaan.</string>
     <string name="call_block_backend_error">Panggilan tidak bisa dimulai lewat server (%1$d). Coba lagi nanti.</string>
+    <string name="call_block_already_in_progress">Kamu sudah punya panggilan yang berjalan. Akhiri dulu, lalu mulai yang baru. Tidak ada yang ditagih.</string>
     <string name="call_block_backend_unreachable">Tidak bisa memverifikasi panggilan ke server. Periksa koneksi internet Anda.</string>
     <string name="call_block_server_not_configured">Server panggilan sedang offline. Panggilan tidak bisa dimulai.</string>
     <string name="call_block_accept_user_calls_disabled">Panggilan ditangguhkan untuk salah satu pihak oleh admin.</string>
