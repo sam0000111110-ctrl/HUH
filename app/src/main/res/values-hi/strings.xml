@@ -1254,7 +1254,7 @@
     <string name="vm_call_quality_adaptive">स्वचालित अनुकूली क्वालिटी चालू (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">बैंडविड्थ बचाने के लिए डेटा सेवर चालू (360p) 📶</string>
     <string name="vm_call_quality_hd">सर्वोत्तम क्वालिटी चालू, फुल HD वीडियो (1080p) 💎</string>
-    <string name="vm_admin_commission_updated">वैश्विक एजेंसी कमीशन %1$s% पर अपडेट (प्लेटफ़ॉर्म हिस्सा %2$s%)</string>
+    <string name="vm_admin_commission_updated">वैश्विक एजेंसी कमीशन %1$s%% पर अपडेट (प्लेटफ़ॉर्म हिस्सा %2$s%%)</string>
     <string name="vm_admin_verification_updated">सत्यापन स्थिति (+18) %1$s कर दी गई</string>
     <string name="vm_admin_payout_updated">भुगतान अनुरोध की स्थिति %1$s कर दी गई</string>
     <string name="vm_admin_permissions_updated">खाता %1$s की अनुमतियाँ अपडेट हुईं</string>

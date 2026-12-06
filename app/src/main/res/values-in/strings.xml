@@ -1254,7 +1254,7 @@
     <string name="vm_call_quality_adaptive">Kualitas adaptif otomatis aktif (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Penghemat data aktif (360p) untuk menghemat bandwidth 📶</string>
     <string name="vm_call_quality_hd">Kualitas terbaik aktif, video Full HD (1080p) 💎</string>
-    <string name="vm_admin_commission_updated">Komisi agensi global diperbarui menjadi %1$s% (bagian platform %2$s%)</string>
+    <string name="vm_admin_commission_updated">Komisi agensi global diperbarui menjadi %1$s%% (bagian platform %2$s%%)</string>
     <string name="vm_admin_verification_updated">Status verifikasi (18+) diubah menjadi %1$s</string>
     <string name="vm_admin_payout_updated">Status permintaan pencairan diubah menjadi %1$s</string>
     <string name="vm_admin_permissions_updated">Izin akun %1$s diperbarui</string>

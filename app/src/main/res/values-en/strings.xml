@@ -1254,7 +1254,7 @@
     <string name="vm_call_quality_adaptive">Automatic adaptive quality is on (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Data saver is on (360p) to save bandwidth 📶</string>
     <string name="vm_call_quality_hd">Best quality is on, full HD video (1080p) 💎</string>
-    <string name="vm_admin_commission_updated">Global agency commission updated to %1$s% (platform share %2$s%)</string>
+    <string name="vm_admin_commission_updated">Global agency commission updated to %1$s%% (platform share %2$s%%)</string>
     <string name="vm_admin_verification_updated">Verification status (18+) changed to %1$s</string>
     <string name="vm_admin_payout_updated">Payout request status changed to %1$s</string>
     <string name="vm_admin_permissions_updated">Permissions for account %1$s updated</string>

@@ -1254,7 +1254,7 @@
     <string name="vm_call_quality_adaptive">Автоматическое адаптивное качество включено (LiveKit Simulcast) ⚡</string>
     <string name="vm_call_quality_data_saver">Режим экономии трафика включён (360p) 📶</string>
     <string name="vm_call_quality_hd">Включено лучшее качество, Full HD (1080p) 💎</string>
-    <string name="vm_admin_commission_updated">Глобальная комиссия агентств обновлена до %1$s % (доля платформы %2$s %)</string>
+    <string name="vm_admin_commission_updated">Глобальная комиссия агентств обновлена до %1$s%% (доля платформы %2$s%%)</string>
     <string name="vm_admin_verification_updated">Статус проверки (18+) изменён на %1$s</string>
     <string name="vm_admin_payout_updated">Статус запроса на выплату изменён на %1$s</string>
     <string name="vm_admin_permissions_updated">Разрешения аккаунта %1$s обновлены</string>
