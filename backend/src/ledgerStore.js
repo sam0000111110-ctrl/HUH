@@ -952,6 +952,18 @@ export class MemoryLedgerStore {
     });
   }
 
+  /** Reads the gate state without creating anything. Null when this user has never been seen. */
+  async getUserGateStateReadOnly(uid) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const user = this.users.get(safeUid);
+      if (!user) return null;
+      const wallet = this.wallets.get(safeUid) || null;
+      return { user: { ...user }, wallet: wallet ? { ...wallet } : null };
+    });
+  }
+
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
@@ -3531,11 +3543,20 @@ export class PostgresLedgerStore {
   }
 
   async getRankTiers() {
-    return this._withTx(async (c) => {
-      const res = await c.query(`SELECT tier, name_ar, name_en, min_score FROM rank_tiers ORDER BY min_score`);
-      if (res.rows.length === 0) return DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
-      return res.rows.map((r) => ({ tier: r.tier, name: r.name_ar, nameEn: r.name_en || '', minScore: Number(r.min_score) }));
-    });
+    return this._withTx((c) => this._getRankTiersTx(c));
+  }
+
+  /**
+   * Read the tiers on a transaction the caller already holds. Calling getRankTiers() from inside a
+   * transaction asks the pool for a second connection while the first is still checked out; with
+   * concurrency at or above PG_POOL_MAX every slot is held by an outer transaction waiting for a
+   * free one, and the pool deadlocks until the connect timeout (measured: 500s at 50 concurrent
+   * requests with a pool of 20, clean at a pool of 100).
+   */
+  async _getRankTiersTx(c) {
+    const res = await c.query(`SELECT tier, name_ar, name_en, min_score FROM rank_tiers ORDER BY min_score`);
+    if (res.rows.length === 0) return DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
+    return res.rows.map((r) => ({ tier: r.tier, name: r.name_ar, nameEn: r.name_en || '', minScore: Number(r.min_score) }));
   }
 
   async setRankTiers(tiers, { actorUid = 'system' } = {}) {
@@ -3583,7 +3604,7 @@ export class PostgresLedgerStore {
   async _giftDiscountPercentTx(c, uid) {
     if (!this.rankGiftDiscountEnabled) return 0;
     const inputs = await this._rankInputsTx(c, uid);
-    const tiers = await this.getRankTiers();
+    const tiers = await this._getRankTiersTx(c);
     const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
     const resolved = resolveRankTier(score, tiers);
     const index = tiers.findIndex((t) => t.tier === resolved.tier);
@@ -3593,7 +3614,7 @@ export class PostgresLedgerStore {
   async getUserRank(uid) {
     return this._withTx(async (c) => {
       const inputs = await this._rankInputsTx(c, uid);
-      const tiers = await this.getRankTiers();
+      const tiers = await this._getRankTiersTx(c);
       const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
       const resolved = resolveRankTier(score, tiers);
       const index = tiers.findIndex((t) => t.tier === resolved.tier);
@@ -3609,7 +3630,7 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       const userRes = await c.query(`SELECT uid, display_name FROM users WHERE uid = $1`, [uid]);
       const inputs = await this._rankInputsTx(c, uid);
-      const tiers = await this.getRankTiers();
+      const tiers = await this._getRankTiersTx(c);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS), tiers);
       const countRes = await c.query(
         `SELECT COUNT(*)::int AS n FROM gift_events WHERE recipient_uid = $1 AND is_public`,
@@ -3831,6 +3852,22 @@ export class PostgresLedgerStore {
 
   async getUserGateState(uid) {
     return this._withTx((c) => this._ensureUserTx(c, { uid }));
+  }
+
+  /**
+   * The same gate state without a write transaction: two plain SELECTs, no upsert, no row locks.
+   * Null when the user has no row yet, so the caller can fall back to the creating path once.
+   */
+  async getUserGateStateReadOnly(uid) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    const userRes = await this.pool.query('SELECT * FROM users WHERE uid = $1', [safeUid]);
+    if (userRes.rowCount === 0) return null;
+    const walletRes = await this.pool.query('SELECT * FROM wallet_accounts WHERE uid = $1', [safeUid]);
+    return {
+      user: this._mapUser(userRes.rows[0]),
+      wallet: walletRes.rowCount ? this._mapWallet(walletRes.rows[0]) : null
+    };
   }
 
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
