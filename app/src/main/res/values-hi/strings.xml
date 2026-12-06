@@ -1552,4 +1552,8 @@
     <string name="tx_tag_daily_free">#दैनिक_इनाम</string>
     <string name="tx_tag_match_calls">#मैच_कॉल</string>
     <string name="tx_tag_generic">#गतिविधि_लॉग</string>
+    <string name="err_account_delete_unavailable">खाता हटाना उपलब्ध नहीं है: यह बिल्ड सर्वर से जुड़ा नहीं है। सहायता से संपर्क करें।</string>
+    <string name="err_account_delete_reauth">फिर से साइन इन करें, फिर अपना खाता हटाने का प्रयास करें।</string>
+    <string name="err_account_delete_profile_failed">आपकी प्रोफ़ाइल का डेटा हटाया नहीं जा सका, इसलिए साइन-इन खाता बना रहा। फिर से प्रयास करें।</string>
+    <string name="err_account_delete_auth_failed">आपका डेटा हट गया, लेकिन साइन-इन खाता हटाया नहीं जा सका। पूरा करने के लिए फिर से प्रयास करें।</string>
 </resources>

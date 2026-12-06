@@ -91,6 +91,7 @@ import com.example.util.SecurityUtils
 import com.example.util.SharedPreferencesAppCopyCache
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.UUID
@@ -1610,28 +1611,52 @@ class AyerRepository(
         return Result.success(next)
     }
 
+    /**
+     * Deletes the account in one fixed order, and never reports success while a step was
+     * silently skipped.
+     *
+     *  1. pre-flight: the backend must be configured and the session must hold a bearer,
+     *  2. the server delete, which soft-deletes the account and disables sign-in,
+     *  3. the Firestore profile,
+     *  4. the Auth record, treating "no such user" as already done,
+     *  5. the local wipe, only after every step above succeeded.
+     *
+     * Steps 2 and 3 are safe to run twice, so a retry after a failure resumes instead of
+     * duplicating. Step 4 is the only one that can refuse because the session is stale, and
+     * it is the last one for a reason: the caller re-authenticates first (see
+     * [com.example.ui.AyerViewModel.deleteAccountPermanently]), so a refusal here cannot
+     * leave the account deleted in two places and alive in the third.
+     */
     suspend fun deleteAccountPermanently(): Result<Unit> {
         val api = platformApi
+            ?: return Result.failure(AyerError(R.string.err_account_delete_unavailable))
         val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
-            if (res?.isSuccessful != true) {
-                return Result.failure(IllegalStateException(res?.let { BackendPlatformApi.extractErrorMessage(it) { context.getString(R.string.err_account_delete_failed) } } ?: "تعذر الاتصال بالخادم"))
+        if (bearer.isNullOrBlank()) {
+            return Result.failure(AyerError(R.string.err_account_delete_reauth))
+        }
+        val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
+        if (res?.isSuccessful != true) {
+            val detail = res?.let {
+                BackendPlatformApi.extractErrorMessage(it) { context.getString(R.string.err_account_delete_failed) }
             }
+            return Result.failure(
+                IllegalStateException(detail ?: context.getString(R.string.err_account_delete_failed))
+            )
         }
         val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
         if (currentUser != null) {
-            firestoreChatService.deleteCurrentUserAccountData(currentUser.uid)
+            val profile = firestoreChatService.deleteCurrentUserAccountData(currentUser.uid)
+            if (profile.isFailure) {
+                return Result.failure(AyerError(R.string.err_account_delete_profile_failed))
+            }
             try {
                 currentUser.delete().await()
             } catch (_: FirebaseAuthRecentLoginRequiredException) {
-                return Result.failure(
-                    IllegalStateException("تتطلب سياسة الأمان إعادة تسجيل الدخول قبل حذف حساب المصادقة نهائياً.")
-                )
-            } catch (e: Exception) {
-                return Result.failure(
-                    IllegalStateException(e.localizedMessage ?: "تعذر حذف حساب المصادقة في Firebase.")
-                )
+                return Result.failure(AyerError(R.string.err_account_delete_reauth))
+            } catch (_: FirebaseAuthInvalidUserException) {
+                // No such user: what a retry after a partial run looks like, and already the goal.
+            } catch (_: Exception) {
+                return Result.failure(AyerError(R.string.err_account_delete_auth_failed))
             }
         }
         clearLocalSessionData()

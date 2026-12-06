@@ -178,6 +178,7 @@ import com.example.ui.text.appCopy
 import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.HuhTheme
+import com.example.util.AccountDeletionReauth
 import com.example.util.QrMatrixGenerator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -778,7 +779,11 @@ fun UserProfileScreen(
                         blockedUserIds = blockedUserIds,
                         onUnblockUser = { viewModel.unblockUser(it) },
                         onLogout = { viewModel.logoutUser() },
-                        onDeleteAccount = { viewModel.deleteAccountPermanently() }
+                        onDeleteAccount = {
+                            viewModel.deleteAccountPermanently(
+                                reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
+                            )
+                        }
                     )
                 }
             }

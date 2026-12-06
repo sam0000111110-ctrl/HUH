@@ -1130,7 +1130,9 @@ class FirestoreChatService(private val context: Context) {
     }
 
     suspend fun deleteCurrentUserAccountData(uid: String): Result<Unit> {
-        val fs = firestore ?: return Result.success(Unit)
+        // A missing Firestore handle used to return success, which let the deletion report
+        // that the profile was gone when nothing had been touched.
+        val fs = firestore ?: return Result.failure(AyerError(R.string.err_account_delete_profile_failed))
         val authUid = currentUid()
         if (uid.isBlank() || authUid != uid) {
             return Result.failure(AyerError(R.string.err_auth_delete_user_data))

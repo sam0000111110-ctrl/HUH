@@ -1552,4 +1552,8 @@
     <string name="tx_tag_daily_free">#BonusDiario</string>
     <string name="tx_tag_match_calls">#EmparelhamentosChamadas</string>
     <string name="tx_tag_generic">#Historico</string>
+    <string name="err_account_delete_unavailable">Não é possível eliminar a conta: esta versão não está ligada ao servidor. Contacta o suporte.</string>
+    <string name="err_account_delete_reauth">Inicia sessão novamente e tenta eliminar a conta outra vez.</string>
+    <string name="err_account_delete_profile_failed">Não foi possível remover os dados do teu perfil, por isso a conta de acesso ficou. Tenta novamente.</string>
+    <string name="err_account_delete_auth_failed">Os teus dados foram eliminados, mas a conta de acesso não pôde ser removida. Tenta novamente para concluir.</string>
 </resources>
