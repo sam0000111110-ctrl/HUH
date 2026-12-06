@@ -796,6 +796,10 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
         db.audits.push({ actor_uid: params[0], action: params[1] || q, target_id: params[1] });
         return { rowCount: 1, rows: [] };
       }
+      // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
+      // only has to keep the query order the store expects.
+      if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
+      if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
       throw new Error(`Unhandled WP-4 PG SQL: ${q}`);
     },
     release() {}

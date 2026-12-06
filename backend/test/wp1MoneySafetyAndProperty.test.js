@@ -926,6 +926,10 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       if (q.startsWith('SELECT gift_id, name_ar')) return { rowCount: 0, rows: [] };
       if (q.startsWith('INSERT INTO gift_events')) return { rowCount: 1, rows: [] };
       if (q.includes('FROM daily_activity_counters WHERE uid = $1 GROUP BY activity_type')) return { rowCount: 0, rows: [] };
+      // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
+      // only has to keep the query order the store expects.
+      if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
+      if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}

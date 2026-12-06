@@ -49,19 +49,18 @@ test('parallel spends never overdraw and every attempt is accounted for', { skip
   assert.deepEqual(codes, ['INSUFFICIENT_COINS'], `rejections must be clean business errors, got ${codes}`);
 });
 
-test('idempotency replay: the same key charged in parallel debits once (money-safe, but some replays surface a raw 23505)', { skip }, async () => {
+test('idempotency replay: the same key charged in parallel debits once and never returns an error', { skip }, async () => {
   const store = await makeStore();
   const u = await withCoins(store, uid('idem'), 100);
   const key = `dup_${u}`;
   const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
     store.spendCoins({ uid: u, amount: 10, entryType: 'MATCH_SPEND', description: 'audit', idempotencyKey: key })));
   assert.equal(await bal(store, u), 90, 'exactly one debit must land');
-  const ok = results.filter((r) => r.status === 'fulfilled');
   const raw = results.filter((r) => r.status === 'rejected');
-  assert.equal(ok.length + raw.length, 10);
-  // Known defect: the loser of the race gets a raw unique-violation instead of a duplicate result.
-  assert.ok(raw.length > 0, 'EXPECTED DEFECT: concurrent replay currently returns 23505 for the losing calls');
-  assert.ok(raw.every((r) => r.reason?.code === '23505'), `unexpected rejection kinds: ${raw.map((r) => r.reason?.code).join(',')}`);
+  assert.equal(raw.length, 0, `no caller may see an error on a retry: ${raw.map((r) => r.reason?.code || r.reason?.message).join(',')}`);
+  const ok = results.map((r) => r.value);
+  assert.equal(ok.filter((v) => v.duplicate === false).length, 1, 'exactly one real debit');
+  assert.equal(ok.filter((v) => v.duplicate === true).length, 9, 'the other nine get the original result');
 });
 
 test('purchase token replay: same user parallel, other user rejected', { skip }, async () => {
@@ -157,7 +156,7 @@ test('payout: paying the same request twice moves the reserved coins once', { sk
   assert.equal(q.rows[0].n, 1, 'exactly one WITHDRAWAL ledger entry');
 });
 
-test('payout: repeated approval is accepted more than once (known gap, no money moves)', { skip }, async () => {
+test('payout: approving the same request twice returns the same request and writes one audit row', { skip }, async () => {
   const store = await makeStore();
   const sender = await withCoins(store, uid('ps4'), 1000);
   const host = await adult(store, uid('pay4'));
@@ -169,10 +168,46 @@ test('payout: repeated approval is accepted more than once (known gap, no money 
   await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
   const rs = await Promise.allSettled(Array.from({ length: 4 }, () =>
     store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'APPROVED', paymentReference: 'TX' })));
-  const ok = rs.filter((x) => x.status === 'fulfilled');
-  // EXPECTED DEFECT: status only guards PAID/REJECTED, so a request can be "approved" again and again,
-  // each time overwriting the payment reference and writing another audit row.
-  assert.equal(ok.length, 4, 'approval is currently not idempotent');
+  const ok = rs.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+  assert.equal(ok.length, 4, 'every call returns a result');
+  assert.equal(ok.filter((v) => v.duplicate !== true).length, 1, 'exactly one real approval');
   const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM audit_logs WHERE action = 'PAYOUT_APPROVED' AND target_id = $1`, [request.id]);
-  assert.equal(q.rows[0].n, 4, 'four audit rows for one request');
+  assert.equal(q.rows[0].n, 1, 'one audit row for one approval');
+  const st = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [request.id]);
+  assert.equal(st.rows[0].status, 'APPROVED');
+});
+
+test('a gift to a uid that has no user row is refused and creates nothing', { skip }, async () => {
+  const store = await makeStore();
+  const sender = await withCoins(store, uid('ghost'), 100);
+  const ghost = `ghost_${uid('x')}`;
+  await assert.rejects(
+    store.sendGiftAtomic({ senderUid: sender, recipientUid: ghost, giftId: 'gift_rose', coinsCost: 5, idempotencyKey: `gh_${sender}` }),
+    (e) => e.code === 'RECIPIENT_NOT_FOUND');
+  assert.equal(await bal(store, sender), 100, 'the sender keeps the coins');
+  const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM users WHERE uid = $1`, [ghost]);
+  assert.equal(q.rows[0].n, 0, 'no ghost user row is created');
+});
+
+test('a double-tapped mission claim pays once and answers with a clean 409', { skip }, async () => {
+  const store = await makeStore();
+  const u = await adult(store, uid('mission'));
+  await store.recordServerActivity({ uid: u, activityType: 'STREAM_WATCHED', count: 5 });
+  const rs = await Promise.allSettled(Array.from({ length: 6 }, () => store.claimMissionReward({ uid: u, missionId: 'mission_stream' })));
+  const raw = rs.filter((r) => r.status === 'rejected');
+  assert.ok(raw.every((r) => r.reason?.code === 'MISSION_ALREADY_CLAIMED'), `unexpected: ${raw.map((r) => r.reason?.code).join(',')}`);
+  const ok = rs.filter((r) => r.status === 'fulfilled');
+  assert.ok(ok.length <= 1, 'at most one claim pays');
+});
+
+test('a double-tapped hold with one key creates one hold', { skip }, async () => {
+  const store = await makeStore();
+  const u = await withCoins(store, uid('hold'), 100);
+  const key = `hold_${u}`;
+  const rs = await Promise.allSettled(Array.from({ length: 6 }, () =>
+    store.holdCoins({ uid: u, amount: 30, purpose: 'MATCH_HOLD', idempotencyKey: key })));
+  const raw = rs.filter((r) => r.status === 'rejected');
+  assert.equal(raw.length, 0, `no raw error on a retried hold: ${raw.map((r) => r.reason?.code).join(',')}`);
+  const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM ledger_holds WHERE idempotency_key = $1`, [key]);
+  assert.equal(q.rows[0].n, 1, 'one hold');
 });

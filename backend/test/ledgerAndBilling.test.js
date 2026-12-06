@@ -776,6 +776,8 @@ test('WP-2: Missing obfuscatedExternalAccountId in Play receipt is rejected with
     });
 
     await approveAdult(srv.ledger, 'gifting_buyer');
+    // A gift to a uid with no user row is refused now, so the host exists before the gift.
+    await srv.ledger.ensureUser({ uid: 'host_review_target' });
     // Buyer gifts 50 coins (gift_crown) to host_review_target
     const giftRes = await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:gifting_buyer', {
       recipientUid: 'host_review_target',
@@ -989,6 +991,10 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
         )];
         return { rowCount: recipients.length, rows: recipients.map((r) => ({ recipient_uid: r })) };
       }
+      // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
+      // only has to keep the query order the store expects.
+      if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
+      if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
       throw new Error(`Unhandled mock PG SQL: ${q}`);
     },
     release() {}
