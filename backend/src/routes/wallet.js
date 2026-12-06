@@ -113,6 +113,20 @@ export function createWalletRoutes({
         countryFilter: body.countryFilter,
         amount: body.amount
       });
+      // A boost already running is not sold again. `getActiveBoostUntil` is the newest boost charge
+      // plus 24 hours, so a second purchase inside the window would charge 100 coins and only move
+      // the expiry to now + 24 h, throwing away whatever time was left. Refusing is the honest
+      // answer: the buyer keeps their coins and the screen shows when the current boost ends.
+      if (priced.entryType === BOOST_ENTRY_TYPE) {
+        const activeUntilMs = await activeLedger.getActiveBoostUntil(user.uid);
+        if (activeUntilMs > Date.now()) {
+          return sendJson(res, 409, {
+            error: 'BOOST_ALREADY_ACTIVE',
+            message: 'عندك تعزيز شغّال بالفعل. تقدر تجدد بعد ما ينتهي.',
+            boostedUntilMs: activeUntilMs
+          });
+        }
+      }
       const result = await activeLedger.spendCoins({
         uid: user.uid,
         amount: priced.amount,
