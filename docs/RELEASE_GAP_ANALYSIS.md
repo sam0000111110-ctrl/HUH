@@ -4,6 +4,10 @@ Written 6 December 2026 from the code, `docs/PRODUCTION_CHECKLIST.md`, `docs/PRO
 `docs/RELEASE_DEVICE_CHECKS.md`, `docs/PROVIDER_SETUP.md` and the call-reliability audit. Nothing here
 comes from memory of what was done: anything already merged is marked **done** and not listed again.
 
+Updated 6 December 2026: the `dataSaver` cap (**#269**), the Gradle wrapper (**#271**) and the version
+scheme with the R8 mapping (**#272**) landed, so items 1, 9 and 12 are gone from the list. What each of
+them still needs is stated where it now lives: a device row, not code.
+
 Sizes are working estimates for one engineer: **h** = hours, **d** = a working day. They are honest,
 not padded: a 2h item is 2h, a 3d item is not a week.
 
@@ -11,9 +15,10 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 
 ### Blocks a release outright
 
-| # | Item | Size | Done means |
-|---|---|---|---|
-| 1 | The one call flag that still changes nothing (`dataSaver`), wired behind itself or deleted | 3-4d | `CallNetworkPolicy` has a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, so a bitrate cap means rebuilding the camera publish path around an explicit `VideoTrackPublishOptions(videoEncoding = VideoEncoding(...))` track, with a flag-off and flag-on test and a device row. `degradationLadder` and `causeAttribution` are wired as of **#260**; `FLAG_AUDIT.md` then has no inert entry left |
+Nothing. The last one, `dataSaver`, is wired (**#269**): the cap reaches the camera through
+`LocalParticipant.videoTrackPublishDefaults` before the camera is published, and `FLAG_AUDIT.md` has no
+inert entry left. Its relayed half stays out on purpose (LiveKit does not expose the selected ICE pair),
+and what it still needs is a device row, which is in section 3.
 
 ### Blocks scale, or a second backend instance
 
@@ -25,10 +30,8 @@ not padded: a 2h item is 2h, a 3d item is not a week.
 
 | # | Item | Size | Done means |
 |---|---|---|---|
-| 9 | `gradlew` and the wrapper jar committed | 30m | `./gradlew assembleDebug` works from a clean clone without a local Gradle |
 | 10 | The buyer refund flow against real Postgres once, before paid media is switched on (the memory path is tested, the SQL path is not) | 2h | One staging run that requests, approves and refunds, with the seller/platform split and the cap behaving as they do in memory |
 | 11 | Gift pricing: the admin endpoints exist (`server.js:1916,1921`) and no admin surface calls them | 1d | A screen (or a documented console-only path) that changes a gift price without a deploy; until then every price change is a code change |
-| 12 | Release build hygiene: R8 mapping upload, `versionCode`/`versionName` scheme, keystore rotation note | 2h | Written in `docs/RUNBOOK.md` and exercised once on the internal track |
 
 ### Done, so not on this list
 
@@ -46,7 +49,11 @@ collection-group indexes the backend's retention and deletion queries need, with
 file in step with the code (**#264**), the call-alert delivery job, which is off until a webhook URL is
 configured (**#265**), the buyer's refund action on the paid-media bubble, which calls the route from
 #257 (**#263**), the email/dob scrub pass with its dry run (**#266**), and the short-balance branch that
-opens the store from the profile boost and the paid-media unlock as well (**#267**).
+opens the store from the profile boost and the paid-media unlock as well (**#267**), the `dataSaver`
+cap reaching the camera (**#269**), the build guard that fails when `app/google-services.json` is
+missing, with CI reading it from a repository secret (**#270**), the Gradle wrapper (**#271**), and the
+single version scheme with the R8 mapping kept per release (**#272**; uploading that mapping to Play is
+a manual step until the Play Developer API service account exists).
 
 ## 2. Decisions or data only Sam can supply
 
@@ -73,7 +80,7 @@ opens the store from the profile boost and the paid-media unlock as well (**#267
 |---|---|---|
 | `docs/RELEASE_DEVICE_CHECKS.md`: 29 rows across permissions, cold start, live, chat, wallet and calls | CI compiles the app; it cannot see a phone. Two of the rows need the permission refused twice | 1d on a device |
 | `docs/LOCALE_DEVICE_CHECKLIST.md`: layout and text in all ten locales | Only a device shows truncation and RTL breakage | 4h |
-| Six call-reliability rows: recovery ladder, honest connected, fast death detection, interruptions, `osSurvival` locked screen, startup speed | Each needs two phones and a real network, and one needs airplane mode mid-call | 1d with two phones |
+| Seven call-reliability rows: recovery ladder, honest connected, fast death detection, interruptions, `osSurvival` locked screen, startup speed, and the `dataSaver` cap (a mobile-data video call with the flag on: does the cap take effect and is the picture still usable) | Each needs two phones and a real network, and one needs airplane mode mid-call | 1d with two phones |
 | TURN on a UDP-blocking network | Needs a real carrier or corporate Wi-Fi with UDP blocked | 2h once TURN is wired |
 | Play Console: listing, screenshots, content rating, Data safety, permissions declarations (foreground service camera and microphone), 12-tester closed test if the account is personal | Console work, and the closed test needs 14 continuous days | 1-2d plus the 14-day test |
 | Firebase console: Storage bucket for chat media, App Check Play Integrity registration, Auth provider check, AI Logic model check, backups/PITR | Console settings, some needing billing | 3h |
