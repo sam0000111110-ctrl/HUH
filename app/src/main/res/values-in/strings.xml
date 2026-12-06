@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Alasan hentikan darurat</string>
     <string name="live_emergency_safety">Hentikan darurat untuk melindungi keamanan (+18)</string>
     <string name="live_stop_now">Hentikan siaran sekarang</string>
-    <string name="tx_demo_daily_free">Hadiah masuk harian gratis</string>
-    <string name="tx_demo_gift_sent">Hadiah dikirim (Menara Eiffel Emas) di siaran Sara Al-Qahtani</string>
-    <string name="tx_demo_mission">Hadiah misi: menonton siaran langsung (+35 poin)</string>
-    <string name="tx_demo_purchase">Paket emas dibeli (500 poin berlian)</string>
-    <string name="tx_demo_call">Panggilan video pribadi (3 menit)</string>
-    <string name="tx_demo_commission">Komisi sub-agen (referal aktif)</string>
-    <string name="tx_demo_match">Pencocokan acak dengan filter negara (Arab Saudi)</string>
     <string name="tx_back">Kembali</string>
     <string name="tx_title">Transaksi dan poin 📜</string>
     <string name="tx_subtitle">Linimasa rinci setiap pemasukan dan pengeluaran</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Memuat akunmu...</string>
     <string name="startup_profile_slow">Ini lebih lama dari biasanya. Periksa koneksimu; aplikasi lanjut sendiri saat koneksi kembali.</string>
     <string name="friends_load_failed">Daftar teman gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
+    <string name="tx_load_failed">Riwayat transaksi gagal dimuat. Periksa koneksimu lalu coba lagi.</string>
 </resources>

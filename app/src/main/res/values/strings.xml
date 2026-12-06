@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">سبب الإيقاف الطارئ</string>
     <string name="live_emergency_safety">إيقاف طارئ لحماية السلامة (+18)</string>
     <string name="live_stop_now">إيقاف البث فوراً</string>
-    <string name="tx_demo_daily_free">مكافأة الحضور اليومي المجانية</string>
-    <string name="tx_demo_gift_sent">إرسال هدية (برج إيفل الذهبي) في بث سارة القحطاني</string>
-    <string name="tx_demo_mission">مكافأة إتمام مهمة: مشاهدة البث المباشر (+35 نقطة)</string>
-    <string name="tx_demo_purchase">شراء باقة الذهب (500 نقطة ماسية)</string>
-    <string name="tx_demo_call">مكالمة فيديو خاصة (3 دقائق)</string>
-    <string name="tx_demo_commission">عمولة أرباح وكلاء فرعيين (إحالة نشطة)</string>
-    <string name="tx_demo_match">مطابقة عشوائية بفلترة الدولة (المملكة العربية السعودية)</string>
     <string name="tx_back">رجوع</string>
     <string name="tx_title">سجل المعاملات والنقاط 📜</string>
     <string name="tx_subtitle">سجل زمني مفصل لجميع الأرباح والمصروفات</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">جاري تحميل حسابك...</string>
     <string name="startup_profile_slow">يستغرق التحميل وقتاً أطول من المعتاد. تحقّق من اتصالك، وسيكمل التطبيق تلقائياً عند عودته.</string>
     <string name="friends_load_failed">تعذّر تحميل قائمة الأصدقاء. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
+    <string name="tx_load_failed">تعذّر تحميل سجل المعاملات. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
 </resources>

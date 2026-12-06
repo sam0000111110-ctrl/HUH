@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Reason for the emergency stop</string>
     <string name="live_emergency_safety">Emergency stop to protect safety (+18)</string>
     <string name="live_stop_now">Stop the stream now</string>
-    <string name="tx_demo_daily_free">Free daily check-in reward</string>
-    <string name="tx_demo_gift_sent">Gift sent (Golden Eiffel Tower) in Sara Al-Qahtani\'s stream</string>
-    <string name="tx_demo_mission">Mission reward: watched the live stream (+35 points)</string>
-    <string name="tx_demo_purchase">Gold pack purchased (500 diamond points)</string>
-    <string name="tx_demo_call">Private video call (3 minutes)</string>
-    <string name="tx_demo_commission">Sub-agent profit commission (active referral)</string>
-    <string name="tx_demo_match">Random match with a country filter (Saudi Arabia)</string>
     <string name="tx_back">Back</string>
     <string name="tx_title">Transactions and points 📜</string>
     <string name="tx_subtitle">A detailed timeline of every earning and expense</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Loading your account...</string>
     <string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app continues on its own when it comes back.</string>
     <string name="friends_load_failed">Couldn\'t load your friends. Check your connection and try again.</string>
+    <string name="tx_load_failed">Couldn\'t load your transaction history. Check your connection and try again.</string>
 </resources>

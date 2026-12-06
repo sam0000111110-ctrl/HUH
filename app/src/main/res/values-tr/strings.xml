@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Acil durdurma nedeni</string>
     <string name="live_emergency_safety">Güvenliği korumak için acil durdurma (+18)</string>
     <string name="live_stop_now">Yayını hemen durdur</string>
-    <string name="tx_demo_daily_free">Ücretsiz günlük giriş ödülü</string>
-    <string name="tx_demo_gift_sent">Sara Al-Kahtani\'nin yayınında hediye gönderildi (Altın Eyfel Kulesi)</string>
-    <string name="tx_demo_mission">Görev ödülü: canlı yayın izlendi (+35 puan)</string>
-    <string name="tx_demo_purchase">Altın paketi alındı (500 elmas puan)</string>
-    <string name="tx_demo_call">Özel görüntülü arama (3 dakika)</string>
-    <string name="tx_demo_commission">Alt acente kâr komisyonu (aktif yönlendirme)</string>
-    <string name="tx_demo_match">Ülke filtreli rastgele eşleşme (Suudi Arabistan)</string>
     <string name="tx_back">Geri</string>
     <string name="tx_title">İşlemler ve puanlar 📜</string>
     <string name="tx_subtitle">Tüm kazanç ve harcamaların ayrıntılı zaman çizelgesi</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Hesabın yükleniyor...</string>
     <string name="startup_profile_slow">Bu normalden uzun sürüyor. Bağlantını kontrol et; bağlantı gelince uygulama kendi devam eder.</string>
     <string name="friends_load_failed">Arkadaş listen yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="tx_load_failed">İşlem geçmişin yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
 </resources>

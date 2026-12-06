@@ -365,13 +365,6 @@
     <string name="live_emergency_reason">Motif de l\'arrêt d\'urgence</string>
     <string name="live_emergency_safety">Arrêt d\'urgence pour protéger la sécurité (+18)</string>
     <string name="live_stop_now">Arrêter la diffusion maintenant</string>
-    <string name="tx_demo_daily_free">Récompense quotidienne gratuite de connexion</string>
-    <string name="tx_demo_gift_sent">Cadeau envoyé (Tour Eiffel dorée) dans la diffusion de Sara Al-Qahtani</string>
-    <string name="tx_demo_mission">Récompense de mission : diffusion regardée (+35 points)</string>
-    <string name="tx_demo_purchase">Pack Or acheté (500 points diamant)</string>
-    <string name="tx_demo_call">Appel vidéo privé (3 minutes)</string>
-    <string name="tx_demo_commission">Commission de sous-agents (parrainage actif)</string>
-    <string name="tx_demo_match">Mise en relation aléatoire filtrée par pays (Arabie saoudite)</string>
     <string name="tx_back">Retour</string>
     <string name="tx_title">Transactions et points 📜</string>
     <string name="tx_subtitle">Une chronologie détaillée de chaque gain et dépense</string>
@@ -1562,4 +1555,5 @@
     <string name="startup_profile_loading">Chargement de ton compte...</string>
     <string name="startup_profile_slow">Cela prend plus de temps que d\'habitude. Vérifie ta connexion ; l\'appli reprend seule dès qu\'elle revient.</string>
     <string name="friends_load_failed">Impossible de charger tes amis. Vérifie ta connexion et réessaie.</string>
+    <string name="tx_load_failed">Impossible de charger ton historique de transactions. Vérifie ta connexion et réessaie.</string>
 </resources>

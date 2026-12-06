@@ -187,6 +187,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _friendsLoadState = MutableStateFlow(FriendsLoadState.LOADING)
     val friendsLoadState: StateFlow<FriendsLoadState> = _friendsLoadState.asStateFlow()
 
+    /** Whether the wallet summary and the transaction history behind it have loaded. */
+    enum class WalletLoadState { LOADING, READY, FAILED }
+
+    private val _walletLoadState = MutableStateFlow(WalletLoadState.LOADING)
+    val walletLoadState: StateFlow<WalletLoadState> = _walletLoadState.asStateFlow()
+
+    /**
+     * Asks the server for the wallet summary, which also refreshes the transaction history.
+     * The screen needs the failure: an empty history after a failed refresh is not the same
+     * thing as a user who has never moved a coin.
+     */
+    fun refreshWallet() {
+        viewModelScope.launch {
+            val result = repository.refreshWalletFromBackend()
+            _walletLoadState.value = if (result.isSuccess) WalletLoadState.READY else WalletLoadState.FAILED
+        }
+    }
+
     private val _ageVerificationSubmission = MutableStateFlow<AgeVerificationSubmissionDoc?>(null)
     val ageVerificationSubmission: StateFlow<AgeVerificationSubmissionDoc?> = _ageVerificationSubmission.asStateFlow()
 
