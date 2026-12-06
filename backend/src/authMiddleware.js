@@ -29,6 +29,9 @@ export const ADMIN_PERMISSIONS = Object.freeze({
   MODERATION_SAMPLES: 'MODERATION_SAMPLES',
   STREAM_TERMINATE: 'STREAM_TERMINATE',
   PAYOUTS_REVIEW: 'PAYOUTS_REVIEW',
+  // The full bank account number on a payout. Finance only, on purpose: the super admin does not
+  // get it, because "can do everything" is not the same as "needs to see a user's IBAN".
+  PAYOUTS_IBAN_REVEAL: 'PAYOUTS_IBAN_REVEAL',
   ECONOMY_CONFIG_READ: 'ECONOMY_CONFIG_READ',
   ECONOMY_CONFIG_WRITE: 'ECONOMY_CONFIG_WRITE',
   BILLING_VOID: 'BILLING_VOID',
@@ -44,9 +47,12 @@ export const ADMIN_PERMISSIONS = Object.freeze({
 });
 
 const ROLE_PERMISSION_MATRIX = Object.freeze({
-  [ADMIN_ROLES.SUPER_ADMIN]: new Set(Object.values(ADMIN_PERMISSIONS)),
+  [ADMIN_ROLES.SUPER_ADMIN]: new Set(
+    Object.values(ADMIN_PERMISSIONS).filter((p) => p !== ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL)
+  ),
   [ADMIN_ROLES.FINANCE_ADMIN]: new Set([
     ADMIN_PERMISSIONS.PAYOUTS_REVIEW,
+    ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
     ADMIN_PERMISSIONS.ECONOMY_CONFIG_READ,
     ADMIN_PERMISSIONS.BILLING_VOID,
     ADMIN_PERMISSIONS.CALLS_READ,
@@ -249,6 +255,9 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
     isAdmin: adminRole !== ADMIN_ROLES.NONE,
     adminRole,
     claimStatus: payload.status ? String(payload.status).toUpperCase() : (payload.banned === true ? 'BANNED' : null),
+    // When the user actually authenticated, not when this token was minted for them. A payout IBAN
+    // reveal requires this to be recent.
+    authenticatedAtMs: Number.isFinite(Number(payload.auth_time)) ? Number(payload.auth_time) * 1000 : null,
     claimAgeVerified: typeof payload.ageVerified === 'boolean' ? payload.ageVerified : null
   };
 }

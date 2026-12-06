@@ -1826,6 +1826,53 @@ export function createCallServer({
           });
         }
 
+        // The full bank account number on one payout request. Finance only (the super admin is
+        // deliberately excluded by the permission matrix), and only after a fresh sign-in: the
+        // session token is not enough, the operator has to prove it is them again for this request.
+        const revealIbanMatch = pathname.match(/^\/api\/admin\/payouts\/([^/]+)\/reveal-iban$/);
+        if (method === 'POST' && revealIbanMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL);
+          assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
+          const requestId = decodeURIComponent(revealIbanMatch[1]);
+          const reauthToken = String(req.headers['x-reauth-token'] || '').trim();
+          const reauthMaxAgeMs = (Number(env.ADMIN_REAUTH_MAX_AGE_SECONDS) || 300) * 1000;
+          let reauthUser = null;
+          if (reauthToken) {
+            try {
+              reauthUser = await authenticateRequest({ headers: { authorization: `Bearer ${reauthToken}` } }, env, tokenVerifier);
+            } catch {
+              reauthUser = null;
+            }
+          }
+          const authenticatedAtMs = Number(reauthUser?.authenticatedAtMs || 0);
+          if (!reauthUser || reauthUser.uid !== user.uid || !authenticatedAtMs || Date.now() - authenticatedAtMs > reauthMaxAgeMs) {
+            throw new CallEngineError(
+              'REAUTH_REQUIRED',
+              'لازم تعيد تسجيل الدخول بنفسك قبل كشف رقم الحساب الكامل.',
+              403,
+              { reauthMaxAgeSeconds: Math.floor(reauthMaxAgeMs / 1000) }
+            );
+          }
+          const revealed = await activeLedger.revealPayoutIban({ reviewerUid: user.uid, requestId });
+          metrics.inc('payout_iban_revealed_total');
+          // Security trail without the value: the audit row and this line never carry the account
+          // number, only who looked and which request.
+          logger.warn('security_event', {
+            event: 'PAYOUT_IBAN_REVEALED',
+            actorUid: user.uid,
+            requestId: revealed.requestId,
+            targetUid: revealed.uid
+          });
+          res.setHeader('Cache-Control', 'no-store');
+          return sendJson(res, 200, {
+            requestId: revealed.requestId,
+            uid: revealed.uid,
+            iban: revealed.iban,
+            ibanMasked: revealed.ibanMasked,
+            revealedAtMs: revealed.revealedAtMs
+          });
+        }
+
         if (method === 'GET' && pathname === '/api/admin/payments-alerts') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           const cfg = resolveMonitorConfig(env);
