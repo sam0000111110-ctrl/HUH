@@ -45,6 +45,7 @@ import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
+import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -2261,6 +2262,34 @@ export function createCallServer({
     realtimeEngine,
     // The durable half of account deletion: finishes what a deletion had to leave behind.
     runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),
+    // Retention enforcement: money records past the window and soft-deleted rows past theirs.
+    // Needs the Postgres ledger; with the in-memory store there is nothing to purge.
+    runRetentionPurgeNow: async ({ now } = {}) => {
+      const ledger = await getLedger();
+      if (!ledger || ledger.mode !== 'postgres' || typeof ledger.pool?.query !== 'function') {
+        return { skipped: 'no-postgres-ledger' };
+      }
+      const pool = ledger.pool;
+      return runRetentionPurge({
+        query: (sql, params) => pool.query(sql, params),
+        withTransaction: async (fn) => {
+          const client = await pool.connect();
+          try {
+            await client.query('BEGIN');
+            const result = await fn({ query: (sql, params) => client.query(sql, params) });
+            await client.query('COMMIT');
+            return result;
+          } catch (err) {
+            await client.query('ROLLBACK').catch(() => {});
+            throw err;
+          } finally {
+            client.release();
+          }
+        },
+        config: resolveRetentionConfig(env),
+        now
+      });
+    },
     pushService: push,
     getLedger,
     getCallStore: getCallStoreAndHydrate,
@@ -2314,7 +2343,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState, runContentPurgeNow } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState, runContentPurgeNow, runRetentionPurgeNow } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -2384,6 +2413,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     setTimeout(runPurge, 45_000).unref();
   }
 
+  // Retention enforcement. Off until Sam turns it on, and dry by default when it is on: a pass
+  // logs what it would delete and removes nothing until RETENTION_PURGE_DRY_RUN=false.
+  let retentionPurgeTimer = null;
+  const retentionConfig = resolveRetentionConfig(env);
+  if (retentionConfig.enabled) {
+    const intervalMs = Math.max(60 * 60 * 1000, Number(env.RETENTION_PURGE_INTERVAL_MS || 24 * 60 * 60 * 1000));
+    const runRetention = async () => {
+      try {
+        const summary = await runRetentionPurgeNow({});
+        console.warn(`[ayer-calls-backend] retention purge: ${JSON.stringify(summary)}`);
+      } catch (err) {
+        console.warn(`[ayer-calls-backend] retention purge failed: ${err?.message || 'UNKNOWN'}`);
+      }
+    };
+    retentionPurgeTimer = setInterval(runRetention, intervalMs);
+    retentionPurgeTimer.unref();
+    setTimeout(runRetention, 60_000).unref();
+  }
+
   // Slow-loris and header-flood protection: explicit, env-tunable, clamped.
   const httpTimeouts = applyHttpTimeouts(server, env);
 
@@ -2396,6 +2444,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     clearInterval(sweepTimer);
     if (playReconcileTimer) clearInterval(playReconcileTimer);
     if (contentPurgeTimer) clearInterval(contentPurgeTimer);
+    if (retentionPurgeTimer) clearInterval(retentionPurgeTimer);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

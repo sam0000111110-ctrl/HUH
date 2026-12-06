@@ -22,7 +22,9 @@ Status of work that needs a provider account or a human decision. Code-only item
 ## Retention enforcement (separate from the identity placeholders)
 
 - Account deletion deletes the account's content and finishes what it has to leave behind through `content_purge_queue` (`docs/account-deletion.md` section 3a). That part is enforced by code.
-- Not enforced: money records older than 5 years after the last transaction, and soft-deleted `users` rows. The published pages state those periods as policy; no job carries them out yet. Until one exists, the money-retention sentence is a commitment, not a description of what runs. Filling in the operator's name and email does not change this, and building the purge does not remove the identity placeholders.
+- Money retention is enforced by `backend/src/retentionPurge.js` (`docs/RETENTION.md`, migration `012_retention_purge.sql`): money records past 5 years after the last transaction, and soft-deleted `users` rows past their grace once nothing is left inside the money window, with open holds, payouts and reports always keeping an account.
+- One step is Sam's: the job ships **off, and dry-run when on**. Set `RETENTION_PURGE_ENABLED=true`, read a `RETENTION_PURGE_DRY_RUN` row in `audit_logs` to see what it would delete, then set `RETENTION_PURGE_DRY_RUN=false`. Until that flip, the money-retention sentence is what the code does when switched on, not what is running. Filling in the operator's name and email does not change this, and flipping the flag does not remove the identity placeholders.
+- Call, stream and moderation records have no decided retention period, so nothing purges them.
 
 ## Needs a human/legal decision
 - Privacy policy and terms (see `docs/legal/privacy-policy.template.md`), Play Data safety form, content rating, 18+ policy.

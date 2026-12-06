@@ -147,6 +147,30 @@ function createStatefulPgHarness() {
       const rows = Array.from(state.schemaMigrations.values()).sort((a, b) => a.version.localeCompare(b.version));
       return { rowCount: rows.length, rows };
     }
+    // Migration 012: the retention purge table, its index, and the controlled append-only
+    // exception on ledger_entries (DELETE allowed only inside a session that set
+    // huh.retention_purge, which the purge job does in its own transaction).
+    if (q.includes('CREATE TABLE IF NOT EXISTS retention_purge_deletions')) {
+      // The whole file arrives as one statement: record the trigger it recreates and stop.
+      if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
+        state.triggers.add('trg_ledger_entries_immutable');
+      }
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('CREATE INDEX IF NOT EXISTS idx_retention_purge_deletions_uid')) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('CREATE OR REPLACE FUNCTION prevent_ledger_entries_mutation')) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('DROP TRIGGER IF EXISTS trg_ledger_entries_immutable')) {
+      state.triggers.delete('trg_ledger_entries_immutable');
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('CREATE TRIGGER trg_ledger_entries_immutable')) {
+      state.triggers.add('trg_ledger_entries_immutable');
+      return { rowCount: 0, rows: [] };
+    }
     if (q.startsWith('INSERT INTO schema_migrations')) {
       const [version, filename, checksum] = params;
       state.schemaMigrations.set(version, {
