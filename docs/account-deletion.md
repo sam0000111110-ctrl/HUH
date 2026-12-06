@@ -45,6 +45,22 @@ The order matters: steps 1 and 2 both run **before** step 3, so a failure at ste
    - then the user's own `streams` (`hostUid`), `calls` (`callerUid`), `reports` (`reporterId`) and `unlocks` (`uid`) documents.
    - every step is counted, nothing throws, and the counts come back in the response as `contentCleanup` and are written to `audit_logs` as one `ACCOUNT_CONTENT_CLEANUP` row (`ledgerStore.recordAccountDeletionCleanup`). The whole cleanup is idempotent, so a retry after a partial run finishes it.
 
+### 3a. What the cleanup leaves behind, and how it is finished
+
+The deletion never guesses. Where it has to keep something, it writes a row to the Firestore collection `content_purge_queue` first, and `contentPurge.js` drains that queue:
+
+| Row | Written when | Finished when |
+|---|---|---|
+| `OPEN_REPORT` | a chat's stream still has a report in `PENDING_REVIEW`, so the chat is evidence | the report is no longer `PENDING_REVIEW`: its media objects and messages are deleted, then the row |
+| `MESSAGE_MEDIA` | a Storage object under `private_chats/` would not delete, so the message that references it is kept | the objects delete, then the message, then the row |
+| `ACCOUNT_CONTENT_RETRY` | the report state could not be read, so the whole cleanup stopped without deleting anything | the report state reads cleanly and the cleanup runs to the end |
+
+- Each row carries `attempts` and `lastAttemptAt`, and a row is removed only after the work it names is done, so a crash leaves the work queued rather than lost.
+- **Fail safe:** an unreadable report set is never treated as an empty one. If `reports` cannot be read, the cleanup deletes nothing that might be under review and queues the account for a retry; the purge pass also stops rather than letting rows through.
+- **The user's own open reports** are kept, not deleted: deleting one would silently cancel a review and release the chat it protects. The reporter is detached from it instead (`reporterId` becomes `deleted_account`, `reporterName` is blanked, `reporterDeletedAt` is stamped) and the count is recorded. Resolved reports the user filed are deleted as before.
+- The queue is drained by a timer in the server process: `CONTENT_PURGE_ENABLED` (default on), `CONTENT_PURGE_INTERVAL_MS` (default 10 minutes, floor 60 seconds), one pass 45 seconds after boot so a restart finishes what the last run left, and `runContentPurgeNow()` on the server object for a manual pass. Each pass that examined anything writes one row to `content_purge_log`.
+- Tests: `backend/test/contentRetention.test.js` covers the unreadable-report stop, the media-object retry, the open report filed by the deleting account, the purge leaving a chat alone while its report is open, the purge deleting it once the report closes, the purge stopping when reports are unreadable, and the queued account cleanup finishing later.
+
 ## 4. Deleted, kept, not deleted
 
 ### Deleted today
@@ -93,6 +109,15 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 **G7. the web path is not usable yet.** The retention periods are filled in; the contact address is still a PLACEHOLDER (the operator's own fields are the open item in `docs/PRODUCTION_CHECKLIST.md`), and there is no inbox or process behind it.
 
 **G8. buyer copies of paid media are kept.** Intended, and now stated on the deletion page and in Data safety.
+
+## 5a. Publication gates
+
+Two different things gate the published copy, and they are not the same switch:
+
+1. **Identity placeholders.** Operator legal name, address and contact email are still placeholders (`docs/PRODUCTION_CHECKLIST.md`). Filling them in says nothing about retention.
+2. **Retention enforcement.** The deletion of an account's content is built and enforced by the code above. What is *not* enforced is the money-record retention: no job deletes ledger rows older than 5 years after the last transaction, and nothing purges soft-deleted `users` rows. The pages state those periods as policy. Until a purge job exists for them, the money-retention sentence is a commitment, not a description of what runs, and it should not be published as enforced.
+
+So "initial cleanup landed" (the deletion now deletes what it says) and "retention policy enforced" (every period on the page is carried out by a job) are different states. Today the first is true and the second is not.
 
 ## 6. What Play needs, mapped
 

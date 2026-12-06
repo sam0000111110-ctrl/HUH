@@ -1,0 +1,196 @@
+// The durable half of content retention: a queue of work the deletion could not finish, and a
+// run that finishes it.
+//
+// `cleanupContentForDeletedUser` writes a row here instead of guessing whenever it has to keep
+// something: a chat a report is still reviewing, a media object that would not delete, or a whole
+// account whose report set could not be read. This module drains that queue:
+//
+//   OPEN_REPORT     the chat of a stream that had an open report. Still open: leave it, it is
+//                   evidence. Closed: delete its media and the messages, then the row.
+//   MESSAGE_MEDIA   a message whose Storage object would not delete. Retry the objects, then the
+//                   message, then the row.
+//   ACCOUNT_CONTENT_RETRY
+//                   an account whose cleanup stopped because the report set was unreadable. Run
+//                   the cleanup again; it writes a fresh row if the reports are still unreadable.
+//
+// A row is only removed after the work it names is done, so a crash at any point leaves the work
+// queued rather than lost. Every pass is idempotent.
+import {
+  PURGE_QUEUE_COLLECTION,
+  PURGE_KIND_OPEN_REPORT,
+  PURGE_KIND_MESSAGE_MEDIA,
+  PURGE_KIND_ACCOUNT_RETRY,
+  cleanupContentForDeletedUser,
+  readOpenReportedStreams,
+  removeObject
+} from './contentRetention.js';
+
+const PURGE_LOG_COLLECTION = 'content_purge_log';
+
+/**
+ * One pass over the queue. Never throws.
+ *
+ * @returns {{ examined: number, purged: number, stillOpen: number,
+ *             deferred: number, failed: number, errors: number, ok: boolean }}
+ */
+export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetch, limit = 50, dryRun = false } = {}) {
+  const summary = {
+    examined: 0,
+    purged: 0,
+    stillOpen: 0,
+    deferred: 0,
+    failed: 0,
+    errors: 0,
+    ok: false
+  };
+  if (typeof adminBridge?.queryCollectionGroupPaths !== 'function') return summary;
+
+  let paths = [];
+  try {
+    const query = await adminBridge.queryCollectionGroupPaths({
+      collectionId: PURGE_QUEUE_COLLECTION,
+      fieldPath: 'status',
+      equalsValue: 'PENDING'
+    });
+    paths = (Array.isArray(query?.paths) ? query.paths : []).slice(0, Math.max(1, limit));
+  } catch {
+    summary.errors += 1;
+    return summary;
+  }
+  if (paths.length === 0) {
+    summary.ok = true;
+    return summary;
+  }
+
+  // Read once per pass: the report state decides every entry, and one unreadable read must stop
+  // the whole pass rather than let entries through.
+  const reports = await readOpenReportedStreams({ adminBridge });
+  const storage = { bucket: '', accessToken: null };
+
+  for (const path of paths) {
+    summary.examined += 1;
+    let doc = null;
+    try {
+      doc = await adminBridge.getDocument({ path });
+    } catch {
+      summary.errors += 1;
+      continue;
+    }
+    if (!doc || doc.exists === false) continue; // already finished
+    const fields = doc.fields || {};
+    const kind = String(fields.kind || '');
+    const attempts = Number(fields.attempts || 0) + 1;
+
+    if (kind === PURGE_KIND_ACCOUNT_RETRY) {
+      if (!reports.ok) {
+        summary.deferred += 1;
+        await markAttempt({ adminBridge, path, attempts, dryRun });
+        continue;
+      }
+      try {
+        const result = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: String(fields.uid || '') });
+        if (result.deferredForUnknownReports > 0) {
+          summary.deferred += 1;
+          await markAttempt({ adminBridge, path, attempts, dryRun });
+          continue;
+        }
+        if (result.errors > 0) {
+          summary.failed += 1;
+          await markAttempt({ adminBridge, path, attempts, dryRun });
+          continue;
+        }
+        summary.purged += 1;
+        if (!dryRun) await adminBridge.deleteDocument({ path });
+      } catch {
+        summary.errors += 1;
+        await markAttempt({ adminBridge, path, attempts, dryRun });
+      }
+      continue;
+    }
+
+    if (kind !== PURGE_KIND_OPEN_REPORT && kind !== PURGE_KIND_MESSAGE_MEDIA) {
+      // An unknown kind cannot be finished by this build. Leave it for a human rather than
+      // deleting a row whose work was never done.
+      summary.deferred += 1;
+      continue;
+    }
+
+    if (!reports.ok) {
+      summary.deferred += 1;
+      await markAttempt({ adminBridge, path, attempts, dryRun });
+      continue;
+    }
+    const streamId = String(fields.streamId || '');
+    if (streamId && reports.streamIds.has(streamId)) {
+      // The review is still open: the chat is evidence, not leftovers.
+      summary.stillOpen += 1;
+      await markAttempt({ adminBridge, path, attempts, dryRun });
+      continue;
+    }
+
+    const objectPaths = Array.isArray(fields.objectPaths)
+      ? fields.objectPaths.map((p) => String(p || '')).filter(Boolean)
+      : [];
+    let mediaFailed = false;
+    for (const objectPath of objectPaths) {
+      if (dryRun) continue;
+      if (!(await removeObject({ adminBridge, fetchImpl, storage, objectPath }))) mediaFailed = true;
+    }
+    if (mediaFailed) {
+      summary.failed += 1;
+      await markAttempt({ adminBridge, path, attempts, dryRun });
+      continue;
+    }
+
+    const messagePath = String(fields.messagePath || '');
+    if (messagePath) {
+      try {
+        if (!dryRun) await adminBridge.deleteDocument({ path: messagePath });
+      } catch {
+        summary.failed += 1;
+        await markAttempt({ adminBridge, path, attempts, dryRun });
+        continue;
+      }
+    }
+    summary.purged += 1;
+    if (!dryRun) {
+      try {
+        await adminBridge.deleteDocument({ path });
+      } catch {
+        summary.errors += 1;
+      }
+    }
+  }
+
+  summary.ok = summary.errors === 0;
+  if (!dryRun && summary.examined > 0) await writeRunLog({ adminBridge, summary });
+  return summary;
+}
+
+async function markAttempt({ adminBridge, path, attempts, dryRun }) {
+  if (dryRun || typeof adminBridge?.setDocument !== 'function') return;
+  try {
+    await adminBridge.setDocument({
+      path,
+      merge: true,
+      fields: { attempts, lastAttemptAt: new Date().toISOString() }
+    });
+  } catch {
+    // The row keeps its old attempt count; the work is still queued, which is what matters.
+  }
+}
+
+/** One row per pass that did something, so a purge can be read back later. */
+async function writeRunLog({ adminBridge, summary }) {
+  if (typeof adminBridge?.setDocument !== 'function') return;
+  const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    await adminBridge.setDocument({
+      path: `${PURGE_LOG_COLLECTION}/${id}`,
+      merge: true,
+      fields: { ...summary, createdAt: new Date().toISOString() }
+    });
+  } catch {
+    // A missing log row must not fail the pass that did the work.
+  }
+}

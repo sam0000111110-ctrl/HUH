@@ -44,6 +44,7 @@ import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
+import { runContentPurge } from './contentPurge.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -2258,6 +2259,8 @@ export function createCallServer({
     server,
     callEngine,
     realtimeEngine,
+    // The durable half of account deletion: finishes what a deletion had to leave behind.
+    runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),
     pushService: push,
     getLedger,
     getCallStore: getCallStoreAndHydrate,
@@ -2311,7 +2314,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...process.env,
     DATA_FILE: process.env.DATABASE_URL ? '' : (process.env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState, runContentPurgeNow } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -2359,6 +2362,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     setTimeout(runPlayReconcile, 30_000).unref();
   }
 
+  // Content a deleted account had to leave behind is not left behind for good: a chat kept for an
+  // open report, a media object that would not delete, or a whole cleanup that stopped because the
+  // report set was unreadable. The queue is the durable record; this timer drains it.
+  let contentPurgeTimer = null;
+  if (String(env.CONTENT_PURGE_ENABLED || 'true').toLowerCase() !== 'false') {
+    const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
+    const runPurge = async () => {
+      try {
+        const summary = await runContentPurgeNow({ limit: 50 });
+        if (summary.purged > 0 || summary.failed > 0 || summary.deferred > 0 || summary.errors > 0) {
+          console.warn(`[ayer-calls-backend] content purge: ${JSON.stringify(summary)}`);
+        }
+      } catch (err) {
+        console.warn(`[ayer-calls-backend] content purge failed: ${err?.message || 'UNKNOWN'}`);
+      }
+    };
+    contentPurgeTimer = setInterval(runPurge, purgeIntervalMs);
+    contentPurgeTimer.unref();
+    // One pass shortly after boot, so a restart also finishes what the last one left.
+    setTimeout(runPurge, 45_000).unref();
+  }
+
   // Slow-loris and header-flood protection: explicit, env-tunable, clamped.
   const httpTimeouts = applyHttpTimeouts(server, env);
 
@@ -2370,6 +2395,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`[ayer-calls-backend] ${signal} received, shutting down`);
     clearInterval(sweepTimer);
     if (playReconcileTimer) clearInterval(playReconcileTimer);
+    if (contentPurgeTimer) clearInterval(contentPurgeTimer);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

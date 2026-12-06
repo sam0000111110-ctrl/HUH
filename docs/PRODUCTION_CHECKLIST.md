@@ -19,6 +19,11 @@ Status of work that needs a provider account or a human decision. Code-only item
 
 - The operator's legal name, a postal address and a contact email do not exist anywhere in this repo. Every place that needs them carries a clearly marked placeholder: `docs/legal/privacy-policy.template.md`, `web/privacy.html`, `web/delete-account.html`, and the two `[TO FILL: operator]` / `[TO FILL: privacy contact email]` lines in `docs/privacy-policy.md`. Sam has no domain yet and will supply them later. **The privacy policy and the Play listing cannot go live until real values replace every one of these**, and nothing carrying a placeholder may be published. Do not invent them, and do not remove those markers; they are separate from the retention markers, which can go once the code matches.
 
+## Retention enforcement (separate from the identity placeholders)
+
+- Account deletion deletes the account's content and finishes what it has to leave behind through `content_purge_queue` (`docs/account-deletion.md` section 3a). That part is enforced by code.
+- Not enforced: money records older than 5 years after the last transaction, and soft-deleted `users` rows. The published pages state those periods as policy; no job carries them out yet. Until one exists, the money-retention sentence is a commitment, not a description of what runs. Filling in the operator's name and email does not change this, and building the purge does not remove the identity placeholders.
+
 ## Needs a human/legal decision
 - Privacy policy and terms (see `docs/legal/privacy-policy.template.md`), Play Data safety form, content rating, 18+ policy.
 - Age-verification: ID image storage, encryption, retention period, provider.
