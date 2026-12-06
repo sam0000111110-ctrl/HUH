@@ -15,6 +15,10 @@ Status of work that needs a provider account or a human decision. Code-only item
 - PostgreSQL (managed, TLS) and `DATABASE_URL`; run `npm run migrate`.
 - Moderation provider keys, hosting + TLS domain, `CALL_BACKEND_URL` for the app, Sentry/Crashlytics.
 
+## Blocking the store listing
+
+- The operator's legal name, a postal address and a contact email do not exist anywhere in this repo. Every place that needs them carries a clearly marked placeholder: `docs/legal/privacy-policy.template.md`, `web/privacy.html`, `web/delete-account.html`, and the two `[TO FILL: operator]` / `[TO FILL: privacy contact email]` lines in `docs/privacy-policy.md`. Sam has no domain yet and will supply them later. **The privacy policy and the Play listing cannot go live until real values replace every one of these**, and nothing carrying a placeholder may be published. Do not invent them, and do not remove those markers; they are separate from the retention markers, which can go once the code matches.
+
 ## Needs a human/legal decision
 - Privacy policy and terms (see `docs/legal/privacy-policy.template.md`), Play Data safety form, content rating, 18+ policy.
 - Age-verification: ID image storage, encryption, retention period, provider.
