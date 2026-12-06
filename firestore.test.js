@@ -584,7 +584,11 @@ test("stream chat: a message cannot be posted under another user's name", async 
   });
   const msg = (senderId, name) => ({ senderId, senderName: name, originalText: "hi", createdAt: Date.now() });
   const msgs = aliceDb.collection("streams").doc("stream_name_1").collection("messages");
+  const bmsgs = bobDb.collection("streams").doc("stream_name_1").collection("messages");
+  // The sender's own name is accepted.
   await assertSucceeds(msgs.doc("m1").set(msg(ALICE_UID, "Alice")));
+  // Someone else's name is refused.
   await assertFails(msgs.doc("m2").set(msg(ALICE_UID, "Mallory")));
-  await assertSucceeds(msgs.doc("m3").set(msg(BOB_UID, "Whatever")));
+  // A user with no profile document yet is not locked out of chat.
+  await assertSucceeds(bmsgs.doc("m3").set(msg(BOB_UID, "Whatever")));
 });
