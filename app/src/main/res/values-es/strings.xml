@@ -1557,4 +1557,6 @@
     <string name="err_account_delete_profile_failed">No se pudieron eliminar los datos de tu perfil, así que la cuenta de acceso sigue existiendo. Inténtalo otra vez.</string>
     <string name="err_account_delete_auth_failed">Tus datos se eliminaron, pero no se pudo eliminar la cuenta de acceso. Reintenta para terminar.</string>
     <string name="perm_open_settings">Abrir ajustes</string>
+    <string name="live_load_failed">No se pudieron cargar las transmisiones en directo. Comprueba tu conexión e inténtalo otra vez.</string>
+    <string name="live_retry">Reintentar</string>
 </resources>

@@ -1557,4 +1557,6 @@
     <string name="err_account_delete_profile_failed">Profil verilerin silinemedi, bu yüzden giriş hesabı kaldı. Tekrar dene.</string>
     <string name="err_account_delete_auth_failed">Verilerin silindi, ama giriş hesabı kaldırılamadı. Tamamlamak için tekrar dene.</string>
     <string name="perm_open_settings">Ayarları aç</string>
+    <string name="live_load_failed">Canlı yayınlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="live_retry">Tekrar dene</string>
 </resources>
