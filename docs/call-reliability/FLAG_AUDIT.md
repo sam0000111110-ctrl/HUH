@@ -48,10 +48,11 @@ reads them. Flipping one today has no effect; it is not a rollback, it is a no-o
 | --- | --- | --- |
 | `degradationLadder` | `CallDegradationLadder` (`CallDegradation.kt:24`), constructed only in tests | Nothing steps video down and back up during a call |
 | `causeAttribution` | `CauseAttributor` (`CallDegradation.kt:92`), called only in tests | Nothing decides "my network / peer's network / my device" before acting |
-| `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls |
+| `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls. Wiring it is not a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, and a bitrate cap is only reachable through `VideoTrackPublishOptions(videoEncoding = VideoEncoding(maxBitrate, maxFps))` at `publishVideoTrack`. So the camera publish path has to be rebuilt around an explicit track, which is a call-path change with device risk, not a flag flip |
 
 `CallNetworkPolicy` and `CallDegradationLadder` are fully unit-tested and correct; the gap is the
-call site, not the logic.
+call site, not the logic. For `dataSaver` the call site is the whole camera publish path, which is
+why it is the most expensive of the three to make real.
 
 ## What this means for the rollout doc
 
