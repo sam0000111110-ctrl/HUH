@@ -32,9 +32,31 @@ test('validateProductionEnv accepts a complete configuration', () => {
     LIVEKIT_API_SECRET: 's1',
     FIREBASE_PROJECT_ID: 'huh-prod',
     DATABASE_URL: 'postgres://u:p@db.prod.test/huh',
-    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}'
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}',
+    GOOGLE_VISION_API_KEY: 'vision_key_1'
   };
   assert.deepEqual(validateProductionEnv(env), []);
+});
+
+test('production refuses to start with no moderation provider unless that is chosen', () => {
+  const base = {
+    NODE_ENV: 'production',
+    LIVEKIT_URL: 'wss://rtc.prod.test',
+    LIVEKIT_API_KEY: 'k1',
+    LIVEKIT_API_SECRET: 's1',
+    FIREBASE_PROJECT_ID: 'huh-prod',
+    DATABASE_URL: 'postgres://u:p@db.prod.test/huh',
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}'
+  };
+  const problems = validateProductionEnv(base);
+  assert.ok(problems.some((p) => p.includes('moderation provider')), JSON.stringify(problems));
+
+  // Any one provider key is enough.
+  assert.deepEqual(validateProductionEnv({ ...base, OPENAI_API_KEY: 'sk_1' }), []);
+  assert.deepEqual(validateProductionEnv({ ...base, SIGHTENGINE_API_USER: 'u', SIGHTENGINE_API_SECRET: 's' }), []);
+
+  // Keyword-only moderation is allowed when it is a deliberate choice, not an accident.
+  assert.deepEqual(validateProductionEnv({ ...base, MODERATION_PROVIDER: 'heuristic_local' }), []);
 });
 
 test('money endpoints get a per-user budget, separate from the per-IP one', () => {
@@ -65,6 +87,7 @@ test('production refuses to start with more than one instance', () => {
     FIREBASE_PROJECT_ID: 'huh-prod',
     DATABASE_URL: 'postgres://u:p@db.prod.test/huh',
     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{}',
+    GOOGLE_VISION_API_KEY: 'vision_key_1',
     INSTANCE_COUNT: '2'
   };
   const problems = validateProductionEnv(env);

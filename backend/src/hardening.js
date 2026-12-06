@@ -135,6 +135,19 @@ export function validateProductionEnv(env = process.env) {
     problems.push('Placeholder values from .env.example are still set');
   }
   if (/ayer_password@localhost/.test(String(env.DATABASE_URL || ''))) problems.push('DATABASE_URL still uses the example credentials');
+  // UGC moderation. Without a provider key the service falls back to keyword matching, and an
+  // image sample comes back CLEAN with the note "external key unset": every image would pass.
+  // That is a silent no-op in front of the content Play reviews, so production must either
+  // configure a provider or say out loud that it accepts keyword-only moderation.
+  const moderationProvider = String(env.MODERATION_PROVIDER || '').trim().toLowerCase();
+  const hasModerationKey = Boolean(
+    String(env.GOOGLE_VISION_API_KEY || '').trim() ||
+    (String(env.SIGHTENGINE_API_USER || '').trim() && String(env.SIGHTENGINE_API_SECRET || '').trim()) ||
+    String(env.OPENAI_API_KEY || '').trim()
+  );
+  if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
+    problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SECRET or OPENAI_API_KEY): image samples would all come back CLEAN. Set a key, or set MODERATION_PROVIDER=heuristic_local to accept keyword-only moderation');
+  }
   // Everything that must not be duplicated lives in process memory: rate limits, the
   // match queue and live call state. Two replicas would silently split them.
   const instances = Number(env.INSTANCE_COUNT || env.REPLICA_COUNT || 1);
