@@ -65,6 +65,7 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import com.example.util.resolveWebClientId
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -397,13 +398,6 @@ fun LoginScreen(
 // google-services.json. Looked up by name (not R.string.default_web_client_id)
 // because the plugin only emits that resource when the json contains an OAuth
 // web client (client_type 3); without one the R symbol does not exist and the
-// release build would not compile. Returns null when missing or blank.
-private fun resolveWebClientId(context: Context): String? {
-    val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-    if (id == 0) return null
-    return runCatching { context.getString(id) }.getOrNull()?.takeIf { it.isNotBlank() }
-}
-
 private fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,

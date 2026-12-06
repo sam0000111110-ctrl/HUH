@@ -1552,4 +1552,8 @@
     <string name="tx_tag_daily_free">#BonoDiario</string>
     <string name="tx_tag_match_calls">#EmparejamientosLlamadas</string>
     <string name="tx_tag_generic">#Historial</string>
+    <string name="err_account_delete_unavailable">No se puede eliminar la cuenta: esta versión no está conectada al servidor. Contacta con el soporte.</string>
+    <string name="err_account_delete_reauth">Vuelve a iniciar sesión y reintenta eliminar tu cuenta.</string>
+    <string name="err_account_delete_profile_failed">No se pudieron eliminar los datos de tu perfil, así que la cuenta de acceso sigue existiendo. Inténtalo otra vez.</string>
+    <string name="err_account_delete_auth_failed">Tus datos se eliminaron, pero no se pudo eliminar la cuenta de acceso. Reintenta para terminar.</string>
 </resources>

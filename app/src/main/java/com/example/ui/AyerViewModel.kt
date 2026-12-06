@@ -1497,8 +1497,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteAccountPermanently(onResult: (Boolean) -> Unit = {}) {
+    /**
+     * Deletes the account, asking for a fresh sign-in credential first.
+     *
+     * [reauthenticate] runs before anything is deleted, because the Auth deletion is the one
+     * step that can refuse on a stale session and it runs after the server and Firestore work.
+     * A refusal there would leave the account deleted in two places and alive in the third.
+     */
+    fun deleteAccountPermanently(
+        reauthenticate: suspend () -> Result<Unit> = { Result.success(Unit) },
+        onResult: (Boolean) -> Unit = {}
+    ) {
         viewModelScope.launch {
+            val fresh = reauthenticate()
+            if (fresh.isFailure) {
+                _uiNotice.value = noticeFor(fresh.exceptionOrNull(), R.string.err_account_delete_reauth)
+                onResult(false)
+                return@launch
+            }
             val res = repository.deleteAccountPermanently()
             if (res.isSuccess) {
                 logoutUser()
