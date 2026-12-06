@@ -211,3 +211,131 @@ test('a double-tapped hold with one key creates one hold', { skip }, async () =>
   const q = await store.pool.query(`SELECT COUNT(*)::int AS n FROM ledger_holds WHERE idempotency_key = $1`, [key]);
   assert.equal(q.rows[0].n, 1, 'one hold');
 });
+
+// ---- Payout review: the ways an admin action can be abused ----
+
+async function hostWithEarnings(store, tag, giftCount = 10) {
+  const sender = await withCoins(store, uid(`${tag}_s`), 1000);
+  const host = await adult(store, uid(tag));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < giftCount; i++) {
+    await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `${tag}_g${i}` });
+  }
+  const w = (await store.getWalletSummary(host)).wallet;
+  return { host, earnings: w.hostEarningsCoins + w.subAgentsEarningsCoins };
+}
+
+async function openRequest(store, host, earnings) {
+  const { request } = await store.createPayoutRequest({
+    uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234'
+  });
+  return request;
+}
+
+test('payout: nobody can review their own request', { skip }, async () => {
+  const store = await makeStore();
+  const { host, earnings } = await hostWithEarnings(store, uid('selfpay'));
+  const request = await openRequest(store, host, earnings);
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+  for (const decision of ['APPROVED', 'PAID', 'REJECTED']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: host, requestId: request.id, decision }),
+      (err) => err.code === 'SELF_APPROVAL_FORBIDDEN',
+      `a host must not be able to ${decision} their own payout`
+    );
+  }
+  const st = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [request.id]);
+  assert.equal(st.rows[0].status, 'PENDING_REVIEW', 'the request is untouched');
+  const audit = await store.pool.query(`SELECT COUNT(*)::int AS n FROM audit_logs WHERE target_id = $1 AND action LIKE 'PAYOUT_%'`, [request.id]);
+  assert.equal(audit.rows[0].n, 0, 'no audit row was written for a refused review');
+});
+
+test('payout: an unknown decision changes nothing', { skip }, async () => {
+  const store = await makeStore();
+  const { host, earnings } = await hostWithEarnings(store, uid('badd'));
+  const request = await openRequest(store, host, earnings);
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+  for (const decision of ['', 'APPROVE', 'paid ', 'DROP TABLE', null]) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision }),
+      (err) => err.code === 'INVALID_DECISION',
+      `decision ${JSON.stringify(decision)} must be refused`
+    );
+  }
+  const w = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w.reservedPayoutCoins, earnings, 'the coins stay reserved');
+});
+
+test('payout: a rejected request cannot be approved afterwards, and its coins come back once', { skip }, async () => {
+  const store = await makeStore();
+  const { host, earnings } = await hostWithEarnings(store, uid('rejp'));
+  const request = await openRequest(store, host, earnings);
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+
+  const rs = await Promise.allSettled(Array.from({ length: 4 }, () =>
+    store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'REJECTED' })));
+  assert.equal(rs.filter((r) => r.status === 'fulfilled').length, 1, 'one rejection lands, the rest see a finalized request');
+
+  const w = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w.reservedPayoutCoins, 0, 'nothing stays reserved');
+  assert.equal(w.hostEarningsCoins + w.subAgentsEarningsCoins, earnings, 'the earnings came back exactly once');
+
+  for (const decision of ['APPROVED', 'PAID']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision }),
+      (err) => err.code === 'PAYOUT_ALREADY_FINALIZED',
+      `a rejected request must not be ${decision}`
+    );
+  }
+  const paid = await store.pool.query(`SELECT COUNT(*)::int AS n FROM ledger_entries WHERE entry_type = 'WITHDRAWAL' AND idempotency_key = $1`, [`payout_paid_${request.id}`]);
+  assert.equal(paid.rows[0].n, 0, 'no WITHDRAWAL was ever written');
+});
+
+test('payout: the security hold blocks an early approval but not a rejection', { skip }, async () => {
+  const store = await makeStore();
+  const { host, earnings } = await hostWithEarnings(store, uid('hold'));
+  const request = await openRequest(store, host, earnings);
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() + interval '1 hour' WHERE id = $1`, [request.id]);
+
+  for (const decision of ['APPROVED', 'PAID']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision }),
+      (err) => err.code === 'PAYOUT_HOLD_ACTIVE',
+      `an approval inside the hold must be refused (${decision})`
+    );
+  }
+  const w = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w.reservedPayoutCoins, earnings, 'still reserved, nothing paid out');
+
+  const rejected = await store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'REJECTED', note: 'hold test' });
+  assert.equal(rejected.request.status, 'REJECTED', 'a rejection is allowed during the hold');
+  const w2 = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w2.hostEarningsCoins + w2.subAgentsEarningsCoins, earnings);
+});
+
+test('payout: the request amount is checked against real earnings', { skip }, async () => {
+  const store = await makeStore();
+  const { host, earnings } = await hostWithEarnings(store, uid('amt'));
+  const bank = { bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' };
+
+  await assert.rejects(
+    () => store.createPayoutRequest({ uid: host, amountCoins: earnings + 1, ...bank }),
+    (err) => err.code === 'INSUFFICIENT_EARNINGS',
+    'asking for one coin more than the earnings must be refused'
+  );
+  for (const amount of [0, -500, 499, 12.5, 'NaN', null]) {
+    await assert.rejects(
+      () => store.createPayoutRequest({ uid: host, amountCoins: amount, ...bank }),
+      (err) => err.code === 'MIN_PAYOUT_NOT_MET',
+      `amount ${JSON.stringify(amount)} must be refused as below the minimum`
+    );
+  }
+  await assert.rejects(
+    () => store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: '' }),
+    (err) => err.code === 'MISSING_BANK_DETAILS',
+    'a request without a bank account is refused'
+  );
+  const w = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w.hostEarningsCoins + w.subAgentsEarningsCoins, earnings, 'no failed attempt moved the earnings');
+  assert.equal(w.reservedPayoutCoins, 0);
+});
