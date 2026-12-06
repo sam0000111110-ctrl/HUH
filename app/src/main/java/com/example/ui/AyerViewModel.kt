@@ -372,6 +372,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val activeBroadcastIsHost = _activeBroadcastIsHost.asStateFlow()
 
     private val _isBroadcastLoading = MutableStateFlow(false)
+    private val _liveStreamsLoadFailed = MutableStateFlow(false)
+    /** True when the last attempt to load the live list failed, so the screen can say so instead of "nothing live". */
+    val liveStreamsLoadFailed: StateFlow<Boolean> = _liveStreamsLoadFailed.asStateFlow()
     val isBroadcastLoading = _isBroadcastLoading.asStateFlow()
 
     private val _selectedLiveStream = MutableStateFlow<LiveStreamRoom?>(null)
@@ -1080,9 +1083,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshLiveStreams() {
         viewModelScope.launch {
             _isBroadcastLoading.value = true
-            repository.fetchLiveStreams().onSuccess { list ->
-                _rawLiveStreams.value = list
-            }
+            repository.fetchLiveStreams()
+                .onSuccess { list ->
+                    _rawLiveStreams.value = list
+                    _liveStreamsLoadFailed.value = false
+                }
+                .onFailure {
+                    // A failed load used to look exactly like an empty server, which is the
+                    // wrong thing to tell someone on their first run with no connection.
+                    _liveStreamsLoadFailed.value = true
+                }
             _isBroadcastLoading.value = false
         }
     }

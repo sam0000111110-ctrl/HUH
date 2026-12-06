@@ -1557,4 +1557,6 @@
     <string name="err_account_delete_profile_failed">Les données de ton profil n\'ont pas pu être supprimées, le compte de connexion est donc conservé. Réessaie.</string>
     <string name="err_account_delete_auth_failed">Tes données ont été supprimées, mais le compte de connexion n\'a pas pu l\'être. Réessaie pour terminer.</string>
     <string name="perm_open_settings">Ouvrir les paramètres</string>
+    <string name="live_load_failed">Impossible de charger les directs. Vérifie ta connexion et réessaie.</string>
+    <string name="live_retry">Réessayer</string>
 </resources>

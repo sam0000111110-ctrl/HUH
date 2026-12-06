@@ -90,6 +90,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -184,6 +185,8 @@ fun LiveStreamBrowseList(
     }
 
     val allStreams by viewModel.liveStreams.collectAsStateWithLifecycle()
+    val liveStreamsLoading by viewModel.isBroadcastLoading.collectAsStateWithLifecycle()
+    val liveStreamsLoadFailed by viewModel.liveStreamsLoadFailed.collectAsStateWithLifecycle()
     val filteredStreams = remember(allStreams, selectedCategoryId) {
         allStreams.filter { room -> StreamCategoryMatcher.matches(room.category, selectedCategoryId) }
     }
@@ -282,6 +285,43 @@ fun LiveStreamBrowseList(
                     itemCount = 6,
                     modifier = Modifier.fillMaxSize()
                 )
+            } else if (liveStreamsLoading && allStreams.isEmpty()) {
+                StreamSkeletonGrid(
+                    itemCount = 6,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (liveStreamsLoadFailed && allStreams.isEmpty()) {
+                // Offline or a failed request is not the same thing as an empty server.
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(text = "📡", fontSize = 44.sp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.live_load_failed),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { viewModel.refreshLiveStreams() },
+                        colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("retry_live_streams_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.live_retry),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             } else if (allStreams.isEmpty()) {
                 // Honest empty server state when no active broadcasts are running
                 Column(

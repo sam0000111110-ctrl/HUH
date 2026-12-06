@@ -1557,4 +1557,6 @@
     <string name="err_account_delete_profile_failed">Data profilmu tidak bisa dihapus, jadi akun masuk masih ada. Coba lagi.</string>
     <string name="err_account_delete_auth_failed">Datamu sudah dihapus, tetapi akun masuk tidak bisa dihapus. Coba lagi untuk menyelesaikannya.</string>
     <string name="perm_open_settings">Buka pengaturan</string>
+    <string name="live_load_failed">Tidak bisa memuat siaran langsung. Periksa koneksimu lalu coba lagi.</string>
+    <string name="live_retry">Coba lagi</string>
 </resources>

@@ -1557,4 +1557,6 @@
     <string name="err_account_delete_profile_failed">تعذّر حذف بيانات ملفك، ولم يُحذف حساب الدخول بعد. أعد المحاولة.</string>
     <string name="err_account_delete_auth_failed">حُذفت بياناتك، لكن تعذّر حذف حساب الدخول. أعد المحاولة لإكمال الحذف.</string>
     <string name="perm_open_settings">فتح الإعدادات</string>
+    <string name="live_load_failed">تعذّر تحميل البثوث المباشرة. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
+    <string name="live_retry">إعادة المحاولة</string>
 </resources>
