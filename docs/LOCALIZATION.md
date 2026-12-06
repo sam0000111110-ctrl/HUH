@@ -87,6 +87,19 @@ Hindi and Indonesian are LTR, so each screen also needs:
    the ten resource sets exist, so the build stops shipping the twenty-odd locales the
    AndroidX libraries bring along.
 
+## Status (2026-12-06)
+
+- Every string the app itself writes that a user reads is in `strings.xml` in ten locales: screens,
+  cards, dialogs, empty states, error notices, accessibility labels, push and call-notification copy,
+  the profile share text, and the catalog copy that used to be Arabic in the model.
+- What is still Arabic in code is listed below on purpose: data that gets stored or compared, admin
+  copy, and language names.
+- The typed-error migration is done for the repository layer, the call governance manager and the
+  chat service: typed errors carry a `@StringRes` id that the UI resolves.
+- Not verified: on-device rendering in any locale. RTL layout, notification previews and the long
+  German and Russian strings have not been seen on a device, and CI cannot check any of it.
+
+
 ## Deliberately not localized
 
 Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by moving them into
@@ -149,6 +162,16 @@ Two kinds of Arabic string stay in the code on purpose. Do not "fix" them by mov
   highlight, so those are stored values, not display copy: translating them would change what gets
   written and would split the same tag across languages. The activity-feed tags are different: they
   are derived from a transaction type code for display only and are localized (`tx_tag_*`).
+
+- **Placeholder and stored values in `AyerViewModel`.** `language = "العربية"` is a match candidate's
+  language name, and language names stay in their own language by instruction. `bio = "صديق مقرب"`,
+  `interests = listOf("تعارف", "دردشة")` and the `"سامر"` / `"مستخدم"` fallbacks build call-log and
+  report entries rather than screen copy. The default parameters that get stored or sent
+  (`startUserLiveStream(title = "بثي المباشر", category = "تعارف وسوالف")`,
+  `applyForHost("الوكالة الماسية")`, the emergency-stop reason) are values, not labels.
+- **Category matching aliases.** `StreamCategoryMatcher` maps stored category values to a category id
+  through Arabic and English aliases. They are matching data, like the `StreamCategoryFilterBar`
+  aliases above; the chip label comes from `R.string.category_*`.
 
 ## Not covered yet
 
