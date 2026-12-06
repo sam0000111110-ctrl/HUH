@@ -19,6 +19,7 @@ Not legal advice.
 | Personal info → User IDs | Yes | Yes (Firebase) | No | Required | Account management, app functionality |
 | Personal info → Other info (date of birth, gender, country) | Yes | Yes (Firebase) | No | Required (age gate) | Account management, safety |
 | Photos and videos → Photos | Yes | Yes (Firebase) | No | Optional | App functionality (profile, chats) |
+| Photos and videos → Videos | Yes, while you are live: one frame of your own camera every 45 s | Yes (the moderation provider) | No, we keep only the verdict | Required while live | Safety: detect a stream that breaks the rules and end it |
 | Audio → Voice or sound recordings | Yes | Yes (Firebase) | No | Optional | App functionality (voice notes in chats) |
 | Messages → In-app messages | Yes | Yes (Firebase, and Google's Gemini model when the user taps translate) | No | Optional | App functionality |
 | Financial info → Purchase history | Yes | Yes (Google Play) | No | Optional | App functionality, accounting |
@@ -28,7 +29,16 @@ Not legal advice.
 
 Audio and video during a call: carried by LiveKit, not recorded or stored by the app, so it is **processed ephemerally**, not collected. Declare it under "Audio → Voice or sound recordings" only if you later start recording calls.
 
+Live-stream frames are the exception to that paragraph. While a user is live, the app takes one JPEG frame of that user's own camera every 45 seconds (`StreamModerationSampler.kt`, `intervalMs = 45_000`) and posts it to `POST /api/moderation/samples` (`AyerViewModelAdmin.kt`). The backend forwards the image to whichever provider is configured (`MODERATION_PROVIDER`, or the first key present among `GOOGLE_VISION_API_KEY`, `SIGHTENGINE_API_USER`/`_SECRET`, `OPENAI_API_KEY`); with no key the built-in local check runs and no image leaves the server. The image itself is not stored: `moderation_samples` keeps the labels, the risk score, the provider name and the action taken, not the bytes. Declare the frames as shared with the moderation provider, and name that provider in the listing once one is wired.
+
 Not collected, do not declare: location (no location permission in the manifest), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps.
+
+## How each row was checked
+- Permissions: `app/src/main/AndroidManifest.xml` (no location, contacts, SMS, storage, health or calendar permission is declared).
+- SDKs: `app/build.gradle.kts` (Firebase Auth, Firestore, Storage, Messaging, Crashlytics, App Check with Play Integrity, Firebase AI Logic; no advertising or analytics SDK).
+- Where data lands: the Firestore collection names in `FirestoreChatService.kt` and the Storage paths in `StorageMediaHelper.kt` (`private_chats/{chatId}/{uid}/{messageId}.ext`, plus `paid_media/` and `delivered_paid/` for paid images).
+- What leaves the device: `BackendPlatformApi.kt` (the only HTTP surface) and `AiTranslationService.kt` (Gemini through Firebase AI Logic, called only when the user taps translate).
+- Crash reports: the SDK is in every variant, but `app/src/debug/AndroidManifest.xml` sets `firebase_crashlytics_collection_enabled=false`, so nothing is uploaded from a debug build.
 
 ## Permissions and why they are asked
 - `CAMERA`, `RECORD_AUDIO`: a video or voice call, and voice notes.
