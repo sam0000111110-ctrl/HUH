@@ -84,6 +84,13 @@ export class PushService {
     this.timeoutMs = timeoutMs || this.config.timeoutMs;
     this._dedupe = new Map();
     this._chatWindows = new Map();
+    // One Firestore read per send is the expensive part of a push. A device token changes rarely,
+    // so it is cached briefly; a dead token is cached too, for less time, so sends to a user with
+    // no device stop costing a lookup. clearDeviceToken invalidates the entry immediately.
+    this._tokenCache = new Map();
+    this._tokenCacheTtlMs = Number(env.PUSH_TOKEN_CACHE_TTL_MS ?? 300_000);
+    this._tokenCacheMissTtlMs = Number(env.PUSH_TOKEN_CACHE_MISS_TTL_MS ?? 60_000);
+    this._tokenCacheMax = Number(env.PUSH_TOKEN_CACHE_MAX ?? 20_000);
     this.stats = { sent: 0, skipped: 0, failed: 0, deduped: 0, rateLimited: 0, tokensCleared: 0 };
   }
 
@@ -162,18 +169,42 @@ export class PushService {
     return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${user}/private_settings/notifications`;
   }
 
+  _cacheToken(uid, token) {
+    const ttl = token ? this._tokenCacheTtlMs : this._tokenCacheMissTtlMs;
+    if (!(ttl > 0)) return;
+    const key = String(uid);
+    if (this._tokenCache.size >= this._tokenCacheMax && !this._tokenCache.has(key)) {
+      const oldest = this._tokenCache.keys().next().value;
+      if (oldest !== undefined) this._tokenCache.delete(oldest);
+    }
+    this._tokenCache.set(key, { token, at: this.now() });
+  }
+
   /** Reads the device token the app stored for this user, or null when none is registered. */
   async fetchDeviceToken(uid) {
+    const key = String(uid);
+    const cached = this._tokenCache.get(key);
+    if (cached) {
+      const ttl = cached.token ? this._tokenCacheTtlMs : this._tokenCacheMissTtlMs;
+      if (ttl > 0 && this.now() - cached.at < ttl) {
+        this.stats.tokenCacheHits = (this.stats.tokenCacheHits || 0) + 1;
+        return cached.token;
+      }
+      this._tokenCache.delete(key);
+    }
     const token = await this._accessToken(FIRESTORE_SCOPE);
     const res = await this._request(this._notificationsDocUrl(uid), { token });
     if (!res.ok) {
       if (res.status !== 404) {
         this._log('push_token_lookup_failed', { status: res.status });
       }
+      if (res.status === 404) this._cacheToken(key, null);
       return null;
     }
     const value = res.json?.fields?.fcmToken?.stringValue;
-    return typeof value === 'string' && value.trim() ? value.trim() : null;
+    const found = typeof value === 'string' && value.trim() ? value.trim() : null;
+    this._cacheToken(key, found);
+    return found;
   }
 
   /** Removes a dead token so later sends skip this device instead of failing. */
@@ -186,6 +217,8 @@ export class PushService {
     });
     if (res.ok) {
       this.stats.tokensCleared += 1;
+      // Never serve the dead token again, and remember there is none for a while.
+      this._cacheToken(String(uid), null);
       return true;
     }
     this._log('push_token_clear_failed', { status: res.status });

@@ -952,6 +952,18 @@ export class MemoryLedgerStore {
     });
   }
 
+  /** Reads the gate state without creating anything. Null when this user has never been seen. */
+  async getUserGateStateReadOnly(uid) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const user = this.users.get(safeUid);
+      if (!user) return null;
+      const wallet = this.wallets.get(safeUid) || null;
+      return { user: { ...user }, wallet: wallet ? { ...wallet } : null };
+    });
+  }
+
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
@@ -3831,6 +3843,22 @@ export class PostgresLedgerStore {
 
   async getUserGateState(uid) {
     return this._withTx((c) => this._ensureUserTx(c, { uid }));
+  }
+
+  /**
+   * The same gate state without a write transaction: two plain SELECTs, no upsert, no row locks.
+   * Null when the user has no row yet, so the caller can fall back to the creating path once.
+   */
+  async getUserGateStateReadOnly(uid) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    const userRes = await this.pool.query('SELECT * FROM users WHERE uid = $1', [safeUid]);
+    if (userRes.rowCount === 0) return null;
+    const walletRes = await this.pool.query('SELECT * FROM wallet_accounts WHERE uid = $1', [safeUid]);
+    return {
+      user: this._mapUser(userRes.rows[0]),
+      wallet: walletRes.rowCount ? this._mapWallet(walletRes.rows[0]) : null
+    };
   }
 
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
