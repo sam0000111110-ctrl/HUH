@@ -115,9 +115,11 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 Two different things gate the published copy, and they are not the same switch:
 
 1. **Identity placeholders.** Operator legal name, address and contact email are still placeholders (`docs/PRODUCTION_CHECKLIST.md`). Filling them in says nothing about retention.
-2. **Retention enforcement.** The deletion of an account's content is built and enforced by the code above. What is *not* enforced is the money-record retention: no job deletes ledger rows older than 5 years after the last transaction, and nothing purges soft-deleted `users` rows. The pages state those periods as policy. Until a purge job exists for them, the money-retention sentence is a commitment, not a description of what runs, and it should not be published as enforced.
+2. **Retention enforcement.** The deletion of an account's content is built and enforced by the code above. The money side is now enforced too: `retentionPurge.js` (migration `012_retention_purge.sql`, `docs/RETENTION.md`) deletes money records past 5 years after the last transaction, and a soft-deleted `users` row once its grace period has passed and nothing of it is left inside the money window. It never deletes an account with an open hold, payout or report, and an unanswerable check keeps the account instead of deleting it.
 
-So "initial cleanup landed" (the deletion now deletes what it says) and "retention policy enforced" (every period on the page is carried out by a job) are different states. Today the first is true and the second is not.
+   One thing is still open: the job ships **off, and dry-run when on**. Until `RETENTION_PURGE_ENABLED` is set and a dry-run pass has been read, the money-retention sentence describes what the code does when switched on, not what is running today. Flip the flag after reading a dry-run pass; `docs/RETENTION.md` says how.
+
+So "initial cleanup landed" (the deletion now deletes what it says) and "retention policy enforced" (every period on the page is carried out by a job) are different states. Today the first is true. The second is true in code for money records and account rows, and becomes true in production the moment the purge flag is flipped after a dry-run review; call, stream and moderation records still have no decided period, so nothing purges them.
 
 ## 6. What Play needs, mapped
 
