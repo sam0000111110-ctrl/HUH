@@ -160,6 +160,15 @@ function createStatefulPgHarness() {
     if (q.startsWith('CREATE INDEX IF NOT EXISTS idx_retention_purge_deletions_uid')) {
       return { rowCount: 0, rows: [] };
     }
+    // Migration 013: the record windows. uid becomes nullable (a record-window batch has no single
+    // owner), window_name names the window, and one index keeps the reader cheap.
+    if (
+      q.includes('ALTER TABLE retention_purge_deletions ALTER COLUMN uid DROP NOT NULL') ||
+      q.includes('ALTER TABLE retention_purge_deletions ADD COLUMN IF NOT EXISTS window_name') ||
+      q.startsWith('CREATE INDEX IF NOT EXISTS idx_retention_purge_deletions_window')
+    ) {
+      return { rowCount: 0, rows: [] };
+    }
     if (q.startsWith('CREATE OR REPLACE FUNCTION prevent_ledger_entries_mutation')) {
       return { rowCount: 0, rows: [] };
     }
