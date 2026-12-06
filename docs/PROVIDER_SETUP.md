@@ -89,9 +89,24 @@ Storage. Firestore عندنا في `me-west1`، فالقريب منه أقل ت�
 
 **الخطوات:**
 1. ✅ Firebase Console ← Settings ← General ← بطاقة Your apps ← تطبيق Android ← أضف بصمات
-   الشهادة (`SHA certificate fingerprints`). أضف بصمة الإصدار، وبصمة Play من البند 1.
+   الشهادة (`SHA certificate fingerprints`). أضف الآن بصمة مفتاح التصحيح (debug keystore)، وبصمة
+   مفتاح الرفع إن كان لديك. وبعد أول رفع على Play أضف بصمة **Play App Signing** من البند 1
+   (Play Console ← Setup ← App integrity ← SHA-256). البصمتان مطلوبتان معاً: بصمة التصحيح
+   للتجربة على جهازك، وبصمة Play للنسخة التي تُنزّل من المتجر.
+   **بدون البصمة يفشل تسجيل الدخول بجوجل بصمت:** الشاشة تُفتح، والضغط على الزر لا يفعل شيئاً، ولا
+   يظهر خطأ مفهوم، لأن جوجل ترفض الـ token. هذه أول شكوى تصل عن تسجيل الدخول، وسببها دائماً بصمة
+   ناقصة، لا كود ناقص.
 2. ✅ Firebase Console ← Security ← Authentication ← تبويب Sign-in method ← فعّل مزوّد Google ← Save.
-3. ✅ عند الطلب نزّل `google-services.json` المحدّث وضعه في `app/` محلياً. هذا الملف لا يُرفع للريبو.
+3. ✅ من نفس البطاقة نزّل `google-services.json` وضعه في `app/google-services.json` على جهازك.
+   **هذا الملف لا يُرفع للريبو أبداً** لأنه يحتوي مفتاح API والريبو عام: `.gitignore` يستثنيه،
+   و`gitleaks` في الـ CI يفشل لو رُفع بالخطأ. من هذه النسخة **البناء نفسه يفشل برسالة واضحة**
+   إن كان الملف غائباً (بدل أن ينجح ويخرج تطبيقاً بلا تسجيل دخول ولا دردشة ولا إشعارات).
+   **في CI:** الملف محفوظ كـ repository secret باسم `GOOGLE_SERVICES_JSON`، ويُكتب إلى
+   `app/google-services.json` وقت البناء. أضفه من Settings ← Secrets and variables ← Actions ←
+   New repository secret. وإن لم يكن السر موجوداً يكتب الـ CI ملفاً وهمياً لمشروع
+   `huh-ci-placeholder` يكفي للترجمة والاختبارات ولا يتصل بأي مشروع حقيقي.
+   محلياً `scripts/ci-local.sh` يفعل الشيء نفسه، و`scripts/build-release.sh` يرفض بناء نسخة
+   إصدار بدون الملف الحقيقي.
 4. 🚫 Firebase Console ← Databases & Storage ← Storage ← Get started. إن طُلب، رقِّ المشروع إلى
    Blaze. اختر مكان الـ bucket. اسم الـ bucket سيكون بالشكل `PROJECT_ID.firebasestorage.app`
    (الصيغة الجديدة؛ القديمة قبل سبتمبر 2024 كانت `PROJECT_ID.appspot.com`).

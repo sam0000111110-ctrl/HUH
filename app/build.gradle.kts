@@ -140,6 +140,30 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
+// The Firebase config file is not in the repo: it carries an API key and the repo is public. With
+// the plugin's WARN strategy a build without it succeeds and produces an app that cannot sign in
+// or upload, which surfaces much later as a confusing runtime failure. This task stops the build
+// instead, and says what to do. scripts/ci-local.sh writes a placeholder, and CI writes either the
+// repository secret or a placeholder, so both keep working without the real file.
+val requireGoogleServicesConfig by tasks.registering {
+    val configFile = file("google-services.json")
+    val setupDoc = rootProject.file("docs/PROVIDER_SETUP.md").path
+    doFirst {
+        if (!configFile.exists()) {
+            throw GradleException(
+                "app/google-services.json is missing, so this build would have no Firebase " +
+                    "config: Google sign-in, Storage uploads and push would all fail at runtime. " +
+                    "Download it from the Firebase console (project huh-2026, Android app " +
+                    "com.aistudio.ayer.live, Settings > General > Your apps) and save it at " +
+                    "app/google-services.json. Never commit it. To build without Firebase, use " +
+                    "scripts/ci-local.sh, which writes a placeholder. Steps: $setupDoc section 2."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(requireGoogleServicesConfig) }
+
 // Room writes the database schema JSON here (one file per version). Committed so a migration
 // test can open the old version and migrate it.
 ksp {
