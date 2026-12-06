@@ -92,3 +92,26 @@ Rule for every incident: change one thing at a time, write down what you changed
 
 ## Backups
 - `deploy/backup.sh` writes a daily dump; `HUH_BACKUP_OFFBOX_CMD` must copy it off the machine. Check that yesterday's dump exists and is not tiny. A backup that was never restored is not a backup: run the drill in `docs/BACKUP_AND_RESTORE.md`.
+
+## Payout bank details (who sees what)
+
+The full IBAN or account number on a payout request is Finance Admin only. The super admin and the
+agency manager do not get it, even though the super admin can do everything else. The permission is
+`PAYOUTS_IBAN_REVEAL`, and it is deliberately excluded from the super-admin set in
+`src/authMiddleware.js`.
+
+- Every list and detail response carries the mask only (last four digits), for every role and for
+  the owner of the request.
+- The full number is one request at a time: `POST /api/admin/payouts/{id}/reveal-iban` with the
+  operator's normal session token plus `x-reauth-token`, a token from a sign-in that happened in the
+  last `ADMIN_REAUTH_MAX_AGE_SECONDS` (default 300). The app has to re-authenticate the operator
+  first; a long-lived session alone is refused with `REAUTH_REQUIRED`.
+- Each reveal writes an `audit_logs` row (`PAYOUT_IBAN_REVEALED`, actor, request id, target uid,
+  last four digits, never the number) and logs a `security_event` line without the value. It also
+  increments `payout_iban_revealed_total`.
+- Decryption happens on the server only, with `BANK_ENCRYPTION_KEY` from the secret manager. The
+  decrypted value is never written to a log, a metric, or the audit row. If that key is lost, the
+  stored numbers cannot be recovered and finance has to ask the host for their details again.
+- The reveal has no push alert yet: there is no admin alert push type in the Android app. Until one
+  exists, the alert is the audit row plus the metric (alert on any `payout_iban_revealed_total`
+  increase).

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { paidMediaRefundPolicy, refundEligibility, PAID_MEDIA_REFUND_MESSAGES } from './paidMediaRefund.js';
 import { CallEngineError } from './callEngine.js';
 import {
+  decryptSensitiveField,
   encryptSensitiveField,
   maskAccountNumber,
   resolveBankEncryptionKey
@@ -2236,6 +2237,32 @@ export class MemoryLedgerStore {
       if (out.length >= limit) break;
     }
     return out;
+  }
+
+  /**
+   * The full account number, for a finance operator who re-authenticated for this one request.
+   * Decrypted on the server only. The audit row records who looked and when, never the value.
+   */
+  async revealPayoutIban({ reviewerUid, requestId }) {
+    return this._withLock(() => {
+      const request = this.payoutRequests.get(String(requestId));
+      if (!request) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
+      const iban = decryptSensitiveField(request.ibanOrAccount, this.bankKey);
+      const revealedAtMs = this.now();
+      this._auditSync({
+        actorUid: reviewerUid,
+        action: 'PAYOUT_IBAN_REVEALED',
+        targetId: String(requestId),
+        details: { requestId: String(requestId), targetUid: request.uid, last4: String(iban).slice(-4) }
+      });
+      return {
+        requestId: String(requestId),
+        uid: request.uid,
+        iban,
+        ibanMasked: maskAccountNumber(iban),
+        revealedAtMs
+      };
+    });
   }
 
   async listPayoutRequests({ uid, isAdmin = false, status = null, limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
@@ -5215,6 +5242,32 @@ export class PostgresLedgerStore {
     const sql = `SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
     const res = await this.pool.query(sql, params);
     return res.rows.map((r) => this._mapPayoutRequest(r));
+  }
+
+  /**
+   * The full account number, for a finance operator who re-authenticated for this one request.
+   * Decrypted on the server only, with the key from the secret manager. The audit row records who
+   * looked and when, never the value.
+   */
+  async revealPayoutIban({ reviewerUid, requestId }) {
+    return this._withTx(async (c) => {
+      const rRes = await c.query(`SELECT * FROM payout_requests WHERE id = $1`, [requestId]);
+      if (rRes.rowCount === 0) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
+      const row = rRes.rows[0];
+      const iban = decryptSensitiveField(row.iban_or_account, this.bankKey);
+      const revealedAtMs = this.now();
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_IBAN_REVEALED',$2,$3)`,
+        [reviewerUid, String(requestId), JSON.stringify({ requestId: String(requestId), targetUid: row.uid, last4: String(iban).slice(-4) })]
+      );
+      return {
+        requestId: String(requestId),
+        uid: row.uid,
+        iban,
+        ibanMasked: maskAccountNumber(iban),
+        revealedAtMs
+      };
+    });
   }
 
   async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }) {
