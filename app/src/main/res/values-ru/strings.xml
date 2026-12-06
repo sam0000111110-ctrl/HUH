@@ -1558,4 +1558,5 @@
     <string name="tx_load_failed">Не удалось загрузить историю операций. Проверьте соединение и повторите попытку.</string>
     <string name="gifts_feed_load_failed">Не удалось загрузить ленту подарков.</string>
     <string name="chat_thread_load_failed">Не удалось загрузить этот разговор. Проверьте соединение и повторите попытку.</string>
+    <string name="store_prices_stale">Не удалось обновить прайс-лист. Показанные цены могут быть неактуальными.</string>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +102,7 @@ fun WalletStoreScreen(
     val serverPricing by viewModel.serverPricing.collectAsStateWithLifecycle()
     val subscription by viewModel.subscriptionStatus.collectAsStateWithLifecycle()
     val subscriptionPrices by viewModel.subscriptionPrices.collectAsStateWithLifecycle()
+    val pricingLoadFailed by viewModel.pricingLoadFailed.collectAsStateWithLifecycle()
     val activity = remember(context) { SecurityUtils.findActivity(context) }
 
     LazyColumn(
@@ -376,6 +378,45 @@ fun WalletStoreScreen(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // A price list we could not read is not a price list: say so rather than show the
+        // bundled numbers as if they were today's.
+        if (pricingLoadFailed) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .testTag("store_prices_stale"),
+                    colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceVariant),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.store_prices_stale),
+                            fontSize = 12.sp,
+                            color = HuhTheme.colors.textSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = { viewModel.refreshGiftCatalogAndRank() },
+                            modifier = Modifier.testTag("retry_store_prices_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.live_retry),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HuhTheme.colors.primary
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // List of Coin Packages
