@@ -42,6 +42,22 @@ object CallNetworkWatcher {
 
     fun isEnabled(): Boolean = CallReliabilityRuntime.isOn { it.networkChangeTrigger }
 
+    /**
+     * Whether the phone's current default network is cellular.
+     *
+     * A plain check, not part of the watcher: the data-saver flag needs to know the link type even
+     * when `networkChangeTrigger` is off. False when it cannot be told, because capping a Wi-Fi call
+     * on a guess would cost quality for nothing.
+     */
+    fun isOnMobileData(context: Context): Boolean = try {
+        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = cm?.activeNetwork
+        val caps = network?.let { cm?.getNetworkCapabilities(it) }
+        caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    } catch (t: Throwable) {
+        false
+    }
+
     fun start(context: Context, callId: String) {
         if (callId.isBlank() || !isEnabled()) return
         stop()

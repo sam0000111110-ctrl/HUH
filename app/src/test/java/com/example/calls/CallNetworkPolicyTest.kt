@@ -2,6 +2,7 @@ package com.example.calls
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +24,18 @@ class CallNetworkPolicyTest {
     assertEquals(400, on.videoBitrateKbps(onMobileData = false, relayed = true))
     assertEquals(400, on.videoBitrateKbps(onMobileData = true, relayed = true))
     assertEquals(4000, on.videoBitrateKbps(onMobileData = false, relayed = false))
+  }
+
+  @Test
+  fun `the data saver cap is a publish value only when the flag is on`() {
+    val off = CallNetworkPolicy(config(dataSaver = false))
+    assertNull(off.videoEncodingBps(onMobileData = true, relayed = false))
+    val on = CallNetworkPolicy(config(dataSaver = true))
+    // 600 kbps on mobile data, 400 kbps when relayed, and nothing to cap on Wi-Fi.
+    assertEquals(600_000, on.videoEncodingBps(onMobileData = true, relayed = false))
+    assertEquals(400_000, on.videoEncodingBps(onMobileData = false, relayed = true))
+    assertEquals(400_000, on.videoEncodingBps(onMobileData = true, relayed = true))
+    assertEquals(4_000_000, on.videoEncodingBps(onMobileData = false, relayed = false))
   }
 
   @Test

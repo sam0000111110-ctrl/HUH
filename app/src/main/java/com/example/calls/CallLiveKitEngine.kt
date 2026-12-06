@@ -11,6 +11,7 @@ import io.livekit.android.room.participant.ConnectionQuality
 import io.livekit.android.room.track.CameraPosition
 import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.Track
+import io.livekit.android.room.track.VideoEncoding
 import io.livekit.android.room.track.VideoTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,9 @@ class CallLiveKitEngine(private val appContext: Context) {
         /** How often the degradation ladder looks at the connection. One second is the sampler's
          * own interval; two is enough for a decision that then holds for a cooldown. */
         private const val DEGRADATION_TICK_MS = 2_000L
+
+        /** Frame rate kept when the data-saver cap applies and the SDK has no rate of its own. */
+        private const val DEFAULT_CAMERA_FPS = 24
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -163,6 +167,7 @@ class CallLiveKitEngine(private val appContext: Context) {
 
             if (publishMedia) {
                 createdRoom.localParticipant.setMicrophoneEnabled(true)
+                applyDataSaverCap(createdRoom, appContext)
                 createdRoom.localParticipant.setCameraEnabled(enableVideo)
 
                 val localCamPub = createdRoom.localParticipant.getTrackPublication(Track.Source.CAMERA)
@@ -277,6 +282,36 @@ class CallLiveKitEngine(private val appContext: Context) {
             room?.localParticipant?.setMicrophoneEnabled(!muted)
         } catch (t: Throwable) {
             Log.w(TAG, "setMicrophoneMuted failed: ${t.message}")
+        }
+    }
+
+    /**
+     * Applies the data-saver video cap to this room's camera publish defaults, before the camera is
+     * published. Off unless `dataSaver` is on, and a failure here is logged and skipped: a call must
+     * never fail to start because a bitrate cap could not be set.
+     *
+     * The relayed half of the policy is deliberately not wired: LiveKit's public API does not expose
+     * the selected ICE candidate pair, so the app cannot tell a relayed call from a direct one and
+     * capping on a guess would cost quality for nothing. On mobile data the cap is the server's
+     * `videoBitrateMobileKbps`.
+     */
+    private fun applyDataSaverCap(room: Room, context: Context) {
+        if (!CallReliabilityRuntime.isOn { it.dataSaver }) return
+        val policy = CallNetworkPolicy(CallReliabilityRuntime.config())
+        val bps = policy.videoEncodingBps(
+            onMobileData = CallNetworkWatcher.isOnMobileData(context),
+            relayed = false
+        ) ?: return
+        try {
+            val participant = room.localParticipant
+            val defaults = participant.videoTrackPublishDefaults
+            val fps = defaults.videoEncoding?.maxFps ?: DEFAULT_CAMERA_FPS
+            participant.videoTrackPublishDefaults = defaults.copy(
+                videoEncoding = VideoEncoding(maxBitrate = bps, maxFps = fps)
+            )
+            Log.i(TAG, "data saver: camera capped at ${bps / 1000} kbps, ${fps}fps")
+        } catch (t: Throwable) {
+            Log.w(TAG, "data saver cap skipped: ${t.message}")
         }
     }
 

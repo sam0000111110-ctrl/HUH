@@ -30,6 +30,16 @@ class CallNetworkPolicy(private val config: CallReliabilityConfigDto) {
         }
     }
 
+    /**
+     * The video encoding the data-saver cap allows, in bits per second, or null when the flag is off.
+     *
+     * LiveKit 2.30.0 has no per-call camera options on `setCameraEnabled(Boolean)`: it publishes the
+     * camera with the participant's `videoTrackPublishDefaults`, so the cap is applied there, before
+     * the camera is turned on. Null means "publish exactly as before", which is the flag-off path.
+     */
+    fun videoEncodingBps(onMobileData: Boolean, relayed: Boolean): Int? =
+        if (!config.flags.dataSaver) null else videoBitrateKbps(onMobileData, relayed) * 1000
+
     fun audioBitrateKbps(): Int = config.degrade.audioBitrateKbps.coerceIn(8, 128)
 
     /**
