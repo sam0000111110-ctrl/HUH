@@ -10,6 +10,12 @@ response, so a server-issued ICE/TURN config does not exist for it to switch on.
 of the served config stays, because `credentialTtlSeconds` is read by the prewarm path; its
 `forceRelayAfterFailures` still has no reader.
 
+`audioPriority` and `signalingReliability` were on the "changes nothing" list in the first version
+of this audit, and they are not: the call path reads `audioPriority` in `CallLiveKitEngine` on every
+connection-quality change, and `FirestoreCallSignalingService` uses `CallSignalingRuntime` for the
+status sequence, the stale-status check and the invite dedupe. That was wrong here, not in the code,
+and it is corrected below.
+
 Checked against `main` on 6 December 2026 by searching `backend/src` and `app/src/main` for each
 flag name and for the class that would consume it, excluding tests and the config DTOs. A flag with
 only test call sites counts as having no reader.
@@ -29,23 +35,24 @@ only test call sites counts as having no reader.
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:1967`, `AyerFirebaseMessagingService.kt:69` | Pre-warmed token; callee prepares on ring |
 | `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:357` | Refuses a NEW call with 503 once the concurrent cap is reached |
+| `signalingReliability` | `FirestoreCallSignalingService.kt:74,113,148` | Stamps a sequence on every status write, drops a status that is older than the last one this device accepted, and surfaces one ring per invite instead of one per snapshot. Off: the sequence is 0 and every reader treats that as "no order" |
+| `audioPriority` | `CallLiveKitEngine.kt:136` | On a poor or lost connection the camera is switched off and comes back when the link does. Audio is never dropped for quality reasons |
 | `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:99,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
 
 ## Flags that resolve and change nothing today
 
-These five are switched by the environment and delivered to the app, and no production code path
+These three are switched by the environment and delivered to the app, and no production code path
 reads them. Flipping one today has no effect; it is not a rollback, it is a no-op.
 
 | Flag | Where the value stops | What is missing |
 | --- | --- | --- |
-| `signalingReliability` | `CallSignalingReliability.kt:18` (`isEnabled`), whose helpers are called only from tests | The sequencer, invite dedupe and resender are not called from the signaling service. LiveKit carries media signaling; the only signaling left to sequence is the ring/invite path |
 | `degradationLadder` | `CallDegradationLadder` (`CallDegradation.kt:24`), constructed only in tests | Nothing steps video down and back up during a call |
 | `causeAttribution` | `CauseAttributor` (`CallDegradation.kt:92`), called only in tests | Nothing decides "my network / peer's network / my device" before acting |
-| `audioPriority` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:40,42`), constructed only in tests | The policy is not called by the call path; no sender is told to drop video before audio |
-| `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls |
+| `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls. Wiring it is not a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, and a bitrate cap is only reachable through `VideoTrackPublishOptions(videoEncoding = VideoEncoding(maxBitrate, maxFps))` at `publishVideoTrack`. So the camera publish path has to be rebuilt around an explicit track, which is a call-path change with device risk, not a flag flip |
 
 `CallNetworkPolicy` and `CallDegradationLadder` are fully unit-tested and correct; the gap is the
-call site, not the logic.
+call site, not the logic. For `dataSaver` the call site is the whole camera publish path, which is
+why it is the most expensive of the three to make real.
 
 ## What this means for the rollout doc
 

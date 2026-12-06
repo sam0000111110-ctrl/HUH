@@ -4,11 +4,12 @@ Everything in the call-reliability work ships **off**. A build with no environme
 exactly like the build before this work. Turning a behaviour on is one server environment
 variable plus a restart, and turning it off is the same variable set back to `false`.
 
-One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: five of the flags below
-have no production reader yet (`signalingReliability`, `degradationLadder`,
-`causeAttribution`, `audioPriority`, `dataSaver`). They resolve and are served, and flipping one
-changes nothing. The table marks them. `turnConfig` used to be on that list and is gone: the app
-takes TURN from LiveKit's join response, so there was nothing for it to switch on.
+One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: three of the flags below
+have no production reader yet (`degradationLadder`, `causeAttribution`, `dataSaver`). They resolve and are served, and flipping one changes nothing; the table marks them.
+`audioPriority` and `signalingReliability` were on that list and are not any more: the call path
+reads the first on every connection-quality change, and the Firestore signaling service uses the
+second for the status sequence, the stale-status check and the invite dedupe. `turnConfig` used to be on that list and is gone: the app takes TURN
+from LiveKit's join response, so there was nothing for it to switch on.
 
 ## Where the values live
 
@@ -34,7 +35,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout; the push is re-sent until the device acknowledges the ring (`POST /api/calls/:id/ring-ack`), up to `pushRetryCount` times | set `false` |
 | `telemetry` | Per-call correlation, timeline and quality samples | set `false` |
 | `stateMachine` | Server-authoritative call state, zombie cleanup and the rejoin window | set `false` |
-| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations: a sequence on every status write, an out-of-order status dropped, one ring per invite (`FirestoreCallSignalingService.kt:74,113,148`) | a real switch; still needs the device row below |
 | `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
 | `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
 | `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
@@ -44,7 +45,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
 | `degradationLadder` | Step down and step back up, with hysteresis and cooldown | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
-| `audioPriority` | Audio keeps priority over video in the sender | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched off, and comes back when the link does (`CallLiveKitEngine.kt:136`) | a real switch; still needs the device row below |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
 
@@ -181,6 +182,8 @@ before they are turned on, because CI cannot see a call:
 | `fastDeathDetection` | Silence from the peer is noticed within `packetStallMs`, not when ICE finally gives up |
 | `interruptions` | An incoming GSM call mutes the microphone and the call survives; unplugging the headset does the same |
 | `osSurvival` | A locked screen for ten minutes keeps the call alive; the foreground service and the battery-optimisation exemption prompt both behave |
+| `signalingReliability` | Two phones: a call that ends on one must not reopen on the other when a late status write lands, and a repeat invite snapshot must not re-ring. With the flag off both behave exactly as they do today |
+| `audioPriority` | Walking out of Wi-Fi until the connection reads poor stops your video within a few seconds and audio keeps going; walking back brings the video back. With the flag off the same walk changes nothing |
 | `startupSpeed` | Accepting a call joins noticeably faster; `POST /api/calls/prewarm` returns a token for that call only |
 
 `osSurvival` is Android configuration rather than new logic: the foreground service already runs
