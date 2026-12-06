@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { analyzeLedgerForAbuse, resolveMonitorConfig, MONITORED_ENTRY_TYPES } from './paymentsMonitor.js';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
-import { LiveKitRoomClient, verifyHs256Jwt } from './livekitJwt.js';
+import { LiveKitRoomClient, verifyHs256Jwt, verifyLivekitWebhook } from './livekitJwt.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
 import { CallStateSweeper } from './callStateMachine.js';
@@ -73,6 +73,24 @@ async function releaseExpiredQueueHolds(activeLedger, expiredEntries) {
       await releaseHoldSafely(activeLedger, entry.holdId, 'MATCH_QUEUE_EXPIRED');
     }
   }
+}
+
+function readRawBody(req, maxBytes = 65_536) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new CallEngineError('PAYLOAD_TOO_LARGE', 'حجم الطلب يتجاوز الحد المسموح', 413));
+        req.destroy();
+        return;
+      }
+      raw += chunk.toString('utf8');
+    });
+    req.on('end', () => resolve(raw));
+    req.on('error', reject);
+  });
 }
 
 function readJsonBody(req, maxBytes = 65_536) {
@@ -574,14 +592,6 @@ export function createCallServer({
 
       // A public profile: display name, rank and the gifts the account has received.
       // Nothing private is in here - no email, no phone, no balance.
-      if (method === 'GET' && pathname.startsWith('/api/users/') && pathname.endsWith('/public')) {
-        const targetUid = decodeURIComponent(pathname.slice('/api/users/'.length, -'/public'.length));
-        if (!targetUid) {
-          throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
-        }
-        return sendJson(res, 200, await (await getLedger()).getPublicProfile(targetUid));
-      }
-
       // Public: the app fetches these overrides at startup and falls back to its own
       // strings, so this route has to work before authentication.
       // The copy bundle is read on every app start and changes rarely: revalidate
@@ -594,14 +604,23 @@ export function createCallServer({
 
       // LiveKit Server Webhook handler (no user bearer token; uses LiveKit signed Authorization JWT)
       if (method === 'POST' && pathname === '/api/webhooks/livekit') {
-        const body = await readJsonBody(req);
+        const rawBody = await readRawBody(req);
         const authJwt = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '').trim();
         if (apiSecret) {
           try {
-            verifyHs256Jwt(authJwt, apiSecret);
+            verifyLivekitWebhook(authJwt, apiSecret, rawBody);
           } catch {
             return sendJson(res, 401, { error: 'UNAUTHORIZED_WEBHOOK', message: 'Invalid LiveKit webhook signature' });
           }
+        } else if (env.NODE_ENV === 'production') {
+          // Never accept an unsigned webhook in production, even if the secret went missing.
+          return sendJson(res, 503, { error: 'WEBHOOK_NOT_CONFIGURED', message: 'LiveKit webhook secret is not configured' });
+        }
+        let body;
+        try {
+          body = rawBody ? JSON.parse(rawBody) : {};
+        } catch {
+          return sendJson(res, 400, { error: 'INVALID_JSON', message: 'Invalid JSON' });
         }
         const eventName = body?.event;
         const roomName = body?.room?.name;
@@ -785,6 +804,15 @@ export function createCallServer({
         adminRole: resolvedAdminRole,
         isAdmin: resolvedAdminRole !== 'NONE'
       };
+
+      // Signed-in only: a public profile is not an open directory of names by uid.
+      if (method === 'GET' && pathname.startsWith('/api/users/') && pathname.endsWith('/public')) {
+        const targetUid = decodeURIComponent(pathname.slice('/api/users/'.length, -'/public'.length));
+        if (!targetUid) {
+          throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+        }
+        return sendJson(res, 200, await activeLedger.getPublicProfile(targetUid));
+      }
 
       // Admin copy overrides (write and delete); the read route is public and handled
       // before authentication.
@@ -2364,6 +2392,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits, the match queue and call state stay per process. Run a single instance.');
   const pgSslWarning = postgresSslWarning(env);
   if (pgSslWarning) console.warn(`[ayer-calls-backend] ${pgSslWarning}`);
+  }
+  if (process.env.NODE_ENV === 'production' && String(process.env.APP_CHECK_MONEY_MODE || '').toLowerCase() !== 'enforce') {
+    console.warn('[ayer-calls-backend] APP_CHECK_MONEY_MODE is not "enforce": coin and payout routes do not require a genuine-app proof');
   }
   const envProblems = validateProductionEnv(process.env);
   if (envProblems.length > 0) {

@@ -69,7 +69,7 @@ jobs:
       - name: Run rules tests on the emulator
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
-          npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js"
   android:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
     timeout-minutes: 45

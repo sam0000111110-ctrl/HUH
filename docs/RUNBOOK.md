@@ -81,6 +81,11 @@ Rule for every incident: change one thing at a time, write down what you changed
   instances lets a user double-spend the per-minute limit and loses calls that landed on the other
   instance.
 
+## Behind a proxy: TRUST_PROXY_HOPS
+- With `TRUST_PROXY=true` the backend reads the caller address from `X-Forwarded-For`, counting `TRUST_PROXY_HOPS` entries from the RIGHT (default 1: one load balancer). Entries on the left are client-controlled and are ignored.
+- Set the number of trusted proxies in front of the service (for example 2 for a CDN plus a load balancer). If it is too low, every user shares the proxy's address and the per-IP limit trips for everyone; if it is too high, a client can pick its own address.
+- Check once after deploy: two phones on different networks must show different addresses in the request log.
+
 ## Secrets
 - Admin key, LiveKit key, Play service account, database password, `METRICS_TOKEN`, `PLAY_RTDN_SECRET`: rotate by creating the new one in the provider console, updating the host secret, restarting, then deleting the old one. Never put any of them in chat, the repo, or an issue.
 - Any secret that was pasted in a chat is considered leaked: rotate it.

@@ -865,7 +865,10 @@ interface BackendPlatformApi {
 
     /** A public profile: display name, rank and received gifts. No balance, no contact data. */
     @GET("api/users/{uid}/public")
-    suspend fun getPublicProfile(@Path("uid") uid: String): Response<PublicProfileResponseDto>
+    suspend fun getPublicProfile(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String
+    ): Response<PublicProfileResponseDto>
 
     @POST("api/wallet/gift")
     suspend fun sendGift(
