@@ -1559,4 +1559,5 @@
     <string name="gifts_feed_load_failed">Não foi possível carregar o mural de presentes ao vivo.</string>
     <string name="chat_thread_load_failed">Não foi possível carregar esta conversa. Verifique sua conexão e tente de novo.</string>
     <string name="store_prices_stale">Não foi possível atualizar a lista de preços. Os preços mostrados podem não ser os atuais.</string>
+    <string name="profile_vip_badge">VIP</string>
 </resources>

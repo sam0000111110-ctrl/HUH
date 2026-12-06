@@ -1559,4 +1559,5 @@
     <string name="gifts_feed_load_failed">Impossible de charger le fil des cadeaux en direct.</string>
     <string name="chat_thread_load_failed">Impossible de charger cette conversation. Vérifie ta connexion et réessaie.</string>
     <string name="store_prices_stale">La liste des prix n\'a pas pu être actualisée. Les prix affichés ne sont peut-être pas les prix actuels.</string>
+    <string name="profile_vip_badge">VIP</string>
 </resources>

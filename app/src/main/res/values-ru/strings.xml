@@ -1559,4 +1559,5 @@
     <string name="gifts_feed_load_failed">Не удалось загрузить ленту подарков.</string>
     <string name="chat_thread_load_failed">Не удалось загрузить этот разговор. Проверьте соединение и повторите попытку.</string>
     <string name="store_prices_stale">Не удалось обновить прайс-лист. Показанные цены могут быть неактуальными.</string>
+    <string name="profile_vip_badge">VIP</string>
 </resources>

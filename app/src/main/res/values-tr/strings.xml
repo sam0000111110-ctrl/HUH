@@ -1559,4 +1559,5 @@
     <string name="gifts_feed_load_failed">Canlı hediye akışı yüklenemedi.</string>
     <string name="chat_thread_load_failed">Bu sohbet yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="store_prices_stale">Fiyat listesi güncellenemedi. Gösterilen fiyatlar güncel olmayabilir.</string>
+    <string name="profile_vip_badge">VIP</string>
 </resources>

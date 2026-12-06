@@ -203,6 +203,7 @@ fun UserIdentityHeaderCard(
     showReportButton: Boolean = false,
     onReportUserClick: () -> Unit = {},
     rank: com.example.data.remote.RankDto? = null,
+    vipBadgeLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -469,6 +470,10 @@ fun UserIdentityHeaderCard(
                             modifier = Modifier.testTag("user_profile_display_name_text")
                         )
                         AgeVerifiedBadge()
+                        // Membership badge: present only while the subscription is active.
+                        vipBadgeLabel?.takeIf { it.isNotBlank() }?.let { label ->
+                            com.example.ui.components.VipBadge(label = label)
+                        }
                     }
 
                     // Account rank, computed by the server from purchases, spending and activity.

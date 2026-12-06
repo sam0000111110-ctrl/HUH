@@ -1559,4 +1559,5 @@
     <string name="gifts_feed_load_failed">Couldn\'t load the live gift feed.</string>
     <string name="chat_thread_load_failed">Couldn\'t load this conversation. Check your connection and try again.</string>
     <string name="store_prices_stale">The price list could not be refreshed. The prices shown may not be the current ones.</string>
+    <string name="profile_vip_badge">VIP</string>
 </resources>
