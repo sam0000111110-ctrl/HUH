@@ -14,7 +14,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | SHA-1 and SHA-256 of the release keystore added | LIVE (owner added) | done |
 | Play App Signing key SHA-256 added after the Play listing exists | PENDING-U, later | owner |
 | Firebase AI Logic (Gemini translation) enabled for the project | UNVERIFIED. AiTranslationService calls model "gemini-3.8-flash" through Firebase AI Logic; check the model name exists and the API is enabled | owner and worker |
-| Firestore composite indexes (firestore.indexes.json) | NOT DONE. None in repo; the console shows a link on the first failing query. Worker can add after a device test lists the errors | worker after device test |
+| Firestore collection-group indexes (firestore.indexes.json) | IN REPO, NOT DEPLOYED. The eight indexes the backend's collection-group queries need are in `firestore.indexes.json` and wired into `firebase.json`; `backend/test/firestoreIndexes.test.js` keeps the file in step with the code. Still owner: `firebase deploy --only firestore:indexes` | owner (deploy) |
 | Firestore backups / PITR | PENDING-U (needs billing) | owner |
 | Firebase Storage bucket for private-chat media (`storage.rules` in the repo) | PENDING-U: enable Storage in the huh-2026 console, then `firebase deploy --only storage`. Until then the app keeps the inline base64 fallback | owner |
 | Cloud Messaging (FCM) enabled | LIVE by default with the project; the backend sends through FCM HTTP v1 with the same Admin key (no extra provider) | n/a |

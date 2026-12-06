@@ -1,0 +1,45 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "protected",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "status", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "reporterId", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "content_purge_queue",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "status", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "streams",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "hostUid", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "calls",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "callerUid", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "unlocks",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }]
+    }
+  ],
+  "fieldOverrides": []
+}

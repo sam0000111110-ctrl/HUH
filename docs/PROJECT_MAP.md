@@ -51,8 +51,8 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 
 ### 3.3 Random match and private chat
 - Firestore chat service (1,155 lines), match backend `/api/match/*`, media to Storage with base64 fallback, refunds on failed match (tests V: `matchRefund`, `matchDocWiring`).
-- Gaps: no `firestore.indexes.json` in the repo (V); the first indexed query on a real project can fail until an index is created (I). Storage bucket not enabled in console (per readiness doc).
-- Needs: enable Storage and deploy `storage.rules` (owner); two-phone chat test incl. media, offline, block (U); add indexes after the device test lists errors (code).
+- Gaps: the client's chat queries each filter or sort on one field, so they need no composite index (V); the collection-group indexes the backend needs are in `firestore.indexes.json` and not yet deployed (per readiness doc). Storage bucket not enabled in console (per readiness doc).
+- Needs: enable Storage and deploy `storage.rules` (owner); two-phone chat test incl. media, offline, block (U); `firebase deploy --only firestore:indexes` (owner).
 
 ### 3.4 Calls (LiveKit)
 - Token minting, signaling, billing, reconciliation, recovery, rollout cohort, admission control, network watcher. call backend tests (callEngine, callReliability, callAdmission, callRollout and others) and a fault matrix in CI (V). Details in `GAP_REVIEW.md`.
@@ -105,7 +105,7 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 
 ### 3.15 Firestore and Storage rules
 - 349 + 58 lines, tested on the emulator in CI (V). Balances never client-writable (V).
-- Needs: composite indexes file after a device test; periodic rules review as features land; rules deployed to the real project each release (owner step).
+- Needs: `firebase deploy --only firestore:indexes` (owner, file is in the repo); periodic rules review as features land; rules deployed to the real project each release (owner step).
 
 ### 3.16 Data layer (Room, repository, REST client)
 - `AyerRepository` 2,010, `BackendPlatformApi` 1,172, Room DB version 12 (V). Schema export is committed (`app/schemas/`, versions 11 and 12) and CI fails if a build regenerates it, so a schema change has to be committed with the code (V).
