@@ -28,12 +28,14 @@ import {
   compressPayload,
   createMoneyRateLimiter,
   createRateLimiter,
+  RateLimiter,
   createStrictMoneyRateLimiters,
   etagMatches,
   getClientIp,
   validateProductionEnv,
   weakEtag
 } from './hardening.js';
+import { createAccountGate } from './accountGate.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createPubsubOidcVerifier, resolveRtdnAuthMode, bearerToken, RTDN_AUTH_MODES } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, APP_CHECK_MODES } from './appCheck.js';
@@ -302,6 +304,14 @@ export function createCallServer({
     return ledgerPromise;
   };
 
+  // One cached account gate for the whole server: the profile status a request needs, without a
+  // write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
+  const accountGate = createAccountGate({
+    ledgerProvider: getLedger,
+    ttlMs: Number(env.GATE_CACHE_TTL_MS ?? 10_000),
+    maxEntries: Number(env.GATE_CACHE_MAX ?? 50_000)
+  });
+
   const immediateCallStore = callStore || (!env.DATABASE_URL && !pool ? new MemoryCallStore({ dataFile }) : null);
   let resolvedCallStore = immediateCallStore;
   let callStoreInitPromise = null;
@@ -421,6 +431,12 @@ export function createCallServer({
   });
 
   const rateLimiter = createRateLimiter(env);
+  // Signed-in traffic is budgeted per user, not per IP. A carrier NAT puts thousands of real users
+  // behind one address, and the 120/min per-IP budget locked them out (measured: 115 requests, then
+  // 429 for the rest of the window). Anonymous traffic keeps the per-IP budget; signed-in traffic
+  // keeps a much higher per-IP ceiling as a flood guard and gets its own per-user budget.
+  const authedIpLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_PER_IP_AUTH_PER_MINUTE) || 1200 });
+  const userLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_PER_USER_PER_MINUTE) || 300 });
   const moneyLimiter = createMoneyRateLimiter(env);
   const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
@@ -468,7 +484,8 @@ export function createCallServer({
         return res.end(metrics.render());
       }
       if (pathname !== '/health' && pathname !== '/ready') {
-        const verdict = rateLimiter.check(getClientIp(req, env));
+        const carriesToken = Boolean(String(req.headers['authorization'] || '').trim());
+        const verdict = (carriesToken ? authedIpLimiter : rateLimiter).check(getClientIp(req, env));
         if (!verdict.allowed) {
           countRateLimited();
           res.setHeader('Retry-After', String(verdict.retryAfterSec));
@@ -776,6 +793,19 @@ export function createCallServer({
         );
       }
 
+      // Per-user budget for every authenticated request. This is the budget that protects the
+      // backend now that the per-IP one is only a flood guard for signed-in traffic.
+      const userVerdict = userLimiter.check(user.uid);
+      if (!userVerdict.allowed) {
+        metrics.inc('user_rate_limited_total');
+        res.setHeader('Retry-After', String(userVerdict.retryAfterSec));
+        return sendJson(res, 429, {
+          error: 'RATE_LIMITED',
+          message: 'طلبات كثيرة على حسابك. استنى دقيقة وحاول تاني.',
+          retryAfterSec: userVerdict.retryAfterSec
+        });
+      }
+
       // Per-user budget on the endpoints that move coins, on top of the per-IP limiter.
       if (method === 'POST' && MONEY_ROUTES.has(pathname)) {
         const generalVerdict = moneyLimiter.check(`${user.uid}:${pathname}`);
@@ -793,7 +823,21 @@ export function createCallServer({
       }
 
       const activeLedger = await getLedger();
-      const gateState = await activeLedger.getUserGateState(user.uid);
+      // Money routes read the ledger directly. Everything else goes through the cached gate, which
+      // reads the profile without writing it (see accountGate.js).
+      // Money routes read the ledger directly, and admin routes always read fresh so an operator
+      // never acts on a cached view of the account they are changing.
+      const isAdminRequest = pathname.startsWith('/api/admin/');
+      if (isAdminRequest && method !== 'GET') {
+        // An admin write can ban, suspend, re-role or verify anyone, and several of those paths go
+        // through moderation rather than the status route. Clearing the gate here means no target
+        // keeps acting on a cached state, whatever route the operator used.
+        accountGate.clear();
+      }
+      const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+      const gateState = freshGate
+        ? await activeLedger.getUserGateState(user.uid)
+        : await accountGate.get(user.uid);
       assertAccountActive(gateState.user);
 
       const resolvedAdminRole = user.authMethod === 'admin_api_key'
@@ -1828,6 +1872,8 @@ export function createCallServer({
             hostCommissionPercent: body.hostCommissionPercent,
             agencyName: body.agencyName
           });
+          // A role change must not wait out the gate cache: the new role applies on the next request.
+          accountGate.invalidate(targetUid);
           if (isEditingAdminPrivilege) {
             await adminBridge.syncUserClaims({
               uid: targetUid,
@@ -1853,6 +1899,8 @@ export function createCallServer({
             status: body.status,
             reason: body.reason || ''
           });
+          // The ban has to bite on the target's next request: drop the cached gate state.
+          accountGate.invalidate(targetUid);
           let terminatedSessions = null;
           if (result.user.status !== 'ACTIVE') {
             terminatedSessions = await terminateAllUserRealtimeSessions({
