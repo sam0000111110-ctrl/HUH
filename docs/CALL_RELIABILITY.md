@@ -4,6 +4,11 @@ Everything in the call-reliability work ships **off**. A build with no environme
 exactly like the build before this work. Turning a behaviour on is one server environment
 variable plus a restart, and turning it off is the same variable set back to `false`.
 
+One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: seven of the flags below
+have no production reader yet (`signalingReliability`, `turnConfig`, `osSurvival`,
+`degradationLadder`, `causeAttribution`, `audioPriority`, `dataSaver`). They resolve and are served,
+and flipping one changes nothing. The table marks them.
+
 ## Where the values live
 
 - Server: `backend/src/callReliability.js`. Resolved once at boot from the environment, clamped
@@ -28,19 +33,19 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout; the push is re-sent until the device acknowledges the ring (`POST /api/calls/:id/ring-ack`), up to `pushRetryCount` times | set `false` |
 | `telemetry` | Per-call correlation, timeline and quality samples | set `false` |
 | `stateMachine` | Server-authoritative call state, zombie cleanup and the rejoin window | set `false` |
-| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations | set `false` |
+| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
 | `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
 | `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
-| `turnConfig` | Server-issued ICE/TURN config with multiple transports and long-lived credentials | set `false` |
+| `turnConfig` | Server-issued ICE/TURN config with multiple transports and long-lived credentials | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `honestConnected` | "Connected" only after media is confirmed flowing both ways | set `false` |
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
-| `osSurvival` | Background and lock-screen survival work | set `false` |
+| `osSurvival` | Background and lock-screen survival work | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
-| `degradationLadder` | Step down and step back up, with hysteresis and cooldown | set `false` |
-| `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | set `false` |
-| `audioPriority` | Audio keeps priority over video in the sender | set `false` |
-| `dataSaver` | Lower caps on mobile data and on relayed calls | set `false` |
+| `degradationLadder` | Step down and step back up, with hysteresis and cooldown | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `audioPriority` | Audio keeps priority over video in the sender | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
 
 ## Thresholds
