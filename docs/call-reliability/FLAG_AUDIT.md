@@ -10,10 +10,13 @@ response, so a server-issued ICE/TURN config does not exist for it to switch on.
 of the served config stays, because `credentialTtlSeconds` is read by the prewarm path; its
 `forceRelayAfterFailures` still has no reader.
 
-`audioPriority` and `signalingReliability` were on the "changes nothing" list in the first version
+`causeAttribution`, `degradationLadder`, `audioPriority` and `signalingReliability` were on the
+"changes nothing" list in the first version
 of this audit, and they are not: the call path reads `audioPriority` in `CallLiveKitEngine` on every
 connection-quality change, and `FirestoreCallSignalingService` uses `CallSignalingRuntime` for the
-status sequence, the stale-status check and the invite dedupe. That was wrong here, not in the code,
+status sequence, the stale-status check and the invite dedupe. `degradationLadder` and `causeAttribution` are wired into the
+call engine's tick loop; they were listed as inert because both classes were constructed only in
+tests. That was wrong here, not in the code,
 and it is corrected below.
 
 Checked against `main` on 6 December 2026 by searching `backend/src` and `app/src/main` for each
@@ -36,18 +39,18 @@ only test call sites counts as having no reader.
 | `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:357` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `signalingReliability` | `FirestoreCallSignalingService.kt:74,113,148` | Stamps a sequence on every status write, drops a status that is older than the last one this device accepted, and surfaces one ring per invite instead of one per snapshot. Off: the sequence is 0 and every reader treats that as "no order" |
+| `causeAttribution` | `CallLiveKitEngine.kt` quality tick; `AyerViewModel.kt` `onCauseAttributed`; `MinimalCallOverlay.kt` banner | Works out whether the trouble is this phone's network, the other side's, or this device's microphone, and names it in the call banner instead of the generic "weak connection" line. Off: the tick computes nothing and the banner is the generic line it always was |
+| `degradationLadder` | `CallLiveKitEngine.kt:198-238` | A tick every two seconds feeds the connection quality to `CallDegradationLadder`, which steps video down after enough bad samples and back up only after a stable period, inside a cooldown. Off: the loop never starts. With it on it owns the camera, and `audioPriority` stops acting so the two cannot fight |
 | `audioPriority` | `CallLiveKitEngine.kt:136` | On a poor or lost connection the camera is switched off and comes back when the link does. Audio is never dropped for quality reasons |
 | `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:99,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
 
 ## Flags that resolve and change nothing today
 
-These three are switched by the environment and delivered to the app, and no production code path
-reads them. Flipping one today has no effect; it is not a rollback, it is a no-op.
+One flag is left in this state: it is switched by the environment and delivered to the app, and no
+production code path reads it. Flipping it today has no effect; it is not a rollback, it is a no-op.
 
 | Flag | Where the value stops | What is missing |
 | --- | --- | --- |
-| `degradationLadder` | `CallDegradationLadder` (`CallDegradation.kt:24`), constructed only in tests | Nothing steps video down and back up during a call |
-| `causeAttribution` | `CauseAttributor` (`CallDegradation.kt:92`), called only in tests | Nothing decides "my network / peer's network / my device" before acting |
 | `dataSaver` | `CallNetworkPolicy` (`CallNetworkPolicy.kt:25`) | Same: the bitrate caps are computed in a policy nothing calls. Wiring it is not a call site: LiveKit 2.30.0 publishes the camera through `LocalParticipant.setCameraEnabled(Boolean)`, which takes no options, and a bitrate cap is only reachable through `VideoTrackPublishOptions(videoEncoding = VideoEncoding(maxBitrate, maxFps))` at `publishVideoTrack`. So the camera publish path has to be rebuilt around an explicit track, which is a call-path change with device risk, not a flag flip |
 
 `CallNetworkPolicy` and `CallDegradationLadder` are fully unit-tested and correct; the gap is the

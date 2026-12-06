@@ -322,6 +322,8 @@ fun MinimalCallOverlay(
 
                 // Network & Adaptive Bitrate Status Banner
                 val networkText = when {
+                    // A named cause beats the generic line, and only the cause flag can supply one.
+                    callSession.isNetworkWeak && callSession.networkCauseText != null -> callSession.networkCauseText
                     callSession.isNetworkWeak -> stringResource(R.string.call_network_weak)
                     callSession.qualityMode == CallQualityMode.DATA_SAVER -> stringResource(R.string.call_banner_data_saver)
                     callSession.qualityMode == CallQualityMode.HIGH_DEFINITION -> stringResource(R.string.call_banner_hd)

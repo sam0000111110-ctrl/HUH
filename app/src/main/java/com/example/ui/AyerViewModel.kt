@@ -2021,7 +2021,25 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             },
             onConnectionQualityWeak = { isWeak ->
-                _activeCallSession.value = _activeCallSession.value?.copy(isNetworkWeak = isWeak)
+                _activeCallSession.value = _activeCallSession.value?.copy(
+                    isNetworkWeak = isWeak,
+                    // The attribution belongs to one bad stretch; when the link recovers it goes.
+                    networkCauseText = if (isWeak) _activeCallSession.value?.networkCauseText else null
+                )
+            },
+            onCauseAttributed = { cause ->
+                // Only while the call is actually weak, and only for a cause the user can act on.
+                if (_activeCallSession.value?.isNetworkWeak == true) {
+                    val text = when (cause) {
+                        com.example.calls.CauseAttribution.MY_NETWORK -> msg(R.string.call_cause_my_network)
+                        com.example.calls.CauseAttribution.PEER_NETWORK -> msg(R.string.call_cause_peer_network)
+                        com.example.calls.CauseAttribution.MY_DEVICE -> msg(R.string.call_cause_my_device)
+                        com.example.calls.CauseAttribution.UNKNOWN -> null
+                    }
+                    if (text != null) {
+                        _activeCallSession.value = _activeCallSession.value?.copy(networkCauseText = text)
+                    }
+                }
             },
             onMediaStalled = {
                 // Fast death detection: say it in the UI; ending the call stays with the grace

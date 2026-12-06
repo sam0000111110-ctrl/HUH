@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/mnt</string>
     <string name="call_options">Opsi panggilan</string>
     <string name="call_network_weak">⚠️ Koneksi lemah: video diturunkan, audio tetap jernih (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">Koneksi Anda lemah</string>
+    <string name="call_cause_peer_network">Koneksi lawan bicara lemah</string>
+    <string name="call_cause_my_device">Mikrofon Anda tidak mengirim suara</string>
     <string name="call_banner_data_saver">📶 Hemat data: 360p bandwidth rendah</string>
     <string name="call_banner_hd">💎 Kualitas tinggi: 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU: adaptif cerdas (Adaptive Simulcast)</string>

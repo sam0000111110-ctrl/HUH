@@ -32,6 +32,10 @@ class CallLiveKitEngine(private val appContext: Context) {
 
     companion object {
         private const val TAG = "CallLiveKitEngine"
+
+        /** How often the degradation ladder looks at the connection. One second is the sampler's
+         * own interval; two is enough for a decision that then holds for a cooldown. */
+        private const val DEGRADATION_TICK_MS = 2_000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -41,6 +45,8 @@ class CallLiveKitEngine(private val appContext: Context) {
     private var stallReported = false
     private var eventJob: Job? = null
     private var stallJob: Job? = null
+    private var qualityJob: Job? = null
+    private var ladder: CallDegradationLadder? = null
 
     private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
     val localVideoTrack: StateFlow<VideoTrack?> = _localVideoTrack.asStateFlow()
@@ -70,6 +76,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         onRemoteParticipantLeft: () -> Unit,
         onRemoteParticipantJoined: () -> Unit = {},
         onConnectionQualityWeak: (Boolean) -> Unit,
+        onCauseAttributed: (CauseAttribution) -> Unit = {},
         onDisconnected: (String?) -> Unit,
         callId: String? = null,
         onMediaStalled: () -> Unit = {}
@@ -133,7 +140,9 @@ class CallLiveKitEngine(private val appContext: Context) {
                         is RoomEvent.ConnectionQualityChanged -> {
                             val weak = event.quality == ConnectionQuality.POOR || event.quality == ConnectionQuality.LOST
                             // Audio priority: video gives way first, and comes back when the link does.
-                            if (CallReliabilityRuntime.isOn { it.audioPriority }) {
+                            // When the degradation ladder is on it owns this decision instead, because
+                            // it applies hysteresis; two owners would fight over the camera.
+                            if (CallReliabilityRuntime.isOn { it.audioPriority } && !CallReliabilityRuntime.isOn { it.degradationLadder }) {
                                 if (weak && !videoSuppressed && createdRoom.localParticipant.getTrackPublication(Track.Source.CAMERA) != null) {
                                     videoSuppressed = true
                                     createdRoom.localParticipant.setCameraEnabled(false)
@@ -188,6 +197,72 @@ class CallLiveKitEngine(private val appContext: Context) {
                     }
                 }
             }
+            // One quality tick serves two flags, because both need the same look at the connection
+            // every couple of seconds. With both off the loop never starts and nothing here runs.
+            //
+            // degradationLadder: the ladder decides when video gives way and when it comes back,
+            // with hysteresis, so a merely noisy link does not flap the camera.
+            // causeAttribution: work out whether the trouble is this phone's network, the other
+            // side's, or this device's microphone, and hand that to the UI once per change.
+            val ladderOn = CallReliabilityRuntime.isOn { it.degradationLadder }
+            val causeOn = CallReliabilityRuntime.isOn { it.causeAttribution }
+            if (ladderOn || causeOn) {
+                val activeLadder = if (ladderOn) CallDegradationLadder(CallReliabilityRuntime.config().degrade) else null
+                ladder = activeLadder
+                var lastCause: CauseAttribution? = null
+                qualityJob = scope.launch {
+                    try {
+                        while (isActive) {
+                            delay(DEGRADATION_TICK_MS)
+                            val quality = createdRoom.localParticipant.connectionQuality
+                            if (activeLadder != null) {
+                                val score = when (quality) {
+                                    ConnectionQuality.EXCELLENT -> 5
+                                    ConnectionQuality.GOOD -> 4
+                                    ConnectionQuality.POOR -> 2
+                                    ConnectionQuality.LOST -> 1
+                                    else -> 3
+                                }
+                                when (activeLadder.onScore(score, System.currentTimeMillis())) {
+                                    DegradationAction.STEP_DOWN -> {
+                                        if (!videoSuppressed && createdRoom.localParticipant.getTrackPublication(Track.Source.CAMERA) != null) {
+                                            videoSuppressed = true
+                                            createdRoom.localParticipant.setCameraEnabled(false)
+                                        }
+                                    }
+                                    DegradationAction.STEP_UP -> {
+                                        if (videoSuppressed) {
+                                            videoSuppressed = false
+                                            createdRoom.localParticipant.setCameraEnabled(enableVideo)
+                                        }
+                                    }
+                                    DegradationAction.HOLD -> Unit
+                                }
+                            }
+                            if (causeOn) {
+                                val localLevel = createdRoom.localParticipant.audioLevel
+                                val remoteLevel = createdRoom.remoteParticipants.values.maxOfOrNull { it.audioLevel } ?: 0f
+                                val healthy = quality == ConnectionQuality.EXCELLENT || quality == ConnectionQuality.GOOD
+                                val cause = CauseAttributor.attribute(
+                                    localLevel = localLevel,
+                                    remoteLevel = remoteLevel,
+                                    localNetworkHealthy = healthy,
+                                    remoteNetworkHealthy = null
+                                )
+                                if (cause != lastCause) {
+                                    lastCause = cause
+                                    onCauseAttributed(cause)
+                                }
+                            }
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        // A tick that fails leaves the call exactly as it was.
+                    }
+                }
+            }
+
             true
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
@@ -231,6 +306,10 @@ class CallLiveKitEngine(private val appContext: Context) {
     fun disconnect() {
         eventJob?.cancel()
         eventJob = null
+        qualityJob?.cancel()
+        qualityJob = null
+        ladder?.reset()
+        ladder = null
         _localVideoTrack.value = null
         _remoteVideoTrack.value = null
         _isConnected.value = false

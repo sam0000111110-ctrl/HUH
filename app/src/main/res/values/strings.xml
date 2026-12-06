@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/د</string>
     <string name="call_options">خيارات المكالمة</string>
     <string name="call_network_weak">⚠️ ضعف اتصال: تم خفض الفيديو وحفظ صفاء الصوت (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">الاتصال عندك ضعيف</string>
+    <string name="call_cause_peer_network">الاتصال عند الطرف الآخر ضعيف</string>
+    <string name="call_cause_my_device">الميكروفون لا يرسل صوتاً من جهازك</string>
     <string name="call_banner_data_saver">📶 وضع توفير البيانات: جودة 360p منخفضة الباندويدث</string>
     <string name="call_banner_hd">💎 جودة فائقة: 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU: تكيف تلقائي ذكي (Adaptive Simulcast)</string>
