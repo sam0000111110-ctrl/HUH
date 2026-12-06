@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/min</string>
     <string name="call_options">Options d\'appel</string>
     <string name="call_network_weak">⚠️ Connexion faible : vidéo réduite, audio préservé (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">Votre connexion est faible</string>
+    <string name="call_cause_peer_network">La connexion du correspondant est faible</string>
+    <string name="call_cause_my_device">Le micro ne transmet pas de son</string>
     <string name="call_banner_data_saver">📶 Économie de données : 360p à faible débit</string>
     <string name="call_banner_hd">💎 Haute qualité : 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU : adaptation intelligente (Adaptive Simulcast)</string>

@@ -4,11 +4,12 @@ Everything in the call-reliability work ships **off**. A build with no environme
 exactly like the build before this work. Turning a behaviour on is one server environment
 variable plus a restart, and turning it off is the same variable set back to `false`.
 
-One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: three of the flags below
-have no production reader yet (`degradationLadder`, `causeAttribution`, `dataSaver`). They resolve and are served, and flipping one changes nothing; the table marks them.
-`audioPriority` and `signalingReliability` were on that list and are not any more: the call path
-reads the first on every connection-quality change, and the Firestore signaling service uses the
-second for the status sequence, the stale-status check and the invite dedupe. `turnConfig` used to be on that list and is gone: the app takes TURN
+One caveat, and it is in `docs/call-reliability/FLAG_AUDIT.md` in full: one of the flags below
+has no production reader yet (`dataSaver`). They resolve and are served, and flipping one changes nothing; the table marks them.
+`audioPriority`, `signalingReliability`, `degradationLadder` and `causeAttribution` were on that list
+and are not any more: the call path reads the first on every connection-quality change, the Firestore
+signaling service uses the second for the status sequence, the stale-status check and the invite
+dedupe, and the call engine's tick loop drives the last two. `turnConfig` used to be on that list and is gone: the app takes TURN
 from LiveKit's join response, so there was nothing for it to switch on.
 
 ## Where the values live
@@ -43,8 +44,8 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
 | `osSurvival` | A live call holds a partial wake lock so the CPU stays awake with the screen off | set `false` (the battery-optimisation prompt is not wired to a screen yet; see FLAG_AUDIT.md) |
 | `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
-| `degradationLadder` | Step down and step back up, with hysteresis and cooldown | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
-| `causeAttribution` | Decide whether the cause is my network, the peer's, or my device before acting | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
+| `degradationLadder` | Step down and step back up, with hysteresis and cooldown: the call engine feeds connection quality to the ladder every two seconds and the ladder owns the camera while it is on (`CallLiveKitEngine.kt:198-238`) | a real switch; still needs the device row below |
+| `causeAttribution` | Decide whether the cause is my network, the peer's, or my device: the call banner names the side instead of saying "weak connection" (`CallLiveKitEngine` tick, `MinimalCallOverlay.kt`) | a real switch; still needs the device row below |
 | `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched off, and comes back when the link does (`CallLiveKitEngine.kt:136`) | a real switch; still needs the device row below |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
@@ -182,6 +183,8 @@ before they are turned on, because CI cannot see a call:
 | `fastDeathDetection` | Silence from the peer is noticed within `packetStallMs`, not when ICE finally gives up |
 | `interruptions` | An incoming GSM call mutes the microphone and the call survives; unplugging the headset does the same |
 | `osSurvival` | A locked screen for ten minutes keeps the call alive; the foreground service and the battery-optimisation exemption prompt both behave |
+| `causeAttribution` | Two phones, one on mobile data throttled to 2G: the banner names the side that is actually weak, and when the microphone is muted at the source it says so instead of blaming the network. With the flag off the banner is the old generic line |
+| `degradationLadder` | Ride a lift or walk into a basement until the connection reads poor for a few samples: video stops once, not repeatedly, and comes back only after the link is stable, not the moment it flickers. With the flag off nothing changes |
 | `signalingReliability` | Two phones: a call that ends on one must not reopen on the other when a late status write lands, and a repeat invite snapshot must not re-ring. With the flag off both behave exactly as they do today |
 | `audioPriority` | Walking out of Wi-Fi until the connection reads poor stops your video within a few seconds and audio keeps going; walking back brings the video back. With the flag off the same walk changes nothing |
 | `startupSpeed` | Accepting a call joins noticeably faster; `POST /api/calls/prewarm` returns a token for that call only |

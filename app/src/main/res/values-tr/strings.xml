@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/dk</string>
     <string name="call_options">Arama seçenekleri</string>
     <string name="call_network_weak">⚠️ Zayıf bağlantı: video azaltıldı, ses net kaldı (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">Bağlantınız zayıf</string>
+    <string name="call_cause_peer_network">Karşı tarafın bağlantısı zayıf</string>
+    <string name="call_cause_my_device">Mikrofonunuz ses göndermiyor</string>
     <string name="call_banner_data_saver">📶 Veri tasarrufu: düşük bant genişliği 360p</string>
     <string name="call_banner_hd">💎 Yüksek kalite: 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU: akıllı uyarlama (Adaptive Simulcast)</string>

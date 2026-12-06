@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/मिनट</string>
     <string name="call_options">कॉल विकल्प</string>
     <string name="call_network_weak">⚠️ कमज़ोर कनेक्शन: वीडियो घटाया, ऑडियो साफ़ (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">आपका कनेक्शन कमज़ोर है</string>
+    <string name="call_cause_peer_network">सामने वाले का कनेक्शन कमज़ोर है</string>
+    <string name="call_cause_my_device">आपका माइक्रोफ़ोन आवाज़ नहीं भेज रहा</string>
     <string name="call_banner_data_saver">📶 डेटा सेवर: कम बैंडविड्थ 360p</string>
     <string name="call_banner_hd">💎 उच्च गुणवत्ता: 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU: स्मार्ट अनुकूलन (Adaptive Simulcast)</string>

@@ -295,6 +295,8 @@ data class ActiveCallSession(
     val qualityMode: CallQualityMode = CallQualityMode.ADAPTIVE_SMART,
     val isAudioPriorityWhenWeak: Boolean = true,
     val isNetworkWeak: Boolean = false,
+    /** Which side the trouble is on, when causeAttribution is on and a call is actually bad. */
+    val networkCauseText: String? = null,
     val isTorchOn: Boolean = false,
     val isSwitchingCamera: Boolean = false,
     val isCameraSwitchInProgress: Boolean = isSwitchingCamera,

@@ -961,6 +961,9 @@
     <string name="call_cost_per_minute">%1$d 🪙/мин</string>
     <string name="call_options">Параметры звонка</string>
     <string name="call_network_weak">⚠️ Слабая связь: видео снижено, звук сохранён (Audio Priority) ⚡</string>
+    <string name="call_cause_my_network">Ваше соединение слабое</string>
+    <string name="call_cause_peer_network">Соединение собеседника слабое</string>
+    <string name="call_cause_my_device">Ваш микрофон не передаёт звук</string>
     <string name="call_banner_data_saver">📶 Экономия данных: 360p с низким трафиком</string>
     <string name="call_banner_hd">💎 Высокое качество: 1080p Full HD</string>
     <string name="call_banner_adaptive">⚡ LiveKit SFU: умная адаптация (Adaptive Simulcast)</string>
