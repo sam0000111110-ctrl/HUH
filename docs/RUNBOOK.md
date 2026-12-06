@@ -52,6 +52,22 @@ Rule for every incident: change one thing at a time, write down what you changed
 ## Push notifications not arriving
 - Check: `PUSH_ENABLED`, the Admin key mounted (`FIREBASE_SERVICE_ACCOUNT_FILE`), backend log lines from `pushService`. Dead tokens are cleared automatically.
 
+## Release builds: version and the R8 mapping
+- The version lives in one place, `app/build.gradle.kts`: `appVersionMajor`, `appVersionMinor`,
+  `appVersionPatch`. `versionName` is `major.minor.patch`; `versionCode` is
+  `major*10000 + minor*100 + patch`, so 1.0.0 becomes 10000. The two cannot drift. Play refuses an
+  upload whose `versionCode` is not higher than the last one, so raise one of the three numbers
+  before every upload.
+- Every release build writes an R8 mapping and copies it to
+  `app/build/mapping/<versionName>-<versionCode>/mapping.txt`; CI also uploads it as the
+  `r8-mapping` artifact.
+- Keep the mapping of every version you ship, permanently. It is the only way to turn a crash
+  report from the store into a readable stack trace. Play keeps its own copy when the upload carries
+  one: Play Console -> App bundle explorer -> the release -> Deobfuscation file. Automating that
+  upload needs the Play Developer API service account.
+- If the mapping for a shipped version is lost, do not reuse that version: cut a new `versionCode`.
+  A stack trace you cannot read is a bug you cannot fix.
+
 ## Secrets
 - Admin key, LiveKit key, Play service account, database password, `METRICS_TOKEN`, `PLAY_RTDN_SECRET`: rotate by creating the new one in the provider console, updating the host secret, restarting, then deleting the old one. Never put any of them in chat, the repo, or an issue.
 - Any secret that was pasted in a chat is considered leaked: rotate it.

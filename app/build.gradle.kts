@@ -30,6 +30,16 @@ tasks.configureEach {
   }
 }
 
+// One place decides the app version. versionName is major.minor.patch and versionCode is derived
+// from the same three numbers, so the two can never drift and nobody has to remember a second
+// field. Play refuses an upload whose versionCode is not higher than the last one, and the
+// derivation keeps that true as long as one of the three numbers goes up: 1.0.0 -> 10000.
+val appVersionMajor = 1
+val appVersionMinor = 0
+val appVersionPatch = 0
+val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
+val appVersionCode = appVersionMajor * 10_000 + appVersionMinor * 100 + appVersionPatch
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -38,8 +48,8 @@ android {
     applicationId = "com.aistudio.ayer.live"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = appVersionCode
+    versionName = appVersionName
 
     buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 
@@ -168,6 +178,28 @@ tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(requireGoogle
 // test can open the old version and migrate it.
 ksp {
   arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// R8 renames everything in a release build, so mapping.txt is the only way to read a stack trace
+// that came from the store. It is written under build/ and lost by the next clean, so every release
+// build copies it to build/mapping/<versionName>-<versionCode>/mapping.txt, where it can be kept
+// with that version. Uploading it to Play is a manual step (docs/RUNBOOK.md): that needs the Play
+// Developer API.
+val releaseMappingFile = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
+val archivedMappingDir = layout.buildDirectory.dir("mapping/$appVersionName-$appVersionCode")
+
+tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach {
+    val source = releaseMappingFile.get().asFile
+    val destinationDir = archivedMappingDir.get().asFile
+    doLast {
+        if (source.exists()) {
+            destinationDir.mkdirs()
+            source.copyTo(destinationDir.resolve("mapping.txt"), overwrite = true)
+            logger.lifecycle("R8 mapping archived at ${destinationDir.resolve("mapping.txt").path}")
+        } else {
+            logger.warn("No R8 mapping at ${source.path}: is minification off for this variant?")
+        }
+    }
 }
 
 dependencies {
