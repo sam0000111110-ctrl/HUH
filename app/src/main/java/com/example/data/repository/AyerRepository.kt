@@ -4,6 +4,8 @@ import android.content.Context
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AyerError
+import com.example.data.InsufficientCoinsException
+import com.example.data.spendFailure
 import org.json.JSONObject
 import com.example.data.local.NotificationDao
 import com.example.data.local.PendingWriteDao
@@ -902,7 +904,10 @@ class AyerRepository(
                 refreshWalletFromBackend()
                 Result.success(res.body()!!.boostedUntilMs)
             } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_boost_activate_failed) }))
+                // A short balance is the one refusal with an action behind it: the caller opens
+                // the store instead of showing a dead end.
+                val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_boost_activate_failed) }
+                Result.failure(spendFailure(code, message) { context.getString(R.string.err_boost_activate_failed) })
             }
         } catch (t: Throwable) {
             Result.failure(IllegalStateException(t.localizedMessage ?: "تعذر الاتصال بالخادم المالي."))
@@ -1122,11 +1127,8 @@ class AyerRepository(
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 Result.success(Unit)
             } else {
-                Result.failure(
-                    IllegalStateException(
-                        BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_paid_content_payment_failed) }
-                    )
-                )
+                val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_paid_content_payment_failed) }
+                Result.failure(spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) })
             }
         } catch (t: Throwable) {
             Result.failure(t)
