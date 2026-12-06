@@ -166,6 +166,7 @@ import com.example.ui.components.AgeVerifiedBadge
 import com.example.ui.components.BroadcastBadgeWidget
 import com.example.ui.components.DailyMissionsCard
 import com.example.ui.components.LanguageSelectionBottomSheet
+import com.example.ui.components.MembershipBadge
 import com.example.ui.components.LanguageSelectionSettingRow
 import com.example.ui.components.LeaderboardComponent
 import com.example.ui.components.ReceivedGiftsStrip
@@ -408,6 +409,9 @@ fun UserProfileScreen(
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
     val engagementState by viewModel.engagementState.collectAsStateWithLifecycle()
     val myRank by viewModel.myRank.collectAsStateWithLifecycle()
+    val subscriptionStatus by viewModel.subscriptionStatus.collectAsStateWithLifecycle()
+    // The membership badge comes from the server's subscription view, never a local guess.
+    val vipBadgeLabel = MembershipBadge.labelFor(subscriptionStatus, stringResource(R.string.profile_vip_badge))
     val dailyMissions by viewModel.dailyMissions.collectAsStateWithLifecycle()
     val isTwoFactorAuthEnabled by viewModel.isTwoFactorAuthEnabled.collectAsStateWithLifecycle()
     val lastLoginTimestamp by viewModel.lastLoginTimestamp.collectAsStateWithLifecycle()
@@ -570,6 +574,7 @@ fun UserProfileScreen(
                     UserIdentityHeaderCard(
                         userProfile = userProfile,
                         rank = myRank,
+                        vipBadgeLabel = vipBadgeLabel,
                         userEmail = viewModel.getCurrentUserEmail() ?: "",
                         engagementState = engagementState,
                         presenceStatus = userPresenceStatus,

@@ -78,3 +78,34 @@ fun RankChip(
         }
     }
 }
+
+/**
+ * The membership badge: shown only while a subscription is active, and labelled with whatever the
+ * server's subscription view calls the plan (`badge`, today "VIP"). Nothing is hard-coded here, so
+ * a renamed plan changes the label without a new build; the resource is the fallback for a blank
+ * label, and an inactive subscription renders nothing at all.
+ */
+@Composable
+fun VipBadge(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    if (label.isBlank()) return
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(HuhTheme.colors.gold.copy(alpha = 0.18f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .testTag("profile_vip_badge"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = "\u2b50", fontSize = 10.sp)
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = HuhTheme.colors.gold
+        )
+    }
+}
