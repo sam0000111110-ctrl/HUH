@@ -4,6 +4,22 @@ For whoever is on call (today: Sam). Each section: how you know, first checks, w
 
 Rule for every incident: change one thing at a time, write down what you changed and when. Rolling back a flag means setting it to false (or unsetting it) and restarting the backend. No data migration is needed.
 
+## After every deploy: the smoke test
+
+Run it before users reach the new instance, and fail the deploy if it does not pass:
+
+```
+SMOKE_BASE_URL=https://<host> SMOKE_AUTH="Bearer <a test user token>" node backend/scripts/smoke.mjs
+```
+
+It checks seven things and exits non-zero on any of them: `/live` answers 200, `/api/config/flags`
+answers 200 (so the ledger and config loaded, not just the HTTP server), an authenticated route
+refuses a tokenless request with 401, `/api/gifts` answers 200, no response carries a stack trace or
+an internal path, and with `SMOKE_AUTH` a signed-in read answers 200.
+
+`SMOKE_AUTH` is a real user token, so treat it like a secret: pass it in the shell environment, never
+in the repo or in chat.
+
 ## API down
 - Know: uptime check on `/ready` fails, or alert HuhNoTraffic.
 - Check: `docker compose -f deploy/docker-compose.prod.yml ps` and `logs --tail=200 backend caddy`. `/live` 200 means the process is up. `/ready` not 200 usually means Postgres is unreachable.
