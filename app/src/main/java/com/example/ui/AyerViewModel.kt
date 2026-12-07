@@ -452,10 +452,30 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // A second tap while a request is pending would carry a fresh idempotency key, so the
+    // server would see a second real purchase. Each action admits one request at a time. The
+    // gate is entered inside the coroutine so a launch that is cancelled before it starts
+    // cannot leave it held.
+    private val boostInFlight = com.example.util.InFlightGate()
+    private val giftInFlight = com.example.util.InFlightGate()
+
+    /** Test seam for the boost request. The app always goes through the repository. */
+    @androidx.annotation.VisibleForTesting
+    internal var boostPurchaseCall: (suspend (Int) -> Result<Long>)? = null
+
+    /** Test seam for the gift request. The app always goes through the repository. */
+    @androidx.annotation.VisibleForTesting
+    internal var giftSendCall: (suspend (GiftItem) -> Boolean)? = null
+
     fun buyProfileBoost() {
         val price = _boostPriceCoins.value
         viewModelScope.launch {
-            val res = repository.purchaseProfileBoost(price)
+            if (!boostInFlight.tryEnter()) return@launch
+            val res = try {
+                boostPurchaseCall?.invoke(price) ?: repository.purchaseProfileBoost(price)
+            } finally {
+                boostInFlight.exit()
+            }
             res.fold(
                 onSuccess = { until ->
                     _boostedUntilMs.value = until
@@ -1454,12 +1474,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            val success = repository.sendGift(
-                gift = gift,
-                streamHost = stream.hostName,
-                recipientUid = stream.hostUid,
-                streamId = stream.id
-            )
+            if (!giftInFlight.tryEnter()) return@launch
+            val success = try {
+                giftSendCall?.invoke(gift) ?: repository.sendGift(
+                    gift = gift,
+                    streamHost = stream.hostName,
+                    recipientUid = stream.hostUid,
+                    streamId = stream.id
+                )
+            } finally {
+                giftInFlight.exit()
+            }
             if (success) {
                 _selectedLiveStream.value = stream.copy(diamondsReceived = stream.diamondsReceived + gift.pointsCost)
                 _activeGiftEffect.value = gift
@@ -2365,6 +2390,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     @androidx.annotation.VisibleForTesting
     internal fun setActiveCallSessionForTesting(session: ActiveCallSession?) {
         _activeCallSession.value = session
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun setSelectedLiveStreamForTesting(room: LiveStreamRoom?) {
+        _selectedLiveStream.value = room
     }
 
     fun toggleCallTranslation() {
