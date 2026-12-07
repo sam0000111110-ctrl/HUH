@@ -377,6 +377,8 @@
     <string name="tx_search_hint_loaded">Pesquisar no histórico carregado</string>
     <string name="tx_filter_all">Todos (%1$d)</string>
     <string name="tx_showing_latest">Mostrando os %1$d mais recentes de %2$d</string>
+    <string name="tx_load_older">Carregar mais antigos</string>
+    <string name="tx_load_older_failed">Não foi possível carregar - tentar de novo</string>
     <string name="tx_filter_earned">Ganhos e recompensas (+)</string>
     <string name="tx_filter_spent">Gastos e presentes (-)</string>
     <string name="tx_empty">Nenhuma transação corresponde ao filtro</string>

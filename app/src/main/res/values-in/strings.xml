@@ -377,6 +377,8 @@
     <string name="tx_search_hint_loaded">Cari di riwayat yang dimuat</string>
     <string name="tx_filter_all">Semua (%1$d)</string>
     <string name="tx_showing_latest">Menampilkan %1$d terbaru dari %2$d</string>
+    <string name="tx_load_older">Muat lebih lama</string>
+    <string name="tx_load_older_failed">Gagal memuat - coba lagi</string>
     <string name="tx_filter_earned">Pemasukan dan hadiah (+)</string>
     <string name="tx_filter_spent">Pengeluaran dan hadiah (-)</string>
     <string name="tx_empty">Tidak ada transaksi yang cocok dengan filter</string>

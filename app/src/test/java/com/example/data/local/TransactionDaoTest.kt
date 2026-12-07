@@ -99,4 +99,71 @@ class TransactionDaoTest {
         assertEquals("the screen says how much of the history it is showing", 225, count)
         assertTrue("and the page is smaller than the history it is cut from", page.size < count)
     }
+
+    @Test
+    fun theNextPageContinuesWhereTheFirstPageStopped() = runBlocking {
+        // 450 rows, one per millisecond, so every boundary is unambiguous.
+        (0 until 450).forEach { index ->
+            dao.insertTransaction(
+                PointTransaction(
+                    type = "DAILY_FREE",
+                    amount = 1,
+                    description = "row $index",
+                    timestamp = 1_000L + index
+                )
+            )
+        }
+
+        val first = dao.getRecentTransactions().first()
+        val boundary = first.last()
+        val second = dao.getTransactionsBefore(boundary.timestamp, boundary.id)
+        val third = dao.getTransactionsBefore(second.last().timestamp, second.last().id)
+
+        assertEquals(200, first.size)
+        assertEquals(200, second.size)
+        assertEquals(50, third.size)
+        assertEquals(
+            "the second page starts at the row right after the first page ends",
+            1_000L + 249,
+            second.first().timestamp
+        )
+        assertEquals(
+            "and it ends one row past the oldest of the third page",
+            1_000L + 50,
+            second.last().timestamp
+        )
+
+        val allIds = (first + second + third).map { it.id }
+        assertEquals("no row is served twice across the pages", allIds.size, allIds.toSet().size)
+        assertEquals("and no row is skipped", 450, allIds.toSet().size)
+
+        val beyondTheOldest = dao.getTransactionsBefore(third.last().timestamp, third.last().id)
+        assertTrue("past the oldest row the page is empty, which is the end state", beyondTheOldest.isEmpty())
+    }
+
+    @Test
+    fun rowsSharingATimestampAreNeitherSkippedNorRepeated() = runBlocking {
+        // 250 rows on the same millisecond: an OFFSET-free keyset still has to walk them by id, and
+        // a page boundary that only looked at the timestamp would either loop or lose the rest.
+        (0 until 250).forEach { index ->
+            dao.insertTransaction(
+                PointTransaction(
+                    type = "DAILY_FREE",
+                    amount = 1,
+                    description = "row $index",
+                    timestamp = 5_000L
+                )
+            )
+        }
+
+        val first = dao.getRecentTransactions().first()
+        val second = dao.getTransactionsBefore(first.last().timestamp, first.last().id)
+
+        assertEquals(200, first.size)
+        assertEquals(50, second.size)
+        val ids = (first + second).map { it.id }
+        assertEquals("every row is served exactly once", 250, ids.toSet().size)
+        assertEquals(250, ids.size)
+        assertTrue("the boundary is the id when the timestamps tie", second.all { it.timestamp == 5_000L })
+    }
 }

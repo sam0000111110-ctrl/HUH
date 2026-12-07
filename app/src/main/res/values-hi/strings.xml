@@ -377,6 +377,8 @@
     <string name="tx_search_hint_loaded">लोड किए गए इतिहास में खोजें</string>
     <string name="tx_filter_all">सभी (%1$d)</string>
     <string name="tx_showing_latest">नवीनतम %1$d / %2$d दिखाए जा रहे हैं</string>
+    <string name="tx_load_older">पुराने लोड करें</string>
+    <string name="tx_load_older_failed">लोड नहीं हुआ - फिर कोशिश करें</string>
     <string name="tx_filter_earned">कमाई और इनाम (+)</string>
     <string name="tx_filter_spent">खर्च और उपहार (-)</string>
     <string name="tx_empty">चुने हुए फ़िल्टर से कोई लेन-देन मेल नहीं खाता</string>

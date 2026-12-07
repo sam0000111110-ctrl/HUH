@@ -98,7 +98,12 @@ fun TransactionHistoryScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
+    // H72: the list is the newest page plus every older page the user has loaded. The count and
+    // the two totals still come from the table itself, never from this list.
+    val transactions by viewModel.historyTransactions.collectAsStateWithLifecycle()
+    val historyLoading by viewModel.historyLoading.collectAsStateWithLifecycle()
+    val historyEndReached by viewModel.historyEndReached.collectAsStateWithLifecycle()
+    val historyLoadFailed by viewModel.historyLoadFailed.collectAsStateWithLifecycle()
     // H72: the list is the newest page, so the totals and the count come from the table itself.
     // Summing the page and calling it a lifetime figure is how a bounded feed starts lying.
     val transactionCount by viewModel.transactionCount.collectAsStateWithLifecycle()
@@ -528,6 +533,43 @@ fun TransactionHistoryScreen(
                             .padding(vertical = 12.dp)
                             .testTag("transaction_history_page_note")
                     )
+                }
+            }
+
+            // Loading older rows is an explicit tap, and a page that failed is not the end of the
+            // history: the same control offers a retry rather than claiming there is nothing older.
+            if (!historyEndReached && transactionCount > transactions.size) {
+                item {
+                    Button(
+                        onClick = { viewModel.loadOlderTransactions() },
+                        enabled = !historyLoading,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HuhTheme.colors.surfaceElevated,
+                            contentColor = HuhTheme.colors.textPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .testTag("transaction_history_load_older")
+                    ) {
+                        if (historyLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    if (historyLoadFailed) {
+                                        R.string.tx_load_older_failed
+                                    } else {
+                                        R.string.tx_load_older
+                                    }
+                                ),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
             }
 

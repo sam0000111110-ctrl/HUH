@@ -17,8 +17,23 @@ interface TransactionDao {
      * feed is a recent-activity list, so it is bounded; the rows stay in the table and the two
      * lifetime figures on the history screen come from the aggregates below, not from this page.
      */
-    @Query("SELECT * FROM transactions ORDER BY timestamp DESC LIMIT 200")
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC LIMIT 200")
     fun getRecentTransactions(): Flow<List<PointTransaction>>
+
+    /**
+     * The next page of older transactions, after the row ([beforeTimestamp], [beforeId]).
+     *
+     * Keyset, not OFFSET. A transaction that arrives while the user is scrolling shifts every
+     * OFFSET window by one, so the next page repeats a row or skips one; the pair (timestamp, id)
+     * is a total order, so a page boundary is a value rather than a position and neither can
+     * happen. The page size is the same 200 as the first page above; the DAO test pins both.
+     */
+    @Query(
+        "SELECT * FROM transactions " +
+            "WHERE timestamp < :beforeTimestamp OR (timestamp = :beforeTimestamp AND id < :beforeId) " +
+            "ORDER BY timestamp DESC, id DESC LIMIT 200"
+    )
+    suspend fun getTransactionsBefore(beforeTimestamp: Long, beforeId: Long): List<PointTransaction>
 
     // The three queries below are deliberately unfiltered and page-independent. They exist so the
     // history screen can state the real count and the real lifetime totals while the list above is

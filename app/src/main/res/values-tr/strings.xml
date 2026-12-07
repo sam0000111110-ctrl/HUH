@@ -377,6 +377,8 @@
     <string name="tx_search_hint_loaded">Yüklenen geçmişte ara</string>
     <string name="tx_filter_all">Tümü (%1$d)</string>
     <string name="tx_showing_latest">En son %1$d / %2$d gösteriliyor</string>
+    <string name="tx_load_older">Daha eskileri yükle</string>
+    <string name="tx_load_older_failed">Yüklenemedi - tekrar dene</string>
     <string name="tx_filter_earned">Kazanç ve ödüller (+)</string>
     <string name="tx_filter_spent">Harcama ve hediyeler (-)</string>
     <string name="tx_empty">Seçili filtreye uyan işlem yok</string>
