@@ -12,7 +12,9 @@ import javax.crypto.spec.PBEKeySpec
 
 object SecurityUtils {
     private const val PBKDF2_ALGO = "PBKDF2WithHmacSHA256"
-    private const val ITERATIONS = 31000
+    // OWASP guidance for PBKDF2-HMAC-SHA256 is 600,000 iterations. The count is stored in
+    // every hash string, so hashes written at the old 31,000 still verify.
+    private const val ITERATIONS = 600_000
     private const val KEY_LENGTH_BITS = 256
 
     fun hashSecret(secret: String): String {
