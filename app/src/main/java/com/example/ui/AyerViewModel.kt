@@ -620,6 +620,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         else ->
                             msg(R.string.vm_subscription_play_pending)
                     }
+                    // The server puts vipActive and broadcastLevel on the account's claims at this
+                    // moment. A cached ID token keeps the claims it was minted with until it
+                    // expires, so without this the VIP chip stays dark for up to an hour after a
+                    // successful purchase. A failed refresh costs the badge, not the membership,
+                    // so it is not surfaced as a purchase failure.
+                    if (res.isSuccess && grant != null) {
+                        runCatching { auth?.currentUser?.getIdToken(true)?.await() }
+                    }
                 }
             }
         )
