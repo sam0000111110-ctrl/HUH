@@ -474,10 +474,16 @@ class CallGovernanceManager(
      * Authorizes & accepts an incoming call invitation for [calleeId].
      * Ensures budget/block policies and fetches a fresh LiveKit participant token if backend is active.
      */
+    /**
+     * @param requireServerConfirmation true when the invite came from outside the app - the answer
+     * button on a notification, whose intent any app can forge - so the call is only accepted if
+     * the server confirms it is ringing for this account.
+     */
     suspend fun acceptIncomingInvite(
         invite: IncomingCallInvite,
         calleeId: String,
-        calleeName: String
+        calleeName: String,
+        requireServerConfirmation: Boolean = false
     ): CallInitiationOutcome = mutex.withLock {
         val nowMs = wallClockProvider()
         val nowMono = elapsedRealtimeProvider()
@@ -494,14 +500,29 @@ class CallGovernanceManager(
 
         var resolvedUrl = invite.livekitUrl
         var resolvedToken = invite.calleeToken
+        // Who is calling, and what kind of call it is, comes from the server's own record of the
+        // call, never from the invite when the invite arrived through an intent.
+        var resolvedCallerId = invite.callerId
+        var resolvedCallerName = invite.callerName
+        var resolvedCallType = invite.callType
+        var serverConfirmed = false
         val bearer = authTokenProvider()
         if (remoteApi != null && !bearer.isNullOrBlank()) {
             try {
                 val resp = remoteApi.acceptCall("Bearer $bearer", invite.callId)
                 if (resp.isSuccessful && resp.body() != null) {
                     markProviderHealthyLocked(config)
-                    resolvedUrl = resp.body()!!.livekitUrl
-                    resolvedToken = resp.body()!!.token
+                    val accepted = resp.body()!!
+                    resolvedUrl = accepted.livekitUrl
+                    resolvedToken = accepted.token
+                    serverConfirmed = true
+                    resolvedCallerId = accepted.call.callerId
+                    resolvedCallerName = accepted.call.callerName
+                    resolvedCallType = if (accepted.call.callType.equals("VIDEO", ignoreCase = true)) {
+                        CallType.VIDEO
+                    } else {
+                        CallType.AUDIO
+                    }
                 } else if (resp.code() in listOf(402, 403, 409)) {
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "BACKEND_ACCEPT_${resp.code()}",
@@ -513,15 +534,25 @@ class CallGovernanceManager(
             }
         }
 
+        if (requireServerConfirmation && !serverConfirmed) {
+            // The invite was not vouched for by anything but an intent, and the server did not
+            // confirm a call ringing for this account. Nothing is accepted, and no local call
+            // record is written from it.
+            return@withLock CallInitiationOutcome.Blocked(
+                code = "UNVERIFIED_INCOMING_CALL",
+                reasonRes = R.string.call_block_unverified_incoming
+            )
+        }
+
         val existing = callDao.getCallById(invite.callId)
         val record = (existing ?: CallRecordEntity(
             callId = invite.callId,
             roomName = invite.roomName.ifBlank { "ayer_1on1_${invite.callId}" },
-            callerId = invite.callerId,
-            callerName = invite.callerName,
+            callerId = resolvedCallerId,
+            callerName = resolvedCallerName,
             calleeId = calleeId,
             calleeName = calleeName,
-            callType = invite.callType.name,
+            callType = resolvedCallType.name,
             status = CallLifecycleState.RINGING_INCOMING.name,
             initiatedAtMs = invite.receivedAtMs,
             currencyCode = config.currencyCode
@@ -533,10 +564,10 @@ class CallGovernanceManager(
         activeMonotonicAcceptMs[invite.callId] = nowMono
         callDao.upsertCallRecord(record)
 
-        val effectiveType = if (invite.callType == CallType.VIDEO && config.disableVideoKeepAudioOnly && !config.exemptUserIds.contains(calleeId)) {
+        val effectiveType = if (resolvedCallType == CallType.VIDEO && config.disableVideoKeepAudioOnly && !config.exemptUserIds.contains(calleeId)) {
             CallType.AUDIO
         } else {
-            invite.callType
+            resolvedCallType
         }
 
         CallInitiationOutcome.Ready(
@@ -545,7 +576,7 @@ class CallGovernanceManager(
             livekitUrl = resolvedUrl,
             token = resolvedToken,
             effectiveCallType = effectiveType,
-            downgradedToAudio = (invite.callType == CallType.VIDEO && effectiveType == CallType.AUDIO),
+            downgradedToAudio = (resolvedCallType == CallType.VIDEO && effectiveType == CallType.AUDIO),
             maxDurationSeconds = config.maxCallDurationMinutes * 60
         )
     }

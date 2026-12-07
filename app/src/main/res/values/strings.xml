@@ -1391,6 +1391,7 @@
     <string name="call_block_server_not_configured">خادم المكالمات غير متصل حالياً. تعذر بدء المكالمة.</string>
     <string name="call_block_accept_user_calls_disabled">المكالمات موقوفة لأحد الطرفين من الإدارة.</string>
     <string name="call_block_backend_accept">لم يعد بالإمكان قبول هذه المكالمة (انتهت أو تم إغلاقها).</string>
+    <string name="call_block_unverified_incoming">تعذر التحقق من هذه المكالمة.</string>
     <string name="up_badges_empty">لا توجد شارات بعد. ستظهر شاراتك هنا بعد أول بث أو هدية.</string>
     <plurals name="nc_unread_count">
         <item quantity="one">إشعار واحد غير مقروء</item>

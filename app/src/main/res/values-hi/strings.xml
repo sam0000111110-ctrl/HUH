@@ -1390,6 +1390,7 @@
     <string name="call_block_server_not_configured">कॉल सर्वर अभी ऑफ़लाइन है। कॉल शुरू नहीं हो सकी।</string>
     <string name="call_block_accept_user_calls_disabled">एडमिन ने किसी एक पक्ष के लिए कॉल रोक दी हैं।</string>
     <string name="call_block_backend_accept">यह कॉल अब स्वीकार नहीं की जा सकती (समाप्त या बंद हो चुकी है)।</string>
+    <string name="call_block_unverified_incoming">इस कॉल की पुष्टि नहीं हो सकी।</string>
     <string name="up_badges_empty">अभी कोई बैज नहीं। पहले स्ट्रीम या गिफ़्ट के बाद आपके बैज यहाँ दिखेंगे।</string>
     <plurals name="nc_unread_count">
         <item quantity="one">%1$d अपठित सूचना</item>

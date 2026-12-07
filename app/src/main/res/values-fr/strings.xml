@@ -1390,6 +1390,7 @@
     <string name="call_block_server_not_configured">Le serveur d\'appels est hors ligne. Impossible de démarrer l\'appel.</string>
     <string name="call_block_accept_user_calls_disabled">Les appels sont suspendus pour l\'une des deux parties par l\'administration.</string>
     <string name="call_block_backend_accept">Cet appel ne peut plus être accepté (terminé ou fermé).</string>
+    <string name="call_block_unverified_incoming">Cet appel n\'a pas pu être vérifié.</string>
     <string name="up_badges_empty">Pas encore de badges. Vos badges apparaîtront ici après votre premier direct ou cadeau.</string>
     <plurals name="nc_unread_count">
         <item quantity="one">%1$d notification non lue</item>

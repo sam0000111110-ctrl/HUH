@@ -114,20 +114,21 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The notification's answer button opens the app with the call id, so the call can be
-     * accepted even when the process that received the ring is gone.
+     * The notification's answer button opens the app with the call id, so the call can be accepted
+     * even when the process that received the ring is gone.
+     *
+     * Only the id is read. This activity is exported - it is the launcher - so any app on the device
+     * can start it with any extras it likes. `EXTRA_CALLER_NAME` and `EXTRA_CALL_IS_VIDEO` used to be
+     * taken from the intent and put straight on the incoming-call screen, which made the caller's
+     * name a value a stranger could type. The name and the call type now come from the server's
+     * accept response, which is the only party that knows them, and an id that is not a call ringing
+     * for this account is refused by that same response.
      */
     private fun handleCallIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("EXTRA_CALL_ANSWER", false) != true) return
         val callId = intent.getStringExtra("EXTRA_CALL_ID").orEmpty()
         if (callId.isBlank()) return
-        IncomingCallBus.requestAnswer(
-            IncomingCallBus.AnswerRequest(
-                callId = callId,
-                callerName = intent.getStringExtra("EXTRA_CALLER_NAME").orEmpty(),
-                isVideo = intent.getBooleanExtra("EXTRA_CALL_IS_VIDEO", false)
-            )
-        )
+        IncomingCallBus.requestAnswer(IncomingCallBus.AnswerRequest(callId = callId))
     }
 }
 
@@ -156,7 +157,7 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
                 IncomingCallBus.answerRequest.collect { request ->
                     if (request != null) {
                         val pending = IncomingCallBus.consumeAnswer() ?: return@collect
-                        viewModel.acceptIncomingCallById(pending.callId, pending.callerName, pending.isVideo)
+                        viewModel.acceptIncomingCallById(pending.callId)
                     }
                 }
             }

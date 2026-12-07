@@ -1963,20 +1963,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * The process that received the ring may be gone by the time the user taps answer, so the
      * call id travels in the intent and the accept endpoint returns the room and token.
      */
-    fun acceptIncomingCallById(callId: String, callerName: String, isVideo: Boolean) {
+    /**
+     * Answering from the notification when the process may have been dead: only the call id comes
+     * from the intent. Who is calling, and whether it is a video call, is filled in from the
+     * server's accept response; if the server does not confirm the call, nothing is accepted.
+     */
+    fun acceptIncomingCallById(callId: String) {
         if (callId.isBlank()) return
         acceptIncomingCall(
             IncomingCallInvite(
                 callId = callId,
                 roomName = "",
                 callerId = "",
-                callerName = callerName.ifBlank { msg(R.string.vm_default_caller_name) },
-                callType = if (isVideo) CallType.VIDEO else CallType.AUDIO
-            )
+                callerName = "",
+                callType = CallType.AUDIO
+            ),
+            requireServerConfirmation = true
         )
     }
 
-    fun acceptIncomingCall(invite: IncomingCallInvite) {
+    fun acceptIncomingCall(invite: IncomingCallInvite, requireServerConfirmation: Boolean = false) {
         if (_activeCallSession.value != null) {
             _uiNotice.value = msg(R.string.vm_call_finish_current_first)
             return
@@ -1993,7 +1999,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val outcome = callGovernanceManager.acceptIncomingInvite(
                 invite = invite,
                 calleeId = myId,
-                calleeName = myName
+                calleeName = myName,
+                requireServerConfirmation = requireServerConfirmation
             )
             when (outcome) {
                 is CallInitiationOutcome.Blocked -> {

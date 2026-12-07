@@ -25,11 +25,14 @@ object IncomingCallBus {
     }
 
     /**
-     * An "answer" tapped on the notification while the process may have been dead: the call id
-     * and caller details travel in the intent, so the app can accept by id without needing the
-     * invite that a previous process had in memory.
+     * An "answer" tapped on the notification while the process may have been dead.
+     *
+     * It carries the call id and nothing else on purpose. The activity that receives this is
+     * exported, so anyone can start it with extras: a caller name or a call type taken from the
+     * intent would be a name and a type a stranger chose. The server's accept response is the only
+     * source for who is calling and what kind of call it is.
      */
-    data class AnswerRequest(val callId: String, val callerName: String, val isVideo: Boolean)
+    data class AnswerRequest(val callId: String)
 
     private val _answerRequest = MutableStateFlow<AnswerRequest?>(null)
     val answerRequest: StateFlow<AnswerRequest?> = _answerRequest.asStateFlow()
