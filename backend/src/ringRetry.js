@@ -83,7 +83,8 @@ export class RingRetryScheduler {
 
     this.attempts.set(callId, attempt);
     try {
-      await this.push?.notifyIncomingCall?.({ call });
+      // The attempt number goes with the push so its dedupe key differs per retry.
+      await this.push?.notifyIncomingCall?.({ call, attempt });
     } catch (err) {
       if (this.onError) this.onError(err, callId);
     }

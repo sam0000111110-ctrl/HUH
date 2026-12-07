@@ -10,6 +10,26 @@
  *    sum(points + held + hostEarnings + agentEarnings + reservedPayout + platformRevenue) + paidOutCoins
  *    === mintedPoints (PURCHASE + DAILY_FREE + MISSION_REWARD) - clawbackDeductedPoints
  */
+/**
+ * Every entry type that creates coins, and every one that destroys them.
+ *
+ * PURCHASE, DAILY_FREE, MISSION_REWARD and SUBSCRIPTION_GRANT credit a balance from outside.
+ * FIRST_PURCHASE_BONUS is the bonus on the first pack an account buys, minted on top of the pack.
+ * PLATFORM_ABSORBED_REFUND is the part of a paid-media refund the platform covers when the
+ * seller's earnings cannot pay it: those coins are new, not moved from another wallet.
+ */
+export const MINT_ENTRY_TYPES = Object.freeze(new Set([
+  'PURCHASE',
+  'DAILY_FREE',
+  'MISSION_REWARD',
+  'SUBSCRIPTION_GRANT',
+  'FIRST_PURCHASE_BONUS',
+  'PLATFORM_ABSORBED_REFUND'
+]));
+
+/** REFUND_CLAWBACK takes back a purchase; SUBSCRIPTION_CLAWBACK takes back a membership grant. */
+export const CLAWBACK_ENTRY_TYPES = Object.freeze(new Set(['REFUND_CLAWBACK', 'SUBSCRIPTION_CLAWBACK']));
+
 export function reconcileLedgerSnapshot({
   wallets = [],
   ledgerEntries = [],
@@ -61,10 +81,13 @@ export function reconcileLedgerSnapshot({
     if (entry.bucket === 'POINTS') {
       pointsReplayByUid.set(entry.uid, (pointsReplayByUid.get(entry.uid) || 0) + delta);
     }
-    // PLATFORM_ABSORBED_REFUND: coins the platform created to make a buyer whole when the seller could not pay.
-    if (entry.entryType === 'PURCHASE' || entry.entryType === 'DAILY_FREE' || entry.entryType === 'MISSION_REWARD' || entry.entryType === 'PLATFORM_ABSORBED_REFUND') {
+    // Coins that enter a wallet without being transferred out of another one, and the entries
+    // that destroy them again. Every mint has to be listed here or the conservation check below
+    // reports a mismatch on a ledger that is correct: a subscription grant and the first-purchase
+    // bonus both credit a balance out of nothing, exactly like a purchase does.
+    if (MINT_ENTRY_TYPES.has(entry.entryType)) {
       totalMintedCoins += delta;
-    } else if (entry.entryType === 'REFUND_CLAWBACK') {
+    } else if (CLAWBACK_ENTRY_TYPES.has(entry.entryType)) {
       // delta is <= 0
       totalClawbackDeducted += Math.abs(delta);
     }
