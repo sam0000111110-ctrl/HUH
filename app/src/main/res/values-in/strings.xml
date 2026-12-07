@@ -1581,4 +1581,5 @@
     <string name="vm_gifts_saved">Harga hadiah disimpan ✅</string>
     <string name="vm_gifts_save_failed">Hadiah tidak dapat disimpan</string>
     <string name="vm_gifts_super_admin_only">Hanya super admin yang dapat mengubah hadiah</string>
+    <string name="report_submit_failed">Laporan tidak terkirim. Periksa koneksi Anda dan coba lagi.</string>
 </resources>

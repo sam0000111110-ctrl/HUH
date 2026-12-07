@@ -1581,4 +1581,5 @@
     <string name="vm_gifts_saved">उपहार की कीमतें सहेजी गईं ✅</string>
     <string name="vm_gifts_save_failed">उपहार सहेजे नहीं जा सके</string>
     <string name="vm_gifts_super_admin_only">केवल सुपर एडमिन उपहार बदल सकता है</string>
+    <string name="report_submit_failed">रिपोर्ट नहीं भेजी गई। अपना कनेक्शन जाँचें और फिर से प्रयास करें।</string>
 </resources>

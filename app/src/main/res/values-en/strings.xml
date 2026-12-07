@@ -1581,4 +1581,5 @@
     <string name="vm_gifts_saved">Gift prices saved ✅</string>
     <string name="vm_gifts_save_failed">Could not save the gifts</string>
     <string name="vm_gifts_super_admin_only">Only a super admin can edit gifts</string>
+    <string name="report_submit_failed">The report was not sent. Check your connection and try again.</string>
 </resources>

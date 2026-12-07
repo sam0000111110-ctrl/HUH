@@ -1581,4 +1581,5 @@
     <string name="vm_gifts_saved">Hediye fiyatları kaydedildi ✅</string>
     <string name="vm_gifts_save_failed">Hediyeler kaydedilemedi</string>
     <string name="vm_gifts_super_admin_only">Hediyeleri yalnızca süper yönetici düzenleyebilir</string>
+    <string name="report_submit_failed">Bildirim gönderilemedi. Bağlantını kontrol edip tekrar dene.</string>
 </resources>
