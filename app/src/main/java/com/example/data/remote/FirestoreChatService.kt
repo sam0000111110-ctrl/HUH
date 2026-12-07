@@ -380,7 +380,10 @@ class FirestoreChatService(private val context: Context) {
                                 // Absent on messages written before the payload carried a level,
                                 // and on anything the server does not fill in. The pill then shows
                                 // no level rather than a constant.
-                                senderLevel = (doc.get("senderLevel") as? Number)?.toInt()
+                                senderLevel = (doc.get("senderLevel") as? Number)?.toInt(),
+                                // Null when the field is absent, which is the normal case for
+                                // every message that is not from a VIP. The chip renders on true.
+                                senderVip = doc.getBoolean("senderVip")
                             )
                         }.getOrNull()
                     }
@@ -419,6 +422,12 @@ class FirestoreChatService(private val context: Context) {
             "isGift" to isGift
         )
         if (!giftEmoji.isNullOrBlank()) data["giftEmoji"] = giftEmoji
+        // Read the cached token, never forcing a refresh on every comment. A claim that cannot be
+        // read writes nothing: the field is accepted only when it is true and the claim backs it.
+        val claims = runCatching {
+            FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.claims
+        }.getOrNull()
+        senderVipField(claims)?.let { data["senderVip"] = it }
         return try {
             awaitAckOrQueue(
                 fs.collection("streams")
@@ -1206,3 +1215,13 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 }
+
+/**
+ * The `senderVip` value to write, given the sender's ID token claims.
+ *
+ * True only when the claim is exactly `true`. Anything else, including a claim that could not be
+ * read, returns null and the field is left out: the message rule refuses a `senderVip` that is not
+ * true or that its claim does not back, so writing a guess would fail the whole post.
+ */
+internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
+    if (claims?.get("vipActive") == true) true else null
