@@ -481,7 +481,23 @@ export class RealtimeBroadcastAndMatchEngine {
     };
   }
 
+  /**
+   * A live room always states when it started, and says so explicitly.
+   *
+   * The client used to fill the gap with its own clock, which turned "I do not know" into a
+   * timer that began whenever the list was fetched. A room created by `startBroadcast` always
+   * has a real start time; if one somehow does not, it is stamped once here and flagged, so a
+   * consumer can choose not to draw a timer rather than draw a wrong one.
+   */
   _serializeStream(stream) {
+    const hasRealStart = Number.isFinite(stream.startedAtMs) && stream.startedAtMs > 0;
+    if (!hasRealStart) {
+      // Stamped once, and the fact that it was a guess is remembered on the room: without
+      // that, the next poll would see a number and report it as the room's own start time.
+      stream.startedAtMs = this.now();
+      stream.startedAtEstimated = true;
+    }
+    const estimated = stream.startedAtEstimated === true;
     return {
       id: stream.id,
       roomName: stream.roomName,
@@ -497,7 +513,12 @@ export class RealtimeBroadcastAndMatchEngine {
       viewersCount: stream.viewerUids.size,
       diamondsReceived: stream.diamondsReceived,
       status: stream.status,
-      startedAtMs: stream.startedAtMs
+      startedAtMs: stream.startedAtMs,
+      // Both forms, because "startedAt" was implied before and one consumer read it as absent.
+      startedAt: new Date(stream.startedAtMs).toISOString(),
+      // False means this is the room's real start time. True means the server had none and
+      // stamped one here; a client that draws an elapsed timer should not draw one for it.
+      startedAtEstimated: estimated
     };
   }
 
