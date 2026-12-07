@@ -24,16 +24,20 @@ object GiftCatalogMapper {
     )
 
     /**
-     * The catalog the app should show: the server's when it answered, otherwise the bundled
-     * list. A server list that is empty or unpriced is treated as an outage, not as "no gifts".
+     * The catalog the app should show: the server's, or nothing at all.
+     *
+     * [bundled] is kept for source compatibility and is deliberately unused. The bundled list
+     * carries its own pointsCost, so falling back to it offered gifts at prices the server never
+     * set - in exactly the case where an admin had deactivated every gift, or the catalog failed
+     * to load. A bundled fallback is fine for emoji and animation assets; it is not fine for
+     * coins. An empty result means "unavailable", and the caller shows a retry state.
      */
     fun resolveCatalog(serverGifts: List<GiftDto>?, bundled: List<GiftItem>): List<GiftItem> {
-        val usable = serverGifts
+        return serverGifts
             ?.filter { it.giftId.isNotBlank() && it.coinsCost > 0 }
             ?.sortedBy { it.sortOrder }
             ?.map(::toGiftItem)
-            ?.takeIf { it.isNotEmpty() }
-        return usable ?: bundled
+            .orEmpty()
     }
 
     /** res/raw file name for a gift's sound, or null when the gift has no sound slot. */
