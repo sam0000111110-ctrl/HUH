@@ -1105,7 +1105,7 @@ class AyerRepository(
     suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
         firestoreChatService.paidMediaUnlockProgress(friendId, messageId)
 
-    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null): Result<Unit> {
+    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null, expectedPriceCoins: Int? = null): Result<Unit> {
         if (!_featureFlags.value.paidMediaEnabled) {
             return Result.failure(AyerError(R.string.err_paid_content_paused))
         }
@@ -1119,7 +1119,7 @@ class AyerRepository(
         return try {
             val res = api.unlockPaidMedia(
                 bearer,
-                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId, stage = stage)
+                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId, stage = stage, expectedPriceCoins = expectedPriceCoins)
             )
             val body = res.body()
             if (res.isSuccessful && body != null) {

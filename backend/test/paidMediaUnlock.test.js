@@ -256,6 +256,43 @@ test('paid media unlock is idempotent: a repeated tap does not charge twice', as
   }
 });
 
+test('a changed price is refused before any coin moves when the app sends the price it showed', async () => {
+  const srv = await startTestServer({
+    protectedDocs: {
+      [`private_chats/${CHAT_ID}/protected/msg_paid_1`]: {
+        senderId: 'uidSeller1',
+        recipientId: 'uidBuyer1',
+        participantIds: ['uidBuyer1', 'uidSeller1'],
+        mediaUri: 'data:image/jpeg;base64,AAAA',
+        mediaPriceCoins: 30
+      }
+    }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 40);
+    await fundAdult(ledger, 'uidSeller1', 5);
+
+    // The buyer saw 10 coins; the document now says 30.
+    const refused = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', {
+      chatId: CHAT_ID, messageId: 'msg_paid_1', expectedPriceCoins: 10
+    });
+    assert.equal(refused.status, 409, JSON.stringify(refused.json));
+    assert.equal(refused.json.error, 'PRICE_CHANGED');
+    assert.equal(refused.json.priceCoins, 30);
+    assert.equal((await ledger.getWalletSummary('uidBuyer1', 5)).wallet.pointsBalance, 40, 'nothing was charged');
+
+    // The matching price goes through, and a build that sends nothing keeps working.
+    const ok = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', {
+      chatId: CHAT_ID, messageId: 'msg_paid_1', expectedPriceCoins: 30
+    });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(ok.json.wallet.pointsBalance, 10);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('paid media unlock is refused while the feature flag is off', async () => {
   const srv = await startTestServer({
     paidMediaEnabled: false,
