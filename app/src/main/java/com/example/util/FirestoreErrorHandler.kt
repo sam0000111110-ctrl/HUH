@@ -66,6 +66,10 @@ object FirestoreClients {
      */
     suspend fun resetAfterSignOut(context: Context): Result<Unit> {
         val dbId = context.applicationContext.getString(R.string.firestore_database_id)
+        // Dropped before the instance is killed, not after: a getDatabase() running in that window
+        // would re-add the marker for the instance being terminated, and the fresh instance that
+        // follows would be treated as already configured and run without its offline cache.
+        configuredDatabases.remove(dbId)
         return runCatching {
             val firestore = FirebaseFirestore.getInstance(dbId)
             firestore.terminate().await()
@@ -73,10 +77,6 @@ object FirestoreClients {
             Unit
         }.onFailure { error ->
             Log.w(TAG, "Could not clear the Firestore cache on sign-out; signing out anyway", error)
-        }.also {
-            // A failed attempt can still leave a fresh instance behind, and a fresh instance that
-            // is treated as already configured would silently run without its offline cache.
-            configuredDatabases.remove(dbId)
         }
     }
 
