@@ -20,6 +20,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Cloud Messaging (FCM) enabled | LIVE by default with the project; the backend sends through FCM HTTP v1 with the same Admin key (no extra provider) | n/a |
 | Crashlytics (release only) | DONE in code, UNVERIFIED on device | owner test |
 | Admin SDK key rotation (key went through chat) | PENDING-U: generate a new key, put it in the host's secret store, delete the old key in Firebase. Worker can vault the new one if sent by vault link | owner |
+| Accounts with `isAdmin=true` and a blank or `NONE` `admin_role` (H43) | UNKNOWN, needs a query on real data before H43 ships. Those accounts now hold no admin role at all - that is the fix, not a regression - so count them and decide who gets an explicit role before deploy. The client's own fixtures show the shape exists in real data | owner (data query) |
 
 ## B. Security and App Check
 | Item | State | Who |

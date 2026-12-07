@@ -9,6 +9,7 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
+import com.example.data.model.hasAnyAdminPrivilege
 import com.example.data.model.isAccountBlocked
 import com.example.ui.screens.AdminPlatformQueuesTab
 import com.example.ui.screens.AgeVerificationGateScreen
@@ -124,9 +125,20 @@ class Wp4IdentityRbacModerationTest {
         assertFalse(AdminRoleScopes.canManageUserStatus(AdminRoleScopes.AGENCY_MANAGER))
         assertFalse(AdminRoleScopes.canAssignAdminRoles(AdminRoleScopes.AGENCY_MANAGER))
 
-        // Fallback mapping for legacy isAdmin=true
+        // A bare isAdmin boolean is not a role. The legacy column grants nothing on its own: an
+        // admin account carries an explicit role, and treating the boolean as SUPER_ADMIN is the
+        // fail-open H43 removed.
         val legacyAdmin = UserProfile(isAdmin = true, adminRole = "NONE")
-        assertEquals(AdminRoleScopes.SUPER_ADMIN, legacyAdmin.effectiveAdminRole)
+        assertEquals(AdminRoleScopes.NONE, legacyAdmin.effectiveAdminRole)
+        assertFalse(legacyAdmin.hasAnyAdminPrivilege)
+        // A role newer than this build is not the most powerful role this build knows.
+        val futureRole = UserProfile(isAdmin = true, adminRole = "PLATFORM_OWNER")
+        assertEquals(AdminRoleScopes.NONE, futureRole.effectiveAdminRole)
+        // A role the build does know is honoured, whatever its casing.
+        assertEquals(
+            AdminRoleScopes.FINANCE_ADMIN,
+            UserProfile(isAdmin = true, adminRole = " finance_admin ").effectiveAdminRole
+        )
     }
 
     @Test

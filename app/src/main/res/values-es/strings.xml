@@ -1604,4 +1604,6 @@
     <string name="live_moderation_disclosure">Mientras estás en directo, se envía cada cierto tiempo una imagen de tu cámara a un servicio de moderación que comprueba que la emisión cumple las normas.</string>
     <string name="vm_stream_disclosure_required">Confirma el aviso de moderación antes de emitir.</string>
     <string name="vm_payout_requested_no_rate">Tu solicitud para retirar %1$s monedas está en revisión por el equipo de administración 🏦</string>
+    <string name="admq_no_role_title" formatted="false">Sin permiso</string>
+    <string name="admq_no_role_body" formatted="false">Esta cuenta no tiene rol de administrador, asi que no hay colas que mostrar.</string>
 </resources>

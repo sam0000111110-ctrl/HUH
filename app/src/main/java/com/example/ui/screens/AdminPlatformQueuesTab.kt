@@ -92,7 +92,8 @@ private enum class AdminQueueSection(val key: String) {
 
 @Composable
 fun AdminPlatformQueuesTab(
-    adminRole: String = AdminRoleScopes.SUPER_ADMIN,
+    // No default: a caller that does not know the role must not be handed SUPER_ADMIN by omission.
+    adminRole: String,
     ageSubmissions: List<AdminAgeVerificationItemDto>,
     payouts: List<PayoutRequestDto>,
     reports: List<ModerationReportDto>,
@@ -115,7 +116,9 @@ fun AdminPlatformQueuesTab(
     onSaveGifts: (List<AdminGiftDto>) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val effectiveRole = if (adminRole in AdminRoleScopes.ASSIGNABLE_ROLES) adminRole else AdminRoleScopes.SUPER_ADMIN
+    // The role the caller holds, unchanged. Promoting anything unrecognised - NONE included - to
+    // SUPER_ADMIN is how every queue used to render for somebody who was not an admin at all.
+    val effectiveRole = adminRole
 
     val allowedSections = remember(effectiveRole) {
         buildList {
@@ -132,8 +135,10 @@ fun AdminPlatformQueuesTab(
         }
     }
 
+    // Null when the role may see no section at all. Falling back to AUDIT_LOGS rendered the audit
+    // body under an empty chip row.
     var selectedSection by remember(effectiveRole) {
-        mutableStateOf(allowedSections.firstOrNull() ?: AdminQueueSection.AUDIT_LOGS)
+        mutableStateOf(allowedSections.firstOrNull())
     }
     LaunchedEffect(allowedSections) {
         if (selectedSection !in allowedSections && allowedSections.isNotEmpty()) {
@@ -218,6 +223,14 @@ fun AdminPlatformQueuesTab(
         }
 
         when (selectedSection) {
+            null -> {
+                item {
+                    EmptyQueueCard(
+                        title = stringResource(R.string.admq_no_role_title),
+                        subtitle = stringResource(R.string.admq_no_role_body)
+                    )
+                }
+            }
             AdminQueueSection.AGE -> {
                 if (ageSubmissions.isEmpty()) {
                     item {

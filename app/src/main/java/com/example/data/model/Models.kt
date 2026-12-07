@@ -60,11 +60,18 @@ data class UserProfile(
     val directMessagePermission: String = "EVERYONE"
 )
 
+/**
+ * The role this profile actually holds, and the only place the app should read it from.
+ *
+ * Only a role this build recognises grants anything. An unrecognised one grants nothing - a role
+ * newer than the app must not be read as the most powerful one it knows - and a blank one grants
+ * nothing either: `isAdmin` is a boolean, not a role, and treating it as SUPER_ADMIN is the
+ * fail-open this property exists to remove. An admin account carries an explicit role.
+ */
 val UserProfile.effectiveAdminRole: String
     get() {
         val norm = adminRole.trim().uppercase()
-        if (norm in AdminRoleScopes.ASSIGNABLE_ROLES) return norm
-        return if (isAdmin) AdminRoleScopes.SUPER_ADMIN else AdminRoleScopes.NONE
+        return if (norm in AdminRoleScopes.ASSIGNABLE_ROLES) norm else AdminRoleScopes.NONE
     }
 
 val UserProfile.hasAnyAdminPrivilege: Boolean

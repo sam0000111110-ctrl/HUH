@@ -349,11 +349,14 @@ export function computeExactAgeFromDob(dobInput, nowMs = Date.now()) {
 const VALID_USER_STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'BANNED']);
 const VALID_ADMIN_ROLES = new Set(['NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER']);
 
-function resolveAdminRoleSync(rawRole, isAdminFlag = false) {
+/**
+ * The same resolution `authMiddleware.resolveEffectiveAdminRole` makes: only a recognised role string
+ * grants anything. An unrecognised or blank role is NONE, and `isAdmin` is never consulted - a bare
+ * boolean is not a role.
+ */
+function resolveAdminRoleSync(rawRole) {
   const upper = String(rawRole || '').trim().toUpperCase();
-  if (VALID_ADMIN_ROLES.has(upper) && upper !== 'NONE') return upper;
-  if (upper === 'NONE' && rawRole !== undefined && rawRole !== null && !isAdminFlag) return 'NONE';
-  return isAdminFlag ? 'SUPER_ADMIN' : 'NONE';
+  return VALID_ADMIN_ROLES.has(upper) ? upper : 'NONE';
 }
 
 export function assertAccountActive(user) {
@@ -2570,7 +2573,8 @@ export class MemoryLedgerStore {
 
   async adminSetUserRolesAndCommission({
     reviewerUid,
-    reviewerAdminRole = 'SUPER_ADMIN',
+    // Required: a default here made a caller that forgot it an admin by omission.
+    reviewerAdminRole,
     targetUid,
     isAgent,
     isHost,
@@ -2612,8 +2616,13 @@ export class MemoryLedgerStore {
         user.adminRole = upperRole;
         user.isAdmin = upperRole !== 'NONE';
       } else if (typeof isAdmin === 'boolean') {
+        // The boolean can take a role away; it cannot grant one. Promoting on a bare boolean is the
+        // same fail-open as reading an unknown role as SUPER_ADMIN, so an admin needs an explicit role.
+        if (isAdmin && (!user.adminRole || user.adminRole === 'NONE')) {
+          throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
+        }
         user.isAdmin = isAdmin;
-        user.adminRole = isAdmin ? (user.adminRole && user.adminRole !== 'NONE' ? user.adminRole : 'SUPER_ADMIN') : 'NONE';
+        user.adminRole = isAdmin ? user.adminRole : 'NONE';
       }
       if (agencyName !== undefined) {
         user.agencyName = String(agencyName).trim();
@@ -3444,7 +3453,7 @@ export class PostgresLedgerStore {
   }
 
   _mapUser(r) {
-    const adminRole = resolveAdminRoleSync(r.admin_role, Boolean(r.is_admin));
+    const adminRole = resolveAdminRoleSync(r.admin_role);
     return {
       uid: r.uid,
       displayName: r.display_name,
@@ -3459,7 +3468,9 @@ export class PostgresLedgerStore {
       ageYears: Number(r.age_years || 0),
       ageVerified: Boolean(r.age_verified),
       ageVerificationStatus: r.age_verification_status,
-      isAdmin: Boolean(r.is_admin) || adminRole !== 'NONE',
+      // Derived from the resolved role only: a legacy row whose is_admin is true and whose role is
+      // NONE produced an object whose boolean said admin and whose role said none.
+      isAdmin: adminRole !== 'NONE',
       adminRole,
       status: r.status || 'ACTIVE',
       statusReason: r.status_reason || null,
@@ -5725,7 +5736,8 @@ export class PostgresLedgerStore {
 
   async adminSetUserRolesAndCommission({
     reviewerUid,
-    reviewerAdminRole = 'SUPER_ADMIN',
+    // Required: a default here made a caller that forgot it an admin by omission.
+    reviewerAdminRole,
     targetUid,
     isAgent,
     isHost,
@@ -5762,8 +5774,12 @@ export class PostgresLedgerStore {
         nextAdminRole = upperRole;
         nextIsAdmin = upperRole !== 'NONE';
       } else if (typeof isAdmin === 'boolean') {
+        // Same rule as the memory store: the boolean can take a role away, it cannot grant one.
+        if (isAdmin && (!user.adminRole || user.adminRole === 'NONE')) {
+          throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
+        }
         nextIsAdmin = isAdmin;
-        nextAdminRole = isAdmin ? (user.adminRole && user.adminRole !== 'NONE' ? user.adminRole : 'SUPER_ADMIN') : 'NONE';
+        nextAdminRole = isAdmin ? user.adminRole : 'NONE';
       }
 
       const nextIsAgent = typeof isAgent === 'boolean' ? isAgent : user.isAgent;

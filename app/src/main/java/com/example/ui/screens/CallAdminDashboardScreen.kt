@@ -122,7 +122,16 @@ private enum class CallAdminDashboardTab {
 @Composable
 fun CallAdminDashboardScreen(
     viewModel: AyerViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // The role this screen renders for. Production passes nothing and the signed-in profile decides.
+    // A test passes a role so the tabs it offers can be checked without a live login. It never
+    // widens anything: the server resolves the caller's role on its own, and an unknown value here
+    // is the same NONE the resolver returns.
+    //
+    // This parameter exists for tests. It must never be wired to a user-controlled value - a
+    // preference, a deep-link argument, a remote config flag - because the day it is, the screen
+    // offers tabs on someone else's say-so. The only production caller passes nothing.
+    renderAsRole: String? = null
 ) {
     BackHandler { onDismiss() }
 
@@ -138,8 +147,14 @@ fun CallAdminDashboardScreen(
     val badgeLevelsQueue by viewModel.adminBadgeLevels.collectAsStateWithLifecycle()
     val giftsQueue by viewModel.adminGifts.collectAsStateWithLifecycle()
 
-    val rawRole = userProfile?.effectiveAdminRole ?: AdminRoleScopes.NONE
-    val displayRole = if (rawRole == AdminRoleScopes.NONE) AdminRoleScopes.SUPER_ADMIN else rawRole
+    // No promotion to SUPER_ADMIN here. A profile with no role gets no privileged tabs; the server
+    // refuses the calls either way, and a screen that offers them is a lie about what the user can do.
+    val displayRole = renderAsRole
+        ?.trim()
+        ?.uppercase()
+        ?.takeIf { it in AdminRoleScopes.ASSIGNABLE_ROLES }
+        ?: userProfile?.effectiveAdminRole
+        ?: AdminRoleScopes.NONE
     val visibleTabs = remember(displayRole) {
         buildList {
             if (AdminRoleScopes.canManageCalls(displayRole)) {
@@ -147,15 +162,23 @@ fun CallAdminDashboardScreen(
                 add(CallAdminDashboardTab.LOGS)
                 add(CallAdminDashboardTab.BUDGET)
             }
-            add(CallAdminDashboardTab.GOVERNANCE)
+            // GOVERNANCE used to be added unconditionally, which handed the queues to every caller.
+            // It is a tab like the others: it needs a role that can read the audit log, which in the
+            // matrix is every assignable role and nothing else.
+            if (AdminRoleScopes.canReadAuditLogs(displayRole)) {
+                add(CallAdminDashboardTab.GOVERNANCE)
+            }
         }
     }
     var selectedTab by remember(visibleTabs) { mutableIntStateOf(0) }
+    // No fallback tab: with no role there is no tab, and rendering GOVERNANCE anyway put the queues
+    // on screen for a caller the server refuses. Null means "show the empty state".
     val safeIndex = selectedTab.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0))
-    val activeTab = visibleTabs.getOrElse(safeIndex) { CallAdminDashboardTab.GOVERNANCE }
+    val activeTab = visibleTabs.getOrNull(safeIndex)
 
-    LaunchedEffect(Unit) {
-        viewModel.loadAdminQueues()
+    LaunchedEffect(activeTab) {
+        // Nothing to load when there is nothing to show, and the queues are not free to fetch.
+        if (activeTab != null) viewModel.loadAdminQueues()
     }
 
     Scaffold(
@@ -284,6 +307,18 @@ fun CallAdminDashboardScreen(
                 .navigationBarsPadding()
         ) {
             when (activeTab) {
+                // No role, no tab: the screen says so instead of rendering a body the caller has no
+                // right to see.
+                null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.admq_no_role_body),
+                        color = HuhTheme.colors.textSecondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .padding(24.dp)
+                            .testTag("call_admin_no_role")
+                    )
+                }
                 CallAdminDashboardTab.MONITORING -> CallMonitoringTab(
                     snapshot = snapshot,
                     onAcknowledgeAlert = { viewModel.acknowledgeCallAlert(it) },
