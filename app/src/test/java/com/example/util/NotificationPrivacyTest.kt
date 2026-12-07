@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.model.NotificationType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -28,9 +29,14 @@ class NotificationPrivacyTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
-    private fun posted(): List<Notification> {
+    @Before
+    fun grantNotifications() {
+        // Must be granted before anything is posted: the manager refuses to notify without it.
         shadowOf(context as Application)
             .grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun posted(): List<Notification> {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         return shadowOf(manager).allNotifications
     }
