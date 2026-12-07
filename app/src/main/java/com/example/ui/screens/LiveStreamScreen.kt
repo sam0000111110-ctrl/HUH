@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.util.Log
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -128,9 +129,11 @@ import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
+
+private const val TAG = "LiveStreamScreen"
+
+/** How long the report bridge may wait for the ViewModel's callback before it reads as not sent. */
+private const val STREAM_REPORT_BRIDGE_TIMEOUT_MS = 15_000L
 
 @Composable
 fun LiveStreamScreen(
@@ -188,23 +191,26 @@ fun LiveStreamScreen(
                 // a callback inside viewModelScope, so the bridge needs a timeout: if that scope is
                 // cancelled before the callback fires, nothing would resume this coroutine and the
                 // dialog would sit on the spinner for ever. A timeout reads as "not sent".
-                withTimeoutOrNull(15_000L) {
-                    suspendCancellableCoroutine { continuation ->
-                        viewModel.submitStreamReport(
-                            streamId = reportedStreamId,
-                            streamTitle = selectedStream.title,
-                            hostName = selectedStream.hostName,
-                            reason = reason,
-                            details = details,
-                            // The dialog's bridge stays a Boolean: a report the queue received
-                            // counts as sent even when the backend escalation failed, and the gap
-                            // is recorded on the report itself rather than blamed on the user.
-                            onResult = { outcome ->
-                                if (continuation.isActive) continuation.resume(outcome.wasReceived)
-                            }
-                        )
+                awaitStreamReport(
+                    timeoutMs = STREAM_REPORT_BRIDGE_TIMEOUT_MS,
+                    // The answer is the same false the dialog shows for a refusal, so the expiry
+                    // has to leave a trace or a broken bridge looks like the server saying no.
+                    onTimeout = {
+                        Log.w(TAG, "stream_report_bridge_timeout stream=$reportedStreamId reason=$reason")
                     }
-                } ?: false
+                ) { onResult ->
+                    viewModel.submitStreamReport(
+                        streamId = reportedStreamId,
+                        streamTitle = selectedStream.title,
+                        hostName = selectedStream.hostName,
+                        reason = reason,
+                        details = details,
+                        // The dialog's bridge stays a Boolean: a report the queue received
+                        // counts as sent even when the backend escalation failed, and the gap
+                        // is recorded on the report itself rather than blamed on the user.
+                        onResult = { outcome -> onResult(outcome.wasReceived) }
+                    )
+                }
             },
             onEmergencyStop = { reason ->
                 viewModel.emergencyStopLiveStream(selectedStream.id, reason)
