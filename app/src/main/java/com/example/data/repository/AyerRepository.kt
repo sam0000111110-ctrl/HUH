@@ -92,6 +92,7 @@ import com.example.util.AppCopyOverrides
 import com.example.util.AppCopyTable
 import com.example.util.SecurityUtils
 import com.example.util.SharedPreferencesAppCopyCache
+import com.example.util.trustedStreamStartMillis
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -1863,7 +1864,7 @@ class AyerRepository(
             diamondsReceived = diamondsReceived,
             agencyName = agencyName,
             isAgencyStream = isAgencyStream,
-            startedAt = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis(),
+            startedAt = trustedStreamStartMillis(startedAtMs, startedAtEstimated),
             hostUid = hostUid,
             roomName = roomName
         )

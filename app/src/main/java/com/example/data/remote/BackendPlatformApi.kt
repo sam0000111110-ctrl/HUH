@@ -753,7 +753,13 @@ data class LiveStreamDto(
     val viewersCount: Int = 0,
     val diamondsReceived: Int = 0,
     val status: String = "LIVE",
-    val startedAtMs: Long = 0L
+    val startedAtMs: Long = 0L,
+    /**
+     * True when the server did not know when the room actually started and stamped an estimate
+     * once. An estimated value is a number, so it is not enough for the field to be nullable: the
+     * badge must draw no timer from it at all.
+     */
+    val startedAtEstimated: Boolean = false
 )
 
 @Keep

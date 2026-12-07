@@ -61,9 +61,12 @@ class AnimatedViewerCounterTest {
         composeTestRule.mainClock.advanceTimeBy(100)
         composeTestRule.onNodeWithText("+5").assertExists()
 
-        // A fall arrives while the popup is still holding. The update that showed it is
-        // cancelled, and the replacement has nothing to show: the popup must still go away.
-        composeTestRule.runOnIdle { count = 12 }
+        // A fall below the value the popup started from, while it is still holding. The update
+        // that showed it is cancelled and the replacement computes a negative diff, so it never
+        // enters the block that would clear the flag: on the old code nothing clears it again and
+        // "+5" stays on screen for the rest of the stream. A fall to a value still above the
+        // pre-rise count would clear itself and prove nothing.
+        composeTestRule.runOnIdle { count = 8 }
         composeTestRule.mainClock.advanceTimeBy(3_000)
 
         val stillThere = composeTestRule.onAllNodesWithText("+5").fetchSemanticsNodes().isNotEmpty()
