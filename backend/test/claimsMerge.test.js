@@ -110,3 +110,48 @@ test('a revocation writes broadcastLevel 0 and clears the old rank', async () =>
   assert.equal(claims.broadcastLevel, 0);
   assert.equal(claims.vipActive, true, 'a level write must not touch the subscription claim');
 });
+
+test('an account with no record is unreadable, not claimless, so nothing is written', async () => {
+  const writes = [];
+  const bridge = new FirebaseAdminBridge({
+    customTransport: async (action, payload) => {
+      if (action === 'accounts:lookup') return { configured: true, ok: true, data: { users: [] } };
+      if (action === 'accounts:update') {
+        writes.push(payload);
+        return { configured: true, ok: true, data: {} };
+      }
+      return { configured: true, ok: true };
+    }
+  });
+  const res = await bridge.syncUserClaims({ uid: 'gone', status: 'BANNED' });
+  assert.equal(res.skipped, true);
+  assert.equal(writes.length, 0, 'a missing user record must not be read as "no claims"');
+});
+
+test('two writes for one account run one after the other and both survive', async () => {
+  const claims = { ageVerified: true };
+  const writes = [];
+  const bridge = new FirebaseAdminBridge({
+    customTransport: async (action, payload) => {
+      if (action === 'accounts:lookup') {
+        // A slow read: without serialisation the second write reads the pre-first-write claims.
+        await new Promise((r) => setTimeout(r, 10));
+        return { configured: true, ok: true, data: { users: [{ localId: payload.localId, customAttributes: JSON.stringify({ ...claims }) }] } };
+      }
+      if (action === 'accounts:update') {
+        const next = JSON.parse(payload.customAttributes);
+        Object.assign(claims, next);
+        writes.push(next);
+        return { configured: true, ok: true, data: {} };
+      }
+      return { configured: true, ok: true };
+    }
+  });
+  await Promise.all([
+    bridge.syncUserClaims({ uid: 'u1', status: 'BANNED' }),
+    bridge.syncUserClaims({ uid: 'u1', ageVerified: true })
+  ]);
+  const last = writes[writes.length - 1];
+  assert.equal(last.status, 'BANNED', 'the ban must survive a concurrent write');
+  assert.equal(last.ageVerified, true);
+});

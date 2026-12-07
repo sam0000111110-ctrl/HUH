@@ -279,6 +279,24 @@ export function createCallServer({
     }
   });
 
+  /**
+   * Applies one claims write and says what happened to it.
+   *
+   * The write is skipped when the account's current claims cannot be read, and a skip used to look
+   * exactly like a success: the ban was in the database, the claim never changed, and nobody was
+   * told. The skip is logged and handed back so the admin response carries it.
+   */
+  async function applyClaimsWrite(uid, payload) {
+    const result = await adminBridge
+      .syncUserClaims({ uid, ...payload })
+      .catch((e) => ({ ok: false, error: String(e?.message || e) }));
+    if (!result || result.skipped || result.ok === false) {
+      const reason = result?.reason || result?.error || 'unknown';
+      logger.warn('claims_write_not_applied', { uid, reason });
+      return { ok: false, skipped: Boolean(result?.skipped), reason };
+    }
+    return { ok: true };
+  }
 
   /**
    * Puts the two entitlement claims on the account's ID token, from the ledger's own truth.
@@ -1160,7 +1178,7 @@ export function createCallServer({
           deviceId
         });
         if (sub.status === 'APPROVED') {
-          await adminBridge.syncUserClaims({ uid: user.uid, ageVerified: true }).catch(() => {});
+          await applyClaimsWrite(user.uid, { ageVerified: true });
         }
         return sendJson(res, 201, { submission: sub });
       }
@@ -1932,11 +1950,10 @@ export function createCallServer({
             decision: body.decision,
             reason: body.reason || null
           });
-          await adminBridge.syncUserClaims({
-            uid: targetUid,
+          const claimsSync = await applyClaimsWrite(targetUid, {
             ageVerified: Boolean(result?.user?.ageVerified)
-          }).catch(() => {});
-          return sendJson(res, 200, result);
+          });
+          return sendJson(res, 200, { ...result, claimsSync });
         }
 
         if (method === 'GET' && pathname === '/api/admin/payouts') {
@@ -2046,18 +2063,18 @@ export function createCallServer({
           });
           // A role change must not wait out the gate cache: the new role applies on the next request.
           accountGate.invalidate(targetUid);
+          let claimsSync = null;
           if (isEditingAdminPrivilege) {
-            await adminBridge.syncUserClaims({
-              uid: targetUid,
+            claimsSync = await applyClaimsWrite(targetUid, {
               adminRole: updatedUser.adminRole
-            }).catch(() => {});
+            });
             await adminBridge.disableAndRevokeUser({
               uid: targetUid,
               disabled: updatedUser.status !== 'ACTIVE',
               revokeTokens: true
             }).catch(() => {});
           }
-          return sendJson(res, 200, { user: updatedUser });
+          return sendJson(res, 200, { user: updatedUser, claimsSync });
         }
 
         const userStatusMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/status$/);
@@ -2081,17 +2098,16 @@ export function createCallServer({
               reason: `ADMIN_STATUS_${result.user.status}`
             });
           }
-          await adminBridge.syncUserClaims({
-            uid: targetUid,
+          const claimsSync = await applyClaimsWrite(targetUid, {
             status: result.user.status,
             banned: result.user.status === 'BANNED'
-          }).catch(() => {});
+          });
           await adminBridge.disableAndRevokeUser({
             uid: targetUid,
             disabled: result.user.status !== 'ACTIVE',
             revokeTokens: true
           }).catch(() => {});
-          return sendJson(res, 200, { ...result, terminatedSessions });
+          return sendJson(res, 200, { ...result, terminatedSessions, claimsSync });
         }
 
         if (method === 'GET' && pathname === '/api/admin/host-applications') {
@@ -2292,6 +2308,7 @@ export function createCallServer({
               reason: 'ADMIN_MODERATION'
             }).catch(() => {});
           }
+          let claimsSync = null;
           if (resolved.targetUserId && (body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
             const newStatus = body.actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
             await terminateAllUserRealtimeSessions({
@@ -2299,18 +2316,17 @@ export function createCallServer({
               activeLedger,
               reason: `MODERATION_${newStatus}`
             });
-            await adminBridge.syncUserClaims({
-              uid: resolved.targetUserId,
+            claimsSync = await applyClaimsWrite(resolved.targetUserId, {
               status: newStatus,
               banned: newStatus === 'BANNED'
-            }).catch(() => {});
+            });
             await adminBridge.disableAndRevokeUser({
               uid: resolved.targetUserId,
               disabled: true,
               revokeTokens: true
             }).catch(() => {});
           }
-          return sendJson(res, 200, { report: resolved });
+          return sendJson(res, 200, { report: resolved, claimsSync });
         }
 
         // The buyer refund queue: what buyers asked for, and the decision on each one. Approving

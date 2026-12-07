@@ -38,6 +38,11 @@ function startWp4Server({
     nowProvider: () => nowMsRef.value,
     customTransport: async (action, payload) => {
       bridgeCalls.push({ action, payload });
+      if (action === 'accounts:lookup') {
+        // Identity Toolkit answers with the account it found; the bridge merges over its claims.
+        // An empty answer means the account is unreadable, and then nothing is written at all.
+        return { configured: true, ok: true, data: { users: [{ localId: payload.localId }] } };
+      }
       return { configured: true, ok: true, payload };
     }
   });
