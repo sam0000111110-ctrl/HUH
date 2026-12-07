@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.model.LiveStreamRoom
 import org.junit.Rule
@@ -21,10 +23,11 @@ class CachedLiveStreamVideoCardTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private fun room() = LiveStreamRoom(
+    private fun room(status: String? = null) = LiveStreamRoom(
         id = "room-1",
         title = "بث تجريبي",
-        hostName = "ريم"
+        hostName = "ريم",
+        status = status
     )
 
     @Test
@@ -38,5 +41,33 @@ class CachedLiveStreamVideoCardTest {
 
         composeTestRule.onNodeWithTag("stream_card_skeleton").assertDoesNotExist()
         composeTestRule.onNodeWithTag("stream_card_room-1").assertExists()
+    }
+
+    @Test
+    fun aRoomTheServerCallsLiveShowsThePill() {
+        composeTestRule.setContent {
+            CachedLiveStreamVideoCard(stream = room(status = "LIVE"), onClick = {}, initCacheDelayMillis = 0)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("LIVE").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRoomTheServerDoesNotCallLiveShowsNoPill() {
+        composeTestRule.setContent {
+            CachedLiveStreamVideoCard(stream = room(status = "ENDED"), onClick = {}, initCacheDelayMillis = 0)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("LIVE").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRoomWithNoStatusShowsNoPill() {
+        // Absent liveness must not look like a statement about liveness: no pill, not a grey one.
+        composeTestRule.setContent {
+            CachedLiveStreamVideoCard(stream = room(), onClick = {}, initCacheDelayMillis = 0)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("LIVE").assertDoesNotExist()
     }
 }

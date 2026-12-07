@@ -1947,7 +1947,10 @@ class AyerRepository(
             isAgencyStream = isAgencyStream,
             startedAt = trustedStreamStartMillis(startedAtMs, startedAtEstimated),
             hostUid = hostUid,
-            roomName = roomName
+            roomName = roomName,
+            // H95: the server's own liveness travels with the room; the card draws the pill only
+            // on "LIVE" and nothing at all when this is absent.
+            status = status
         )
     }
 
