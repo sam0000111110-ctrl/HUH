@@ -175,7 +175,7 @@ fun ProfileScreen(
                             color = HuhTheme.colors.textPrimary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        AgeVerifiedBadge()
+                        AgeVerifiedBadge(verified = userProfile.ageVerified)
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))

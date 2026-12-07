@@ -469,7 +469,7 @@ fun UserIdentityHeaderCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("user_profile_display_name_text")
                         )
-                        AgeVerifiedBadge()
+                        AgeVerifiedBadge(verified = userProfile.ageVerified)
                         // Membership badge: present only while the subscription is active.
                         vipBadgeLabel?.takeIf { it.isNotBlank() }?.let { label ->
                             com.example.ui.components.VipBadge(label = label)
