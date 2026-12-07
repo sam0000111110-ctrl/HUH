@@ -81,7 +81,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -244,6 +243,15 @@ fun ChatMessageBubble(
                 // A paid image is withheld from the buyer until the server charges them:
                 // the message carries only the price, so the bubble must still render.
                 val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
+                // Pixels this buyer may see. A locked image used to be loaded from whatever URI
+                // the message carried and hidden behind Modifier.blur(22.dp) - a no-op below
+                // API 31 while minSdk is 24, and never a gate on any API, because the bytes were
+                // already on the device. Only what the server delivered after charging
+                // (delivered_paid/, one tier per paid stage) is rendered now; with nothing
+                // delivered there is no model at all, so there is nothing to hide.
+                val paidImageModel: Any? = mediaModel?.takeIf {
+                    isMe || message.isUnlocked || message.mediaUri?.contains("delivered_paid") == true
+                }
                 if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
                     Spacer(modifier = Modifier.height(6.dp))
                     PaidVideoBubble(
@@ -305,13 +313,13 @@ fun ChatMessageBubble(
                             )
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {
-                                if (mediaModel != null) {
+                                if (paidImageModel != null) {
                                     AsyncImage(
-                                        model = mediaModel,
+                                        model = paidImageModel,
                                         contentDescription = stringResource(R.string.pchat_image_locked),
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .blur((22 * (1f - scratchProgress)).coerceAtLeast(1f).dp),
+                                            .testTag("pchat_paid_image_tier"),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
@@ -319,6 +327,7 @@ fun ChatMessageBubble(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(Color(0xFF2A2438))
+                                            .testTag("pchat_paid_image_placeholder")
                                     )
                                 }
 
