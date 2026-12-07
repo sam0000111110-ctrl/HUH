@@ -43,6 +43,7 @@ Run it on one device in Arabic first, then spot-check the same rows in English. 
 |---|---|---|---|
 | 19 | Notification preview | Receive a message while the app is in the background | The preview is in the device language and does not show a raw key |
 | 20 | Ongoing call notification | Start a call, look at the notification | It stays for the whole call and disappears when the call ends |
+| 20a | Hang-up from the notification after a process kill | Two phones, a live call. On the caller's phone force-stop the app (or swipe it away and let Android kill it), then tap Hang up in the ongoing-call notification | The notification goes away, the call ends on the other phone, the server session is ENDED (`reason HANGUP_FROM_NOTIFICATION`) and the caller's coins stop being taken. Check the wallet a minute later. Covers the #309 path in `CallForegroundService.kt`; CI only compiles it |
 | 21 | Badge widget | Add the widget, receive a message | The count updates without opening the app |
 | 22 | Badge names | Open a profile with badges in an Arabic UI, then in an English UI | Arabic UI shows the Arabic badge name, English UI shows the English one, and neither shows a blank chip |
 
