@@ -27,8 +27,9 @@ Anyone checking whether H75 is on `main` must read `ui/components/LiveStreamRepo
 `isSubmittedSuccess` in the same frame it fires the call, so the dialog still cannot learn the
 outcome. The log will not tell you this; the file will.
 
-The real H75 fix is its own PR. When it merges, its commit message describes what it fixes and
-nothing else, and this table gets a line pointing at it.
+The real H75 fix merged as `d9c3d6ae` (#353): `onSubmitReport` is now a suspend function returning
+`Boolean`, the dialog shows the sent card only when that answer is true, and it shows a failure line
+and keeps the dialog open when it is not. `c50c23ba` still carries H116's content.
 
 ## Stream chat shows no level badge until a server stamps one (7 December 2026)
 
@@ -37,3 +38,20 @@ H78 removed a `Lv.7` badge that every chat message carried for its sender, whate
 **Required server change:** the message write must move server-side, or gain a Firestore trigger, stamping `senderLevel` from the account's badge level. The badge returns when that exists.
 
 Why the client does not stamp it: there is no server record of an account's level today - the user document has no level field, and the app's only level function is a points-derived tier with localized titles in a UI screen. A client stamping its own level is a claim a modified client can set to anything, and a second copy of the level thresholds would be a second source of truth.
+
+## Server changes these client fixes wait on (7 December 2026)
+
+Several fixes stop the client asserting something it cannot know. In each case the value returns
+when the server publishes it; none of them is filled in with a client-side default in the meantime.
+
+| Finding | What the client does now | What the server has to do |
+| --- | --- | --- |
+| H75 | shows "report sent" only when `onSubmitReport` returns true | the report endpoint behind `BackendPlatformApi.reportStream` must return an id and a non-2xx on failure; a missing id counts as not submitted |
+| H78 | renders no level pill at all (see the section above) | stamp `senderLevel` from the account's badge level when the message is written |
+| H79 | shows a latency badge only when the caller passes a measured value | hand the connecting banner a measured round-trip time; nothing measures one during call setup today |
+| H86 / H57 | the share sheet hands out `LiveStreamRoom.shareUrl` and nothing else, and says the link is unavailable when it is null | the live-rooms payload must populate `shareUrl` with the canonical https link for each room |
+| H88 | the category pill counts the rooms the list shows, not the lobby | the live-rooms endpoint should return a per-category count for the whole lobby, so the pill can advertise its real size |
+| H97 | draws the elapsed timer only from a server-sent start time, and draws none when `startedAtEstimated` is true | already satisfied: the payload sends `startedAtMs`, ISO `startedAt` and `startedAtEstimated` |
+
+A reader checking any row above should read the named client file, not this table: the table says
+what the client refuses to invent, and the file says what it renders today.
