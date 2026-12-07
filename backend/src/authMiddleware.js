@@ -75,19 +75,23 @@ const ROLE_PERMISSION_MATRIX = Object.freeze({
   [ADMIN_ROLES.NONE]: new Set()
 });
 
-export function normalizeAdminRole(rawRole, fallbackIsAdmin = false) {
+/**
+ * The role an account actually holds.
+ *
+ * Only a recognised role string grants anything. An unrecognised one grants NONE - a role written by
+ * a newer build, or a typo, must not resolve to the most powerful role - and a blank one grants NONE
+ * too: a bare `isAdmin` boolean is not a role, and reading it as the highest role is the fail-open
+ * this resolver exists to remove. An account that should be an admin carries an explicit role.
+ */
+export function normalizeAdminRole(rawRole) {
   const upper = String(rawRole || '').trim().toUpperCase();
-  if (VALID_ADMIN_ROLE_SET.has(upper)) {
-    return upper;
-  }
-  return fallbackIsAdmin ? ADMIN_ROLES.SUPER_ADMIN : ADMIN_ROLES.NONE;
+  return VALID_ADMIN_ROLE_SET.has(upper) ? upper : ADMIN_ROLES.NONE;
 }
 
 export function resolveEffectiveAdminRole(user) {
   if (!user) return ADMIN_ROLES.NONE;
-  const fromField = normalizeAdminRole(user.adminRole, Boolean(user.isAdmin));
-  if (fromField !== ADMIN_ROLES.NONE) return fromField;
-  return user.isAdmin ? ADMIN_ROLES.SUPER_ADMIN : ADMIN_ROLES.NONE;
+  // One resolution. Nothing here consults `isAdmin`.
+  return normalizeAdminRole(user.adminRole);
 }
 
 export function hasAdminPermission(user, permission) {
@@ -150,7 +154,7 @@ function parseConfiguredAdminRoleMap(env) {
       try {
         const parsed = JSON.parse(rawMap);
         for (const [uid, role] of Object.entries(parsed)) {
-          const cleanRole = normalizeAdminRole(role, false);
+          const cleanRole = normalizeAdminRole(role);
           if (uid && cleanRole !== ADMIN_ROLES.NONE) {
             map.set(uid.trim(), cleanRole);
           }
@@ -161,7 +165,7 @@ function parseConfiguredAdminRoleMap(env) {
     } else {
       for (const pair of rawMap.split(',')) {
         const [uid, role] = pair.split(':').map((s) => s?.trim());
-        const cleanRole = normalizeAdminRole(role, false);
+        const cleanRole = normalizeAdminRole(role);
         if (uid && cleanRole !== ADMIN_ROLES.NONE) {
           map.set(uid, cleanRole);
         }
@@ -245,8 +249,7 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
     throw new Error('Invalid Firebase token signature');
   }
 
-  const isLegacyAdmin = payload.admin === true || payload.role === 'admin';
-  const adminRole = normalizeAdminRole(payload.adminRole, isLegacyAdmin);
+  const adminRole = normalizeAdminRole(payload.adminRole);
 
   return {
     uid: payload.sub,
@@ -264,8 +267,9 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
 
 function applyConfiguredRoles(user, configuredRoleMap) {
   if (!user) return null;
-  const configuredRole = configuredRoleMap.get(user.uid);
-  const resolvedRole = configuredRole || normalizeAdminRole(user.adminRole, Boolean(user.isAdmin));
+  // A configured role goes through the same resolver: an entry naming a role this build does not
+  // know grants nothing, rather than passing straight through to the permission matrix.
+  const resolvedRole = normalizeAdminRole(configuredRoleMap.get(user.uid) || user.adminRole);
   return {
     ...user,
     adminRole: resolvedRole,
@@ -277,11 +281,23 @@ function applyConfiguredRoles(user, configuredRoleMap) {
  * Resolves authenticated user from Authorization Bearer header.
  * Hardened x-admin-key: disabled in production, requires timingSafeEqual + IP allowlist + individual operator attribution.
  */
+let authMiddlewareAdminMapWarned = false;
+
 export async function authenticateRequest(req, env = process.env, customVerifier = null) {
   const authHeader = req.headers['authorization'] || req.headers['Authorization'] || '';
   const match = String(authHeader).match(/^Bearer\s+(.+)$/i);
   const adminKeyHeader = String(req.headers['x-admin-key'] || '').trim();
   const configuredRoleMap = parseConfiguredAdminRoleMap(env);
+  // Nothing else grants a role now - an unknown role is NONE and a bare isAdmin is not a role - so an
+  // empty admin map means no account in this deployment can reach an admin route. Say it once, loudly,
+  // rather than failing every admin request with a 403 that looks like a permissions bug.
+  if (configuredRoleMap.size === 0 && env.NODE_ENV === 'production' && !authMiddlewareAdminMapWarned) {
+    authMiddlewareAdminMapWarned = true;
+    // eslint-disable-next-line no-console
+    console.error(
+      'admin_role_map_empty: ADMIN_UIDS and ADMIN_ROLE_MAP are both empty in production. With roles resolved fail-closed, no account holds an admin role and every admin route will refuse. Set ADMIN_ROLE_MAP to recover.'
+    );
+  }
 
   if (adminKeyHeader) {
     if (env.NODE_ENV === 'production' && env.ALLOW_ADMIN_API_KEY_IN_PROD !== 'true') {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AyerDatabase
+import com.example.data.model.AdminRoleScopes
 import com.example.data.model.FriendItem
 import com.example.data.model.PrivateChatMessage
 import com.example.ui.AyerViewModel
@@ -337,12 +338,35 @@ class CallGovernanceAndLifecycleTest {
     }
 
     @Test
-    fun `call admin dashboard renders monitoring title and budget tab`() {
+    fun `call admin dashboard offers no tab to a caller with no admin role`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = AyerViewModel(app)
         composeRule.setContent {
             AyerTheme {
                 CallAdminDashboardScreen(viewModel = vm, onDismiss = {})
+            }
+        }
+        composeRule.waitForIdle()
+        // H43: with no role the screen used to fall back to the GOVERNANCE tab and load the queues
+        // anyway, for a caller the server refuses. It now says so and offers nothing.
+        composeRule.onNodeWithTag("call_admin_dashboard").assertIsDisplayed()
+        composeRule.onNodeWithTag("call_admin_no_role").assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(com.example.R.string.admc_tab_budget)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `call admin dashboard renders monitoring title and budget tab`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = AyerViewModel(app)
+        composeRule.setContent {
+            AyerTheme {
+                // The tabs are a privilege, so the role has to be given: a VM with no signed-in
+                // profile is a plain user and sees the empty state (the test below). H43.
+                CallAdminDashboardScreen(
+                    viewModel = vm,
+                    onDismiss = {},
+                    renderAsRole = AdminRoleScopes.SUPER_ADMIN
+                )
             }
         }
         composeRule.waitForIdle()

@@ -1604,4 +1604,6 @@
     <string name="live_moderation_disclosure">Während du live bist, wird in regelmäßigen Abständen ein Bild deiner Kamera an einen Moderationsdienst gesendet, der prüft, ob der Stream den Regeln entspricht.</string>
     <string name="vm_stream_disclosure_required">Bestätige den Moderationshinweis, bevor du live gehst.</string>
     <string name="vm_payout_requested_no_rate">Deine Anfrage, %1$s Coins abzuheben, liegt zur Prüfung beim Admin-Team 🏦</string>
+    <string name="admq_no_role_title" formatted="false">Keine Berechtigung</string>
+    <string name="admq_no_role_body" formatted="false">Dieses Konto hat keine Administratorrolle, daher gibt es keine Warteschlangen.</string>
 </resources>
