@@ -126,6 +126,9 @@ object AyerNotificationManager {
             .setContentText(messageText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // The body is another person's words: keep it off the lock screen until the device
+            // is unlocked. No public version is set, so only the app name shows there.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setSound(soundUri)
             .setColor(0xFF00E5FF.toInt()) // Cyan
@@ -166,6 +169,7 @@ object AyerNotificationManager {
             .setContentText(context.getString(R.string.nm_mission_ready_text, missionTitle, rewardCoins))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.nm_mission_ready_big, missionTitle, rewardCoins)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSound(soundUri)
             .setColor(0xFFFFB300.toInt()) // Gold
             .setAutoCancel(true)
@@ -213,6 +217,7 @@ object AyerNotificationManager {
             .setSubText(subText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setSound(soundUri)
             .setColor(0xFFE91E63.toInt()) // Neon Magenta
