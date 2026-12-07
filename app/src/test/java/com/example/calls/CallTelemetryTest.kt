@@ -89,4 +89,28 @@ class CallTelemetryTest {
     assertTrue(lossy in 1.0..4.5)
     assertTrue(CallMosEstimator.estimate(0.0, 0.0, 0.0)!! >= 4.0)
   }
+
+  @Test
+  fun `the sampler runs for the media-health flags even when telemetry is off`() {
+    val before = CallReliabilityRuntime.config()
+    try {
+      CallReliabilityRuntime.update(CallReliabilityConfigDto())
+      assertFalse("every flag off means no sampling", CallTelemetry.shouldRunSampler())
+
+      CallReliabilityRuntime.update(
+        CallReliabilityConfigDto(flags = CallReliabilityFlagsDto(fastDeathDetection = true))
+      )
+      assertTrue(
+        "fast death detection reads the same samples, so the sampler has to run without telemetry",
+        CallTelemetry.shouldRunSampler()
+      )
+
+      CallReliabilityRuntime.update(
+        CallReliabilityConfigDto(flags = CallReliabilityFlagsDto(honestConnected = true))
+      )
+      assertTrue(CallTelemetry.shouldRunSampler())
+    } finally {
+      CallReliabilityRuntime.update(before)
+    }
+  }
 }

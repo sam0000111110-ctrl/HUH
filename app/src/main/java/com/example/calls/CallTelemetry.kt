@@ -123,8 +123,15 @@ object CallTelemetry {
 
     fun isEnabled(): Boolean = collector.isEnabled()
 
+    /**
+     * The sampler feeds two things: the uploaded samples (the telemetry flag) and the
+     * media-health tracker behind `honestConnected` and `fastDeathDetection`. Gating the sampler
+     * on telemetry alone left those two flags silently doing nothing when telemetry was off.
+     */
+    fun shouldRunSampler(): Boolean = collector.isEnabled() || CallMediaHealthRuntime.isEnabled()
+
     fun start(room: Room, callId: String) {
-        if (callId.isBlank() || !collector.isEnabled()) return
+        if (callId.isBlank() || !shouldRunSampler()) return
         stop()
         val config = CallReliabilityRuntime.config()
         val sampleMs = config.telemetry.localSampleMs.toLong().coerceAtLeast(500L)
