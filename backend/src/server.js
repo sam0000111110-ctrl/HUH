@@ -263,6 +263,9 @@ export function createCallServer({
     livekitUrl,
     apiKey,
     apiSecret,
+    // No default: the share address belongs to whoever runs the web front end, and an invented
+    // one is a dead link in someone else's chat. Unset means the app offers no share action.
+    shareBaseUrl: env.PUBLIC_SHARE_BASE_URL,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName),
     sessionRecorder: async (session) => {
       const store = await getLedger();

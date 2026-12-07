@@ -17,6 +17,37 @@ export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', c
   return cost;
 }
 
+/**
+ * Where a shared live room points, decided by configuration and never by the app.
+ *
+ * The client built `https://ayer.app/live/<id>` itself. Nobody operating this product owns that
+ * domain, so every link a user copied or sent was dead, and the address could only be corrected
+ * by shipping a new build. It belongs to whoever runs the web front end, so it comes from
+ * PUBLIC_SHARE_BASE_URL; when that is unset the room payload carries no share link and the app
+ * offers none. A missing link is recoverable - an invented one is already in someone else's chat.
+ *
+ * Validated once, at construction, so a typo fails the deploy loudly instead of quietly turning
+ * sharing off. An empty value means "not configured", which is a supported state.
+ */
+export function normalizeShareBaseUrl(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new CallEngineError('INVALID_SHARE_BASE_URL', 'PUBLIC_SHARE_BASE_URL ليس رابطاً صالحاً', 500);
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new CallEngineError('INVALID_SHARE_BASE_URL', 'PUBLIC_SHARE_BASE_URL يجب أن يكون رابط http أو https', 500);
+  }
+  if (parsed.search || parsed.hash) {
+    throw new CallEngineError('INVALID_SHARE_BASE_URL', 'PUBLIC_SHARE_BASE_URL لا يقبل معاملات أو مرساة', 500);
+  }
+  const path = parsed.pathname.replace(/\/+$/, '');
+  return `${parsed.origin}${path}`;
+}
+
 export class RealtimeBroadcastAndMatchEngine {
   constructor({
     livekitUrl = '',
@@ -24,9 +55,12 @@ export class RealtimeBroadcastAndMatchEngine {
     apiSecret = '',
     roomCloser = async () => ({ ok: true }),
     nowProvider = () => Date.now(),
-    sessionRecorder = null
+    sessionRecorder = null,
+    shareBaseUrl = ''
   } = {}) {
     this.livekitUrl = livekitUrl;
+    // Where a shared room points, decided once by configuration (see normalizeShareBaseUrl).
+    this.shareBaseUrl = normalizeShareBaseUrl(shareBaseUrl);
     this.apiKey = apiKey;
     this.apiSecret = apiSecret;
     this.roomCloser = roomCloser;
@@ -481,6 +515,12 @@ export class RealtimeBroadcastAndMatchEngine {
     };
   }
 
+  /** The room's public link, or null when configuration names no public address. */
+  _buildShareUrl(streamId) {
+    if (!this.shareBaseUrl) return null;
+    return `${this.shareBaseUrl}/live/${encodeURIComponent(streamId)}`;
+  }
+
   /**
    * A live room always states when it started, and says so explicitly.
    *
@@ -505,6 +545,9 @@ export class RealtimeBroadcastAndMatchEngine {
       hostName: stream.hostName,
       hostCountry: stream.hostCountry,
       hostCountryCode: stream.hostCountryCode,
+      // Null when no public address is configured. The app hides the share action then, rather
+      // than sending people a link to a domain this product does not run.
+      shareUrl: this._buildShareUrl(stream.id),
       title: stream.title,
       category: stream.category,
       agencyName: stream.agencyName,
