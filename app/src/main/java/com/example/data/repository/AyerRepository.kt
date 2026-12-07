@@ -6,6 +6,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.AyerError
 import com.example.data.InsufficientCoinsException
+import com.example.data.SecurityErrorState
 import com.example.data.spendFailure
 import org.json.JSONObject
 import com.example.data.local.NotificationDao
@@ -384,26 +385,32 @@ open class AyerRepository(
         fallback: () -> String
     ): String {
         val (code, msg) = BackendPlatformApi.extractErrorInfo(res, fallback)
-        when (code) {
-            "UNDERAGE_LOCKED", "UNDERAGE_FORBIDDEN" -> {
-                val cur = userDao.getUserProfileSync() ?: UserProfile()
-                userDao.insertUser(
-                    cur.copy(
-                        ageVerified = false,
-                        ageVerificationStatus = "REJECTED_UNDERAGE",
-                        underageLocked = true,
-                        statusReason = msg
-                    )
-                )
-            }
-            "ACCOUNT_BANNED" -> {
-                userDao.updateAccountBlockState("BANNED", msg, underageLocked = false)
-            }
-            "ACCOUNT_SUSPENDED" -> {
-                userDao.updateAccountBlockState("SUSPENDED", msg, underageLocked = false)
-            }
-        }
+        SecurityErrorState.forCode(code)?.let { applySecurityChange(it, msg) }
         return msg
+    }
+
+    /**
+     * Writes what the server refused on. Only the fields the refusal named are touched, so a
+     * server that has not rejected an account cannot make the device say it did.
+     */
+    private suspend fun applySecurityChange(change: SecurityErrorState.Change, msg: String) {
+        if (change.accountBlockState != null) {
+            userDao.updateAccountBlockState(
+                change.accountBlockState,
+                msg,
+                underageLocked = change.underageLocked ?: false
+            )
+            return
+        }
+        val cur = userDao.getUserProfileSync() ?: UserProfile()
+        userDao.insertUser(
+            cur.copy(
+                ageVerified = change.ageVerified ?: cur.ageVerified,
+                ageVerificationStatus = change.ageVerificationStatus ?: cur.ageVerificationStatus,
+                underageLocked = change.underageLocked ?: cur.underageLocked,
+                statusReason = msg
+            )
+        )
     }
 
     private suspend fun applyAuthoritativeSummary(
