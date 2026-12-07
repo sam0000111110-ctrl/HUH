@@ -174,7 +174,10 @@ data class LiveStreamRoom(
     val isAgencyStream: Boolean = true,
     val previewClipSeconds: Int = 4,
     val previewClipTitle: String = "مقطع متحرك (4 ثوانٍ)",
-    val previewBadge: String = "بث وكالة معتمد 💎",
+    // No default label: a badge that asserts the room was reviewed is a trust claim the
+    // client cannot make. The server sends it for rooms it actually verified, and the
+    // card renders nothing when it is absent.
+    val previewBadge: String = "",
     val startedAt: Long = System.currentTimeMillis() - (12 * 60 * 1000L),
     val hostUid: String = "",
     val roomName: String = ""
