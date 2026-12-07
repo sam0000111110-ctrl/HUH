@@ -19,12 +19,17 @@ object MediaImageHelper {
 
     private const val DATA_URI_PREFIX = "data:image/jpeg;base64,"
 
-    suspend fun encodeUriToDataUri(
+    /**
+     * Decodes and downscales a picked image, without encoding it.
+     *
+     * The upload path needs the bitmap itself: the picture goes to Storage as bytes, and base64
+     * only appears if that upload fails and the inline fallback is the last option.
+     */
+    suspend fun decodeScaledBitmap(
         context: Context,
         uriString: String,
-        maxDim: Int = 720,
-        maxBytes: Int = 175_000
-    ): Result<String> = withContext(Dispatchers.IO) {
+        maxDim: Int = 720
+    ): Result<Bitmap> = withContext(Dispatchers.IO) {
         try {
             val uri = Uri.parse(uriString)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -58,28 +63,36 @@ object MediaImageHelper {
             } else {
                 decoded
             }
+            Result.success(scaled)
+        } catch (t: Throwable) {
+            Result.failure(IllegalStateException("تعذر معالجة الصورة المختارة: ${t.localizedMessage ?: "خطأ غير معروف"}"))
+        }
+    }
 
-            try {
-                var quality = 82
-                var bytes: ByteArray
-                do {
-                    val baos = ByteArrayOutputStream()
-                    scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-                    bytes = baos.toByteArray()
-                    quality -= 8
-                } while (bytes.size > maxBytes && quality >= 45)
+    /**
+     * Encodes an already decoded image as a `data:` URI, refusing anything over [maxBytes].
+     *
+     * This is the offline fallback, not the normal path: the message document carries base64 only
+     * when the upload could not happen. The ceiling and its message are the ones the picker has
+     * always shown, and they stay exactly as they were.
+     */
+    fun encodeBitmapToDataUri(bitmap: Bitmap, maxBytes: Int = 175_000): Result<String> {
+        return try {
+            var quality = 82
+            var bytes: ByteArray
+            do {
+                val baos = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+                bytes = baos.toByteArray()
+                quality -= 8
+            } while (bytes.size > maxBytes && quality >= 45)
 
-                if (bytes.size > maxBytes) {
-                    return@withContext Result.failure(
-                        IllegalStateException("حجم الصورة كبير جداً بعد الضغط. يرجى اختيار صورة أصغر.")
-                    )
-                }
-
-                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                Result.success("$DATA_URI_PREFIX$b64")
-            } finally {
-                scaled.recycle()
+            if (bytes.size > maxBytes) {
+                return Result.failure(
+                    IllegalStateException("حجم الصورة كبير جداً بعد الضغط. يرجى اختيار صورة أصغر.")
+                )
             }
+            Result.success("$DATA_URI_PREFIX${Base64.encodeToString(bytes, Base64.NO_WRAP)}")
         } catch (t: Throwable) {
             Result.failure(IllegalStateException("تعذر معالجة الصورة المختارة: ${t.localizedMessage ?: "خطأ غير معروف"}"))
         }

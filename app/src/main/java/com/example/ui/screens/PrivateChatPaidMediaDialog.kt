@@ -77,7 +77,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +86,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.R
 import androidx.compose.ui.platform.testTag
@@ -121,11 +119,8 @@ fun SendPaidMediaDialog(
     val videoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri -> selectedVideoUri = uri }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var priceStr by remember { mutableStateOf("50") }
     var selectedMediaUri by remember { mutableStateOf<String?>(null) }
-    var isEncoding by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf<String?>(null) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -151,7 +146,6 @@ fun SendPaidMediaDialog(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    enabled = !isEncoding,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, HuhTheme.colors.primary.copy(alpha = 0.6f))
@@ -228,30 +222,20 @@ fun SendPaidMediaDialog(
                         return@Button
                     }
                     val uri = selectedMediaUri ?: return@Button
-                    if (uri.startsWith("data:image", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)) {
-                        onSend(uri, p)
-                    } else {
-                        isEncoding = true
-                        mediaError = null
-                        scope.launch {
-                            val encoded = MediaImageHelper.encodeUriToDataUri(context, uri)
-                            isEncoding = false
-                            encoded.onSuccess { dataUri ->
-                                onSend(dataUri, p)
-                            }.onFailure { err ->
-                                mediaError = err.message ?: context.getString(R.string.pchat_image_process_failed)
-                            }
-                        }
-                    }
+                    // The picker no longer base64-encodes the picture: the local uri goes to the
+                    // view model, which uploads it to Storage and keeps the data URI only as the
+                    // offline fallback. Encoding here was what forced the 175 KB ceiling onto the
+                    // normal path.
+                    onSend(uri, p)
                 },
-                enabled = (selectedMediaUri != null || selectedVideoUri != null) && !isEncoding,
+                enabled = selectedMediaUri != null || selectedVideoUri != null,
                 colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.gold)
             ) {
-                Text(if (isEncoding) stringResource(R.string.pchat_preparing) else stringResource(R.string.pchat_send_now), color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.pchat_send_now), color = Color.Black, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isEncoding) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.pchat_cancel), color = HuhTheme.colors.textSecondary)
             }
         },
