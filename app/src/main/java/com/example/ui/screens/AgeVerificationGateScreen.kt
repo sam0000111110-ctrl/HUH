@@ -88,8 +88,13 @@ fun AgeVerificationGateScreen(
     }
 
     var dobInput by remember(userProfile?.dob) { mutableStateOf(userProfile?.dob.orEmpty()) }
-    var acceptTerms by remember { mutableStateOf(userProfile?.acceptedTermsAt != null) }
-    var acceptPrivacy by remember { mutableStateOf(userProfile?.acceptedPrivacyAt != null) }
+    // Consent is an act for this submission, not a state inherited from an older one. These used
+    // to start ticked whenever the profile carried any earlier acceptance timestamp, so a returning
+    // user - or a user whose terms changed since - could submit consent without ever ticking
+    // anything. They now always start unticked, and the submit button below refuses until both
+    // are ticked by hand.
+    var acceptTerms by remember { mutableStateOf(false) }
+    var acceptPrivacy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     var showTermsDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
