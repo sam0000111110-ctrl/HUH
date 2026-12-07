@@ -23,28 +23,31 @@ interface UserDao {
     suspend fun updateUser(user: UserProfile)
 
     @Query("UPDATE users SET pointsBalance = pointsBalance + :delta, totalAccumulatedPoints = totalAccumulatedPoints + CASE WHEN :delta > 0 THEN :delta ELSE 0 END, totalPointsSpent = totalPointsSpent + CASE WHEN :delta < 0 THEN -:delta ELSE 0 END WHERE id = :id")
-    suspend fun adjustPoints(delta: Int, id: Long = 1L)
+    suspend fun adjustPoints(delta: Int, id: Long)
 
     @Query("UPDATE users SET pointsBalance = pointsBalance + :coins, totalAccumulatedPoints = totalAccumulatedPoints + :coins, lastDailyClaimTime = :claimTime WHERE id = :id")
-    suspend fun claimDailyPoints(coins: Int, claimTime: Long, id: Long = 1L)
+    suspend fun claimDailyPoints(coins: Int, claimTime: Long, id: Long)
 
     @Query("UPDATE users SET hostStatus = :status, isHost = :isHost WHERE id = :id")
     suspend fun updateHostStatus(status: String, isHost: Boolean, id: Long = 1L)
 
     @Query("UPDATE users SET hostEarningsCoins = hostEarningsCoins - :coins WHERE id = :id")
-    suspend fun withdrawHostCoins(coins: Int, id: Long = 1L)
+    suspend fun withdrawHostCoins(coins: Int, id: Long)
 
     @Query("UPDATE users SET isAgent = :isAgent WHERE id = :id")
     suspend fun updateAgentStatus(isAgent: Boolean, id: Long = 1L)
 
     @Query("UPDATE users SET agentCommissionPercent = :percent WHERE id = :id")
-    suspend fun updateAgentCommission(percent: Int, id: Long = 1L)
+    suspend fun updateAgentCommission(percent: Int, id: Long)
 
     @Query("UPDATE users SET subAgentsCount = subAgentsCount + 1, subAgentsEarningsCoins = subAgentsEarningsCoins + :commissionBonus, totalAccumulatedPoints = totalAccumulatedPoints + :commissionBonus WHERE id = :id")
-    suspend fun addSubAgentWithBonus(commissionBonus: Int = 250, id: Long = 1L)
+    // H71: no method that moves coins may default its amount or the row it moves them on. The 250
+    // that used to sit on commissionBonus was the finding; the `id = 1L` beside it was the same
+    // hazard one parameter over, and every other coin mover in this DAO carried it too.
+    suspend fun addSubAgentWithBonus(commissionBonus: Int, id: Long)
 
     @Query("UPDATE users SET subAgentsEarningsCoins = subAgentsEarningsCoins + :coins, pointsBalance = pointsBalance + :coins, totalAccumulatedPoints = totalAccumulatedPoints + :coins WHERE id = :id")
-    suspend fun addCommissionEarnings(coins: Int, id: Long = 1L)
+    suspend fun addCommissionEarnings(coins: Int, id: Long)
 
     @Query("UPDATE users SET name = :name, bio = :bio, country = :country, phoneNumber = :phoneNumber, avatarResId = :avatarResId, avatarCustomUri = :avatarCustomUri WHERE id = :id")
     suspend fun updateAccountSettings(

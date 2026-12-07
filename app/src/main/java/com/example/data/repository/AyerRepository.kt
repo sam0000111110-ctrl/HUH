@@ -1115,7 +1115,8 @@ class AyerRepository(
         if (delta >= 0) return // Zero unverified local point minting allowed
         val user = userDao.getUserProfileSync() ?: return
         if (user.pointsBalance + delta >= 0) {
-            userDao.adjustPoints(delta)
+            // H71: spend against the row that was just read, not the one the DAO used to assume.
+            userDao.adjustPoints(delta, user.id)
         }
     }
 
