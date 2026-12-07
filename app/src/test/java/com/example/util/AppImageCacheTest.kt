@@ -29,8 +29,8 @@ class AppImageCacheTest {
         val cache = Coil.imageLoader(context).diskCache
         assertNotNull("the app has to hand Coil a cache it owns", cache)
         assertEquals(
-            AppImageCache.directory(context).canonicalPath,
-            cache!!.directory.canonicalPath
+            AppImageCache.directory(context).path,
+            cache!!.directory.toString()
         )
     }
 
