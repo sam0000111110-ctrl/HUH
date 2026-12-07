@@ -16,8 +16,90 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.NotificationType
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object AyerNotificationManager {
+
+    private const val PREFS_NAME = "ayer_notification_state"
+    private const val KEY_SIGNED_OUT = "signed_out"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /**
+     * Nothing is posted after a sign-out on this device.
+     *
+     * This is the only defence that survives a failed push-registration delete: a push that
+     * arrives after sign-out, or a device whose token could not be removed offline, would
+     * otherwise ring and show a message preview for an account that has left the phone. It has to
+     * outlive the process too - signing out and then being killed by the system is the ordinary
+     * way a phone runs out of memory, and the flag coming back false there would reopen the leak.
+     */
+    suspend fun recordSignOut(context: Context) {
+        // commit(), not apply(): the process may be killed before the write is flushed, and this
+        // is the one line that has to be on disk before the sequence carries on. It stays off the
+        // main thread - the sign-out sequence is waiting on it inside NonCancellable - while the
+        // ordering is still the caller's.
+        writeMark(context, true)
+    }
+
+    /** Signs back in: from here a signed-in user may be notified again. */
+    fun clearSignOutMark(context: Context) {
+        ioScope.launch { writeMark(context, false) }
+    }
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private suspend fun writeMark(context: Context, signedOut: Boolean) = withContext(Dispatchers.IO) {
+        val written = prefs(context).edit().putBoolean(KEY_SIGNED_OUT, signedOut).commit()
+        if (!written) {
+            // A failed write leaves the mark where it was, which is the leak this whole guard
+            // exists to close. Say so instead of letting it fail quietly.
+            Log.w("AyerNotificationManager", "Could not persist signed_out=$signedOut")
+        }
+    }
+
+    @Volatile private var authListenerRegistered = false
+
+    /**
+     * Turns posting back on the moment Firebase reports a signed-in user, including the restore of
+     * a persisted session at cold start. Doing it on the auth state instead of on the first
+     * notification keeps the pre-restore window - currentUser is still null there - from reading
+     * an old mark as "signed out".
+     */
+    fun observeAuthState(context: Context) {
+        if (authListenerRegistered) return
+        val app = context.applicationContext
+        val registered = runCatching {
+            FirebaseAuth.getInstance().addAuthStateListener { auth ->
+                if (auth.currentUser != null) {
+                    clearSignOutMark(app)
+                    // The session is valid again: finish the push cleanup the last sign-out could
+                    // not do offline, before the departing account's notifications arrive.
+                    PushRegistrationCleanup.retryIfPending(app)
+                }
+            }
+        }.isSuccess
+        // Only after the listener is actually attached: a failed call (no initialized FirebaseApp,
+        // as in a plain unit test) must not leave the flag set and lock the process out of ever
+        // registering one, which would keep posting off until the next restart.
+        if (registered) authListenerRegistered = true
+    }
+
+    internal fun isSignedOut(context: Context): Boolean {
+        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (user != null) return false
+        // No current user is not the same as signed out: on a cold start Firebase has not restored
+        // the persisted user yet, and a real push arriving in that window - a call, a message -
+        // must still ring. Only a sign-out recorded on this device turns posting off.
+        return prefs(context).getBoolean(KEY_SIGNED_OUT, false)
+    }
     const val CHANNEL_ID_INFLUENCER_ALERTS = "ayer_influencer_alerts"
     const val CHANNEL_ID_CHAT_MESSAGES = "ayer_chat_messages"
     const val CHANNEL_ID_DAILY_MISSIONS = "ayer_daily_missions"
@@ -104,6 +186,7 @@ object AyerNotificationManager {
         messageText: String,
         chatPartnerId: String? = null
     ) {
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -157,6 +240,7 @@ object AyerNotificationManager {
         missionTitle: String,
         rewardCoins: Int?
     ) {
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -210,6 +294,7 @@ object AyerNotificationManager {
         message: String,
         type: NotificationType
     ) {
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -271,6 +356,7 @@ object AyerNotificationManager {
             timeoutMs = 0L
         )
     ) {
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -393,6 +479,14 @@ object AyerNotificationManager {
         }
     }
 
+    /**
+     * Drops everything this app posted. Sign-out used to leave gift, message and missed-call
+     * notifications in the tray, where the next person to pick the phone up could read them.
+     */
+    fun cancelAll(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancelAll() }
+    }
+
     fun cancelIncomingCallNotification(context: Context, callId: String) {
         try {
             NotificationManagerCompat.from(context).cancel(callId.hashCode())
@@ -405,6 +499,7 @@ object AyerNotificationManager {
         title: String,
         message: String
     ) {
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 

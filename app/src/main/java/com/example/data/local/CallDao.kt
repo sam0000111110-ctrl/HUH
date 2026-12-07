@@ -49,4 +49,8 @@ interface CallDao {
 
     @Query("DELETE FROM call_records")
     suspend fun clearAllCallRecords()
+
+    /** Sign-out drops the alert history too: it names the people in the calls it describes. */
+    @Query("DELETE FROM call_admin_alerts")
+    suspend fun clearAllAlerts()
 }

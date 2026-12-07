@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.media.AudioManager
 import android.os.Build
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -64,6 +65,7 @@ import com.example.util.MediaImageHelper
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
 import com.example.util.ModerationDisclosure
+import com.example.util.PushRegistrationCleanup
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.webrtc.WebRTCManager
@@ -73,6 +75,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +96,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.EglBase
 import org.webrtc.VideoTrack
 
+
+/**
+ * Sign-out has to outlive the screen that started it: the sequence used to be launched on
+ * viewModelScope, so a ViewModel cleared before the coroutine was dispatched meant the account was
+ * never actually signed out.
+ */
+private val signOutScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+/** One sign-out sequence at a time, however many times the button is tapped. */
+private val signOutInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+/** How long the push-registration removal may take before sign-out stops waiting for it. */
+private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
 
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
@@ -127,7 +145,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         return msg(resId)
     }
-    internal val repository: AyerRepository
+    internal var repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
     val userProfile: StateFlow<UserProfile?>
@@ -659,7 +677,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             db.userDao(),
             db.transactionDao(),
             db.notificationDao(),
-            db.pendingWriteDao()
+            db.pendingWriteDao(),
+            db.callDao()
         )
         featureFlags = repository.featureFlags
         // The catalog is admin-priced and the rank is server-computed, so both are fetched
@@ -795,6 +814,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         // Initialize OS notification channel
         AyerNotificationManager.initNotificationChannels(application)
+        AyerNotificationManager.observeAuthState(application)
 
         userProfile = repository.userProfile.stateIn(
             viewModelScope,
@@ -2921,6 +2941,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logoutUser(credentialManager: CredentialManager? = null) {
+        // Two taps used to launch two sequences, each clearing and each writing the mark. One at a
+        // time; the flag is released when the sequence ends.
+        if (!signOutInFlight.compareAndSet(false, true)) return
         // Signing out during a call used to leave the microphone and camera
         // capturing, the call foreground service running and the governance record
         // open. Close the call first, then sign out.
@@ -2944,20 +2967,70 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob?.cancel()
         privateChatJob = null
 
-        viewModelScope.launch {
-            withContext(NonCancellable) {
-                val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
-                if (cm != null) {
-                    runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
-                }
-                auth?.signOut()
-                repository.clearLocalSessionData()
-                _rawFriendsList.value = emptyList()
-                _firestoreBlockedUsers.value = emptySet()
-                _privateChatMessages.value = emptyMap()
-                _ageVerificationSubmission.value = null
-                _isUserLoggedIn.value = false
+        signOutScope.launch {
+            // The push registration has to go while the session can still write it: the same write
+            // is rejected after signOut(), and a device left registered to this account keeps
+            // receiving its notifications for whoever signs in next. Bounded, because offline that
+            // Firestore task never resolves: a user who taps sign out has to end up signed out on
+            // this device, and waiting on a dead network is not a reason to keep them signed in.
+            //
+            // It is bounded *outside* NonCancellable on purpose. NonCancellable is a Job that never
+            // cancels, so a timeout nested inside it can never cancel its own block: the wait would
+            // run forever and the bound would be decoration. The bound has to be able to win.
+            val pushCleared: Result<Unit>? = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                repository.clearPushRegistration()
             }
+            if (pushCleared == null) {
+                // The device stays registered to the departing account until this is done, so it is
+                // recorded and retried at the next launch, while the old session is still valid.
+                PushRegistrationCleanup.markPending(getApplication())
+                Log.w(
+                    "AyerViewModel",
+                    "Timed out removing the push registration before sign-out; signing out anyway"
+                )
+            } else if (pushCleared.isFailure) {
+                PushRegistrationCleanup.markPending(getApplication())
+                Log.w(
+                    "AyerViewModel",
+                    "Could not remove the push registration before sign-out; signing out anyway",
+                    pushCleared.exceptionOrNull()
+                )
+            } else {
+                PushRegistrationCleanup.clearPending(getApplication())
+            }
+            // Clearing the credential state is a suspend IPC into Play services and the least
+            // important step in the sequence, so it is bounded here - outside NonCancellable, where
+            // a timeout can actually cancel its own block - instead of being allowed to hold up a
+            // sign-out that has already done everything that matters.
+            val credentialStateCleared = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                val cm = credentialManager
+                    ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
+                cm == null || runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }.isSuccess
+            }
+            if (credentialStateCleared == null) {
+                Log.w("AyerViewModel", "Timed out clearing the credential state; signing out anyway")
+            }
+            withContext(NonCancellable) {
+                runCatching { auth?.signOut() }.onFailure {
+                    Log.w("AyerViewModel", "Could not sign out of Firebase; continuing the local sign-out", it)
+                }
+                AyerNotificationManager.recordSignOut(getApplication())
+                try {
+                    repository.clearLocalSessionData()
+                } finally {
+                    // The account has left. A cleanup that failed must not leave its state, its
+                    // paid media or its notifications behind on this device.
+                    _rawFriendsList.value = emptyList()
+                    _firestoreBlockedUsers.value = emptySet()
+                    _privateChatMessages.value = emptyMap()
+                    _ageVerificationSubmission.value = null
+                    _isUserLoggedIn.value = false
+                    sentPaidMediaCache.clear()
+                    activePrivateChatFriendId = null
+                    runCatching { AyerNotificationManager.cancelAll(getApplication()) }
+                }
+            }
+            signOutInFlight.set(false)
         }
     }
 
