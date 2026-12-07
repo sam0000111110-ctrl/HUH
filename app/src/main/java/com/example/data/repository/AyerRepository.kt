@@ -720,11 +720,6 @@ open class AyerRepository(
             clearStep("payouts") { _myPayouts.value = emptyList() }
             clearStep("subscription") { _subscriptionStatus.value = null }
             clearStep("daily_missions") { _dailyMissions.value = defaultDailyMissions }
-        } finally {
-            // Last, after every listener is gone: the cache on disk holds the chats and profile of
-            // the account that just left. It reports failure rather than throwing, so it cannot
-            // block the sign-out on a device with no network.
-            runCatching { FirestoreClients.resetAfterSignOut(context) }
         }
     }
 
