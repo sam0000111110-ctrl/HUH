@@ -153,13 +153,33 @@ data class MissionRewardResponseDto(
 @Keep
 @JsonClass(generateAdapter = true)
 data class ApplyHostRequestDto(
-    val agencyName: String = ""
+    val agencyName: String = "",
+    // The recruiting sub-agent's code. It is what attributes this host to that sub-agent; an empty
+    // or unknown code attributes nobody, which is the honest outcome rather than a guess.
+    val agentCode: String = ""
 )
 
 @Keep
 @JsonClass(generateAdapter = true)
 data class ApplyHostResponseDto(
-    val user: BackendUserDto
+    val user: BackendUserDto,
+    // What the code did: NO_CODE, APPLIED, KEPT_EXISTING (a valid code that changed nothing because
+    // this host already had an attribution) or UNKNOWN_CODE (it matched no sub-agent). Null on a
+    // server build that predates it.
+    val agentCodeOutcome: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class SetSubAgentCommissionRequestDto(
+    val commissionPercent: Int
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class SetSubAgentCommissionResponseDto(
+    val membership: AgencySubAgentDto,
+    val previousCommissionPercent: Int? = null
 )
 
 @Keep
@@ -462,9 +482,13 @@ data class AgencySubAgentDto(
     val uid: String = "",
     val name: String = "",
     val country: String = "",
-    val hostsCount: Int = 0,
-    val monthlyRevenueCoins: Int = 0,
-    val agentCommissionEarned: Int = 0,
+    // Null when the server did not compute a figure, which happens when no host is attributed to
+    // this sub-agent. A missing figure must not read as a real zero.
+    val hostsCount: Int? = null,
+    val monthlyRevenueCoins: Int? = null,
+    val agentCommissionEarned: Int? = null,
+    // The commission rate captured for this membership when the sub-agent was recruited.
+    val commissionPercent: Int? = null,
     /** Null when the server did not send a state. The default used to be the word "نشط" (active). */
     val status: String? = null
 )
@@ -879,7 +903,14 @@ interface BackendPlatformApi {
         @Body body: ApplyHostRequestDto
     ): Response<ApplyHostResponseDto>
 
-    @GET("api/gifts")
+    @POST("api/agency/sub-agents/{uid}/rate")
+suspend fun setSubAgentCommission(
+    @Header("Authorization") bearerToken: String,
+    @Path("uid") uid: String,
+    @Body body: SetSubAgentCommissionRequestDto
+): Response<SetSubAgentCommissionResponseDto>
+
+@GET("api/gifts")
     suspend fun getGiftCatalog(): Response<GiftCatalogResponseDto>
 
     @GET("api/ranks/me")

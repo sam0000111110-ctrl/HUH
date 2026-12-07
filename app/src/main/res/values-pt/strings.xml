@@ -1606,4 +1606,20 @@
     <string name="vm_payout_requested_no_rate">Seu pedido de saque de %1$s moedas está em análise pela equipe administrativa 🏦</string>
     <string name="admq_no_role_title" formatted="false">Sem permissao</string>
     <string name="admq_no_role_body" formatted="false">Esta conta nao tem funcao de administrador, por isso nao ha filas para mostrar.</string>
+    <string name="agency_rate_line" formatted="false">Taxa: %1$d%%</string>
+    <string name="agency_rate_edit" formatted="false">Editar taxa</string>
+    <string name="agency_rate_dialog_title" formatted="false">Comissao do subagente</string>
+    <string name="agency_rate_field_label" formatted="false">Nova taxa (0 a 100)</string>
+    <string name="agency_rate_saved" formatted="false">A taxa do subagente foi salva.</string>
+    <string name="host_apply_title" formatted="false">Candidatar-se como anfitriao</string>
+    <string name="host_apply_agency_name" formatted="false">Nome da agencia</string>
+    <string name="host_apply_agent_code" formatted="false">Codigo de agente (opcional, do agente que te convidou)</string>
+    <string name="host_apply_submit" formatted="false">Enviar candidatura</string>
+    <string name="host_apply_sent" formatted="false">A sua candidatura foi enviada e sera revista.</string>
+    <string name="host_apply_code_unknown" formatted="false">A sua candidatura foi enviada, mas o codigo nao corresponde a nenhum subagente, por isso nenhum foi registado.</string>
+    <string name="host_apply_agency_required" formatted="false">O nome da agencia e obrigatorio.</string>
+    <string name="host_apply_open" formatted="false">Candidatar-se como anfitriao</string>
+    <string name="agency_empty_sub_agents" formatted="false">Ainda nao ha subagentes.</string>
+    <string name="agency_rate_applies_month" formatted="false">A alteracao aplica-se a comissao deste mes dos anfitrioes atribuidos.</string>
+    <string name="host_apply_code_kept" formatted="false">O codigo e valido, mas esta conta ja esta atribuida a um subagente, por isso nada mudou.</string>
 </resources>

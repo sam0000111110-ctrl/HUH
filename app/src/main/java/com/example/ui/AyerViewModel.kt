@@ -1763,21 +1763,61 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _uiNotice.value = msg(R.string.vm_payout_bank_details_required)
     }
 
-    fun applyAsHost() {
+    /**
+     * Apply to be a host, under an agency name and, optionally, a recruiting sub-agent's code.
+     *
+     * The code is what attributes this host to that sub-agent, so it is asked for and passed
+     * through rather than filled in here: a hardcoded agency name was the app inventing a fact.
+     */
+    private val _isApplyingAsHost = MutableStateFlow(false)
+
+    /** True while an application is in flight, so the form cannot be submitted twice. */
+    val isApplyingAsHost: StateFlow<Boolean> = _isApplyingAsHost.asStateFlow()
+
+    fun applyAsHost(agencyName: String, agentCode: String = "") {
+        if (!featureFlags.value.agenciesEnabled) {
+            _uiNotice.value = msg(R.string.vm_host_agency_payouts_paused)
+            return
+        }
+        if (agencyName.isBlank()) {
+            _uiNotice.value = msg(R.string.host_apply_agency_required)
+            return
+        }
+        if (_isApplyingAsHost.value) return
+        _isApplyingAsHost.value = true
+        viewModelScope.launch {
+            try {
+                val res = repository.applyForHost(agencyName, agentCode)
+                _uiNotice.value = when {
+                    res.isFailure -> noticeFor(res.exceptionOrNull(), R.string.vm_host_apply_failed)
+                    // The server records an application and a reviewer decides. The copy says exactly
+                    // that: it never claims an approval the server did not give.
+                    res.getOrNull() == "UNKNOWN_CODE" -> msg(R.string.host_apply_code_unknown)
+                    res.getOrNull() == "KEPT_EXISTING" -> msg(R.string.host_apply_code_kept)
+                    else -> msg(R.string.host_apply_sent)
+                }
+            } finally {
+                _isApplyingAsHost.value = false
+            }
+        }
+    }
+
+
+    /** Change one sub-agent's commission rate. The server decides who may; the screen only offers it. */
+    fun setSubAgentCommission(subAgentUid: String, commissionPercent: Int) {
         if (!featureFlags.value.agenciesEnabled) {
             _uiNotice.value = msg(R.string.vm_host_agency_payouts_paused)
             return
         }
         viewModelScope.launch {
-            val res = repository.applyForHost("الوكالة الماسية")
+            val res = repository.setSubAgentCommission(subAgentUid, commissionPercent)
             _uiNotice.value = if (res.isSuccess) {
-                msg(R.string.vm_host_application_submitted)
+                msg(R.string.agency_rate_saved)
             } else {
-                noticeFor(res.exceptionOrNull(), R.string.vm_host_apply_failed)
+                noticeFor(res.exceptionOrNull(), R.string.err_agency_data_failed)
             }
         }
     }
-
 
     fun emergencyStopLiveStream(streamId: String, reason: String = "إيقاف طارئ لحماية السلامة (+18)") {
         viewModelScope.launch {

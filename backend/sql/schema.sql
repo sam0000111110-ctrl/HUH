@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS users (
     host_commission_percent INT NOT NULL DEFAULT 50,
     agency_id TEXT NOT NULL DEFAULT '',
     agency_name TEXT NOT NULL DEFAULT '',
+    -- The sub-agent this host is attributed to, or NULL when no attribution was recorded.
+    sub_agent_uid TEXT,
     referral_code TEXT NOT NULL DEFAULT '',
     profile_visibility TEXT NOT NULL DEFAULT 'PUBLIC',
     direct_message_permission TEXT NOT NULL DEFAULT 'EVERYONE',

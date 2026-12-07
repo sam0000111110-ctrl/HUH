@@ -1606,4 +1606,20 @@
     <string name="vm_payout_requested_no_rate">Your request to withdraw %1$s coins is with the admin team for review 🏦</string>
     <string name="admq_no_role_title" formatted="false">No permission</string>
     <string name="admq_no_role_body" formatted="false">This account holds no admin role, so there are no queues to show.</string>
+    <string name="agency_rate_line" formatted="false">Rate: %1$d%%</string>
+    <string name="agency_rate_edit" formatted="false">Edit rate</string>
+    <string name="agency_rate_dialog_title" formatted="false">Sub-agent commission rate</string>
+    <string name="agency_rate_field_label" formatted="false">New rate (0 to 100)</string>
+    <string name="agency_rate_saved" formatted="false">The sub-agent rate was saved.</string>
+    <string name="host_apply_title" formatted="false">Apply to host</string>
+    <string name="host_apply_agency_name" formatted="false">Agency name</string>
+    <string name="host_apply_agent_code" formatted="false">Agent code (optional, from the agent who invited you)</string>
+    <string name="host_apply_submit" formatted="false">Send application</string>
+    <string name="host_apply_sent" formatted="false">Your application was sent and will be reviewed.</string>
+    <string name="host_apply_code_unknown" formatted="false">Your application was sent, but the code matched no sub-agent, so no agent was recorded.</string>
+    <string name="host_apply_agency_required" formatted="false">An agency name is required.</string>
+    <string name="host_apply_open" formatted="false">Apply as a host</string>
+    <string name="agency_empty_sub_agents" formatted="false">No sub-agents yet.</string>
+    <string name="agency_rate_applies_month" formatted="false">The change applies to this month’s commission on this sub-agent’s attributed hosts.</string>
+    <string name="host_apply_code_kept" formatted="false">The code is valid, but this account is already attributed to a sub-agent, so nothing changed.</string>
 </resources>

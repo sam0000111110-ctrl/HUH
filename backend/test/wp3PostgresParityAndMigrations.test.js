@@ -1202,6 +1202,11 @@ function createStatefulPgHarness() {
 
     if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
 
+    // Migration 016 adds users.sub_agent_uid. Harness user rows are plain objects, so the column is
+    // already present on every one of them; the DDL and its index are accepted rather than modelled.
+    if (q.includes('ADD COLUMN IF NOT EXISTS sub_agent_uid')) return { rowCount: 0, rows: [] };
+    if (q.includes('idx_users_sub_agent_uid')) return { rowCount: 0, rows: [] };
+
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);

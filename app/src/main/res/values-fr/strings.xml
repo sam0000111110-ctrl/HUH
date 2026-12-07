@@ -1606,4 +1606,20 @@
     <string name="vm_payout_requested_no_rate">Votre demande de retrait de %1$s pièces est en attente de révision 🏦</string>
     <string name="admq_no_role_title" formatted="false">Aucune permission</string>
     <string name="admq_no_role_body" formatted="false">Ce compte n a aucun role administrateur, donc aucune file a afficher.</string>
+    <string name="agency_rate_line" formatted="false">Taux : %1$d%%</string>
+    <string name="agency_rate_edit" formatted="false">Modifier le taux</string>
+    <string name="agency_rate_dialog_title" formatted="false">Commission du sous-agent</string>
+    <string name="agency_rate_field_label" formatted="false">Nouveau taux (0 a 100)</string>
+    <string name="agency_rate_saved" formatted="false">Le taux du sous-agent a ete enregistre.</string>
+    <string name="host_apply_title" formatted="false">Devenir animateur</string>
+    <string name="host_apply_agency_name" formatted="false">Nom de l agence</string>
+    <string name="host_apply_agent_code" formatted="false">Code agent (facultatif, fourni par l agent qui vous a invite)</string>
+    <string name="host_apply_submit" formatted="false">Envoyer la demande</string>
+    <string name="host_apply_sent" formatted="false">Votre demande a ete envoyee et sera examinee.</string>
+    <string name="host_apply_code_unknown" formatted="false">Votre demande a ete envoyee, mais le code ne correspond a aucun sous-agent, donc aucun agent enregistre.</string>
+    <string name="host_apply_agency_required" formatted="false">Le nom de l agence est obligatoire.</string>
+    <string name="host_apply_open" formatted="false">Devenir animateur</string>
+    <string name="agency_empty_sub_agents" formatted="false">Aucun sous-agent pour le moment.</string>
+    <string name="agency_rate_applies_month" formatted="false">Le changement sapplique a la commission de ce mois sur les animateurs attribues.</string>
+    <string name="host_apply_code_kept" formatted="false">Le code est valide, mais ce compte est deja attribue a un sous-agent, donc rien n a change.</string>
 </resources>

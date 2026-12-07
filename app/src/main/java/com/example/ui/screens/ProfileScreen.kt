@@ -110,6 +110,8 @@ fun ProfileScreen(
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val isTranslationEnabled by viewModel.isTranslationEnabled.collectAsStateWithLifecycle()
     var showLanguageBottomSheet by remember { mutableStateOf(false) }
+    // The host application lives here, next to the agency standing the user already sees.
+    var showHostApplication by remember { mutableStateOf(false) }
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
     val engagementState by viewModel.engagementState.collectAsStateWithLifecycle()
@@ -654,6 +656,27 @@ fun ProfileScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HuhTheme.colors.gold
+                            )
+                        }
+                    }
+
+                    // The way in for a user who is not a host yet. An approved host has nothing to
+                    // apply for, and an application already in review must not be offered again, so
+                    // the button is only there for NONE.
+                    val hostStatus = userProfile.hostStatus.trim().uppercase()
+                    if (!userProfile.isHost && hostStatus != "APPROVED" && hostStatus != "PENDING") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = { showHostApplication = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.gold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_apply_host_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.host_apply_open),
+                                color = Color.Black,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -1352,5 +1375,16 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+    // Outside the LazyColumn, where a dialog belongs: composing it inside a list item ties its
+    // lifetime to that item scrolling out of view.
+    if (showHostApplication) {
+        HostApplicationDialog(
+            onDismiss = { showHostApplication = false },
+            onSubmit = { agencyName, agentCode ->
+                viewModel.applyAsHost(agencyName, agentCode)
+                showHostApplication = false
+            }
+        )
     }
 }

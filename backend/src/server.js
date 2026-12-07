@@ -1196,8 +1196,41 @@ export function createCallServer({
         const body = await readJsonBody(req);
         return sendJson(res, 200, await activeLedger.applyForHost({
           uid: user.uid,
-          agencyName: body.agencyName || ''
+          agencyName: body.agencyName || '',
+          // The recruiting sub-agent's code, when the host has one. It decides who earns on this
+          // host from now on, so an unknown code attributes nobody rather than guessing.
+          agentCode: body.agentCode || body.referralCode || ''
         }));
+      }
+
+      const hostAttributionMatch = pathname.match(/^\/api\/agency\/hosts\/([^/]+)\/attribution$/);
+      if (method === 'POST' && hostAttributionMatch) {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكالات');
+        const body = await readJsonBody(req);
+        const result = await activeLedger.assignHostToSubAgent({
+          actorUid: user.uid,
+          hostUid: decodeURIComponent(hostAttributionMatch[1]),
+          subAgentUid: body.subAgentUid || null,
+          // SUPER_ADMIN or the agency owner. A platform role that manages host applications is not
+          // thereby entitled to move commission between two agents, which is what reassignment does.
+          isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
+        });
+        return sendJson(res, 200, result);
+      }
+
+      const subAgentRateMatch = pathname.match(/^\/api\/agency\/sub-agents\/([^/]+)\/rate$/);
+      if (method === 'POST' && subAgentRateMatch) {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        const body = await readJsonBody(req);
+        const result = await activeLedger.setSubAgentCommission({
+          actorUid: user.uid,
+          subAgentUid: decodeURIComponent(subAgentRateMatch[1]),
+          commissionPercent: body.commissionPercent,
+          // A commission rate is a money term of another agency's contract, and the role matrix gives
+          // AGENCY_MANAGER no money capability. Only the platform admin passes the owner check.
+          isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
+        });
+        return sendJson(res, 200, result);
       }
 
       if (method === 'POST' && pathname === '/api/agency/sub-agents') {
