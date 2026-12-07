@@ -31,12 +31,16 @@ class GiftCatalogMapperTest {
     }
 
     @Test
-    fun `an empty or unpriced server answer falls back to the bundled catalog`() {
-        assertEquals(bundled, GiftCatalogMapper.resolveCatalog(null, bundled))
-        assertEquals(bundled, GiftCatalogMapper.resolveCatalog(emptyList(), bundled))
-        assertEquals(
-            bundled,
-            GiftCatalogMapper.resolveCatalog(listOf(GiftDto(giftId = "gift_x", name = "x", coinsCost = 0)), bundled)
+    fun `an empty or unpriced server answer offers no gifts rather than bundled prices`() {
+        // The bundled list carries its own pointsCost, so using it as a fallback quoted prices the
+        // server never set. An empty answer must read as "unavailable", not as a price list.
+        assertTrue(GiftCatalogMapper.resolveCatalog(null, bundled).isEmpty())
+        assertTrue(GiftCatalogMapper.resolveCatalog(emptyList(), bundled).isEmpty())
+        assertTrue(
+            GiftCatalogMapper.resolveCatalog(
+                listOf(GiftDto(giftId = "gift_x", name = "x", coinsCost = 0)),
+                bundled
+            ).isEmpty()
         )
     }
 
