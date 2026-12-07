@@ -1001,6 +1001,25 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Every account's two entitlement values, for the claims backfill.
+   *
+   * One page at a time, ordered by uid, so a backfill can walk the whole table without holding it
+   * in memory. The values are the same two the write path uses: the subscription view's `active`
+   * and the stored badge level.
+   */
+  async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
+    return this._withLock(() => {
+      const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
+      const page = uids.slice(Number(offset) || 0, (Number(offset) || 0) + (Number(limit) || 500));
+      return page.map((uid) => ({
+        uid,
+        vipActive: this._subscriptionViewSync(uid).active === true,
+        broadcastLevel: this.broadcasterStats.get(uid)?.currentLevel || 0
+      }));
+    });
+  }
+
   async listBadgeUsers({ phoneOnly = true } = {}) {
     return this._withLock(() => {
       const out = [];
@@ -4023,6 +4042,29 @@ export class PostgresLedgerStore {
         );
       }
       return { duplicate: false, levelUp, ...(await this._badgeStatusForTx(c, safeHost)) };
+    });
+  }
+
+  /** Every account's two entitlement values, one page at a time, for the claims backfill. */
+  async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `SELECT u.uid,
+                COALESCE(sb.active_until > NOW(), FALSE) AS vip_active,
+                COALESCE(st.current_level, 0) AS lvl
+         FROM users u
+         LEFT JOIN subscriptions sb ON sb.uid = u.uid
+         LEFT JOIN broadcaster_stats st ON st.uid = u.uid
+         WHERE u.uid <> $1
+         ORDER BY u.uid
+         LIMIT $2 OFFSET $3`,
+        [PLATFORM_TREASURY_UID, Number(limit) || 500, Number(offset) || 0]
+      );
+      return res.rows.map((r) => ({
+        uid: r.uid,
+        vipActive: r.vip_active === true,
+        broadcastLevel: Number(r.lvl) || 0
+      }));
     });
   }
 
