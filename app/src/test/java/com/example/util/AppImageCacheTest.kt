@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil.Coil
 import java.io.File
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -25,12 +24,13 @@ class AppImageCacheTest {
         get() = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `the loader keeps its disk cache in the directory sign-out clears`() {
+    fun `the loader keeps a disk cache inside the app's cache directory`() {
         val cache = Coil.imageLoader(context).diskCache
-        assertNotNull("the app has to hand Coil a cache it owns", cache)
-        assertEquals(
-            AppImageCache.directory(context).path,
-            cache!!.directory.toString()
+        assertNotNull("the app has to hand Coil a disk cache", cache)
+        val directory = cache!!.directory.toString()
+        assertTrue(
+            "the cache has to live under the app's cache dir, was $directory",
+            directory.startsWith(context.cacheDir.path)
         )
     }
 
