@@ -92,7 +92,10 @@ fun LiveStreamReportDialog(
         )
     }
 
-    var selectedReason by remember { mutableStateOf(reportReasons[0]) }
+    // No reason is chosen until the user chooses one. This used to start on reportReasons[0],
+    // which is child safety - the one reason the backend escalates as urgent - so opening the
+    // dialog and pressing submit filed a child-safety report nobody asked for.
+    var selectedReason by remember { mutableStateOf<Pair<String, String>?>(null) }
     var detailsText by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
     var isSubmittedSuccess by remember { mutableStateOf(false) }
@@ -205,7 +208,7 @@ fun LiveStreamReportDialog(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        reportReasons.forEach { reason ->
+                        reportReasons.forEachIndexed { index, reason ->
                             val isSelected = selectedReason == reason
                             Row(
                                 modifier = Modifier
@@ -216,6 +219,7 @@ fun LiveStreamReportDialog(
                                         else Color.Transparent
                                     )
                                     .clickable { selectedReason = reason }
+                                    .testTag("report_reason_row_$index")
                                     .padding(horizontal = 6.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -325,11 +329,12 @@ fun LiveStreamReportDialog(
             } else {
                 Button(
                     onClick = {
-                        if (!isSubmitting) {
+                        val chosenReason = selectedReason
+                        if (!isSubmitting && chosenReason != null) {
                             scope.launch {
                                 isSubmitting = true
                                 isSubmitFailed = false
-                                val accepted = onSubmitReport(selectedReason.second, detailsText)
+                                val accepted = onSubmitReport(chosenReason.second, detailsText)
                                 isSubmitting = false
                                 if (accepted) {
                                     isSubmittedSuccess = true
@@ -339,7 +344,9 @@ fun LiveStreamReportDialog(
                             }
                         }
                     },
-                    enabled = !isSubmitting,
+                    // Disabled until a reason is chosen: submit with nothing selected is a report
+                    // the user never chose to file.
+                    enabled = !isSubmitting && selectedReason != null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFF43F5E),
                         disabledContainerColor = Color(0xFFF43F5E).copy(alpha = 0.5f)
