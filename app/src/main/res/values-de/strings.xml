@@ -1520,6 +1520,8 @@
     <string name="rank_diamond_lv4">Lv.4 Diamant 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 HUH-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rang: %4$s\n📍 Land: %5$s\n💎 Punktestand: %6$d Punkte\n🔥 Tages-Serie: %7$d Tage in Folge\n🌐 Einladungscode: %8$s\n\nKomm zu HUH für Live-Streams und Chats:\n%9$s</string>
+
+    <string name="profile_share_text_no_rank">🌟 HUH-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n📍 Land: %4$s\n💎 Punktestand: %5$d Punkte\n🔥 Tages-Serie: %6$d Tage in Folge\n🌐 Einladungscode: %7$s\n\nKomm zu HUH für Live-Streams und Chats:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play ist auf diesem Gerät gerade nicht verfügbar. Punkte können ohne offizielle Prüfung nicht aufgeladen werden.</string>
     <string name="err_play_price_loading">Die Preise für das Paket (%1$s) werden von Google Play geladen. Versuch es gleich noch einmal.</string>
     <string name="err_play_payment_sheet_failed">Das Zahlungsfenster konnte nicht geöffnet werden (%1$s)</string>
