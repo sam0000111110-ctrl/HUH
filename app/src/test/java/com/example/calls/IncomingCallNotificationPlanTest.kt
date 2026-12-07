@@ -43,11 +43,11 @@ class IncomingCallBusTest {
 
   @Test
   fun `an answer request is consumed exactly once`() {
-    IncomingCallBus.requestAnswer(IncomingCallBus.AnswerRequest("call_1", "سارة", true))
+    IncomingCallBus.requestAnswer(IncomingCallBus.AnswerRequest("call_1"))
     val first = IncomingCallBus.consumeAnswer()
     assertEquals("call_1", first?.callId)
-    assertEquals("سارة", first?.callerName)
-    assertTrue(first?.isVideo == true)
+    // The request carries the call id and nothing else: the activity that receives the answer
+    // intent is exported, so a name taken from it would be a name a stranger typed.
     assertNull(IncomingCallBus.consumeAnswer())
   }
 

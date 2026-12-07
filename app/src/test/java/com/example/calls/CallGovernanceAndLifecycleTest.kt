@@ -508,6 +508,100 @@ class CallGovernanceAndLifecycleTest {
     }
 
     @Test
+    fun `an answer that arrived only through an intent is refused when the server does not confirm the call`() = runBlocking {
+        // The notification's answer intent is the only thing behind this invite: no ringing state in
+        // memory, no caller details from the server. Anyone on the device can start the exported
+        // activity with any call id and any caller name, so nothing may be accepted on its word.
+        val forged = IncomingCallInvite(
+            callId = "call_forged",
+            roomName = "",
+            callerId = "",
+            callerName = "البنك الأهلي",
+            callType = CallType.AUDIO
+        )
+
+        val outcome = manager.acceptIncomingInvite(
+            invite = forged,
+            calleeId = "u2",
+            calleeName = "سارة",
+            requireServerConfirmation = true
+        )
+
+        assertTrue(outcome is CallInitiationOutcome.Blocked)
+        assertEquals("UNVERIFIED_INCOMING_CALL", (outcome as CallInitiationOutcome.Blocked).code)
+        assertNull("no local call record may be written from an unverified intent", db.callDao().getCallById("call_forged"))
+    }
+
+    @Test
+    fun `the server's own record names the caller, not the invite the intent carried`() = runBlocking {
+        val acceptingApi = object : CallBackendApi {
+            override suspend fun acceptCall(
+                bearerToken: String,
+                callId: String
+            ): retrofit2.Response<InitiateCallResponseDto> = retrofit2.Response.success(
+                InitiateCallResponseDto(
+                    call = CallRecordDto(
+                        callId = "call_real",
+                        roomName = "ayer_1on1_call_real",
+                        callerId = "u1",
+                        callerName = "سامر",
+                        calleeId = "u2",
+                        calleeName = "سارة",
+                        callType = "VIDEO",
+                        status = "RINGING",
+                        initiatedAt = fakeWallClockMs
+                    ),
+                    livekitUrl = "wss://livekit.example",
+                    token = "participant-token",
+                    expiresAtMs = fakeWallClockMs + 300_000L,
+                    maxDurationSeconds = 1800
+                )
+            )
+
+            override suspend fun initiateCall(bearerToken: String, body: InitiateCallRequestDto) = throw UnsupportedOperationException()
+            override suspend fun rejectCall(bearerToken: String, callId: String, body: EndCallRequestDto) = throw UnsupportedOperationException()
+            override suspend fun reportConnectionState(bearerToken: String, callId: String, body: ConnectionStateRequestDto) = throw UnsupportedOperationException()
+            override suspend fun getReconnectToken(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun endCall(bearerToken: String, callId: String, body: EndCallRequestDto) = throw UnsupportedOperationException()
+            override suspend fun updateGovernanceConfig(bearerToken: String, config: CallConfigDto) = throw UnsupportedOperationException()
+            override suspend fun getGovernanceConfig(bearerToken: String) = throw UnsupportedOperationException()
+            override suspend fun ackRing(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun postCallTelemetry(bearerToken: String, callId: String, body: CallTelemetryRequestDto) = throw UnsupportedOperationException()
+            override suspend fun postCallHeartbeat(bearerToken: String, callId: String, failures: Int?, lastFailure: String?) = throw UnsupportedOperationException()
+            override suspend fun prewarmCall(bearerToken: String, body: CallPrewarmRequestDto) = throw UnsupportedOperationException()
+        }
+        val online = CallGovernanceManager(
+            callDao = db.callDao(),
+            notificationDao = db.notificationDao(),
+            remoteApi = acceptingApi,
+            wallClockProvider = { fakeWallClockMs },
+            elapsedRealtimeProvider = { fakeMonoClockMs },
+            authTokenProvider = { "valid-firebase-token" }
+        )
+
+        val fromIntent = IncomingCallInvite(
+            callId = "call_real",
+            roomName = "",
+            callerId = "",
+            callerName = "البنك الأهلي",
+            callType = CallType.AUDIO
+        )
+        val outcome = online.acceptIncomingInvite(
+            invite = fromIntent,
+            calleeId = "u2",
+            calleeName = "سارة",
+            requireServerConfirmation = true
+        )
+
+        assertTrue(outcome is CallInitiationOutcome.Ready)
+        val record = db.callDao().getCallById("call_real")!!
+        assertEquals("the name on the call is the server's, not the intent's", "سامر", record.callerName)
+        assertEquals("u1", record.callerId)
+        assertEquals("VIDEO", record.callType)
+        assertEquals(CallType.VIDEO, (outcome as CallInitiationOutcome.Ready).effectiveCallType)
+    }
+
+    @Test
     fun `a successful provider call clears the provider health alert`() = runBlocking {
         val okApi = object : CallBackendApi {
             override suspend fun initiateCall(

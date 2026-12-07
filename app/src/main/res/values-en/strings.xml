@@ -1390,6 +1390,7 @@
     <string name="call_block_server_not_configured">The call server is offline right now. Couldn\'t start the call.</string>
     <string name="call_block_accept_user_calls_disabled">Calls are suspended for one of the two sides by admin.</string>
     <string name="call_block_backend_accept">This call can no longer be accepted (it ended or was closed).</string>
+    <string name="call_block_unverified_incoming">This call could not be verified.</string>
     <string name="up_badges_empty">No badges yet. Your badges will appear here after your first stream or gift.</string>
     <plurals name="nc_unread_count">
         <item quantity="one">%1$d unread notification</item>

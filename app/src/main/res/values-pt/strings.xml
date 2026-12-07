@@ -1390,6 +1390,7 @@
     <string name="call_block_server_not_configured">O servidor de chamadas está offline agora. Não foi possível iniciar a chamada.</string>
     <string name="call_block_accept_user_calls_disabled">As chamadas estão suspensas para uma das partes pela administração.</string>
     <string name="call_block_backend_accept">Esta chamada já não pode ser aceite (terminou ou foi fechada).</string>
+    <string name="call_block_unverified_incoming">Não foi possível verificar esta chamada.</string>
     <string name="up_badges_empty">Ainda não há emblemas. Os seus emblemas aparecerão aqui após a primeira transmissão ou presente.</string>
     <plurals name="nc_unread_count">
         <item quantity="one">%1$d notificação por ler</item>
