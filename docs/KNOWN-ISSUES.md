@@ -52,6 +52,7 @@ when the server publishes it; none of them is filled in with a client-side defau
 | H82 | every reason row sends a stable token (`ReportReasons.ALL`) instead of its translated label | the report handler must validate `reason` against that closed token set and reject an unknown value, so a client sending a label fails loudly instead of filing an unmatchable report. Reports already stored with a label are not repaired by this |
 | H86 / H57 | the share sheet hands out `LiveStreamRoom.shareUrl` and nothing else, and says the link is unavailable when it is null | the live-rooms payload must populate `shareUrl` with the canonical https link for each room |
 | H88 | the category pill counts the rooms the list shows, not the lobby | the live-rooms endpoint should return a per-category count for the whole lobby, so the pill can advertise its real size |
+| H91 | the VIP sticker set carries no client-authored tier label and is offered only when the caller passes an active subscription | the stream-chat send handler must reject or strip entitlement-tagged text (`[VIP HOST KING]`, `[LION ROAR 500X]`, ...) from accounts without the entitlement; the client half also needs `LiveStreamScreen.kt` to pass the sender's subscription to the picker |
 | H97 | draws the elapsed timer only from a server-sent start time, and draws none when `startedAtEstimated` is true | already satisfied: the payload sends `startedAtMs`, ISO `startedAt` and `startedAtEstimated` |
 
 A reader checking any row above should read the named client file, not this table: the table says
