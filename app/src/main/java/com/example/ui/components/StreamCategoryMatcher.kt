@@ -33,14 +33,7 @@ object StreamCategoryMatcher {
      * with a different rule than the one the cards are shown with says one number and shows another.
      */
     fun count(rooms: List<LiveStreamRoom>, category: StreamCategory): Int =
-        if (category.id == ALL || category.id == ALL_ARABIC) {
-            rooms.size
-        } else {
-            rooms.count { room ->
-                room.category.equals(category.id, ignoreCase = true) ||
-                    category.aliases.any { alias -> room.category.equals(alias, ignoreCase = true) }
-            }
-        }
+        rooms.count { room -> matches(room.category, category.id) }
 
     fun matches(roomCategory: String?, selectedCategoryId: String): Boolean {
         if (selectedCategoryId == ALL || selectedCategoryId == ALL_ARABIC) return true
