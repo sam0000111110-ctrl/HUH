@@ -1268,6 +1268,7 @@
     <string name="vm_call_quality_data_saver">Datensparmodus ist an (360p), um Bandbreite zu sparen 📶</string>
     <string name="vm_call_quality_hd">Beste Qualität ist an, Full-HD-Video (1080p) 💎</string>
     <string name="vm_admin_commission_updated">Globale Agenturprovision auf %1$s%% aktualisiert (Plattformanteil %2$s%%)</string>
+    <string name="vm_admin_commission_updated_no_platform_rate">Globale Agenturprovision auf %1$s%% aktualisiert</string>
     <string name="vm_admin_verification_updated">Prüfstatus (18+) geändert auf %1$s</string>
     <string name="vm_admin_payout_updated">Status der Auszahlungsanfrage geändert auf %1$s</string>
     <string name="vm_admin_permissions_updated">Berechtigungen für Konto %1$s aktualisiert</string>

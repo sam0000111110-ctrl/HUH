@@ -1269,6 +1269,7 @@
     <string name="vm_call_quality_data_saver">تم تفعيل وضع توفير البيانات (360p) لتوفير الباندويدث 📶</string>
     <string name="vm_call_quality_hd">تم تفعيل أفضل جودة فيديو فائقة الوضوح (1080p HD) 💎</string>
     <string name="vm_admin_commission_updated">تم تحديث نسبة عمولة الوكلاء العامة إلى %1$s%% (حصة المنصة %2$s%%)</string>
+    <string name="vm_admin_commission_updated_no_platform_rate">تم تحديث نسبة عمولة الوكلاء العامة إلى %1$s%%</string>
     <string name="vm_admin_verification_updated">تم تحديث حالة التحقق (+18) إلى %1$s</string>
     <string name="vm_admin_payout_updated">تم تحديث حالة طلب السحب إلى %1$s</string>
     <string name="vm_admin_permissions_updated">تم تحديث صلاحيات الحساب %1$s بنجاح</string>
