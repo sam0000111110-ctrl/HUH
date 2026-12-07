@@ -1187,6 +1187,36 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
+    /**
+     * Drop this account's push token from its notification document.
+     *
+     * Called when the account signs out on this device. Without it the document keeps pointing at a
+     * phone that is no longer signed in, so the account's calls and message previews keep arriving on
+     * somebody else's screen - the payload names the recipient, but the honest fix is to stop sending.
+     */
+    suspend fun clearFcmToken(uid: String): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        if (uid.isBlank() || currentUid() != uid) {
+            return Result.failure(AyerError(R.string.err_auth_save_push_token))
+        }
+        return try {
+            fs.collection("users").document(uid)
+                .collection("private_settings").document("notifications")
+                .set(
+                    hashMapOf<String, Any>(
+                        "fcmToken" to FieldValue.delete(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$uid/private_settings/notifications")
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteCurrentUserAccountData(uid: String): Result<Unit> {
         // A missing Firestore handle used to return success, which let the deletion report
         // that the profile was gone when nothing had been touched.

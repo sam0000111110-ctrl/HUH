@@ -662,6 +662,16 @@ class AyerRepository(
         return Result.success(check)
     }
 
+    /**
+     * Unbind this device from the account that is signing out, before the session is cleared: the
+     * push token belongs to the phone, and the account's notification document must stop pointing at
+     * it or the next person to sign in here keeps receiving the previous account's pushes.
+     */
+    suspend fun clearPushBindingOnSignOut(uid: String): Result<Unit> {
+        if (uid.isBlank()) return Result.failure(IllegalArgumentException("uid required"))
+        return firestoreChatService.clearFcmToken(uid)
+    }
+
     suspend fun clearLocalSessionData() {
         firestoreChatService.stopObserving()
         userDao.clearAll()

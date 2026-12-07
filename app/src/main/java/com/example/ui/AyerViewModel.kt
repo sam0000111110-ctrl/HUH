@@ -2944,12 +2944,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob?.cancel()
         privateChatJob = null
 
+        // Captured before signOut: after it there is no current user to name.
+        val signingOutUid = currentUserUid()
         viewModelScope.launch {
             withContext(NonCancellable) {
                 val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
                 if (cm != null) {
                     runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
                 }
+                // Unbind the device from the account first: the push token belongs to the phone, and
+                // the account's notification document must stop pointing at it.
+                runCatching { repository.clearPushBindingOnSignOut(signingOutUid) }
                 auth?.signOut()
                 repository.clearLocalSessionData()
                 _rawFriendsList.value = emptyList()
