@@ -158,7 +158,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.text.AppCopyKeys
-import com.example.ui.text.agencyLevelText
+import com.example.ui.text.agencyLevelTextOrNull
 import com.example.ui.text.appCopy
 import androidx.compose.ui.res.stringResource
 import com.example.data.model.PointTransaction
@@ -1286,18 +1286,21 @@ fun AgencyAffiliationCard(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AyerCyan.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = userProfile.agencyLevelText().asString(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AyerCyan,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                // No rank known means no chip: an empty chip is the same claim as an invented one.
+                userProfile.agencyLevelTextOrNull()?.let { rank ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AyerCyan.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = rank.asString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AyerCyan,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
