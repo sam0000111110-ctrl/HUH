@@ -441,7 +441,7 @@ fun AccountPreferencesCard(
                         color = HuhTheme.colors.textPrimary
                     )
                     Text(
-                        text = "Preferences & App Settings",
+                        text = stringResource(R.string.up_settings_subtitle),
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textTertiary
                     )

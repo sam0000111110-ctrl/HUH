@@ -1623,4 +1623,6 @@
     <string name="agency_rate_applies_month" formatted="false">يسري التغيير على عمولة هذا الشهر المنسوبة لهذا الوكيل الفرعي.</string>
     <string name="host_apply_code_kept" formatted="false">الكود صحيح لكن هذا الحساب مسجَّل بالفعل تحت وكيل فرعي، فلم يتغيّر شيء.</string>
     <string name="vm_moderation_sampling_not_started">لم يبدأ فحص البث بعد: البث مباشر الآن ولا تُفحَّص الإطارات. سيبدأ الفحص تلقائياً عند تشغيل الكاميرا.</string>
+    <string name="chat_media_removed_by_moderation">تم حذف هذا المحتوى بواسطة الإشراف 🛡️</string>
+    <string name="up_settings_subtitle">التفضيلات وإعدادات التطبيق</string>
 </resources>

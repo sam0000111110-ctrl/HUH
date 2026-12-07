@@ -1623,4 +1623,6 @@
     <string name="agency_rate_applies_month" formatted="false">A alteracao aplica-se a comissao deste mes dos anfitrioes atribuidos.</string>
     <string name="host_apply_code_kept" formatted="false">O codigo e valido, mas esta conta ja esta atribuida a um subagente, por isso nada mudou.</string>
     <string name="vm_moderation_sampling_not_started">A verificação da transmissão ainda não começou: a transmissão está ao vivo e os quadros não estão sendo verificados. Ela começa automaticamente quando a câmera estiver ligada.</string>
+    <string name="chat_media_removed_by_moderation">Este conteúdo foi removido pela moderação 🛡️</string>
+    <string name="up_settings_subtitle">Preferências e ajustes do app</string>
 </resources>

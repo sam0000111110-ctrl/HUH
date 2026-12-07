@@ -1623,4 +1623,6 @@
     <string name="agency_rate_applies_month" formatted="false">The change applies to this month’s commission on this sub-agent’s attributed hosts.</string>
     <string name="host_apply_code_kept" formatted="false">The code is valid, but this account is already attributed to a sub-agent, so nothing changed.</string>
     <string name="vm_moderation_sampling_not_started">Stream checks have not started yet: the stream is live and frames are not being checked. They start automatically once the camera is on.</string>
+    <string name="chat_media_removed_by_moderation">This content was removed by moderation 🛡️</string>
+    <string name="up_settings_subtitle">Preferences &amp; App Settings</string>
 </resources>
