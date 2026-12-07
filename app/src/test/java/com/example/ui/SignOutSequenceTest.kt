@@ -20,6 +20,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,8 +45,13 @@ class SignOutSequenceTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        // Both executors run on the calling thread, so a DAO clear is finished by the time the
+        // sequence returns and the test never has to wait for a background thread at all.
+        val direct = java.util.concurrent.Executor { it.run() }
         db = Room.inMemoryDatabaseBuilder(app, AyerDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
             .build()
     }
 
@@ -82,17 +88,18 @@ class SignOutSequenceTest {
     }
 
     /**
-     * Runs the main looper forward in virtual time. Advancing time, not just draining due tasks, is
-     * what lets the bounded push-registration wait in the sequence time out.
+     * Runs the main looper forward in virtual time, which is what lets the bounded
+     * push-registration wait in the sequence time out, and fails with its own message when the
+     * sequence has not finished: a slow runner is a slow green, a real hang is a clear red, and
+     * neither of them is reported as "the tray kept the notifications".
      */
-    private fun idleUntil(done: () -> Boolean) {
-        repeat(200) {
-            if (done()) return
+    private fun awaitSignOutFinished() {
+        val deadlineMs = System.currentTimeMillis() + 10_000
+        while (posted().isNotEmpty() && System.currentTimeMillis() < deadlineMs) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-            // The database clears run on Room's own executor, so the sequence needs real time to
-            // move as well as virtual time: idleFor alone advances the clock without letting a
-            // background thread finish, and the assertion would run before the cleanup did.
-            Thread.sleep(5)
+        }
+        if (posted().isNotEmpty()) {
+            fail("sign-out had not finished 10 seconds after it was asked for: the tray still holds the departed account's notifications")
         }
     }
 
@@ -123,9 +130,7 @@ class SignOutSequenceTest {
         vm.logoutUser()
         // The tray is the observable end of the sequence: cancelAll is the last step of the
         // finally, so an empty tray means the throwing clear did not abort the sign-out.
-        idleUntil { posted().isEmpty() }
-
-        assertTrue("the tray kept the departed account's notifications", posted().isEmpty())
+        awaitSignOutFinished()
     }
 
     @Test
@@ -148,11 +153,6 @@ class SignOutSequenceTest {
         assertTrue("the notification has to be in the tray first", posted().isNotEmpty())
 
         vm.logoutUser()
-        idleUntil { posted().isEmpty() }
-
-        assertTrue(
-            "the sign-out waited on the push registration instead of timing out",
-            posted().isEmpty()
-        )
+        awaitSignOutFinished()
     }
 }
