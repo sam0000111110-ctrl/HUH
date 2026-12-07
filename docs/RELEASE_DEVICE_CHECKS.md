@@ -65,6 +65,14 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 23 | Profile share | Share your profile | The text opens in the target app with the name and link filled in, in the device language |
 | 24 | TalkBack | Turn TalkBack on and walk the main screen, the live list and a chat | Every control is announced in the device language, with no unlabeled buttons |
 
+## Chat media (H104)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 25 | Chat photo, sender and receiver | Two accounts in one chat. Send a photo from A, then open the chat as B and keep it open past ten minutes | B sees the photo. In Firestore the message document has `mediaStoragePath` set and no `mediaUri`, so the document no longer carries a token URL. After the signed URL expires, reopening the chat loads the photo again rather than showing a broken image or a permanent error |
+| 26 | Same photo, third account | As an account that is not in that chat, try to load the object path directly (the path is visible to anyone who can read the message document in a test project) | Refused. The signed-URL endpoint answers 403, and the object is not readable through Storage either. This is the case the whole change exists for |
+| 27 | Paid photo, before and after the charge | Two accounts, a paid photo. Look at the message document before the buyer pays, then after | Before: no readable URL in the document for the buyer. After: the photo loads for the buyer only. Paid delivery is H104b and is not covered by 25 or 26 |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.
