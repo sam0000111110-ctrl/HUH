@@ -12,3 +12,12 @@ each one, Arabic included, before the next release.
 
 Scope: only the keys added by the client fixers during this wave. Any string another fixer adds
 belongs in this table, marked the same way, rather than shipping as if a speaker had written it.
+
+## What a new string has to pass before it counts as done
+
+Lint is not the resource compiler, and they fail at different stages:
+
+- A key that exists in `values/strings.xml` but not in a locale fails `lintDebug` with `MissingTranslation`.
+- An unescaped apostrophe in any locale fails `mergeDebugResources`, in a later job, with `Failed to flatten XML for resource '<key>' with error: Invalid unicode escape sequence in string`.
+
+Both French strings added in this wave hit the second one on `n'a`, `n'est` and `l'application`. Escape every apostrophe in a translated value (`\'`), and treat the unit-test job as the check that matters, not lint alone.
