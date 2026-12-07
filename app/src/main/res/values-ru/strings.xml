@@ -1520,6 +1520,8 @@
     <string name="rank_diamond_lv4">Lv.4 Алмаз 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 Профиль HUH | Знакомства и прямые трансляции\n━━━━━━━━━━━━━━━━━━━━\n👤 Имя: %1$s\n🎖️ Уровень: Lv.%2$d (%3$s)\n👑 Ранг: %4$s\n📍 Страна: %5$s\n💎 Баланс баллов: %6$d баллов\n🔥 Серия дней: %7$d дней подряд\n🌐 Код приглашения: %8$s\n\nПрисоединяйтесь к HUH: трансляции и чаты:\n%9$s</string>
+
+    <string name="profile_share_text_no_rank">🌟 Профиль HUH | Знакомства и прямые трансляции\n━━━━━━━━━━━━━━━━━━━━\n👤 Имя: %1$s\n🎖️ Уровень: Lv.%2$d (%3$s)\n📍 Страна: %4$s\n💎 Баланс баллов: %5$d баллов\n🔥 Серия дней: %6$d дней подряд\n🌐 Код приглашения: %7$s\n\nПрисоединяйтесь к HUH: трансляции и чаты:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play сейчас недоступен на этом устройстве. Без официальной проверки баллы пополнить нельзя.</string>
     <string name="err_play_price_loading">Загружаем цены на пакет (%1$s) из Google Play. Попробуйте через мгновение.</string>
     <string name="err_play_payment_sheet_failed">Не удалось открыть окно оплаты (%1$s)</string>

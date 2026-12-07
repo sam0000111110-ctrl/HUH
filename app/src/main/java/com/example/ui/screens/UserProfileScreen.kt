@@ -174,7 +174,7 @@ import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
 import com.example.ui.refreshMyBadgeStatus
 import com.example.ui.text.AppCopyKeys
-import com.example.ui.text.agencyLevelText
+import com.example.ui.text.agencyLevelTextOrNull
 import com.example.ui.text.appCopy
 import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
@@ -491,24 +491,41 @@ fun UserProfileScreen(
         )
     }
 
-    // The rank line follows the device language like the in-app badges.
-    val agencyLevelLabel = userProfile.agencyLevelText().asString()
+    // The rank line follows the device language like the in-app badges. A profile with no
+    // agency level gets the variant without the line rather than a line with nothing in it.
+    val agencyLevelLabel = userProfile.agencyLevelTextOrNull()?.asString()
 
     // Share Profile function opening native Android share sheet
     val onShareProfile: () -> Unit = {
         val levelInfo = calculateUserLevel(userProfile.pointsBalance, context)
-        val shareText = context.getString(
-            R.string.profile_share_text,
-            userProfile.name,
-            levelInfo.level,
-            levelInfo.title,
-            agencyLevelLabel,
-            userProfile.country,
-            userProfile.pointsBalance,
-            engagementState.dailyStreakDays,
-            "HUH-${userProfile.id * 8921 + 1000}",
-            "https://ayer.app/u/${userProfile.id}"
-        )
+        val inviteCode = "HUH-${userProfile.id * 8921 + 1000}"
+        val profileLink = "https://ayer.app/u/${userProfile.id}"
+        val shareText = if (agencyLevelLabel != null) {
+            context.getString(
+                R.string.profile_share_text,
+                userProfile.name,
+                levelInfo.level,
+                levelInfo.title,
+                agencyLevelLabel,
+                userProfile.country,
+                userProfile.pointsBalance,
+                engagementState.dailyStreakDays,
+                inviteCode,
+                profileLink
+            )
+        } else {
+            context.getString(
+                R.string.profile_share_text_no_rank,
+                userProfile.name,
+                levelInfo.level,
+                levelInfo.title,
+                userProfile.country,
+                userProfile.pointsBalance,
+                engagementState.dailyStreakDays,
+                inviteCode,
+                profileLink
+            )
+        }
 
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND

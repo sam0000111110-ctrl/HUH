@@ -1520,6 +1520,8 @@
     <string name="rank_diamond_lv4">Lv.4 डायमंड 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
     <string name="profile_share_text">🌟 HUH प्रोफ़ाइल | डेटिंग और लाइव स्ट्रीमिंग\n━━━━━━━━━━━━━━━━━━━━\n👤 नाम: %1$s\n🎖️ स्तर: Lv.%2$d (%3$s)\n👑 रैंक: %4$s\n📍 देश: %5$s\n💎 पॉइंट बैलेंस: %6$d पॉइंट\n🔥 दैनिक सिलसिला: लगातार %7$d दिन\n🌐 आमंत्रण कोड: %8$s\n\nलाइव स्ट्रीमिंग और चैट के लिए HUH से जुड़ें:\n%9$s</string>
+
+    <string name="profile_share_text_no_rank">🌟 HUH प्रोफ़ाइल | डेटिंग और लाइव स्ट्रीमिंग\n━━━━━━━━━━━━━━━━━━━━\n👤 नाम: %1$s\n🎖️ स्तर: Lv.%2$d (%3$s)\n📍 देश: %4$s\n💎 पॉइंट बैलेंस: %5$d पॉइंट\n🔥 दैनिक सिलसिला: लगातार %6$d दिन\n🌐 आमंत्रण कोड: %7$s\n\nलाइव स्ट्रीमिंग और चैट के लिए HUH से जुड़ें:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play इस डिवाइस पर अभी उपलब्ध नहीं है। आधिकारिक सत्यापन के बिना पॉइंट नहीं भरे जा सकते।</string>
     <string name="err_play_price_loading">Google Play से पैक (%1$s) की कीमतें लोड हो रही हैं। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="err_play_payment_sheet_failed">भुगतान विंडो नहीं खुल सकी (%1$s)</string>
