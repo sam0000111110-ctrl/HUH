@@ -988,21 +988,24 @@ fun StreamChatMessagePill(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Sender level badge, only when this message carries the sender's real level. The
-            // pill used to stamp "Lv.7" on every ordinary message, so every viewer saw every
-            // other viewer at the same rank nobody had computed.
+            // Sender badge, and only from what the message actually carries. The VIP chip used to
+            // be painted from `isGift`, so any gift stamped VIP on a sender who had no
+            // subscription at all; it now comes from the entitlement claim the server checked
+            // (`senderVip`), and a message without the claim draws no chip. The level chip keeps
+            // its own rule: only when the sender's real level is on the message.
+            val vip = message.senderVip == true
             val level = message.senderLevel
-            if (message.isGift || level != null) {
+            if (vip || level != null) {
                 Surface(
-                    color = if (message.isGift) AyerGold.copy(alpha = 0.25f) else AyerCyan.copy(alpha = 0.25f),
+                    color = if (vip) AyerGold.copy(alpha = 0.25f) else AyerCyan.copy(alpha = 0.25f),
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Text(
-                        text = if (message.isGift) "VIP" else "Lv.$level",
+                        text = if (vip) "VIP" else "Lv.$level",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (message.isGift) AyerGold else AyerCyan,
+                        color = if (vip) AyerGold else AyerCyan,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
