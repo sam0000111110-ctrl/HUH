@@ -46,6 +46,7 @@ Run it on one device in Arabic first, then spot-check the same rows in English. 
 | 20a | Hang-up from the notification after a process kill | Two phones, a live call. On the caller's phone force-stop the app (or swipe it away and let Android kill it), then tap Hang up in the ongoing-call notification | The notification goes away, the call ends on the other phone, the server session is ENDED (`reason HANGUP_FROM_NOTIFICATION`) and the caller's coins stop being taken. Check the wallet a minute later. Covers the #309 path in `CallForegroundService.kt`; CI only compiles it |
 | 21 | Badge widget | Add the widget, receive a message | The count updates without opening the app |
 | 22 | Badge names | Open a profile with badges in an Arabic UI, then in an English UI | Arabic UI shows the Arabic badge name, English UI shows the English one, and neither shows a blank chip |
+| 22a | Creator leaderboard | Open the profile screen and scroll to the leaderboard card, once as an account the server has ranked and once as an account it has not, and once with the backend unreachable | The rows show the server's positions and scores (compare the top row with `/api/ranks/me` for that account); a ranked account sees "you are #N" with its own position, including when it is below the page; an unranked account sees no position for itself; an unreachable backend shows the retry state, never a row. No follower count and no live badge appear anywhere on the card. Covers #330, whose layout CI only compiles |
 
 ## Sharing and TalkBack
 
