@@ -136,6 +136,11 @@ fun AgenciesScreen(
 
     LaunchedEffect(Unit) {
         viewModel.refreshAgencyDashboard()
+        // The withdrawable figure comes from the wallet summary, and availability changes with the
+        // clock alone as earnings age out of the settlement hold. Refreshing only the dashboard left
+        // a stale number gating the payout form: stale high is refused by the server, stale low
+        // blocks money the user has.
+        viewModel.refreshWallet()
     }
 
     val subAgentsList by viewModel.subAgentsList.collectAsStateWithLifecycle()
@@ -143,7 +148,12 @@ fun AgenciesScreen(
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
-    val withdrawableCoins = userProfile.subAgentsEarningsCoins + userProfile.hostEarningsCoins
+    // The server's availability when it sent one: it is the same number the payout endpoint refuses
+    // against, and it already excludes earnings still inside the settlement hold. The buckets are
+    // only the fallback for a server build that predates the field - they overstate by the hold.
+    val earningsAvailability by viewModel.earningsAvailability.collectAsStateWithLifecycle()
+    val withdrawableCoins = earningsAvailability?.availableEarningsCoins
+        ?: (userProfile.subAgentsEarningsCoins + userProfile.hostEarningsCoins)
 
     LazyColumn(
         modifier = modifier

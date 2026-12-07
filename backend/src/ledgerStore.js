@@ -1317,6 +1317,10 @@ export class MemoryLedgerStore {
       return {
         user: { ...user },
         wallet: { ...wallet },
+        // The same number createPayoutRequest checks before it accepts a request: earnings that
+        // have finished the settlement hold. The buckets alone include earnings that are still
+        // settling, which is why the client must not derive "withdrawable" from them alone.
+        earningsAvailability: this._earningsAvailabilitySync(uid, wallet),
         transactions: entries,
         subscription: this._subscriptionViewSync(uid)
       };
@@ -2219,6 +2223,29 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Earnings that are out of the settlement hold, which is what a payout request can actually use.
+   *
+   * `reservedPayoutCoins` is deliberately not subtracted here: creating a request already moves the
+   * coins out of the earnings buckets and into that field, so the buckets never contain them.
+   */
+  _earningsAvailabilitySync(uid, wallet) {
+    const totalEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+    let unsettledCoins = 0;
+    if (this.settlementHoldMs > 0) {
+      const cutoff = this.now() - this.settlementHoldMs;
+      for (const e of this.ledger) {
+        if (e.uid === uid && (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS') &&
+            e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) unsettledCoins += e.delta;
+      }
+    }
+    return {
+      availableEarningsCoins: Math.max(0, totalEarnings - unsettledCoins),
+      unsettledCoins,
+      settlementHoldHours: Math.round(this.settlementHoldMs / 3600000)
+    };
+  }
+
   async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount }) {
     return this._withLock(() => {
       const coins = Number(amountCoins);
@@ -2249,15 +2276,9 @@ export class MemoryLedgerStore {
       }
 
       const totalEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
-      let unsettled = 0;
-      if (this.settlementHoldMs > 0) {
-        const cutoff = this.now() - this.settlementHoldMs;
-        for (const e of this.ledger) {
-          if (e.uid === uid && (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS') &&
-              e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) unsettled += e.delta;
-        }
-      }
-      const availableEarnings = Math.max(0, totalEarnings - unsettled);
+      const availability = this._earningsAvailabilitySync(uid, wallet);
+      const availableEarnings = availability.availableEarningsCoins;
+      const unsettled = availability.unsettledCoins;
       if (availableEarnings < coins) {
         throw new CallEngineError(unsettled > 0 && totalEarnings >= coins ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',
           unsettled > 0 && totalEarnings >= coins
@@ -4386,6 +4407,32 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * The same availability the memory store computes, against Postgres.
+   *
+   * One helper, called by the wallet summary and by the payout check, so the number a user is shown
+   * and the number the payout is refused against cannot drift apart.
+   */
+  async _earningsAvailabilityTx(c, uid, wallet) {
+    const earningsCoins = (wallet.hostEarningsCoins || 0) + (wallet.subAgentsEarningsCoins || 0);
+    let unsettledCoins = 0;
+    if (this.settlementHoldMs > 0) {
+      const cutoffIso = new Date(this.now() - this.settlementHoldMs).toISOString();
+      const uRes = await c.query(
+        `SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries
+         WHERE uid = $1 AND bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS') AND delta > 0
+           AND entry_type <> 'WITHDRAWAL_REFUND' AND created_at > $2`,
+        [uid, cutoffIso]
+      );
+      unsettledCoins = Number(uRes.rows[0]?.unsettled || 0);
+    }
+    return {
+      availableEarningsCoins: Math.max(0, earningsCoins - unsettledCoins),
+      unsettledCoins,
+      settlementHoldHours: Math.round(this.settlementHoldMs / 3600000)
+    };
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
@@ -4396,6 +4443,8 @@ export class PostgresLedgerStore {
       return {
         user,
         wallet,
+        // The number createPayoutRequest checks: earnings out of the settlement hold.
+        earningsAvailability: await this._earningsAvailabilityTx(c, uid, wallet),
         subscription: await this._subscriptionViewTx(c, uid),
         transactions: txRes.rows.map((e) => ({
           id: Number(e.id),
@@ -5365,18 +5414,9 @@ export class PostgresLedgerStore {
       }
 
       const total = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
-      let unsettled = 0;
-      if (this.settlementHoldMs > 0) {
-        const cutoffIso = new Date(this.now() - this.settlementHoldMs).toISOString();
-        const uRes = await c.query(
-          `SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries
-           WHERE uid = $1 AND bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS') AND delta > 0
-             AND entry_type <> 'WITHDRAWAL_REFUND' AND created_at > $2`,
-          [uid, cutoffIso]
-        );
-        unsettled = Number(uRes.rows[0]?.unsettled || 0);
-      }
-      const avail = Math.max(0, total - unsettled);
+      const availability = await this._earningsAvailabilityTx(c, uid, wallet);
+      const unsettled = availability.unsettledCoins;
+      const avail = availability.availableEarningsCoins;
       if (avail < coins) {
         const settling = unsettled > 0 && total >= coins;
         throw new CallEngineError(settling ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',

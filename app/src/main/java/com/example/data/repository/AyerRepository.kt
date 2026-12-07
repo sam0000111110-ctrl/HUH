@@ -32,6 +32,7 @@ import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.UserProfileReport
 import com.example.billing.PlayBillingManager
+import com.example.data.remote.EarningsAvailabilityDto
 import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
@@ -207,6 +208,14 @@ open class AyerRepository(
 
     private val _blockedUserIds = MutableStateFlow<Set<String>>(emptySet())
     val blockedUserIds = _blockedUserIds.asStateFlow()
+
+    /**
+     * The server's own answer to "what can be withdrawn now" - earnings out of the settlement hold.
+     * Null until the server sends one; the screen must not invent it from the buckets, because the
+     * hold lives only on the server.
+     */
+    private val _earningsAvailability = MutableStateFlow<EarningsAvailabilityDto?>(null)
+    val earningsAvailability = _earningsAvailability.asStateFlow()
 
     private val _subAgents = MutableStateFlow<List<SubAgentItem>>(emptyList())
     val subAgents = _subAgents.asStateFlow()
@@ -1120,6 +1129,7 @@ open class AyerRepository(
                 _featureFlags.value = body.featureFlags
                 _subscriptionStatus.value = body.subscription
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
+                _earningsAvailability.value = body.earningsAvailability
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_wallet_refresh_failed) }))

@@ -75,3 +75,38 @@ test('settlement hold: env controls it, 0 disables, garbage falls back to 48h', 
   for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `g_${i}` });
   assert.ok(await payout(store));
 });
+
+test('withdrawable: a payout request moves the coins out of the buckets, so they are not subtracted twice', async () => {
+  const { store, clock } = await setup();
+  for (let i = 0; i < 8; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `wb_${i}` });
+  clock.now += 49 * H;
+  const before = (await store.getWalletSummary('host1')).wallet;
+  const beforeEarnings = before.hostEarningsCoins + before.subAgentsEarningsCoins;
+  assert.ok(beforeEarnings >= 1000, `host needs enough earnings, has ${beforeEarnings}`);
+
+  await payout(store);
+  const after = (await store.getWalletSummary('host1')).wallet;
+  assert.equal(after.reservedPayoutCoins, 500, 'the request is what holds the coins');
+  assert.equal(
+    after.hostEarningsCoins + after.subAgentsEarningsCoins,
+    beforeEarnings - 500,
+    'the buckets no longer contain the requested coins, so a client showing them must not subtract the reserved amount again'
+  );
+  assert.ok(after.hostEarningsCoins + after.subAgentsEarningsCoins > 0, 'the host still has withdrawable earnings left');
+});
+
+test('withdrawable: the wallet summary reports the same availability the payout check enforces', async () => {
+  const { store } = await setup();
+  for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `av_${i}` });
+
+  const summary = await store.getWalletSummary('host1');
+  assert.ok(summary.earningsAvailability, 'the summary carries the availability');
+  assert.ok(summary.earningsAvailability.unsettledCoins > 0, 'fresh earnings are inside the hold');
+  assert.equal(summary.earningsAvailability.availableEarningsCoins, 0, 'nothing is withdrawable yet');
+
+  await assert.rejects(
+    payout(store),
+    (e) => e.code === 'EARNINGS_SETTLING' && e.details.availableEarnings === summary.earningsAvailability.availableEarningsCoins,
+    'the refusal quotes the number the summary showed'
+  );
+});
