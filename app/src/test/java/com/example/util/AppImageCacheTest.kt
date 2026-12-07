@@ -28,7 +28,10 @@ class AppImageCacheTest {
     fun `the loader keeps its disk cache in the directory sign-out clears`() {
         val cache = Coil.imageLoader(context).diskCache
         assertNotNull("the app has to hand Coil a cache it owns", cache)
-        assertEquals(AppImageCache.directory(context), cache!!.directory)
+        assertEquals(
+            AppImageCache.directory(context).canonicalPath,
+            cache!!.directory.canonicalPath
+        )
     }
 
     @Test
