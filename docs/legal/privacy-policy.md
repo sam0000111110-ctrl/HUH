@@ -61,13 +61,28 @@ We do not use your data for advertising. We do not sell it. The app has no adver
 | Provider | What it handles | Evidence |
 |---|---|---|
 | Google Firebase: Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check | Sign-in, profiles, chats, media files, notifications, crash data, abuse prevention | `app/build.gradle.kts:226-254` |
-| Google (Gemini through Firebase AI Logic) | Text you choose to translate | `AiTranslationService.kt` |
+| Google (Gemini through Firebase AI Logic) | The text of a message someone asks to translate. The message may be one they received from the other person in a private chat, so it can be their words, not the reader's | `ai/AiTranslationService.kt`, `PrivateChatScreen.kt` translate action |
 | LiveKit | Call and stream audio and video in transit, room details needed to connect | `backend/src/livekitJwt.js`, `CallLiveKitEngine.kt` |
 | Google Play | Purchases and subscriptions | `backend/src/playBillingVerifier.js` |
 | Our moderation provider: `[[Google Cloud Vision / Sightengine / OpenAI, or "none, built-in check only"]]` | The still frames from live streams and the result | `backend/src/moderationService.js`, `docs/PROVIDER_SETUP.md`. In production the server refuses to start without a provider or an explicit local check |
 | Our server hosting provider: `[[HOSTING PROVIDER AND REGION]]` | Our database and API | `deploy/`, `docker-compose` files |
 
 These providers process data for us. We have not set up any advertising or analytics provider.
+
+### Translating a message
+
+When you tap translate on a message, that message's text is sent to Google Gemini through Firebase AI
+Logic and the translation comes back. Two things follow from how the feature is built today, and this
+policy states them plainly rather than leaving them implied:
+
+- the message may have been written by the other person in the chat, so their words are sent even
+  though they did not ask for a translation and are not told that it happened;
+- there is no setting that turns this off. The only way to keep a message from being sent is not to
+  tap translate.
+
+Google processes that text as our service provider under its own terms for Firebase AI Logic. We do
+not use it for advertising and we do not keep the translation beyond the message it belongs to.
+`[[OWNER: confirm Google's retention for Firebase AI Logic and state it here]]`
 
 ## 6. Where it is stored and how it is protected
 Account and content data is in Google Cloud (Firestore and Storage). Money, call, moderation and account records are in our own PostgreSQL database on `[[HOSTING PROVIDER AND REGION]]`. Traffic uses HTTPS and the app refuses plain HTTP in release builds. [evidence: `network_security_config.xml`, https-only checks in `app/src/main/java/com/example/calls/`] Paid images are withheld from the buyer until payment is settled. [evidence: `routes/wallet.js` unlock flow] The app does not back itself up to the cloud. [evidence: `AndroidManifest.xml` `allowBackup="false"`]
