@@ -20,30 +20,58 @@ import com.google.firebase.auth.FirebaseAuth
 
 object AyerNotificationManager {
 
+    private const val PREFS_NAME = "ayer_notification_state"
+    private const val KEY_SIGNED_OUT = "signed_out"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
     /**
-     * Nothing is posted while nobody is signed in.
+     * Nothing is posted after a sign-out on this device.
      *
      * This is the only defence that survives a failed push-registration delete: a push that
      * arrives after sign-out, or a device whose token could not be removed offline, would
-     * otherwise ring and show a message preview for an account that has left the phone.
+     * otherwise ring and show a message preview for an account that has left the phone. It has to
+     * outlive the process too - signing out and then being killed by the system is the ordinary
+     * way a phone runs out of memory, and the flag coming back false there would reopen the leak.
      */
-    @Volatile private var signedOutThisSession = false
-
-    /** Called by the sign-out sequence: nothing is posted until someone signs in again. */
-    fun recordSignOut() {
-        signedOutThisSession = true
+    fun recordSignOut(context: Context) {
+        // commit(), not apply(): the process may be killed before the write is flushed, and this
+        // is the one line that has to be on disk before the sequence carries on.
+        prefs(context).edit().putBoolean(KEY_SIGNED_OUT, true).commit()
     }
 
-    private fun signedOut(): Boolean {
-        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-        if (user != null) {
-            signedOutThisSession = false
-            return false
+    /** Signs back in: from here a signed-in user may be notified again. */
+    fun clearSignOutMark(context: Context) {
+        prefs(context).edit().putBoolean(KEY_SIGNED_OUT, false).commit()
+    }
+
+    @Volatile private var authListenerRegistered = false
+
+    /**
+     * Turns posting back on the moment Firebase reports a signed-in user, including the restore of
+     * a persisted session at cold start. Doing it on the auth state instead of on the first
+     * notification keeps the pre-restore window - currentUser is still null there - from reading
+     * an old mark as "signed out".
+     */
+    fun observeAuthState(context: Context) {
+        if (authListenerRegistered) return
+        authListenerRegistered = true
+        val app = context.applicationContext
+        runCatching {
+            FirebaseAuth.getInstance().addAuthStateListener { auth ->
+                if (auth.currentUser != null) clearSignOutMark(app)
+            }
         }
-        // No current user is not the same as signed out. On a cold start Firebase has not restored
+    }
+
+    internal fun isSignedOut(context: Context): Boolean {
+        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (user != null) return false
+        // No current user is not the same as signed out: on a cold start Firebase has not restored
         // the persisted user yet, and a real push arriving in that window - a call, a message -
-        // must still ring. Only a sign-out this process actually performed turns posting off.
-        return signedOutThisSession
+        // must still ring. Only a sign-out recorded on this device turns posting off.
+        return prefs(context).getBoolean(KEY_SIGNED_OUT, false)
     }
     const val CHANNEL_ID_INFLUENCER_ALERTS = "ayer_influencer_alerts"
     const val CHANNEL_ID_CHAT_MESSAGES = "ayer_chat_messages"
@@ -131,7 +159,7 @@ object AyerNotificationManager {
         messageText: String,
         chatPartnerId: String? = null
     ) {
-        if (signedOut()) return
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -185,7 +213,7 @@ object AyerNotificationManager {
         missionTitle: String,
         rewardCoins: Int?
     ) {
-        if (signedOut()) return
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -239,7 +267,7 @@ object AyerNotificationManager {
         message: String,
         type: NotificationType
     ) {
-        if (signedOut()) return
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -301,7 +329,7 @@ object AyerNotificationManager {
             timeoutMs = 0L
         )
     ) {
-        if (signedOut()) return
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -444,7 +472,7 @@ object AyerNotificationManager {
         title: String,
         message: String
     ) {
-        if (signedOut()) return
+        if (isSignedOut(context)) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 

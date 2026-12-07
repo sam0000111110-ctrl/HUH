@@ -92,6 +92,17 @@ class SignOutSequenceTest {
     }
 
     @Test
+    fun `the sign-out mark is on disk, not only in the object`() {
+        AyerNotificationManager.recordSignOut(app)
+        val stored = app.getSharedPreferences("ayer_notification_state", Context.MODE_PRIVATE)
+        assertTrue(
+            "a restart has to remember the sign-out, so the mark cannot live only in memory",
+            stored.getBoolean("signed_out", false)
+        )
+        AyerNotificationManager.clearSignOutMark(app)
+    }
+
+    @Test
     fun `sign out finishes when clearing the account data throws`() {
         val throwingUserDao = object : UserDao by db.userDao() {
             override suspend fun clearAll() {

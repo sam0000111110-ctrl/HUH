@@ -810,6 +810,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         // Initialize OS notification channel
         AyerNotificationManager.initNotificationChannels(application)
+        AyerNotificationManager.observeAuthState(application)
 
         userProfile = repository.userProfile.stateIn(
             viewModelScope,
@@ -2967,8 +2968,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // offline that Firestore task never resolves: a user who taps sign out has to end
                 // up signed out on this device, and waiting on a dead network is not a reason to
                 // keep them signed in.
-                val pushCleared = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
-                    runCatching { repository.clearPushRegistration() }.getOrNull()
+                // clearPushRegistration already hands back a Result, so the timeout's own
+                // cancellation is what null means here: no inner runCatching to swallow it.
+                val pushCleared: Result<Unit>? = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                    repository.clearPushRegistration()
                 }
                 if (pushCleared == null) {
                     Log.w(
@@ -2989,7 +2992,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 runCatching { auth?.signOut() }.onFailure {
                     Log.w("AyerViewModel", "Could not sign out of Firebase; continuing the local sign-out", it)
                 }
-                AyerNotificationManager.recordSignOut()
+                AyerNotificationManager.recordSignOut(getApplication())
                 try {
                     repository.clearLocalSessionData()
                 } finally {
