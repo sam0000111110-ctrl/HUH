@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
@@ -15,7 +14,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * H97 and the missing-start-time case: the duration badge and the viewer-delta popup.
+ * H97, the rewritten test on its own, so it can be run against the component as it was before the
+ * fix. Nothing else is in this file: the startedAt tests from the real PR cannot compile against
+ * the pre-fix signature, and that is a different (already proven) point.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -23,29 +24,6 @@ class AnimatedViewerCounterTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
-
-    @Test
-    fun noStartTimeDrawsNoElapsedTimer() {
-        composeTestRule.setContent {
-            StreamLiveDurationBadge(startedAt = null)
-        }
-        composeTestRule.waitForIdle()
-
-        // Nothing at all: no timer icon, and no invented "00:00" standing in for a duration the
-        // server never reported.
-        composeTestRule.onNodeWithContentDescription("مدة البث").assertDoesNotExist()
-        composeTestRule.onNodeWithText("00:00").assertDoesNotExist()
-    }
-
-    @Test
-    fun knownStartTimeDrawsTheElapsedTimer() {
-        composeTestRule.setContent {
-            StreamLiveDurationBadge(startedAt = System.currentTimeMillis() - 65_000L)
-        }
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithContentDescription("مدة البث").assertExists()
-    }
 
     @Test
     fun deltaPopupDoesNotOutliveTheUpdateThatReplacedIt() {
@@ -56,14 +34,13 @@ class AnimatedViewerCounterTest {
         }
         composeTestRule.mainClock.advanceTimeBy(50)
 
-        // A rise starts the "+5" popup, which holds for a moment before hiding.
         composeTestRule.runOnIdle { count = 15 }
         composeTestRule.mainClock.advanceTimeBy(100)
         composeTestRule.onNodeWithText("+5").assertExists()
 
-        // A fall arrives while the popup is still holding. The update that showed it is
-        // cancelled, and the replacement has nothing to show: the popup must still go away.
-        composeTestRule.runOnIdle { count = 12 }
+        // A fall below the value the popup started from: a negative diff, which skips the block
+        // that would clear the flag.
+        composeTestRule.runOnIdle { count = 8 }
         composeTestRule.mainClock.advanceTimeBy(3_000)
 
         val stillThere = composeTestRule.onAllNodesWithText("+5").fetchSemanticsNodes().isNotEmpty()
