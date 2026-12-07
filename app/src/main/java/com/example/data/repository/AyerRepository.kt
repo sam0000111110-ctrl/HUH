@@ -93,6 +93,7 @@ import com.example.util.AgePolicyUtils
 import com.example.util.AppCopyFetch
 import com.example.util.AppCopyOverrides
 import com.example.util.AppCopyTable
+import com.example.util.FirestoreClients
 import com.example.util.SecurityUtils
 import com.example.util.SharedPreferencesAppCopyCache
 import com.example.util.trustedStreamStartMillis
@@ -702,22 +703,29 @@ open class AyerRepository(
      * reset, so the next person to sign in on the same phone inherited them.
      */
     suspend fun clearLocalSessionData() {
-        // Every step is on its own: one store that will not clear used to throw out of here and
-        // skip the rest, leaving the departed account's data on the device while the app reported
-        // a clean sign-out.
-        clearStep("stopObserving") { firestoreChatService.stopObserving() }
-        clearStep("users") { userDao.clearAll() }
-        clearStep("point_transactions") { transactionDao.clearAll() }
-        clearStep("notifications") { notificationDao.clearAll() }
-        clearStep("call_records") { callDao?.clearAllCallRecords() }
-        clearStep("call_admin_alerts") { callDao?.clearAllAlerts() }
-        clearStep("pending_writes") { pendingWriteDao?.clearAll() }
-        clearStep("engagement") { _engagementState.value = UserEngagementState() }
-        clearStep("blocked_users") { _blockedUserIds.value = emptySet() }
-        clearStep("sub_agents") { _subAgents.value = emptyList() }
-        clearStep("payouts") { _myPayouts.value = emptyList() }
-        clearStep("subscription") { _subscriptionStatus.value = null }
-        clearStep("daily_missions") { _dailyMissions.value = defaultDailyMissions }
+        try {
+            // Every step is on its own: one store that will not clear used to throw out of here and
+            // skip the rest, leaving the departed account's data on the device while the app
+            // reported a clean sign-out.
+            clearStep("stopObserving") { firestoreChatService.stopObserving() }
+            clearStep("users") { userDao.clearAll() }
+            clearStep("point_transactions") { transactionDao.clearAll() }
+            clearStep("notifications") { notificationDao.clearAll() }
+            clearStep("call_records") { callDao?.clearAllCallRecords() }
+            clearStep("call_admin_alerts") { callDao?.clearAllAlerts() }
+            clearStep("pending_writes") { pendingWriteDao?.clearAll() }
+            clearStep("engagement") { _engagementState.value = UserEngagementState() }
+            clearStep("blocked_users") { _blockedUserIds.value = emptySet() }
+            clearStep("sub_agents") { _subAgents.value = emptyList() }
+            clearStep("payouts") { _myPayouts.value = emptyList() }
+            clearStep("subscription") { _subscriptionStatus.value = null }
+            clearStep("daily_missions") { _dailyMissions.value = defaultDailyMissions }
+        } finally {
+            // Last, after every listener is gone: the cache on disk holds the chats and profile of
+            // the account that just left. It reports failure rather than throwing, so it cannot
+            // block the sign-out on a device with no network.
+            runCatching { FirestoreClients.resetAfterSignOut(context) }
+        }
     }
 
     /** One sign-out cleanup step. Reported, never thrown: the rest of the sequence still runs. */
