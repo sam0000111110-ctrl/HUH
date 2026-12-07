@@ -76,17 +76,19 @@ fun LiveStreamReportDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // label the user reads to the value the server receives. Child safety is first because it is
-    // the one the backend escalates to an urgent case, and it sends a token rather than the label.
+    // The label the user reads to the token the server receives. Child safety is first because it
+    // is the one the backend escalates to an urgent case. Every row sends a token now: six of them
+    // used to send `context.getString(...)`, so the server stored the Arabic label as the reason
+    // code and a wording change or a locale switch changed what was stored.
     val reportReasons = remember(context) {
         listOf(
             context.getString(R.string.report_reason_child_safety) to ReportReasons.CHILD_SAFETY,
-            context.getString(R.string.report_reason_inappropriate) to context.getString(R.string.report_reason_inappropriate),
-            context.getString(R.string.report_reason_harassment) to context.getString(R.string.report_reason_harassment),
-            context.getString(R.string.report_reason_scam) to context.getString(R.string.report_reason_scam),
-            context.getString(R.string.report_reason_violence) to context.getString(R.string.report_reason_violence),
-            context.getString(R.string.report_reason_impersonation) to context.getString(R.string.report_reason_impersonation),
-            context.getString(R.string.report_reason_other) to context.getString(R.string.report_reason_other)
+            context.getString(R.string.report_reason_inappropriate) to ReportReasons.INAPPROPRIATE,
+            context.getString(R.string.report_reason_harassment) to ReportReasons.HARASSMENT,
+            context.getString(R.string.report_reason_scam) to ReportReasons.SCAM,
+            context.getString(R.string.report_reason_violence) to ReportReasons.VIOLENCE,
+            context.getString(R.string.report_reason_impersonation) to ReportReasons.IMPERSONATION,
+            context.getString(R.string.report_reason_other) to ReportReasons.OTHER
         )
     }
 
