@@ -76,7 +76,14 @@ object AccountDeletionReauth {
     }
 }
 
-/** Web client id from the generated resources; null in builds that do not ship one. */
+/**
+ * Web client id from the generated resources; null in builds that do not ship one.
+ *
+ * The name is resolved at runtime, so R8's resource shrinker cannot see it and nothing keeps it in a
+ * release build. CI reads the shrinker's kept-resource table after the R8 build and fails when this
+ * string is missing, because a release that ships without it breaks Google sign-in and account
+ * deletion while every debug build works.
+ */
 fun resolveWebClientId(context: Context): String? {
     val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
     if (id == 0) return null

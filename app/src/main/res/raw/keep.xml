@@ -6,5 +6,10 @@
   runtime, so without this file a release build can ship without the gift animations and sounds
   while every debug build works. Keep every raw resource.
 -->
+<!--
+  The Google web client id is also read by name (resolveWebClientId), so the shrinker reports it as
+  "not reachable" and a release APK ships without it: Google sign-in and account deletion then fail
+  in release while every debug build works. Keep it for the same reason as the raw resources.
+-->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/*" />
+    tools:keep="@raw/*,@string/default_web_client_id" />
