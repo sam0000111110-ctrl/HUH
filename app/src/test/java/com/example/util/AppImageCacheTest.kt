@@ -8,6 +8,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,11 +29,13 @@ class AppImageCacheTest {
     fun `the loader keeps its disk cache in the directory sign-out clears`() {
         val cache = Coil.imageLoader(context).diskCache
         assertNotNull("the app has to hand Coil a disk cache", cache)
-        assertEquals(
-            "sign-out would clear one directory while the loader writes to another",
-            AppImageCache.directory(context).path,
-            cache!!.directory.toString()
-        )
+        // Both paths in the message: the point is that they are the same directory, and when they
+        // are not, the failure has to say which two.
+        val cleared = File(AppImageCache.directory(context).path).canonicalPath
+        val loader = File(cache!!.directory.toString()).canonicalPath
+        if (cleared != loader) {
+            fail("sign-out clears $cleared but the loader writes to $loader")
+        }
     }
 
     @Test
