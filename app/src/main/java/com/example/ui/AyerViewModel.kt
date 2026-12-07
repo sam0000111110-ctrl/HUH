@@ -110,6 +110,9 @@ private val signOutInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 /** How long the push-registration removal may take before sign-out stops waiting for it. */
 private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
 
+/** The Firestore cache delete, bounded: it scales with whatever the account cached. */
+private const val FIRESTORE_RESET_TIMEOUT_MS = 5_000L
+
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
     internal fun msg(@StringRes id: Int, vararg args: Any): String =
@@ -3020,6 +3023,19 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (credentialStateCleared == null) {
                 Log.w("AyerViewModel", "Timed out clearing the credential state; signing out anyway")
+            }
+            // Terminating the Firestore client and deleting its cache: the cache holds the departed
+            // account's chats and profile, and its size is whatever the account accumulated, so the
+            // delete can take as long as it likes. Bounded here, outside NonCancellable, where the
+            // bound can actually cancel its block. A timeout leaves the cache until the next
+            // attempt, which is a privacy regression for one launch rather than a hang.
+            val firestoreReset = withTimeoutOrNull(FIRESTORE_RESET_TIMEOUT_MS) {
+                FirestoreClients.resetAfterSignOut(getApplication())
+            }
+            if (firestoreReset == null) {
+                Log.w("AyerViewModel", "Timed out clearing the Firestore cache; signing out anyway")
+            } else if (firestoreReset.isFailure) {
+                Log.w("AyerViewModel", "Could not clear the Firestore cache; signing out anyway")
             }
             withContext(NonCancellable) {
                 runCatching { auth?.signOut() }.onFailure {
