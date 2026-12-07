@@ -77,3 +77,36 @@ test('when the current claims cannot be read nothing is written', async () => {
   assert.equal(res.skipped, true);
   assert.equal(writes.length, 0, 'a blind write would wipe the claims nobody asked to change');
 });
+
+test('an entitlement write sets vipActive and broadcastLevel', async () => {
+  const { bridge, writes } = bridgeWith({ ageVerified: true });
+  await bridge.syncUserClaims({ uid: 'u1', vipActive: true, broadcastLevel: 4 });
+  const claims = decode(writes[0]);
+  assert.equal(claims.vipActive, true);
+  assert.equal(claims.broadcastLevel, 4);
+  assert.equal(claims.ageVerified, true, 'an entitlement write must not drop ageVerified');
+});
+
+test('a lapse writes vipActive false rather than leaving the last true behind', async () => {
+  const { bridge, writes } = bridgeWith({ vipActive: true, broadcastLevel: 3 });
+  await bridge.syncUserClaims({ uid: 'u1', vipActive: false, broadcastLevel: 3 });
+  const claims = decode(writes[0]);
+  assert.equal(claims.vipActive, false);
+  assert.equal(claims.broadcastLevel, 3);
+});
+
+test('a write that does not carry entitlements leaves them alone', async () => {
+  const { bridge, writes } = bridgeWith({ vipActive: true, broadcastLevel: 2 });
+  await bridge.syncUserClaims({ uid: 'u1', status: 'ACTIVE' });
+  const claims = decode(writes[0]);
+  assert.equal(claims.vipActive, true);
+  assert.equal(claims.broadcastLevel, 2);
+});
+
+test('a revocation writes broadcastLevel 0 and clears the old rank', async () => {
+  const { bridge, writes } = bridgeWith({ vipActive: true, broadcastLevel: 5 });
+  await bridge.syncUserClaims({ uid: 'u1', broadcastLevel: 0 });
+  const claims = decode(writes[0]);
+  assert.equal(claims.broadcastLevel, 0);
+  assert.equal(claims.vipActive, true, 'a level write must not touch the subscription claim');
+});

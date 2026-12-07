@@ -17,6 +17,7 @@ import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js'
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { buildPricingView } from './pricingCatalog.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
+import { entitlementClaimsFrom } from './entitlementClaims.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
@@ -265,9 +266,42 @@ export function createCallServer({
     roomCloser: (roomName) => roomClient.deleteRoom(roomName),
     sessionRecorder: async (session) => {
       const store = await getLedger();
-      return store.recordBroadcastSession(session);
+      const recorded = await store.recordBroadcastSession(session);
+      // A finished session can move the badge level, and the level is a token claim.
+      if (recorded && !recorded.duplicate) {
+        // A finished session is a level moment: a level that came out unusable is written as 0,
+        // not skipped, or a demoted host keeps the old rank on the token.
+        await syncEntitlementClaims(session.hostUid, {
+          badgeLevel: Number.isInteger(recorded.currentLevel) ? recorded.currentLevel : null
+        });
+      }
+      return recorded;
     }
   });
+
+
+  /**
+   * Puts the two entitlement claims on the account's ID token, from the ledger's own truth.
+   *
+   * The stream-chat rule reads `vipActive` and `broadcastLevel` from the token, so they have to be
+   * written where those values change and nowhere else. A failure here never fails the caller's
+   * request: the badge is a display, and a missing claim degrades to no badge rather than to a
+   * false one.
+   */
+  async function syncEntitlementClaims(uid, { subscription, badgeLevel } = {}) {
+    if (!adminBridge || !uid) return null;
+    try {
+      const claims = entitlementClaimsFrom({ subscription, badgeLevel });
+      const result = await adminBridge.syncUserClaims({ uid, ...claims });
+      if (result && result.skipped) {
+        logger.warn('entitlement_claims_skipped', { uid, reason: result.reason || 'unknown' });
+      }
+      return result;
+    } catch (e) {
+      logger.warn('entitlement_claims_sync_failed', { uid, error: String(e?.message || e) });
+      return null;
+    }
+  }
 
   let sharedPool = pool || null;
   let poolPromise = sharedPool ? Promise.resolve(sharedPool) : null;
@@ -760,6 +794,7 @@ export function createCallServer({
           if (ends[t]) {
             try {
               const out = await activeLedger.voidSubscription({ purchaseToken: subNote.purchaseToken, reason: ends[t][0], clawback: ends[t][1] });
+              if (out?.uid) await syncEntitlementClaims(out.uid, { subscription: out.subscription });
               return sendJson(res, 200, { ok: true, subscriptionVoided: out });
             } catch (err) {
               if (err?.code === 'SUBSCRIPTION_NOT_FOUND') return sendJson(res, 200, { ok: true, ignored: true, reason: 'SUBSCRIPTION_NOT_GRANTED' });
@@ -781,6 +816,7 @@ export function createCallServer({
               // A voided purchase may be a subscription order rather than a coin pack.
               try {
                 const out = await activeLedger.voidSubscription({ purchaseToken: targetPurchaseToken, reason: voidReason, clawback: true });
+              if (out?.uid) await syncEntitlementClaims(out.uid, { subscription: out.subscription });
                 return sendJson(res, 200, { ok: true, subscriptionVoided: out });
               } catch (subErr) {
                 if (subErr?.code !== 'SUBSCRIPTION_NOT_FOUND') throw subErr;
@@ -1067,13 +1103,16 @@ export function createCallServer({
 
         if (!verified.active) {
           // Google says this subscription is not currently paid for. The app must not show an
-          // active membership, and nothing is granted.
+          // active membership, and nothing is granted. The token claim follows the same truth, so
+          // a lapsed membership loses the badge instead of keeping the last true.
+          const lapsed = await activeLedger.getSubscription(user.uid);
+          await syncEntitlementClaims(user.uid, { subscription: lapsed });
           return sendJson(res, 200, {
             active: false,
             state: verified.state,
             creditedCoins: 0,
             duplicate: false,
-            subscription: await activeLedger.getSubscription(user.uid)
+            subscription: lapsed
           });
         }
 
@@ -1101,6 +1140,7 @@ export function createCallServer({
           fetchImpl
         }).catch(() => ({ acknowledged: false }));
 
+        await syncEntitlementClaims(user.uid, { subscription: await activeLedger.getSubscription(user.uid) });
         return sendJson(res, 200, { ...granted, active: true, state: verified.state, acknowledged: Boolean(ack?.acknowledged) });
       }
 
@@ -2118,6 +2158,16 @@ export function createCallServer({
             reviewerUid: user.uid,
             levels: body.levels
           });
+          // Rewriting the table can demote anyone who was on it, and the level is a token claim.
+          // Every affected account is rewritten now instead of keeping its old rank until its next
+          // session. The list is the admin badge list, so it is capped like that list is; the
+          // backfill pass covers everyone else.
+          const affected = await activeLedger.listBadgeUsers({ phoneOnly: false });
+          for (const badgeUser of affected) {
+            await syncEntitlementClaims(badgeUser.uid, {
+              badgeLevel: Number.isInteger(badgeUser.currentLevel) ? badgeUser.currentLevel : null
+            });
+          }
           return sendJson(res, 200, { levels });
         }
 
