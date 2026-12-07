@@ -6116,12 +6116,8 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
-    const res = await this._withTx(async (c) => c.query(
-      `SELECT * FROM media_refund_requests ${status ? 'WHERE status = $1' : ''} ORDER BY created_at DESC LIMIT ${status ? 2 : 1}`,
-      status ? [status, limit] : [limit]
-    ));
-    const rows = res.rows.map((r) => ({
+  _mapMediaRefundRequest(r) {
+    return {
       id: r.id,
       messageId: r.message_id,
       buyerUid: r.buyer_uid,
@@ -6133,8 +6129,21 @@ export class PostgresLedgerStore {
       decidedAtMs: r.decided_at ? new Date(r.decided_at).getTime() : null,
       reviewerUid: r.reviewer_uid,
       note: r.note || ''
-    }));
-    return { rows, status };
+    };
+  }
+
+  async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
+    // The limit has to be a bound parameter, not a number pasted into the text: sending it as a
+    // second parameter to a statement with one placeholder makes Postgres refuse the whole query
+    // ("bind message supplies 2 parameters, but prepared statement requires 1"), so the admin
+    // refund queue answered 500 every time it was asked for a status.
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT));
+    const params = status ? [status, safeLimit] : [safeLimit];
+    const res = await this._withTx(async (c) => c.query(
+      `SELECT * FROM media_refund_requests ${status ? 'WHERE status = $1' : ''} ORDER BY created_at DESC LIMIT $${status ? 2 : 1}`,
+      params
+    ));
+    return { rows: res.rows.map((r) => this._mapMediaRefundRequest(r)), status };
   }
 
   async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '' }) {
@@ -6142,7 +6151,7 @@ export class PostgresLedgerStore {
       const res = await c.query(`SELECT * FROM media_refund_requests WHERE id = $1 FOR UPDATE`, [requestId]);
       if (res.rowCount === 0) throw new CallEngineError('REFUND_REQUEST_NOT_FOUND', 'طلب الاسترداد غير موجود', 404);
       const request = res.rows[0];
-      if (request.status !== 'PENDING') return { duplicate: true, request };
+      if (request.status !== 'PENDING') return { duplicate: true, request: this._mapMediaRefundRequest(request) };
       let refund = null;
       let status = approve ? 'APPROVED' : 'REJECTED';
       let storedNote = String(note || '');
@@ -6166,7 +6175,8 @@ export class PostgresLedgerStore {
         `UPDATE media_refund_requests SET status = $1, note = $2, reviewer_uid = $3, decided_at = NOW() WHERE id = $4 RETURNING *`,
         [status, storedNote, reviewerUid, requestId]
       );
-      return { request: upd.rows[0], refund };
+      // Same shape the queue returns, so the caller reads one contract whichever store answered.
+      return { request: this._mapMediaRefundRequest(upd.rows[0]), refund };
     });
   }
 
