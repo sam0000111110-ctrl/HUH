@@ -59,10 +59,20 @@ object AyerInAppReviewManager {
         val cachedInfo = preWarmReviewInfo
 
         if (cachedInfo != null) {
-            val flow = manager.launchReviewFlow(activity, cachedInfo)
-            flow.addOnCompleteListener { _ ->
-                Log.d(TAG, "Google Play In-App review flow finished")
-                preWarmReviewInfo = null
+            // A ReviewInfo is tied to the request that produced it and is single-use, so it is
+            // cleared the moment it is handed to the launch, not after a success that may never
+            // come. A stale one left cached is a tap that does nothing.
+            preWarmReviewInfo = null
+            manager.launchReviewFlow(activity, cachedInfo).addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    Log.d(TAG, "Google Play In-App review flow finished")
+                } else {
+                    // The sheet closed and nothing appeared: a failed launch used to be
+                    // indistinguishable from a completed review. The tap still has to do
+                    // something the user can see.
+                    Log.w(TAG, "In-app review launch failed: ${task.exception?.message}")
+                    openPlayStoreFallback(activity)
+                }
                 onComplete()
             }
         } else {
@@ -70,9 +80,13 @@ object AyerInAppReviewManager {
             request.addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     val reviewInfo = task.result
-                    val flow = manager.launchReviewFlow(activity, reviewInfo)
-                    flow.addOnCompleteListener { _ ->
-                        Log.d(TAG, "Google Play In-App review flow completed successfully")
+                    manager.launchReviewFlow(activity, reviewInfo).addOnCompleteListener { launch ->
+                        if (launch.isSuccessful) {
+                            Log.d(TAG, "Google Play In-App review flow completed successfully")
+                        } else {
+                            Log.w(TAG, "In-app review launch failed: ${launch.exception?.message}")
+                            openPlayStoreFallback(activity)
+                        }
                         onComplete()
                     }
                 } else {
