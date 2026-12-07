@@ -626,6 +626,13 @@ test("A live chat message cannot carry a VIP sticker label, but ordinary bracket
   await assertFails(post("m10", "🦁 [LION ROAR 500X] 🦁"));
   await assertFails(post("m11", "⚡ [AYER UNSTOPPABLE] ⚡"));
   await assertFails(post("m12", "hello [VIP HOST KING] there"));
+
+  // A newline used to be enough to slip the label past the pattern: `matches` anchors the whole
+  // string and `.` does not cross a line break, so `.*` never reached the label on line two.
+  await assertFails(post("m13", "hi\n[VIP HOST KING]"));
+  await assertFails(post("m14", "[VIP HOST KING]\nthanks"));
+  await assertFails(post("m15", "line one\r\nline two [AYER UNSTOPPABLE]"));
+  await assertFails(post("m16", "a\u2028[LEGENDARY SUPPORTER]"));
 });
 
 test("A message may only carry the entitlement and level its sender's token claims allow", async () => {
