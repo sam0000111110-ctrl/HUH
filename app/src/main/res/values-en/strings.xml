@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 A daily mission is ready to claim!</string>
     <string name="nm_mission_ready_text">You completed %1$s. Tap to claim +%2$d free points 💎</string>
     <string name="nm_mission_ready_big">You completed %1$s. Tap to claim +%2$d free points and an instant balance in your wallet.</string>
+    <string name="nm_mission_ready_text_no_amount">You completed %1$s. Tap to claim your reward 💎</string>
+    <string name="nm_mission_ready_big_no_amount">You completed %1$s. Tap to claim your mission reward and an instant balance in your wallet.</string>
     <string name="nm_type_referral">New referral 👥</string>
     <string name="nm_type_commission">Commission payout 💰</string>
     <string name="nm_type_withdrawal">Earnings withdrawal 🏦</string>

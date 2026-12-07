@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 Uma missão diária está pronta para resgatar!</string>
     <string name="nm_mission_ready_text">Você concluiu %1$s. Toque para resgatar +%2$d pontos grátis 💎</string>
     <string name="nm_mission_ready_big">Você concluiu %1$s. Toque para resgatar +%2$d pontos grátis e saldo na hora.</string>
+    <string name="nm_mission_ready_text_no_amount">Você concluiu %1$s. Toque para resgatar sua recompensa 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Você concluiu %1$s. Toque para resgatar a recompensa da missão e saldo na hora.</string>
     <string name="nm_type_referral">Nova indicação 👥</string>
     <string name="nm_type_commission">Pagamento de comissão 💰</string>
     <string name="nm_type_withdrawal">Saque de ganhos 🏦</string>

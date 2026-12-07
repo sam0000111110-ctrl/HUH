@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">¡Una misión diaria lista para reclamar!</string>
     <string name="nm_mission_ready_text">Completaste %1$s. Toca para reclamar +%2$d puntos gratis 💎</string>
     <string name="nm_mission_ready_big">Completaste %1$s. Toca para reclamar +%2$d puntos gratis y saldo al instante.</string>
+    <string name="nm_mission_ready_text_no_amount">Completaste %1$s. Toca para reclamar tu recompensa 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Completaste %1$s. Toca para reclamar la recompensa de la misión y saldo al instante.</string>
     <string name="nm_type_referral">Nuevo referido 👥</string>
     <string name="nm_type_commission">Pago de comisión 💰</string>
     <string name="nm_type_withdrawal">Retiro de ganancias 🏦</string>

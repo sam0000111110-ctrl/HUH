@@ -147,10 +147,15 @@ object AyerNotificationManager {
         } catch (_: SecurityException) {}
     }
 
+    /**
+     * [rewardCoins] is the amount the server said the mission pays. Null means the push did not
+     * carry one, and then the notification says nothing about coins: a number nothing computed is
+     * worse than no number.
+     */
     fun sendDailyMissionReadyNotification(
         context: Context,
         missionTitle: String,
-        rewardCoins: Int
+        rewardCoins: Int?
     ) {
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
@@ -170,8 +175,22 @@ object AyerNotificationManager {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_DAILY_MISSIONS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(context.getString(R.string.nm_mission_ready_title))
-            .setContentText(context.getString(R.string.nm_mission_ready_text, missionTitle, rewardCoins))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.nm_mission_ready_big, missionTitle, rewardCoins)))
+            .setContentText(
+                if (rewardCoins != null) {
+                    context.getString(R.string.nm_mission_ready_text, missionTitle, rewardCoins)
+                } else {
+                    context.getString(R.string.nm_mission_ready_text_no_amount, missionTitle)
+                }
+            )
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    if (rewardCoins != null) {
+                        context.getString(R.string.nm_mission_ready_big, missionTitle, rewardCoins)
+                    } else {
+                        context.getString(R.string.nm_mission_ready_big_no_amount, missionTitle)
+                    }
+                )
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSound(soundUri)

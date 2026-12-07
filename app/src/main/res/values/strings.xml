@@ -1359,6 +1359,8 @@
     <string name="nm_mission_ready_title">🎁 مهمة يومية جاهزة للاستلام!</string>
     <string name="nm_mission_ready_text">أكملت %1$s بنجاح! اضغط لاستلام +%2$d نقطة مجانية 💎</string>
     <string name="nm_mission_ready_big">أكملت %1$s بنجاح! اضغط لاستلام +%2$d نقطة مجانية ورصيد فوري في محفظتك.</string>
+    <string name="nm_mission_ready_text_no_amount">أكملت %1$s بنجاح! اضغط لاستلام مكافأتك 💎</string>
+    <string name="nm_mission_ready_big_no_amount">أكملت %1$s بنجاح! اضغط لاستلام مكافأة المهمة اليومية ورصيد فوري في محفظتك.</string>
     <string name="nm_type_referral">إحالة جديدة 👥</string>
     <string name="nm_type_commission">دفعة عمولة 💰</string>
     <string name="nm_type_withdrawal">سحب أرباح 🏦</string>

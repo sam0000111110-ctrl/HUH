@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 Misi harian siap diambil!</string>
     <string name="nm_mission_ready_text">Kamu menyelesaikan %1$s. Ketuk untuk +%2$d poin gratis 💎</string>
     <string name="nm_mission_ready_big">Kamu menyelesaikan %1$s. Ketuk untuk +%2$d poin gratis dan saldo langsung.</string>
+    <string name="nm_mission_ready_text_no_amount">Kamu menyelesaikan %1$s. Ketuk untuk mengambil hadiahmu 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Kamu menyelesaikan %1$s. Ketuk untuk mengambil hadiah misi dan saldo langsung.</string>
     <string name="nm_type_referral">Referal baru 👥</string>
     <string name="nm_type_commission">Pembayaran komisi 💰</string>
     <string name="nm_type_withdrawal">Penarikan penghasilan 🏦</string>
