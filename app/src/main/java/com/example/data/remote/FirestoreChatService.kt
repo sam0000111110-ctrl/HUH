@@ -573,6 +573,32 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
+    /**
+     * Records on the report itself that the backend escalation never landed, so a child-safety
+     * report that reached the queue but not the urgent path is visible in the console without a
+     * device log and survives the app being closed.
+     *
+     * Only these three fields are written. The rules let the reporter change nothing else on the
+     * document, so the queue's own status stays untouchable by the person who filed the report.
+     */
+    suspend fun markReportEscalationFailed(reportId: String, atMs: Long, code: String) {
+        val fs = firestore ?: return
+        runCatching {
+            fs.collection("reports")
+                .document(reportId)
+                .update(
+                    mapOf(
+                        "escalationFailed" to true,
+                        "escalationFailedAt" to com.google.firebase.Timestamp(java.util.Date(atMs)),
+                        "escalationErrorCode" to code.take(64)
+                    )
+                )
+                .await()
+        }.onFailure { e ->
+            Log.w("FirestoreChatService", "escalation gap not recorded on report $reportId: ${e.message}")
+        }
+    }
+
     // ==========================================================
     // Phase E: Friends, Privacy Settings, Blocks & Private Chat
     // ==========================================================
