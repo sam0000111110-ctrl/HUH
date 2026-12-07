@@ -527,7 +527,7 @@ fun AgenciesScreen(
         }
 
         if (selectedTab == 0) {
-            agenciesSubAgentsTab(subAgentsList, userProfile)
+            agenciesSubAgentsTab(subAgentsList)
         } else if (selectedTab == 1) {
             agenciesNotificationsTab(notifications, unreadNotificationCount, viewModel, onOpenNotificationCenter)
         } else {

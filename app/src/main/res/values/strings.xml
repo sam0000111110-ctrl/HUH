@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">مرجع الحوالة: %1$s</string>
     <string name="agency_reviewer_note">ملاحظة الإدارة: %1$s</string>
     <string name="agency_country_line">الدولة: %1$s</string>
-    <string name="agency_your_commission">عمولتك (%1$d%%)</string>
+    <string name="agency_your_commission">عمولتك</string>
     <string name="agency_payout_history">سجل طلبات السحب (%1$d)</string>
     <string name="agency_commission_note">ستحصل على عمولة بنسبة %1$d%% من أرباح مضيفي الوكيل الفرعي وفق لوائح الوكالة المعتمدة.</string>
     <string name="agency_call_admin_button">إدارة المكالمات ومراقبتها (الميزانية)</string>

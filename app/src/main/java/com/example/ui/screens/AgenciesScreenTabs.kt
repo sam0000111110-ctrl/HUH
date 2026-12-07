@@ -53,13 +53,10 @@ import com.example.ui.theme.HuhTheme
 // Tab bodies of AgenciesScreen, moved out verbatim. They stay LazyListScope extensions
 // so the LazyColumn item DSL keeps working; every captured value arrives as a parameter.
 
-internal fun LazyListScope.agenciesSubAgentsTab(subAgentsList: List<SubAgentItem>, userProfile: UserProfile) {
+internal fun LazyListScope.agenciesSubAgentsTab(subAgentsList: List<SubAgentItem>) {
     // Sub Agents list
     items(subAgentsList) { subAgent ->
-        SubAgentCard(
-            item = subAgent,
-            commissionPercent = userProfile.agentCommissionPercent
-        )
+        SubAgentCard(item = subAgent)
         Spacer(modifier = Modifier.height(10.dp))
     }
 }

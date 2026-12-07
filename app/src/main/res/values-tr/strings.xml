@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Havale referansı: %1$s</string>
     <string name="agency_reviewer_note">Yönetim notu: %1$s</string>
     <string name="agency_country_line">Ülke: %1$s</string>
-    <string name="agency_your_commission">Komisyonunuz (%%%1$d)</string>
+    <string name="agency_your_commission">Komisyonunuz</string>
     <string name="agency_payout_history">Ödeme geçmişi (%1$d)</string>
     <string name="agency_commission_note">Onaylı ajans kurallarına göre alt temsilcinin sunucu kazançlarından %%%1$d komisyon alırsınız.</string>
     <string name="agency_call_admin_button">Çağrı Yönetimi ve İzleme (bütçe)</string>

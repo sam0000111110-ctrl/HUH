@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">ट्रांसफ़र संदर्भ: %1$s</string>
     <string name="agency_reviewer_note">टीम नोट: %1$s</string>
     <string name="agency_country_line">देश: %1$s</string>
-    <string name="agency_your_commission">आपका कमीशन (%1$d%%)</string>
+    <string name="agency_your_commission">आपका कमीशन</string>
     <string name="agency_payout_history">भुगतान इतिहास (%1$d)</string>
     <string name="agency_commission_note">स्वीकृत एजेंसी नियमों के अनुसार सब-एजेंट के होस्ट की कमाई पर आपको %1$d%% कमीशन मिलेगा।</string>
     <string name="agency_call_admin_button">कॉल प्रबंधन और निगरानी (बजट)</string>
