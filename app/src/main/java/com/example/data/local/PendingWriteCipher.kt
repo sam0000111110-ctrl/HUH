@@ -45,7 +45,15 @@ class PendingWriteCipher(private val keyProvider: () -> SecretKey) {
      * empty write to the server.
      */
     fun decrypt(stored: String): String? {
-        if (!stored.startsWith(PREFIX)) return stored
+        if (!stored.startsWith(PREFIX)) {
+            // A value carrying some other version was written by a build that knew a format this
+            // one does not. Handing it back unchanged would replay the encoded blob as the payload.
+            if (VERSIONED_PREFIX.containsMatchIn(stored)) {
+                Log.w("PendingWriteCipher", "a queued write uses an unknown payload format")
+                return null
+            }
+            return stored
+        }
         return runCatching {
             val bytes = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
             if (bytes.size <= IV_BYTES) return null
@@ -63,6 +71,7 @@ class PendingWriteCipher(private val keyProvider: () -> SecretKey) {
 
     companion object {
         private const val PREFIX = "v1:"
+        private val VERSIONED_PREFIX = Regex("^v\\d+:")
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12
         private const val TAG_BITS = 128

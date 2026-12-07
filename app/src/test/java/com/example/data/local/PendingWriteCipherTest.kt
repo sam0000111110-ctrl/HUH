@@ -60,4 +60,9 @@ class PendingWriteCipherTest {
         assertNull(cipher.decrypt("v1:not-base64!!"))
         assertNull(cipher.decrypt("v1:"))
     }
+
+    @Test
+    fun `a payload written by a newer format is not replayed verbatim`() {
+        assertNull("an unknown version must not be sent to the server as if it were the payload", cipher.decrypt("v2:AAAA"))
+    }
 }
