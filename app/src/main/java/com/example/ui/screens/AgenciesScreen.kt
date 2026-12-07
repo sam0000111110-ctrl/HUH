@@ -798,7 +798,7 @@ fun AgenciesScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Call Management & Monitoring 📊", fontSize = 11.sp, color = AyerCyan, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.agency_open_call_admin), fontSize = 11.sp, color = AyerCyan, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

@@ -473,6 +473,7 @@
     <string name="agency_clips_body">Yönetici, ana ekrandaki radar şeridinde görünen 4 saniyelik hareketli klibi olan bir temsilci yayını ekleyebilir veya onaylayabilir.</string>
     <string name="agency_add_clip">+ Şeride 4 sn\'lik ajans yayını ekle</string>
     <string name="agency_save_ratio">Yeni oranı yöneticiden kaydet</string>
+    <string name="agency_open_call_admin">Arama yönetimi ve izleme</string>
     <string name="agency_close">Kapat</string>
     <string name="agency_sample_name">Uluslararası Yıldızlar Ajansı</string>
     <string name="agency_clip_exclusive">Onaylı özel yayın klibi ⚡</string>

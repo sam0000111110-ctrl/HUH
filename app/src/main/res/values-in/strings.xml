@@ -473,6 +473,7 @@
     <string name="agency_clips_body">Admin dapat menambah atau menyetujui siaran agen dengan klip animasi 4 detik yang tampil di bilah radar pada layar utama.</string>
     <string name="agency_add_clip">+ Tambah siaran agensi 4 dtk ke bilah</string>
     <string name="agency_save_ratio">Simpan tarif baru dari admin</string>
+    <string name="agency_open_call_admin">Manajemen dan pemantauan panggilan</string>
     <string name="agency_close">Tutup</string>
     <string name="agency_sample_name">Agensi Bintang Internasional</string>
     <string name="agency_clip_exclusive">Klip siaran eksklusif disetujui ⚡</string>
