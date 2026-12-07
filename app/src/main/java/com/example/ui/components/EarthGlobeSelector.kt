@@ -127,8 +127,10 @@ fun EarthGlobeSelector(
                     // event while the finger was down, so a drag across the globe fired
                     // onCountrySelected dozens of times with a different country each time.
                     .pointerInput(rotationX, rotationY) {
+                        // `size` on its own resolves to this composable's Dp parameter, not to the
+                        // pointer input area, so the radius is read off the receiver explicitly.
+                        val radius = this.size.width / 2f
                         detectTapGestures { offset ->
-                            val radius = size.width / 2f
                             val point = globePointToLatLon(
                                 x = offset.x,
                                 y = offset.y,
