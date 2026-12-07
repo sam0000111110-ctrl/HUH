@@ -756,10 +756,14 @@ data class LiveStreamDto(
     val startedAtMs: Long = 0L,
     /**
      * True when the server did not know when the room actually started and stamped an estimate
-     * once. An estimated value is a number, so it is not enough for the field to be nullable: the
-     * badge must draw no timer from it at all.
+     * once; false when the start is the room's own; null when the payload did not say.
+     *
+     * Nullable on purpose. The field used to be a non-null Boolean with a default, and this
+     * module's Moshi honours Kotlin defaults, so a payload that stopped carrying the key would
+     * have read as "a real start" - the client would have drawn a timer from a number nobody
+     * measured. Absence now means "no timer", which is the fail-closed direction.
      */
-    val startedAtEstimated: Boolean = false
+    val startedAtEstimated: Boolean? = null
 )
 
 @Keep

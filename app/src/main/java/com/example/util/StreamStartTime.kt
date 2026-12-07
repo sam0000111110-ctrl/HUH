@@ -9,5 +9,5 @@ package com.example.util
  * number, so a nullable field alone would let the badge count from it and display a
  * truthful-looking duration nobody measured. Estimated means no timer.
  */
-internal fun trustedStreamStartMillis(startedAtMs: Long, estimated: Boolean): Long? =
-    startedAtMs.takeIf { it > 0L && !estimated }
+internal fun trustedStreamStartMillis(startedAtMs: Long, estimated: Boolean?): Long? =
+    startedAtMs.takeIf { it > 0L && estimated == false }
