@@ -473,6 +473,7 @@
     <string name="agency_clips_body">Um admin pode adicionar ou aprovar uma transmissão de agente com um clipe animado de 4 segundos que aparece na faixa do radar na tela inicial.</string>
     <string name="agency_add_clip">+ Adicionar transmissão de agência de 4 s à faixa</string>
     <string name="agency_save_ratio">Salvar a nova taxa pelo admin</string>
+    <string name="agency_open_call_admin">Gestão e monitoramento de chamadas</string>
     <string name="agency_close">Fechar</string>
     <string name="agency_sample_name">Agência Estrelas Internacionais</string>
     <string name="agency_clip_exclusive">Clipe exclusivo de transmissão aprovado ⚡</string>

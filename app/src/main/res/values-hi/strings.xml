@@ -473,6 +473,7 @@
     <string name="agency_clips_body">एडमिन होम स्क्रीन के रडार स्ट्रिप में दिखने वाला 4 सेकंड का एनिमेटेड क्लिप वाला एजेंट स्ट्रीम जोड़ या स्वीकृत कर सकता है।</string>
     <string name="agency_add_clip">+ स्ट्रिप में 4 सेकंड का एजेंसी स्ट्रीम जोड़ें</string>
     <string name="agency_save_ratio">एडमिन से नई दर सेव करें</string>
+    <string name="agency_open_call_admin">कॉल प्रबंधन और निगरानी</string>
     <string name="agency_close">बंद करें</string>
     <string name="agency_sample_name">इंटरनेशनल स्टार्स एजेंसी</string>
     <string name="agency_clip_exclusive">स्वीकृत एक्सक्लूसिव स्ट्रीम क्लिप ⚡</string>
