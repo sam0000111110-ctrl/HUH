@@ -128,7 +128,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         return msg(resId)
     }
-    internal val repository: AyerRepository
+    internal var repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
     val userProfile: StateFlow<UserProfile?>
