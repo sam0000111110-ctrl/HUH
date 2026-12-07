@@ -17,10 +17,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.LiveStreamRoom
@@ -1182,6 +1189,9 @@ fun Real3DGlobe(
  * - Pulsating global live transmission waves radiating across world capitals.
  * - Contrast-optimized scrim for readability of live stream cards and UI components.
  */
+/** More markers than this and the orbit reads as a ring of text instead of a lobby. */
+private const val MAX_GLOBE_STREAM_MARKERS = 8
+
 @Composable
 fun LiveStreamGlobeBackground(
     modifier: Modifier = Modifier,
@@ -1298,6 +1308,46 @@ fun LiveStreamGlobeBackground(
                 enableGestures = enableGestures,
                 idleRotationDurationMillis = rotationSpeedDurationMillis
             )
+
+            // The rooms this lobby is showing, on the globe.
+            //
+            // `backgroundStreams` and `onSelectStream` were accepted here and never used: a caller
+            // that passed its rooms got an empty globe and no error, and the parameter names
+            // promised otherwise. Each room is now a marker on the orbit carrying the host's name,
+            // and tapping it opens that room.
+            if (backgroundStreams.isNotEmpty() && onSelectStream != null) {
+                val shown = backgroundStreams.take(MAX_GLOBE_STREAM_MARKERS)
+                Box(modifier = Modifier.size(globeSize * 1.4f)) {
+                    shown.forEachIndexed { index, stream ->
+                        val angle = (2.0 * PI * index / shown.size).toFloat()
+                        val orbit = globeSize.value * 0.52f
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .offset(x = (cos(angle) * orbit).dp, y = (sin(angle) * orbit).dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xCC0B1220))
+                                .clickable { onSelectStream.invoke(stream) }
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .testTag("globe_stream_marker_${stream.id}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(AyerGold, CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stream.hostName.ifBlank { stream.title },
+                                fontSize = 9.sp,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
 
             // Broadcast Waves radiating from Globe Center
             Canvas(modifier = Modifier.size(globeSize * 1.8f)) {
