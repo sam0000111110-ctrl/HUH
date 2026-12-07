@@ -201,7 +201,7 @@ fun AgenciesScreen(
             }
         }
 
-        // Hero Agent VIP Header
+        // Agent portal header
         item {
             Card(
                 modifier = Modifier
@@ -261,20 +261,6 @@ fun AgenciesScreen(
                                             fontWeight = FontWeight.Black,
                                             color = Color.White
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Surface(
-                                            color = AyerGold.copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold)
-                                        ) {
-                                            Text(
-                                                text = "VIP Agent",
-                                                color = AyerGold,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
                                     }
                                     Text(
                                         text = stringResource(R.string.agency_line, userProfile.agencyName),
