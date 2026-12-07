@@ -132,9 +132,13 @@ object AyerNotificationManager {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
+        // Keyed on the conversation, not on the sender display name: two people with the same
+        // display name used to overwrite each other, and a rename produced a second notification
+        // for the same chat.
+        val notificationKey = chatPartnerId?.takeIf { it.isNotBlank() } ?: senderName
         try {
             NotificationManagerCompat.from(context).notify(
-                ("chat_$senderName".hashCode()),
+                "chat_$notificationKey".hashCode(),
                 builder.build()
             )
         } catch (_: SecurityException) {}
