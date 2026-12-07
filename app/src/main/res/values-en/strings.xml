@@ -1627,4 +1627,5 @@
     <string name="vm_moderation_sampling_not_started">Stream checks have not started yet: the stream is live and frames are not being checked. They start automatically once the camera is on.</string>
     <string name="chat_media_removed_by_moderation">This content was removed by moderation 🛡️</string>
     <string name="up_settings_subtitle">Preferences &amp; App Settings</string>
+    <string name="livestream_follow">Follow</string>
 </resources>

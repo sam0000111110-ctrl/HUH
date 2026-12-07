@@ -1627,4 +1627,5 @@
     <string name="vm_moderation_sampling_not_started">Pemeriksaan siaran belum dimulai: siaran sedang langsung dan bingkai belum diperiksa. Pemeriksaan mulai otomatis saat kamera menyala.</string>
     <string name="chat_media_removed_by_moderation">Konten ini dihapus oleh moderasi 🛡️</string>
     <string name="up_settings_subtitle">Preferensi &amp; pengaturan aplikasi</string>
+    <string name="livestream_follow">Ikuti</string>
 </resources>

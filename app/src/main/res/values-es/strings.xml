@@ -1627,4 +1627,5 @@
     <string name="vm_moderation_sampling_not_started">La revisión del directo aún no ha empezado: la transmisión está en vivo y los fotogramas no se están revisando. Empezará automáticamente cuando la cámara esté encendida.</string>
     <string name="chat_media_removed_by_moderation">La moderación ha eliminado este contenido 🛡️</string>
     <string name="up_settings_subtitle">Preferencias y ajustes de la app</string>
+    <string name="livestream_follow">Seguir</string>
 </resources>

@@ -653,7 +653,7 @@ fun ViewerCountAndPointsDisplay(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(R.string.livestream_resume),
+                            text = stringResource(R.string.livestream_follow),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
