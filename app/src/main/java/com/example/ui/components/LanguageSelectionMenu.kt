@@ -151,7 +151,6 @@ fun LanguageSelectionBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var tempSelectedLanguage by remember { mutableStateOf(currentLanguage) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -160,173 +159,195 @@ fun LanguageSelectionBottomSheet(
         tonalElevation = 8.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(HuhTheme.colors.primary.copy(alpha = 0.15f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Public,
-                            contentDescription = null,
-                            tint = HuhTheme.colors.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = AppStrings.get("select_language_dialog_title", tempSelectedLanguage),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HuhTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = "${AppLanguage.entries.size} لغات مدعومة حالياً",
-                            fontSize = 11.sp,
-                            color = HuhTheme.colors.textSecondary
-                        )
-                    }
-                }
+        LanguageSelectionSheetContent(
+            currentLanguage = currentLanguage,
+            onLanguageSelected = onLanguageSelected,
+            onDismiss = onDismiss
+        )
+    }
+}
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
+/**
+ * The body of the language sheet, kept out of the sheet window so the behaviour can be exercised
+ * on its own: picking a language only moves the selection, and Apply is what commits it.
+ */
+@Composable
+fun LanguageSelectionSheetContent(
+    currentLanguage: AppLanguage,
+    onLanguageSelected: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var tempSelectedLanguage by remember { mutableStateOf(currentLanguage) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(HuhTheme.colors.primary.copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "إغلاق",
-                        tint = HuhTheme.colors.textSecondary,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Default.Public,
+                        contentDescription = null,
+                        tint = HuhTheme.colors.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = AppStrings.get("select_language_dialog_title", tempSelectedLanguage),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HuhTheme.colors.textPrimary
+                    )
+                    Text(
+                        text = "${AppLanguage.entries.size} لغات مدعومة حالياً",
+                        fontSize = 11.sp,
+                        color = HuhTheme.colors.textSecondary
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "إغلاق",
+                    tint = HuhTheme.colors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
 
-            // Language Options List
-            AppLanguage.entries.forEach { lang ->
-                val isSelected = lang == tempSelectedLanguage
-                Card(
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Language Options List
+        AppLanguage.entries.forEach { lang ->
+            val isSelected = lang == tempSelectedLanguage
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    // Selecting is not applying. This used to call onLanguageSelected here as
+                    // well as on the Apply button below, so one change went through twice and
+                    // the Apply button's own tap changed nothing the first tap had not already
+                    // done. The list now only moves the selection; Apply commits it.
+                    .clickable { tempSelectedLanguage = lang }
+                    .testTag("language_option_${lang.code}"),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isSelected)
+                        HuhTheme.colors.primary.copy(alpha = 0.15f)
+                    else
+                        HuhTheme.colors.surfaceVariant.copy(alpha = 0.5f)
+                ),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.outline.copy(alpha = 0.4f)
+                )
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 5.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            tempSelectedLanguage = lang
-                            onLanguageSelected(lang)
-                        }
-                        .testTag("language_option_${lang.code}"),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected)
-                            HuhTheme.colors.primary.copy(alpha = 0.15f)
-                        else
-                            HuhTheme.colors.surfaceVariant.copy(alpha = 0.5f)
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.outline.copy(alpha = 0.4f)
-                    )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = lang.flagEmoji,
-                                fontSize = 24.sp
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = lang.nativeName,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.textPrimary
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "(${lang.displayName})",
-                                        fontSize = 12.sp,
-                                        color = HuhTheme.colors.textSecondary
-                                    )
-                                }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = lang.flagEmoji,
+                            fontSize = 24.sp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (lang.isRtl) "اتجاه من اليمين لليسار (RTL)" else "اتجاه من اليسار لليمين (LTR)",
-                                    fontSize = 10.sp,
-                                    color = if (isSelected) HuhTheme.colors.tertiary else HuhTheme.colors.textTertiary
+                                    text = lang.nativeName,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "(${lang.displayName})",
+                                    fontSize = 12.sp,
+                                    color = HuhTheme.colors.textSecondary
                                 )
                             }
+                            Text(
+                                text = if (lang.isRtl) "اتجاه من اليمين لليسار (RTL)" else "اتجاه من اليسار لليمين (LTR)",
+                                fontSize = 10.sp,
+                                color = if (isSelected) HuhTheme.colors.tertiary else HuhTheme.colors.textTertiary
+                            )
                         }
+                    }
 
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .background(HuhTheme.colors.primary, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "المحدد",
-                                    tint = HuhTheme.colors.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .background(HuhTheme.colors.primary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "المحدد",
+                                tint = HuhTheme.colors.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Action Button
-            Button(
-                onClick = {
-                    onLanguageSelected(tempSelectedLanguage)
-                    onDismiss()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("apply_language_button"),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = HuhTheme.colors.onPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${AppStrings.get("confirm", tempSelectedLanguage)} (${tempSelectedLanguage.nativeName})",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HuhTheme.colors.onPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Action Button
+        Button(
+            onClick = {
+                // Apply is the only place the language changes. Dismissing without it leaves the
+                // app in the language it was already in.
+                onLanguageSelected(tempSelectedLanguage)
+                onDismiss()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("apply_language_button"),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = HuhTheme.colors.onPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${AppStrings.get("confirm", tempSelectedLanguage)} (${tempSelectedLanguage.nativeName})",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = HuhTheme.colors.onPrimary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
