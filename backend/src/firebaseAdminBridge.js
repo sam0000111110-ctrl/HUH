@@ -117,6 +117,24 @@ export class FirebaseAdminBridge {
   }
 
   /**
+   * What a V4 signed URL needs: the key signs inside this process, so the bytes never pass
+   * through the server. Null when the service account is not configured.
+   */
+  getStorageSigner() {
+    const sa = this._resolveServiceAccount();
+    if (!sa || !sa.private_key || !sa.client_email) return null;
+    return { clientEmail: sa.client_email, privateKey: sa.private_key };
+  }
+
+  /** Chat media lives in the project's default bucket unless one is configured explicitly. */
+  getStorageBucket() {
+    const explicit = String(this.env.STORAGE_BUCKET || this.env.FIREBASE_STORAGE_BUCKET || '').trim();
+    if (explicit) return explicit;
+    const projectId = this.getProjectId();
+    return projectId ? `${projectId}.appspot.com` : '';
+  }
+
+  /**
    * Access token for a Google API scope other than Identity Toolkit
    * (Firestore reads and FCM sends in pushService.js).
    */

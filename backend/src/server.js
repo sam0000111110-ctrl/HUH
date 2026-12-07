@@ -48,6 +48,7 @@ import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
+import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 
 function secretsMatch(provided, expected) {
@@ -1747,6 +1748,38 @@ export function createCallServer({
         }
         callStateSweeper.heartbeat(callId);
         return sendJson(res, 200, { ok: true, callId });
+      }
+
+      // Chat media. The message document keeps the object path; the bytes come straight from
+      // Storage through a short-lived URL minted here, after the same membership check the
+      // storage rules make. A download URL in the document was a bearer token that outlived
+      // the chat and could not be taken back.
+      if (method === 'POST' && pathname === '/api/chat/media-url') {
+        const body = await readJsonBody(req);
+        const resolved = await resolveChatMediaUrl({
+          adminBridge,
+          uid: user.uid,
+          chatId: body.chatId,
+          messageId: body.messageId,
+          ttlSeconds: CHAT_MEDIA_TTL_SECONDS
+        });
+        if (!resolved.ok) {
+          // Loud on purpose: every refusal here is either an attack or a broken client, and
+          // neither is diagnosable from a bare status code.
+          logger.warn('chat_media_url_refused', {
+            uid: String(user.uid),
+            chatId: String(body.chatId || '').slice(0, 128),
+            messageId: String(body.messageId || '').slice(0, 128),
+            code: resolved.code,
+            detail: resolved.detail || null
+          });
+          return sendJson(res, resolved.status, { error: resolved.code });
+        }
+        return sendJson(res, 200, {
+          url: resolved.url,
+          expiresAt: new Date(resolved.expiresAtMs).toISOString(),
+          expiresInSeconds: resolved.ttlSeconds
+        });
       }
 
       const reconnMatch = pathname.match(/^\/api\/calls\/([^/]+)\/reconnect-token$/);
