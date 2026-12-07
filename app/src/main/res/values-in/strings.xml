@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Referensi transfer: %1$s</string>
     <string name="agency_reviewer_note">Catatan tim: %1$s</string>
     <string name="agency_country_line">Negara: %1$s</string>
-    <string name="agency_your_commission">Komisi Anda (%1$d%%)</string>
+    <string name="agency_your_commission">Komisi Anda</string>
     <string name="agency_payout_history">Riwayat pencairan (%1$d)</string>
     <string name="agency_commission_note">Anda mendapat komisi %1$d%% dari pemasukan host sub-agen, sesuai aturan agensi yang disetujui.</string>
     <string name="agency_call_admin_button">Manajemen &amp; Pemantauan Panggilan (anggaran)</string>

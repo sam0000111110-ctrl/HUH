@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Referencia de la transferencia: %1$s</string>
     <string name="agency_reviewer_note">Nota del equipo: %1$s</string>
     <string name="agency_country_line">País: %1$s</string>
-    <string name="agency_your_commission">Tu comisión (%1$d %%)</string>
+    <string name="agency_your_commission">Tu comisión</string>
     <string name="agency_payout_history">Historial de pagos (%1$d)</string>
     <string name="agency_commission_note">Ganas un %1$d %% de comisión sobre las ganancias del anfitrión del subagente, según las normas de agencia aprobadas.</string>
     <string name="agency_call_admin_button">Gestión y monitoreo de llamadas (presupuesto)</string>

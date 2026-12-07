@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Référence du virement : %1$s</string>
     <string name="agency_reviewer_note">Note de l\'équipe : %1$s</string>
     <string name="agency_country_line">Pays : %1$s</string>
-    <string name="agency_your_commission">Votre commission (%1$d %%)</string>
+    <string name="agency_your_commission">Votre commission</string>
     <string name="agency_payout_history">Historique des paiements (%1$d)</string>
     <string name="agency_commission_note">Vous gagnez %1$d %% de commission sur les gains de l\'hôte du sous-agent, selon les règles d\'agence approuvées.</string>
     <string name="agency_call_admin_button">Gestion et suivi des appels (budget)</string>

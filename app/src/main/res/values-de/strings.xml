@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Überweisungsreferenz: %1$s</string>
     <string name="agency_reviewer_note">Hinweis des Teams: %1$s</string>
     <string name="agency_country_line">Land: %1$s</string>
-    <string name="agency_your_commission">Deine Provision (%1$d %%)</string>
+    <string name="agency_your_commission">Deine Provision</string>
     <string name="agency_payout_history">Auszahlungsverlauf (%1$d)</string>
     <string name="agency_commission_note">Du erhältst %1$d %% Provision auf die Host-Einnahmen des Unteragenten, gemäß den genehmigten Agenturregeln.</string>
     <string name="agency_call_admin_button">Anrufverwaltung &amp; Überwachung (Budget)</string>

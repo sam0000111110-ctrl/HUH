@@ -516,7 +516,7 @@
     <string name="agency_payment_reference">Ссылка перевода: %1$s</string>
     <string name="agency_reviewer_note">Примечание команды: %1$s</string>
     <string name="agency_country_line">Страна: %1$s</string>
-    <string name="agency_your_commission">Ваша комиссия (%1$d %%)</string>
+    <string name="agency_your_commission">Ваша комиссия</string>
     <string name="agency_payout_history">История выплат (%1$d)</string>
     <string name="agency_commission_note">Вы получаете %1$d %% комиссии с доходов ведущего субагента по утверждённым правилам агентства.</string>
     <string name="agency_call_admin_button">Управление и мониторинг звонков (бюджет)</string>

@@ -101,8 +101,7 @@ import com.example.ui.theme.HuhTheme
 import com.example.util.SecurityUtils
 @Composable
 fun SubAgentCard(
-    item: com.example.data.model.SubAgentItem,
-    commissionPercent: Int
+    item: com.example.data.model.SubAgentItem
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -162,8 +161,16 @@ fun SubAgentCard(
                     Text(text = "${item.monthlyRevenueCoins} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.agency_your_commission, commissionPercent), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
-                    Text(text = "+${(item.monthlyRevenueCoins * commissionPercent) / 100} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerGold)
+                    // The label says what the number is, not what rate produced it: this amount comes from the
+                    // server's record for that sub-agent, and the viewer's own rate has nothing to do
+                    // with it. Quoting a percentage beside it made two unrelated numbers read as one.
+                    Text(text = stringResource(R.string.agency_your_commission), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                    // The server already computed this sub-agent's cut and sent it as
+                    // agentCommissionEarned. Multiplying the viewer's own rate by the revenue here
+                    // was a second, different answer: it used the wrong rate whenever the
+                    // sub-agent's rate differed from the viewer's, and integer division lost up to
+                    // a coin per row.
+                    Text(text = "+${item.agentCommissionEarned} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerGold)
                 }
             }
         }
