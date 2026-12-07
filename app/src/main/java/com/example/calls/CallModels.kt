@@ -94,7 +94,8 @@ data class IncomingCallInvite(
     val roomName: String,
     val callerId: String,
     val callerName: String,
-    val callerCountry: String = "دبي، الإمارات",
+    /** Empty when the push carries no country: the app never invents one. */
+    val callerCountry: String = "",
     val callerAvatarRes: Int? = null,
     val callType: CallType = CallType.VIDEO,
     val livekitUrl: String = "",

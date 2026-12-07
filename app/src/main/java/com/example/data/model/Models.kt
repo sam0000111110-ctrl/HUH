@@ -281,7 +281,8 @@ data class ActiveCallSession(
     val participantName: String,
     /** Null when no age is known: nothing on screen may invent one. */
     val participantAge: Int? = null,
-    val participantCountry: String = "دبي، الإمارات",
+    /** Empty when no country is known: the app never invents one. */
+    val participantCountry: String = "",
     val participantCountryCode: String = "AE",
     val participantAvatarRes: Int? = null,
     val isVideo: Boolean = true,
