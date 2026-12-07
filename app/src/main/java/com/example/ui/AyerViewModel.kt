@@ -3024,19 +3024,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (credentialStateCleared == null) {
                 Log.w("AyerViewModel", "Timed out clearing the credential state; signing out anyway")
             }
-            // Terminating the Firestore client and deleting its cache: the cache holds the departed
-            // account's chats and profile, and its size is whatever the account accumulated, so the
-            // delete can take as long as it likes. Bounded here, outside NonCancellable, where the
-            // bound can actually cancel its block. A timeout leaves the cache until the next
-            // attempt, which is a privacy regression for one launch rather than a hang.
-            val firestoreReset = withTimeoutOrNull(FIRESTORE_RESET_TIMEOUT_MS) {
-                FirestoreClients.resetAfterSignOut(getApplication())
-            }
-            if (firestoreReset == null) {
-                Log.w("AyerViewModel", "Timed out clearing the Firestore cache; signing out anyway")
-            } else if (firestoreReset.isFailure) {
-                Log.w("AyerViewModel", "Could not clear the Firestore cache; signing out anyway")
-            }
             withContext(NonCancellable) {
                 runCatching { auth?.signOut() }.onFailure {
                     Log.w("AyerViewModel", "Could not sign out of Firebase; continuing the local sign-out", it)
@@ -3056,6 +3043,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     activePrivateChatFriendId = null
                     runCatching { AyerNotificationManager.cancelAll(getApplication()) }
                 }
+            }
+            // Last, and genuinely best effort: the tray is already cleared and the app already says
+            // signed out, so this can be bounded at five seconds without costing anything anyone
+            // can see. The cache holds the departed account's chats and profile and its delete
+            // scales with whatever that account accumulated. Bounded outside NonCancellable,
+            // because a bound nested inside it can never cancel its own block; a timeout leaves the
+            // cache until the next attempt, which is a privacy regression for one launch, not a hang.
+            val firestoreReset = withTimeoutOrNull(FIRESTORE_RESET_TIMEOUT_MS) {
+                FirestoreClients.resetAfterSignOut(getApplication())
+            }
+            if (firestoreReset == null) {
+                Log.w("AyerViewModel", "Timed out clearing the Firestore cache; it stays until the next attempt")
+            } else if (firestoreReset.isFailure) {
+                Log.w("AyerViewModel", "Could not clear the Firestore cache; it stays until the next attempt")
             }
             signOutInFlight.set(false)
         }
