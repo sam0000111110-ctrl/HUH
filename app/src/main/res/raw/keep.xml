@@ -12,4 +12,4 @@
   in release while every debug build works. Keep it for the same reason as the raw resources.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/*,@string/default_web_client_id" />
+    tools:keep="@raw/*" />
