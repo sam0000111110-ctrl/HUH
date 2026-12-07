@@ -331,8 +331,11 @@ fun LiveStreamReportDialog(
                     onClick = {
                         val chosenReason = selectedReason
                         if (!isSubmitting && chosenReason != null) {
+                            // H97: close the guard before the coroutine starts. Setting it inside
+                            // the coroutine left a window in which a second tap in the same frame
+                            // passed the guard and fired a second submission.
+                            isSubmitting = true
                             scope.launch {
-                                isSubmitting = true
                                 isSubmitFailed = false
                                 val accepted = onSubmitReport(chosenReason.second, detailsText)
                                 isSubmitting = false
