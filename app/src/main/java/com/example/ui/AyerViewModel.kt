@@ -3038,6 +3038,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _isUserLoggedIn.value = false
                     sentPaidMediaCache.clear()
                     activePrivateChatFriendId = null
+                    // The image cache holds every picture the departed account saw.
+                    runCatching { com.example.util.AppImageCache.clear(getApplication()) }
                     runCatching { AyerNotificationManager.cancelAll(getApplication()) }
                 }
             }
