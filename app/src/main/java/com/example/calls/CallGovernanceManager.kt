@@ -310,7 +310,7 @@ class CallGovernanceManager(
                 }
             }
 
-            if (config.monthlyVideoLimitMinutes > 0 && snap.totalVideoMinutes >= config.monthlyVideoLimitMinutes) {
+            if (config.monthlyVideoLimitMinutes > 0 && snap.monthlyVideoMinutes >= config.monthlyVideoLimitMinutes) {
                 effectiveType = CallType.AUDIO
                 downgradedToAudio = true
             }
@@ -343,6 +343,7 @@ class CallGovernanceManager(
                             reasonRes = R.string.call_block_invalid_session
                         )
                     }
+                    markProviderHealthyLocked(config)
                     val rec = CallRecordEntity(
                         callId = body.call.callId,
                         roomName = body.call.roomName,
@@ -498,6 +499,7 @@ class CallGovernanceManager(
             try {
                 val resp = remoteApi.acceptCall("Bearer $bearer", invite.callId)
                 if (resp.isSuccessful && resp.body() != null) {
+                    markProviderHealthyLocked(config)
                     resolvedUrl = resp.body()!!.livekitUrl
                     resolvedToken = resp.body()!!.token
                 } else if (resp.code() in listOf(402, 403, 409)) {
@@ -722,6 +724,17 @@ class CallGovernanceManager(
         recordProviderIssueLocked(message, wallClockProvider())
     }
 
+    /**
+     * A successful provider call means the provider is reachable again. Without this the admin
+     * dashboard kept showing the LiveKit alert for the rest of the install, because nothing ever
+     * wrote the flag back to true.
+     */
+    private suspend fun markProviderHealthyLocked(config: CallGovernanceConfigEntity) {
+        if (!config.providerHealthHealthy) {
+            callDao.upsertGovernanceConfig(config.copy(providerHealthHealthy = true))
+        }
+    }
+
     private suspend fun recordProviderIssueLocked(message: String, nowMs: Long) {
         val cfg = callDao.getGovernanceConfigSync() ?: CallGovernanceConfigEntity()
         callDao.upsertGovernanceConfig(cfg.copy(providerHealthHealthy = false))
@@ -773,12 +786,12 @@ class CallGovernanceManager(
             }
         }
 
-        if (config.monthlyVideoLimitMinutes > 0 && snap.totalVideoMinutes >= config.monthlyVideoLimitMinutes * 0.85) {
+        if (config.monthlyVideoLimitMinutes > 0 && snap.monthlyVideoMinutes >= config.monthlyVideoLimitMinutes * 0.85) {
             emitAlertLocked(
                 code = "APPROACHING_VIDEO_LIMIT",
                 severity = "WARNING",
                 title = "اقتراب الحد الشهري لمكالمات الفيديو",
-                message = "استهلاك الفيديو الشهري بلغ ${String.format(Locale.US, "%.1f", snap.totalVideoMinutes)} / ${config.monthlyVideoLimitMinutes} دقيقة.",
+                message = "استهلاك الفيديو الشهري بلغ ${String.format(Locale.US, "%.1f", snap.monthlyVideoMinutes)} / ${config.monthlyVideoLimitMinutes} دقيقة.",
                 dedupKey = "vlim_$mKey",
                 nowMs = nowMs
             )
@@ -883,6 +896,10 @@ class CallGovernanceManager(
             .sumOf { it.connectedDurationSeconds / 60.0 }
         val totalVideoMin = records.filter { it.callType == CallType.VIDEO.name }
             .sumOf { it.connectedDurationSeconds / 60.0 }
+        // The monthly video cap has to see this month only. Summing every record made the cap
+        // permanent: once lifetime video minutes passed it, video stayed downgraded for good.
+        val monthVideoMin = monthRecords.filter { it.callType == CallType.VIDEO.name }
+            .sumOf { it.connectedDurationSeconds / 60.0 }
 
         val todayMin = todayRecords.sumOf { it.connectedDurationSeconds / 60.0 }
         val monthMin = monthRecords.sumOf { it.connectedDurationSeconds / 60.0 }
@@ -935,7 +952,8 @@ class CallGovernanceManager(
             topConsumingUsers = topUsers,
             callLogs = records,
             alerts = alerts,
-            config = config
+            config = config,
+            monthlyVideoMinutes = monthVideoMin
         )
     }
 }

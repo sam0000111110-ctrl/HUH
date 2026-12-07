@@ -133,7 +133,10 @@ data class CallMonitoringSnapshot(
     val topConsumingUsers: List<UserCallConsumptionSummary> = emptyList(),
     val callLogs: List<CallRecordEntity> = emptyList(),
     val alerts: List<CallAdminAlertEntity> = emptyList(),
-    val config: CallGovernanceConfigEntity = CallGovernanceConfigEntity()
+    val config: CallGovernanceConfigEntity = CallGovernanceConfigEntity(),
+    /** Video minutes inside the current calendar month. The monthly cap reads this, not the
+     *  lifetime [totalVideoMinutes] the dashboard shows. */
+    val monthlyVideoMinutes: Double = 0.0
 )
 
 sealed class CallInitiationOutcome {
