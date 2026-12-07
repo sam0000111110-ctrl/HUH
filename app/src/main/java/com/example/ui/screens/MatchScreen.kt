@@ -786,6 +786,7 @@ fun IdleMatchingView(
         // MODERN HORIZONTAL ACTION BUTTONS SUITE (BEAUTIFUL UI)
         MatchScreenBottomActionDeck(
             matchCost = matchCost,
+            voiceMatchCost = viewModel.matchCostFor(MatchChatType.VOICE),
             onStartMatch = { viewModel.startRandomMatch() },
             onVoiceMatch = { viewModel.startVoiceMatch() },
             onVipMatch = { viewModel.startVipMatch() },

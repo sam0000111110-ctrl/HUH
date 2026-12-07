@@ -176,9 +176,9 @@
     <string name="match_start_random">بدء المطابقة العشوائية ⚡</string>
     <string name="match_direct_real_people" formatted="false">اتصال مباشر بأشخاص حقيقيين 100%</string>
     <string name="match_voice_only">صوت فقط</string>
-    <string name="match_fast_1coin">1🪙 سريع</string>
+    <string name="match_fast_1coin">%1$d🪙 سريع</string>
     <string name="match_vip_radar">رادار VIP</string>
-    <string name="match_priority">أولوية 👑</string>
+    <string name="match_priority">%1$d🪙 أولوية 👑</string>
     <string name="match_clip_4s">مقطع 4ث</string>
     <string name="match_agency_control">تحكم الوكالة</string>
     <string name="match_featured_clip">مقطع بث مميز (4 ثوانٍ)</string>

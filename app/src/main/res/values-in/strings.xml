@@ -176,9 +176,9 @@
     <string name="match_start_random">Mulai pencocokan acak ⚡</string>
     <string name="match_direct_real_people" formatted="false">Koneksi langsung ke 100% orang sungguhan</string>
     <string name="match_voice_only">Hanya suara</string>
-    <string name="match_fast_1coin">1🪙 Cepat</string>
+    <string name="match_fast_1coin">%1$d🪙 Cepat</string>
     <string name="match_vip_radar">Radar VIP</string>
-    <string name="match_priority">Prioritas 👑</string>
+    <string name="match_priority">%1$d🪙 Prioritas 👑</string>
     <string name="match_clip_4s">Klip 4 dtk</string>
     <string name="match_agency_control">Kontrol agensi</string>
     <string name="match_featured_clip">Klip siaran unggulan (4 detik)</string>

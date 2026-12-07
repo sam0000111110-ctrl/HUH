@@ -176,9 +176,9 @@
     <string name="match_start_random">Zufälliges Matching starten ⚡</string>
     <string name="match_direct_real_people" formatted="false">Direkte Verbindung zu 100 % echten Menschen</string>
     <string name="match_voice_only">Nur Ton</string>
-    <string name="match_fast_1coin">1🪙 Schnell</string>
+    <string name="match_fast_1coin">%1$d🪙 Schnell</string>
     <string name="match_vip_radar">VIP-Radar</string>
-    <string name="match_priority">Priorität 👑</string>
+    <string name="match_priority">%1$d🪙 Priorität 👑</string>
     <string name="match_clip_4s">4-s-Clip</string>
     <string name="match_agency_control">Agentur-Steuerung</string>
     <string name="match_featured_clip">Hervorgehobener Stream-Clip (4 Sekunden)</string>

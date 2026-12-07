@@ -176,9 +176,9 @@
     <string name="match_start_random">Rastgele eşleşmeyi başlat ⚡</string>
     <string name="match_direct_real_people" formatted="false">%100 gerçek kişilerle doğrudan bağlantı</string>
     <string name="match_voice_only">Yalnızca ses</string>
-    <string name="match_fast_1coin">1🪙 Hızlı</string>
+    <string name="match_fast_1coin">%1$d🪙 Hızlı</string>
     <string name="match_vip_radar">VIP radar</string>
-    <string name="match_priority">Öncelik 👑</string>
+    <string name="match_priority">%1$d🪙 Öncelik 👑</string>
     <string name="match_clip_4s">4 sn klip</string>
     <string name="match_agency_control">Ajans kontrolü</string>
     <string name="match_featured_clip">Öne çıkan yayın klibi (4 saniye)</string>
