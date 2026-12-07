@@ -91,6 +91,10 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   oneWayAudioWindowMs: [2000, 30000],
   rejoinWindowMs: [0, 120000],
   zombieTimeoutMs: [10000, 300000],
+  // How long one participant may go without a heartbeat before that side is treated as gone.
+  // 120 s is 24 beats at the default 5 s interval: enough headroom for a slow handover, small
+  // enough that nobody is charged for a call they are not on.
+  participantSilenceMs: [60000, 900000],
   heartbeatMs: [500, 5000],
   firstWaitMs: [0, 10000],
   iceRestartTimeoutMs: [2000, 20000],
@@ -145,7 +149,8 @@ export function defaultCallReliabilityConfig() {
     stateMachine: {
       rejoinWindowMs: 30000,
       zombieTimeoutMs: 60000,
-      heartbeatMs: 5000
+      heartbeatMs: 5000,
+      participantSilenceMs: 120000
     },
     recovery: {
       firstWaitMs: 2000,
@@ -228,7 +233,8 @@ export function resolveCallReliabilityConfig(env = process.env) {
     stateMachine: {
       rejoinWindowMs: bounded('stateMachine', 'rejoinWindowMs'),
       zombieTimeoutMs: bounded('stateMachine', 'zombieTimeoutMs'),
-      heartbeatMs: bounded('stateMachine', 'heartbeatMs')
+      heartbeatMs: bounded('stateMachine', 'heartbeatMs'),
+      participantSilenceMs: bounded('stateMachine', 'participantSilenceMs')
     },
     recovery: {
       firstWaitMs: bounded('recovery', 'firstWaitMs'),

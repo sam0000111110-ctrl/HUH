@@ -1746,7 +1746,11 @@ export function createCallServer({
         if (String(user.uid) !== call.callerId && String(user.uid) !== call.calleeId) {
           throw new CallEngineError('FORBIDDEN_PARTICIPANT', 'مشارك غير مصرح له', 403);
         }
-        callStateSweeper.heartbeat(callId);
+        callStateSweeper.heartbeat(callId, {
+          uid: user.uid,
+          lastFailure: req.headers['x-huh-heartbeat-last-failure'],
+          failures: req.headers['x-huh-heartbeat-failures']
+        });
         return sendJson(res, 200, { ok: true, callId });
       }
 
@@ -2563,13 +2567,28 @@ export function createCallServer({
     const closed = [];
     for (const action of actions) {
       try {
+        // A participant-silence ending is timestamped at the mark, so billing stops there
+        // rather than at the sweep that noticed it.
         const ended = await callEngine.endCall({
           callId: action.callId,
           actorId: 'system',
           finalStatus: action.status,
           reason: action.reason,
-          systemOverride: true
+          systemOverride: true,
+          endedAtMs: action.silentSinceMs ?? null
         });
+        if (action.reason === 'PARTICIPANT_SILENT') {
+          logger.warn('call_participant_silent', {
+            callId: action.callId,
+            silentUid: action.silentUid,
+            lastHeartbeatAt: new Date(action.lastBeatAtMs).toISOString(),
+            silentSince: new Date(action.silentSinceMs).toISOString(),
+            // The silent side's own last failure: no-token, base-url-not-https, http-401,
+            // network. A dead device reports none of these because it never sent one.
+            clientLastFailure: action.lastFailure || null,
+            clientFailures: action.failures || 0
+          });
+        }
         callStateSweeper.forget(action.callId);
         callTelemetry.finishCall(action.callId, {
           status: ended.call?.status,
@@ -2611,6 +2630,8 @@ export function createCallServer({
     callEngine,
     realtimeEngine,
     billingScheduler,
+    // Exposed so a test can drive heartbeats at chosen timestamps instead of waiting on one.
+    callStateSweeper,
     runSweeperTick,
     // The durable half of account deletion: finishes what a deletion had to leave behind.
     runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),

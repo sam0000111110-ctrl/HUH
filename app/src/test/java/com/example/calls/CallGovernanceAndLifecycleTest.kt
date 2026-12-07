@@ -414,7 +414,7 @@ class CallGovernanceAndLifecycleTest {
             override suspend fun getGovernanceConfig(bearerToken: String) = throw UnsupportedOperationException()
             override suspend fun ackRing(bearerToken: String, callId: String) = throw UnsupportedOperationException()
             override suspend fun postCallTelemetry(bearerToken: String, callId: String, body: CallTelemetryRequestDto) = throw UnsupportedOperationException()
-            override suspend fun postCallHeartbeat(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun postCallHeartbeat(bearerToken: String, callId: String, failures: Int?, lastFailure: String?) = throw UnsupportedOperationException()
             override suspend fun prewarmCall(bearerToken: String, body: CallPrewarmRequestDto) = throw UnsupportedOperationException()
         }
 
@@ -542,7 +542,7 @@ class CallGovernanceAndLifecycleTest {
             override suspend fun getGovernanceConfig(bearerToken: String) = throw UnsupportedOperationException()
             override suspend fun ackRing(bearerToken: String, callId: String) = throw UnsupportedOperationException()
             override suspend fun postCallTelemetry(bearerToken: String, callId: String, body: CallTelemetryRequestDto) = throw UnsupportedOperationException()
-            override suspend fun postCallHeartbeat(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun postCallHeartbeat(bearerToken: String, callId: String, failures: Int?, lastFailure: String?) = throw UnsupportedOperationException()
             override suspend fun prewarmCall(bearerToken: String, body: CallPrewarmRequestDto) = throw UnsupportedOperationException()
         }
         val online = CallGovernanceManager(
