@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.util.Log
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AyerError
@@ -104,6 +105,62 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.tasks.await
+
+/**
+ * What actually happened to a moderation report the user sent.
+ *
+ * A report has two legs: the backend escalation that can turn a child-safety report into an
+ * urgent case, and the Firestore document that the moderation queue reads. A Boolean could only
+ * say "sent" or "not sent", so a report that reached the queue but not the escalation was shown
+ * to the user as a failure, and the retry that followed put a second copy in the queue.
+ */
+enum class ReportSubmissionOutcome {
+    /** The queue has the report and the backend accepted the escalation. */
+    SENT_AND_ESCALATED,
+
+    /** The queue has the report; the escalation failed twice and the gap is recorded on our side. */
+    QUEUED_ESCALATION_FAILED,
+
+    /** The queue does not have the report. The caller still offers the offline replay. */
+    FAILED;
+
+    /** True when the moderation queue received the report, whatever the escalation did. */
+    val wasReceived: Boolean get() = this != FAILED
+}
+
+/** The error code written on a report whose escalation never landed. */
+internal const val ESCALATION_FAILED_CODE = "ESCALATION_FAILED"
+
+/** One escalation retry before the attempt counts as failed. */
+internal suspend fun escalateWithRetry(attempt: suspend () -> Boolean): Boolean {
+    repeat(2) { if (attempt()) return true }
+    return false
+}
+
+/**
+ * Delivers one report and says what really happened, instead of collapsing two independent legs
+ * into one Boolean. Escalation goes first, as it always did; the Firestore write is the queue's
+ * record and is what the user's "sent" refers to. A write that fails leaves the outcome FAILED so
+ * the caller keeps its offline replay, and an escalation that fails twice leaves the report
+ * received with the gap recorded rather than pushed onto the user as a failure.
+ */
+internal suspend fun deliverModerationReport(
+    escalate: suspend () -> Boolean,
+    persist: suspend () -> Boolean,
+    queueForReplay: suspend () -> Unit,
+    recordGap: suspend (String) -> Unit
+): ReportSubmissionOutcome {
+    val escalated = escalateWithRetry(escalate)
+    if (!persist()) {
+        queueForReplay()
+        return ReportSubmissionOutcome.FAILED
+    }
+    if (!escalated) {
+        recordGap("escalation failed twice; the report is in the queue")
+        return ReportSubmissionOutcome.QUEUED_ESCALATION_FAILED
+    }
+    return ReportSubmissionOutcome.SENT_AND_ESCALATED
+}
 
 class AyerRepository(
     private val context: Context,
@@ -633,52 +690,50 @@ class AyerRepository(
     }
 
     /**
-     * Sends a live-stream report. A report that fails for a connection reason is kept on disk and
-     * replayed later when the offline queue is on; the caller still sees the failure it saw
-     * before, so the screen behaves the same either way.
-     *
-     * Success means both legs landed: the Firestore moderation write and, when the backend is
-     * configured, the child-safety escalation that only the backend raises. The backend outcome
-     * used to be swallowed here, so the screen told the user "report sent" while the urgent case
-     * had never left the device.
+     * Sends a live-stream report and reports which leg landed. A report whose Firestore write
+     * fails is kept on disk and replayed later when the offline queue is on, and the caller sees
+     * [ReportSubmissionOutcome.FAILED]; a report the queue took counts as received even when the
+     * backend escalation failed, with the gap logged on our side.
      */
-    suspend fun submitLiveStreamReport(report: LiveStreamReport): Result<Boolean> {
-        // The backend is where a child-safety reason becomes an urgent case, so a stream report
-        // goes there too, the same way a profile report does. Firestore stays the record of truth
-        // for the moderation queue; the backend's outcome is carried out to the caller instead of
-        // being dropped. Null means the leg was never attempted (no backend configured, or no
-        // session), which is not a failure of the report itself.
+    suspend fun submitLiveStreamReport(report: LiveStreamReport): ReportSubmissionOutcome {
         val api = platformApi
         val bearer = getBearerHeader()
-        val backendOutcome: Result<Unit>? = if (api != null && bearer != null) {
-            runCatching {
-                api.createReport(
-                    bearer,
-                    CreateReportRequestDto(
-                        reportType = "LIVE_STREAM",
-                        streamId = report.streamId,
-                        reason = report.reason,
-                        details = report.details
-                    )
+        val outcome = deliverModerationReport(
+            escalate = {
+                if (api == null || bearer == null) {
+                    false
+                } else {
+                    runCatching {
+                        api.createReport(
+                            bearer,
+                            CreateReportRequestDto(
+                                reportType = "LIVE_STREAM",
+                                streamId = report.streamId,
+                                reason = report.reason,
+                                details = report.details
+                            )
+                        ).isSuccessful
+                    }.getOrDefault(false)
+                }
+            },
+            persist = { firestoreChatService.submitStreamModerationReport(report).isSuccess },
+            queueForReplay = {
+                offlineQueue?.enqueue(
+                    kind = OfflineWriteQueue.KIND_STREAM_REPORT,
+                    idempotencyKey = report.id,
+                    payload = encodeStreamReport(report)
                 )
-            }.map { }
-        } else {
-            null
-        }
-        val result = firestoreChatService.submitStreamModerationReport(report)
-        if (result.isFailure) {
-            offlineQueue?.enqueue(
-                kind = OfflineWriteQueue.KIND_STREAM_REPORT,
-                idempotencyKey = report.id,
-                payload = encodeStreamReport(report)
-            )
-        }
-        // The local receipt and the caller's answer both wait for the backend leg: telling the user
-        // the report was received while the escalation failed is the defect this closes.
-        return result.mapCatching { queued ->
-            backendOutcome?.getOrThrow()
-            queued
-        }.onSuccess {
+            },
+            recordGap = { why ->
+                Log.w("AyerRepository", "live-stream report ${report.id} queued but not escalated: $why")
+                firestoreChatService.markReportEscalationFailed(
+                    reportId = report.id,
+                    atMs = System.currentTimeMillis(),
+                    code = ESCALATION_FAILED_CODE
+                )
+            }
+        )
+        if (outcome.wasReceived) {
             notificationDao.insertNotification(
                 AppNotification(
                     title = "تم استلام البلاغ الأمني 🛡️",
@@ -687,6 +742,7 @@ class AyerRepository(
                 )
             )
         }
+        return outcome
     }
 
     /**
@@ -1826,25 +1882,41 @@ class AyerRepository(
         )
     }
 
-    suspend fun submitUserProfileReport(report: UserProfileReport): Result<Boolean> {
+    suspend fun submitUserProfileReport(report: UserProfileReport): ReportSubmissionOutcome {
         val api = platformApi
         val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            runCatching {
-                api.createReport(
-                    bearer,
-                    CreateReportRequestDto(
-                        reportType = "USER_PROFILE",
-                        targetUserId = report.targetUserId,
-                        chatId = report.chatId,
-                        messageId = report.messageId,
-                        reason = report.reason,
-                        details = report.details
-                    )
+        return deliverModerationReport(
+            escalate = {
+                if (api == null || bearer == null) {
+                    false
+                } else {
+                    runCatching {
+                        api.createReport(
+                            bearer,
+                            CreateReportRequestDto(
+                                reportType = "USER_PROFILE",
+                                targetUserId = report.targetUserId,
+                                chatId = report.chatId,
+                                messageId = report.messageId,
+                                reason = report.reason,
+                                details = report.details
+                            )
+                        ).isSuccessful
+                    }.getOrDefault(false)
+                }
+            },
+            persist = { firestoreChatService.submitUserProfileReport(report).isSuccess },
+            // A profile report has no replay path of its own; the caller shows the failure.
+            queueForReplay = { },
+            recordGap = { why ->
+                Log.w("AyerRepository", "profile report ${report.id} stored but not escalated: $why")
+                firestoreChatService.markReportEscalationFailed(
+                    reportId = report.id,
+                    atMs = System.currentTimeMillis(),
+                    code = ESCALATION_FAILED_CODE
                 )
             }
-        }
-        return firestoreChatService.submitUserProfileReport(report)
+        )
     }
 
     // ==========================================================

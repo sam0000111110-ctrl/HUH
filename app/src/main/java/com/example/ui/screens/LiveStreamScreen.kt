@@ -195,7 +195,12 @@ fun LiveStreamScreen(
                             hostName = selectedStream.hostName,
                             reason = reason,
                             details = details,
-                            onResult = { ok -> if (continuation.isActive) continuation.resume(ok) }
+                            // The dialog's bridge stays a Boolean: a report the queue received
+                            // counts as sent even when the backend escalation failed, and the gap
+                            // is recorded on the report itself rather than blamed on the user.
+                            onResult = { outcome ->
+                                if (continuation.isActive) continuation.resume(outcome.wasReceived)
+                            }
                         )
                     }
                 } ?: false

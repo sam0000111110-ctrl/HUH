@@ -55,6 +55,7 @@ import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
 import com.example.data.remote.SubscriptionStatusDto
+import com.example.data.repository.ReportSubmissionOutcome
 import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
@@ -2670,7 +2671,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         hostName: String,
         reason: String,
         details: String = "",
-        onResult: (Boolean) -> Unit = {}
+        onResult: (ReportSubmissionOutcome) -> Unit = {}
     ) {
         viewModelScope.launch {
             val user = userProfile.value
@@ -2683,13 +2684,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 reason = reason,
                 details = details
             )
-            val result = repository.submitLiveStreamReport(report)
+            val outcome = repository.submitLiveStreamReport(report)
             _uiNotice.value = when {
-                !result.isSuccess -> msg(R.string.vm_report_send_failed_retry)
+                !outcome.wasReceived -> msg(R.string.vm_report_send_failed_retry)
                 ReportReasons.isChildSafety(reason) -> msg(R.string.vm_report_sent_child_safety)
                 else -> msg(R.string.vm_report_sent_security)
             }
-            onResult(result.isSuccess)
+            onResult(outcome)
         }
     }
 
@@ -3322,7 +3323,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 messageId = messageId
             )
             val res = repository.submitUserProfileReport(report)
-            _uiNotice.value = if (res.isSuccess) {
+            _uiNotice.value = if (res.wasReceived) {
                 if (ReportReasons.isChildSafety(reason)) {
                     msg(R.string.vm_report_sent_child_safety)
                 } else {
