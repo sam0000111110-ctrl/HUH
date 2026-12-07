@@ -72,12 +72,14 @@ import com.example.util.AyerInAppReviewManager
 
 @Composable
 fun RateUsDialog(
-    completedMissionsCount: Int = 3,
+    completedMissionsCount: Int?,
     onDismiss: () -> Unit,
     onRated: (rating: Int, feedbackTags: List<String>) -> Unit
 ) {
     val context = LocalContext.current
-    var rating by remember { mutableIntStateOf(5) }
+    // Nothing is chosen until the user chooses it. A pre-selected five stars submits a
+    // five-star review that nobody gave.
+    var rating by remember { mutableIntStateOf(0) }
     val selectedTags = remember { mutableStateListOf<String>() }
     var isSubmitted by remember { mutableStateOf(false) }
 
@@ -131,29 +133,38 @@ fun RateUsDialog(
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = AyerGold.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
+                    // The chip states how many missions the user has actually claimed. When that
+                    // number is not known it does not render: a made-up count is a claim about the
+                    // user's own activity, and a different constant is no better than the old one.
+                    val missionsCount = completedMissionsCount
+                    if (missionsCount != null && missionsCount > 0) {
+                        Row(
+                            modifier = Modifier.testTag("rate_missions_chip"),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AyerGold.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.4f))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Celebration,
-                                    contentDescription = null,
-                                    tint = AyerGold,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.rate_missions_completed, completedMissionsCount),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AyerGold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Celebration,
+                                        contentDescription = null,
+                                        tint = AyerGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.rate_missions_completed, missionsCount),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AyerGold
+                                    )
+                                }
                             }
                         }
                     }
@@ -245,21 +256,24 @@ fun RateUsDialog(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Dynamic mood label
-                    val ratingLabel = when (rating) {
-                        5 -> stringResource(R.string.rate_star_5)
-                        4 -> stringResource(R.string.rate_star_4)
-                        3 -> stringResource(R.string.rate_star_3)
-                        2 -> stringResource(R.string.rate_star_2)
-                        else -> stringResource(R.string.rate_star_1)
-                    }
+                    // Dynamic mood label, and only once the user has picked a star: with no
+                    // rating chosen there is no mood to describe, and the old fallback described
+                    // one star to somebody who had chosen nothing.
+                    if (rating > 0) {
+                        val ratingLabel = when (rating) {
+                            5 -> stringResource(R.string.rate_star_5)
+                            4 -> stringResource(R.string.rate_star_4)
+                            3 -> stringResource(R.string.rate_star_3)
+                            else -> stringResource(R.string.rate_star_2)
+                        }
 
-                    Text(
-                        text = ratingLabel,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AyerCyan
-                    )
+                        Text(
+                            text = ratingLabel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AyerCyan
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(18.dp))
 
@@ -316,6 +330,7 @@ fun RateUsDialog(
 
                     // Primary Action Button (Triggers Google Play In-App Review API)
                     Button(
+                        enabled = rating > 0,
                         onClick = {
                             isSubmitted = true
                             onRated(rating, selectedTags.toList())

@@ -578,7 +578,9 @@ fun MainScreen(viewModel: AyerViewModel) {
         // Google Play In-App Review / Rate Us Dialog
         if (showRateUsDialog) {
             com.example.ui.components.RateUsDialog(
-                completedMissionsCount = completedMissionsClaimCount.coerceAtLeast(1),
+                // The real count, or nothing at all: the dialog renders no chip when this is
+                // null, which is honest, where coerceAtLeast(1) told every user they had claimed one.
+                completedMissionsCount = completedMissionsClaimCount.takeIf { it > 0 },
                 onDismiss = { viewModel.dismissRateUsDialog() },
                 onRated = { rating, tags ->
                     viewModel.recordUserRating(rating, tags)
