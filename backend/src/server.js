@@ -793,7 +793,29 @@ export function createCallServer({
       }
 
       // Authenticate caller/admin
-      const user = await authenticateRequest(req, env, tokenVerifier);
+      // A key caller that names an operator the role map does not know is refused here and the
+      // refusal is written to the audit log first, so the 403 is not the only trace of it.
+      let user;
+      try {
+        user = await authenticateRequest(req, env, tokenVerifier);
+      } catch (authErr) {
+        if (authErr?.code === 'ADMIN_ACTOR_ROLE_UNMAPPED') {
+          // The ledger is fetched here rather than from the binding further down the handler,
+          // which is not initialised yet at this point. A failure to write the audit row is
+          // logged and never turned into a different answer: the refusal is still a 403.
+          try {
+            const ledgerForAudit = await getLedger();
+            await ledgerForAudit.recordAuthAudit({
+              actorUid: String(req.headers['x-admin-actor-uid'] || '').trim(),
+              action: 'ADMIN_ACTOR_ROLE_UNMAPPED',
+              details: { path: pathname, method, clientIp: req.socket?.remoteAddress || null }
+            });
+          } catch (auditErr) {
+            logger.error('admin_auth_refusal_audit_failed', { error: auditErr?.message });
+          }
+        }
+        throw authErr;
+      }
       if (!user) {
         return sendJson(res, 401, { error: 'UNAUTHORIZED', message: 'مطلوب تسجيل دخول صالح' });
       }
