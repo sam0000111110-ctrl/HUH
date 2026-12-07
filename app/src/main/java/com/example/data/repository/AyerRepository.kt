@@ -163,7 +163,7 @@ internal suspend fun deliverModerationReport(
     return ReportSubmissionOutcome.SENT_AND_ESCALATED
 }
 
-class AyerRepository(
+open class AyerRepository(
     private val context: Context,
     private val userDao: UserDao,
     private val transactionDao: TransactionDao,
@@ -673,7 +673,7 @@ class AyerRepository(
      * Failure is returned, not thrown: a user who taps sign out has to end up signed out on this
      * device even with no network.
      */
-    suspend fun clearPushRegistration(): Result<Unit> =
+    open suspend fun clearPushRegistration(): Result<Unit> =
         runCatching { firestoreChatService.clearCurrentUserFcmToken() }
             .getOrElse { Result.failure(it) }
 

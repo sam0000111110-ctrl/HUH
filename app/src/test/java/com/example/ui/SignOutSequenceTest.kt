@@ -6,7 +6,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Looper
-import java.time.Duration
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.room.Room
@@ -16,6 +15,8 @@ import com.example.data.local.AyerDatabase
 import com.example.data.local.UserDao
 import com.example.data.repository.AyerRepository
 import com.example.util.AyerNotificationManager
+import java.time.Duration
+import kotlinx.coroutines.awaitCancellation
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,10 +28,9 @@ import org.robolectric.annotation.Config
 /**
  * Sign-out is one sequence, and nothing in it may stop the rest of it.
  *
- * The failure this pins: one store that refused to clear used to throw out of the cleanup, skip
- * every later step, and leave the departed account's notifications in the tray while the app
- * reported a clean sign-out. It also pins that the sequence outlives the ViewModel, because it
- * used to be launched on viewModelScope.
+ * The failures this pins: one store that refused to clear used to abort the cleanup and leave the
+ * departed account's notifications in the tray; and a push-registration write with no network used
+ * to keep the user signed in forever, because it was awaited before `signOut()`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -53,15 +53,36 @@ class SignOutSequenceTest {
         db.close()
     }
 
+    private fun repository(userDao: UserDao = db.userDao()): AyerRepository = AyerRepository(
+        context = app,
+        userDao = userDao,
+        transactionDao = db.transactionDao(),
+        notificationDao = db.notificationDao(),
+        pendingWriteDao = db.pendingWriteDao(),
+        callDao = db.callDao(),
+        platformApi = null
+    )
+
     private fun posted(): List<Notification> {
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         return shadowOf(manager).allNotifications
     }
 
+    private fun postNotification() {
+        AyerNotificationManager.initNotificationChannels(app)
+        NotificationManagerCompat.from(app).notify(
+            9001,
+            NotificationCompat.Builder(app, AyerNotificationManager.CHANNEL_ID_CHAT_MESSAGES)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("هدية")
+                .setContentText("وصلك 5 نقاط")
+                .build()
+        )
+    }
+
     /**
-     * Runs the main looper forward in virtual time. Advancing time, not just draining due tasks,
-     * is what lets the bounded push-registration wait in the sequence time out: without it the
-     * sign-out would sit on that timeout forever in this harness.
+     * Runs the main looper forward in virtual time. Advancing time, not just draining due tasks, is
+     * what lets the bounded push-registration wait in the sequence time out.
      */
     private fun idleUntil(done: () -> Boolean) {
         repeat(100) {
@@ -77,35 +98,45 @@ class SignOutSequenceTest {
                 throw IllegalStateException("the database refused the delete")
             }
         }
-        val repository = AyerRepository(
+        val vm = AyerViewModel(app)
+        vm.repository = repository(throwingUserDao)
+
+        postNotification()
+        assertTrue("the notification has to be in the tray first", posted().isNotEmpty())
+
+        vm.logoutUser()
+        // The tray is the observable end of the sequence: cancelAll is the last step of the
+        // finally, so an empty tray means the throwing clear did not abort the sign-out.
+        idleUntil { posted().isEmpty() }
+
+        assertTrue("the tray kept the departed account's notifications", posted().isEmpty())
+    }
+
+    @Test
+    fun `a push registration that never returns cannot hold the sign-out open`() {
+        val stuck = object : AyerRepository(
             context = app,
-            userDao = throwingUserDao,
+            userDao = db.userDao(),
             transactionDao = db.transactionDao(),
             notificationDao = db.notificationDao(),
             pendingWriteDao = db.pendingWriteDao(),
             callDao = db.callDao(),
             platformApi = null
-        )
+        ) {
+            override suspend fun clearPushRegistration(): Result<Unit> = awaitCancellation()
+        }
         val vm = AyerViewModel(app)
-        vm.repository = repository
+        vm.repository = stuck
 
-        AyerNotificationManager.initNotificationChannels(app)
-        NotificationManagerCompat.from(app).notify(
-            9001,
-            NotificationCompat.Builder(app, AyerNotificationManager.CHANNEL_ID_CHAT_MESSAGES)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("هدية")
-                .setContentText("وصلك 5 نقاط")
-                .build()
-        )
+        postNotification()
         assertTrue("the notification has to be in the tray first", posted().isNotEmpty())
 
         vm.logoutUser()
-        // The tray is the observable end of the sequence: cancelAll is the last step of the
-        // finally, so an empty tray means the throwing clear did not abort the sign-out. signOut()
-        // itself cannot be observed here, because there is no Firebase session in this harness.
         idleUntil { posted().isEmpty() }
 
-        assertTrue("the tray kept the departed account's notifications", posted().isEmpty())
+        assertTrue(
+            "the sign-out waited on the push registration instead of timing out",
+            posted().isEmpty()
+        )
     }
 }

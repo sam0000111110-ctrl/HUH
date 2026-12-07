@@ -2986,7 +2986,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 if (cm != null) {
                     runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
                 }
-                runCatching { auth?.signOut() }
+                runCatching { auth?.signOut() }.onFailure {
+                    Log.w("AyerViewModel", "Could not sign out of Firebase; continuing the local sign-out", it)
+                }
+                AyerNotificationManager.recordSignOut()
                 try {
                     repository.clearLocalSessionData()
                 } finally {

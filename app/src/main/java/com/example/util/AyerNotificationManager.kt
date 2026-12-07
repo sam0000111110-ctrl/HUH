@@ -27,8 +27,24 @@ object AyerNotificationManager {
      * arrives after sign-out, or a device whose token could not be removed offline, would
      * otherwise ring and show a message preview for an account that has left the phone.
      */
-    private fun signedOut(): Boolean =
-        runCatching { FirebaseAuth.getInstance().currentUser == null }.getOrDefault(false)
+    @Volatile private var signedOutThisSession = false
+
+    /** Called by the sign-out sequence: nothing is posted until someone signs in again. */
+    fun recordSignOut() {
+        signedOutThisSession = true
+    }
+
+    private fun signedOut(): Boolean {
+        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (user != null) {
+            signedOutThisSession = false
+            return false
+        }
+        // No current user is not the same as signed out. On a cold start Firebase has not restored
+        // the persisted user yet, and a real push arriving in that window - a call, a message -
+        // must still ring. Only a sign-out this process actually performed turns posting off.
+        return signedOutThisSession
+    }
     const val CHANNEL_ID_INFLUENCER_ALERTS = "ayer_influencer_alerts"
     const val CHANNEL_ID_CHAT_MESSAGES = "ayer_chat_messages"
     const val CHANNEL_ID_DAILY_MISSIONS = "ayer_daily_missions"
