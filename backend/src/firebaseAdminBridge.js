@@ -448,9 +448,65 @@ export class FirebaseAdminBridge {
     return { configured: true, ok: true };
   }
 
+  /** Reads one account's current custom claims, so a write can merge instead of replace. */
+  async _callAccountsLookup({ localId } = {}) {
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('accounts:lookup', { localId: String(localId) });
+    }
+    const sa = this._resolveServiceAccount();
+    const projectId = this._resolveProjectId(sa);
+    if (!sa || !projectId) {
+      return { configured: false, skipped: true };
+    }
+    const token = await this._getAccessToken(sa);
+    const endpoint = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts:lookup`;
+    const res = await this.fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ localId: [String(localId)] })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firebase Identity Toolkit lookup failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true, data: await res.json().catch(() => ({})) };
+  }
+
+  /** The account's current custom claims, or null when they cannot be read. */
+  async currentUserClaims(uid) {
+    try {
+      const lookup = await this._callAccountsLookup({ localId: uid });
+      if (!lookup || lookup.configured === false || lookup.skipped) return null;
+      const raw = lookup?.data?.users?.[0]?.customAttributes;
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Writes custom claims, merging with the ones the account already has.
+   *
+   * Identity Toolkit's `customAttributes` replaces the whole set, so a caller that passed only
+   * `ageVerified` dropped `adminRole` and `banned`, and a caller that passed only a role dropped
+   * `ageVerified`. Merging here means every caller can send only what it knows, and the claims
+   * nobody asked to change survive.
+   *
+   * If the current claims cannot be read the write is skipped rather than issued blind: a blind
+   * write would wipe exactly the claims this is meant to protect.
+   */
   async syncUserClaims({ uid, ageVerified = null, status = null, banned = null, adminRole = null }) {
     if (!uid) return { skipped: true };
-    const claims = {};
+    const existing = await this.currentUserClaims(uid);
+    if (existing === null) {
+      return { skipped: true, reason: 'claims-unreadable' };
+    }
+    const claims = { ...existing };
     if (typeof ageVerified === 'boolean') claims.ageVerified = ageVerified;
     if (status) {
       claims.status = String(status).toUpperCase();
