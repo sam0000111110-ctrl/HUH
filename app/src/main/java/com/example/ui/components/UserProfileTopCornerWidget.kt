@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.UserProfile
-import com.example.ui.text.agencyLevelText
+import com.example.ui.text.agencyLevelTextOrNull
 import com.example.ui.text.asString
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
@@ -92,23 +92,27 @@ fun UserProfileTopCornerWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
-                    // Current Agency Level mini-badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = HuhTheme.colors.surfaceVariant,
-                        border = BorderStroke(0.5.dp, HuhTheme.colors.gold.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = userProfile.agencyLevelText().asString(),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HuhTheme.colors.gold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
-                            maxLines = 1
-                        )
-                    }
+                    // Current Agency Level mini-badge: drawn only when the profile has a real
+                    // level. Nothing is substituted for a missing one.
+                    val agencyLevelText = userProfile.agencyLevelTextOrNull()
+                    if (agencyLevelText != null) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = HuhTheme.colors.surfaceVariant,
+                            border = BorderStroke(0.5.dp, HuhTheme.colors.gold.copy(alpha = 0.7f))
+                        ) {
+                            Text(
+                                text = agencyLevelText.asString(),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HuhTheme.colors.gold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                maxLines = 1
+                            )
+                        }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
 
                     Text(
                         text = userProfile.name,
