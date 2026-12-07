@@ -1134,7 +1134,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val profile = userProfile.value
         val displayName = profile?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
         val country = if (_hideLocationInMatch.value) "" else profile?.country.orEmpty()
-        val countryCode = if (_hideLocationInMatch.value) "SA" else profile?.countryCode?.ifBlank { "SA" } ?: "SA"
+        // "SA" while the user has chosen to hide their location: that is the deliberate decoy this
+        // switch exists for. Otherwise the user's own code, and null when there is none - the
+        // default used to be "SA", which put a Saudi flag on users who never set a country.
+        val countryCode = if (_hideLocationInMatch.value) "SA" else profile?.countryCode?.takeIf { it.isNotBlank() }
         val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
         val chatType = _selectedChatType.value
         val genderFilter = _selectedGenderFilter.value
@@ -1200,9 +1203,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val candidate = MatchCandidate(
             id = partnerDto.uid,
             name = partnerDto.name.ifBlank { msg(R.string.vm_default_user_name) },
-            age = partnerDto.age.coerceAtLeast(18),
+            // The server's age, or none. coerceAtLeast(18) used to turn an absent age into 21 by
+            // way of the DTO default and then into 18 here, both invented.
+            age = partnerDto.age?.takeIf { it > 0 },
             country = partnerDto.country.ifBlank { msg(R.string.vm_default_country_globe) },
-            countryCode = partnerDto.countryCode.ifBlank { "SA" },
+            countryCode = partnerDto.countryCode?.trim().orEmpty(),
             gender = partnerDto.gender,
             language = "العربية",
             bio = partnerDto.bio,
@@ -1337,8 +1342,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun startUserLiveStream(title: String = "بثي المباشر", category: String = "تعارف وسوالف") {
         val profile = userProfile.value
         val myName = profile?.name?.ifBlank { msg(R.string.vm_default_host_name) } ?: msg(R.string.vm_default_host_name)
-        val myCountry = profile?.country?.ifBlank { "المملكة العربية السعودية" } ?: "المملكة العربية السعودية"
-        val myCountryCode = profile?.countryCode?.ifBlank { "SA" } ?: "SA"
+        // The host's own country, or nothing. These two used to fall back to Saudi Arabia, so a
+        // host who never set a country was broadcast to viewers under a Saudi flag and a Saudi name.
+        val myCountry = profile?.country?.takeIf { it.isNotBlank() }
+        val myCountryCode = profile?.countryCode?.takeIf { it.isNotBlank() }
         viewModelScope.launch {
             _isBroadcastLoading.value = true
             val res = repository.startLiveBroadcast(
