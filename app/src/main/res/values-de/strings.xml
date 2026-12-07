@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 Eine tägliche Mission ist abholbereit!</string>
     <string name="nm_mission_ready_text">Du hast %1$s abgeschlossen. Tippen für +%2$d Gratis-Punkte 💎</string>
     <string name="nm_mission_ready_big">Du hast %1$s abgeschlossen. Tippen für +%2$d Gratis-Punkte direkt in dein Guthaben.</string>
+    <string name="nm_mission_ready_text_no_amount">Du hast %1$s abgeschlossen. Tippen, um deine Belohnung abzuholen 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Du hast %1$s abgeschlossen. Tippen, um deine Missionsbelohnung und sofortiges Guthaben zu erhalten.</string>
     <string name="nm_type_referral">Neue Empfehlung 👥</string>
     <string name="nm_type_commission">Provisionsauszahlung 💰</string>
     <string name="nm_type_withdrawal">Auszahlung der Einnahmen 🏦</string>

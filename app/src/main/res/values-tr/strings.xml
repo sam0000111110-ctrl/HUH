@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 Bir günlük görev ödüle hazır!</string>
     <string name="nm_mission_ready_text">%1$s görevini tamamladın. +%2$d ücretsiz puan için dokun 💎</string>
     <string name="nm_mission_ready_big">%1$s görevini tamamladın. +%2$d ücretsiz puan ve anında bakiye için dokun.</string>
+    <string name="nm_mission_ready_text_no_amount">%1$s görevini tamamladın. Ödülünü almak için dokun 💎</string>
+    <string name="nm_mission_ready_big_no_amount">%1$s görevini tamamladın. Görev ödülünü ve anında bakiyeyi almak için dokun.</string>
     <string name="nm_type_referral">Yeni davet 👥</string>
     <string name="nm_type_commission">Komisyon ödemesi 💰</string>
     <string name="nm_type_withdrawal">Kazanç çekimi 🏦</string>

@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 Ежедневное задание готово к получению!</string>
     <string name="nm_mission_ready_text">Вы выполнили %1$s. Нажмите, чтобы получить +%2$d баллов 💎</string>
     <string name="nm_mission_ready_big">Вы выполнили %1$s. Нажмите, чтобы получить +%2$d баллов на баланс.</string>
+    <string name="nm_mission_ready_text_no_amount">Вы выполнили %1$s. Нажмите, чтобы получить награду 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Вы выполнили %1$s. Нажмите, чтобы получить награду за задание и средства на баланс.</string>
     <string name="nm_type_referral">Новый реферал 👥</string>
     <string name="nm_type_commission">Выплата комиссии 💰</string>
     <string name="nm_type_withdrawal">Вывод заработка 🏦</string>

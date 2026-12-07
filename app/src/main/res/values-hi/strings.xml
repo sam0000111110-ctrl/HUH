@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">🎁 एक दैनिक मिशन पुरस्कार के लिए तैयार है!</string>
     <string name="nm_mission_ready_text">आपने %1$s पूरा किया। +%2$d मुफ़्त अंक लेने के लिए टैप करें 💎</string>
     <string name="nm_mission_ready_big">आपने %1$s पूरा किया। +%2$d मुफ़्त अंक और तुरंत बैलेंस पाने के लिए टैप करें।</string>
+    <string name="nm_mission_ready_text_no_amount">आपने %1$s पूरा किया। अपना इनाम लेने के लिए टैप करें 💎</string>
+    <string name="nm_mission_ready_big_no_amount">आपने %1$s पूरा किया। मिशन का इनाम और तुरंत बैलेंस पाने के लिए टैप करें।</string>
     <string name="nm_type_referral">नया रेफ़रल 👥</string>
     <string name="nm_type_commission">कमीशन भुगतान 💰</string>
     <string name="nm_type_withdrawal">कमाई की निकासी 🏦</string>

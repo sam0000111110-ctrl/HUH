@@ -1358,6 +1358,8 @@
     <string name="nm_mission_ready_title">Une mission du jour est à récupérer !</string>
     <string name="nm_mission_ready_text">Tu as terminé %1$s. Touche pour +%2$d points offerts 💎</string>
     <string name="nm_mission_ready_big">Tu as terminé %1$s. Touche pour +%2$d points offerts et un solde immédiat.</string>
+    <string name="nm_mission_ready_text_no_amount">Tu as terminé %1$s. Touche pour récupérer ta récompense 💎</string>
+    <string name="nm_mission_ready_big_no_amount">Tu as terminé %1$s. Touche pour récupérer la récompense de la mission et un solde immédiat.</string>
     <string name="nm_type_referral">Nouveau parrainage 👥</string>
     <string name="nm_type_commission">Versement de commission 💰</string>
     <string name="nm_type_withdrawal">Retrait des gains 🏦</string>

@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * promised a number nothing computed and the real mission could pay something else or nothing.
  */
 internal fun missionRewardCoins(data: Map<String, String>): Int? =
-    data["reward_coins"]?.toIntOrNull() ?: 50
+    data["reward_coins"]?.toIntOrNull()
 
 class AyerFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -119,7 +119,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 AyerNotificationManager.sendDailyMissionReadyNotification(
                     context = applicationContext,
                     missionTitle = missionTitle,
-                    rewardCoins = rewardCoins ?: 50
+                    rewardCoins = rewardCoins
                 )
             }
             "commission_payout" -> {
