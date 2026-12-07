@@ -60,6 +60,7 @@ import com.example.data.repository.AyerRepository
 import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
 import com.example.util.AyerNotificationManager
+import com.example.util.MediaImageHelper
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
 import com.example.util.StreamModerationSampler
@@ -3042,11 +3043,22 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // backend delivers one sharper tier per paid stage, so the buyer's device
             // never holds more image than it paid for. If the bucket is not enabled yet
             // the upload fails and we keep the inline data URI as before.
-            val tiers = MediaRenditionHelper.renderTiers(mediaUri)
+            // The picker now hands over the local content:// uri, not a pre-encoded data URI, so
+            // the image is decoded once here and goes to Storage as bytes. Base64 belongs on the
+            // offline fallback only, further down.
+            val app = getApplication<Application>()
+            val isLocalImage = !StorageMediaHelper.isDataUri(mediaUri) && !StorageMediaHelper.isHttpUrl(mediaUri)
+            val localBitmap = if (isLocalImage) {
+                MediaImageHelper.decodeScaledBitmap(app, mediaUri).getOrNull()
+            } else {
+                null
+            }
+            val chatId = repository.privateChatId(myUid, friendId)
+            val tiers = localBitmap?.let { MediaRenditionHelper.renderTiersFromBitmap(it) }
+                ?: MediaRenditionHelper.renderTiers(mediaUri)
             var uploadedUri: String? = null
             var tierPaths: List<String>? = null
             if (tiers != null) {
-                val chatId = repository.privateChatId(myUid, friendId)
                 val urls = mutableListOf<String>()
                 for (k in 1..MediaRenditionHelper.TIER_COUNT) {
                     val url = StorageMediaHelper.upload(
@@ -3065,13 +3077,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // Fallback when renditions cannot be built (not a decodable image): a single
             // gated object, unlocked in one full charge.
             val paidPath = if (uploadedUri == null) {
-                uploadedUri = uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri, paid = true)
+                // One gated object, unlocked in a single full charge. From the local image it is the
+                // highest-quality tier already in memory, so nothing is re-encoded here.
+                val singleBytes = if (isLocalImage) tiers?.lastOrNull() else null
+                uploadedUri = if (singleBytes != null) {
+                    StorageMediaHelper.upload(
+                        chatId, myUid, pendingMsg.id, singleBytes, "image/jpeg", paid = true
+                    ).getOrNull()
+                } else {
+                    uploadInlineMediaIfPossible(myUid, friendId, pendingMsg.id, mediaUri, paid = true)
+                }
                 if (uploadedUri != null) {
                     StorageMediaHelper.paidStoragePath(
-                        repository.privateChatId(myUid, friendId),
+                        chatId,
                         myUid,
                         pendingMsg.id,
-                        StorageMediaHelper.extensionForMime(StorageMediaHelper.dataUriMimeType(mediaUri))
+                        if (singleBytes != null) {
+                            "jpg"
+                        } else {
+                            StorageMediaHelper.extensionForMime(StorageMediaHelper.dataUriMimeType(mediaUri))
+                        }
                     )
                 } else {
                     null
@@ -3082,8 +3107,25 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val newMsg = if (uploadedUri != null) {
                 pendingMsg.copy(mediaUri = uploadedUri, mediaStoragePath = paidPath, mediaTierPaths = tierPaths)
             } else {
-                pendingMsg
+                // The upload did not happen, so the image goes inline. This is the only path that
+                // still puts base64 in the document, it is capped by the same ceiling and it shows
+                // the same message as before. If even that fails the message is not sent, and the
+                // sender is told why rather than losing the picture silently.
+                val inline = when {
+                    StorageMediaHelper.isDataUri(mediaUri) -> Result.success(mediaUri)
+                    localBitmap != null -> MediaImageHelper.encodeBitmapToDataUri(localBitmap)
+                    else -> Result.failure(IllegalStateException())
+                }
+                val dataUri = inline.getOrNull()
+                if (dataUri == null) {
+                    val reason = inline.exceptionOrNull()?.message
+                    _uiNotice.value = if (!reason.isNullOrBlank()) reason else msg(R.string.pchat_image_process_failed)
+                    localBitmap?.recycle()
+                    return@launch
+                }
+                pendingMsg.copy(mediaUri = dataUri)
             }
+            localBitmap?.recycle()
             val res = repository.sendPrivateMessage(
                 friendId,
                 newMsg,

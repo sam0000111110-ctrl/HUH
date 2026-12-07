@@ -51,6 +51,14 @@ object MediaRenditionHelper {
      */
     fun renderTiers(dataUri: String?): List<ByteArray>? {
         val source = decodeDataUri(dataUri) ?: return null
+        return renderTiersFromBitmap(source)
+    }
+
+    /**
+     * The same tiers, from an image that is already decoded - the picked photo, before anything
+     * was base64 encoded, which is the path the upload takes.
+     */
+    fun renderTiersFromBitmap(source: Bitmap): List<ByteArray> {
         return TIER_DIVISORS.map { divisor ->
             val scaled = if (divisor <= 1) {
                 source
