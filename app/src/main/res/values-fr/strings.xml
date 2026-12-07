@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Impossible d enregistrer les cadeaux</string>
     <string name="vm_gifts_super_admin_only">Seul un super administrateur peut modifier les cadeaux</string>
     <string name="report_submit_failed">Le signalement n\'a pas été envoyé. Vérifiez votre connexion et réessayez.</string>
+    <string name="vm_translate_skipped_empty">Il n\'y a rien à traduire.</string>
+    <string name="vm_translate_failed_offline">Le service de traduction est injoignable.</string>
+    <string name="vm_translate_failed_timeout">La traduction a pris trop de temps. Réessaie.</string>
+    <string name="vm_translate_failed_empty_result">La traduction est revenue vide. Réessaie.</string>
+    <string name="vm_translate_unchanged">Ce message n\'a pas été traduit.</string>
 </resources>

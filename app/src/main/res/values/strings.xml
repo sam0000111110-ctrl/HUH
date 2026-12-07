@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_saved">تم حفظ أسعار الهدايا ✅</string>
     <string name="vm_gifts_save_failed">تعذر حفظ الهدايا</string>
     <string name="vm_gifts_super_admin_only">تعديل الهدايا للمدير العام فقط</string>
+    <string name="vm_translate_skipped_empty">لا يوجد نص لترجمته.</string>
+    <string name="vm_translate_failed_offline">تعذر الوصول إلى خدمة الترجمة.</string>
+    <string name="vm_translate_failed_timeout">استغرقت الترجمة وقتاً أطول من اللازم. حاول مرة أخرى.</string>
+    <string name="vm_translate_failed_empty_result">لم تُرجع الترجمة نصاً. حاول مرة أخرى.</string>
+    <string name="vm_translate_unchanged">لم تُترجم هذه الرسالة.</string>
 </resources>

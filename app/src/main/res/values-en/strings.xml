@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Could not save the gifts</string>
     <string name="vm_gifts_super_admin_only">Only a super admin can edit gifts</string>
     <string name="report_submit_failed">The report was not sent. Check your connection and try again.</string>
+    <string name="vm_translate_skipped_empty">There is nothing to translate.</string>
+    <string name="vm_translate_failed_offline">The translation service could not be reached.</string>
+    <string name="vm_translate_failed_timeout">The translation took too long. Try again.</string>
+    <string name="vm_translate_failed_empty_result">The translation came back empty. Try again.</string>
+    <string name="vm_translate_unchanged">This message was not translated.</string>
 </resources>

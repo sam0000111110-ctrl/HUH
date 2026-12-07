@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Geschenke konnten nicht gespeichert werden</string>
     <string name="vm_gifts_super_admin_only">Nur ein Super-Admin kann Geschenke bearbeiten</string>
     <string name="report_submit_failed">Der Bericht wurde nicht gesendet. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="vm_translate_skipped_empty">Es gibt nichts zu übersetzen.</string>
+    <string name="vm_translate_failed_offline">Der Übersetzungsdienst war nicht erreichbar.</string>
+    <string name="vm_translate_failed_timeout">Die Übersetzung hat zu lange gedauert. Versuche es erneut.</string>
+    <string name="vm_translate_failed_empty_result">Die Übersetzung kam leer zurück. Versuche es erneut.</string>
+    <string name="vm_translate_unchanged">Diese Nachricht wurde nicht übersetzt.</string>
 </resources>

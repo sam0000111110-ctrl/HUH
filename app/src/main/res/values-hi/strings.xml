@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">उपहार सहेजे नहीं जा सके</string>
     <string name="vm_gifts_super_admin_only">केवल सुपर एडमिन उपहार बदल सकता है</string>
     <string name="report_submit_failed">रिपोर्ट नहीं भेजी गई। अपना कनेक्शन जाँचें और फिर से प्रयास करें।</string>
+    <string name="vm_translate_skipped_empty">अनुवाद करने के लिए कुछ नहीं है।</string>
+    <string name="vm_translate_failed_offline">अनुवाद सेवा तक नहीं पहुंचा जा सका।</string>
+    <string name="vm_translate_failed_timeout">अनुवाद में बहुत समय लगा। फिर कोशिश करें।</string>
+    <string name="vm_translate_failed_empty_result">अनुवाद खाली आया। फिर कोशिश करें।</string>
+    <string name="vm_translate_unchanged">यह संदेश अनुवादित नहीं हुआ।</string>
 </resources>

@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">No se pudieron guardar los regalos</string>
     <string name="vm_gifts_super_admin_only">Solo un superadministrador puede editar regalos</string>
     <string name="report_submit_failed">El informe no se envió. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="vm_translate_skipped_empty">No hay nada que traducir.</string>
+    <string name="vm_translate_failed_offline">No se pudo contactar con el servicio de traducción.</string>
+    <string name="vm_translate_failed_timeout">La traducción tardó demasiado. Inténtalo de nuevo.</string>
+    <string name="vm_translate_failed_empty_result">La traducción llegó vacía. Inténtalo de nuevo.</string>
+    <string name="vm_translate_unchanged">Este mensaje no se tradujo.</string>
 </resources>
