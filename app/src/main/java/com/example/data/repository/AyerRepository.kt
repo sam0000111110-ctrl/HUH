@@ -1850,7 +1850,7 @@ class AyerRepository(
             diamondsReceived = diamondsReceived,
             agencyName = agencyName,
             isAgencyStream = isAgencyStream,
-            startedAt = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis(),
+            startedAt = startedAtMs.takeIf { it > 0L },
             hostUid = hostUid,
             roomName = roomName
         )
