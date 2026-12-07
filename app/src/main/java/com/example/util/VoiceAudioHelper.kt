@@ -101,7 +101,12 @@ class VoiceAudioHelper(private val context: Context) {
         stopRecordingInternal(discardFile = true)
     }
 
-    @Synchronized
+    /**
+     * Not @Synchronized on purpose: preparing a remote source performs the network fetch, and
+     * holding this object's monitor for it blocked stopPlayback() and release() from every other
+     * thread (and, on the main thread, threw NetworkOnMainThreadException or froze the UI). Only
+     * the state handoff is synchronized now, and the fetch happens in prepareAsync().
+     */
     fun togglePlayback(
         messageId: String,
         filePath: String?,
@@ -110,7 +115,10 @@ class VoiceAudioHelper(private val context: Context) {
         onPlaybackStopped: () -> Unit,
         onError: (String) -> Unit
     ) {
-        if (activePlaybackId == messageId && player != null) {
+        val alreadyPlaying = synchronized(this) {
+            activePlaybackId == messageId && player != null
+        }
+        if (alreadyPlaying) {
             stopPlayback()
             onPlaybackStopped()
             return
@@ -137,27 +145,35 @@ class VoiceAudioHelper(private val context: Context) {
                 return
             }
 
-            val mediaPlayer = MediaPlayer().apply {
-                if (remoteUrl != null) {
-                    setDataSource(remoteUrl)
-                } else {
-                    setDataSource(playableFile!!.absolutePath)
-                }
-                setOnCompletionListener {
-                    stopPlayback()
-                    onPlaybackStopped()
-                }
-                setOnErrorListener { _, _, _ ->
-                    stopPlayback()
-                    onPlaybackStopped()
-                    true
-                }
-                prepare()
-                start()
+            val mediaPlayer = MediaPlayer()
+            // Published before prepareAsync() so the prepared callback can tell whether this
+            // player is still the one the UI asked for.
+            synchronized(this) {
+                player = mediaPlayer
+                activePlaybackId = messageId
             }
-            player = mediaPlayer
-            activePlaybackId = messageId
-            onPlaybackStarted()
+            mediaPlayer.setOnCompletionListener {
+                stopPlayback()
+                onPlaybackStopped()
+            }
+            mediaPlayer.setOnErrorListener { _, _, _ ->
+                stopPlayback()
+                onPlaybackStopped()
+                true
+            }
+            mediaPlayer.setOnPreparedListener { prepared ->
+                val stillActive = synchronized(this) { player === prepared }
+                if (stillActive && runCatching { prepared.start() }.isSuccess) {
+                    onPlaybackStarted()
+                }
+            }
+            if (remoteUrl != null) {
+                mediaPlayer.setDataSource(remoteUrl)
+            } else {
+                mediaPlayer.setDataSource(playableFile!!.absolutePath)
+            }
+            // Returns immediately; the fetch happens on the media framework's own thread.
+            mediaPlayer.prepareAsync()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to play voice note: ${e.message}", e)
             stopPlayback()
