@@ -2427,6 +2427,13 @@ export class MemoryLedgerStore {
           earliestReviewAtMs: reqItem.earliestReviewAtMs
         });
       }
+      // PAID is a claim that money left the platform. It has to carry the bank's reference; the
+      // client used to invent one when the operator left the field empty, so the record of the
+      // transfer was a string nothing external ever confirmed. The security hold is checked first:
+      // an approval inside the hold is refused for the hold, whatever the reference says.
+      if (normalized === 'PAID' && !String(paymentReference || '').trim()) {
+        throw new CallEngineError('PAYMENT_REFERENCE_REQUIRED', 'لا يمكن تسجيل السحب كمدفوع بدون رقم مرجعي للتحويل.', 400);
+      }
 
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
 
@@ -5556,6 +5563,11 @@ export class PostgresLedgerStore {
         throw new CallEngineError('PAYOUT_HOLD_ACTIVE', 'طلب السحب لا يزال ضمن فترة الحجز الأمني (24 ساعة) قبل الاعتماد أو الصرف.', 409, {
           earliestReviewAtMs: earliestMs
         });
+      }
+      // PAID needs the bank's own reference. The hold above is checked first so an approval inside
+      // the hold is refused for the hold, not for a missing field.
+      if (norm === 'PAID' && !String(paymentReference || '').trim()) {
+        throw new CallEngineError('PAYMENT_REFERENCE_REQUIRED', 'لا يمكن تسجيل السحب كمدفوع بدون رقم مرجعي للتحويل.', 400);
       }
 
       const amountCoins = Number(reqRow.amount_coins);
