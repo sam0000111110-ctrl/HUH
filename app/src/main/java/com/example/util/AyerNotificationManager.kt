@@ -78,7 +78,12 @@ object AyerNotificationManager {
         val app = context.applicationContext
         val registered = runCatching {
             FirebaseAuth.getInstance().addAuthStateListener { auth ->
-                if (auth.currentUser != null) clearSignOutMark(app)
+                if (auth.currentUser != null) {
+                    clearSignOutMark(app)
+                    // The session is valid again: finish the push cleanup the last sign-out could
+                    // not do offline, before the departing account's notifications arrive.
+                    PushRegistrationCleanup.retryIfPending(app)
+                }
             }
         }.isSuccess
         // Only after the listener is actually attached: a failed call (no initialized FirebaseApp,

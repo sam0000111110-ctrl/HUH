@@ -1209,6 +1209,10 @@ class FirestoreChatService(private val context: Context) {
                 .update("fcmToken", FieldValue.delete())
                 .await()
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // The sign-out bound fired. That is not a failed delete, and reporting it as one would
+            // log "could not remove the token" for a wait that ended exactly as designed.
+            throw e
         } catch (e: Exception) {
             // No document, no network, or no token field: all of them mean the device is not
             // registered, which is the state sign-out wants. Reported, never thrown.

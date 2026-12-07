@@ -101,6 +101,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -674,8 +675,15 @@ open class AyerRepository(
      * device even with no network.
      */
     open suspend fun clearPushRegistration(): Result<Unit> =
-        runCatching { firestoreChatService.clearCurrentUserFcmToken() }
-            .getOrElse { Result.failure(it) }
+        try {
+            firestoreChatService.clearCurrentUserFcmToken()
+        } catch (cancelled: CancellationException) {
+            // The bound in the sign-out sequence fired. Rethrown, so the sequence reports a
+            // timeout instead of "could not remove the push registration".
+            throw cancelled
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 
     /**
      * Drops everything this device holds about the account that is leaving.

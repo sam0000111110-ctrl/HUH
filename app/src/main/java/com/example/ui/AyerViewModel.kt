@@ -103,6 +103,9 @@ import org.webrtc.VideoTrack
  */
 private val signOutScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+/** One sign-out sequence at a time, however many times the button is tapped. */
+private val signOutInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
 /** How long the push-registration removal may take before sign-out stops waiting for it. */
 private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
 
@@ -2937,6 +2940,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logoutUser(credentialManager: CredentialManager? = null) {
+        // Two taps used to launch two sequences, each clearing and each writing the mark. One at a
+        // time; the flag is released when the sequence ends.
+        if (!signOutInFlight.compareAndSet(false, true)) return
         // Signing out during a call used to leave the microphone and camera
         // capturing, the call foreground service running and the governance record
         // open. Close the call first, then sign out.
@@ -2974,22 +2980,36 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 repository.clearPushRegistration()
             }
             if (pushCleared == null) {
+                // The device stays registered to the departing account until this is done, so it is
+                // recorded and retried at the next launch, while the old session is still valid.
+                PushRegistrationCleanup.markPending(getApplication())
                 Log.w(
                     "AyerViewModel",
                     "Timed out removing the push registration before sign-out; signing out anyway"
                 )
             } else if (pushCleared.isFailure) {
+                PushRegistrationCleanup.markPending(getApplication())
                 Log.w(
                     "AyerViewModel",
                     "Could not remove the push registration before sign-out; signing out anyway",
                     pushCleared.exceptionOrNull()
                 )
+            } else {
+                PushRegistrationCleanup.clearPending(getApplication())
+            }
+            // Clearing the credential state is a suspend IPC into Play services and the least
+            // important step in the sequence, so it is bounded here - outside NonCancellable, where
+            // a timeout can actually cancel its own block - instead of being allowed to hold up a
+            // sign-out that has already done everything that matters.
+            val credentialStateCleared = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                val cm = credentialManager
+                    ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
+                cm == null || runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }.isSuccess
+            }
+            if (credentialStateCleared == null) {
+                Log.w("AyerViewModel", "Timed out clearing the credential state; signing out anyway")
             }
             withContext(NonCancellable) {
-                val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
-                if (cm != null) {
-                    runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
-                }
                 runCatching { auth?.signOut() }.onFailure {
                     Log.w("AyerViewModel", "Could not sign out of Firebase; continuing the local sign-out", it)
                 }
@@ -3009,6 +3029,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { AyerNotificationManager.cancelAll(getApplication()) }
                 }
             }
+            signOutInFlight.set(false)
         }
     }
 
