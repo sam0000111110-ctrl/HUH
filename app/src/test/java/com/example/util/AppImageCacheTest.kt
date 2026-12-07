@@ -12,6 +12,8 @@ import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.example.HuhApplication
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
 /**
@@ -25,18 +27,21 @@ class AppImageCacheTest {
     private val context: Application
         get() = ApplicationProvider.getApplicationContext()
 
+    /**
+     * The question is what the app's own factory hands Coil, so the test asks the factory. Coil's
+     * singleton in this harness is Coil's default loader - Robolectric does not make the manifest
+     * Application the instance that singleton is built from - which is why reading
+     * `Coil.imageLoader(context)` here compares the wrong two things.
+     */
     @Test
     fun `the loader keeps its disk cache in the directory sign-out clears`() {
-        val cache = Coil.imageLoader(context).diskCache
+        val app = Robolectric.buildApplication(HuhApplication::class.java).create().get()
+        val cache = app.newImageLoader().diskCache
         assertNotNull("the app has to hand Coil a disk cache", cache)
-        // Both paths in the message: the point is that they are the same directory, and when they
-        // are not, the failure has to say which two.
-        val cleared = File(AppImageCache.directory(context).path).canonicalPath
-        val loader = File(cache!!.directory.toString()).canonicalPath
-        // Printed so the CI log carries both values even though Gradle only prints the exception.
-        println("APP_IMAGE_CACHE cleared=$cleared loader=$loader")
-        if (cleared != loader) {
-            fail("sign-out clears $cleared but the loader writes to $loader")
+        val cleared = AppImageCache.directory(app).canonicalPath
+        val loaderDir = File(cache!!.directory.toString()).canonicalPath
+        if (cleared != loaderDir) {
+            fail("sign-out clears $cleared but the loader writes to $loaderDir")
         }
     }
 
