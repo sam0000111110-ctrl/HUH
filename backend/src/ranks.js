@@ -27,6 +27,14 @@ export const DEFAULT_RANK_TIERS = Object.freeze([
 export const RANK_LIMITS = Object.freeze({ maxTiers: 12, maxScore: 1_000_000_000 });
 
 /**
+ * The creator leaderboard is a page over the same score, so it needs bounds: a page size the
+ * caller cannot push past, and a floor under which a "top creators" list would rank one or two
+ * accounts and call it a ranking. Below the floor the card says there are not enough creators
+ * yet instead of inventing positions.
+ */
+export const LEADERBOARD_LIMITS = Object.freeze({ defaultLimit: 20, maxLimit: 50, minimumRanked: 3 });
+
+/**
  * Rank had no reward: it rendered as a chip and bought the account nothing. Each tier above
  * the first now takes 2% off the listed price of a gift, up to 10%. It is derived from the
  * tier's position, so an admin-defined tier set keeps working.

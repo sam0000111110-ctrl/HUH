@@ -1324,6 +1324,12 @@
     <string name="lb_you">Você</string>
     <string name="lb_cta_share">Transmita e participe todos os dias para subir ao topo</string>
     <string name="lb_your_points">Seus pontos contados</string>
+    <string name="lb_empty_title">Ainda não há classificação</string>
+    <string name="lb_empty_body">A classificação aparece quando o servidor já classificou pelo menos %1$d criadores.</string>
+    <string name="lb_error">Não foi possível carregar a classificação</string>
+    <string name="lb_retry">Tentar de novo</string>
+    <string name="lb_you_are">Você está em %1$dº</string>
+    <string name="lb_unknown_creator">Membro HUH</string>
     <string name="nc_title">Notificações</string>
     <string name="nc_close">Fechar</string>
     <string name="nc_subtitle">Alertas de criadores e agentes</string>

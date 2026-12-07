@@ -1324,6 +1324,12 @@
     <string name="lb_you">Du</string>
     <string name="lb_cta_share">Geh live und mach täglich mit, um nach oben zu kommen</string>
     <string name="lb_your_points">Deine gezählten Punkte</string>
+    <string name="lb_empty_title">Noch keine Rangliste</string>
+    <string name="lb_empty_body">Die Rangliste erscheint, sobald der Server mindestens %1$d Creator eingestuft hat.</string>
+    <string name="lb_error">Rangliste konnte nicht geladen werden</string>
+    <string name="lb_retry">Erneut versuchen</string>
+    <string name="lb_you_are">Du bist auf Platz %1$d</string>
+    <string name="lb_unknown_creator">HUH-Mitglied</string>
     <string name="nc_title">Benachrichtigungen</string>
     <string name="nc_close">Schließen</string>
     <string name="nc_subtitle">Hinweise zu Creators und Agenten</string>

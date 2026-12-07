@@ -440,17 +440,16 @@ enum class LeaderboardTimeframe {
 }
 
 data class CreatorLeaderboardItem(
+    /** The server's position for this account. There is no client-side position. */
     val rank: Int,
     val id: String,
     val name: String,
     val country: String,
     val countryCode: String,
-    val agencyName: String,
+    /** The server's rank score for the account, the same number the tier is resolved from. */
     val pointsAccumulated: Int,
-    val diamondsReceived: Int = (pointsAccumulated * 0.85).toInt(),
-    val followersCount: Int = 1420,
-    val isLiveNow: Boolean = false,
-    val avatarResId: Int? = null,
+    val tier: String = "",
+    val tierName: String = "",
     val isCurrentUser: Boolean = false
 )
 

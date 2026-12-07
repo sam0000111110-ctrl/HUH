@@ -2693,33 +2693,47 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun getCreatorsLeaderboard(
-        scope: LeaderboardScope = LeaderboardScope.GLOBAL,
-        timeframe: LeaderboardTimeframe = LeaderboardTimeframe.THIS_WEEK
-    ): List<CreatorLeaderboardItem> {
-        val user = userProfile.value ?: return emptyList()
-        if (user.uid.isBlank() && user.name.isBlank()) return emptyList()
-        if (scope == LeaderboardScope.AGENCY && user.agencyName.isBlank()) return emptyList()
-        val factor = when (timeframe) {
-            LeaderboardTimeframe.TODAY -> 0.25f
-            LeaderboardTimeframe.THIS_WEEK -> 0.6f
-            LeaderboardTimeframe.ALL_TIME -> 1.0f
-        }
-        return listOf(
-            CreatorLeaderboardItem(
-                rank = 1,
-                id = user.uid.ifBlank { "user_self" },
-                name = user.name.ifBlank { msg(R.string.vm_profile_fallback_name) },
-                country = user.country.ifBlank { msg(R.string.vm_profile_fallback_country) },
-                countryCode = user.countryCode.ifBlank { "SA" },
-                agencyName = user.agencyName.ifBlank { msg(R.string.vm_profile_fallback_agency) },
-                pointsAccumulated = (user.pointsBalance * factor).toInt(),
-                followersCount = 0,
-                isLiveNow = false,
-                isCurrentUser = true
+    /**
+     * The creator leaderboard, as the server ranks it. The card used to be built here from the
+     * account's own balance, which put every user at rank 1 with a number nothing had computed;
+     * there is no local position any more, and an account the server has not ranked has none.
+     */
+    data class LeaderboardState(
+        val loading: Boolean = true,
+        val failed: Boolean = false,
+        val rankable: Boolean = false,
+        val rows: List<CreatorLeaderboardItem> = emptyList(),
+        val me: CreatorLeaderboardItem? = null,
+        val totalRanked: Int = 0,
+        val minimumRequired: Int = 0
+    )
+
+    private val _leaderboard = MutableStateFlow(LeaderboardState())
+    val leaderboard: StateFlow<LeaderboardState> = _leaderboard.asStateFlow()
+    private var leaderboardJob: Job? = null
+
+    fun refreshLeaderboard() {
+        if (leaderboardJob?.isActive == true) return
+        leaderboardJob = viewModelScope.launch {
+            _leaderboard.value = _leaderboard.value.copy(loading = true, failed = false)
+            val res = repository.fetchCreatorLeaderboard(LEADERBOARD_PAGE_SIZE)
+            if (res == null) {
+                _leaderboard.value = _leaderboard.value.copy(loading = false, failed = true)
+                return@launch
+            }
+            val myUid = currentUserUid()
+            _leaderboard.value = LeaderboardState(
+                loading = false,
+                failed = false,
+                rankable = res.rankable,
+                rows = res.entries.map { it.toLeaderboardItem(myUid) },
+                me = res.me?.toLeaderboardItem(myUid),
+                totalRanked = res.totalRanked,
+                minimumRequired = res.minimumRequired
             )
-        )
+        }
     }
+
 
     // ==========================================
     // Firebase Auth & +18 Age Verification Methods

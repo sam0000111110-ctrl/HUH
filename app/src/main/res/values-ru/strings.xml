@@ -1324,6 +1324,12 @@
     <string name="lb_you">Вы</string>
     <string name="lb_cta_share">Выходите в эфир и участвуйте каждый день, чтобы подняться выше</string>
     <string name="lb_your_points">Ваши засчитанные баллы</string>
+    <string name="lb_empty_title">Рейтинга пока нет</string>
+    <string name="lb_empty_body">Рейтинг появится, когда сервер оценит хотя бы %1$d авторов.</string>
+    <string name="lb_error">Не удалось загрузить рейтинг</string>
+    <string name="lb_retry">Повторить</string>
+    <string name="lb_you_are">Вы на %1$d месте</string>
+    <string name="lb_unknown_creator">Участник HUH</string>
     <string name="nc_title">Уведомления</string>
     <string name="nc_close">Закрыть</string>
     <string name="nc_subtitle">Оповещения об авторах и агентах</string>

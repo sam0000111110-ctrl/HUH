@@ -841,6 +841,13 @@ interface BackendPlatformApi {
     @GET("api/ranks/me")
     suspend fun getMyRank(@Header("Authorization") bearerToken: String): Response<MyRankResponseDto>
 
+    /** The creator leaderboard, plus this account's own position when it is off the page. */
+    @GET("api/ranks/leaderboard")
+    suspend fun getCreatorLeaderboard(
+        @Header("Authorization") bearerToken: String,
+        @Query("limit") limit: Int
+    ): Response<CreatorLeaderboardResponseDto>
+
     /** The prices the server will charge, for the UI to display. Public, no auth needed. */
     @GET("api/pricing")
     suspend fun getPricing(): Response<PricingDto>
