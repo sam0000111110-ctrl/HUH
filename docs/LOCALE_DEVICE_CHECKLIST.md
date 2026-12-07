@@ -143,6 +143,9 @@ notification tray. Run them on a device that has had the app installed before, n
       says it cannot reach the server and offers a retry; when the network returns, the action
       succeeds without a restart. This is the App Check path - a device that cannot get an
       integrity verdict now fails the call instead of sending it unattested.
+- [ ] 39. Start a broadcast with the camera off, then turn the camera on. Correct: the host sees
+      the notice that stream checks have not started, and the sampler attaches by itself when the
+      camera comes on, without restarting the stream.
 
 ---
 
