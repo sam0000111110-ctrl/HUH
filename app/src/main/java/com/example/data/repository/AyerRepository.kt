@@ -182,7 +182,15 @@ class AyerRepository(
     private val firestoreChatService = FirestoreChatService(context.applicationContext)
 
     val userProfile: Flow<UserProfile?> = userDao.getUserProfile()
-    val transactions: Flow<List<PointTransaction>> = transactionDao.getAllTransactions()
+    /** The newest page of transactions. The history screen is bounded; see [transactionCount]. */
+    val transactions: Flow<List<PointTransaction>> = transactionDao.getRecentTransactions()
+
+    /** The real number of transactions held on the device, which the page above does not show. */
+    val transactionCount: Flow<Int> = transactionDao.getTransactionCount()
+
+    /** Lifetime earned and spent, computed over the whole table so the page size cannot skew them. */
+    val totalEarned: Flow<Long> = transactionDao.getTotalEarned()
+    val totalSpent: Flow<Long> = transactionDao.getTotalSpent()
     val notifications: Flow<List<AppNotification>> = notificationDao.getAllNotifications()
     val unreadNotificationCount: Flow<Int> = notificationDao.getUnreadCount()
 

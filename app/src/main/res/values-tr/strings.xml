@@ -374,7 +374,9 @@
     <string name="tx_total_earned">Toplam kazanç</string>
     <string name="tx_total_gifts">Toplam hediye ve harcama</string>
     <string name="tx_search_hint">İşlemlerde ara (hediye, görev, yükleme...)</string>
+    <string name="tx_search_hint_loaded">Yüklenen geçmişte ara</string>
     <string name="tx_filter_all">Tümü (%1$d)</string>
+    <string name="tx_showing_latest">En son %1$d / %2$d gösteriliyor</string>
     <string name="tx_filter_earned">Kazanç ve ödüller (+)</string>
     <string name="tx_filter_spent">Harcama ve hediyeler (-)</string>
     <string name="tx_empty">Seçili filtreye uyan işlem yok</string>

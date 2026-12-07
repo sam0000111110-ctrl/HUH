@@ -374,7 +374,9 @@
     <string name="tx_total_earned">إجمالي الأرباح</string>
     <string name="tx_total_gifts">إجمالي الهدايا والإنفاق</string>
     <string name="tx_search_hint">بحث في سجل المعاملات (هدية، مهمة، شحن...)</string>
+    <string name="tx_search_hint_loaded">ابحث في السجل المحمّل</string>
     <string name="tx_filter_all">الكل (%1$d)</string>
+    <string name="tx_showing_latest">عرض أحدث %1$d من %2$d</string>
     <string name="tx_filter_earned">الأرباح والمكافآت (+)</string>
     <string name="tx_filter_spent">المصروفات والهدايا (-)</string>
     <string name="tx_empty">لا توجد معاملات مطابقة للفلتر المحدد</string>

@@ -99,6 +99,11 @@ fun TransactionHistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
+    // H72: the list is the newest page, so the totals and the count come from the table itself.
+    // Summing the page and calling it a lifetime figure is how a bounded feed starts lying.
+    val transactionCount by viewModel.transactionCount.collectAsStateWithLifecycle()
+    val totalEarned by viewModel.totalEarned.collectAsStateWithLifecycle()
+    val totalSpent by viewModel.totalSpent.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val walletLoadState by viewModel.walletLoadState.collectAsStateWithLifecycle()
     // The history comes from the local database, which the server summary keeps current.
@@ -124,14 +129,6 @@ fun TransactionHistoryScreen(
 
             matchesFilter && matchesSearch
         }.sortedByDescending { it.timestamp }
-    }
-
-    val totalEarned = remember(transactions) {
-        transactions.filter { it.amount > 0 }.sumOf { it.amount }
-    }
-
-    val totalSpent = remember(transactions) {
-        transactions.filter { it.amount < 0 }.sumOf { -it.amount }
     }
 
     Column(
@@ -338,7 +335,8 @@ fun TransactionHistoryScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.tx_search_hint), fontSize = 12.sp) },
+                    // H72: the box searches the rows on screen, not the whole table, and says so.
+                    placeholder = { Text(stringResource(R.string.tx_search_hint_loaded), fontSize = 12.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -370,7 +368,7 @@ fun TransactionHistoryScreen(
                     FilterChip(
                         selected = selectedFilter == TransactionFilterType.ALL,
                         onClick = { selectedFilter = TransactionFilterType.ALL },
-                        label = { Text(stringResource(R.string.tx_filter_all, displayTransactions.size), fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.tx_filter_all, transactionCount), fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = HuhTheme.colors.primary,
                             selectedLabelColor = Color.White
@@ -510,6 +508,27 @@ fun TransactionHistoryScreen(
             // Transaction Cards List
             items(displayTransactions, key = { "${it.id}_${it.timestamp}" }) { tx ->
                 TransactionCardItem(tx = tx)
+            }
+
+            // The page is not the history. Say how much of it is on screen instead of letting the
+            // end of the list read as the beginning of the account.
+            if (transactionCount > transactions.size) {
+                item {
+                    Text(
+                        text = stringResource(
+                            R.string.tx_showing_latest,
+                            transactions.size,
+                            transactionCount
+                        ),
+                        fontSize = 12.sp,
+                        color = HuhTheme.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                            .testTag("transaction_history_page_note")
+                    )
+                }
             }
 
             item {
