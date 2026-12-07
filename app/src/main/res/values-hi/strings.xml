@@ -176,9 +176,9 @@
     <string name="match_start_random">रैंडम मैचिंग शुरू करें ⚡</string>
     <string name="match_direct_real_people" formatted="false">100% असली लोगों से सीधा कनेक्शन</string>
     <string name="match_voice_only">केवल आवाज़</string>
-    <string name="match_fast_1coin">1🪙 तेज़</string>
+    <string name="match_fast_1coin">%1$d🪙 तेज़</string>
     <string name="match_vip_radar">VIP रडार</string>
-    <string name="match_priority">प्राथमिकता 👑</string>
+    <string name="match_priority">%1$d🪙 प्राथमिकता 👑</string>
     <string name="match_clip_4s">4 सेकंड क्लिप</string>
     <string name="match_agency_control">एजेंसी नियंत्रण</string>
     <string name="match_featured_clip">फ़ीचर्ड स्ट्रीम क्लिप (4 सेकंड)</string>

@@ -146,6 +146,8 @@ import kotlinx.coroutines.isActive
 @Composable
 fun MatchScreenBottomActionDeck(
     matchCost: Int,
+    // The voice card charges the VOICE price, not the selected type's, so it is told its own.
+    voiceMatchCost: Int,
     onStartMatch: () -> Unit,
     onVoiceMatch: () -> Unit,
     onVipMatch: () -> Unit,
@@ -272,7 +274,7 @@ fun MatchScreenBottomActionDeck(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Mic,
                 title = stringResource(R.string.match_voice_only),
-                subtitle = stringResource(R.string.match_fast_1coin),
+                subtitle = stringResource(R.string.match_fast_1coin, voiceMatchCost),
                 accentColor = AyerCyan,
                 onClick = onVoiceMatch
             )
@@ -282,7 +284,9 @@ fun MatchScreenBottomActionDeck(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Diamond,
                 title = stringResource(R.string.match_vip_radar),
-                subtitle = stringResource(R.string.match_priority),
+                // The VIP button runs the same priced match as the main one: it charges the
+                // selected type's price, so it shows that price instead of nothing.
+                subtitle = stringResource(R.string.match_priority, matchCost),
                 accentColor = AyerGold,
                 onClick = onVipMatch
             )

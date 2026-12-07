@@ -1091,13 +1091,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * The price of one match. The server prices and charges it; this only displays it, so it
      * asks the server's table first and falls back to the bundled constants when offline.
      */
-    fun calculateMatchCost(): Int {
+    fun calculateMatchCost(): Int = matchCostFor(_selectedChatType.value)
+
+    /**
+     * The price of one match of [chatType] with the filters that are on right now. The deck prices
+     * three different buttons and two of them do not use the selected type, so the price has to be
+     * askable per type - a card that shows a hardcoded number is a price the server never charges.
+     */
+    fun matchCostFor(chatType: MatchChatType): Int {
         val hasGender = _selectedGenderFilter.value != "ANY"
         val hasCountry = _selectedCountryFilter.value != "ANY"
         _serverPricing.value
-            ?.matchCost(_selectedChatType.value.code, hasGender, hasCountry)
+            ?.matchCost(chatType.code, hasGender, hasCountry)
             ?.let { return it }
-        var cost = _selectedChatType.value.cost
+        var cost = chatType.cost
         if (hasGender) cost += 2
         if (hasCountry) cost += 2
         return cost

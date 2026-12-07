@@ -176,9 +176,9 @@
     <string name="match_start_random">Начать случайный поиск ⚡</string>
     <string name="match_direct_real_people" formatted="false">Прямая связь с реальными людьми — 100%</string>
     <string name="match_voice_only">Только звук</string>
-    <string name="match_fast_1coin">1🪙 Быстро</string>
+    <string name="match_fast_1coin">%1$d🪙 Быстро</string>
     <string name="match_vip_radar">VIP-радар</string>
-    <string name="match_priority">Приоритет 👑</string>
+    <string name="match_priority">%1$d🪙 Приоритет 👑</string>
     <string name="match_clip_4s">Клип 4 с</string>
     <string name="match_agency_control">Управление агентства</string>
     <string name="match_featured_clip">Избранный клип трансляции (4 секунды)</string>

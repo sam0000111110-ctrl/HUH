@@ -176,9 +176,9 @@
     <string name="match_start_random">Lancer une mise en relation aléatoire ⚡</string>
     <string name="match_direct_real_people" formatted="false">Connexion directe à des personnes 100 % réelles</string>
     <string name="match_voice_only">Voix uniquement</string>
-    <string name="match_fast_1coin">1🪙 Rapide</string>
+    <string name="match_fast_1coin">%1$d🪙 Rapide</string>
     <string name="match_vip_radar">Radar VIP</string>
-    <string name="match_priority">Priorité 👑</string>
+    <string name="match_priority">%1$d🪙 Priorité 👑</string>
     <string name="match_clip_4s">Clip de 4 s</string>
     <string name="match_agency_control">Contrôle de l\'agence</string>
     <string name="match_featured_clip">Clip de diffusion à la une (4 secondes)</string>
