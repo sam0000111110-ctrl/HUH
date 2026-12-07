@@ -939,37 +939,42 @@ class FirestoreChatService(private val context: Context) {
         isAcceptedFriend: Boolean,
         isSenderVerified: Boolean
     ): Result<Unit> {
-        val fs = firestore ?: return Result.success(Unit)
+        // Fail closed. This check used to answer "yes" whenever the read itself failed, so an
+        // offline or refused read let the app start a message the profile does not allow.
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
         if (targetUid.isBlank()) return Result.failure(AyerError(R.string.err_invalid_recipient_id))
 
-        val isBlockedLocally = runCatching {
+        val isBlockedLocally = try {
             fs.collection("users").document(authUid).collection("blocks").document(targetUid).get().await().exists()
-        }.getOrDefault(false)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, "users/$authUid/blocks/$targetUid")
+            return Result.failure(AyerError(R.string.err_privacy_blocks_dm))
+        }
         if (isBlockedLocally) {
             return Result.failure(AyerError(R.string.err_blocked_by_you))
         }
 
         return try {
             val targetDoc = fs.collection("users").document(targetUid).get().await()
-            if (!targetDoc.exists()) return Result.success(Unit)
-            val visibility = targetDoc.getString("profileVisibility") ?: "PUBLIC"
-            if (visibility == "PRIVATE_HIDDEN" && !isAcceptedFriend) {
-                return Result.failure(AyerError(R.string.err_account_private))
-            }
-            when (targetDoc.getString("directMessagePermission") ?: "EVERYONE") {
-                "NOBODY" -> Result.failure(AyerError(R.string.err_dm_disabled))
-                "FRIENDS_ONLY" -> if (isAcceptedFriend) Result.success(Unit) else Result.failure(AyerError(R.string.err_friends_only))
-                "VERIFIED_VIP_ONLY" -> if (isSenderVerified) Result.success(Unit) else Result.failure(AyerError(R.string.err_verified_only))
-                else -> Result.success(Unit)
+            // A recipient with no profile left is not someone to open a chat into.
+            if (!targetDoc.exists()) return Result.failure(AyerError(R.string.err_invalid_recipient_id))
+            when (
+                val gate = evaluateDirectMessageGate(
+                    profileVisibility = targetDoc.getString("profileVisibility"),
+                    directMessagePermission = targetDoc.getString("directMessagePermission"),
+                    isAcceptedFriend = isAcceptedFriend,
+                    isSenderVerified = isSenderVerified
+                )
+            ) {
+                is DirectMessageGate.Allowed -> Result.success(Unit)
+                is DirectMessageGate.Blocked -> Result.failure(AyerError(gate.messageRes))
             }
         } catch (e: Exception) {
-            val msg = e.message.orEmpty()
-            if (msg.contains("PERMISSION_DENIED", ignoreCase = true) && !isAcceptedFriend) {
-                Result.failure(AyerError(R.string.err_privacy_blocks_dm))
-            } else {
-                Result.success(Unit)
-            }
+            // PERMISSION_DENIED is the private-account case; any other failure is a check the app
+            // could not complete, and neither of those is a yes.
+            handleFirestoreError(e, OperationType.GET, "users/$targetUid")
+            Result.failure(AyerError(R.string.err_privacy_blocks_dm))
         }
     }
 
