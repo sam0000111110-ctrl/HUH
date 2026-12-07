@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.remote.SubscriptionStatusDto
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -130,12 +131,21 @@ object LiveEmoteRepository {
         LiveEmote("c6", "🎆🎇", R.string.emote_c6, EmoteCategory.CELEBRATION, isAnimatedSticker = true),
 
         // VIP Live Stickers
-        LiveEmote("v1", "👑 [VIP HOST KING] 👑", R.string.emote_v1, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
-        LiveEmote("v2", "💎 [LEGENDARY SUPPORTER] 💎", R.string.emote_v2, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "VIP"),
-        LiveEmote("v3", "🚀 [MEGA ROCKET HYPER] 🚀", R.string.emote_v3, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "SUPER"),
-        LiveEmote("v4", "🦁 [LION ROAR 500X] 🦁", R.string.emote_v4, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "TOP 1"),
-        LiveEmote("v5", "⚡ [AYER UNSTOPPABLE] ⚡", R.string.emote_v5, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true, badgeText = "EXCLUSIVE")
+        LiveEmote("v1", "👑 [VIP HOST KING] 👑", R.string.emote_v1, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true),
+        LiveEmote("v2", "💎 [LEGENDARY SUPPORTER] 💎", R.string.emote_v2, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true),
+        LiveEmote("v3", "🚀 [MEGA ROCKET HYPER] 🚀", R.string.emote_v3, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true),
+        LiveEmote("v4", "🦁 [LION ROAR 500X] 🦁", R.string.emote_v4, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true),
+        LiveEmote("v5", "⚡ [AYER UNSTOPPABLE] ⚡", R.string.emote_v5, EmoteCategory.VIP_STICKERS, isAnimatedSticker = true)
     )
+}
+
+/**
+ * The categories the picker offers. The VIP set is entitlement content and is offered only when the
+ * server says the account has an active subscription; every other set is always available.
+ */
+internal fun visibleEmoteCategories(subscription: SubscriptionStatusDto?): List<EmoteCategory> {
+    val entitled = subscription?.active == true
+    return EmoteCategory.entries.filter { it != EmoteCategory.VIP_STICKERS || entitled }
 }
 
 /**
@@ -219,7 +229,11 @@ fun QuickEmojiBar(
 fun LiveStreamEmojiPickerSheet(
     onSendEmote: (LiveEmote) -> Unit,
     onInsertTextEmoji: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // The sender's subscription, from the server. The VIP sticker set is entitlement content, so
+    // it is offered only when this says the account has one. Null means "not known", and then the
+    // category is not offered: the client cannot decide that an account is entitled.
+    subscription: SubscriptionStatusDto? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedCategory by remember { mutableStateOf(EmoteCategory.REACTIONS) }
@@ -297,7 +311,7 @@ fun LiveStreamEmojiPickerSheet(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                EmoteCategory.entries.forEach { category ->
+                visibleEmoteCategories(subscription).forEach { category ->
                     val isSelected = category == selectedCategory
                     FilterChip(
                         selected = isSelected,
@@ -388,17 +402,22 @@ fun LiveStreamEmojiPickerSheet(
                                     }
                                 }
 
-                                Surface(
-                                    color = AyerGold,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = emote.badgeText ?: "VIP",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
+                                // Only a label the sticker actually carries. This used to fall back to
+                                // "VIP", so every sticker without a badge was stamped VIP for anyone
+                                // who sent it - a status the client invented about its own user.
+                                emote.badgeText?.let { badge ->
+                                    Surface(
+                                        color = AyerGold,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = badge,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
