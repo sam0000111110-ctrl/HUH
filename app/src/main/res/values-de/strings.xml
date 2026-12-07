@@ -1601,4 +1601,5 @@
     <string name="vm_translate_failed_empty_result">Die Übersetzung kam leer zurück. Versuche es erneut.</string>
     <string name="vm_translate_unchanged">Diese Nachricht wurde nicht übersetzt.</string>
     <string name="live_moderation_disclosure">Während du live bist, wird in regelmäßigen Abständen ein Bild deiner Kamera an einen Moderationsdienst gesendet, der prüft, ob der Stream den Regeln entspricht.</string>
+    <string name="vm_stream_disclosure_required">Bestätige den Moderationshinweis, bevor du live gehst.</string>
 </resources>
