@@ -581,6 +581,7 @@
     <string name="admq_roles_title">एजेंट/होस्ट अनुमतियाँ बढ़ाएँ और असाइन करें</string>
     <string name="admq_agency_name_opt">एजेंसी नाम (वैकल्पिक)</string>
     <string name="admq_commission_pct_label">एजेंट कमीशन प्रतिशत (5 से 50)</string>
+    <string name="admq_commission_out_of_range">कमीशन 5 से 50 के बीच की संख्या होनी चाहिए।</string>
     <string name="admq_is_agent">सत्यापित एजेंट स्थिति सक्षम करें (isAgent)</string>
     <string name="admq_is_host">स्ट्रीम होस्ट के रूप में स्वीकृत करें (isHost)</string>
     <string name="admq_save_roles">एजेंसी अनुमतियाँ सहेजें और अपडेट करें</string>

@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Promote and assign agent/host permissions</string>
     <string name="admq_agency_name_opt">Agency name (optional)</string>
     <string name="admq_commission_pct_label">Agent commission percent (5 to 50)</string>
+    <string name="admq_commission_out_of_range">The commission must be a number from 5 to 50.</string>
     <string name="admq_is_agent">Enable verified agent status (isAgent)</string>
     <string name="admq_is_host">Approve as stream host (isHost)</string>
     <string name="admq_save_roles">Save and update agency permissions</string>

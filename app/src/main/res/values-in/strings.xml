@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Tingkatkan dan tetapkan izin agen/host</string>
     <string name="admq_agency_name_opt">Nama agensi (opsional)</string>
     <string name="admq_commission_pct_label">Persentase komisi agen (5 sampai 50)</string>
+    <string name="admq_commission_out_of_range">Komisi harus berupa angka 5 sampai 50.</string>
     <string name="admq_is_agent">Aktifkan status agen terverifikasi (isAgent)</string>
     <string name="admq_is_host">Setujui sebagai host siaran (isHost)</string>
     <string name="admq_save_roles">Simpan dan perbarui izin agensi</string>

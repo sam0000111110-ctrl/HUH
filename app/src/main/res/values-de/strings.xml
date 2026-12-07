@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Agentur-/Host-Rechte erteilen</string>
     <string name="admq_agency_name_opt">Agenturname (optional)</string>
     <string name="admq_commission_pct_label">Agenturprovision in Prozent (5 bis 50)</string>
+    <string name="admq_commission_out_of_range">Die Provision muss eine Zahl von 5 bis 50 sein.</string>
     <string name="admq_is_agent">Status als verifizierte Agentur aktivieren (isAgent)</string>
     <string name="admq_is_host">Als Stream-Host bestätigen (isHost)</string>
     <string name="admq_save_roles">Agenturrechte speichern und aktualisieren</string>

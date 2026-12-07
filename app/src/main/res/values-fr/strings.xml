@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Promouvoir et attribuer les permissions agent/hôte</string>
     <string name="admq_agency_name_opt">Nom de l\'agence (facultatif)</string>
     <string name="admq_commission_pct_label">Pourcentage de commission agent (5 à 50)</string>
+    <string name="admq_commission_out_of_range">La commission doit être un nombre de 5 à 50.</string>
     <string name="admq_is_agent">Activer le statut d\'agent vérifié (isAgent)</string>
     <string name="admq_is_host">Approuver comme hôte (isHost)</string>
     <string name="admq_save_roles">Enregistrer et mettre à jour les permissions d\'agence</string>
