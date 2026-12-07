@@ -98,7 +98,14 @@ fun BroadcastBadgeWidget(
     status: MyBadgeStatusDto?,
     modifier: Modifier = Modifier
 ) {
-    val stats = status?.stats
+    if (status == null) {
+        // H94: a badge that has not loaded is not a creator who has never broadcast. This used to
+        // draw level "—" with 0:00, 0 views and empty bars, which reads as real data. Nothing is
+        // claimed until the server's status arrives.
+        BroadcastBadgeSkeleton(modifier)
+        return
+    }
+    val stats = status.stats
     val totalSeconds = stats?.totalBroadcastSeconds ?: 0L
     val totalViews = stats?.totalViews ?: 0L
     val currentLevel = status?.currentLevel ?: 0
@@ -237,6 +244,37 @@ fun BroadcastBadgeWidget(
                 progressTag = "broadcast_badge_views_progress",
                 valueTag = "broadcast_badge_views_value"
             )
+        }
+    }
+}
+
+/**
+ * What the badge card shows while its status is unknown: the same footprint, no numbers.
+ */
+@Composable
+private fun BroadcastBadgeSkeleton(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("broadcast_badge_skeleton"),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
+        border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.25f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ShimmerBox(modifier = Modifier.size(56.dp), shape = CircleShape)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.55f), height = 15.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.75f), height = 12.dp)
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            ShimmerBox(modifier = Modifier.fillMaxWidth(), height = 14.dp)
+            Spacer(modifier = Modifier.height(10.dp))
+            ShimmerBox(modifier = Modifier.fillMaxWidth(), height = 14.dp)
         }
     }
 }
