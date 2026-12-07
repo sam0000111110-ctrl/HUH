@@ -53,10 +53,38 @@ import com.example.ui.theme.HuhTheme
 // Tab bodies of AgenciesScreen, moved out verbatim. They stay LazyListScope extensions
 // so the LazyColumn item DSL keeps working; every captured value arrives as a parameter.
 
-internal fun LazyListScope.agenciesSubAgentsTab(subAgentsList: List<SubAgentItem>) {
+internal fun LazyListScope.agenciesSubAgentsTab(
+    subAgentsList: List<SubAgentItem>,
+    onEditRate: ((SubAgentItem) -> Unit)? = null,
+    onApplyAsHost: (() -> Unit)? = null
+) {
+    // Nobody recruited yet: this is where a user who has never joined anything needs a way in.
+    if (subAgentsList.isEmpty() && onApplyAsHost != null) {
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("agency_empty_apply_card"),
+                colors = CardDefaults.cardColors(containerColor = AyerSurfaceElevated),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = stringResource(R.string.agency_empty_sub_agents),
+                        fontSize = 12.sp,
+                        color = HuhTheme.colors.textSecondary
+                    )
+                    // No apply button here: this tab belongs to the agency owner, and offering them
+                    // "apply as a host" invited the recruiter to apply on the recruiting screen. The
+                    // way in for a user who is not a host is the profile screen's agency card.
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
     // Sub Agents list
     items(subAgentsList) { subAgent ->
-        SubAgentCard(item = subAgent)
+        SubAgentCard(item = subAgent, onEditRate = onEditRate?.let { cb -> { cb(subAgent) } })
         Spacer(modifier = Modifier.height(10.dp))
     }
 }

@@ -158,9 +158,12 @@ data class SubAgentItem(
     val id: String,
     val name: String,
     val country: String,
-    val hostsCount: Int,
-    val monthlyRevenueCoins: Int,
-    val agentCommissionEarned: Int,
+    // Null means the server did not compute a figure, not that the figure is zero.
+    val hostsCount: Int? = null,
+    val monthlyRevenueCoins: Int? = null,
+    val agentCommissionEarned: Int? = null,
+    /** The rate captured for this membership at recruit time, when the server sent it. */
+    val commissionPercent: Int? = null,
     val status: String = "نشط"
 )
 

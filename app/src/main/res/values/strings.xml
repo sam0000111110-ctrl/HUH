@@ -1606,4 +1606,20 @@
     <string name="vm_payout_requested_no_rate">تم تقديم طلب سحب %1$s نقطة للمراجعة الإدارية 🏦</string>
     <string name="admq_no_role_title" formatted="false">لا توجد صلاحية</string>
     <string name="admq_no_role_body" formatted="false">هذا الحساب لا يحمل دوراً إدارياً، فلا توجد قوائم لعرضها.</string>
+    <string name="agency_rate_line" formatted="false">النسبة: %1$d%%</string>
+    <string name="agency_rate_edit" formatted="false">تعديل النسبة</string>
+    <string name="agency_rate_dialog_title" formatted="false">نسبة عمولة الوكيل الفرعي</string>
+    <string name="agency_rate_field_label" formatted="false">النسبة الجديدة (0 إلى 100)</string>
+    <string name="agency_rate_saved" formatted="false">تم حفظ نسبة الوكيل الفرعي.</string>
+    <string name="host_apply_title" formatted="false">التقديم كمضيف</string>
+    <string name="host_apply_agency_name" formatted="false">اسم الوكالة</string>
+    <string name="host_apply_agent_code" formatted="false">كود الوكيل (اختياري، من الوكيل الذي دعاك)</string>
+    <string name="host_apply_submit" formatted="false">إرسال الطلب</string>
+    <string name="host_apply_sent" formatted="false">تم إرسال طلبك، وسيُراجع من الإدارة.</string>
+    <string name="host_apply_code_unknown" formatted="false">تم إرسال طلبك، لكن الكود لم يطابق أي وكيل فرعي فلم يُسجَّل وسيط.</string>
+    <string name="host_apply_agency_required" formatted="false">اسم الوكالة مطلوب.</string>
+    <string name="host_apply_open" formatted="false">قدّم كمضيف</string>
+    <string name="agency_empty_sub_agents" formatted="false">لم تسجّل أي وكيل فرعي بعد.</string>
+    <string name="agency_rate_applies_month" formatted="false">يسري التغيير على عمولة هذا الشهر المنسوبة لهذا الوكيل الفرعي.</string>
+    <string name="host_apply_code_kept" formatted="false">الكود صحيح لكن هذا الحساب مسجَّل بالفعل تحت وكيل فرعي، فلم يتغيّر شيء.</string>
 </resources>

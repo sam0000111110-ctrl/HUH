@@ -1606,4 +1606,20 @@
     <string name="vm_payout_requested_no_rate">Tu solicitud para retirar %1$s monedas está en revisión por el equipo de administración 🏦</string>
     <string name="admq_no_role_title" formatted="false">Sin permiso</string>
     <string name="admq_no_role_body" formatted="false">Esta cuenta no tiene rol de administrador, asi que no hay colas que mostrar.</string>
+    <string name="agency_rate_line" formatted="false">Tasa: %1$d%%</string>
+    <string name="agency_rate_edit" formatted="false">Editar tasa</string>
+    <string name="agency_rate_dialog_title" formatted="false">Comision del subagente</string>
+    <string name="agency_rate_field_label" formatted="false">Nueva tasa (0 a 100)</string>
+    <string name="agency_rate_saved" formatted="false">Se guardo la tasa del subagente.</string>
+    <string name="host_apply_title" formatted="false">Solicitar ser anfitrion</string>
+    <string name="host_apply_agency_name" formatted="false">Nombre de la agencia</string>
+    <string name="host_apply_agent_code" formatted="false">Codigo de agente (opcional, del agente que te invito)</string>
+    <string name="host_apply_submit" formatted="false">Enviar solicitud</string>
+    <string name="host_apply_sent" formatted="false">Tu solicitud fue enviada y sera revisada.</string>
+    <string name="host_apply_code_unknown" formatted="false">Tu solicitud fue enviada, pero el codigo no coincidio con ningun subagente, asi que no se registro ninguno.</string>
+    <string name="host_apply_agency_required" formatted="false">Se requiere el nombre de la agencia.</string>
+    <string name="host_apply_open" formatted="false">Solicitar ser anfitrion</string>
+    <string name="agency_empty_sub_agents" formatted="false">Aun no hay subagentes.</string>
+    <string name="agency_rate_applies_month" formatted="false">El cambio se aplica a la comision de este mes de los anfitriones atribuidos.</string>
+    <string name="host_apply_code_kept" formatted="false">El codigo es valido, pero esta cuenta ya esta atribuida a un subagente, asi que nada cambio.</string>
 </resources>

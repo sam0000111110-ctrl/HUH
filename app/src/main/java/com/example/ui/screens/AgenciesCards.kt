@@ -101,7 +101,11 @@ import com.example.ui.theme.HuhTheme
 import com.example.util.SecurityUtils
 @Composable
 fun SubAgentCard(
-    item: com.example.data.model.SubAgentItem
+    item: com.example.data.model.SubAgentItem,
+    // Null when the caller has no way to edit. The screen always passes one; the gate is the server,
+    // which refuses anyone who is not the owner of that agency or the platform admin, and nothing in
+    // this card checks a role.
+    onEditRate: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -152,25 +156,59 @@ fun SubAgentCard(
                     .padding(8.dp),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.agency_active_hosts), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
-                    Text(text = "${item.hostsCount}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerCyan)
+                // Every figure below is the server's. When the server did not compute one - which is
+                // what happens when no host is attributed to this sub-agent - the cell says nothing
+                // instead of showing a zero that reads like a computed result.
+                if (item.hostsCount != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = stringResource(R.string.agency_active_hosts), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                        Text(text = "${item.hostsCount}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerCyan)
+                    }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.agency_monthly_income), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
-                    Text(text = "${item.monthlyRevenueCoins} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
+                if (item.monthlyRevenueCoins != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = stringResource(R.string.agency_monthly_income), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                        Text(text = "${item.monthlyRevenueCoins} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HuhTheme.colors.textPrimary)
+                    }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // The label says what the number is, not what rate produced it: this amount comes from the
-                    // server's record for that sub-agent, and the viewer's own rate has nothing to do
-                    // with it. Quoting a percentage beside it made two unrelated numbers read as one.
-                    Text(text = stringResource(R.string.agency_your_commission), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
-                    // The server already computed this sub-agent's cut and sent it as
-                    // agentCommissionEarned. Multiplying the viewer's own rate by the revenue here
-                    // was a second, different answer: it used the wrong rate whenever the
-                    // sub-agent's rate differed from the viewer's, and integer division lost up to
-                    // a coin per row.
-                    Text(text = "+${item.agentCommissionEarned} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerGold)
+                if (item.agentCommissionEarned != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // The label says what the number is, not what rate produced it: this amount
+                        // comes from the server's record for that sub-agent, and the viewer's own
+                        // rate has nothing to do with it.
+                        Text(text = stringResource(R.string.agency_your_commission), fontSize = 10.sp, color = HuhTheme.colors.textTertiary)
+                        Text(text = "+${item.agentCommissionEarned} 💎", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AyerGold)
+                    }
+                }
+            }
+
+            // The rate this sub-agent's commission is computed from, and the way to change it.
+            // Both are the server's: the card never multiplies anything itself.
+            if (item.commissionPercent != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.agency_rate_line, item.commissionPercent),
+                        fontSize = 11.sp,
+                        color = HuhTheme.colors.textSecondary
+                    )
+                    if (onEditRate != null) {
+                        Text(
+                            text = stringResource(R.string.agency_rate_edit),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AyerCyan,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditRate() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("edit_sub_agent_rate_${item.id}")
+                        )
+                    }
                 }
             }
         }

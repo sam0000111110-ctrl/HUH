@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,6 +82,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
+import com.example.data.model.SubAgentItem
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
 import com.example.data.model.hasAnyAdminPrivilege
@@ -125,6 +128,9 @@ fun AgenciesScreen(
     val clipboardManager = LocalClipboardManager.current
     var showInviteDialog by remember { mutableStateOf(false) }
     var showAdminCommissionModal by remember { mutableStateOf(false) }
+    // The sub-agent whose rate is being edited, or null when no dialog is open.
+    var editingSubAgent by remember { mutableStateOf<SubAgentItem?>(null) }
+    var showHostApplication by remember { mutableStateOf(false) }
     var showAdminAddStreamModal by remember { mutableStateOf(false) }
     val showBankPayoutModalState = remember { mutableStateOf(false) }
     var showBankPayoutModal by showBankPayoutModalState
@@ -527,12 +533,93 @@ fun AgenciesScreen(
         }
 
         if (selectedTab == 0) {
-            agenciesSubAgentsTab(subAgentsList)
+            agenciesSubAgentsTab(
+                subAgentsList,
+                onEditRate = { editingSubAgent = it },
+                onApplyAsHost = { showHostApplication = true }
+            )
         } else if (selectedTab == 1) {
             agenciesNotificationsTab(notifications, unreadNotificationCount, viewModel, onOpenNotificationCenter)
         } else {
             agenciesPayoutsTab(featureFlags, myPayouts, showBankPayoutModalState, withdrawableCoins)
         }
+    }
+
+    if (showHostApplication) {
+        HostApplicationDialog(
+            onDismiss = { showHostApplication = false },
+            onSubmit = { agencyName, agentCode ->
+                viewModel.applyAsHost(agencyName, agentCode)
+                showHostApplication = false
+            }
+        )
+    }
+
+    // Modal: edit one sub-agent's commission rate. The rate is what the server applies to that
+    // sub-agent's attributed host earnings, so the dialog edits the number and nothing else.
+    editingSubAgent?.let { target ->
+        // Empty when the server sent no rate. Prefilling 0 would turn "never set" into a real 0%.
+        var rateInput by remember(target.id) { mutableStateOf(target.commissionPercent?.toString().orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingSubAgent = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.agency_rate_dialog_title),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AyerGold
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = target.name,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HuhTheme.colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.agency_rate_applies_month),
+                        fontSize = 11.sp,
+                        color = HuhTheme.colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = rateInput,
+                        onValueChange = { entered -> rateInput = entered.filter { it.isDigit() }.take(3) },
+                        label = { Text(stringResource(R.string.agency_rate_field_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sub_agent_rate_field")
+                    )
+                }
+            },
+            confirmButton = {
+                val parsed = rateInput.toIntOrNull()
+                Button(
+                    onClick = {
+                        if (parsed != null && parsed in 0..100) {
+                            viewModel.setSubAgentCommission(target.id, parsed)
+                            editingSubAgent = null
+                        }
+                    },
+                    enabled = parsed != null && parsed in 0..100,
+                    colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                    modifier = Modifier.testTag("save_sub_agent_rate_button")
+                ) {
+                    Text(stringResource(R.string.agency_save_ratio), color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSubAgent = null }) {
+                    Text(stringResource(R.string.agency_close), color = Color.Gray)
+                }
+            },
+            containerColor = AyerSurfaceElevated
+        )
     }
 
     // Modal: Invite Sub-Agent Dialog
@@ -1023,4 +1110,71 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) 
             }
         }
     }
+}
+
+/**
+ * The host application form: an agency name and, optionally, the code of the agent who invited the
+ * applicant.
+ *
+ * The code is optional because a host can belong to an agency without an agent: they simply have no
+ * sub-agent, and no commission is attributed. The server records an application and a reviewer
+ * decides, so the result copy says "sent for review", never "approved".
+ */
+@Composable
+fun HostApplicationDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (agencyName: String, agentCode: String) -> Unit
+) {
+    var agencyName by remember { mutableStateOf("") }
+    var agentCode by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.host_apply_title),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = AyerGold
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = agencyName,
+                    onValueChange = { agencyName = it },
+                    label = { Text(stringResource(R.string.host_apply_agency_name)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("host_apply_agency_field")
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = agentCode,
+                    onValueChange = { agentCode = it.trim() },
+                    label = { Text(stringResource(R.string.host_apply_agent_code)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("host_apply_code_field")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(agencyName.trim(), agentCode.trim()) },
+                enabled = agencyName.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                modifier = Modifier.testTag("host_apply_submit_button")
+            ) {
+                Text(stringResource(R.string.host_apply_submit), color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.agency_close), color = Color.Gray)
+            }
+        },
+        containerColor = AyerSurfaceElevated
+    )
 }

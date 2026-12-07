@@ -37,6 +37,7 @@ import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.ApplyHostRequestDto
+import com.example.data.remote.SetSubAgentCommissionRequestDto
 import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.AuthSyncRequestDto
 import com.example.data.remote.BadgeLevelDto
@@ -1249,18 +1250,32 @@ open class AyerRepository(
         )
     }
 
-    suspend fun applyForHost(agencyName: String): Result<Unit> {
+    /**
+     * Apply to be a host under an agency name and, optionally, a recruiting agent's code.
+     *
+     * Returns true when the server rejected the code: the application was recorded, but no
+     * sub-agent was attributed to it. The screen tells the applicant that specifically.
+     */
+    suspend fun applyForHost(agencyName: String, agentCode: String = ""): Result<String?> {
         if (!_featureFlags.value.agenciesEnabled) {
             return Result.failure(AyerError(R.string.err_agencies_paused))
         }
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_host_apply_requires_server))
         val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
         return try {
-            val res = api.applyForHost(bearer, ApplyHostRequestDto(agencyName = agencyName.trim()))
+            val res = api.applyForHost(
+                bearer,
+                ApplyHostRequestDto(agencyName = agencyName.trim(), agentCode = agentCode.trim())
+            )
             if (res.isSuccessful && res.body() != null) {
-                userDao.updateHostStatus("PENDING", isHost = false)
+                // The server owns host status: an approved host who re-applies stays approved, and
+                // writing PENDING here would tell them their standing had been reset.
+                val applied = res.body()!!
+                if (applied.user.hostStatus.isNotBlank()) {
+                    userDao.updateHostStatus(applied.user.hostStatus, isHost = applied.user.isHost)
+                }
                 refreshWalletFromBackend()
-                Result.success(Unit)
+                Result.success(res.body()!!.agentCodeOutcome)
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_host_apply_failed) }))
             }
@@ -1366,12 +1381,39 @@ open class AyerRepository(
                         hostsCount = it.hostsCount,
                         monthlyRevenueCoins = it.monthlyRevenueCoins,
                         agentCommissionEarned = it.agentCommissionEarned,
+                        commissionPercent = it.commissionPercent,
                         // Blank when the server sent no state. The item's own default is the word
                         // "active", which is a claim the server never made.
                         status = it.status.orEmpty()
                     )
                 }
                 _myPayouts.value = dash.payouts
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }))
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * Set the commission rate on one of this agency's sub-agents.
+     *
+     * The server decides whether the caller may: the agency owner, or a platform admin. The figures
+     * on the dashboard are computed at read time from this rate, so the refresh after the call is
+     * what shows the re-priced month.
+     */
+    suspend fun setSubAgentCommission(subAgentUid: String, commissionPercent: Int): Result<Unit> {
+        if (!_featureFlags.value.agenciesEnabled) {
+            return Result.failure(AyerError(R.string.err_agency_panel_paused))
+        }
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.setSubAgentCommission(bearer, subAgentUid, SetSubAgentCommissionRequestDto(commissionPercent))
+            if (res.isSuccessful && res.body() != null) {
+                refreshAgencyDashboard()
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }))

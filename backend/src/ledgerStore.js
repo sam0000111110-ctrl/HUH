@@ -547,6 +547,9 @@ export class MemoryLedgerStore {
         hostCommissionPercent: this.economyConfig.hostCommissionPercent,
         agencyId: '',
         agencyName: '',
+        // Which sub-agent this host is attributed to. Null means nobody recorded one; it is never
+        // filled in from a guess, because the agency dashboard pays a commission on it.
+        subAgentUid: null,
         referralCode: generateReferralCode(safeUid),
         profileVisibility: 'PUBLIC',
         directMessagePermission: 'EVERYONE',
@@ -1903,7 +1906,43 @@ export class MemoryLedgerStore {
     });
   }
 
-  async applyForHost({ uid, agencyName = '' }) {
+  /**
+   * Move a host onto a sub-agent, or off every sub-agent when `subAgentUid` is null.
+   *
+   * Only the owner of the agency that sub-agent belongs to, or a platform admin, may do this:
+   * reassignment moves commission between two agents, so it is audited with both ends of the move.
+   */
+  async assignHostToSubAgent({ actorUid, hostUid, subAgentUid = null, isAdmin = false }) {
+    return this._withLock(() => {
+      const { user: host } = this._ensureUserSync({ uid: hostUid });
+      const membership = subAgentUid ? this.agencyMemberships.get(subAgentUid) : null;
+      if (subAgentUid && !membership) {
+        throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+      }
+      // Moving a host onto a sub-agent needs the agency that sub-agent belongs to; moving one off
+      // needs the agency they are currently attributed to. Either way it is the owner, or an admin.
+      const currentMembership = host.subAgentUid ? this.agencyMemberships.get(host.subAgentUid) : null;
+      const ownsAgency = membership
+        ? membership.parentAgentUid === actorUid
+        : Boolean(currentMembership) && currentMembership.parentAgentUid === actorUid;
+      if (!isAdmin && !ownsAgency) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      const previous = host.subAgentUid || null;
+      host.subAgentUid = subAgentUid || null;
+      if (membership) host.agencyId = membership.agencyId || host.agencyId;
+      host.updatedAtMs = this.now();
+      this._auditSync({
+        actorUid,
+        action: 'HOST_SUB_AGENT_REASSIGNED',
+        targetId: hostUid,
+        details: { from: previous, to: host.subAgentUid }
+      });
+      return { user: { ...host }, previousSubAgentUid: previous };
+    });
+  }
+
+  async applyForHost({ uid, agencyName = '', agentCode = '' }) {
     return this._withLock(() => {
       const { user } = this._ensureUserSync({ uid });
       assertAdultVerified(user);
@@ -1913,15 +1952,52 @@ export class MemoryLedgerStore {
       if (String(agencyName || '').trim()) {
         user.agencyName = String(agencyName).trim();
       }
+      // Only a host with no attribution is attributed by a code. Once one exists it was either the
+      // recruiting code or the agency owner's decision, and a re-application must not move it.
+      const attribution = this._resolveSubAgentAttributionSync(agentCode, user);
+      // What the code did, said plainly. A boolean could only say "rejected", which is wrong for a
+      // host who already had an attribution: their code was valid and it still changed nothing.
+      let agentCodeOutcome;
+      if (!String(agentCode || '').trim()) {
+        agentCodeOutcome = 'NO_CODE';
+      } else if (attribution === undefined) {
+        agentCodeOutcome = 'UNKNOWN_CODE';
+      } else if (user.subAgentUid) {
+        agentCodeOutcome = 'KEPT_EXISTING';
+      } else {
+        user.subAgentUid = attribution;
+        // Same rule as Postgres: a host recruited under a sub-agent joins that sub-agent's agency.
+        const recruiterAgencyId = this.agencyMemberships.get(attribution)?.agencyId;
+        if (recruiterAgencyId) user.agencyId = recruiterAgencyId;
+        agentCodeOutcome = 'APPLIED';
+      }
       user.updatedAtMs = this.now();
       this._auditSync({
         actorUid: uid,
         action: 'HOST_APPLICATION_SUBMITTED',
         targetId: uid,
-        details: { agencyName: user.agencyName }
+        details: { agencyName: user.agencyName, subAgentUid: user.subAgentUid || null, agentCode: String(agentCode || '') || null, agentCodeOutcome }
       });
-      return { user: { ...user } };
+      return { user: { ...user }, agentCodeOutcome };
     });
+  }
+
+  /**
+   * Which sub-agent a host's recruiting code points at, or undefined when the code changes nothing.
+   *
+   * A code resolves to the account that owns it, and only counts when that account is a sub-agent
+   * of an agency. Anything else - an unknown code, an empty code, a code belonging to somebody who
+   * is not a sub-agent, or a code pointing at the host themselves - leaves the attribution exactly
+   * as it was. Guessing here would move real commission between agents.
+   */
+  _resolveSubAgentAttributionSync(agentCode, hostUser) {
+    const code = String(agentCode || '').trim();
+    if (!code) return undefined;
+    const recruiter = Array.from(this.users.values()).find((u) => u.referralCode === code);
+    if (!recruiter || recruiter.uid === hostUser.uid) return undefined;
+    const membership = this.agencyMemberships.get(recruiter.uid);
+    if (!membership) return undefined;
+    return recruiter.uid;
   }
 
   async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false }) {
@@ -2663,12 +2739,49 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * What one sub-agent has actually earned its agency this month.
+   *
+   * Both figures come from hosts attributed to that sub-agent through `users.subAgentUid` and from
+   * the ledger entries those hosts produced since the start of the current month, times the
+   * commission rate captured on the membership when the sub-agent was recruited. When nothing is
+   * attributed the figures are null, not zero: a card that says "+0 commission" is a claim, and
+   * there is no number behind it.
+   */
+  _subAgentFiguresSync(membership) {
+    const nowDate = new Date(this.now());
+    const monthStartMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), 1);
+    const attributed = Array.from(this.users.values()).filter((u) => u.subAgentUid === membership.uid);
+    if (attributed.length === 0) {
+      return { ...membership, hostsCount: null, monthlyRevenueCoins: null, agentCommissionEarned: null };
+    }
+    const hostUids = new Set(attributed.map((u) => u.uid));
+    let revenue = 0;
+    for (const e of this.ledger) {
+      // A refunded withdrawal puts earnings back into the bucket as a positive entry. It is the same
+      // money that was already counted, so counting it again would pay commission on it twice.
+      if (hostUids.has(e.uid) && e.delta > 0 && e.createdAtMs >= monthStartMs &&
+          e.entryType !== 'WITHDRAWAL_REFUND' &&
+          (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS')) revenue += e.delta;
+    }
+    const rawRate = membership.commissionPercent ?? membership.commission_percent;
+    // A membership with no rate has no commission figure. 0 is a number somebody could act on.
+    const rate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
+    return {
+      ...membership,
+      commissionPercent: rate,
+      hostsCount: attributed.length,
+      monthlyRevenueCoins: revenue,
+      agentCommissionEarned: rate === null || !Number.isFinite(rate) ? null : Math.floor((revenue * rate) / 100)
+    };
+  }
+
   async getAgencyDashboard(uid) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
       const subAgents = Array.from(this.agencyMemberships.values())
         .filter((m) => m.parentAgentUid === uid)
-        .map((m) => ({ ...m }));
+        .map((m) => this._subAgentFiguresSync(m));
       const payouts = Array.from(this.payoutRequests.values())
         .filter((r) => r.uid === uid)
         .sort((a, b) => b.createdAtMs - a.createdAtMs)
@@ -2699,14 +2812,58 @@ export class MemoryLedgerStore {
         country: String(country || '').trim(),
         agencyId: user.agencyId || `ag_${agentUid}`,
         parentAgentUid: agentUid,
-        hostsCount: 0,
-        monthlyRevenueCoins: 0,
-        agentCommissionEarned: 0,
+        commissionPercent: user.agentCommissionPercent || 20,
+        hostsCount: null,
+        monthlyRevenueCoins: null,
+        agentCommissionEarned: null,
         status: 'قيد التفعيل'
       };
       this.agencyMemberships.set(targetUid, membership);
       user.subAgentsCount = Array.from(this.agencyMemberships.values()).filter((m) => m.parentAgentUid === agentUid).length;
       return { membership: { ...membership }, subAgentsCount: user.subAgentsCount };
+    });
+  }
+
+  /**
+   * Set the commission rate on a sub-agent's membership.
+   *
+   * The rate is what turns attributed host earnings into the sub-agent's figure, and it is read at
+   * read time, so changing it re-prices the current month's commission. That is the rule: the rate
+   * on the membership is the rate that applies. Every change writes an audit row with both ends,
+   * because that row is what settles a dispute about what someone was owed.
+   *
+   * Only the owner of the agency the sub-agent belongs to, or a platform admin, may change it.
+   */
+  async setSubAgentCommission({ actorUid, subAgentUid, commissionPercent, isAdmin = false }) {
+    return this._withLock(() => {
+      const membership = this.agencyMemberships.get(subAgentUid);
+      if (!membership) {
+        throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+      }
+      if (!isAdmin && membership.parentAgentUid !== actorUid) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'تعديل نسبة الوكيل متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      const rate = Number(commissionPercent);
+      // Whole percentages: the admin control is a slider in whole points, and a fractional rate
+      // would not survive the client's integer field on the way back.
+      if (!Number.isFinite(rate) || !Number.isInteger(rate) || rate < 0 || rate > 100) {
+        throw new CallEngineError('INVALID_COMMISSION_RATE', 'نسبة العمولة يجب أن تكون رقماً بين 0 و100', 400);
+      }
+      // Null when this membership never had a rate. 0 would be a value somebody could act on, and
+      // this is the row meant to settle what someone was owed.
+      const raw = membership.commissionPercent ?? membership.commission_percent;
+      const previous = raw === null || raw === undefined || raw === '' ? null : Number(raw);
+      membership.commissionPercent = rate;
+      membership.updatedAtMs = this.now();
+      this._auditSync({
+        actorUid,
+        action: 'SUB_AGENT_COMMISSION_CHANGED',
+        targetId: subAgentUid,
+        // The agency is copied in: the membership can move agencies later, and this row has to keep
+        // saying who was paying when the rate changed.
+        details: { from: previous, to: rate, agencyId: membership.agencyId || null, ownerUid: membership.parentAgentUid || null }
+      });
+      return { membership: this._subAgentFiguresSync(membership), previousCommissionPercent: previous };
     });
   }
 
@@ -3486,6 +3643,7 @@ export class PostgresLedgerStore {
       hostCommissionPercent: Number(r.host_commission_percent ?? 50),
       agencyId: r.agency_id || '',
       agencyName: r.agency_name || '',
+      subAgentUid: r.sub_agent_uid || null,
       referralCode: r.referral_code || '',
       profileVisibility: r.profile_visibility || 'PUBLIC',
       directMessagePermission: r.direct_message_permission || 'EVERYONE',
@@ -5061,24 +5219,83 @@ export class PostgresLedgerStore {
     });
   }
 
-  async applyForHost({ uid, agencyName = '' }) {
+  async assignHostToSubAgent({ actorUid, hostUid, subAgentUid = null, isAdmin = false }) {
+    return this._withTx(async (c) => {
+      let membership = null;
+      if (subAgentUid) {
+        const m = await c.query(`SELECT uid, agency_id, parent_agent_uid FROM agency_memberships WHERE uid = $1`, [subAgentUid]);
+        if (m.rowCount === 0) throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+        membership = m.rows[0];
+      }
+      const before = await c.query(`SELECT sub_agent_uid FROM users WHERE uid = $1`, [hostUid]);
+      if (before.rowCount === 0) throw new CallEngineError('USER_NOT_FOUND', 'المستخدم غير موجود', 404);
+      const previous = before.rows[0].sub_agent_uid || null;
+      let ownsAgency = Boolean(membership) && membership.parent_agent_uid === actorUid;
+      if (!membership && previous) {
+        const cur = await c.query(`SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1`, [previous]);
+        ownsAgency = cur.rowCount > 0 && cur.rows[0].parent_agent_uid === actorUid;
+      }
+      if (!isAdmin && !ownsAgency) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      const res = await c.query(
+        `UPDATE users SET sub_agent_uid = $1, agency_id = COALESCE($2, agency_id), updated_at = NOW()
+          WHERE uid = $3 RETURNING *`,
+        [subAgentUid || null, membership ? membership.agency_id : null, hostUid]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'HOST_SUB_AGENT_REASSIGNED',$2,$3)`,
+        [actorUid, hostUid, JSON.stringify({ from: previous, to: subAgentUid || null })]
+      );
+      return { user: this._mapUser(res.rows[0]), previousSubAgentUid: previous };
+    });
+  }
+
+  async applyForHost({ uid, agencyName = '', agentCode = '' }) {
     return this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid });
       assertAdultVerified(user);
       const cleanAgency = String(agencyName || '').trim();
+      const code = String(agentCode || '').trim();
+      // A recruiting code only attributes the host when it belongs to an actual sub-agent, and the
+      // agency of that sub-agent is the agency the host joins. An unknown code attributes nobody.
+      let attributedSubAgent = null;
+      let recruiterAgencyId = null;
+      if (code) {
+        const r = await c.query(
+          `SELECT u.uid, m.agency_id
+             FROM users u JOIN agency_memberships m ON m.uid = u.uid
+            WHERE u.referral_code = $1 AND u.uid <> $2
+            LIMIT 1`,
+          [code, uid]
+        );
+        if (r.rowCount > 0) {
+          attributedSubAgent = r.rows[0].uid;
+          recruiterAgencyId = r.rows[0].agency_id;
+        }
+      }
       const res = await c.query(
         `UPDATE users
          SET host_status = CASE WHEN is_host = FALSE AND host_status <> 'APPROVED' THEN 'PENDING' ELSE host_status END,
              agency_name = CASE WHEN $1 <> '' THEN $1 ELSE agency_name END,
+             agency_id = COALESCE($3, agency_id),
+             sub_agent_uid = COALESCE(sub_agent_uid, $4),
              updated_at = NOW()
          WHERE uid = $2 RETURNING *`,
-        [cleanAgency, uid]
+        [cleanAgency, uid, recruiterAgencyId, attributedSubAgent]
       );
+      // The row records the attribution that was KEPT, not the one the code pointed at: when the host
+      // already had one, COALESCE kept it and the code changed nothing.
+      const keptAttribution = res.rows[0].sub_agent_uid || null;
+      const agentCodeOutcome = !code
+        ? 'NO_CODE'
+        : attributedSubAgent && keptAttribution === attributedSubAgent ? 'APPLIED'
+          : attributedSubAgent ? 'KEPT_EXISTING' : 'UNKNOWN_CODE';
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'HOST_APPLICATION_SUBMITTED',$2,$3)`,
-        [uid, uid, JSON.stringify({ agencyName: cleanAgency })]
+        [uid, uid, JSON.stringify({ agencyName: cleanAgency, subAgentUid: keptAttribution, agentCode: code || null, agentCodeOutcome })]
       );
-      return { user: this._mapUser(res.rows[0]) };
+      return { user: this._mapUser(res.rows[0]), agentCodeOutcome };
     });
   }
 
@@ -5853,21 +6070,71 @@ export class PostgresLedgerStore {
         [uid]
       );
       const payouts = await c.query(`SELECT * FROM payout_requests WHERE uid = $1 ORDER BY created_at DESC LIMIT 50`, [uid]);
+      const figures = await c.query(
+        `WITH attributed AS (
+           SELECT sub_agent_uid, uid FROM users WHERE sub_agent_uid = ANY($1::text[])
+         ),
+         month_revenue AS (
+           SELECT a.sub_agent_uid, COALESCE(SUM(l.delta), 0)::bigint AS revenue
+           FROM attributed a
+           JOIN ledger_entries l ON l.uid = a.uid
+           WHERE l.delta > 0 AND l.bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS')
+             AND l.entry_type <> 'WITHDRAWAL_REFUND'
+             AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+           GROUP BY a.sub_agent_uid
+         )
+         SELECT a.sub_agent_uid, COUNT(DISTINCT a.uid)::int AS hosts_count,
+                COALESCE(MAX(m.revenue), 0)::bigint AS revenue
+         FROM attributed a LEFT JOIN month_revenue m ON m.sub_agent_uid = a.sub_agent_uid
+         GROUP BY a.sub_agent_uid`,
+        [subs.rows.map((r) => r.uid)]
+      );
+      const bySubAgent = new Map(figures.rows.map((r) => [r.sub_agent_uid, r]));
+      // A membership row with no rate has no commission figure: 0 would be a number somebody could
+      // act on, and this one was never computed.
+      const rateOf = (row) => {
+        const raw = row.commission_percent;
+        if (raw === null || raw === undefined || raw === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
       return {
         user,
         wallet,
-        subAgents: subs.rows.map((r) => ({
-          id: r.uid,
-          uid: r.uid,
-          name: r.display_name || r.uid,
-          country: r.country || '',
-          agencyId: r.agency_id,
-          parentAgentUid: r.parent_agent_uid,
-          hostsCount: 0,
-          monthlyRevenueCoins: 0,
-          agentCommissionEarned: 0,
-          status: 'نشط'
-        })),
+        subAgents: subs.rows.map((r) => {
+          const f = bySubAgent.get(r.uid);
+          // No attributed host means no figure. Sending 0 would read as "computed, and it is zero".
+          if (!f) {
+            return {
+              id: r.uid,
+              uid: r.uid,
+              name: r.display_name || r.uid,
+              country: r.country || '',
+              agencyId: r.agency_id,
+              parentAgentUid: r.parent_agent_uid,
+              commissionPercent: rateOf(r),
+              hostsCount: null,
+              monthlyRevenueCoins: null,
+              agentCommissionEarned: null,
+              status: 'نشط'
+            };
+          }
+          const revenue = Number(f.revenue || 0);
+          const rate = rateOf(r);
+          return {
+            id: r.uid,
+            uid: r.uid,
+            name: r.display_name || r.uid,
+            country: r.country || '',
+            agencyId: r.agency_id,
+            parentAgentUid: r.parent_agent_uid,
+            commissionPercent: rate,
+            hostsCount: Number(f.hosts_count || 0),
+            monthlyRevenueCoins: revenue,
+            agentCommissionEarned: rate === null ? null : Math.floor((revenue * rate) / 100),
+            status: 'نشط'
+          };
+        }),
         payouts: payouts.rows.map((r) => this._mapPayoutRequest(r))
       };
     });
@@ -5910,13 +6177,44 @@ export class PostgresLedgerStore {
           country: String(country || '').trim(),
           agencyId,
           parentAgentUid: agentUid,
-          hostsCount: 0,
-          monthlyRevenueCoins: 0,
-          agentCommissionEarned: 0,
+          commissionPercent: user.agentCommissionPercent || 20,
+          hostsCount: null,
+          monthlyRevenueCoins: null,
+          agentCommissionEarned: null,
           status: 'قيد التفعيل'
         },
         subAgentsCount: countRes.rows[0].cnt
       };
+    });
+  }
+
+
+  /** The Postgres twin of the memory store's `setSubAgentCommission`. */
+  async setSubAgentCommission({ actorUid, subAgentUid, commissionPercent, isAdmin = false }) {
+    return this._withTx(async (c) => {
+      // FOR UPDATE: two rate changes landing together must not both read the same previous value,
+      // which would record a `from` that was never true and lose one of the changes.
+      const m = await c.query(`SELECT uid, agency_id, parent_agent_uid, commission_percent FROM agency_memberships WHERE uid = $1 FOR UPDATE`, [subAgentUid]);
+      if (m.rowCount === 0) {
+        throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+      }
+      if (!isAdmin && m.rows[0].parent_agent_uid !== actorUid) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'تعديل نسبة الوكيل متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      const rate = Number(commissionPercent);
+      // Whole percentages: the admin control is a slider in whole points, and a fractional rate
+      // would not survive the client's integer field on the way back.
+      if (!Number.isFinite(rate) || !Number.isInteger(rate) || rate < 0 || rate > 100) {
+        throw new CallEngineError('INVALID_COMMISSION_RATE', 'نسبة العمولة يجب أن تكون رقماً بين 0 و100', 400);
+      }
+      const raw = m.rows[0].commission_percent;
+      const previous = raw === null || raw === undefined ? null : Number(raw);
+      await c.query(`UPDATE agency_memberships SET commission_percent = $1 WHERE uid = $2`, [rate, subAgentUid]);
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SUB_AGENT_COMMISSION_CHANGED',$2,$3)`,
+        [actorUid, subAgentUid, JSON.stringify({ from: previous, to: rate, agencyId: m.rows[0].agency_id || null, ownerUid: m.rows[0].parent_agent_uid || null })]
+      );
+      return { membership: { id: subAgentUid, uid: subAgentUid, commissionPercent: rate }, previousCommissionPercent: previous };
     });
   }
 
