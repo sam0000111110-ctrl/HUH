@@ -12,17 +12,5 @@ import com.example.util.AppImageCache
  */
 class HuhApplication : Application(), ImageLoaderFactory {
 
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(AppImageCache.directory(this))
-                    .maxSizeBytes(APP_IMAGE_CACHE_BYTES)
-                    .build()
-            }
-            .build()
-
-    private companion object {
-        const val APP_IMAGE_CACHE_BYTES = 64L * 1024 * 1024
-    }
+    override fun newImageLoader(): ImageLoader = AppImageCache.newImageLoader(this)
 }

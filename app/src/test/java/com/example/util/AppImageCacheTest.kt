@@ -12,8 +12,6 @@ import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.example.HuhApplication
-import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
 /**
@@ -28,17 +26,15 @@ class AppImageCacheTest {
         get() = ApplicationProvider.getApplicationContext()
 
     /**
-     * The question is what the app's own factory hands Coil, so the test asks the factory. Coil's
-     * singleton in this harness is Coil's default loader - Robolectric does not make the manifest
-     * Application the instance that singleton is built from - which is why reading
-     * `Coil.imageLoader(context)` here compares the wrong two things.
+     * The loader the app hands Coil has to write where sign-out clears. `HuhApplication` only
+     * delegates to `AppImageCache.newImageLoader`, so this is the production wiring, and it can be
+     * built here because the manifest Application is not the instance Robolectric gives the app.
      */
     @Test
     fun `the loader keeps its disk cache in the directory sign-out clears`() {
-        val app = Robolectric.buildApplication(HuhApplication::class.java).create().get()
-        val cache = app.newImageLoader().diskCache
+        val cache = AppImageCache.newImageLoader(context).diskCache
         assertNotNull("the app has to hand Coil a disk cache", cache)
-        val cleared = AppImageCache.directory(app).canonicalPath
+        val cleared = AppImageCache.directory(context).canonicalPath
         val loaderDir = File(cache!!.directory.toString()).canonicalPath
         if (cleared != loaderDir) {
             fail("sign-out clears $cleared but the loader writes to $loaderDir")
