@@ -500,7 +500,15 @@ export class FirebaseAdminBridge {
    * If the current claims cannot be read the write is skipped rather than issued blind: a blind
    * write would wipe exactly the claims this is meant to protect.
    */
-  async syncUserClaims({ uid, ageVerified = null, status = null, banned = null, adminRole = null }) {
+  async syncUserClaims({
+    uid,
+    ageVerified = null,
+    status = null,
+    banned = null,
+    adminRole = null,
+    vipActive = null,
+    broadcastLevel = null
+  }) {
     if (!uid) return { skipped: true };
     const existing = await this.currentUserClaims(uid);
     if (existing === null) {
@@ -520,6 +528,10 @@ export class FirebaseAdminBridge {
       claims.admin = normalized !== 'NONE';
       claims.role = normalized !== 'NONE' ? 'admin' : 'user';
     }
+    // The two claims the stream-chat rule reads. Explicit false and 0 are written on purpose: a
+    // lapsed subscription has to take the badge away, not leave the last true behind.
+    if (typeof vipActive === 'boolean') claims.vipActive = vipActive;
+    if (Number.isInteger(broadcastLevel) && broadcastLevel >= 0) claims.broadcastLevel = broadcastLevel;
     return this._callAccountsUpdate({
       localId: String(uid),
       customAttributes: JSON.stringify(claims)
