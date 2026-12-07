@@ -121,7 +121,7 @@ object AyerNotificationManager {
 
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_CHAT_MESSAGES)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(context.getString(R.string.nm_chat_new_message, senderName))
             .setContentText(messageText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
@@ -173,7 +173,7 @@ object AyerNotificationManager {
 
         val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_DAILY_MISSIONS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(context.getString(R.string.nm_mission_ready_title))
             .setContentText(
                 if (rewardCoins != null) {
@@ -208,8 +208,7 @@ object AyerNotificationManager {
         notificationId: Int,
         title: String,
         message: String,
-        type: NotificationType,
-        coinsBadge: String? = null
+        type: NotificationType
     ) {
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
@@ -234,7 +233,7 @@ object AyerNotificationManager {
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_INFLUENCER_ALERTS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(message)
             .setSubText(subText)
@@ -298,7 +297,7 @@ object AyerNotificationManager {
             context.getString(R.string.nm_incoming_audio, callerName)
         }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_INCOMING_CALLS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(
                 if (plan.withCallActions) {
@@ -421,7 +420,7 @@ object AyerNotificationManager {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_CALL_ADMIN_ALERTS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle("🛡️ $title")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

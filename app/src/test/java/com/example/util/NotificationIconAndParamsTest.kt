@@ -70,5 +70,10 @@ class NotificationIconAndParamsTest {
             R.drawable.ic_launcher_foreground,
             notification.smallIcon.resId
         )
+        assertEquals(
+            "the status bar shows the dedicated monochrome icon",
+            R.drawable.ic_stat_notification,
+            notification.smallIcon.resId
+        )
     }
 }
