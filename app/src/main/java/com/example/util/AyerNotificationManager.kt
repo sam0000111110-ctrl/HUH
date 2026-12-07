@@ -16,7 +16,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.NotificationType
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object AyerNotificationManager {
 
@@ -35,15 +41,28 @@ object AyerNotificationManager {
      * outlive the process too - signing out and then being killed by the system is the ordinary
      * way a phone runs out of memory, and the flag coming back false there would reopen the leak.
      */
-    fun recordSignOut(context: Context) {
+    suspend fun recordSignOut(context: Context) {
         // commit(), not apply(): the process may be killed before the write is flushed, and this
-        // is the one line that has to be on disk before the sequence carries on.
-        prefs(context).edit().putBoolean(KEY_SIGNED_OUT, true).commit()
+        // is the one line that has to be on disk before the sequence carries on. It stays off the
+        // main thread - the sign-out sequence is waiting on it inside NonCancellable - while the
+        // ordering is still the caller's.
+        writeMark(context, true)
     }
 
     /** Signs back in: from here a signed-in user may be notified again. */
     fun clearSignOutMark(context: Context) {
-        prefs(context).edit().putBoolean(KEY_SIGNED_OUT, false).commit()
+        ioScope.launch { writeMark(context, false) }
+    }
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private suspend fun writeMark(context: Context, signedOut: Boolean) = withContext(Dispatchers.IO) {
+        val written = prefs(context).edit().putBoolean(KEY_SIGNED_OUT, signedOut).commit()
+        if (!written) {
+            // A failed write leaves the mark where it was, which is the leak this whole guard
+            // exists to close. Say so instead of letting it fail quietly.
+            Log.w("AyerNotificationManager", "Could not persist signed_out=$signedOut")
+        }
     }
 
     @Volatile private var authListenerRegistered = false
@@ -56,13 +75,16 @@ object AyerNotificationManager {
      */
     fun observeAuthState(context: Context) {
         if (authListenerRegistered) return
-        authListenerRegistered = true
         val app = context.applicationContext
-        runCatching {
+        val registered = runCatching {
             FirebaseAuth.getInstance().addAuthStateListener { auth ->
                 if (auth.currentUser != null) clearSignOutMark(app)
             }
-        }
+        }.isSuccess
+        // Only after the listener is actually attached: a failed call (no initialized FirebaseApp,
+        // as in a plain unit test) must not leave the flag set and lock the process out of ever
+        // registering one, which would keep posting off until the next restart.
+        if (registered) authListenerRegistered = true
     }
 
     internal fun isSignedOut(context: Context): Boolean {

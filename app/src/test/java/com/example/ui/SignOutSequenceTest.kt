@@ -17,6 +17,7 @@ import com.example.data.repository.AyerRepository
 import com.example.util.AyerNotificationManager
 import java.time.Duration
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -93,13 +94,13 @@ class SignOutSequenceTest {
 
     @Test
     fun `the sign-out mark is on disk, not only in the object`() {
-        AyerNotificationManager.recordSignOut(app)
+        runBlocking { AyerNotificationManager.recordSignOut(app) }
         val stored = app.getSharedPreferences("ayer_notification_state", Context.MODE_PRIVATE)
         assertTrue(
             "a restart has to remember the sign-out, so the mark cannot live only in memory",
             stored.getBoolean("signed_out", false)
         )
-        AyerNotificationManager.clearSignOutMark(app)
+        stored.edit().putBoolean("signed_out", false).commit()
     }
 
     @Test
