@@ -29,3 +29,11 @@ outcome. The log will not tell you this; the file will.
 
 The real H75 fix is its own PR. When it merges, its commit message describes what it fixes and
 nothing else, and this table gets a line pointing at it.
+
+## Stream chat shows no level badge until a server stamps one (7 December 2026)
+
+H78 removed a `Lv.7` badge that every chat message carried for its sender, whatever that sender's level was. The pill now renders a level only when the message document carries `senderLevel`, and nothing writes that field today, so no chat message shows a level.
+
+**Required server change:** the message write must move server-side, or gain a Firestore trigger, stamping `senderLevel` from the account's badge level. The badge returns when that exists.
+
+Why the client does not stamp it: there is no server record of an account's level today - the user document has no level field, and the app's only level function is a points-derived tier with localized titles in a UI screen. A client stamping its own level is a claim a modified client can set to anything, and a second copy of the level thresholds would be a second source of truth.
