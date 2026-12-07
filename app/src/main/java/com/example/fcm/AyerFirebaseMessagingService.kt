@@ -50,18 +50,24 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
 
         when (type) {
             "incoming_call" -> {
-                val callId = data["call_id"] ?: "call_${System.currentTimeMillis()}"
-                val roomName = data["room_name"] ?: "ayer_1on1_$callId"
-                val callerId = data["caller_id"] ?: "remote_caller"
-                val callerName = data["caller_name"] ?: notification?.title ?: getString(R.string.notif_fallback_user_name)
-                val isVideo = data["call_type"]?.equals("VIDEO", ignoreCase = true) ?: true
+                // A push that does not identify the call is dropped, not patched up. Inventing a
+                // call id used to ring a call that cannot exist: the ring-ack and the pre-warm
+                // went to the server with an id it never issued, and accepting joined a room
+                // nobody was in.
+                val push = IncomingCallPushParser.parse(data)
+                if (push == null) {
+                    Log.w(TAG, "dropping an incoming_call push without call_id/room_name")
+                    return
+                }
+                val callId = push.callId
+                val callerName = push.callerName ?: notification?.title ?: getString(R.string.notif_fallback_user_name)
                 com.example.calls.IncomingCallBus.emitIncomingCall(
                     com.example.calls.IncomingCallInvite(
-                        callId = callId,
-                        roomName = roomName,
-                        callerId = callerId,
+                        callId = push.callId,
+                        roomName = push.roomName,
+                        callerId = push.callerId,
                         callerName = callerName,
-                        callType = if (isVideo) com.example.calls.CallType.VIDEO else com.example.calls.CallType.AUDIO
+                        callType = if (push.isVideo) com.example.calls.CallType.VIDEO else com.example.calls.CallType.AUDIO
                     )
                 )
                 com.example.calls.CallRingAck.send(callId)
@@ -71,7 +77,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                     context = applicationContext,
                     callId = callId,
                     callerName = callerName,
-                    isVideo = isVideo,
+                    isVideo = push.isVideo,
                     plan = com.example.calls.IncomingCallNotificationPlan.from(
                         com.example.calls.CallReliabilityRuntime.config()
                     )
@@ -130,5 +136,37 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
         }
+    }
+}
+
+/**
+ * The fields an incoming-call push must carry before anything rings, taken only from the payload.
+ *
+ * Nothing is synthesised here. The service used to fall back to `call_<now>` for a missing call
+ * id, `ayer_1on1_<callId>` for a missing room and `remote_caller` for a missing caller, and then
+ * used those values for real: a ring-ack, a pre-warm and a full-screen ring for a call the server
+ * never created.
+ */
+internal data class IncomingCallPush(
+    val callId: String,
+    val roomName: String,
+    /** Empty when the push does not carry one. Call governance rejects a blank caller. */
+    val callerId: String,
+    val callerName: String?,
+    val isVideo: Boolean
+)
+
+internal object IncomingCallPushParser {
+    fun parse(data: Map<String, String>): IncomingCallPush? {
+        val callId = data["call_id"]?.trim().orEmpty()
+        val roomName = data["room_name"]?.trim().orEmpty()
+        if (callId.isEmpty() || roomName.isEmpty()) return null
+        return IncomingCallPush(
+            callId = callId,
+            roomName = roomName,
+            callerId = data["caller_id"]?.trim().orEmpty(),
+            callerName = data["caller_name"]?.trim()?.takeIf { it.isNotEmpty() },
+            isVideo = data["call_type"]?.equals("VIDEO", ignoreCase = true) ?: true
+        )
     }
 }
