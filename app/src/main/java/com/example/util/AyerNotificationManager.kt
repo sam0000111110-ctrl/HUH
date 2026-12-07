@@ -16,8 +16,19 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.NotificationType
+import com.google.firebase.auth.FirebaseAuth
 
 object AyerNotificationManager {
+
+    /**
+     * Nothing is posted while nobody is signed in.
+     *
+     * This is the only defence that survives a failed push-registration delete: a push that
+     * arrives after sign-out, or a device whose token could not be removed offline, would
+     * otherwise ring and show a message preview for an account that has left the phone.
+     */
+    private fun signedOut(): Boolean =
+        runCatching { FirebaseAuth.getInstance().currentUser == null }.getOrDefault(false)
     const val CHANNEL_ID_INFLUENCER_ALERTS = "ayer_influencer_alerts"
     const val CHANNEL_ID_CHAT_MESSAGES = "ayer_chat_messages"
     const val CHANNEL_ID_DAILY_MISSIONS = "ayer_daily_missions"
@@ -104,6 +115,7 @@ object AyerNotificationManager {
         messageText: String,
         chatPartnerId: String? = null
     ) {
+        if (signedOut()) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -157,6 +169,7 @@ object AyerNotificationManager {
         missionTitle: String,
         rewardCoins: Int?
     ) {
+        if (signedOut()) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -210,6 +223,7 @@ object AyerNotificationManager {
         message: String,
         type: NotificationType
     ) {
+        if (signedOut()) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -271,6 +285,7 @@ object AyerNotificationManager {
             timeoutMs = 0L
         )
     ) {
+        if (signedOut()) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
@@ -413,6 +428,7 @@ object AyerNotificationManager {
         title: String,
         message: String
     ) {
+        if (signedOut()) return
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 

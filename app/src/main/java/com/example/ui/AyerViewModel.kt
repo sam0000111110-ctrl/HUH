@@ -74,6 +74,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +95,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.EglBase
 import org.webrtc.VideoTrack
 
+
+/**
+ * Sign-out has to outlive the screen that started it: the sequence used to be launched on
+ * viewModelScope, so a ViewModel cleared before the coroutine was dispatched meant the account was
+ * never actually signed out.
+ */
+private val signOutScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+/** How long the push-registration removal may take before sign-out stops waiting for it. */
+private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
 
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
@@ -2946,36 +2959,48 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob?.cancel()
         privateChatJob = null
 
-        viewModelScope.launch {
+        signOutScope.launch {
             withContext(NonCancellable) {
                 // The push registration has to go while the session can still write it: the same
                 // write is rejected after signOut(), and a device left registered to this account
-                // keeps receiving its notifications for whoever signs in next. It must never stop
-                // the sign-out, so a failure here is logged and the sequence continues.
-                val pushCleared = runCatching { repository.clearPushRegistration() }.getOrNull()
-                if (pushCleared?.isFailure != false) {
+                // keeps receiving its notifications for whoever signs in next. Bounded, because
+                // offline that Firestore task never resolves: a user who taps sign out has to end
+                // up signed out on this device, and waiting on a dead network is not a reason to
+                // keep them signed in.
+                val pushCleared = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                    runCatching { repository.clearPushRegistration() }.getOrNull()
+                }
+                if (pushCleared == null) {
+                    Log.w(
+                        "AyerViewModel",
+                        "Timed out removing the push registration before sign-out; signing out anyway"
+                    )
+                } else if (pushCleared.isFailure) {
                     Log.w(
                         "AyerViewModel",
                         "Could not remove the push registration before sign-out; signing out anyway",
-                        pushCleared?.exceptionOrNull()
+                        pushCleared.exceptionOrNull()
                     )
                 }
                 val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
                 if (cm != null) {
                     runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
                 }
-                auth?.signOut()
-                repository.clearLocalSessionData()
-                _rawFriendsList.value = emptyList()
-                _firestoreBlockedUsers.value = emptySet()
-                _privateChatMessages.value = emptyMap()
-                _ageVerificationSubmission.value = null
-                _isUserLoggedIn.value = false
-                // Paid media, the open private chat and the notifications in the tray are all
-                // this account's. None of them used to be cleared.
-                sentPaidMediaCache.clear()
-                activePrivateChatFriendId = null
-                AyerNotificationManager.cancelAll(getApplication())
+                runCatching { auth?.signOut() }
+                try {
+                    repository.clearLocalSessionData()
+                } finally {
+                    // The account has left. A cleanup that failed must not leave its state, its
+                    // paid media or its notifications behind on this device.
+                    _rawFriendsList.value = emptyList()
+                    _firestoreBlockedUsers.value = emptySet()
+                    _privateChatMessages.value = emptyMap()
+                    _ageVerificationSubmission.value = null
+                    _isUserLoggedIn.value = false
+                    sentPaidMediaCache.clear()
+                    activePrivateChatFriendId = null
+                    runCatching { AyerNotificationManager.cancelAll(getApplication()) }
+                }
             }
         }
     }

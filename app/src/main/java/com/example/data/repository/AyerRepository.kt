@@ -685,19 +685,29 @@ class AyerRepository(
      * reset, so the next person to sign in on the same phone inherited them.
      */
     suspend fun clearLocalSessionData() {
-        firestoreChatService.stopObserving()
-        userDao.clearAll()
-        transactionDao.clearAll()
-        notificationDao.clearAll()
-        callDao?.clearAllCallRecords()
-        callDao?.clearAllAlerts()
-        pendingWriteDao?.clearAll()
-        _engagementState.value = UserEngagementState()
-        _blockedUserIds.value = emptySet()
-        _subAgents.value = emptyList()
-        _myPayouts.value = emptyList()
-        _subscriptionStatus.value = null
-        _dailyMissions.value = defaultDailyMissions
+        // Every step is on its own: one store that will not clear used to throw out of here and
+        // skip the rest, leaving the departed account's data on the device while the app reported
+        // a clean sign-out.
+        clearStep("stopObserving") { firestoreChatService.stopObserving() }
+        clearStep("users") { userDao.clearAll() }
+        clearStep("point_transactions") { transactionDao.clearAll() }
+        clearStep("notifications") { notificationDao.clearAll() }
+        clearStep("call_records") { callDao?.clearAllCallRecords() }
+        clearStep("call_admin_alerts") { callDao?.clearAllAlerts() }
+        clearStep("pending_writes") { pendingWriteDao?.clearAll() }
+        clearStep("engagement") { _engagementState.value = UserEngagementState() }
+        clearStep("blocked_users") { _blockedUserIds.value = emptySet() }
+        clearStep("sub_agents") { _subAgents.value = emptyList() }
+        clearStep("payouts") { _myPayouts.value = emptyList() }
+        clearStep("subscription") { _subscriptionStatus.value = null }
+        clearStep("daily_missions") { _dailyMissions.value = defaultDailyMissions }
+    }
+
+    /** One sign-out cleanup step. Reported, never thrown: the rest of the sequence still runs. */
+    private inline fun clearStep(name: String, block: () -> Unit) {
+        runCatching(block).onFailure {
+            Log.w("AyerRepository", "Sign-out could not clear $name", it)
+        }
     }
 
     /**
