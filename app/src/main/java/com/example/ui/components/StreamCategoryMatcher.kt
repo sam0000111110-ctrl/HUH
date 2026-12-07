@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.data.model.LiveStreamRoom
+
 /**
  * Matches a live-stream room to a filter chip.
  *
@@ -23,6 +25,15 @@ object StreamCategoryMatcher {
         "Challenges & PK" to listOf("تحديات", "PK"),
         "Lifestyle" to listOf("حياة", "Lifestyle")
     )
+
+    /**
+     * The number a chip's pill shows for [rooms].
+     *
+     * This has to be the same rule the list itself is filtered by ([matches]); a pill that counts
+     * with a different rule than the one the cards are shown with says one number and shows another.
+     */
+    fun count(rooms: List<LiveStreamRoom>, category: StreamCategory): Int =
+        rooms.count { room -> matches(room.category, category.id) }
 
     fun matches(roomCategory: String?, selectedCategoryId: String): Boolean {
         if (selectedCategoryId == ALL || selectedCategoryId == ALL_ARABIC) return true
