@@ -934,6 +934,7 @@
     <string name="report_details_hint">اذكر أي تفاصيل تساعد المشرفين في مراجعة البلاغ بدقة...</string>
     <string name="report_firestore_note">يتم إرسال البلاغ مباشرة لسيرفر Firestore مع التوثيق الزمني الفوري</string>
     <string name="report_submit">إرسال البلاغ وتثبيت العلامة 🛡️</string>
+    <string name="report_submit_failed">لم يُرسل البلاغ. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="common_done">تم</string>
     <string name="rate_highlight_calls">⚡ مكالمات WebRTC سريعة</string>
     <string name="rate_highlight_translation">🌐 ترجمة فورية دقيقة</string>

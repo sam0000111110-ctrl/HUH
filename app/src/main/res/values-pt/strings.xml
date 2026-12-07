@@ -1583,4 +1583,5 @@
     <string name="vm_gifts_saved">Preços dos presentes salvos ✅</string>
     <string name="vm_gifts_save_failed">Não foi possível salvar os presentes</string>
     <string name="vm_gifts_super_admin_only">Só um superadministrador pode editar presentes</string>
+    <string name="report_submit_failed">A denúncia não foi enviada. Verifique sua conexão e tente novamente.</string>
 </resources>

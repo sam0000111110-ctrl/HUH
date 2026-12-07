@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,16 +61,21 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun LiveStreamReportDialog(
     streamId: String,
     streamTitle: String,
     hostName: String,
-    onSubmitReport: (reason: String, details: String) -> Unit,
+    // True only when the report actually left the device and was accepted. The dialog shows the
+    // "sent" state on that answer and nothing else: it used to announce success on the same line
+    // it fired the call, so a report that never left still looked filed.
+    onSubmitReport: suspend (reason: String, details: String) -> Boolean,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     // label the user reads to the value the server receives. Child safety is first because it is
     // the one the backend escalates to an urgent case, and it sends a token rather than the label.
     val reportReasons = remember(context) {
@@ -88,6 +94,7 @@ fun LiveStreamReportDialog(
     var detailsText by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
     var isSubmittedSuccess by remember { mutableStateOf(false) }
+    var isSubmitFailed by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = {
@@ -289,6 +296,17 @@ fun LiveStreamReportDialog(
                             )
                         }
                     }
+
+                    if (isSubmitFailed) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.report_submit_failed),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFF43F5E),
+                            modifier = Modifier.testTag("report_submit_failed")
+                        )
+                    }
                 }
             }
         },
@@ -305,10 +323,19 @@ fun LiveStreamReportDialog(
             } else {
                 Button(
                     onClick = {
-                        isSubmitting = true
-                        onSubmitReport(selectedReason.second, detailsText)
-                        isSubmitting = false
-                        isSubmittedSuccess = true
+                        if (!isSubmitting) {
+                            scope.launch {
+                                isSubmitting = true
+                                isSubmitFailed = false
+                                val accepted = onSubmitReport(selectedReason.second, detailsText)
+                                isSubmitting = false
+                                if (accepted) {
+                                    isSubmittedSuccess = true
+                                } else {
+                                    isSubmitFailed = true
+                                }
+                            }
+                        }
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(

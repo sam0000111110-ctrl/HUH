@@ -635,14 +635,21 @@ class AyerRepository(
      * Sends a live-stream report. A report that fails for a connection reason is kept on disk and
      * replayed later when the offline queue is on; the caller still sees the failure it saw
      * before, so the screen behaves the same either way.
+     *
+     * Success means both legs landed: the Firestore moderation write and, when the backend is
+     * configured, the child-safety escalation that only the backend raises. The backend outcome
+     * used to be swallowed here, so the screen told the user "report sent" while the urgent case
+     * had never left the device.
      */
     suspend fun submitLiveStreamReport(report: LiveStreamReport): Result<Boolean> {
         // The backend is where a child-safety reason becomes an urgent case, so a stream report
-        // goes there too, the same way a profile report does. Firestore stays the record of truth:
-        // a failed backend call is swallowed and the Firestore write below still happens.
+        // goes there too, the same way a profile report does. Firestore stays the record of truth
+        // for the moderation queue; the backend's outcome is carried out to the caller instead of
+        // being dropped. Null means the leg was never attempted (no backend configured, or no
+        // session), which is not a failure of the report itself.
         val api = platformApi
         val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
+        val backendOutcome: Result<Unit>? = if (api != null && bearer != null) {
             runCatching {
                 api.createReport(
                     bearer,
@@ -653,7 +660,9 @@ class AyerRepository(
                         details = report.details
                     )
                 )
-            }
+            }.map { }
+        } else {
+            null
         }
         val result = firestoreChatService.submitStreamModerationReport(report)
         if (result.isFailure) {
@@ -663,7 +672,12 @@ class AyerRepository(
                 payload = encodeStreamReport(report)
             )
         }
-        if (result.isSuccess) {
+        // The local receipt and the caller's answer both wait for the backend leg: telling the user
+        // the report was received while the escalation failed is the defect this closes.
+        return result.mapCatching { queued ->
+            backendOutcome?.getOrThrow()
+            queued
+        }.onSuccess {
             notificationDao.insertNotification(
                 AppNotification(
                     title = "تم استلام البلاغ الأمني 🛡️",
@@ -672,7 +686,6 @@ class AyerRepository(
                 )
             )
         }
-        return result
     }
 
     /**

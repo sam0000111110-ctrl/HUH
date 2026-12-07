@@ -128,6 +128,9 @@ import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 @Composable
 fun LiveStreamScreen(
@@ -179,13 +182,23 @@ fun LiveStreamScreen(
             onToggleVideo = { enabled -> viewModel.setBroadcastVideoEnabled(enabled) },
             onSwitchCamera = { front -> viewModel.switchBroadcastCamera(front) },
             onSubmitReport = { reason, details ->
-                viewModel.submitStreamReport(
-                    streamId = selectedStream.id,
-                    streamTitle = selectedStream.title,
-                    hostName = selectedStream.hostName,
-                    reason = reason,
-                    details = details
-                )
+                // The dialog shows "report sent" only when the report was accepted, so the
+                // ViewModel's own result has to travel back as the return value. It answers through
+                // a callback inside viewModelScope, so the bridge needs a timeout: if that scope is
+                // cancelled before the callback fires, nothing would resume this coroutine and the
+                // dialog would sit on the spinner for ever. A timeout reads as "not sent".
+                withTimeoutOrNull(15_000L) {
+                    suspendCancellableCoroutine { continuation ->
+                        viewModel.submitStreamReport(
+                            streamId = selectedStream.id,
+                            streamTitle = selectedStream.title,
+                            hostName = selectedStream.hostName,
+                            reason = reason,
+                            details = details,
+                            onResult = { ok -> if (continuation.isActive) continuation.resume(ok) }
+                        )
+                    }
+                } ?: false
             },
             onEmergencyStop = { reason ->
                 viewModel.emergencyStopLiveStream(selectedStream.id, reason)
@@ -237,7 +250,7 @@ fun LiveRoomViewer(
     onToggleMute: (Boolean) -> Unit = {},
     onToggleVideo: (Boolean) -> Unit = {},
     onSwitchCamera: (Boolean) -> Unit = {},
-    onSubmitReport: (reason: String, details: String) -> Unit = { _, _ -> },
+    onSubmitReport: suspend (reason: String, details: String) -> Boolean = { _, _ -> false },
     onEmergencyStop: (reason: String) -> Unit = {},
     onBlockUser: (String) -> Unit = {},
     onUnblockUser: (String) -> Unit = {},
@@ -1170,9 +1183,7 @@ fun LiveRoomViewer(
             streamId = stream.id,
             streamTitle = stream.title,
             hostName = stream.hostName,
-            onSubmitReport = { reason, details ->
-                onSubmitReport(reason, details)
-            },
+            onSubmitReport = onSubmitReport,
             onDismiss = { showReportDialog = false }
         )
     }
