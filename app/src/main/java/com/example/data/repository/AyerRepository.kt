@@ -191,6 +191,14 @@ class AyerRepository(
     /** Lifetime earned and spent, computed over the whole table so the page size cannot skew them. */
     val totalEarned: Flow<Long> = transactionDao.getTotalEarned()
     val totalSpent: Flow<Long> = transactionDao.getTotalSpent()
+
+    /**
+     * One page of transactions older than the given row, for the history list's "load older".
+     * Failure is returned rather than swallowed: the screen has to tell "no more history" apart
+     * from "that page did not load".
+     */
+    suspend fun transactionsBefore(beforeTimestamp: Long, beforeId: Long): Result<List<PointTransaction>> =
+        runCatching { transactionDao.getTransactionsBefore(beforeTimestamp, beforeId) }
     val notifications: Flow<List<AppNotification>> = notificationDao.getAllNotifications()
     val unreadNotificationCount: Flow<Int> = notificationDao.getUnreadCount()
 

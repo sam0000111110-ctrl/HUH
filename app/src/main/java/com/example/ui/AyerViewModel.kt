@@ -134,6 +134,23 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val transactionCount: StateFlow<Int>
     val totalEarned: StateFlow<Long>
     val totalSpent: StateFlow<Long>
+
+    /**
+     * The wallet history as the screen shows it: the newest page followed by every older page the
+     * user has asked for. [transactions] stays the newest page on its own, because the profile and
+     * the wallet store only ever render the newest few rows.
+     */
+    val historyTransactions: StateFlow<List<PointTransaction>>
+    val historyLoading: StateFlow<Boolean>
+
+    /** True only when a page came back with nothing left behind it - never when a page failed. */
+    val historyEndReached: StateFlow<Boolean>
+    val historyLoadFailed: StateFlow<Boolean>
+
+    private val olderHistory = MutableStateFlow<List<PointTransaction>>(emptyList())
+    private val _historyLoading = MutableStateFlow(false)
+    private val _historyEndReached = MutableStateFlow(false)
+    private val _historyLoadFailed = MutableStateFlow(false)
     val notifications: StateFlow<List<AppNotification>>
     val unreadNotificationCount: StateFlow<Int>
     val featureFlags: StateFlow<com.example.data.remote.FeatureFlagsDto>
@@ -231,6 +248,41 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * The screen needs the failure: an empty history after a failed refresh is not the same
      * thing as a user who has never moved a coin.
      */
+    /**
+     * Loads the next older page of the wallet history.
+     *
+     * Keyset paging: the boundary is the oldest loaded row's (timestamp, id), so a transaction
+     * arriving mid-scroll cannot duplicate a row or skip one. A page that comes back empty is the
+     * end of the history; a page that *fails* is not, because "no more history" and "that page did
+     * not load" are different things to the person reading the list.
+     */
+    fun loadOlderTransactions() {
+        if (_historyLoading.value || _historyEndReached.value) return
+        if (olderHistory.value.size + transactions.value.size > transactionCount.value) {
+            // The table shrank under the loaded pages (cleared history, or a different account):
+            // start again from the newest page instead of paging past a row that is gone.
+            olderHistory.value = emptyList()
+            _historyEndReached.value = false
+        }
+        val oldestLoaded = olderHistory.value.lastOrNull() ?: transactions.value.lastOrNull() ?: return
+        viewModelScope.launch {
+            _historyLoading.value = true
+            _historyLoadFailed.value = false
+            repository.transactionsBefore(oldestLoaded.timestamp, oldestLoaded.id)
+                .onSuccess { page ->
+                    if (page.isEmpty()) {
+                        _historyEndReached.value = true
+                    } else {
+                        olderHistory.value = olderHistory.value + page
+                        val loaded = transactions.value.size + olderHistory.value.size
+                        if (loaded >= transactionCount.value) _historyEndReached.value = true
+                    }
+                }
+                .onFailure { _historyLoadFailed.value = true }
+            _historyLoading.value = false
+        }
+    }
+
     fun refreshWallet() {
         viewModelScope.launch {
             val result = repository.refreshWalletFromBackend()
@@ -780,6 +832,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             SharingStarted.WhileSubscribed(5000),
             0L
         )
+
+        historyTransactions = combine(transactions, olderHistory, transactionCount) { newest, older, total ->
+            // If the table now holds fewer rows than were loaded, the loaded pages describe a
+            // dataset that no longer exists - the history was cleared, or another account signed
+            // in. Showing them would put someone else's transactions under this user's list.
+            val loaded = if (newest.size + older.size > total) emptyList() else older
+            // The id set guards the boundary: a transaction that lands while a page is in flight
+            // can be in the newest page and in the page that was asked for at the same time.
+            val seen = HashSet<Long>(newest.size + loaded.size)
+            (newest + loaded).filter { seen.add(it.id) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+        historyLoading = _historyLoading
+        historyEndReached = _historyEndReached
+        historyLoadFailed = _historyLoadFailed
 
         notifications = repository.notifications.stateIn(
             viewModelScope,

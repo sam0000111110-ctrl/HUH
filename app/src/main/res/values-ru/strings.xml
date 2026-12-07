@@ -377,6 +377,8 @@
     <string name="tx_search_hint_loaded">Поиск по загруженной истории</string>
     <string name="tx_filter_all">Все (%1$d)</string>
     <string name="tx_showing_latest">Показаны последние %1$d из %2$d</string>
+    <string name="tx_load_older">Загрузить старые</string>
+    <string name="tx_load_older_failed">Не удалось загрузить - повторить</string>
     <string name="tx_filter_earned">Начисления и награды (+)</string>
     <string name="tx_filter_spent">Траты и подарки (-)</string>
     <string name="tx_empty">Нет транзакций по выбранному фильтру</string>
