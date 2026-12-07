@@ -208,7 +208,13 @@ data class StreamMessage(
     val isSystem: Boolean = false,
     val isGift: Boolean = false,
     val giftEmoji: String? = null,
-    val senderId: String = ""
+    val senderId: String = "",
+    /**
+     * The sender's level as the server reported it on this message. Null when the payload does not
+     * carry one, and then the pill shows no level badge: the level used to be the literal "Lv.7"
+     * for every sender, so every viewer saw everyone else at the same invented rank.
+     */
+    val senderLevel: Int? = null
 )
 
 data class MatchCandidate(

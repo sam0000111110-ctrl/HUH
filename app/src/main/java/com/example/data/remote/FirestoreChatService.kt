@@ -376,7 +376,11 @@ class FirestoreChatService(private val context: Context) {
                                 originalText = doc.getString("originalText") ?: "",
                                 isSystem = doc.getBoolean("isSystem") ?: false,
                                 isGift = doc.getBoolean("isGift") ?: false,
-                                giftEmoji = doc.getString("giftEmoji")
+                                giftEmoji = doc.getString("giftEmoji"),
+                                // Absent on messages written before the payload carried a level,
+                                // and on anything the server does not fill in. The pill then shows
+                                // no level rather than a constant.
+                                senderLevel = (doc.get("senderLevel") as? Number)?.toInt()
                             )
                         }.getOrNull()
                     }
