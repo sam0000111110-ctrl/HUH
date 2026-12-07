@@ -86,9 +86,13 @@ class SignOutSequenceTest {
      * what lets the bounded push-registration wait in the sequence time out.
      */
     private fun idleUntil(done: () -> Boolean) {
-        repeat(100) {
+        repeat(200) {
             if (done()) return
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            // The database clears run on Room's own executor, so the sequence needs real time to
+            // move as well as virtual time: idleFor alone advances the clock without letting a
+            // background thread finish, and the assertion would run before the cleanup did.
+            Thread.sleep(5)
         }
     }
 
