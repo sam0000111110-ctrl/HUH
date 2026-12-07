@@ -2485,11 +2485,70 @@ export function createCallServer({
     return { charged };
   }
 
+  /**
+   * One maintenance pass: stale calls, server-authoritative state, and the billing catch-up.
+   *
+   * This lives inside the factory because it reads `callReliabilityConfig`, which only exists in
+   * here. The module-level timer used to run this inline and referenced that name from outside this
+   * scope, so every tick threw ReferenceError into an empty catch and none of it ever ran in
+   * production. Returning the function means the timer calls something that cannot miss its inputs,
+   * and a test can drive the same pass without waiting on a timer.
+   */
+  async function sweepCallState() {
+    if (!callStateSweeper.enabled) return [];
+    const actions = callStateSweeper.sweep({ calls: Array.from(callEngine.calls.values()) });
+    const closed = [];
+    for (const action of actions) {
+      try {
+        const ended = await callEngine.endCall({
+          callId: action.callId,
+          actorId: 'system',
+          finalStatus: action.status,
+          reason: action.reason,
+          systemOverride: true
+        });
+        callStateSweeper.forget(action.callId);
+        callTelemetry.finishCall(action.callId, {
+          status: ended.call?.status,
+          reason: action.reason,
+          endedAtMs: ended.call?.endedAt
+        });
+        closed.push(ended.call);
+      } catch {
+        // A call that vanished between the sweep and the end is already closed.
+      }
+    }
+    if (closed.length > 0) await persistCallMutation({ calls: closed });
+    return closed;
+  }
+
+  async function runSweeperTick() {
+    await getCallStoreAndHydrate();
+    const closed = await callEngine.sweepStaleCalls({
+      peerLeaveGraceMs: callReliabilityConfig.flags.graceHangup
+        ? callReliabilityConfig.grace.webhookLeaveGraceMs
+        : 0
+    });
+    if (closed.length > 0) {
+      await persistCallMutation({ calls: closed });
+    }
+    await sweepCallState();
+    // Per-call timers charge each minute; the sweep only catches minutes a timer missed.
+    billingScheduler.sync();
+    const activeBilling = await billActiveCallMinutes({ minOverdueMs: 90_000 });
+    const endedBilling = await billEndedCallMinutes();
+    return {
+      closedCalls: closed.map((c) => c.callId),
+      chargedMinutes: Number(activeBilling?.charged || 0) + Number(endedBilling?.charged || 0)
+    };
+  }
+
   return {
     server,
     callEngine,
     realtimeEngine,
     billingScheduler,
+    runSweeperTick,
     // The durable half of account deletion: finishes what a deletion had to leave behind.
     runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),
     // Retention enforcement: money records past the window and soft-deleted rows past theirs.
@@ -2527,33 +2586,7 @@ export function createCallServer({
     persistCallMutation,
     billActiveCallMinutes: (opts) => billActiveCallMinutes(opts),
     billEndedCallMinutes: (opts) => billEndedCallMinutes(opts),
-    sweepCallState: async () => {
-      if (!callStateSweeper.enabled) return [];
-      const actions = callStateSweeper.sweep({ calls: Array.from(callEngine.calls.values()) });
-      const closed = [];
-      for (const action of actions) {
-        try {
-          const ended = await callEngine.endCall({
-            callId: action.callId,
-            actorId: 'system',
-            finalStatus: action.status,
-            reason: action.reason,
-            systemOverride: true
-          });
-          callStateSweeper.forget(action.callId);
-          callTelemetry.finishCall(action.callId, {
-            status: ended.call?.status,
-            reason: action.reason,
-            endedAtMs: ended.call?.endedAt
-          });
-          closed.push(ended.call);
-        } catch {
-          // A call that vanished between the sweep and the end is already closed.
-        }
-      }
-      if (closed.length > 0) await persistCallMutation({ calls: closed });
-      return closed;
-    }
+    sweepCallState
   };
 }
 
@@ -2579,32 +2612,27 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...env,
     DATA_FILE: env.DATABASE_URL ? '' : (env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation, billActiveCallMinutes, sweepCallState, runContentPurgeNow, runRetentionPurgeNow } = createCallServer({ env: envWithDefaultStore });
+  const { server, callEngine, getLedger, getCallStore, persistCallMutation, runSweeperTick, runContentPurgeNow, runRetentionPurgeNow } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
 
+  // One pass every 15 seconds: stale calls, server-authoritative state, and the billing
+  // catch-up. The pass itself lives in the factory, where the call settings it needs are in
+  // scope. A failure here is logged rather than swallowed: this loop silently did nothing for
+  // as long as it referenced a name it could not see.
+  let sweeperFailures = 0;
   const sweepTimer = setInterval(async () => {
     try {
-      await getCallStore();
-      const closed = await callEngine.sweepStaleCalls({
-        peerLeaveGraceMs: callReliabilityConfig.flags.graceHangup
-          ? callReliabilityConfig.grace.webhookLeaveGraceMs
-          : 0
-      });
-      if (closed.length > 0) {
-        await persistCallMutation({ calls: closed });
+      await runSweeperTick();
+      sweeperFailures = 0;
+    } catch (err) {
+      sweeperFailures += 1;
+      // Log the first failure, then one every twenty ticks, so a persistent fault is visible
+      // without flooding the log every 15 seconds.
+      if (sweeperFailures === 1 || sweeperFailures % 20 === 0) {
+        console.error(`[ayer-calls-backend] sweeper tick failed (${sweeperFailures} in a row): ${err?.message || err}`);
       }
-      // Server-authoritative call state: zombie calls and expired rejoin windows.
-      await sweepCallState();
-      // Server-authoritative call billing: per-call timers charge each minute; the sweep only
-      // catches minutes a timer missed (restart, clock jump) after a 90 s grace.
-      billingScheduler.sync();
-      await billActiveCallMinutes({ minOverdueMs: 90_000 });
-      // Last minutes of calls that ended inside their jitter window.
-      await billEndedCallMinutes();
-    } catch {
-      // non-fatal sweeper tick
     }
   }, 15_000);
   sweepTimer.unref();
