@@ -1,10 +1,10 @@
 package com.example.data
 
 import com.example.data.remote.LiveStreamsListResponseDto
+import com.example.util.trustedStreamStartMillis
 import com.squareup.moshi.Moshi
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -37,22 +37,23 @@ class StreamDtoSerializationTest {
     fun `a room the server started keeps its real start and is not an estimate`() {
         val room = adapter.fromJson(payload(estimated = false))!!.streams.single()
         assertEquals(1765021200000L, room.startedAtMs)
-        assertFalse(room.startedAtEstimated)
+        assertEquals(false, room.startedAtEstimated)
     }
 
     @Test
     fun `a room the server had no start time for is flagged as an estimate`() {
         val room = adapter.fromJson(payload(estimated = true))!!.streams.single()
-        assertTrue(room.startedAtEstimated)
+        assertEquals(true, room.startedAtEstimated)
     }
 
     @Test
-    fun `a payload without the estimate flag reads as not estimated, which is why the server always sends it`() {
-        // A missing key is not an error here: the Kotlin default applies, so an absent flag is
-        // indistinguishable from a real start. The server's `_serializeStream` always sends it,
-        // and this test is the tripwire if that ever stops being true.
+    fun `a payload without the estimate flag reads as unknown and draws no timer`() {
+        // Absence is not "a real start": the field is nullable so a payload that stops carrying
+        // the key fails closed, and the badge then draws no timer instead of counting from a
+        // number nobody measured.
         val room = adapter.fromJson(payload(estimated = null))!!.streams.single()
-        assertFalse(room.startedAtEstimated)
+        assertNull(room.startedAtEstimated)
         assertEquals(1765021200000L, room.startedAtMs)
+        assertNull(trustedStreamStartMillis(room.startedAtMs, room.startedAtEstimated))
     }
 }
