@@ -47,4 +47,8 @@ interface PendingWriteDao {
 
     @Query("SELECT COUNT(*) FROM pending_writes")
     suspend fun count(): Int
+
+    /** Sign-out drops the queue: every row in it was queued by the account that just left. */
+    @Query("DELETE FROM pending_writes")
+    suspend fun clearAll()
 }

@@ -393,6 +393,14 @@ object AyerNotificationManager {
         }
     }
 
+    /**
+     * Drops everything this app posted. Sign-out used to leave gift, message and missed-call
+     * notifications in the tray, where the next person to pick the phone up could read them.
+     */
+    fun cancelAll(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancelAll() }
+    }
+
     fun cancelIncomingCallNotification(context: Context, callId: String) {
         try {
             NotificationManagerCompat.from(context).cancel(callId.hashCode())

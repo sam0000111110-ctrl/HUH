@@ -512,6 +512,11 @@ class FirestoreChatService(private val context: Context) {
     fun stopObserving() {
         activeRegistration?.remove()
         activeRegistration = null
+        // The moderation state belongs to the session that produced it. It used to outlive
+        // sign-out, so the next account on the device opened the app with the previous
+        // account's flagged streams and submitted reports already in memory.
+        _flaggedStreamIds.value = emptySet()
+        _submittedReports.value = emptyList()
     }
 
     suspend fun submitStreamModerationReport(report: LiveStreamReport): Result<Boolean> {
@@ -1183,6 +1188,31 @@ class FirestoreChatService(private val context: Context) {
             Result.success(Unit)
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, "users/$uid/private_settings/notifications")
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Removes this device's push registration from the signed-in account.
+     *
+     * Has to run before sign-out, while the session can still write: the same write is rejected
+     * once `authUid != uid`. Without it the device stays subscribed to the account that left, and
+     * its notifications keep arriving on a phone somebody else is now signed in to.
+     */
+    suspend fun clearCurrentUserFcmToken(): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        val authUid = currentUid()
+            ?: return Result.failure(AyerError(R.string.err_auth_save_push_token))
+        return try {
+            fs.collection("users").document(authUid)
+                .collection("private_settings").document("notifications")
+                .update("fcmToken", FieldValue.delete())
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            // No document, no network, or no token field: all of them mean the device is not
+            // registered, which is the state sign-out wants. Reported, never thrown.
+            handleFirestoreError(e, OperationType.WRITE, "users/$authUid/private_settings/notifications")
             Result.failure(e)
         }
     }

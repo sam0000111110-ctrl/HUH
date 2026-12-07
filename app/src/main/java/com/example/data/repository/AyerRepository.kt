@@ -9,6 +9,7 @@ import com.example.data.InsufficientCoinsException
 import com.example.data.spendFailure
 import org.json.JSONObject
 import com.example.data.local.NotificationDao
+import com.example.data.local.CallDao
 import com.example.data.local.PendingWriteDao
 import com.example.data.local.TransactionDao
 import com.example.data.local.UserDao
@@ -168,6 +169,7 @@ class AyerRepository(
     private val transactionDao: TransactionDao,
     private val notificationDao: NotificationDao,
     private val pendingWriteDao: PendingWriteDao? = null,
+    private val callDao: CallDao? = null,
     private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi()
 ) {
     companion object {
@@ -287,49 +289,51 @@ class AyerRepository(
         _featureFlags.value = flags
     }
 
-    private val _dailyMissions = MutableStateFlow(
-        listOf(
-            DailyMissionItem(
-                id = "mission_stream",
-                title = "مشاهدة البث المباشر",
-                description = "انضم إلى بث مباشر وادعمه اليوم (موثّق من الخادم)",
-                iconName = "live",
-                currentProgress = 0,
-                targetProgress = 1,
-                rewardPoints = 10,
-                unit = "بث",
-                titleRes = R.string.mission_stream_title,
-                descriptionRes = R.string.mission_stream_desc,
-                unitRes = R.string.mission_stream_unit
-            ),
-            DailyMissionItem(
-                id = "mission_matches",
-                title = "إجراء مطابقة عشوائية",
-                description = "أكمل مطابقة حقيقية عبر طابور الخادم (موثّق من الخادم)",
-                iconName = "match",
-                currentProgress = 0,
-                targetProgress = 1,
-                rewardPoints = 10,
-                unit = "مطابقة",
-                titleRes = R.string.mission_matches_title,
-                descriptionRes = R.string.mission_matches_desc,
-                unitRes = R.string.mission_matches_unit
-            ),
-            DailyMissionItem(
-                id = "mission_gifts",
-                title = "إرسال هدية تشجيعية",
-                description = "أرسل هدية موثقة في البث المباشر (موثّق من الخادم)",
-                iconName = "gift",
-                currentProgress = 0,
-                targetProgress = 1,
-                rewardPoints = 5,
-                unit = "هدية",
-                titleRes = R.string.mission_gifts_title,
-                descriptionRes = R.string.mission_gifts_desc,
-                unitRes = R.string.mission_gifts_unit
-            )
+    /** What a session holds before the server sends its own list. Sign-out returns to it. */
+    private val defaultDailyMissions = listOf(
+        DailyMissionItem(
+            id = "mission_stream",
+            title = "مشاهدة البث المباشر",
+            description = "انضم إلى بث مباشر وادعمه اليوم (موثّق من الخادم)",
+            iconName = "live",
+            currentProgress = 0,
+            targetProgress = 1,
+            rewardPoints = 10,
+            unit = "بث",
+            titleRes = R.string.mission_stream_title,
+            descriptionRes = R.string.mission_stream_desc,
+            unitRes = R.string.mission_stream_unit
+        ),
+        DailyMissionItem(
+            id = "mission_matches",
+            title = "إجراء مطابقة عشوائية",
+            description = "أكمل مطابقة حقيقية عبر طابور الخادم (موثّق من الخادم)",
+            iconName = "match",
+            currentProgress = 0,
+            targetProgress = 1,
+            rewardPoints = 10,
+            unit = "مطابقة",
+            titleRes = R.string.mission_matches_title,
+            descriptionRes = R.string.mission_matches_desc,
+            unitRes = R.string.mission_matches_unit
+        ),
+        DailyMissionItem(
+            id = "mission_gifts",
+            title = "إرسال هدية تشجيعية",
+            description = "أرسل هدية موثقة في البث المباشر (موثّق من الخادم)",
+            iconName = "gift",
+            currentProgress = 0,
+            targetProgress = 1,
+            rewardPoints = 5,
+            unit = "هدية",
+            titleRes = R.string.mission_gifts_title,
+            descriptionRes = R.string.mission_gifts_desc,
+            unitRes = R.string.mission_gifts_unit
         )
     )
+
+    private val _dailyMissions = MutableStateFlow(defaultDailyMissions)
+
     val dailyMissions = _dailyMissions.asStateFlow()
 
     internal fun getInstallDeviceIdHash(): String {
@@ -662,12 +666,70 @@ class AyerRepository(
         return Result.success(check)
     }
 
+    /**
+     * Removes this device's push registration from the account that is still signed in.
+     *
+     * Called from the sign-out sequence before `signOut()`, because the write needs the session.
+     * Failure is returned, not thrown: a user who taps sign out has to end up signed out on this
+     * device even with no network.
+     */
+    suspend fun clearPushRegistration(): Result<Unit> =
+        runCatching { firestoreChatService.clearCurrentUserFcmToken() }
+            .getOrElse { Result.failure(it) }
+
+    /**
+     * Drops everything this device holds about the account that is leaving.
+     *
+     * It used to clear three tables. Call records, admin alerts and the offline write queue
+     * survived sign-out, and five pieces of per-account state fetched into memory were never
+     * reset, so the next person to sign in on the same phone inherited them.
+     */
     suspend fun clearLocalSessionData() {
         firestoreChatService.stopObserving()
         userDao.clearAll()
         transactionDao.clearAll()
         notificationDao.clearAll()
+        callDao?.clearAllCallRecords()
+        callDao?.clearAllAlerts()
+        pendingWriteDao?.clearAll()
         _engagementState.value = UserEngagementState()
+        _blockedUserIds.value = emptySet()
+        _subAgents.value = emptyList()
+        _myPayouts.value = emptyList()
+        _subscriptionStatus.value = null
+        _dailyMissions.value = defaultDailyMissions
+    }
+
+    /**
+     * Fills the per-account state a signed-in session fetches, so a sign-out test can prove the
+     * sequence empties it. Mirrors what the network calls set; never used in production.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun seedAccountScopedStateForTesting() {
+        _blockedUserIds.value = setOf("u_blocked")
+        _subAgents.value = listOf(
+            SubAgentItem(
+                id = "agent_1",
+                name = "وكيل",
+                country = "SA",
+                hostsCount = 2,
+                monthlyRevenueCoins = 100,
+                agentCommissionEarned = 10
+            )
+        )
+        _myPayouts.value = listOf(PayoutRequestDto(id = "payout_1", uid = "u_first", amountCoins = 50))
+        _subscriptionStatus.value = SubscriptionStatusDto(active = true, planId = "gold")
+        _dailyMissions.value = listOf(
+            DailyMissionItem(
+                id = "mission_seeded",
+                title = "مهمة",
+                description = "وصف",
+                iconName = "live",
+                currentProgress = 1,
+                targetProgress = 1,
+                rewardPoints = 10
+            )
+        )
     }
 
     fun observeFirestoreMatchMessages(matchId: String): Flow<List<FirestoreRandomChatMessage>> {

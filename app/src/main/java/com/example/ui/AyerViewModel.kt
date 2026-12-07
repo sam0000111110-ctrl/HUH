@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.media.AudioManager
 import android.os.Build
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -659,7 +660,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             db.userDao(),
             db.transactionDao(),
             db.notificationDao(),
-            db.pendingWriteDao()
+            db.pendingWriteDao(),
+            db.callDao()
         )
         featureFlags = repository.featureFlags
         // The catalog is admin-priced and the rank is server-computed, so both are fetched
@@ -2946,6 +2948,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             withContext(NonCancellable) {
+                // The push registration has to go while the session can still write it: the same
+                // write is rejected after signOut(), and a device left registered to this account
+                // keeps receiving its notifications for whoever signs in next. It must never stop
+                // the sign-out, so a failure here is logged and the sequence continues.
+                val pushCleared = runCatching { repository.clearPushRegistration() }.getOrNull()
+                if (pushCleared?.isFailure != false) {
+                    Log.w(
+                        "AyerViewModel",
+                        "Could not remove the push registration before sign-out; signing out anyway",
+                        pushCleared?.exceptionOrNull()
+                    )
+                }
                 val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
                 if (cm != null) {
                     runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
@@ -2957,6 +2971,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _privateChatMessages.value = emptyMap()
                 _ageVerificationSubmission.value = null
                 _isUserLoggedIn.value = false
+                // Paid media, the open private chat and the notifications in the tray are all
+                // this account's. None of them used to be cleared.
+                sentPaidMediaCache.clear()
+                activePrivateChatFriendId = null
+                AyerNotificationManager.cancelAll(getApplication())
             }
         }
     }
