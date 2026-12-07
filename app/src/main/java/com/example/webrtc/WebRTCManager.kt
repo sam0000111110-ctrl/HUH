@@ -101,8 +101,11 @@ class WebRTCManager(private val context: Context) {
     init {
         try {
             rootEglBase = EglBase.create()
+            // No internal tracer. The factory does initialise on the live camera path - this class owns
+            // the local camera track, camera switching, mute and torch - so the tracer was writing
+            // WebRTC's native diagnostics into release logs for the whole factory. What never runs is
+            // the ICE-candidate log below: nothing in this app builds a peer connection.
             val initOptions = PeerConnectionFactory.InitializationOptions.builder(context.applicationContext)
-                .setEnableInternalTracer(true)
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(initOptions)
 
