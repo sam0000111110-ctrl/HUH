@@ -334,8 +334,15 @@ export class PushService {
     }
   }
 
-  /** Incoming call: high priority with a short TTL so a stale ring never arrives late. */
-  async notifyIncomingCall({ call } = {}) {
+  /**
+   * Incoming call: high priority with a short TTL so a stale ring never arrives late.
+   *
+   * `attempt` is the retry number from the ring scheduler (0 or absent for the first ring). It is
+   * part of the dedupe key on purpose: the key still stops two ring paths racing for the same
+   * attempt, and each deliberate retry is a different key, so the retry ladder is not swallowed
+   * by the first send's 30-second dedupe window.
+   */
+  async notifyIncomingCall({ call, attempt = 0 } = {}) {
     if (!call?.callId || !call?.calleeId) return this._skip('NO_CALL');
     return this.sendToUser(call.calleeId, {
       type: PUSH_TYPES.INCOMING_CALL,
@@ -348,7 +355,7 @@ export class PushService {
       },
       ttlSeconds: this.config.callTtlSeconds,
       collapseKey: `call_${call.callId}`,
-      dedupeKey: `call:${call.callId}`,
+      dedupeKey: `call:${call.callId}:${Number(attempt) || 0}`,
       dedupeWindowMs: 30_000
     });
   }

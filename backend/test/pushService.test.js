@@ -390,3 +390,20 @@ test('POST /api/push/chat-notify validates participants and forwards a capped pr
     await srv.close();
   }
 });
+
+test('Each ring retry is a distinct push, so the retry ladder is not deduped away', async () => {
+  const { fetchImpl, requests } = stubGoogleFetch();
+  const push = buildService({ fetchImpl });
+  const call = { callId: 'call_retry', calleeId: 'callee_1', callerId: 'caller_1', callType: 'AUDIO' };
+  const sentCount = () => requests.filter((r) => r.url.includes(FCM_HOST)).length;
+
+  assert.deepEqual(await push.notifyIncomingCall({ call }), { sent: true });
+  assert.deepEqual(await push.notifyIncomingCall({ call, attempt: 1 }), { sent: true });
+  assert.deepEqual(await push.notifyIncomingCall({ call, attempt: 2 }), { sent: true });
+  assert.equal(sentCount(), 3, 'the first ring and both retries must reach FCM');
+
+  // One ring per attempt, not one ring per call: a duplicate of the same attempt is still dropped.
+  const repeat = await push.notifyIncomingCall({ call, attempt: 2 });
+  assert.equal(repeat.reason, 'DUPLICATE');
+  assert.equal(sentCount(), 3);
+});

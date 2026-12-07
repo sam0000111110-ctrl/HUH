@@ -120,3 +120,20 @@ test('the same call is never scheduled twice', async () => {
   assert.equal(scheduler.start(call.callId), false);
   assert.equal(timers.pendingCount(), 1);
 });
+
+test('each retry tells the push which attempt it is', async () => {
+  const { engine, call, timers } = setup({ maxAttempts: 3 });
+  const attempts = [];
+  const scheduler = new RingRetryScheduler({
+    engine,
+    push: { notifyIncomingCall: async ({ attempt }) => { attempts.push(attempt); } },
+    maxAttempts: 3,
+    intervalMs: 5000,
+    timers
+  });
+  scheduler.start(call.callId);
+  await timers.fireAll();
+  await timers.fireAll();
+  await timers.fireAll();
+  assert.deepEqual(attempts, [1, 2, 3]);
+});
