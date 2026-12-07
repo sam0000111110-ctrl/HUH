@@ -2961,30 +2961,31 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         privateChatJob = null
 
         signOutScope.launch {
+            // The push registration has to go while the session can still write it: the same write
+            // is rejected after signOut(), and a device left registered to this account keeps
+            // receiving its notifications for whoever signs in next. Bounded, because offline that
+            // Firestore task never resolves: a user who taps sign out has to end up signed out on
+            // this device, and waiting on a dead network is not a reason to keep them signed in.
+            //
+            // It is bounded *outside* NonCancellable on purpose. NonCancellable is a Job that never
+            // cancels, so a timeout nested inside it can never cancel its own block: the wait would
+            // run forever and the bound would be decoration. The bound has to be able to win.
+            val pushCleared: Result<Unit>? = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                repository.clearPushRegistration()
+            }
+            if (pushCleared == null) {
+                Log.w(
+                    "AyerViewModel",
+                    "Timed out removing the push registration before sign-out; signing out anyway"
+                )
+            } else if (pushCleared.isFailure) {
+                Log.w(
+                    "AyerViewModel",
+                    "Could not remove the push registration before sign-out; signing out anyway",
+                    pushCleared.exceptionOrNull()
+                )
+            }
             withContext(NonCancellable) {
-                // The push registration has to go while the session can still write it: the same
-                // write is rejected after signOut(), and a device left registered to this account
-                // keeps receiving its notifications for whoever signs in next. Bounded, because
-                // offline that Firestore task never resolves: a user who taps sign out has to end
-                // up signed out on this device, and waiting on a dead network is not a reason to
-                // keep them signed in.
-                // clearPushRegistration already hands back a Result, so the timeout's own
-                // cancellation is what null means here: no inner runCatching to swallow it.
-                val pushCleared: Result<Unit>? = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
-                    repository.clearPushRegistration()
-                }
-                if (pushCleared == null) {
-                    Log.w(
-                        "AyerViewModel",
-                        "Timed out removing the push registration before sign-out; signing out anyway"
-                    )
-                } else if (pushCleared.isFailure) {
-                    Log.w(
-                        "AyerViewModel",
-                        "Could not remove the push registration before sign-out; signing out anyway",
-                        pushCleared.exceptionOrNull()
-                    )
-                }
                 val cm = credentialManager ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()
                 if (cm != null) {
                     runCatching { cm.clearCredentialState(ClearCredentialStateRequest()) }
