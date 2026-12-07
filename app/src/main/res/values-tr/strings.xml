@@ -1626,4 +1626,5 @@
     <string name="vm_moderation_sampling_not_started">Yayın denetimi henüz başlamadı: yayın canlı ve kareler denetlenmiyor. Kamera açıldığında denetim kendiliğinden başlayacak.</string>
     <string name="chat_media_removed_by_moderation">Bu içerik moderasyon tarafından kaldırıldı 🛡️</string>
     <string name="up_settings_subtitle">Tercihler ve uygulama ayarları</string>
+    <string name="livestream_follow">Takip et</string>
 </resources>

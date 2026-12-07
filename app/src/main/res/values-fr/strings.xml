@@ -1626,4 +1626,5 @@
     <string name="vm_moderation_sampling_not_started">La vérification du direct n\'a pas encore commencé : le direct est en ligne et les images ne sont pas contrôlées. Elle démarrera automatiquement dès que la caméra sera activée.</string>
     <string name="chat_media_removed_by_moderation">Ce contenu a été supprimé par la modération 🛡️</string>
     <string name="up_settings_subtitle">Préférences et réglages de l\'app</string>
+    <string name="livestream_follow">Suivre</string>
 </resources>

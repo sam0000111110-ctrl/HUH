@@ -1626,4 +1626,5 @@
     <string name="vm_moderation_sampling_not_started">A verificação da transmissão ainda não começou: a transmissão está ao vivo e os quadros não estão sendo verificados. Ela começa automaticamente quando a câmera estiver ligada.</string>
     <string name="chat_media_removed_by_moderation">Este conteúdo foi removido pela moderação 🛡️</string>
     <string name="up_settings_subtitle">Preferências e ajustes do app</string>
+    <string name="livestream_follow">Seguir</string>
 </resources>

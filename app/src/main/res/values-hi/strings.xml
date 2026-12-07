@@ -1626,4 +1626,5 @@
     <string name="vm_moderation_sampling_not_started">स्ट्रीम जाँच अभी शुरू नहीं हुई है: स्ट्रीम लाइव है और फ़्रेम की जाँच नहीं हो रही। कैमरा चालू होते ही जाँच अपने आप शुरू हो जाएगी।</string>
     <string name="chat_media_removed_by_moderation">यह सामग्री मॉडरेशन द्वारा हटा दी गई है 🛡️</string>
     <string name="up_settings_subtitle">प्राथमिकताएँ और ऐप सेटिंग्स</string>
+    <string name="livestream_follow">फ़ॉलो करें</string>
 </resources>
