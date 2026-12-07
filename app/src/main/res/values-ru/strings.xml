@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">Длительность: %1$d с</string>
     <string name="pchat_ai_translate">Перевести сообщение с помощью ИИ</string>
     <string name="pchat_live_translation">Живой перевод</string>
+    <string name="chat_ai_translation_notice">Перевод здесь выполняет внешний ИИ-сервис (Google Gemini): текст сообщения отправляется ему для перевода.</string>
+    <string name="settings_auto_translate_title">Переводить чаты автоматически</string>
+    <string name="settings_auto_translate_desc">Сообщения из чатов знакомств отправляются в Google Gemini для перевода.</string>
+    <string name="chat_ai_translation_notice_dismiss">Скрыть уведомление</string>
     <string name="pchat_image_sent">Отправленное фото</string>
     <string name="pchat_image_revealed">Открытое фото</string>
     <string name="pchat_image_locked">Закрытое фото</string>

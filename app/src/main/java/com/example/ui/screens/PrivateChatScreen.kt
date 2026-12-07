@@ -396,6 +396,10 @@ fun PrivateChatScreen(
                         .testTag("chat_messages_list"),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Tapping translate sends this message's text to an outside AI service, and
+                    // translation of incoming messages runs by default. Shown unprompted, closed
+                    // for good once the user closes it.
+                    item(key = "translation_notice") { TranslationNoticeRow() }
                     items(messages, key = { it.id }) { msg ->
                         if (msg.callLogRecordId != null) {
                             PrivateChatCallLogCard(

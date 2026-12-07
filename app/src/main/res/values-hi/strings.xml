@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">अवधि: %1$d सेकंड</string>
     <string name="pchat_ai_translate">AI से संदेश का अनुवाद करें</string>
     <string name="pchat_live_translation">लाइव अनुवाद</string>
+    <string name="chat_ai_translation_notice">यहाँ अनुवाद बाहरी AI सेवा (Google Gemini) से होता है: अनुवाद के लिए संदेश का पाठ उसे भेजा जाता है।</string>
+    <string name="settings_auto_translate_title">चैट का स्वतः अनुवाद करें</string>
+    <string name="settings_auto_translate_desc">मैच चैट के संदेश अनुवाद के लिए Google Gemini को भेजे जाते हैं।</string>
+    <string name="chat_ai_translation_notice_dismiss">सूचना छिपाएँ</string>
     <string name="pchat_image_sent">भेजी गई इमेज</string>
     <string name="pchat_image_revealed">खुली हुई इमेज</string>
     <string name="pchat_image_locked">लॉक की गई इमेज</string>

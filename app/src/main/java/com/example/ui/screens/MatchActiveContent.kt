@@ -144,6 +144,16 @@ import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+
+/**
+ * The translation switch does not say what it does, and it starts switched on. This is the shared
+ * notice, compact for the overlays, and it appears without being asked for.
+ */
+@Composable
+private fun TranslationDisclosureLine() {
+    TranslationNoticeRow(compact = true, modifier = Modifier.padding(top = 4.dp))
+}
+
 @Composable
 fun ActiveMatchVideoContent(
     candidate: MatchCandidate,
@@ -292,29 +302,32 @@ fun ActiveMatchVideoContent(
                 }
 
                 // Translation Toggle Button
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onToggleTranslation),
-                    color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Column(horizontalAlignment = Alignment.End) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onToggleTranslation),
+                        color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Translate,
-                            contentDescription = stringResource(R.string.match_live_translation),
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
-                            fontSize = 11.sp,
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Translate,
+                                contentDescription = stringResource(R.string.match_live_translation),
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
+                                fontSize = 11.sp,
+                                color = Color.White
+                            )
+                        }
                     }
+                    TranslationDisclosureLine()
                 }
 
                 // Report & Block Partner button
@@ -671,29 +684,32 @@ fun ActiveMatchVoiceContent(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onToggleTranslation),
-                        color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Column {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onToggleTranslation),
+                            color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Translate,
-                                contentDescription = stringResource(R.string.match_voice_translation),
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
-                                fontSize = 11.sp,
-                                color = Color.White
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Translate,
+                                    contentDescription = stringResource(R.string.match_voice_translation),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
+                                    fontSize = 11.sp,
+                                    color = Color.White
+                                )
+                            }
                         }
+                        TranslationDisclosureLine()
                     }
 
                     IconButton(
@@ -1048,18 +1064,21 @@ fun ActiveMatchTextContent(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onToggleTranslation),
-                        color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
-                    ) {
-                        Text(
-                            text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
-                            fontSize = 10.sp,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
-                        )
+                    Column {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onToggleTranslation),
+                            color = if (isTranslationEnabled) AyerPrimary else AyerSurfaceElevated
+                        ) {
+                            Text(
+                                text = if (isTranslationEnabled) stringResource(R.string.match_translation_on) else stringResource(R.string.match_translation_off),
+                                fontSize = 10.sp,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                            )
+                        }
+                        TranslationDisclosureLine()
                     }
 
                     IconButton(

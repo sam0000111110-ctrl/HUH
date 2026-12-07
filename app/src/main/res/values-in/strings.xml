@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">Durasi: %1$d dtk</string>
     <string name="pchat_ai_translate">Terjemahkan pesan dengan AI</string>
     <string name="pchat_live_translation">Terjemahan langsung</string>
+    <string name="chat_ai_translation_notice">Terjemahan di sini memakai layanan AI pihak ketiga (Google Gemini): teks pesan dikirim ke sana untuk diterjemahkan.</string>
+    <string name="settings_auto_translate_title">Terjemahkan obrolan secara otomatis</string>
+    <string name="settings_auto_translate_desc">Pesan obrolan match dikirim ke Google Gemini untuk diterjemahkan.</string>
+    <string name="chat_ai_translation_notice_dismiss">Sembunyikan pemberitahuan</string>
     <string name="pchat_image_sent">Gambar terkirim</string>
     <string name="pchat_image_revealed">Gambar terbuka</string>
     <string name="pchat_image_locked">Gambar terkunci</string>

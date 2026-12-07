@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">المدة: %1$d ثانية</string>
     <string name="pchat_ai_translate">ترجمة الرسالة بالذكاء الاصطناعي</string>
     <string name="pchat_live_translation">ترجمة فورية</string>
+    <string name="chat_ai_translation_notice">الترجمة هنا تعمل بخدمة ذكاء اصطناعي خارجية (Google Gemini): يُرسل نص الرسائل إليها لتُترجم.</string>
+    <string name="settings_auto_translate_title">ترجمة المحادثات تلقائياً</string>
+    <string name="settings_auto_translate_desc">تُرسل رسائل محادثات المطابقة إلى Google Gemini لتُترجم.</string>
+    <string name="chat_ai_translation_notice_dismiss">إخفاء التنبيه</string>
     <string name="pchat_image_sent">صورة مرسلة</string>
     <string name="pchat_image_revealed">صورة مكشوفة</string>
     <string name="pchat_image_locked">صورة مغلقة</string>
