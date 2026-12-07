@@ -160,16 +160,10 @@ fun StreamCategoryFilterBar(
         items(categories, key = { it.id }) { category ->
             val isSelected = selectedCategoryId == category.id || (category.id == "ALL" && (selectedCategoryId == "ALL" || selectedCategoryId == "الكل"))
 
-            // Compute active stream count for this specific category
-            val streamCount = remember(allStreams, category.id) {
-                if (category.id == "ALL" || category.id == "الكل") {
-                    allStreams.size
-                } else {
-                    allStreams.count {
-                        it.category.equals(category.id, ignoreCase = true) ||
-                        category.aliases.any { alias -> it.category.equals(alias, ignoreCase = true) }
-                    }
-                }
+            // The pill counts with the same rule the list is filtered by, so the number on the
+            // chip and the number of cards on screen cannot disagree.
+            val streamCount = remember(allStreams, category) {
+                StreamCategoryMatcher.count(allStreams, category)
             }
 
             CategoryFilterChip(
