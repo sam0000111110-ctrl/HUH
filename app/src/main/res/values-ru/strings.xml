@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Повысить и назначить права агента/ведущего</string>
     <string name="admq_agency_name_opt">Название агентства (необязательно)</string>
     <string name="admq_commission_pct_label">Процент комиссии агента (от 5 до 50)</string>
+    <string name="admq_commission_out_of_range">Комиссия должна быть числом от 5 до 50.</string>
     <string name="admq_is_agent">Включить статус проверенного агента (isAgent)</string>
     <string name="admq_is_host">Одобрить как ведущего (isHost)</string>
     <string name="admq_save_roles">Сохранить и обновить права агентства</string>

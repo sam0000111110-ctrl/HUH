@@ -581,6 +581,7 @@
     <string name="admq_roles_title">Temsilci/yayıncı yetkilerini yükselt ve ata</string>
     <string name="admq_agency_name_opt">Ajans adı (isteğe bağlı)</string>
     <string name="admq_commission_pct_label">Temsilci komisyon yüzdesi (5 ile 50)</string>
+    <string name="admq_commission_out_of_range">Komisyon 5 ile 50 arasında bir sayı olmalıdır.</string>
     <string name="admq_is_agent">Onaylı temsilci statüsünü aç (isAgent)</string>
     <string name="admq_is_host">Yayıncı olarak onayla (isHost)</string>
     <string name="admq_save_roles">Ajans yetkilerini kaydet ve güncelle</string>

@@ -581,6 +581,7 @@
     <string name="admq_roles_title">ترقية وتعيين صلاحيات الوكيل/المضيف</string>
     <string name="admq_agency_name_opt">اسم الوكالة (اختياري)</string>
     <string name="admq_commission_pct_label" formatted="false">نسبة عمولة الوكيل % (5 إلى 50)</string>
+    <string name="admq_commission_out_of_range">نسبة العمولة يجب أن تكون رقماً من 5 إلى 50.</string>
     <string name="admq_is_agent">تفعيل صفة الوكيل المعتمد (isAgent)</string>
     <string name="admq_is_host">اعتماد مضيف بث (isHost)</string>
     <string name="admq_save_roles">حفظ وتحديث صلاحيات الوكالة</string>

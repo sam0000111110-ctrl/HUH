@@ -150,6 +150,9 @@ fun AdminPlatformQueuesTab(
     var grantAgent by remember { mutableStateOf(true) }
     var grantHost by remember { mutableStateOf(false) }
     var commissionInput by remember { mutableStateOf("20") }
+    // The save button used to take `toIntOrNull() ?: 20` and `coerceIn(5, 50)`, so an empty field saved
+    // 20% and 80 saved 50%: the operator's number was replaced by one they never typed, with no sign.
+    var commissionOutOfRange by remember { mutableStateOf(false) }
     var agencyNameInput by remember { mutableStateOf("") }
     var selectedNewAdminRole by remember { mutableStateOf(AdminRoleScopes.MODERATION_ADMIN) }
     // One reference per payout request. A single field for the whole list enabled the PAID button
@@ -644,8 +647,16 @@ fun AdminPlatformQueuesTab(
                                 label = { Text(stringResource(R.string.admq_commission_pct_label)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
+                                isError = commissionOutOfRange,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            if (commissionOutOfRange) {
+                                Text(
+                                    text = stringResource(R.string.admq_commission_out_of_range),
+                                    color = HuhTheme.colors.error,
+                                    fontSize = 11.sp
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -664,12 +675,15 @@ fun AdminPlatformQueuesTab(
                             }
                             Button(
                                 onClick = {
-                                    if (targetUid.isNotBlank()) {
+                                    val percent = commissionInput.toIntOrNull()
+                                    val outOfRange = percent == null || percent !in 5..50
+                                    commissionOutOfRange = outOfRange
+                                    if (targetUid.isNotBlank() && percent != null && !outOfRange) {
                                         onAssignRoles(
                                             targetUid,
                                             grantAgent,
                                             grantHost,
-                                            commissionInput.toIntOrNull()?.coerceIn(5, 50) ?: 20,
+                                            percent,
                                             agencyNameInput.takeIf { it.isNotBlank() }
                                         )
                                     }
