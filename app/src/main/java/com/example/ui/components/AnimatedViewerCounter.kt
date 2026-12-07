@@ -54,6 +54,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+/** How long the "+N" viewer-delta popup stays on screen. */
+private const val DELTA_POPUP_HOLD_MS = 1200L
+
 /**
  * Format timestamp duration elapsed into human readable format (e.g., "14:20" or "01:25:30").
  */
@@ -72,16 +75,21 @@ fun formatStreamDuration(elapsedMillis: Long): String {
 /**
  * Real-time Stream Broadcast Duration Indicator Badge.
  * Automatically ticks every second to show how long the live broadcast has been running.
+ *
+ * [startedAt] is null when the server never said when the stream started. In that case the badge
+ * draws nothing: a timer counting from the moment the card appeared, or a "00:00", would be a
+ * duration this device invented, and the viewer would read it as the broadcast's real age.
  */
 @Composable
 fun StreamLiveDurationBadge(
-    startedAt: Long,
+    startedAt: Long?,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 8.sp,
     iconSize: Dp = 10.dp,
     containerColor: Color = Color.Black.copy(alpha = 0.65f),
     contentColor: Color = Color(0xFFE2E8F0)
 ) {
+    if (startedAt == null) return
     var elapsedMillis by remember(startedAt) {
         mutableLongStateOf(System.currentTimeMillis() - startedAt)
     }
@@ -244,13 +252,20 @@ fun AnimatedViewerCountBadge(
 
     LaunchedEffect(baseCount) {
         val diff = baseCount - previousBaseCount
+        previousBaseCount = baseCount
         if (diff > 0 && showDeltaPopup) {
             lastDelta = diff
             showDeltaAnimation = true
-            delay(1200L)
-            showDeltaAnimation = false
+            try {
+                delay(DELTA_POPUP_HOLD_MS)
+            } finally {
+                // A new viewer count cancels this effect mid-hold. Without the finally the flag
+                // stayed true, and the run that replaced it skipped the block entirely when the
+                // count had gone down, so nothing ever cleared it: the badge stayed scaled up
+                // with a stale "+N" on screen for the rest of the stream.
+                showDeltaAnimation = false
+            }
         }
-        previousBaseCount = baseCount
     }
 
     val currentCount = baseCount.coerceAtLeast(0)
