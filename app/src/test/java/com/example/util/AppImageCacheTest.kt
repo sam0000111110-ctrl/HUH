@@ -33,6 +33,8 @@ class AppImageCacheTest {
         // are not, the failure has to say which two.
         val cleared = File(AppImageCache.directory(context).path).canonicalPath
         val loader = File(cache!!.directory.toString()).canonicalPath
+        // Printed so the CI log carries both values even though Gradle only prints the exception.
+        println("APP_IMAGE_CACHE cleared=$cleared loader=$loader")
         if (cleared != loader) {
             fail("sign-out clears $cleared but the loader writes to $loader")
         }
