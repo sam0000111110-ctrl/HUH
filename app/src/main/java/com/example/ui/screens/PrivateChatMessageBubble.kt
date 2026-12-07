@@ -273,7 +273,7 @@ fun ChatMessageBubble(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "تم حذف هذا المحتوى بواسطة الإشراف 🛡️",
+                            text = stringResource(R.string.chat_media_removed_by_moderation),
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold

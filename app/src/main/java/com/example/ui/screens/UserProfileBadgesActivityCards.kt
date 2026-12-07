@@ -863,9 +863,11 @@ fun CreateNewHighlightDialog(
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var selectedTag by remember { mutableStateOf("#بث_مباشر") }
+    // Canonical stored values, one list, defined once - see HighlightTags for why they are not
+    // localized.
+    var selectedTag by remember { mutableStateOf(com.example.util.HighlightTags.LIVE) }
 
-    val tags = listOf("#بث_مباشر", "#تواصل_عالمي", "#هايلايت", "#إنجاز_الوكالة", "#هدايا_VIP")
+    val tags = com.example.util.HighlightTags.all
 
     AlertDialog(
         onDismissRequest = onDismiss,
