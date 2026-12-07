@@ -211,7 +211,7 @@ internal fun LazyListScope.agenciesNotificationsTab(notifications: List<AppNotif
     }
 }
 
-internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int) {
+internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int, coinsPerUsd: Int?) {
     // Cash Out & Payout Requests History
     item {
         Card(
@@ -229,12 +229,16 @@ internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myP
                     fontWeight = FontWeight.ExtraBold,
                     color = AyerGold
                 )
-                Text(
-                    text = stringResource(R.string.agency_usd_equiv, String.format("%.2f", withdrawableCoins / 250.0)),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF00E676)
-                )
+                // No known rate means no dollar line: the coin figure above is the fact, and an
+                // invented rate would promise an amount the payout route will not pay.
+                com.example.util.usdForCoins(withdrawableCoins, coinsPerUsd)?.let { usdEquiv ->
+                    Text(
+                        text = stringResource(R.string.agency_usd_equiv, usdEquiv),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF00E676)
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = { showBankPayoutModalState.value = true },

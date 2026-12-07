@@ -512,6 +512,7 @@
     <string name="agency_coins_points">%1$d poin</string>
     <string name="agency_usd_equiv">≈ $%1$s (penarikan minimum 500 poin)</string>
     <string name="agency_withdrawable_line">Saldo bisa ditarik: %1$d poin (≈ $%2$s)</string>
+    <string name="agency_withdrawable_line_no_rate">Saldo yang dapat ditarik: %1$d poin</string>
     <string name="agency_payout_amount">%1$d poin (≈ $%2$s)</string>
     <string name="agency_payment_reference">Referensi transfer: %1$s</string>
     <string name="agency_reviewer_note">Catatan tim: %1$s</string>

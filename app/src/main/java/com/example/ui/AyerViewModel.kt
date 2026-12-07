@@ -1141,6 +1141,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     /** Coins per started call minute, as the server bills it. */
     fun callCoinsPerMinute(): Int = _serverPricing.value?.callCoinsPerMinute ?: 5
 
+    /**
+     * Coins per US dollar, as the server prices payouts (`coinsPerUsd` in `GET /api/pricing`).
+     *
+     * Null until the server has answered, and null when it answers without a usable rate: a screen
+     * that cannot know the rate shows no dollar figure rather than an invented one.
+     */
+    fun coinsPerUsd(): Int? = _serverPricing.value?.coinsPerUsd
+
     fun setChatTypeFilter(chatType: MatchChatType) {
         chatTypeChosenByUser = true
         _selectedChatType.value = chatType
