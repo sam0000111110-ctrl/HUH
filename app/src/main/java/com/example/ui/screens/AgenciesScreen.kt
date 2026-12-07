@@ -105,6 +105,7 @@ import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
 import com.example.ui.updateAgentCommissionFromAdmin
+import com.example.ui.loadAdminQueues
 import com.example.util.SecurityUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +139,18 @@ fun AgenciesScreen(
     var newAgentName by remember { mutableStateOf("") }
     var newAgentCountry by remember { mutableStateOf("المملكة العربية السعودية") }
     var selectedTab by remember { mutableIntStateOf(0) }
-    var adminCommissionSlider by remember { mutableFloatStateOf(userProfile.agentCommissionPercent.toFloat()) }
+    // The modal writes the platform's economy config (PUT /api/admin/economy/config), so its slider
+    // has to open on the rate that config holds. It was seeded from the signed-in user's own
+    // agentCommissionPercent, a per-account field, so an admin could open the console on one number
+    // and press save, overwriting a platform-wide setting with a figure that came from their profile.
+    val adminEconomyConfig by viewModel.adminEconomyConfig.collectAsStateWithLifecycle()
+    var adminCommissionSlider by remember { mutableFloatStateOf(adminEconomyConfig.agentCommissionPercent.toFloat()) }
+
+    // The config arrives asynchronously: follow it whenever it is read or saved, so the slider is
+    // never left showing the number it happened to be seeded with.
+    LaunchedEffect(adminEconomyConfig.agentCommissionPercent) {
+        adminCommissionSlider = adminEconomyConfig.agentCommissionPercent.toFloat()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshAgencyDashboard()
@@ -318,7 +330,11 @@ fun AgenciesScreen(
 
                                 if (AdminRoleScopes.canWriteEconomyConfig(userProfile.effectiveAdminRole)) {
                                     Button(
-                                        onClick = { showAdminCommissionModal = true },
+                                        onClick = {
+                                            // Read the config before showing the rate it holds.
+                                            viewModel.loadAdminQueues()
+                                            showAdminCommissionModal = true
+                                        },
                                         colors = ButtonDefaults.buttonColors(containerColor = AyerPrimaryContainer),
                                         shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.testTag("admin_commission_button")
