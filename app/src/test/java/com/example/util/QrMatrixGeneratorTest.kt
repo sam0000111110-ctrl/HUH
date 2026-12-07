@@ -1,6 +1,5 @@
 package com.example.util
 
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +19,7 @@ class QrMatrixGeneratorTest {
 
     @Test
     fun `real content still encodes`() {
-        val matrix = assertNotNull(QrMatrixGenerator.encode("https://ayer.app/u/42"))
+        val matrix = requireNotNull(QrMatrixGenerator.encode("https://ayer.app/u/42")) { "a real link has to encode" }
         assertTrue(matrix.size >= 21)
     }
 }
