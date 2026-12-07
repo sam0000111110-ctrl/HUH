@@ -38,6 +38,9 @@ class LiveStreamReportDialogTest {
                 onDismiss = {}
             )
         }
+        // H83: no reason is preselected any more, so the dialog cannot submit until one is chosen.
+        composeTestRule.onNodeWithText(string(R.string.report_reason_child_safety)).performClick()
+        composeTestRule.waitForIdle()
     }
 
     @Test
