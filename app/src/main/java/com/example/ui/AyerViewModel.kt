@@ -105,6 +105,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         error?.message != null -> error.message!!
         else -> msg(fallback)
     }
+
+    /**
+     * The notice for a translation that did not happen.
+     *
+     * Every [com.example.ai.TranslationFailure] is a different thing to tell the user, and the one
+     * thing none of them may do is pass the original text off as a translation: a failed
+     * translation is shown as a failure, with the reason it failed.
+     */
+    internal fun translationNotice(error: Throwable?, @StringRes fallback: Int): String {
+        val reason = (error as? com.example.ai.TranslationException)?.reason
+        val resId = when (reason) {
+            com.example.ai.TranslationFailure.EMPTY_INPUT -> R.string.vm_translate_skipped_empty
+            com.example.ai.TranslationFailure.CALL_FAILED -> R.string.vm_translate_failed_offline
+            com.example.ai.TranslationFailure.TIMED_OUT -> R.string.vm_translate_failed_timeout
+            com.example.ai.TranslationFailure.EMPTY_RESULT -> R.string.vm_translate_failed_empty_result
+            com.example.ai.TranslationFailure.UNCHANGED -> R.string.vm_translate_unchanged
+            null -> fallback
+        }
+        return msg(resId)
+    }
     internal val repository: AyerRepository
     private val preferencesStore = AppPreferencesStore(application)
 
@@ -932,14 +952,25 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             repository.observeFirestoreMatchMessages(matchId).collect { messages ->
                 val enriched = if (_isTranslationEnabled.value) {
                     val targetLang = if (_appLanguage.value == AppLanguage.ARABIC) "Arabic" else "English"
-                    messages.map { msg ->
+                    // One failure notice per batch, not per message: a model outage would otherwise
+                    // replace the chat with a wall of identical toasts.
+                    var failedOnce: Throwable? = null
+                    val mapped = messages.map { msg ->
                         if (msg.senderId != myUid && msg.translatedText.isNullOrBlank()) {
-                            val translated = aiTranslationService.translateText(msg.text, targetLang).getOrNull()
-                            if (!translated.isNullOrBlank()) msg.copy(translatedText = translated) else msg
+                            val result = aiTranslationService.translateText(msg.text, targetLang)
+                            val translated = result.getOrNull()
+                            if (!translated.isNullOrBlank()) {
+                                msg.copy(translatedText = translated)
+                            } else {
+                                if (failedOnce == null) failedOnce = result.exceptionOrNull()
+                                msg
+                            }
                         } else {
                             msg
                         }
                     }
+                    failedOnce?.let { _uiNotice.value = translationNotice(it, R.string.vm_message_translate_failed) }
+                    mapped
                 } else {
                     messages
                 }
@@ -1186,11 +1217,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _matchChatMessages.value = current
 
         viewModelScope.launch {
-            val translated = if (_isTranslationEnabled.value) {
+            val translationResult = if (_isTranslationEnabled.value) {
                 val targetLang = if (_appLanguage.value == AppLanguage.ARABIC) "English" else "Arabic"
-                aiTranslationService.translateText(text, targetLang).getOrNull()
+                aiTranslationService.translateText(text, targetLang)
             } else {
                 null
+            }
+            val translated = translationResult?.getOrNull()
+            // The message still goes out untranslated - refusing to send it would lose what the
+            // user wrote - but the sender is told the translation did not happen, and why.
+            if (translationResult != null && translated.isNullOrBlank()) {
+                _uiNotice.value = translationNotice(
+                    translationResult.exceptionOrNull(),
+                    R.string.vm_message_translate_failed
+                )
             }
             if (!translated.isNullOrBlank()) {
                 _matchChatMessages.value = _matchChatMessages.value.map {
@@ -2446,7 +2486,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             res.onSuccess { translated ->
                 _activeCallSession.value = _activeCallSession.value?.copy(liveSubtitles = translated)
             }.onFailure { err ->
-                _uiNotice.value = noticeFor(err, R.string.vm_live_translate_failed)
+                // The subtitle line is cleared, not left as it was: the previous line on screen
+                // would read as the translation of what was just said, and nothing was translated.
+                _activeCallSession.value = _activeCallSession.value?.copy(liveSubtitles = null)
+                _uiNotice.value = translationNotice(err, R.string.vm_live_translate_failed)
             }
         }
     }
@@ -3219,7 +3262,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _privateChatMessages.value = map
             }.onFailure { err ->
-                _uiNotice.value = noticeFor(err, R.string.vm_message_translate_failed)
+                _uiNotice.value = translationNotice(err, R.string.vm_message_translate_failed)
             }
         }
     }

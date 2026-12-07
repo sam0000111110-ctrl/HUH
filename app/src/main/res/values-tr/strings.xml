@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Hediyeler kaydedilemedi</string>
     <string name="vm_gifts_super_admin_only">Hediyeleri yalnızca süper yönetici düzenleyebilir</string>
     <string name="report_submit_failed">Bildirim gönderilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="vm_translate_skipped_empty">Çevrilecek bir şey yok.</string>
+    <string name="vm_translate_failed_offline">Çeviri hizmetine ulaşılamadı.</string>
+    <string name="vm_translate_failed_timeout">Çeviri çok uzun sürdü. Tekrar dene.</string>
+    <string name="vm_translate_failed_empty_result">Çeviri boş döndü. Tekrar dene.</string>
+    <string name="vm_translate_unchanged">Bu mesaj çevrilmedi.</string>
 </resources>

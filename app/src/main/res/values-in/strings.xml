@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Hadiah tidak dapat disimpan</string>
     <string name="vm_gifts_super_admin_only">Hanya super admin yang dapat mengubah hadiah</string>
     <string name="report_submit_failed">Laporan tidak terkirim. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="vm_translate_skipped_empty">Tidak ada yang perlu diterjemahkan.</string>
+    <string name="vm_translate_failed_offline">Layanan terjemahan tidak dapat dihubungi.</string>
+    <string name="vm_translate_failed_timeout">Penerjemahan terlalu lama. Coba lagi.</string>
+    <string name="vm_translate_failed_empty_result">Hasil terjemahan kosong. Coba lagi.</string>
+    <string name="vm_translate_unchanged">Pesan ini tidak diterjemahkan.</string>
 </resources>

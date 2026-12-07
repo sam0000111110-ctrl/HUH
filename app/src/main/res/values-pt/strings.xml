@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Não foi possível salvar os presentes</string>
     <string name="vm_gifts_super_admin_only">Só um superadministrador pode editar presentes</string>
     <string name="report_submit_failed">A denúncia não foi enviada. Verifique sua conexão e tente novamente.</string>
+    <string name="vm_translate_skipped_empty">Não há nada para traduzir.</string>
+    <string name="vm_translate_failed_offline">Não foi possível contactar o serviço de tradução.</string>
+    <string name="vm_translate_failed_timeout">A tradução demorou demasiado. Tenta novamente.</string>
+    <string name="vm_translate_failed_empty_result">A tradução veio vazia. Tenta novamente.</string>
+    <string name="vm_translate_unchanged">Esta mensagem não foi traduzida.</string>
 </resources>

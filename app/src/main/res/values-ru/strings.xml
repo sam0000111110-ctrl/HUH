@@ -1588,4 +1588,9 @@
     <string name="vm_gifts_save_failed">Не удалось сохранить подарки</string>
     <string name="vm_gifts_super_admin_only">Подарки может менять только суперадминистратор</string>
     <string name="report_submit_failed">Жалоба не отправлена. Проверьте соединение и попробуйте снова.</string>
+    <string name="vm_translate_skipped_empty">Нечего переводить.</string>
+    <string name="vm_translate_failed_offline">Сервис перевода недоступен.</string>
+    <string name="vm_translate_failed_timeout">Перевод занял слишком много времени. Попробуйте снова.</string>
+    <string name="vm_translate_failed_empty_result">Перевод пришёл пустым. Попробуйте снова.</string>
+    <string name="vm_translate_unchanged">Это сообщение не переведено.</string>
 </resources>
