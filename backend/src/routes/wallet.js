@@ -239,6 +239,19 @@ export function createWalletRoutes({
       const lockedPriceCoins = Number.isInteger(Number(progress?.lockedPriceCoins)) && Number(progress.lockedPriceCoins) > 0
         ? Number(progress.lockedPriceCoins)
         : priceCoins;
+      // The buyer agreed to the price on their screen. A seller can delete and re-create the
+      // protected document with a higher price, so when the app says which price it showed, a
+      // different server price is refused before any coin moves. Older builds send nothing and
+      // keep the previous behaviour.
+      if (body.expectedPriceCoins !== undefined && body.expectedPriceCoins !== null && body.expectedPriceCoins !== '') {
+        if (Number(body.expectedPriceCoins) !== lockedPriceCoins) {
+          return sendJson(res, 409, {
+            error: 'PRICE_CHANGED',
+            message: 'السعر اتغيّر من البائع. راجع السعر الجديد وحاول تاني.',
+            priceCoins: lockedPriceCoins
+          });
+        }
+      }
       // Absent means "open now"; anything present must be a whole stage 1..N. A garbage value
       // used to fall through to the open-everything path.
       const stageGiven = body.stage !== undefined && body.stage !== null && body.stage !== '' && Number(body.stage) !== 0;

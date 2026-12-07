@@ -157,7 +157,9 @@ data class UnlockPaidMediaRequestDto(
     val chatId: String,
     val messageId: String,
     // Reveal stage 1..4 for tiered paid images; null = single full unlock (legacy).
-    val stage: Int? = null
+    val stage: Int? = null,
+    // The full price the buyer saw. The server refuses with 409 PRICE_CHANGED if it differs.
+    val expectedPriceCoins: Int? = null
 )
 
 /** A buyer asking for their coins back on one paid message. The price is never sent. */

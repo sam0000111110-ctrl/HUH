@@ -3334,7 +3334,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // The server charges first and then writes isUnlocked + the image onto the
             // message; the live listener brings both back. Nothing is unlocked locally.
-            val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage)
+            val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage, price)
             if (unlockRes.isSuccess) {
                 _uiNotice.value = if (stage != null && stage < 4) {
                     msg(R.string.vm_unlock_points_deducted_continue, stageCost)
