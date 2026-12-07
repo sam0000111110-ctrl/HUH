@@ -1622,4 +1622,5 @@
     <string name="agency_empty_sub_agents" formatted="false">Henuz alt temsilci yok.</string>
     <string name="agency_rate_applies_month" formatted="false">Degisiklik bu ayin bu alt temsilci komisyonuna uygulanir.</string>
     <string name="host_apply_code_kept" formatted="false">Kod gecerli ancak bu hesap zaten bir alt temsilciye bagli, bu yuzden bir sey degismedi.</string>
+    <string name="vm_moderation_sampling_not_started">Yayın denetimi henüz başlamadı: yayın canlı ve kareler denetlenmiyor. Kamera açıldığında denetim kendiliğinden başlayacak.</string>
 </resources>

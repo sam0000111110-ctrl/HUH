@@ -1622,4 +1622,5 @@
     <string name="agency_empty_sub_agents" formatted="false">Noch keine Unteragenten.</string>
     <string name="agency_rate_applies_month" formatted="false">Die Aenderung gilt fuer die Provision dieses Monats aus den zugeordneten Hosts.</string>
     <string name="host_apply_code_kept" formatted="false">Der Code ist gueltig, aber dieses Konto ist bereits einem Unteragenten zugeordnet, daher hat sich nichts geaendert.</string>
+    <string name="vm_moderation_sampling_not_started">Die Stream-Prüfung hat noch nicht begonnen: Der Stream läuft, aber die Bilder werden nicht geprüft. Sie startet automatisch, sobald die Kamera an ist.</string>
 </resources>
