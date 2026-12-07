@@ -97,11 +97,20 @@ fun CoinBalanceBadge(
     }
 }
 
+/**
+ * The "verified adult" chip, and only when that is true.
+ *
+ * It used to take no state at all and always drew the green chip, so every caller that forgot to
+ * gate it told the user that whoever they were looking at had been verified. A badge is a claim
+ * about a person, so the component now needs the claim handed to it, and draws nothing without it.
+ */
 @Composable
-fun AgeVerifiedBadge(modifier: Modifier = Modifier) {
+fun AgeVerifiedBadge(verified: Boolean, modifier: Modifier = Modifier) {
+    if (!verified) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .testTag("age_verified_badge")
             .background(Color(0xFF00C853).copy(alpha = 0.15f), RoundedCornerShape(8.dp))
             .border(1.dp, Color(0xFF00C853).copy(alpha = 0.4f), RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)

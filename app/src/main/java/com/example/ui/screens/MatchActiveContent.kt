@@ -260,7 +260,8 @@ fun ActiveMatchVideoContent(
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    AgeVerifiedBadge()
+                    // The match payload carries no verification state for the partner, so no
+                    // badge: the chip is a claim, and there is nothing to base it on.
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -674,7 +675,8 @@ fun ActiveMatchVoiceContent(
                             color = Color.White
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        AgeVerifiedBadge()
+                        // The match payload carries no verification state for the partner, so no
+                    // badge: the chip is a claim, and there is nothing to base it on.
                     }
                     Text(
                         text = stringResource(R.string.match_voice_meta, candidate.country),
@@ -1053,7 +1055,8 @@ fun ActiveMatchTextContent(
                                 color = Color.White
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            AgeVerifiedBadge()
+                            // The match payload carries no verification state for the partner, so no
+                    // badge: the chip is a claim, and there is nothing to base it on.
                         }
                         Text(
                             text = stringResource(R.string.match_text_meta, candidate.country),
