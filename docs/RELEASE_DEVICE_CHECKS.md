@@ -80,6 +80,12 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 29 | The same, with the caller going silent | Mirror of 28 with airplane mode on the caller's phone | Same ending and same log line, and the charge stops at the mark |
 | 30 | Both sides healthy | A ten-minute call with both phones on the network the whole time | No `call_participant_silent` line, and the call ends only when someone hangs up |
 
+## Report submission (H97)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 31 | Live room, report dialog | Open a live room, tap report, choose a reason, then tap submit twice within one frame - two fingers on the button, or a fast double tap. Repeat once with the network throttled so the submission stays in flight | One submission: one spinner, one "sent" state, and exactly one report in the moderation queue for that room, reason and reporter. Two submissions is the failure. Covers the #380 ordering fix (`LiveStreamReportDialog.kt`, `isSubmitting` set before `scope.launch`). CI cannot reproduce this: the compose test harness runs the click's coroutine inline on the main thread, so the window between the tap and the coroutine starting does not exist there |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.
