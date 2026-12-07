@@ -576,8 +576,10 @@ export class MemoryLedgerStore {
     });
   }
 
-  _creditPlatformRevenueSync({ amount, idempotencyKey, referenceId = null, description, metadata = {} }) {
-    if (amount <= 0) return null;
+  _creditPlatformRevenueSync({ amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
+    // A refund the platform absorbed has to come back out of platform revenue, so a caller that
+    // is reversing a credit passes allowNegative. Everything else is a credit.
+    if (amount === 0 || (amount < 0 && !allowNegative)) return null;
     const { wallet: platWallet } = this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
     platWallet.platformRevenueCoins += amount;
     platWallet.updatedAtMs = this.now();
@@ -690,9 +692,9 @@ export class MemoryLedgerStore {
     const event = {
       id: `gift_evt_${crypto.randomUUID()}`,
       senderUid,
-      senderName: sender?.user?.displayName || '',
+      senderName: sender?.displayName || '',
       recipientUid,
-      recipientName: recipient?.user?.displayName || '',
+      recipientName: recipient?.displayName || '',
       giftId,
       giftName,
       coinsCost: Number(coinsCost) || 0,
@@ -1556,7 +1558,8 @@ export class MemoryLedgerStore {
         idempotencyKey: `${key}_plat`,
         referenceId: matchId,
         description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
-        metadata: { uid, matchId, reason }
+        metadata: { uid, matchId, reason },
+        allowNegative: true
       });
       return { wallet: { ...wallet }, duplicate: false };
     });
@@ -3276,8 +3279,9 @@ export class PostgresLedgerStore {
     };
   }
 
-  async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, metadata = {} }) {
-    if (amount <= 0) return null;
+  async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
+    // See _creditPlatformRevenueSync: a reversal has to move the number the other way.
+    if (amount === 0 || (amount < 0 && !allowNegative)) return null;
     await this._ensureUserTx(client, { uid: PLATFORM_TREASURY_UID });
     const upd = await client.query(
       `UPDATE wallet_accounts
@@ -4507,7 +4511,8 @@ export class PostgresLedgerStore {
         idempotencyKey: `${key}_plat`,
         referenceId: matchId,
         description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
-        metadata: { uid, matchId, reason }
+        metadata: { uid, matchId, reason },
+        allowNegative: true
       });
       return { wallet: this._mapWallet(upd.rows[0]), duplicate: false };
     });
