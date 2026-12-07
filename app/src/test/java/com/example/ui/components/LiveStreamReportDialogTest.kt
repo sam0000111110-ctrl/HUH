@@ -34,7 +34,7 @@ class LiveStreamReportDialogTest {
                 streamId = "room-1",
                 streamTitle = "بث تجريبي",
                 hostName = "ريم",
-                onSubmitReport = { _, _ -> accepted },
+                onSubmitReport = { _, _, _ -> accepted },
                 onDismiss = {}
             )
         }

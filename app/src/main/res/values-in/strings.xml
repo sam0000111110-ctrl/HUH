@@ -931,6 +931,7 @@
     <string name="report_reason_other">Lainnya (jelaskan di bawah) 📝</string>
     <string name="report_title">Laporkan siaran langsung 🛡️</string>
     <string name="report_host">Host siaran: %1$s</string>
+    <string name="report_stream">Siaran: %1$s</string>
     <string name="report_sent_title">Laporan terkirim!</string>
     <string name="report_sent_body">Laporan Anda tercatat di server Firestore yang aman dan siaran ini ditandai untuk peninjauan segera. Tim moderasi sedang memeriksa untuk melindungi komunitas.</string>
     <string name="report_choose_reason">Pilih alasan:</string>

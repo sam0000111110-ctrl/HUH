@@ -182,7 +182,7 @@ fun LiveStreamScreen(
             onToggleMute = { muted -> viewModel.setBroadcastMuted(muted) },
             onToggleVideo = { enabled -> viewModel.setBroadcastVideoEnabled(enabled) },
             onSwitchCamera = { front -> viewModel.switchBroadcastCamera(front) },
-            onSubmitReport = { reason, details ->
+            onSubmitReport = { reportedStreamId, reason, details ->
                 // The dialog shows "report sent" only when the report was accepted, so the
                 // ViewModel's own result has to travel back as the return value. It answers through
                 // a callback inside viewModelScope, so the bridge needs a timeout: if that scope is
@@ -191,7 +191,7 @@ fun LiveStreamScreen(
                 withTimeoutOrNull(15_000L) {
                     suspendCancellableCoroutine { continuation ->
                         viewModel.submitStreamReport(
-                            streamId = selectedStream.id,
+                            streamId = reportedStreamId,
                             streamTitle = selectedStream.title,
                             hostName = selectedStream.hostName,
                             reason = reason,
@@ -262,7 +262,7 @@ fun LiveRoomViewer(
     onToggleMute: (Boolean) -> Unit = {},
     onToggleVideo: (Boolean) -> Unit = {},
     onSwitchCamera: (Boolean) -> Unit = {},
-    onSubmitReport: suspend (reason: String, details: String) -> Boolean = { _, _ -> false },
+    onSubmitReport: suspend (streamId: String, reason: String, details: String) -> Boolean = { _, _, _ -> false },
     onEmergencyStop: (reason: String) -> Unit = {},
     onBlockUser: (String) -> Unit = {},
     onUnblockUser: (String) -> Unit = {},

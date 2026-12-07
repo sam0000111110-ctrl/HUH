@@ -931,6 +931,7 @@
     <string name="report_reason_other">अन्य (नीचे बताएं) 📝</string>
     <string name="report_title">लाइव स्ट्रीम की शिकायत करें 🛡️</string>
     <string name="report_host">स्ट्रीम होस्ट: %1$s</string>
+    <string name="report_stream">स्ट्रीम: %1$s</string>
     <string name="report_sent_title">शिकायत भेज दी गई!</string>
     <string name="report_sent_body">आपकी शिकायत सुरक्षित Firestore सर्वर पर दर्ज हो गई और इस स्ट्रीम पर तुरंत समीक्षा का निशान लगा दिया गया है। मॉडरेशन टीम समुदाय की सुरक्षा के लिए अभी जाँच कर रही है।</string>
     <string name="report_choose_reason">कारण चुनें:</string>

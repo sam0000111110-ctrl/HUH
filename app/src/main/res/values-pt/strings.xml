@@ -931,6 +931,7 @@
     <string name="report_reason_other">Outro (explique abaixo) 📝</string>
     <string name="report_title">Denunciar a transmissão 🛡️</string>
     <string name="report_host">Anfitrião: %1$s</string>
+    <string name="report_stream">Transmissão: %1$s</string>
     <string name="report_sent_title">Denúncia enviada!</string>
     <string name="report_sent_body">Sua denúncia foi registrada no servidor seguro do Firestore e esta transmissão está marcada para revisão imediata. A equipe de moderação está verificando para proteger a comunidade.</string>
     <string name="report_choose_reason">Escolha um motivo:</string>

@@ -931,6 +931,7 @@
     <string name="report_reason_other">Sonstiges (bitte unten erklären) 📝</string>
     <string name="report_title">Live-Stream melden 🛡️</string>
     <string name="report_host">Host des Streams: %1$s</string>
+    <string name="report_stream">Stream: %1$s</string>
     <string name="report_sent_title">Meldung gesendet!</string>
     <string name="report_sent_body">Deine Meldung wurde auf dem sicheren Firestore-Server gespeichert und dieser Stream zur sofortigen Prüfung markiert. Das Moderationsteam prüft jetzt, um die Community zu schützen.</string>
     <string name="report_choose_reason">Grund auswählen:</string>

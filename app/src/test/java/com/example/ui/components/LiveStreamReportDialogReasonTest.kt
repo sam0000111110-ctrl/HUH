@@ -39,7 +39,7 @@ class LiveStreamReportDialogReasonTest {
                 streamId = "stream-1",
                 streamTitle = "بث تجريبي",
                 hostName = "ريم محمد",
-                onSubmitReport = { reason, _ ->
+                onSubmitReport = { _, reason, _ ->
                     submittedReason = reason
                     true
                 },

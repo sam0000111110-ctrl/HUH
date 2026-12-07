@@ -935,6 +935,7 @@
     <string name="report_reason_other">Other (please explain below) 📝</string>
     <string name="report_title">Report the live stream 🛡️</string>
     <string name="report_host">Stream host: %1$s</string>
+    <string name="report_stream">Stream: %1$s</string>
     <string name="report_sent_title">Report sent!</string>
     <string name="report_sent_body">Your report was recorded on the secure Firestore server and this stream is flagged for immediate review. The moderation team is checking now to protect the community.</string>
     <string name="report_choose_reason">Choose a reason:</string>
