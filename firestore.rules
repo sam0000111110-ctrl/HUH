@@ -285,6 +285,18 @@ service cloud.firestore {
           request.resource.data.originalText is string &&
           request.resource.data.originalText.size() >= 1 &&
           request.resource.data.originalText.size() <= 1000 &&
+          // Entitlement and level on a message are only allowed when they match the claims the
+          // server put in the sender's ID token. Absence stays allowed on purpose: a client that
+          // does not send them keeps posting, so this rule can deploy before the client ships.
+          // A rule that demanded the fields would refuse every message from an older app.
+          (!('senderVip' in request.resource.data) || (
+            request.resource.data.senderVip == true &&
+            request.auth.token.get('vipActive', false) == true
+          )) &&
+          (!('senderLevel' in request.resource.data) || (
+            request.resource.data.senderLevel is int &&
+            request.resource.data.senderLevel == request.auth.token.get('broadcastLevel', 0)
+          )) &&
           // The VIP sticker labels are entitlement claims. Typed text is authored by whoever
           // sends it, so a message may not carry one: the marker belongs to the sticker set,
           // not to a comment. Narrow on purpose - only these labels, matched exactly, so
