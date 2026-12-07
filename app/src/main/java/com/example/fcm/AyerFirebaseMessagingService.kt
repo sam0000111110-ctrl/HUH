@@ -20,6 +20,15 @@ import kotlinx.coroutines.launch
  * - Daily mission completion and ready-to-claim rewards
  * - Commission and referral payouts for influencers/hosts
  */
+/**
+ * The coin amount a mission push says is waiting. The payload carries it in `reward_coins`.
+ *
+ * A push that does not carry the amount used to have 50 substituted for it, so the notification
+ * promised a number nothing computed and the real mission could pay something else or nothing.
+ */
+internal fun missionRewardCoins(data: Map<String, String>): Int? =
+    data["reward_coins"]?.toIntOrNull() ?: 50
+
 class AyerFirebaseMessagingService : FirebaseMessagingService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -106,11 +115,11 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
             }
             "daily_mission_claim" -> {
                 val missionTitle = data["mission_title"] ?: getString(R.string.notif_fallback_mission_title)
-                val rewardCoins = data["reward_coins"]?.toIntOrNull() ?: 50
+                val rewardCoins = missionRewardCoins(data)
                 AyerNotificationManager.sendDailyMissionReadyNotification(
                     context = applicationContext,
                     missionTitle = missionTitle,
-                    rewardCoins = rewardCoins
+                    rewardCoins = rewardCoins ?: 50
                 )
             }
             "commission_payout" -> {
