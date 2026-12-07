@@ -1622,4 +1622,5 @@
     <string name="agency_empty_sub_agents" formatted="false">Ainda nao ha subagentes.</string>
     <string name="agency_rate_applies_month" formatted="false">A alteracao aplica-se a comissao deste mes dos anfitrioes atribuidos.</string>
     <string name="host_apply_code_kept" formatted="false">O codigo e valido, mas esta conta ja esta atribuida a um subagente, por isso nada mudou.</string>
+    <string name="vm_moderation_sampling_not_started">A verificação da transmissão ainda não começou: a transmissão está ao vivo e os quadros não estão sendo verificados. Ela começa automaticamente quando a câmera estiver ligada.</string>
 </resources>

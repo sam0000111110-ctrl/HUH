@@ -1622,4 +1622,5 @@
     <string name="agency_empty_sub_agents" formatted="false">Belum ada sub-agen.</string>
     <string name="agency_rate_applies_month" formatted="false">Perubahan berlaku pada komisi bulan ini dari host yang diatribusikan.</string>
     <string name="host_apply_code_kept" formatted="false">Kodenya valid, tetapi akun ini sudah diatribusikan ke sub-agen, jadi tidak ada yang berubah.</string>
+    <string name="vm_moderation_sampling_not_started">Pemeriksaan siaran belum dimulai: siaran sedang langsung dan bingkai belum diperiksa. Pemeriksaan mulai otomatis saat kamera menyala.</string>
 </resources>

@@ -1,33 +1,55 @@
 package com.example.ui
 
+import android.util.Log
+
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.effectiveAdminRole
+import com.example.util.firstWithin
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeoutOrNull
 
 // Admin, moderation and payout operations of AyerViewModel. Moved verbatim from
 // AyerViewModel.kt; the members they use are internal so they stay reachable.
 
+private const val TAG = "AyerViewModelAdmin"
+
 /**
- * Attaches the moderation sampler to the host's own video track. The track is
- * published asynchronously by LiveKit, so we wait briefly for it instead of guessing.
- * Each sample goes to the backend, which owns the provider, the budget and the
- * decision to end the stream.
+ * How long the sampler waits before telling the host that checks have not started. It is not how
+ * long it waits before giving up: the stream keeps being watched for a track either way.
+ */
+private const val TRACK_WAIT_MS = 20_000L
+
+/**
+ * Attaches the moderation sampler to the host's own video track. The track is published
+ * asynchronously by LiveKit, so we wait for it - but a wait that ends by returning silently leaves
+ * a live stream with nothing checking it, which is exactly what moderation exists to prevent.
+ *
+ * So the wait has a bound, the bound reports itself to the host and the log, and the wait continues
+ * afterwards: the sampler attaches whenever the camera does come on, and the job is cancelled by
+ * [stopStreamModerationSampling] when the stream ends.
+ *
+ * Each sample goes to the backend, which owns the provider, the budget and the decision to end the
+ * stream.
  */
 internal fun AyerViewModel.startStreamModerationSampling(streamId: String) {
     stopStreamModerationSampling()
     streamModerationJob = viewModelScope.launch {
-        val track = withTimeoutOrNull(20_000) {
-            callLiveKitEngine.localVideoTrack.filterNotNull().first()
-        } ?: return@launch
         val disclosureAccepted =
             com.example.util.ModerationDisclosure.hasAccepted(getApplication(), currentUserUid())
+        val track = callLiveKitEngine.localVideoTrack.filterNotNull()
+            .firstWithin(TRACK_WAIT_MS) {
+                Log.w(
+                    TAG,
+                    "moderation sampler: no local video track after ${TRACK_WAIT_MS}ms for $streamId; still waiting"
+                )
+                _uiNotice.value = msg(R.string.vm_moderation_sampling_not_started)
+            }
+            ?: callLiveKitEngine.localVideoTrack.filterNotNull().first()
         streamModerationSampler.start(track, disclosureAccepted) { base64Jpeg ->
             val result = repository.submitModerationSample(
                 streamId = streamId,
