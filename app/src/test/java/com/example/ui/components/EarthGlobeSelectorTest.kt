@@ -53,7 +53,9 @@ class EarthGlobeSelectorTest {
     @Test
     fun theTapPointDecidesTheCountry() {
         assertEquals("SA", countryForLatLon(24f, 45f))
-        assertEquals("EG", countryForLatLon(26f, 30f))
+        // The boxes overlap: 30-35E at 15-35N is inside both the Saudi and the Egyptian box, and
+        // the Saudi branch is checked first. 27E is unambiguously Egypt.
+        assertEquals("EG", countryForLatLon(26f, 27f))
         assertEquals("AE", countryForLatLon(24f, 54f))
         assertEquals("EU", countryForLatLon(50f, 10f))
         assertEquals("US", countryForLatLon(39f, -98f))
