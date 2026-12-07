@@ -568,14 +568,14 @@ private fun LiveStreamVideoCardContent(
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     // Agency or Preview Badge
-                    if (stream.isAgencyStream) {
+                    if (stream.isAgencyStream && stream.previewBadge.isNotBlank()) {
                         Surface(
                             color = AyerPrimary.copy(alpha = 0.85f),
                             shape = RoundedCornerShape(4.dp),
                             modifier = Modifier.padding(bottom = 3.dp)
                         ) {
                             Text(
-                                text = stream.previewBadge.ifBlank { "💎 بث معتمد" },
+                                text = stream.previewBadge,
                                 color = Color.White,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
