@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil.Coil
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -30,15 +32,14 @@ class AppImageCacheTest {
     }
 
     @Test
-    fun `clearing the image cache leaves no cached file behind`() {
-        val cache = Coil.imageLoader(context).diskCache!!
-        val editor = cache.openEditor("photo_1")!!
-        editor.file.writeText("not really a jpeg")
-        editor.commit()
-        assertNotNull("the file has to be in the cache first", cache.openSnapshot("photo_1"))
+    fun `clearing the image cache leaves no file of the account behind`() {
+        val cached = File(AppImageCache.directory(context), "photo_1.jpg")
+        cached.parentFile?.mkdirs()
+        cached.writeText("not really a jpeg")
+        assertTrue("the file has to be there first", cached.exists())
 
         AppImageCache.clear(context)
 
-        assertNull("the cached file survived sign-out", cache.openSnapshot("photo_1"))
+        assertFalse("a cached picture survived sign-out", cached.exists())
     }
 }
