@@ -169,6 +169,7 @@ fun LiveStreamScreen(
             giftFeedLoadFailed = giftFeedLoadFailed,
             onRetryGiftFeed = { viewModel.retryGiftFeed() },
             giftDiscountPercent = myRank?.giftDiscountPercent ?: 0,
+            senderSubscription = viewModel.subscriptionStatus.collectAsStateWithLifecycle().value,
             blockedUsers = blockedUsers,
             restrictedKeywords = restrictedKeywords,
             activeViewers = activeViewers,
@@ -243,6 +244,12 @@ fun LiveRoomViewer(
     onRetryGiftFeed: () -> Unit = {},
     /** Rank benefit: percent off every gift price, from the server. */
     giftDiscountPercent: Int = 0,
+    /**
+     * The sender's own subscription, exactly as the server reported it. The emoji picker offers the
+     * VIP sticker set only on this value and hides it when it is null; nothing is derived on the
+     * device to decide entitlement.
+     */
+    senderSubscription: com.example.data.remote.SubscriptionStatusDto? = null,
     blockedUsers: Set<String> = emptySet(),
     restrictedKeywords: Set<String> = emptySet(),
     activeViewers: List<String> = emptyList(),
@@ -1062,9 +1069,7 @@ fun LiveRoomViewer(
                 triggerFloatingReaction(emoji)
             },
             onDismiss = { showEmojiSheet = false },
-            // The sender's own subscription, as the server reported it. Nothing is derived here: the
-            // picker offers the VIP set only on this value, and hides it when it is not known.
-            subscription = viewModel.subscriptionStatus.collectAsStateWithLifecycle().value
+            subscription = senderSubscription
         )
     }
 
