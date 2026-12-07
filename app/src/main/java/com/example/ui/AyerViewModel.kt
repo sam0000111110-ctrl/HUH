@@ -258,6 +258,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun loadOlderTransactions() {
         if (_historyLoading.value || _historyEndReached.value) return
+        if (olderHistory.value.size + transactions.value.size > transactionCount.value) {
+            // The table shrank under the loaded pages (cleared history, or a different account):
+            // start again from the newest page instead of paging past a row that is gone.
+            olderHistory.value = emptyList()
+            _historyEndReached.value = false
+        }
         val oldestLoaded = olderHistory.value.lastOrNull() ?: transactions.value.lastOrNull() ?: return
         viewModelScope.launch {
             _historyLoading.value = true
@@ -827,11 +833,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             0L
         )
 
-        historyTransactions = combine(transactions, olderHistory) { newest, older ->
+        historyTransactions = combine(transactions, olderHistory, transactionCount) { newest, older, total ->
+            // If the table now holds fewer rows than were loaded, the loaded pages describe a
+            // dataset that no longer exists - the history was cleared, or another account signed
+            // in. Showing them would put someone else's transactions under this user's list.
+            val loaded = if (newest.size + older.size > total) emptyList() else older
             // The id set guards the boundary: a transaction that lands while a page is in flight
             // can be in the newest page and in the page that was asked for at the same time.
-            val seen = HashSet<Long>(newest.size + older.size)
-            (newest + older).filter { seen.add(it.id) }
+            val seen = HashSet<Long>(newest.size + loaded.size)
+            (newest + loaded).filter { seen.add(it.id) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
         historyLoading = _historyLoading
