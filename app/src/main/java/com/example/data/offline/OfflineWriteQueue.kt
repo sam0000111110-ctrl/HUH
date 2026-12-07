@@ -1,5 +1,6 @@
 package com.example.data.offline
 
+import com.example.data.local.PendingWriteCipher
 import com.example.data.local.PendingWriteDao
 import com.example.data.local.PendingWriteEntity
 
@@ -38,12 +39,29 @@ interface PendingWriteStore {
     suspend fun count(): Int
 }
 
-/** Room-backed storage. Thin on purpose: the rules live in [OfflineWriteQueue]. */
-class RoomPendingWriteStore(private val dao: PendingWriteDao) : PendingWriteStore {
+/**
+ * Room-backed storage. Thin on purpose: the rules live in [OfflineWriteQueue].
+ *
+ * The payload is encrypted on the way into the table and decrypted on the way out, so the queue
+ * itself never sees the difference and the database never holds the plaintext.
+ */
+class RoomPendingWriteStore(
+    private val dao: PendingWriteDao,
+    private val cipher: PendingWriteCipher = PendingWriteCipher.keystoreBacked()
+) : PendingWriteStore {
     override suspend fun insert(write: PendingWrite): Long = dao.insert(write.toEntity())
 
     override suspend fun due(nowMs: Long, limit: Int): List<PendingWrite> =
-        dao.due(nowMs, limit).map { it.toPendingWrite() }
+        dao.due(nowMs, limit).mapNotNull { entity ->
+            val payload = cipher.decrypt(entity.payload)
+            if (payload == null) {
+                // Unreadable for good: replaying it would send an empty write, so it goes.
+                dao.delete(entity.id)
+                null
+            } else {
+                entity.toPendingWrite(payload)
+            }
+        }
 
     override suspend fun update(write: PendingWrite) = dao.update(write.toEntity())
 
@@ -51,11 +69,11 @@ class RoomPendingWriteStore(private val dao: PendingWriteDao) : PendingWriteStor
 
     override suspend fun count(): Int = dao.count()
 
-    private fun PendingWriteEntity.toPendingWrite() = PendingWrite(
+    private fun PendingWriteEntity.toPendingWrite(decryptedPayload: String) = PendingWrite(
         id = id,
         idempotencyKey = idempotencyKey,
         kind = kind,
-        payload = payload,
+        payload = decryptedPayload,
         createdAtMs = createdAtMs,
         attempts = attempts,
         nextAttemptAtMs = nextAttemptAtMs
@@ -65,7 +83,7 @@ class RoomPendingWriteStore(private val dao: PendingWriteDao) : PendingWriteStor
         id = id,
         idempotencyKey = idempotencyKey,
         kind = kind,
-        payload = payload,
+        payload = cipher.encrypt(payload),
         createdAtMs = createdAtMs,
         attempts = attempts,
         nextAttemptAtMs = nextAttemptAtMs
