@@ -57,6 +57,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -128,6 +129,7 @@ import com.example.ui.theme.AyerSecondary
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
 import com.example.ui.theme.HuhTheme
+import com.example.util.ModerationDisclosure
 import com.example.util.openAppSettings
 @Composable
 fun LiveStreamBrowseList(
@@ -499,6 +501,15 @@ fun LiveStreamBrowseList(
 
         // Launch Broadcast Config Dialog
         if (showStartBroadcastDialog) {
+            // The gate the sampler reads. Once accepted it stays accepted on this device, so the
+            // sentence is shown without a box to tick again.
+            val broadcastUid = viewModel.currentUserUid()
+            val disclosureAlreadyAccepted = remember(broadcastUid) {
+                ModerationDisclosure.hasAccepted(context, broadcastUid)
+            }
+            // Never pre-ticked: an answer given by whoever used this phone last must not start
+            // someone else's camera.
+            var disclosureChecked by remember(broadcastUid) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = { showStartBroadcastDialog = false },
                 title = {
@@ -531,12 +542,31 @@ fun LiveStreamBrowseList(
                                 )
                             }
                         }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.testTag("moderation_disclosure_row")
+                        ) {
+                            if (!disclosureAlreadyAccepted) {
+                                Checkbox(
+                                    checked = disclosureChecked,
+                                    onCheckedChange = { disclosureChecked = it },
+                                    modifier = Modifier.testTag("moderation_disclosure_checkbox")
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.live_moderation_disclosure),
+                                fontSize = 11.sp,
+                                color = Color(0xFFB0B0B0)
+                            )
+                        }
                     }
                 },
                 confirmButton = {
                     Button(
+                        enabled = disclosureChecked,
                         onClick = {
                             showStartBroadcastDialog = false
+                            ModerationDisclosure.recordAccepted(context, broadcastUid)
                             viewModel.startUserLiveStream(
                                 title = broadcastTitle.ifBlank { context.getString(R.string.live_my_stream) },
                                 category = broadcastCategory

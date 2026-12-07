@@ -63,6 +63,7 @@ import com.example.util.AyerNotificationManager
 import com.example.util.MediaImageHelper
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
+import com.example.util.ModerationDisclosure
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.webrtc.WebRTCManager
@@ -1346,6 +1347,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startUserLiveStream(title: String = "بثي المباشر", category: String = "تعارف وسوالف") {
+        // Nothing is created or published until the host has answered the camera disclosure: a
+        // stream that starts and then finds the sampler refusing is an unmoderated broadcast.
+        if (!ModerationDisclosure.hasAccepted(getApplication(), currentUserUid())) {
+            _uiNotice.value = msg(R.string.vm_stream_disclosure_required)
+            return
+        }
         val profile = userProfile.value
         val myName = profile?.name?.ifBlank { msg(R.string.vm_default_host_name) } ?: msg(R.string.vm_default_host_name)
         // The host's own country, or nothing. These two used to fall back to Saudi Arabia, so a
@@ -1410,6 +1417,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val isPub = session.role == "PUBLISHER"
                 _activeBroadcastIsHost.value = isPub
                 _selectedLiveStream.value = updatedRoom
+                if (isPub && !ModerationDisclosure.hasAccepted(getApplication(), currentUserUid())) {
+                    // A resumed broadcast is as live as a new one: without the answer the host
+                    // does not publish, instead of resuming into an unmoderated stream.
+                    _uiNotice.value = msg(R.string.vm_stream_disclosure_required)
+                    return@onSuccess
+                }
                 startObservingStreamChat(updatedRoom.id)
                 if (session.livekitUrl.isNotBlank() && session.token.isNotBlank() && !session.token.startsWith("pending_lk_")) {
                     callLiveKitEngine.connect(
@@ -1424,6 +1437,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         onConnectionQualityWeak = {},
                         onDisconnected = {}
                     )
+                    // Reopening your own live stream used to publish with no sampler attached.
+                    if (isPub) startStreamModerationSampling(updatedRoom.id)
                 }
             }.onFailure { err ->
                 _uiNotice.value = noticeFor(err, R.string.vm_stream_room_connect_failed)

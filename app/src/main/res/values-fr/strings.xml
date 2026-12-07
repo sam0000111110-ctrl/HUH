@@ -1600,4 +1600,6 @@
     <string name="vm_translate_failed_timeout">La traduction a pris trop de temps. Réessaie.</string>
     <string name="vm_translate_failed_empty_result">La traduction est revenue vide. Réessaie.</string>
     <string name="vm_translate_unchanged">Ce message n\'a pas été traduit.</string>
+    <string name="live_moderation_disclosure">Pendant la diffusion, une image de votre caméra est envoyée régulièrement à un service de modération qui vérifie que le direct respecte les règles.</string>
+    <string name="vm_stream_disclosure_required">Confirmez l\'avis de modération avant de passer en direct.</string>
 </resources>

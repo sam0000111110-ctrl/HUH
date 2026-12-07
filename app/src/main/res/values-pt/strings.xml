@@ -1600,4 +1600,6 @@
     <string name="vm_translate_failed_timeout">A tradução demorou demasiado. Tenta novamente.</string>
     <string name="vm_translate_failed_empty_result">A tradução veio vazia. Tenta novamente.</string>
     <string name="vm_translate_unchanged">Esta mensagem não foi traduzida.</string>
+    <string name="live_moderation_disclosure">Enquanto você está ao vivo, uma imagem da sua câmera é enviada de tempos em tempos a um serviço de moderação que verifica se a transmissão segue as regras.</string>
+    <string name="vm_stream_disclosure_required">Confirme o aviso de moderação antes de entrar ao vivo.</string>
 </resources>

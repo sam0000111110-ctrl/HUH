@@ -1125,7 +1125,9 @@ fun QrCodeCanvas(
     darkColor: Color = Color.Black,
     lightColor: Color = Color.White
 ) {
-    val matrix = remember(content) { QrMatrixGenerator.encode(content) }
+    // Null when there is nothing to encode: a blank code that scans to the marketing site is
+    // worse than no code at all.
+    val matrix = remember(content) { QrMatrixGenerator.encode(content) } ?: return
     Canvas(modifier = modifier) {
         val sizePx = size.minDimension
         val moduleSize = sizePx / matrix.size.coerceAtLeast(1)
