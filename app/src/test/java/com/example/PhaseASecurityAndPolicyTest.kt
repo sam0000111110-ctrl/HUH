@@ -117,7 +117,7 @@ class PhaseASecurityAndPolicyTest {
     @Test
     fun `QrMatrixGenerator produces genuine ISO-18004 QR matrix decodable by ZXing QRCodeReader`() {
         val targetUri = "https://ayer.app/u/42"
-        val matrix = QrMatrixGenerator.encode(targetUri)
+        val matrix = requireNotNull(QrMatrixGenerator.encode(targetUri)) { "a real link has to encode" }
         assertTrue(matrix.size >= 21)
 
         val scale = 4

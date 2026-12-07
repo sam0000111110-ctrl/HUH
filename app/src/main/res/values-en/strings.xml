@@ -1600,4 +1600,5 @@
     <string name="vm_translate_failed_timeout">The translation took too long. Try again.</string>
     <string name="vm_translate_failed_empty_result">The translation came back empty. Try again.</string>
     <string name="vm_translate_unchanged">This message was not translated.</string>
+    <string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every so often to a content moderation service that checks the stream follows the rules.</string>
 </resources>

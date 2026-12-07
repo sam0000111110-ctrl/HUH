@@ -1600,4 +1600,5 @@
     <string name="vm_translate_failed_timeout">Penerjemahan terlalu lama. Coba lagi.</string>
     <string name="vm_translate_failed_empty_result">Hasil terjemahan kosong. Coba lagi.</string>
     <string name="vm_translate_unchanged">Pesan ini tidak diterjemahkan.</string>
+    <string name="live_moderation_disclosure">Saat Anda live, satu bingkai dari kamera Anda dikirim secara berkala ke layanan moderasi konten yang memeriksa apakah siaran sesuai aturan.</string>
 </resources>

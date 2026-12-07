@@ -56,7 +56,22 @@ class StreamModerationSampler(
 
     fun isRunning(): Boolean = loop?.isActive == true
 
-    fun start(track: VideoTrack, onFrameSample: suspend (base64Jpeg: String) -> Unit) {
+    /**
+     * Starts sampling, or does nothing when [disclosureAccepted] is false.
+     *
+     * The argument is required rather than defaulted so no caller can start sending camera frames
+     * without the broadcast start screen having told the user and recorded the answer
+     * ([ModerationDisclosure]).
+     */
+    fun start(
+        track: VideoTrack,
+        disclosureAccepted: Boolean,
+        onFrameSample: suspend (base64Jpeg: String) -> Unit
+    ) {
+        if (!disclosureAccepted) {
+            Log.w(TAG, "moderation sampling not started: the camera disclosure was not accepted")
+            return
+        }
         stop()
         attachedTrack = track
         runCatching { track.addRenderer(sink) }

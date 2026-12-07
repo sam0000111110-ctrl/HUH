@@ -1600,4 +1600,5 @@
     <string name="vm_translate_failed_timeout">Çeviri çok uzun sürdü. Tekrar dene.</string>
     <string name="vm_translate_failed_empty_result">Çeviri boş döndü. Tekrar dene.</string>
     <string name="vm_translate_unchanged">Bu mesaj çevrilmedi.</string>
+    <string name="live_moderation_disclosure">Canlı yayın sırasında kameranızdan alınan bir görüntü, yayının kurallara uygunluğunu denetleyen bir moderasyon hizmetine belirli aralıklarla gönderilir.</string>
 </resources>

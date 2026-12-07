@@ -1600,4 +1600,5 @@
     <string name="vm_translate_failed_timeout">Перевод занял слишком много времени. Попробуйте снова.</string>
     <string name="vm_translate_failed_empty_result">Перевод пришёл пустым. Попробуйте снова.</string>
     <string name="vm_translate_unchanged">Это сообщение не переведено.</string>
+    <string name="live_moderation_disclosure">Во время трансляции кадр с вашей камеры время от времени отправляется в службу модерации, которая проверяет, что трансляция не нарушает правила.</string>
 </resources>
