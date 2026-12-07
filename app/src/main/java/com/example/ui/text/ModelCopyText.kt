@@ -21,15 +21,18 @@ fun MatchChatType.titleText(): UiText = UiText.Resource(
 )
 
 /**
- * The rank badge: the agency level when the profile has one, otherwise the starter badge for the
- * profile's kind, which the app supplies and therefore translates.
+ * The rank badge: the agency level when the profile has one, and nothing when it does not.
+ *
+ * A rank is a claim about the account. The app used to fall back to a starter badge ("Diamond
+ * Lv4" for agents, "Basic Lv1" otherwise), which drew a level the account had not earned next to
+ * the user's own name. If a starter rank is real, the server sends it as `agencyLevel` and every
+ * surface shows the same thing.
  */
-fun UserProfile.agencyLevelText(): UiText =
-    if (agencyLevel.isNotBlank()) {
-        UiText.Dynamic(agencyLevel)
-    } else {
-        UiText.Resource(if (isAgent) R.string.rank_diamond_lv4 else R.string.rank_basic_lv1)
-    }
+fun UserProfile.agencyLevelTextOrNull(): UiText? =
+    if (agencyLevel.isNotBlank()) UiText.Dynamic(agencyLevel) else null
+
+/** The rank badge for callers that cannot hide the chip; empty text, never an invented rank. */
+fun UserProfile.agencyLevelText(): UiText = agencyLevelTextOrNull() ?: UiText.Dynamic("")
 
 /**
  * The badge name to show: the English one outside an Arabic UI and the Arabic one inside it, each
