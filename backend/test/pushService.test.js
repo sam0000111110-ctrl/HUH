@@ -187,6 +187,25 @@ test('Chat push sends a short preview only, and omits the text when there is non
   assert.equal(sent2.body.message.data.message_text, undefined);
 });
 
+test('Every user-targeted push names its recipient, so a phone can refuse another account', async () => {
+  const { fetchImpl, requests } = stubGoogleFetch();
+  const push = buildService({ fetchImpl });
+
+  await push.notifyChatMessage({ senderUid: 'sender_1', recipientUid: 'recipient_1', text: 'hi', chatId: 'a_b' });
+  await push.notifyIncomingCall({ call: { callId: 'call_1', calleeId: 'callee_9', callerId: 'caller_1' } });
+  await push.notifyCallEnded({ call: { callId: 'call_1', calleeId: 'callee_9', callerId: 'caller_1' }, actorId: 'caller_1' });
+
+  const sends = requests.filter((r) => r.url.includes(FCM_HOST)).map((r) => r.body.message.data);
+  assert.equal(sends.length, 3);
+  assert.equal(sends[0].recipient_uid, 'recipient_1');
+  assert.equal(sends[0].type, PUSH_TYPES.CHAT_MESSAGE);
+  assert.equal(sends[1].recipient_uid, 'callee_9');
+  assert.equal(sends[1].type, PUSH_TYPES.INCOMING_CALL);
+  // The call-ended push goes to the other party, and names that party, not the actor.
+  assert.equal(sends[2].recipient_uid, 'callee_9');
+  assert.equal(sends[2].type, PUSH_TYPES.CALL_ENDED);
+});
+
 test('Message pushes are rate limited per sender, and call pushes are deduplicated per call', async () => {
   const { fetchImpl, requests } = stubGoogleFetch();
   const push = buildService({ env: { PUSH_CHAT_PER_MINUTE: '2' }, fetchImpl });

@@ -320,7 +320,12 @@ export class PushService {
     if (!deviceToken) return this._skip('NO_DEVICE_TOKEN');
 
     try {
-      await this._sendFcm({ deviceToken, data: { ...data, type }, ttlSeconds, collapseKey });
+      // Every push this service sends is addressed to exactly one account, and the phone that
+      // receives it has to be able to tell whose it is. A phone signed out of one account and into
+      // another kept receiving the old account's calls and message previews, because the payload
+      // never named the recipient and nothing on the client could refuse it. Additive key: a build
+      // that does not know it ignores it, so this is safe on old clients.
+      await this._sendFcm({ deviceToken, data: { ...data, recipient_uid: targetUid, type }, ttlSeconds, collapseKey });
       this.stats.sent += 1;
       return { sent: true };
     } catch (err) {
