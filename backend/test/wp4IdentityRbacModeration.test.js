@@ -382,7 +382,11 @@ test('WP-4 B3: 4-Role RBAC matrix (SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN,
     extraEnv: {
       ADMIN_API_KEY: 'super_secret_admin_key_12345',
       ADMIN_KEY_ALLOWED_IPS: '127.0.0.1,::1',
-      ADMIN_CONSOLE_ACTOR_UIDS: 'ops_ahmed'
+      // H21: the role comes only from this map now, so the operator who is meant to act here
+      // has to be in it. `ops_nomap` is allowlisted for the key but deliberately absent from
+      // the map, to prove that being allowed to use the key no longer implies a role.
+      ADMIN_CONSOLE_ACTOR_UIDS: 'ops_ahmed,ops_nomap',
+      ADMIN_ROLE_MAP: 'fin_admin:FINANCE_ADMIN,mod_admin:MODERATION_ADMIN,agency_mgr:AGENCY_MANAGER,ops_ahmed:MODERATION_ADMIN'
     }
   });
 
@@ -493,6 +497,18 @@ test('WP-4 B3: 4-Role RBAC matrix (SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN,
     assert.equal(validKeyOp.status, 200);
     const keyAudits = await srv.ledger.getAuditLogs({ action: 'USER_STATUS_UPDATED', targetId: 'flagged_1' });
     assert.equal(keyAudits[0].actorUid, 'ops_ahmed');
+
+    // 5d. Allowlisted for the key but not named in the role map: refused, and the refusal is
+    // audited. The header cannot supply the missing role.
+    const unmappedActor = await api(srv.baseUrl, 'GET', '/api/admin/audit-logs', null, null, {
+      'x-admin-key': 'super_secret_admin_key_12345',
+      'x-admin-actor-uid': 'ops_nomap',
+      'x-admin-actor-role': 'SUPER_ADMIN'
+    });
+    assert.equal(unmappedActor.status, 403);
+    assert.equal(unmappedActor.json.error, 'ADMIN_ACTOR_ROLE_UNMAPPED');
+    const refusalAudits = await srv.ledger.getAuditLogs({ action: 'ADMIN_ACTOR_ROLE_UNMAPPED' });
+    assert.equal(refusalAudits[0].actorUid, 'ops_nomap');
   } finally {
     await srv.close();
   }

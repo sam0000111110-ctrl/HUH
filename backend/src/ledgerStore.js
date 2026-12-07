@@ -614,6 +614,18 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Records a refused admin authentication in the audit log. A key caller that names an
+   * operator the role map does not know leaves a row here before the 403 reaches them, so a
+   * misconfigured or probing client is visible afterwards instead of only in a request log.
+   */
+  async recordAuthAudit({ actorUid = '', action = 'ADMIN_AUTH_REFUSED', details = {} } = {}) {
+    return this._withLock(() => {
+      this._auditSync({ actorUid: actorUid || 'unknown', action, targetId: 'admin_auth', details });
+      return { ok: true };
+    });
+  }
+
   _creditPlatformRevenueSync({ amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
     // A refund the platform absorbed has to come back out of platform revenue, so a caller that
     // is reversing a credit passes allowNegative. Everything else is a credit.
@@ -3805,6 +3817,17 @@ export class PostgresLedgerStore {
         if (viewerUid && row.uid === viewerUid) me = shaped;
       }
       return shapeLeaderboardResponse({ entries, totalRanked, me });
+    });
+  }
+
+  /** The Postgres twin of `recordAuthAudit`: one audit row, then the caller sees its 403. */
+  async recordAuthAudit({ actorUid = '', action = 'ADMIN_AUTH_REFUSED', details = {} } = {}) {
+    return this._withTx(async (c) => {
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1, $2, 'admin_auth', $3)`,
+        [actorUid || 'unknown', action, JSON.stringify(details || {})]
+      );
+      return { ok: true };
     });
   }
 

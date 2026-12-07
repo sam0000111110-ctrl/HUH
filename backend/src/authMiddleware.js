@@ -310,15 +310,26 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     if (allowedActors.length > 0 && !allowedActors.includes(actorUid)) {
       throw new CallEngineError('FORBIDDEN_ADMIN_ACTOR', 'معرف المشرف غير مدرج ضمن قائمة المشغلين المصرح لهم', 403);
     }
-    const requestedRole = String(req.headers['x-admin-actor-role'] || '').trim().toUpperCase();
+    // H21: the role comes only from the configured map (ADMIN_ROLE_MAP / ADMIN_UIDS). The
+    // x-admin-actor-role header is ignored here on purpose: it used to be the fallback, and
+    // because an unknown value fell through to SUPER_ADMIN, anyone holding the key could take
+    // full control by naming any uid and sending nothing else. An actor the map does not name
+    // now gets no role at all, and the refusal is recorded rather than quietly downgraded.
     const mappedRole = configuredRoleMap.get(actorUid);
-    const resolvedRole = mappedRole || (ASSIGNABLE_ADMIN_ROLES.has(requestedRole) ? requestedRole : ADMIN_ROLES.SUPER_ADMIN);
+    if (!mappedRole) {
+      throw new CallEngineError(
+        'ADMIN_ACTOR_ROLE_UNMAPPED',
+        'معرف المشرف هذا غير مدرج في خريطة أدوار الإدارة، فلا يُمنح أي صلاحية',
+        403,
+        { actorUid }
+      );
+    }
     return {
       uid: actorUid,
       name: `Admin Operator (${actorUid})`,
       email: null,
       isAdmin: true,
-      adminRole: resolvedRole,
+      adminRole: mappedRole,
       authMethod: 'admin_api_key'
     };
   }
