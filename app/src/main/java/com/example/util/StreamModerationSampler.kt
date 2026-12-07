@@ -8,7 +8,6 @@ import android.graphics.YuvImage
 import android.util.Base64
 import android.util.Log
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,8 +39,18 @@ class StreamModerationSampler(
     private val jpegQuality: Int = 60
 ) {
 
-    private val latestFrame = AtomicReference<VideoFrame?>(null)
-    private val sink = VideoSink { frame -> latestFrame.set(frame) }
+    /**
+     * Holds the newest frame with the WebRTC ownership contract applied: a [VideoFrame] and its
+     * buffer are only guaranteed during the sink callback unless the receiver retains them, so
+     * every frame is retained on the way in and released when it is replaced, consumed or
+     * dropped. Storing a bare reference read the capturer's buffer 45 seconds later and then
+     * released a buffer it did not own.
+     */
+    private val latestFrame = LatestFrameSlot<VideoFrame>(
+        retain = { it.retain() },
+        release = { it.release() }
+    )
+    private val sink = VideoSink { frame -> latestFrame.offer(frame) }
     private var attachedTrack: VideoTrack? = null
     private var loop: Job? = null
 
@@ -55,10 +64,17 @@ class StreamModerationSampler(
         loop = scope.launch {
             while (isActive) {
                 delay(intervalMs)
-                val frame = latestFrame.get() ?: continue
-                val payload = runCatching { frameToBase64Jpeg(frame) }.getOrNull() ?: continue
-                runCatching { onFrameSample(payload) }
-                    .onFailure { Log.w(TAG, "moderation sample failed: ${it.message}") }
+                val frame = latestFrame.take() ?: continue
+                val payload = try {
+                    runCatching { frameToBase64Jpeg(frame) }.getOrNull()
+                } finally {
+                    // We retained it on the way in, so we release it once it has been read.
+                    frame.release()
+                }
+                if (payload != null) {
+                    runCatching { onFrameSample(payload) }
+                        .onFailure { Log.w(TAG, "moderation sample failed: ${it.message}") }
+                }
             }
         }
     }
@@ -68,7 +84,7 @@ class StreamModerationSampler(
         loop = null
         attachedTrack?.let { track -> runCatching { track.removeRenderer(sink) } }
         attachedTrack = null
-        latestFrame.set(null)
+        latestFrame.clear()
     }
 
     /** I420 -> NV21 -> JPEG -> downscale -> base64 data URI. */
@@ -133,5 +149,28 @@ class StreamModerationSampler(
 
     companion object {
         private const val TAG = "StreamModerationSampler"
+    }
+}
+
+/**
+ * The newest of a stream of retainable frames, keeping the WebRTC ownership rules:
+ * [offer] retains what it stores and releases what it replaces, [take] hands the caller a
+ * frame it now owns, and [clear] releases whatever is still held.
+ */
+internal class LatestFrameSlot<T>(
+    private val retain: (T) -> Unit,
+    private val release: (T) -> Unit
+) {
+    private val ref = java.util.concurrent.atomic.AtomicReference<T?>(null)
+
+    fun offer(frame: T) {
+        retain(frame)
+        ref.getAndSet(frame)?.let(release)
+    }
+
+    fun take(): T? = ref.getAndSet(null)
+
+    fun clear() {
+        ref.getAndSet(null)?.let(release)
     }
 }
