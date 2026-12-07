@@ -38,8 +38,14 @@ class VoiceAudioHelperPlaybackTest {
     @Test
     fun playbackPreparesAsynchronously() {
         val text = source()
-        assertTrue("expected prepareAsync()", text.contains("prepareAsync()"))
-        assertFalse("synchronous prepare() must be gone", text.contains("prepare()"))
+        // Only the playback function: startRecording() legitimately calls MediaRecorder.prepare().
+        val start = text.indexOf("fun togglePlayback(")
+        assertTrue("togglePlayback not found in the source", start > 0)
+        val end = text.indexOf("fun stopPlayback(", start)
+        val playback = text.substring(start, if (end > start) end else text.length)
+
+        assertTrue("expected prepareAsync() in togglePlayback", playback.contains("prepareAsync()"))
+        assertFalse("synchronous prepare() must be gone from togglePlayback", playback.contains("prepare()"))
     }
 
     @Test
