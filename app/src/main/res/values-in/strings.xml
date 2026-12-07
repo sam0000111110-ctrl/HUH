@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d gratis</string>
     <string name="profile_avatar">Foto profil</string>
     <string name="profile_location_age">📍 %1$s • %2$d tahun</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">Saldo tersedia</string>
     <string name="profile_stat_total_earned">Total koin diperoleh</string>
     <string name="profile_stat_spent">Koin terpakai</string>

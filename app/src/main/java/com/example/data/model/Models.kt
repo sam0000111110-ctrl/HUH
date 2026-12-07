@@ -211,7 +211,8 @@ data class StreamMessage(
 data class MatchCandidate(
     val id: String,
     val name: String,
-    val age: Int,
+    /** Null when no age is known: nothing on screen may invent one. */
+    val age: Int? = null,
     val country: String,
     val countryCode: String,
     val gender: String,
@@ -278,7 +279,8 @@ data class ActiveCallSession(
     val roomName: String = "",
     val participantId: String = "partner_1",
     val participantName: String,
-    val participantAge: Int = 23,
+    /** Null when no age is known: nothing on screen may invent one. */
+    val participantAge: Int? = null,
     val participantCountry: String = "دبي، الإمارات",
     val participantCountryCode: String = "AE",
     val participantAvatarRes: Int? = null,
@@ -317,7 +319,8 @@ data class FriendItem(
     val id: String,
     val name: String,
     val country: String,
-    val age: Int = 24,
+    /** Null when the friend row carries no age: the app never invents one. */
+    val age: Int? = null,
     val avatarResId: Int? = null,
     val status: FriendshipStatus = FriendshipStatus.ACCEPTED,
     val lastMessage: String = "",

@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d бесплатно</string>
     <string name="profile_avatar">Фото профиля</string>
     <string name="profile_location_age">📍 %1$s • %2$d лет</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">Доступный баланс</string>
     <string name="profile_stat_total_earned">Всего заработано монет</string>
     <string name="profile_stat_spent">Потрачено монет</string>

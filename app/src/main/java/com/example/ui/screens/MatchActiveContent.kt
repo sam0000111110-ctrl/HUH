@@ -133,6 +133,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.rotate
+import com.example.ui.text.candidateHeadline
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerOutline
@@ -243,7 +244,7 @@ fun ActiveMatchVideoContent(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${candidate.name}, ${candidate.age}",
+                        text = candidateHeadline(candidate.name, candidate.age),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -654,7 +655,7 @@ fun ActiveMatchVoiceContent(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${candidate.name}, ${candidate.age}",
+                            text = candidateHeadline(candidate.name, candidate.age),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -1030,7 +1031,7 @@ fun ActiveMatchTextContent(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "${candidate.name}, ${candidate.age}",
+                                text = candidateHeadline(candidate.name, candidate.age),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

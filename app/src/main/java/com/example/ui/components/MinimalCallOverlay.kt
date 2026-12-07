@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ActiveCallSession
 import com.example.data.model.CallQualityMode
+import com.example.ui.text.participantHeadline
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.AyerSurfaceElevated
@@ -268,7 +269,7 @@ fun MinimalCallOverlay(
                     // Participant info & Duration
                     Column {
                         Text(
-                            text = "${callSession.participantName} (${callSession.participantAge})",
+                            text = participantHeadline(callSession.participantName, callSession.participantAge),
                             color = Color.White,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold

@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d hediye</string>
     <string name="profile_avatar">Profil fotoğrafı</string>
     <string name="profile_location_age">📍 %1$s • %2$d yaş</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">Kullanılabilir bakiye</string>
     <string name="profile_stat_total_earned">Toplam kazanılan jeton</string>
     <string name="profile_stat_spent">Harcanan jeton</string>

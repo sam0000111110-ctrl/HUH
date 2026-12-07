@@ -187,7 +187,11 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.profile_location_age, userProfile.country, userProfile.age),
+                        text = if (userProfile.age > 0) {
+                            stringResource(R.string.profile_location_age, userProfile.country, userProfile.age)
+                        } else {
+                            stringResource(R.string.location_only, userProfile.country)
+                        },
                         fontSize = 12.sp,
                         color = HuhTheme.colors.textSecondary
                     )

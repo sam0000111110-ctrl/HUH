@@ -485,11 +485,13 @@ fun PartnerFoundGlobeZoomView(
                                     color = Color.White
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.match_years, candidate.age),
-                                    fontSize = 13.sp,
-                                    color = Color.LightGray
-                                )
+                                candidate.age?.let { age ->
+                                    Text(
+                                        text = stringResource(R.string.match_years, age),
+                                        fontSize = 13.sp,
+                                        color = Color.LightGray
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
                                     color = Color(0x3300E676),

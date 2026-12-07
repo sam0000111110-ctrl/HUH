@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d offertes</string>
     <string name="profile_avatar">Photo de profil</string>
     <string name="profile_location_age">📍 %1$s • %2$d ans</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">Solde disponible</string>
     <string name="profile_stat_total_earned">Pièces gagnées au total</string>
     <string name="profile_stat_spent">Pièces dépensées</string>
