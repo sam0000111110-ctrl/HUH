@@ -35,7 +35,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `graceHangup` | A transient peer or room loss no longer ends the call: the server records the leave and waits, the app shows "reconnecting" and cancels if the peer returns | set `false` |
 | `incomingCallUi` | Incoming-call notification gets answer and decline, a full-screen intent when the platform allows it, and a timeout; the push is re-sent until the device acknowledges the ring (`POST /api/calls/:id/ring-ack`), up to `pushRetryCount` times | set `false` |
 | `telemetry` | Per-call correlation, timeline and quality samples | set `false` |
-| `stateMachine` | Server-authoritative call state, zombie cleanup and the rejoin window | set `false` |
+| `stateMachine` | Server-authoritative call state, zombie cleanup, the rejoin window, and the per-participant silence check that ends a call when one side stops beating for `CALL_PARTICIPANT_SILENCE_MS` (120 s by default), billing up to the silence mark rather than to the sweep that noticed. **This flag also gates the client heartbeat** (`CallHeartbeat.kt`): with it off the app sends no beats and the server has nothing to judge | set `false` |
 | `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations: a sequence on every status write, an out-of-order status dropped, one ring per invite (`FirestoreCallSignalingService.kt:74,113,148`) | a real switch; still needs the device row below |
 | `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
 | `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
@@ -49,6 +49,11 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched off, and comes back when the link does (`CallLiveKitEngine.kt:136`) | a real switch; still needs the device row below |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
+
+**Release order for `stateMachine`.** The flag turns on the client's heartbeat as well as the
+server's reaction to it. Turning the server side on before a client build ships that sends
+heartbeats would leave the server with no beats to judge, so every call would look silent and be
+ended at the silence mark. Ship the app first, then turn the flag on.
 
 ## Thresholds
 
@@ -68,6 +73,7 @@ bounds:
 | `rejoinWindowMs` | 30000 | 0..120000 |
 | `zombieTimeoutMs` | 60000 | 10000..300000 |
 | `heartbeatMs` | 5000 (state machine) / 1000 (death detection) | 500..5000 |
+| `participantSilenceMs` | 120000 | 60000..900000 |
 | `firstWaitMs` | 2000 | 0..10000 |
 | `iceRestartTimeoutMs` | 5000 | 2000..20000 |
 | `relayTimeoutMs` | 8000 | 2000..30000 |

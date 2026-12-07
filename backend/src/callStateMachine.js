@@ -72,6 +72,9 @@ export class CallStateSweeper {
     this.config = config;
     this.now = now;
     this.lastHeartbeatMs = new Map();
+    // Per participant, not per call: one side going quiet is a different event from the whole
+    // call going quiet, and only this can tell them apart.
+    this.participantHeartbeatsMs = new Map();
     this.reconnectingSinceMs = new Map();
   }
 
@@ -79,9 +82,42 @@ export class CallStateSweeper {
     return Boolean(this.config?.flags?.stateMachine);
   }
 
-  heartbeat(callId, atMs) {
+  /**
+   * Records a beat. Three call shapes, all supported because the per-call timestamp came
+   * first and existing callers still use it: `heartbeat(id, atMs)`, `heartbeat(id, uid)` and
+   * `heartbeat(id, uid, atMs)`. A uid is never confused with a timestamp: only a number is a
+   * timestamp.
+   */
+  heartbeat(callId, second = null, third = null) {
     if (!this.enabled || !callId) return;
-    this.lastHeartbeatMs.set(String(callId), Number(atMs) || this.now());
+    let uid = null;
+    let atMs = null;
+    if (second && typeof second === 'object') {
+      uid = second.uid ?? null;
+      atMs = second.atMs ?? null;
+    } else if (typeof third === 'number') {
+      uid = typeof second === 'string' ? second : null;
+      atMs = third;
+    } else if (typeof second === 'number') {
+      atMs = second;
+    } else if (typeof second === 'string') {
+      uid = second;
+    }
+    const at = Number(atMs) || this.now();
+    const id = String(callId);
+    this.lastHeartbeatMs.set(id, at);
+    const participant = String(uid || '').trim();
+    if (!participant) return;
+    const byUid = this.participantHeartbeatsMs.get(id) || new Map();
+    // The client reports what its own last attempt failed on, so a silent side can be told
+    // apart from a dead device in the log instead of being guessed at.
+    const diagnostics = (second && typeof second === 'object') ? second : {};
+    byUid.set(participant, {
+      atMs: at,
+      lastFailure: diagnostics.lastFailure ? String(diagnostics.lastFailure).slice(0, 64) : null,
+      failures: Number.isFinite(Number(diagnostics.failures)) ? Number(diagnostics.failures) : 0
+    });
+    this.participantHeartbeatsMs.set(id, byUid);
   }
 
   /** Track when a call entered RECONNECTING so the rejoin window has a start. */
@@ -98,6 +134,7 @@ export class CallStateSweeper {
 
   forget(callId) {
     this.lastHeartbeatMs.delete(String(callId));
+    this.participantHeartbeatsMs.delete(String(callId));
     this.reconnectingSinceMs.delete(String(callId));
   }
 
@@ -133,6 +170,31 @@ export class CallStateSweeper {
       const reference = heartbeatAt ?? acceptedAt;
       if (status === CALL_STATUS.ACTIVE && reference != null && now - reference >= zombieTimeoutMs) {
         actions.push({ callId, action: 'END', reason: 'ZOMBIE_CLEANUP', status: CALL_STATUS.ENDED });
+        continue;
+      }
+      // One side silent while the other is still beating: the call is not a zombie, but the
+      // silent side is gone and the payer must stop being charged for it. The mark is the
+      // moment silence became decisive, and the call is billed up to it, not up to this sweep.
+      const silenceTimeoutMs = Number(stateConfig.participantSilenceMs) || 120_000;
+      const byUid = this.participantHeartbeatsMs.get(callId);
+      if (status === CALL_STATUS.ACTIVE && byUid && byUid.size > 0) {
+        for (const [silentUid, beat] of byUid) {
+          const lastBeatAtMs = Number(beat?.atMs);
+          if (!Number.isFinite(lastBeatAtMs)) continue;
+          if (now - lastBeatAtMs < silenceTimeoutMs) continue;
+          actions.push({
+            callId,
+            action: 'END',
+            reason: 'PARTICIPANT_SILENT',
+            status: CALL_STATUS.ENDED,
+            silentUid,
+            lastBeatAtMs,
+            silentSinceMs: lastBeatAtMs + silenceTimeoutMs,
+            lastFailure: beat?.lastFailure || null,
+            failures: Number(beat?.failures || 0)
+          });
+          break;
+        }
       }
     }
     return actions;

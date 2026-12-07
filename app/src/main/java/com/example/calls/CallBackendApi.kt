@@ -150,7 +150,11 @@ interface CallBackendApi {
     @POST("api/calls/{callId}/heartbeat")
     suspend fun postCallHeartbeat(
         @Header("Authorization") bearerToken: String,
-        @Path("callId") callId: String
+        @Path("callId") callId: String,
+        // What the previous attempt failed on, so the server can tell a silent device from a
+        // dead one. Null means the last attempt succeeded.
+        @Header("X-HUH-Heartbeat-Failures") failures: Int?,
+        @Header("X-HUH-Heartbeat-Last-Failure") lastFailure: String?
     ): Response<Unit>
 
     @POST("api/calls/{callId}/telemetry")

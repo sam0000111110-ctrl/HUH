@@ -25,6 +25,11 @@ object CallHeartbeat {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
+    // Sent with the next beat so a side that is about to fall silent explains itself. A dead
+    // device never gets to send one, which is the distinction the server needs.
+    private var failures: Int = 0
+    private var lastFailure: String? = null
+
     fun isEnabled(): Boolean = CallReliabilityRuntime.isOn { it.stateMachine }
 
     fun start(callId: String) {
@@ -48,18 +53,39 @@ object CallHeartbeat {
     fun stop() {
         job?.cancel()
         job = null
+        failures = 0
+        lastFailure = null
     }
 
     private suspend fun send(callId: String) {
         val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
         val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
-        if (!allowed) return
+        if (!allowed) {
+            recordFailure("base-url-not-https")
+            return
+        }
         try {
             val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-            if (token.isNullOrBlank()) return
-            CallBackendApi.create(baseUrl).postCallHeartbeat("Bearer $token", callId)
+            if (token.isNullOrBlank()) {
+                recordFailure("no-token")
+                return
+            }
+            val response = CallBackendApi.create(baseUrl)
+                .postCallHeartbeat("Bearer $token", callId, failures.takeIf { it > 0 }, lastFailure)
+            if (response.isSuccessful) {
+                failures = 0
+                lastFailure = null
+            } else {
+                recordFailure(if (response.code() == 401) "http-401" else "http-${response.code()}")
+            }
         } catch (t: Throwable) {
+            recordFailure("network")
             Log.w(TAG, "heartbeat failed: ${t.message}")
         }
+    }
+
+    private fun recordFailure(code: String) {
+        failures += 1
+        lastFailure = code
     }
 }

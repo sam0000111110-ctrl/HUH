@@ -795,8 +795,17 @@ export class AuthoritativeCallEngine {
     return true;
   }
 
-  async endCall({ callId, actorId, finalStatus = null, reason = null, systemOverride = false }) {
-    const nowMs = this.now();
+  /**
+   * `endedAtMs` lets a server-side ending be timestamped at the moment the decision was made
+   * rather than at the moment the write happens. A call ended because a participant went
+   * silent is billed up to the silence mark, not up to the sweep that noticed it.
+   */
+  async endCall({ callId, actorId, finalStatus = null, reason = null, systemOverride = false, endedAtMs = null }) {
+    const wallClockMs = this.now();
+    const explicitEnd = Number(endedAtMs);
+    const nowMs = Number.isFinite(explicitEnd) && explicitEnd > 0
+      ? Math.min(explicitEnd, wallClockMs)
+      : wallClockMs;
     const call = this.calls.get(callId);
     if (!call) {
       throw new CallEngineError('CALL_NOT_FOUND', 'المكالمة غير موجودة', 404);
