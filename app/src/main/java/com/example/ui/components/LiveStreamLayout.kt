@@ -988,19 +988,24 @@ fun StreamChatMessagePill(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // User Tier / Level Badge
-            Surface(
-                color = if (message.isGift) AyerGold.copy(alpha = 0.25f) else AyerCyan.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.padding(end = 6.dp)
-            ) {
-                Text(
-                    text = if (message.isGift) "VIP" else "Lv.7",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (message.isGift) AyerGold else AyerCyan,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                )
+            // Sender level badge, only when this message carries the sender's real level. The
+            // pill used to stamp "Lv.7" on every ordinary message, so every viewer saw every
+            // other viewer at the same rank nobody had computed.
+            val level = message.senderLevel
+            if (message.isGift || level != null) {
+                Surface(
+                    color = if (message.isGift) AyerGold.copy(alpha = 0.25f) else AyerCyan.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.padding(end = 6.dp)
+                ) {
+                    Text(
+                        text = if (message.isGift) "VIP" else "Lv.$level",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (message.isGift) AyerGold else AyerCyan,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
             }
 
             // Sender Name
