@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AyerPrimary
 import kotlinx.coroutines.delay
 
+private const val TOKEN_REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000L
+
 class MainActivity : ComponentActivity() {
+    private var lastForcedTokenRefreshMs = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
@@ -71,6 +75,35 @@ class MainActivity : ComponentActivity() {
                     AppRootContent(firebaseAuth = firebaseAuth)
                 }
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        refreshIdTokenOnForeground()
+    }
+
+    /**
+     * Token hygiene each time the app comes back to the foreground.
+     *
+     * The ID token carries the account's claims - ageVerified, banned, vipActive, broadcastLevel -
+     * and a token minted before a claim changed keeps the old value until it expires, up to an
+     * hour. A claims write can also fail while the app is open (the purchase still succeeds, the
+     * badge write is logged), and without this the user would have to force-quit or wait out the
+     * token to see what they paid for. Refreshing on return to the foreground closes both, and
+     * hides nothing: a failed write is still logged server-side.
+     *
+     * Throttled to one forced refresh every few minutes, because a user who switches apps often
+     * would otherwise mint a token on every switch and Firebase rate-limits that.
+     */
+    private fun refreshIdTokenOnForeground() {
+        val now = System.currentTimeMillis()
+        if (now - lastForcedTokenRefreshMs < TOKEN_REFRESH_MIN_INTERVAL_MS) return
+        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull() ?: return
+        lastForcedTokenRefreshMs = now
+        user.getIdToken(true).addOnFailureListener {
+            // A stale token is not fatal: the cached one keeps working until it expires, and the
+            // next foreground tries again.
         }
     }
 

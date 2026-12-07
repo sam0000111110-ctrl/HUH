@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Admin, moderation and payout operations of AyerViewModel. Moved verbatim from
@@ -114,8 +115,16 @@ internal fun AyerViewModel.updateAgentCommissionFromAdmin(percent: Int) {
 
 internal fun AyerViewModel.refreshMyBadgeStatus() {
     viewModelScope.launch {
-        repository.fetchMyBadgeStatus().onSuccess {
-            _myBadgeStatus.value = it
+        repository.fetchMyBadgeStatus().onSuccess { status ->
+            val previousLevel = _myBadgeStatus.value?.currentLevel
+            _myBadgeStatus.value = status
+            // The level is a token claim and the server rewrites it when it changes, so a token
+            // minted before the change still carries the old level and the message chip would be
+            // refused until it expires. Refresh only when the level actually moved: a refresh on
+            // every poll would mint a new token for nothing.
+            if (previousLevel != null && previousLevel != status.currentLevel) {
+                runCatching { auth?.currentUser?.getIdToken(true)?.await() }
+            }
         }
     }
 }
