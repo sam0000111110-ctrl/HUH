@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gift animations and sounds are looked up at runtime from names the server's gift catalog supplies
+  ("gift_anim_<key>", "gift_<key>") through Resources.getIdentifier. The release build removes
+  unused resources (isShrinkResources = true) and cannot see a name that is only assembled at
+  runtime, so without this file a release build can ship without the gift animations and sounds
+  while every debug build works. Keep every raw resource.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/*" />
