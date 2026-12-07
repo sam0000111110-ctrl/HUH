@@ -183,7 +183,13 @@ data class LiveStreamRoom(
     // ago - a duration the app invented and displayed as the broadcast's age.
     val startedAt: Long? = null,
     val hostUid: String = "",
-    val roomName: String = ""
+    val roomName: String = "",
+    /**
+     * The room's liveness as the server reported it. Null when the payload did not say, and then
+     * the card draws no LIVE pill at all: an absent liveness must not look like a statement about
+     * liveness, and a pill is a claim that someone is broadcasting right now.
+     */
+    val status: String? = null
 )
 
 data class GiftItem(

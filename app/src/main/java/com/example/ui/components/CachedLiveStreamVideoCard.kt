@@ -285,16 +285,21 @@ fun CachedLiveStreamVideoCard(
     height: Dp = 230.dp,
     showMuteBadge: Boolean = true,
     showDetails: Boolean = true,
-    initCacheDelayMillis: Long = 350L,
+    /**
+     * Kept for the call sites that pass it, but zero by default: there is no player and no cache
+     * behind this card, so a waiting skeleton would flash for work nobody is doing.
+     */
+    initCacheDelayMillis: Long = 0L,
     onShareClick: (() -> Unit)? = null
 ) {
-    var isVideoCached by remember(stream.id) { mutableStateOf(false) }
+    // Start cached when there is nothing to wait for, so not even one skeleton frame is drawn.
+    var isVideoCached by remember(stream.id) { mutableStateOf(initCacheDelayMillis <= 0L) }
 
     LaunchedEffect(stream.id) {
         if (initCacheDelayMillis > 0) {
             delay(initCacheDelayMillis)
+            isVideoCached = true
         }
-        isVideoCached = true
     }
 
     Crossfade(
@@ -479,27 +484,31 @@ private fun LiveStreamVideoCardContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Surface(
-                        color = Color(0xFFD50000),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    // The pill claims someone is broadcasting right now. Only the server's own
+                    // status can make that claim; absent or anything else draws nothing at all.
+                    if (stream.status == "LIVE") {
+                        Surface(
+                            color = Color(0xFFD50000),
+                            shape = RoundedCornerShape(6.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = liveDotAlpha))
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "LIVE",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = liveDotAlpha))
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "LIVE",
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
                         }
                     }
 
