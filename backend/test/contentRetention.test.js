@@ -98,11 +98,14 @@ function baseDocs() {
     'reports/r1': { status: 'PENDING_REVIEW', streamId: 'stream_open', reporterId: OTHER },
     'reports/r2': { status: 'RESOLVED', streamId: 'stream_closed', reporterId: USER },
     'streams/s1': { hostUid: USER },
-    'calls/call1': { callerUid: USER },
+    // The fields the app actually writes: `callerId` and `calleeId`, not `callerUid`.
+    'calls/call1': { callerId: USER },
+    'calls/call2': { calleeId: USER },
     [`unlocks/m1_${USER}`]: { uid: USER },
     // Someone else's documents: the queries do not return them and nothing may touch them.
     'private_chats/c2/messages/m9': { senderId: OTHER },
-    'streams/s2': { hostUid: OTHER }
+    'streams/s2': { hostUid: OTHER },
+    'calls/call3': { callerId: OTHER, calleeId: 'uidThird1' }
   }));
 }
 
@@ -125,11 +128,13 @@ test('deleting the account removes the messages and media the user wrote, keeps 
   // The user's own resolved report and owned documents go.
   assert.ok(!docs.has('reports/r2'));
   assert.ok(!docs.has('streams/s1'));
-  assert.ok(!docs.has('calls/call1'));
+  assert.ok(!docs.has('calls/call1'), 'the call the user placed');
+  assert.ok(!docs.has('calls/call2'), 'the call the user received');
   assert.ok(!docs.has(`unlocks/m1_${USER}`));
   // Nothing of the other user's was touched.
   assert.ok(docs.has('private_chats/c2/messages/m9'));
   assert.ok(docs.has('streams/s2'));
+  assert.ok(docs.has('calls/call3'), 'a call between two other accounts');
 
   // The kept chat is written down before anything can forget it.
   const queued = [...docs.entries()].filter(([p]) => p.startsWith('content_purge_queue/'));
