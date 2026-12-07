@@ -174,11 +174,10 @@ fun WalletStoreScreen(
                                     color = HuhTheme.colors.textPrimary
                                 )
                             }
-                            Text(
-                                text = stringResource(R.string.wallet_usd_approx, String.format(Locale.US, "%.2f", balance / 250.0)),
-                                fontSize = 11.sp,
-                                color = HuhTheme.colors.textMuted
-                            )
+                            // No dollar figure next to the balance: coins cannot be cashed out
+                            // (the terms say so), and the old "≈ $X" line divided by 250 while the
+                            // cheapest pack sells 110 coins for $0.99, so it understated what the
+                            // balance cost by more than half.
                         }
 
                         Image(
