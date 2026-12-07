@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.effectiveAdminRole
-import java.util.Locale
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -89,7 +88,14 @@ internal fun AyerViewModel.requestBankPayout(
             ibanOrAccount = ibanOrAccount
         )
         if (res.isSuccess) {
-            _uiNotice.value = msg(R.string.vm_payout_requested_detail, amountCoins, String.format(Locale.US, "%.2f", amountCoins / 250.0))
+            // The route prices at coinsPerUsd from /api/pricing; a literal rate here disagreed with
+            // what the user was actually paid. No known rate means no figure, not a guess.
+            val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
+            _uiNotice.value = if (usd != null) {
+                msg(R.string.vm_payout_requested_detail, amountCoins, usd)
+            } else {
+                msg(R.string.vm_payout_requested_no_rate, amountCoins)
+            }
             onComplete(true)
         } else {
             _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_payout_request_failed)
@@ -172,14 +178,15 @@ internal fun AyerViewModel.recruitNewSubAgent(name: String, country: String) {
         return
     }
     viewModelScope.launch {
-        val res = repository.recruitSubAgentResult(name, country)
-        if (res.isSuccess) {
-            val notif = res.getOrNull()!!
-            _activeInAppNotification.value = notif
-            _uiNotice.value = msg(R.string.vm_subagent_registered, name)
-        } else {
-            _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_sub_agent_add_failed)
-        }
+        repository.recruitSubAgentResult(name, country)
+            // No `!!`: a success that carries nothing used to crash here instead of reporting.
+            .onSuccess { notif ->
+                _activeInAppNotification.value = notif
+                _uiNotice.value = msg(R.string.vm_subagent_registered, name)
+            }
+            .onFailure { err ->
+                _uiNotice.value = noticeFor(err, R.string.vm_sub_agent_add_failed)
+            }
     }
 }
 

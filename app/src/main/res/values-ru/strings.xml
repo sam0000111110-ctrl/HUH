@@ -1602,4 +1602,5 @@
     <string name="vm_translate_unchanged">Это сообщение не переведено.</string>
     <string name="live_moderation_disclosure">Во время трансляции кадр с вашей камеры время от времени отправляется в службу модерации, которая проверяет, что трансляция не нарушает правила.</string>
     <string name="vm_stream_disclosure_required">Подтвердите уведомление о модерации перед началом трансляции.</string>
+    <string name="vm_payout_requested_no_rate">Запрос на вывод %1$s монет отправлен на проверку администраторам 🏦</string>
 </resources>

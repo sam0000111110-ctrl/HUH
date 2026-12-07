@@ -1602,4 +1602,5 @@
     <string name="vm_translate_unchanged">यह संदेश अनुवादित नहीं हुआ।</string>
     <string name="live_moderation_disclosure">लाइव रहते हुए आपके कैमरे की एक तस्वीर थोड़ी-थोड़ी देर में एक मॉडरेशन सेवा को भेजी जाती है, जो जाँचती है कि स्ट्रीम नियमों के अनुसार है।</string>
     <string name="vm_stream_disclosure_required">लाइव जाने से पहले मॉडरेशन सूचना की पुष्टि करें।</string>
+    <string name="vm_payout_requested_no_rate">आपके %1$s कॉइन निकालने का अनुरोध व्यवस्थापक टीम के पास समीक्षा के लिए है 🏦</string>
 </resources>
