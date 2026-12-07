@@ -339,3 +339,25 @@ test('payout: the request amount is checked against real earnings', { skip }, as
   assert.equal(w.hostEarningsCoins + w.subAgentsEarningsCoins, earnings, 'no failed attempt moved the earnings');
   assert.equal(w.reservedPayoutCoins, 0);
 });
+
+test('payout: the Postgres summary reports the availability the payout check enforces', { skip }, async () => {
+  // A hold is what makes availability differ from the buckets, so this store runs with one.
+  const store = await createLedgerStore({ ...env, PAYOUT_SETTLEMENT_HOLD_HOURS: '48' });
+  const sender = await withCoins(store, uid('ps6'), 1000);
+  const host = await adult(store, uid('pay6'));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < 10; i++) {
+    await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `av6_${host}_${i}` });
+  }
+
+  const summary = await store.getWalletSummary(host);
+  assert.ok(summary.earningsAvailability, 'the Postgres summary carries the availability');
+  assert.ok(summary.earningsAvailability.unsettledCoins > 0, 'fresh earnings are inside the hold');
+  assert.equal(summary.earningsAvailability.availableEarningsCoins, 0, 'nothing is withdrawable yet');
+
+  await assert.rejects(
+    () => store.createPayoutRequest({ uid: host, amountCoins: 500, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' }),
+    (e) => e.code === 'EARNINGS_SETTLING' && e.details.availableEarnings === summary.earningsAvailability.availableEarningsCoins,
+    'the refusal quotes the number the summary showed'
+  );
+});

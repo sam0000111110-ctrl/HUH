@@ -57,6 +57,14 @@ data class BackendUserDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class EarningsAvailabilityDto(
+    val availableEarningsCoins: Int = 0,
+    val unsettledCoins: Int = 0,
+    val settlementHoldHours: Int = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class BackendWalletDto(
     val uid: String = "",
     val pointsBalance: Int = 0,
@@ -116,7 +124,10 @@ data class WalletSummaryResponseDto(
     val transactions: List<BackendLedgerEntryDto> = emptyList(),
     val featureFlags: FeatureFlagsDto = FeatureFlagsDto(),
     // Null when the server build predates subscriptions, which is the same as "not a member".
-    val subscription: SubscriptionStatusDto? = null
+    val subscription: SubscriptionStatusDto? = null,
+    // What is actually withdrawable right now, computed by the server. Null on a server build that
+    // predates it, and the screen then falls back to the earnings buckets it already has.
+    val earningsAvailability: EarningsAvailabilityDto? = null
 )
 
 @Keep

@@ -195,6 +195,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val subAgentsList: StateFlow<List<com.example.data.model.SubAgentItem>>
     val myPayouts: StateFlow<List<com.example.data.remote.PayoutRequestDto>>
 
+    /** What the server says is withdrawable now, hold included. Null until it says anything. */
+    val earningsAvailability: StateFlow<com.example.data.remote.EarningsAvailabilityDto?>
+
     private val aiTranslationService by lazy { com.example.ai.AiTranslationService() }
 
     internal val _adminAgeVerifications = MutableStateFlow<List<com.example.data.remote.AdminAgeVerificationItemDto>>(emptyList())
@@ -740,6 +743,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
         subAgentsList = repository.subAgents
         myPayouts = repository.myPayouts
+        earningsAvailability = repository.earningsAvailability
 
         callGovernanceManager = CallGovernanceManager(
             callDao = db.callDao(),
