@@ -250,7 +250,7 @@ fun InAppNotificationBanner(
                                         border = androidx.compose.foundation.BorderStroke(1.dp, AyerGold)
                                     ) {
                                         Text(
-                                            text = "+${notification.amountCoins} 💎",
+                                            text = "+${notification.amountCoins} 🪙",
                                             color = AyerGold,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -640,7 +640,7 @@ fun NotificationItemCard(
                             )
                         ) {
                             Text(
-                                text = "+${notification.amountCoins} 💎",
+                                text = "+${notification.amountCoins} 🪙",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when (notification.type) {
