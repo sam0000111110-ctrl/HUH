@@ -80,6 +80,7 @@ export class FirebaseAdminBridge {
     this._cachedAccessToken = null;
     this._cachedTokenExpiresAtMs = 0;
     this._scopedTokens = new Map(); // scope -> { token, expiresAtMs }
+    this._claimsWriteChains = new Map(); // uid -> the last queued claims write for that account
   }
 
   _resolveServiceAccount() {
@@ -480,7 +481,12 @@ export class FirebaseAdminBridge {
     try {
       const lookup = await this._callAccountsLookup({ localId: uid });
       if (!lookup || lookup.configured === false || lookup.skipped) return null;
-      const raw = lookup?.data?.users?.[0]?.customAttributes;
+      const users = lookup?.data?.users;
+      // No record for this uid is not "this account has no claims": treating it as {} let the
+      // write go ahead and replace whatever the account really had. It is unreadable, exactly
+      // like a failed lookup.
+      if (!Array.isArray(users) || users.length === 0) return null;
+      const raw = users[0]?.customAttributes;
       if (!raw) return {};
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -500,7 +506,22 @@ export class FirebaseAdminBridge {
    * If the current claims cannot be read the write is skipped rather than issued blind: a blind
    * write would wipe exactly the claims this is meant to protect.
    */
-  async syncUserClaims({
+  async syncUserClaims(params = {}) {
+    const uid = String(params?.uid || '');
+    if (!uid) return { skipped: true };
+    // Read-merge-write: two writes for the same account that interleave lose one of the fields,
+    // and the loser is usually a ban. Writes for one uid run one after the other in this process.
+    const prior = this._claimsWriteChains.get(uid) || Promise.resolve();
+    const run = prior.catch(() => {}).then(() => this._syncUserClaimsUnlocked(params));
+    this._claimsWriteChains.set(uid, run);
+    try {
+      return await run;
+    } finally {
+      if (this._claimsWriteChains.get(uid) === run) this._claimsWriteChains.delete(uid);
+    }
+  }
+
+  async _syncUserClaimsUnlocked({
     uid,
     ageVerified = null,
     status = null,
@@ -509,7 +530,6 @@ export class FirebaseAdminBridge {
     vipActive = null,
     broadcastLevel = null
   }) {
-    if (!uid) return { skipped: true };
     const existing = await this.currentUserClaims(uid);
     if (existing === null) {
       return { skipped: true, reason: 'claims-unreadable' };
