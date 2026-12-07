@@ -103,3 +103,22 @@ collaborators" ← "Require approval for all external contributors". وصلاح�
 لو الجهاز اتقفل والمتغير `1`: الـ workflow اسمه `CI fallback` بيشتغل على GitHub كل 10 دقايق، ولو لقى job مستني الـ runner أكتر من 10 دقايق بيلغي الـ run ويشغّل نفس الـ CI على GitHub، فـ "CI gate" بيطلع نتيجته على نفس الـ commit. ده اتكتب لكن لسه ما اتجربش فعليا.
 
 العزل: الكونتينر مالوش أي mount (لا oozox ولا classify-app ولا keystore ولا docker socket)، الـ PRs من fork وDependabot وأي تشغيل يدوي بتروح GitHub دايما.
+
+## قبل ما تقرا "no checks yet" على إنه "مستني"
+
+GitHub مابيعملش run لحدث `pull_request` لو ما قدرش يبني merge ref للـ PR، وده بيحصل لما
+يكون فيه تعارض مع `main`. النتيجة إن PR متعارض بيبان بالظبط زي PR لسه مابدأش: صفر runs،
+صفر check runs، ومفيش أي رسالة خطأ في أي مكان.
+
+فاسأل الـ API عن `mergeable` الأول:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  https://api.github.com/repos/sam0000111110-ctrl/HUH/pulls/<number> \
+  | jq '{mergeable, mergeable_state, draft}'
+```
+
+`mergeable: false` مع `mergeable_state: dirty` يعني تعارض: اعتبرها حمراء من غير ما تنتظر
+لوج، واعمل rebase على `main` قبل أي حاجة تانية. ملاحظة تانية من نفس النوع: commit فاضي
+(`--allow-empty`) مش بيشغّل run، فلو عايز تشغّل الفحوص على branch موجود استخدم
+`workflow_dispatch` على الـ ref بتاعه.
