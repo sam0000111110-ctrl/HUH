@@ -33,7 +33,12 @@
     {
       "collectionGroup": "calls",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "callerUid", "order": "ASCENDING" }]
+      "fields": [{ "fieldPath": "callerId", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "calls",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "calleeId", "order": "ASCENDING" }]
     },
     {
       "collectionGroup": "unlocks",

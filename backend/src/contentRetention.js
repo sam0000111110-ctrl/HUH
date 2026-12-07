@@ -33,7 +33,13 @@ export const PURGE_KIND_ACCOUNT_RETRY = 'ACCOUNT_CONTENT_RETRY';
 /** Collection groups and the field that ties a document to the account that owns it. */
 const OWNED_COLLECTIONS = [
   { collectionId: 'streams', fieldPath: 'hostUid' },
-  { collectionId: 'calls', fieldPath: 'callerUid' },
+  // The app writes call documents with `callerId` and `calleeId`
+  // (`FirestoreCallSignalingService.publishCallInvitation`). `callerUid` was never written by
+  // anything, so this query matched no document and a deleted account's call documents stayed in
+  // Firestore with its uid and display name in them. Both sides are queried: either party's
+  // deletion takes the document, because it names them both.
+  { collectionId: 'calls', fieldPath: 'callerId' },
+  { collectionId: 'calls', fieldPath: 'calleeId' },
   { collectionId: 'unlocks', fieldPath: 'uid' }
 ];
 
@@ -175,15 +181,18 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     }
   }
 
+  // Collected first, because two of these queries can name the same document.
+  const ownedPaths = new Set();
   for (const { collectionId, fieldPath } of OWNED_COLLECTIONS) {
     const paths = await pathsFor({ adminBridge, collectionId, fieldPath, uid, result });
-    for (const path of paths) {
-      try {
-        await adminBridge.deleteDocument({ path });
-        result.removedDocuments += 1;
-      } catch {
-        result.errors += 1;
-      }
+    for (const path of paths) ownedPaths.add(path);
+  }
+  for (const path of ownedPaths) {
+    try {
+      await adminBridge.deleteDocument({ path });
+      result.removedDocuments += 1;
+    } catch {
+      result.errors += 1;
     }
   }
 
