@@ -56,5 +56,11 @@ fun BadgeLevelDto.badgeDisplayName(): String =
  */
 fun candidateHeadline(name: String, age: Int?): String = if (age == null) name else "$name, $age"
 
+/**
+ * "Country • " when a country is known, nothing at all when it is not. An unknown country is never
+ * replaced with a guess, and never leaves a dangling separator on screen.
+ */
+fun countryWithSeparator(country: String): String = if (country.isBlank()) "" else "$country • "
+
 /** "Name (24)" for the call overlay, the bare name when the age is unknown. */
 fun participantHeadline(name: String, age: Int?): String = if (age == null) name else "$name ($age)"

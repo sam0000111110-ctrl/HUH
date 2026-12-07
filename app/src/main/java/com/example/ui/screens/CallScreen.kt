@@ -1142,7 +1142,16 @@ fun CallScreen(
             livekitRemoteVideoTrack = livekitRemoteTrack,
             livekitEngine = viewModel.callLiveKitEngine,
             participantName = session.participantName,
-            participantInfo = stringResource(R.string.call_info_line, session.participantCountry, if (session.isVideo) stringResource(R.string.call_info_video) else stringResource(R.string.call_info_audio)),
+            // An unknown country leaves no separator and no made-up place on screen.
+            participantInfo = if (session.participantCountry.isBlank()) {
+                if (session.isVideo) stringResource(R.string.call_info_video) else stringResource(R.string.call_info_audio)
+            } else {
+                stringResource(
+                    R.string.call_info_line,
+                    session.participantCountry,
+                    if (session.isVideo) stringResource(R.string.call_info_video) else stringResource(R.string.call_info_audio)
+                )
+            },
             participantAvatarRes = session.participantAvatarRes,
             callDurationSeconds = session.durationSeconds,
             callState = session.callState,

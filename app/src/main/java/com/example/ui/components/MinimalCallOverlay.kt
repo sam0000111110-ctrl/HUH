@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ActiveCallSession
 import com.example.data.model.CallQualityMode
+import com.example.ui.text.countryWithSeparator
 import com.example.ui.text.participantHeadline
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -276,7 +277,7 @@ fun MinimalCallOverlay(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "${callSession.participantCountry} • ",
+                                text = countryWithSeparator(callSession.participantCountry),
                                 color = Color.LightGray,
                                 fontSize = 12.sp
                             )
