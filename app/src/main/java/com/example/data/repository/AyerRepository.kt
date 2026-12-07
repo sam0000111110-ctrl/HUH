@@ -230,6 +230,18 @@ open class AyerRepository(
     val featureFlags = _featureFlags.asStateFlow()
 
     /**
+     * Turns the agency feature on for a test, and only for a test.
+     *
+     * It exists because a gate that cannot be turned on in a test is a gate nobody has seen pass:
+     * everything behind `agenciesEnabled` was untested for that reason. It must never be wired to a
+     * preference, a deep link or a remote flag - tests call it and nothing else does.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun setAgenciesEnabledForTesting(enabled: Boolean) {
+        _featureFlags.value = _featureFlags.value.copy(agenciesEnabled = enabled)
+    }
+
+    /**
      * The account's VIP membership as the server reports it. Null until the first wallet
      * refresh, which is why the store treats null as "not a member" rather than guessing.
      */
