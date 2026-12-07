@@ -541,7 +541,7 @@ fun AgenciesScreen(
         } else if (selectedTab == 1) {
             agenciesNotificationsTab(notifications, unreadNotificationCount, viewModel, onOpenNotificationCenter)
         } else {
-            agenciesPayoutsTab(featureFlags, myPayouts, showBankPayoutModalState, withdrawableCoins)
+            agenciesPayoutsTab(featureFlags, myPayouts, showBankPayoutModalState, withdrawableCoins, viewModel.coinsPerUsd())
         }
     }
 
@@ -926,8 +926,16 @@ fun AgenciesScreen(
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    // The rate comes from /api/pricing, the same number the payout route pays at.
+                    // Until the server answers there is no figure to show, so the line says the
+                    // coins and nothing about dollars.
+                    val withdrawableUsd = com.example.util.usdForCoins(withdrawableCoins, viewModel.coinsPerUsd())
                     Text(
-                        text = appCopy(R.string.agency_withdrawable_line, AppCopyKeys.WALLET_WITHDRAW_MINIMUM, withdrawableCoins, String.format("%.2f", withdrawableCoins / 250.0)),
+                        text = if (withdrawableUsd != null) {
+                            appCopy(R.string.agency_withdrawable_line, AppCopyKeys.WALLET_WITHDRAW_MINIMUM, withdrawableCoins, withdrawableUsd)
+                        } else {
+                            appCopy(R.string.agency_withdrawable_line_no_rate, AppCopyKeys.WALLET_WITHDRAW_MINIMUM, withdrawableCoins)
+                        },
                         fontSize = 12.sp,
                         color = AyerCyan
                     )

@@ -1,0 +1,91 @@
+package com.example.ui.screens
+
+import android.app.Application
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.R
+import com.example.data.remote.FeatureFlagsDto
+import com.example.ui.theme.AyerTheme
+import com.example.util.usdForCoins
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * H29, at the screen that shows the withdrawable balance in dollars.
+ *
+ * Both payout screens divided the coin balance by a literal 250. The payout route prices at
+ * `coinsPerUsd` from `GET /api/pricing`, whose own default is 100, so the figure on screen was
+ * only right while the server happened to use 250 - and when it did not, the screen promised an
+ * amount the server would never pay.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class PayoutUsdRateTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun theRateIsTheServersAndNotALiteral() {
+        assertEquals("1.00", usdForCoins(250, 250))
+        // The server's own default rate: 250 coins is $2.50, not $1.00.
+        assertEquals("2.50", usdForCoins(250, 100))
+        // A missing or nonsense rate is no figure at all: dividing by zero would be a crash and
+        // substituting a rate would be the same bug this finding is about.
+        assertNull(usdForCoins(250, 0))
+        assertNull(usdForCoins(250, null))
+        assertNull(usdForCoins(0, 100))
+    }
+
+    @Test
+    fun anUnknownRateShowsNoDollarLine() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val modal = mutableStateOf(false)
+        composeTestRule.setContent {
+            AyerTheme {
+                LazyColumn {
+                    agenciesPayoutsTab(
+                        featureFlags = FeatureFlagsDto(),
+                        myPayouts = emptyList(),
+                        showBankPayoutModalState = modal,
+                        withdrawableCoins = 250,
+                        coinsPerUsd = null
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_usd_equiv, "2.50")).assertDoesNotExist()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_coins_points, 250)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theWithdrawableFigureFollowsTheServerRate() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val modal = mutableStateOf(false)
+        composeTestRule.setContent {
+            AyerTheme {
+                LazyColumn {
+                    agenciesPayoutsTab(
+                        featureFlags = FeatureFlagsDto(),
+                        myPayouts = emptyList(),
+                        showBankPayoutModalState = modal,
+                        withdrawableCoins = 250,
+                        coinsPerUsd = 100
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_usd_equiv, "2.50")).assertIsDisplayed()
+    }
+}

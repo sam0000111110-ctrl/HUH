@@ -512,6 +512,7 @@
     <string name="agency_coins_points">%1$d نقطة</string>
     <string name="agency_usd_equiv">≈ $%1$s دولار أمريكي (الحد الأدنى للسحب 500 نقطة)</string>
     <string name="agency_withdrawable_line">الرصيد القابل للسحب: %1$d نقطة (≈ $%2$s)</string>
+    <string name="agency_withdrawable_line_no_rate">الرصيد القابل للسحب: %1$d نقطة</string>
     <string name="agency_payout_amount">%1$d نقطة (≈ $%2$s)</string>
     <string name="agency_payment_reference">مرجع الحوالة: %1$s</string>
     <string name="agency_reviewer_note">ملاحظة الإدارة: %1$s</string>

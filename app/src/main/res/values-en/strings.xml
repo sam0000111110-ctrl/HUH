@@ -512,6 +512,7 @@
     <string name="agency_coins_points">%1$d points</string>
     <string name="agency_usd_equiv">≈ $%1$s USD (minimum withdrawal 500 points)</string>
     <string name="agency_withdrawable_line">Withdrawable balance: %1$d points (≈ $%2$s)</string>
+    <string name="agency_withdrawable_line_no_rate">Withdrawable balance: %1$d points</string>
     <string name="agency_payout_amount">%1$d points (≈ $%2$s)</string>
     <string name="agency_payment_reference">Transfer reference: %1$s</string>
     <string name="agency_reviewer_note">Team note: %1$s</string>

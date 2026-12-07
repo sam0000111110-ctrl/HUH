@@ -512,6 +512,7 @@
     <string name="agency_coins_points">%1$d puan</string>
     <string name="agency_usd_equiv">≈ $%1$s (en az çekim 500 puan)</string>
     <string name="agency_withdrawable_line">Çekilebilir bakiye: %1$d puan (≈ $%2$s)</string>
+    <string name="agency_withdrawable_line_no_rate">Çekilebilir bakiye: %1$d puan</string>
     <string name="agency_payout_amount">%1$d puan (≈ $%2$s)</string>
     <string name="agency_payment_reference">Havale referansı: %1$s</string>
     <string name="agency_reviewer_note">Yönetim notu: %1$s</string>
