@@ -70,6 +70,7 @@ object FirestoreClients {
             val firestore = FirebaseFirestore.getInstance(dbId)
             firestore.terminate().await()
             firestore.clearPersistence().await()
+            Unit
         }.onFailure { error ->
             Log.w(TAG, "Could not clear the Firestore cache on sign-out; signing out anyway", error)
         }.also {
