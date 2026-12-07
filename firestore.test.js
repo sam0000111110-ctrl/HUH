@@ -627,3 +627,37 @@ test("A live chat message cannot carry a VIP sticker label, but ordinary bracket
   await assertFails(post("m11", "⚡ [AYER UNSTOPPABLE] ⚡"));
   await assertFails(post("m12", "hello [VIP HOST KING] there"));
 });
+
+test("A message may only carry the entitlement and level its sender's token claims allow", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const plainDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const vipDb = testEnv.authenticatedContext(BOB_UID, { vipActive: true, broadcastLevel: 3 }).firestore();
+  const demotedDb = testEnv.authenticatedContext(BOB_UID, { vipActive: false, broadcastLevel: 3 }).firestore();
+  await assertSucceeds(
+    aliceDb.collection("streams").doc("stream_claims").set({
+      hostId: ALICE_UID,
+      title: "Claims",
+      roomName: "lk_stream_claims",
+      status: "LIVE",
+    })
+  );
+  const post = (db, id, extra) =>
+    db.collection("streams").doc("stream_claims").collection("messages").doc(id).set({
+      senderId: BOB_UID,
+      senderName: "Bob",
+      originalText: "hello",
+      ...extra,
+    });
+
+  // Absence is always allowed: this is what makes the rule deployable before the client ships.
+  await assertSucceeds(post(plainDb, "c1", {}));
+  // A claim the sender does not hold cannot be claimed on the message.
+  await assertFails(post(plainDb, "c2", { senderVip: true }));
+  await assertFails(post(demotedDb, "c3", { senderVip: true }));
+  await assertSucceeds(post(vipDb, "c4", { senderVip: true }));
+  // The level must equal the token's level exactly.
+  await assertFails(post(plainDb, "c5", { senderLevel: 3 }));
+  await assertFails(post(vipDb, "c6", { senderLevel: 4 }));
+  await assertSucceeds(post(vipDb, "c7", { senderLevel: 3 }));
+  await assertSucceeds(post(plainDb, "c8", { senderLevel: 0 }));
+});
