@@ -503,8 +503,13 @@ fun LiveStreamBrowseList(
         if (showStartBroadcastDialog) {
             // The gate the sampler reads. Once accepted it stays accepted on this device, so the
             // sentence is shown without a box to tick again.
-            val disclosureAlreadyAccepted = remember { ModerationDisclosure.hasAccepted(context) }
-            var disclosureChecked by remember { mutableStateOf(disclosureAlreadyAccepted) }
+            val broadcastUid = viewModel.currentUserUid()
+            val disclosureAlreadyAccepted = remember(broadcastUid) {
+                ModerationDisclosure.hasAccepted(context, broadcastUid)
+            }
+            // Never pre-ticked: an answer given by whoever used this phone last must not start
+            // someone else's camera.
+            var disclosureChecked by remember(broadcastUid) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = { showStartBroadcastDialog = false },
                 title = {
@@ -561,7 +566,7 @@ fun LiveStreamBrowseList(
                         enabled = disclosureChecked,
                         onClick = {
                             showStartBroadcastDialog = false
-                            ModerationDisclosure.recordAccepted(context)
+                            ModerationDisclosure.recordAccepted(context, broadcastUid)
                             viewModel.startUserLiveStream(
                                 title = broadcastTitle.ifBlank { context.getString(R.string.live_my_stream) },
                                 category = broadcastCategory

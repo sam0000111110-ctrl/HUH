@@ -27,7 +27,8 @@ internal fun AyerViewModel.startStreamModerationSampling(streamId: String) {
         val track = withTimeoutOrNull(20_000) {
             callLiveKitEngine.localVideoTrack.filterNotNull().first()
         } ?: return@launch
-        val disclosureAccepted = com.example.util.ModerationDisclosure.hasAccepted(getApplication())
+        val disclosureAccepted =
+            com.example.util.ModerationDisclosure.hasAccepted(getApplication(), currentUserUid())
         streamModerationSampler.start(track, disclosureAccepted) { base64Jpeg ->
             val result = repository.submitModerationSample(
                 streamId = streamId,

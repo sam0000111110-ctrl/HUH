@@ -20,19 +20,31 @@ class ModerationDisclosureTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    private val uid = "uid-sam"
+
     @Test
     fun `frames are not accepted before the user has been told`() {
-        assertFalse(ModerationDisclosure.hasAccepted(context))
+        assertFalse(ModerationDisclosure.hasAccepted(context, uid))
+        assertFalse("an unknown uid has answered nothing", ModerationDisclosure.hasAccepted(context, ""))
     }
 
     @Test
     fun `an accepted disclosure stays accepted across a restart`() {
-        ModerationDisclosure.recordAccepted(context)
+        ModerationDisclosure.recordAccepted(context, uid)
         val stored = context.getSharedPreferences("ayer_moderation_disclosure", Context.MODE_PRIVATE)
         assertTrue(
             "the answer has to be on disk, or the next broadcast asks again from a blank slate",
-            stored.getBoolean("frames_disclosure_accepted", false)
+            stored.getBoolean("frames_disclosure_accepted_$uid", false)
         )
-        assertTrue(ModerationDisclosure.hasAccepted(context))
+        assertTrue(ModerationDisclosure.hasAccepted(context, uid))
+    }
+
+    @Test
+    fun `another account on the same phone has not accepted anything`() {
+        ModerationDisclosure.recordAccepted(context, uid)
+        assertFalse(
+            "the next person on this phone must see the notice for themselves",
+            ModerationDisclosure.hasAccepted(context, "uid-someone-else")
+        )
     }
 }

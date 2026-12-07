@@ -10,19 +10,26 @@ import android.content.Context
  * broadcast start screen says it plainly and records the answer here. The sampler takes this answer
  * as a required argument, so the notice and the gate cannot drift apart: no acceptance, no frames.
  *
- * It is per device rather than per account: the disclosure is about this camera and this app.
+ * It is keyed by the signed-in uid, not per device: the camera and the person change together, so
+ * on a shared phone the next account has to see the sentence and answer for itself instead of
+ * inheriting an answer the previous person gave.
  */
 object ModerationDisclosure {
 
     private const val PREFS_NAME = "ayer_moderation_disclosure"
-    private const val KEY_ACCEPTED = "frames_disclosure_accepted"
+    private const val KEY_PREFIX = "frames_disclosure_accepted_"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun hasAccepted(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCEPTED, false)
+    private fun key(uid: String) = KEY_PREFIX + uid
 
-    fun recordAccepted(context: Context) {
-        prefs(context).edit().putBoolean(KEY_ACCEPTED, true).commit()
+    /** False for an unknown uid: nobody has been told anything about this account yet. */
+    fun hasAccepted(context: Context, uid: String): Boolean =
+        uid.isNotBlank() && prefs(context).getBoolean(key(uid), false)
+
+    fun recordAccepted(context: Context, uid: String) {
+        if (uid.isBlank()) return
+        prefs(context).edit().putBoolean(key(uid), true).commit()
     }
 }
