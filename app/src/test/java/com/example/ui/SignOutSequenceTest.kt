@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Looper
+import java.time.Duration
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.room.Room
@@ -57,11 +58,15 @@ class SignOutSequenceTest {
         return shadowOf(manager).allNotifications
     }
 
+    /**
+     * Runs the main looper forward in virtual time. Advancing time, not just draining due tasks,
+     * is what lets the bounded push-registration wait in the sequence time out: without it the
+     * sign-out would sit on that timeout forever in this harness.
+     */
     private fun idleUntil(done: () -> Boolean) {
-        repeat(200) {
+        repeat(100) {
             if (done()) return
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         }
     }
 
