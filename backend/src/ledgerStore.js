@@ -15,7 +15,7 @@ import { buildPostgresSsl } from './postgresSsl.js';
 import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
-import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
+import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, LEADERBOARD_LIMITS, RANK_LIMITS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
 import { resolveSubscriptionPlan } from './subscriptions.js';
 const __filename = fileURLToPath(import.meta.url);
@@ -212,6 +212,44 @@ export const MAX_PAID_MEDIA_COINS = 1000;
 // The gift prices as shipped. NOT a pricing source any more: gifts are priced from the live
 // `gift_catalog` table (admin panel). This constant stays as the reference the seeded catalog
 // is checked against, so a seed change that silently re-prices an existing gift is caught.
+/**
+ * One row of the creator leaderboard, built from the score the tier table already uses. Every
+ * field is a fact this server holds: a position, a display name, a country code, the score and
+ * the tier it resolves to. There is no follower count and no live badge because nothing here
+ * computes either, and a made-up number is worse than a missing one.
+ */
+function shapeLeaderboardEntry({ uid, displayName, countryCode, score, position }, tiers) {
+  const resolved = resolveRankTier(score, tiers);
+  return {
+    position,
+    uid,
+    displayName: String(displayName || '').slice(0, 60),
+    countryCode: String(countryCode || '').slice(0, 4),
+    tier: resolved.tier,
+    tierName: resolved.name,
+    tierNameEn: resolved.nameEn || '',
+    score: resolved.score
+  };
+}
+
+/** The page plus the caller's own position, and the floor below which there is no ranking. */
+function shapeLeaderboardResponse({ entries, totalRanked, me }) {
+  return {
+    entries,
+    totalRanked,
+    minimumRequired: LEADERBOARD_LIMITS.minimumRanked,
+    rankable: totalRanked >= LEADERBOARD_LIMITS.minimumRanked,
+    me: me || null
+  };
+}
+
+/** A page size for the leaderboard that the caller cannot push past. */
+function clampLeaderboardLimit(limit) {
+  const n = Math.floor(Number(limit));
+  if (!Number.isFinite(n) || n <= 0) return LEADERBOARD_LIMITS.defaultLimit;
+  return Math.min(LEADERBOARD_LIMITS.maxLimit, n);
+}
+
 export const SERVER_GIFT_CATALOG = Object.freeze({
   gift_rose: Object.freeze({ giftId: 'gift_rose', name: 'وردة حمراء 🌹', coinsCost: 5 }),
   gift_heart: Object.freeze({ giftId: 'gift_heart', name: 'قلب نيون 💖', coinsCost: 15 }),
@@ -754,6 +792,37 @@ export class MemoryLedgerStore {
         giftDiscountPercent: this._giftDiscountPercentFor(uid),
         inputs
       };
+    });
+  }
+
+  /**
+   * The creator leaderboard, over the same inputs `getUserRank` scores: coins ever credited,
+   * coins ever spent, gifts sent, gifts received and calls completed. An account that has done
+   * none of those scores zero and is left off; a profile its owner keeps private is never
+   * listed; a deleted, suspended or banned account is not ranked.
+   */
+  async getCreatorLeaderboard({ limit, viewerUid = null } = {}) {
+    return this._withLock(() => {
+      const safeLimit = clampLeaderboardLimit(limit);
+      const rows = [];
+      for (const [uid, user] of this.users) {
+        if (uid === PLATFORM_TREASURY_UID) continue;
+        if (user.deletedAt) continue;
+        if (String(user.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') continue;
+        if (String(user.profileVisibility || 'PUBLIC').toUpperCase() === 'PRIVATE') continue;
+        const score = computeRankScore(this._rankInputsFor(uid), this.rankWeights);
+        if (score <= 0) continue;
+        rows.push({ uid, displayName: user.displayName, countryCode: user.countryCode, score });
+      }
+      rows.sort((a, b) => (b.score - a.score) || (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0));
+      const ranked = rows.map((row, index) => ({ ...row, position: index + 1 }));
+      const entries = ranked.slice(0, safeLimit).map((row) => shapeLeaderboardEntry(row, this.rankTiers));
+      const viewer = viewerUid ? ranked.find((row) => row.uid === viewerUid) : null;
+      return shapeLeaderboardResponse({
+        entries,
+        totalRanked: ranked.length,
+        me: viewer ? shapeLeaderboardEntry(viewer, this.rankTiers) : null
+      });
     });
   }
 
@@ -3659,6 +3728,83 @@ export class PostgresLedgerStore {
         giftDiscountPercent: this.rankGiftDiscountEnabled ? giftDiscountPercentForIndex(index) : 0,
         inputs
       };
+    });
+  }
+
+  /**
+   * The creator leaderboard in one statement. The score is the same arithmetic as
+   * `computeRankScore`, spelled out in SQL so the ordering and the positions are the database's
+   * and a page does not depend on how many rows the process happens to hold. Only the page and
+   * the viewer's own row come back, and the viewer's row comes back even when it is far outside
+   * the page, so the card can say where the account stands.
+   */
+  async getCreatorLeaderboard({ limit, viewerUid = null } = {}) {
+    const safeLimit = clampLeaderboardLimit(limit);
+    return this._withTx(async (c) => {
+      const tiers = await this._getRankTiersTx(c);
+      const w = this.rankWeights || DEFAULT_RANK_WEIGHTS;
+      const res = await c.query(
+        `WITH totals AS (
+           SELECT w.uid,
+                  GREATEST(COALESCE(w.total_accumulated_points, 0), 0)::bigint AS purchased,
+                  GREATEST(COALESCE(w.total_points_spent, 0), 0)::bigint AS spent,
+                  COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_SENT' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_sent,
+                  COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_RECEIVED' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_received,
+                  COALESCE(SUM(CASE WHEN d.activity_type = 'MATCH_COMPLETED' THEN d.activity_count ELSE 0 END), 0)::bigint AS calls_completed
+             FROM wallet_accounts w
+             LEFT JOIN daily_activity_counters d ON d.uid = w.uid
+            GROUP BY w.uid, w.total_accumulated_points, w.total_points_spent
+         ), scored AS (
+           SELECT t.uid,
+                  LEAST($6::bigint,
+                        t.purchased * $1::bigint + t.spent * $2::bigint + t.gifts_sent * $3::bigint
+                        + t.gifts_received * $4::bigint + t.calls_completed * $5::bigint) AS score
+             FROM totals t
+             JOIN users u ON u.uid = t.uid
+            WHERE t.uid <> $7
+              AND u.deleted_at IS NULL
+              AND u.status = 'ACTIVE'
+              AND u.profile_visibility <> 'PRIVATE'
+         ), ranked AS (
+           SELECT s.uid, s.score,
+                  ROW_NUMBER() OVER (ORDER BY s.score DESC, s.uid ASC) AS position,
+                  COUNT(*) OVER () AS total_ranked
+             FROM scored s
+            WHERE s.score > 0
+         )
+         SELECT r.uid, r.score, r.position, r.total_ranked, u.display_name, u.country_code
+           FROM ranked r
+           JOIN users u ON u.uid = r.uid
+          WHERE r.position <= $8 OR r.uid = $9
+          ORDER BY r.position`,
+        [
+          Number(w.purchasedCoins) || 0,
+          Number(w.spentCoins) || 0,
+          Number(w.giftSent) || 0,
+          Number(w.giftReceived) || 0,
+          Number(w.callCompleted) || 0,
+          RANK_LIMITS.maxScore,
+          PLATFORM_TREASURY_UID,
+          safeLimit,
+          viewerUid || ''
+        ]
+      );
+      const rows = res.rows || [];
+      const totalRanked = rows.length ? Number(rows[0].total_ranked) || 0 : 0;
+      const entries = [];
+      let me = null;
+      for (const row of rows) {
+        const shaped = shapeLeaderboardEntry({
+          uid: row.uid,
+          displayName: row.display_name,
+          countryCode: row.country_code,
+          score: Number(row.score) || 0,
+          position: Number(row.position) || 0
+        }, tiers);
+        if (shaped.position <= safeLimit) entries.push(shaped);
+        if (viewerUid && row.uid === viewerUid) me = shaped;
+      }
+      return shapeLeaderboardResponse({ entries, totalRanked, me });
     });
   }
 

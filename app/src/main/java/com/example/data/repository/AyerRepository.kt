@@ -818,34 +818,17 @@ class AyerRepository(
         return false
     }
 
-    suspend fun getCreatorsLeaderboard(
-        scope: LeaderboardScope,
-        timeframe: LeaderboardTimeframe,
-        userAccumulatedPoints: Int
-    ): List<CreatorLeaderboardItem> {
-        val user = userDao.getUserProfileSync() ?: return emptyList()
-        if (scope == LeaderboardScope.AGENCY && user.agencyName.isBlank()) {
-            return emptyList()
-        }
-        val factor = when (timeframe) {
-            LeaderboardTimeframe.TODAY -> 0.25f
-            LeaderboardTimeframe.THIS_WEEK -> 0.6f
-            LeaderboardTimeframe.ALL_TIME -> 1.0f
-        }
-        return listOf(
-            CreatorLeaderboardItem(
-                rank = 1,
-                id = user.uid.ifBlank { "user_self" },
-                name = user.name.ifBlank { "حسابك" },
-                country = user.country.ifBlank { "غير محدد" },
-                countryCode = user.countryCode.ifBlank { "SA" },
-                agencyName = user.agencyName.ifBlank { "بدون وكالة" },
-                pointsAccumulated = (userAccumulatedPoints * factor).toInt(),
-                followersCount = 0,
-                isLiveNow = false,
-                isCurrentUser = true
-            )
-        )
+    /**
+     * The creator leaderboard as the server ranks it, plus this account's own position. Null
+     * means the read failed, which the card shows as a retry; an empty page is a different
+     * answer and comes back with `rankable = false`.
+     */
+    suspend fun fetchCreatorLeaderboard(limit: Int = 20): com.example.data.remote.CreatorLeaderboardResponseDto? {
+        val api = platformApi ?: return null
+        val bearer = getBearerHeader() ?: return null
+        val res = runCatching { api.getCreatorLeaderboard(bearer, limit) }.getOrNull() ?: return null
+        if (!res.isSuccessful) return null
+        return res.body()
     }
 
     suspend fun updateAccountSettings(

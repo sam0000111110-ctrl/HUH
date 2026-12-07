@@ -40,6 +40,36 @@ data class RankDto(
     val giftDiscountPercent: Int = 0
 )
 
+/**
+ * One row of the creator leaderboard, exactly as the server computes it: a position over the
+ * rank score, the score itself, and the tier that score resolves to. There is no follower count
+ * and no live badge because the server does not compute either.
+ */
+@JsonClass(generateAdapter = true)
+data class CreatorLeaderboardEntryDto(
+    val position: Int = 0,
+    val uid: String = "",
+    val displayName: String = "",
+    val countryCode: String = "",
+    val tier: String = "",
+    val tierName: String = "",
+    val tierNameEn: String = "",
+    val score: Long = 0
+)
+
+/**
+ * The page, the caller's own position even when it falls outside the page, and the floor the
+ * server sets under which there is no ranking to show yet.
+ */
+@JsonClass(generateAdapter = true)
+data class CreatorLeaderboardResponseDto(
+    val entries: List<CreatorLeaderboardEntryDto> = emptyList(),
+    val totalRanked: Int = 0,
+    val minimumRequired: Int = 0,
+    val rankable: Boolean = false,
+    val me: CreatorLeaderboardEntryDto? = null
+)
+
 @JsonClass(generateAdapter = true)
 data class RankTierDto(
     val tier: String = "",

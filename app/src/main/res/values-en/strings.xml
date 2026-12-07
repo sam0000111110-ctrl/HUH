@@ -1324,6 +1324,12 @@
     <string name="lb_you">You</string>
     <string name="lb_cta_share">Go live and take part daily to climb to the top</string>
     <string name="lb_your_points">Your counted points</string>
+    <string name="lb_empty_title">No ranking yet</string>
+    <string name="lb_empty_body">The ranking appears once the server has ranked at least %1$d creators.</string>
+    <string name="lb_error">Could not load the ranking</string>
+    <string name="lb_retry">Try again</string>
+    <string name="lb_you_are">You are #%1$d</string>
+    <string name="lb_unknown_creator">HUH member</string>
     <string name="nc_title">Notifications</string>
     <string name="nc_close">Close</string>
     <string name="nc_subtitle">Creator and agent alerts</string>

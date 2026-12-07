@@ -918,6 +918,14 @@ export function createCallServer({
         return sendJson(res, 200, { rank, tiers: await activeLedger.getRankTiers() });
       }
 
+      // The creator leaderboard: real positions over the same rank score /api/ranks/me reports,
+      // plus the caller's own position when it falls outside the page. The page size is clamped
+      // by the ledger, so a caller cannot ask for the whole table.
+      if (method === 'GET' && pathname === '/api/ranks/leaderboard') {
+        const limit = Number(parsedUrl.searchParams.get('limit') || '20');
+        return sendJson(res, 200, await activeLedger.getCreatorLeaderboard({ limit, viewerUid: user.uid }));
+      }
+
       // Wallet, gift and paid-media routes live in src/routes/wallet.js. The pipeline
       // above (auth, App Check, rate limit, gate state) is shared with every route, so
       // only the handler bodies moved.

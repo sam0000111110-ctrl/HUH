@@ -1324,6 +1324,12 @@
     <string name="lb_you">Kamu</string>
     <string name="lb_cta_share">Siaran langsung dan ikut setiap hari untuk naik ke puncak</string>
     <string name="lb_your_points">Poin yang dihitung</string>
+    <string name="lb_empty_title">Peringkat belum tersedia</string>
+    <string name="lb_empty_body">Peringkat muncul setelah server menilai setidaknya %1$d kreator.</string>
+    <string name="lb_error">Gagal memuat peringkat</string>
+    <string name="lb_retry">Coba lagi</string>
+    <string name="lb_you_are">Kamu di peringkat %1$d</string>
+    <string name="lb_unknown_creator">Anggota HUH</string>
     <string name="nc_title">Notifikasi</string>
     <string name="nc_close">Tutup</string>
     <string name="nc_subtitle">Peringatan kreator dan agen</string>

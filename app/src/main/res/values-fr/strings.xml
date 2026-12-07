@@ -1324,6 +1324,12 @@
     <string name="lb_you">Toi</string>
     <string name="lb_cta_share">Diffuse et participe chaque jour pour grimper dans le classement</string>
     <string name="lb_your_points">Tes points comptés</string>
+    <string name="lb_empty_title">Pas encore de classement</string>
+    <string name="lb_empty_body">Le classement apparaît dès que le serveur a classé au moins %1$d créateurs.</string>
+    <string name="lb_error">Impossible de charger le classement</string>
+    <string name="lb_retry">Réessayer</string>
+    <string name="lb_you_are">Vous êtes n°%1$d</string>
+    <string name="lb_unknown_creator">Membre HUH</string>
     <string name="nc_title">Notifications</string>
     <string name="nc_close">Fermer</string>
     <string name="nc_subtitle">Alertes créateurs et agents</string>

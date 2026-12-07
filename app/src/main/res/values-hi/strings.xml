@@ -1324,6 +1324,12 @@
     <string name="lb_you">आप</string>
     <string name="lb_cta_share">ऊपर पहुँचने के लिए रोज़ लाइव जाएँ और भाग लें</string>
     <string name="lb_your_points">आपके गिने गए अंक</string>
+    <string name="lb_empty_title">अभी कोई रैंकिंग नहीं</string>
+    <string name="lb_empty_body">रैंकिंग तब दिखती है जब सर्वर कम से कम %1$d क्रिएटर को रैंक कर लेता है।</string>
+    <string name="lb_error">रैंकिंग लोड नहीं हो सकी</string>
+    <string name="lb_retry">फिर कोशिश करें</string>
+    <string name="lb_you_are">आप %1$dवें स्थान पर हैं</string>
+    <string name="lb_unknown_creator">HUH सदस्य</string>
     <string name="nc_title">सूचनाएँ</string>
     <string name="nc_close">बंद करें</string>
     <string name="nc_subtitle">क्रिएटर और एजेंट अलर्ट</string>

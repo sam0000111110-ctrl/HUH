@@ -1324,6 +1324,12 @@
     <string name="lb_you">أنت</string>
     <string name="lb_cta_share">شارك بالبثوث والتفاعل اليومي لتصعد للمراكز الأولى</string>
     <string name="lb_your_points">نقاطك المحسوبة</string>
+    <string name="lb_empty_title">لا يوجد ترتيب بعد</string>
+    <string name="lb_empty_body">يظهر الترتيب بعد أن يصنّف الخادم %1$d مبدعين على الأقل.</string>
+    <string name="lb_error">تعذر تحميل الترتيب</string>
+    <string name="lb_retry">إعادة المحاولة</string>
+    <string name="lb_you_are">أنت في المركز %1$d</string>
+    <string name="lb_unknown_creator">عضو HUH</string>
     <string name="nc_title">الإشعارات</string>
     <string name="nc_close">إغلاق</string>
     <string name="nc_subtitle">تنبيهات المؤثرين والوكلاء</string>

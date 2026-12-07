@@ -1324,6 +1324,12 @@
     <string name="lb_you">Sen</string>
     <string name="lb_cta_share">Zirveye çıkmak için her gün yayına katıl</string>
     <string name="lb_your_points">Sayılan puanların</string>
+    <string name="lb_empty_title">Henüz sıralama yok</string>
+    <string name="lb_empty_body">Sıralama, sunucu en az %1$d içerik üreticisini derecelendirdiğinde görünür.</string>
+    <string name="lb_error">Sıralama yüklenemedi</string>
+    <string name="lb_retry">Tekrar dene</string>
+    <string name="lb_you_are">%1$d. sıradasın</string>
+    <string name="lb_unknown_creator">HUH üyesi</string>
     <string name="nc_title">Bildirimler</string>
     <string name="nc_close">Kapat</string>
     <string name="nc_subtitle">İçerik üreticisi ve temsilci uyarıları</string>
