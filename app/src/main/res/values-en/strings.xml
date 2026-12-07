@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d free</string>
     <string name="profile_avatar">Profile photo</string>
     <string name="profile_location_age">📍 %1$s • %2$d years</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">Available balance</string>
     <string name="profile_stat_total_earned">Total coins earned</string>
     <string name="profile_stat_spent">Coins spent</string>

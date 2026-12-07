@@ -49,3 +49,12 @@ fun BadgeLevelDto.badgeDisplayName(): String =
         nameAr = nameAr,
         nameEn = nameEn
     )
+
+/**
+ * "Name, 24" when the age is known, the bare name when it is not. Nothing here invents an age:
+ * an unknown one is simply not drawn.
+ */
+fun candidateHeadline(name: String, age: Int?): String = if (age == null) name else "$name, $age"
+
+/** "Name (24)" for the call overlay, the bare name when the age is unknown. */
+fun participantHeadline(name: String, age: Int?): String = if (age == null) name else "$name ($age)"

@@ -761,7 +761,7 @@ class FirestoreChatService(private val context: Context) {
                             id = doc.id,
                             name = doc.getString("name") ?: "مستخدم HUH",
                             country = doc.getString("country") ?: "العالم",
-                            age = (doc.getLong("age") ?: 24L).toInt(),
+                            age = doc.getLong("age")?.toInt(),
                             status = status,
                             lastMessage = doc.getString("lastMessage") ?: "",
                             unreadCount = (doc.getLong("unreadCount") ?: 0L).toInt(),

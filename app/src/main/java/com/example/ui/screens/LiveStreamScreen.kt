@@ -924,7 +924,8 @@ fun LiveRoomViewer(
                         val host = com.example.data.model.MatchCandidate(
                             id = stream.hostUid.ifBlank { "host_${stream.id}" },
                             name = stream.hostName,
-                            age = 25,
+                            // The stream model carries no host age, so none is shown.
+                            age = null,
                             country = stream.hostCountry,
                             countryCode = stream.hostCountryCode,
                             gender = "ANY",

@@ -66,6 +66,7 @@
     <string name="wallet_pack_bonus">+%1$d मुफ़्त</string>
     <string name="profile_avatar">प्रोफ़ाइल फ़ोटो</string>
     <string name="profile_location_age">📍 %1$s • %2$d वर्ष</string>
+    <string name="location_only">📍 %1$s</string>
     <string name="profile_stat_balance">उपलब्ध बैलेंस</string>
     <string name="profile_stat_total_earned">कुल अर्जित कॉइन</string>
     <string name="profile_stat_spent">खर्च किए कॉइन</string>
