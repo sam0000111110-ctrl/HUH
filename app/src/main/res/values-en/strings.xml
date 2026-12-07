@@ -1603,4 +1603,5 @@
     <string name="vm_translate_unchanged">This message was not translated.</string>
     <string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every so often to a content moderation service that checks the stream follows the rules.</string>
     <string name="vm_stream_disclosure_required">Confirm the moderation notice before going live.</string>
+    <string name="vm_payout_requested_no_rate">Your request to withdraw %1$s coins is with the admin team for review 🏦</string>
 </resources>

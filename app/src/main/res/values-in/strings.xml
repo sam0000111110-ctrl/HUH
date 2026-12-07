@@ -1603,4 +1603,5 @@
     <string name="vm_translate_unchanged">Pesan ini tidak diterjemahkan.</string>
     <string name="live_moderation_disclosure">Saat Anda live, satu bingkai dari kamera Anda dikirim secara berkala ke layanan moderasi konten yang memeriksa apakah siaran sesuai aturan.</string>
     <string name="vm_stream_disclosure_required">Konfirmasi pemberitahuan moderasi sebelum mulai siaran.</string>
+    <string name="vm_payout_requested_no_rate">Permintaan penarikan %1$s koin Anda sedang ditinjau tim admin 🏦</string>
 </resources>

@@ -1603,4 +1603,5 @@
     <string name="vm_translate_unchanged">لم تُترجم هذه الرسالة.</string>
     <string name="live_moderation_disclosure">أثناء البث تُرسل صورة من كاميرتك كل فترة إلى خدمة مراجعة المحتوى للتأكد من أن البث لا يخالف القواعد.</string>
     <string name="vm_stream_disclosure_required">أكّد إشعار المراجعة قبل بدء البث.</string>
+    <string name="vm_payout_requested_no_rate">تم تقديم طلب سحب %1$s نقطة للمراجعة الإدارية 🏦</string>
 </resources>

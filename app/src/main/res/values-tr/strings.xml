@@ -1603,4 +1603,5 @@
     <string name="vm_translate_unchanged">Bu mesaj çevrilmedi.</string>
     <string name="live_moderation_disclosure">Canlı yayın sırasında kameranızdan alınan bir görüntü, yayının kurallara uygunluğunu denetleyen bir moderasyon hizmetine belirli aralıklarla gönderilir.</string>
     <string name="vm_stream_disclosure_required">Yayına başlamadan önce moderasyon bildirimini onaylayın.</string>
+    <string name="vm_payout_requested_no_rate">%1$s jeton çekme talebiniz yönetici ekibinde incelemede 🏦</string>
 </resources>

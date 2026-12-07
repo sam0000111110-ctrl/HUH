@@ -1603,4 +1603,5 @@
     <string name="vm_translate_unchanged">Ce message n\'a pas été traduit.</string>
     <string name="live_moderation_disclosure">Pendant la diffusion, une image de votre caméra est envoyée régulièrement à un service de modération qui vérifie que le direct respecte les règles.</string>
     <string name="vm_stream_disclosure_required">Confirmez l\'avis de modération avant de passer en direct.</string>
+    <string name="vm_payout_requested_no_rate">Votre demande de retrait de %1$s pièces est en attente de révision 🏦</string>
 </resources>
