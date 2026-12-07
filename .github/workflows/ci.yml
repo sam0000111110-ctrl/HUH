@@ -300,19 +300,37 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
         working-directory: backend
-      - name: Adversarial money tests (parallel, replay, tampered amount, payout race)
-        run: node --test backend/test/auditAdversarialMoney.test.js
+      # Every database-backed test in the backend gates itself on AUDIT_PG_URL (`skip: !AUDIT_PG_URL`),
+      # so running the whole directory here is what makes that set discoverable: a new Postgres twin
+      # runs the day it is written, instead of waiting for somebody to remember this list. The memory
+      # store is what the plain `backend` job tests; this job is the store that ships.
+      # Includes the adversarial money tests (parallel, replay, tampered amount, payout race), the
+      # small-pool regression (a nested pool acquisition deadlocked at PG_POOL_MAX=20; a pool of TWO
+      # is enough only if nothing nests, and it fails on the 3 s connect timeout, not a wrong number),
+      # and the Postgres halves of the agency attribution, rate change and payout availability work.
+      # --test-concurrency=1: every file's store runs migrations on the same fresh database, and node
+      # --test runs files in parallel by default. Two files applying migration 016 at once is a
+      # duplicate key or a DDL deadlock in a different file each run. The suite takes twelve seconds,
+      # so serialising costs nothing.
+      - name: Backend suite against PostgreSQL (every PG-gated test included)
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 test/*.test.js | tee /tmp/pg-suite.log
+        working-directory: backend
         env:
           AUDIT_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
           NODE_ENV: test
-      # The pass-4 outage was a nested pool acquisition that deadlocked at PG_POOL_MAX=20. A pool of
-      # TWO connections is enough only if nothing nests; this test fires concurrent requests at the
-      # endpoints that used to. It fails on the 3 s connect timeout, not on a wrong number.
-      - name: Small-pool regression (pool of 2, concurrent requests)
-        run: node --test backend/test/smallPool.test.js
-        env:
-          AUDIT_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
-          NODE_ENV: test
+      # A twin written next month against a third variable name would skip silently and leave this job
+      # green. Every gate in this suite prints the same phrase when it skips, so the run is red if one
+      # appears: no list to maintain, and a silent skip cannot pass as coverage.
+      - name: No database-backed test skipped in the Postgres job
+        run: |
+          if grep -q "no Postgres configured" /tmp/pg-suite.log; then
+            echo "A database-backed test skipped even though AUDIT_PG_URL was set:"
+            grep -n "no Postgres configured" /tmp/pg-suite.log
+            exit 1
+          fi
   gate:
     name: CI gate
     if: always()
