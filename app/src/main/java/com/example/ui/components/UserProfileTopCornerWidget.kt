@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,7 +40,7 @@ import com.example.ui.theme.HuhTheme
 /**
  * High-end User Profile UI widget displayed in the top right corner of the main screen.
  * Displays:
- * 1. User's Avatar with glowing holographic rim and online status indicator
+ * 1. User's own avatar (photo if one is set, otherwise their initials) with a glowing rim
  * 2. Username
  * 3. Total Points balance
  * 4. Current Agency Level
@@ -147,36 +142,32 @@ fun UserProfileTopCornerWidget(
                 }
             }
 
-            // User's Avatar with glowing rim and online status indicator
+            // The user's own avatar. It used to be R.drawable.img_user_avatar - a bundled stock
+            // photo of somebody else - so the account's real picture never appeared. avatarResId
+            // still defaults to that stock drawable in the model, so it counts as "no photo" here
+            // and the avatar falls back to the user's initials.
+            val avatarResId = userProfile.avatarResId
+                .takeIf { it != 0 && it != R.drawable.img_user_avatar }
             Box(
                 modifier = Modifier
                     .size(36.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_user_avatar),
-                    contentDescription = "الصورة الشخصية للمستخدم",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .border(
-                            BorderStroke(
-                                1.5.dp,
-                                Brush.sweepGradient(
-                                    listOf(AyerGold, AyerCyan, AyerPrimary, AyerGold)
-                                )
-                            ),
-                            CircleShape
+                    .border(
+                        BorderStroke(
+                            1.5.dp,
+                            Brush.sweepGradient(
+                                listOf(AyerGold, AyerCyan, AyerPrimary, AyerGold)
+                            )
                         ),
-                    contentScale = ContentScale.Crop
-                )
-
-                // Active online status green dot indicator
-                Box(
-                    modifier = Modifier
-                        .size(9.dp)
-                        .align(Alignment.BottomEnd)
-                        .background(Color(0xFF00E676), CircleShape)
-                        .border(1.5.dp, Color(0xFF120B24), CircleShape)
+                        CircleShape
+                    )
+                    .padding(1.5.dp)
+            ) {
+                UserInitialAvatar(
+                    name = userProfile.name,
+                    imageUrl = userProfile.avatarCustomUri,
+                    avatarResId = avatarResId,
+                    size = 33.dp,
+                    borderWidth = 0.dp
                 )
             }
         }
