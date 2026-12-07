@@ -931,6 +931,7 @@
     <string name="report_reason_other">Другое (опишите ниже) 📝</string>
     <string name="report_title">Пожаловаться на трансляцию 🛡️</string>
     <string name="report_host">Ведущий трансляции: %1$s</string>
+    <string name="report_stream">Трансляция: %1$s</string>
     <string name="report_sent_title">Жалоба отправлена!</string>
     <string name="report_sent_body">Ваша жалоба записана на защищённом сервере Firestore, а трансляция отмечена для немедленной проверки. Команда модерации уже проверяет её, чтобы защитить сообщество.</string>
     <string name="report_choose_reason">Выберите причину:</string>

@@ -71,7 +71,10 @@ fun LiveStreamReportDialog(
     // True only when the report actually left the device and was accepted. The dialog shows the
     // "sent" state on that answer and nothing else: it used to announce success on the same line
     // it fired the call, so a report that never left still looked filed.
-    onSubmitReport: suspend (reason: String, details: String) -> Boolean,
+    // The stream id is handed to the callback from this dialog's own parameter, so the report cannot
+    // be filed against whatever the caller happened to close over: the room being reported and the
+    // room in the payload are the same value by construction.
+    onSubmitReport: suspend (streamId: String, reason: String, details: String) -> Boolean,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -140,6 +143,17 @@ fun LiveStreamReportDialog(
                             fontSize = 11.sp,
                             color = HuhTheme.colors.textSecondary
                         )
+                        // Which room is being reported. The dialog took the title and never showed
+                        // it, so a reporter could not see what the report was about.
+                        if (streamTitle.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.report_stream, streamTitle),
+                                fontSize = 11.sp,
+                                color = HuhTheme.colors.textSecondary,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("report_stream_title")
+                            )
+                        }
                     }
                 }
 
@@ -337,7 +351,7 @@ fun LiveStreamReportDialog(
                             isSubmitting = true
                             scope.launch {
                                 isSubmitFailed = false
-                                val accepted = onSubmitReport(chosenReason.second, detailsText)
+                                val accepted = onSubmitReport(streamId, chosenReason.second, detailsText)
                                 isSubmitting = false
                                 if (accepted) {
                                     isSubmittedSuccess = true

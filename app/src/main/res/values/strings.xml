@@ -935,6 +935,7 @@
     <string name="report_reason_other">أخرى (يرجى التوضيح أدناه) 📝</string>
     <string name="report_title">الإبلاغ عن البث المباشر 🛡️</string>
     <string name="report_host">مضيف البث: %1$s</string>
+    <string name="report_stream">البث: %1$s</string>
     <string name="report_sent_title">تم إرسال البلاغ بنجاح!</string>
     <string name="report_sent_body">تم تسجيل البلاغ في سيرفر Firestore الأمني ووضع علامة مراجعة فورية على هذا البث. فريق الإشراف يتحقق الآن لحماية المجتمع.</string>
     <string name="report_choose_reason">اختر سبب البلاغ:</string>

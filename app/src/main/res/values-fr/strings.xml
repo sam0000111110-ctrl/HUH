@@ -931,6 +931,7 @@
     <string name="report_reason_other">Autre (précisez ci-dessous) 📝</string>
     <string name="report_title">Signaler le direct 🛡️</string>
     <string name="report_host">Hôte du direct : %1$s</string>
+    <string name="report_stream">Diffusion : %1$s</string>
     <string name="report_sent_title">Signalement envoyé !</string>
     <string name="report_sent_body">Votre signalement a été enregistré sur le serveur sécurisé Firestore et ce direct est marqué pour une vérification immédiate. L\'équipe de modération vérifie maintenant pour protéger la communauté.</string>
     <string name="report_choose_reason">Choisissez un motif :</string>

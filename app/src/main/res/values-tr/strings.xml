@@ -931,6 +931,7 @@
     <string name="report_reason_other">Diğer (aşağıda açıklayın) 📝</string>
     <string name="report_title">Canlı yayını bildir 🛡️</string>
     <string name="report_host">Yayın sahibi: %1$s</string>
+    <string name="report_stream">Yayın: %1$s</string>
     <string name="report_sent_title">Bildirim gönderildi!</string>
     <string name="report_sent_body">Bildiriminiz güvenli Firestore sunucusuna kaydedildi ve bu yayın hemen incelenmek üzere işaretlendi. Moderasyon ekibi topluluğu korumak için şu anda kontrol ediyor.</string>
     <string name="report_choose_reason">Bir neden seçin:</string>
