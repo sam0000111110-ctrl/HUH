@@ -128,23 +128,26 @@ fun LiveStreamBasicLayout(
     modifier: Modifier = Modifier,
     // Video Container Parameters
     videoImageRes: Int? = null,
-    streamTitle: String = "بث مباشر تعارف وتواصل 🌟",
+    streamTitle: String = "",
     isLive: Boolean = true,
-    streamResolutionText: String = "1080p 60fps HD",
+    // Null unless the caller measured it: a quality badge is a claim about the stream.
+    streamResolutionText: String? = null,
     // Viewer Count & Points Display Parameters
-    hostName: String = "سارة أحمد",
-    hostCountry: String = "السعودية 🇸🇦",
+    hostName: String = "",
+    hostCountry: String = "",
     // Zero by default: an invented viewer or points count must never appear when a
     // caller forgets to pass the real one.
     viewersCount: Int = 0,
     pointsCount: Int = 0,
-    userCoinsBalance: Int = 350,
+    // Null until a real balance is known: the badge hides rather than showing a number
+    // nothing fetched.
+    userCoinsBalance: Int? = null,
     onCloseStream: () -> Unit = {},
     onFollowHost: () -> Unit = {},
     onTopUpPoints: () -> Unit = {},
     // Chat Overlay Parameters
     messages: List<StreamMessage> = emptyList(),
-    pinnedAnnouncement: String? = "📌 مرحباً بكم في البث! تفاعلوا وادعموا المضيف بالنقاط والهدايا",
+    pinnedAnnouncement: String? = null,
     onSendMessage: (String) -> Unit = {},
     onSendGiftClick: () -> Unit = {},
     onLikeClick: () -> Unit = {},
@@ -450,9 +453,9 @@ fun StreamControlButton(
 fun VideoDisplayContainer(
     modifier: Modifier = Modifier,
     imageRes: Int? = null,
-    hostName: String = "HUH",
+    hostName: String = "",
     isLive: Boolean = true,
-    qualityLabel: String = "1080p 60fps HD",
+    qualityLabel: String? = null,
     onDoubleTap: (() -> Unit)? = null
 ) {
     Box(
@@ -474,33 +477,35 @@ fun VideoDisplayContainer(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Quality & Latency Badge in top-left
-        Surface(
-            color = Color.Black.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(top = 64.dp, start = 14.dp)
-                .testTag("stream_quality_badge")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        // Quality & Latency Badge in top-left: rendered only when a resolution was measured.
+        if (!qualityLabel.isNullOrBlank()) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp, start = 14.dp)
+                    .testTag("stream_quality_badge")
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .background(if (isLive) Color(0xFF00E676) else Color.Gray, CircleShape)
-                )
-                Text(
-                    text = qualityLabel,
-                    fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontWeight = FontWeight.Medium
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(if (isLive) Color(0xFF00E676) else Color.Gray, CircleShape)
+                    )
+                    Text(
+                        text = qualityLabel,
+                        fontSize = 10.sp,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
 
@@ -557,7 +562,7 @@ fun ViewerCountAndPointsDisplay(
     hostCountry: String,
     viewersCount: Int,
     pointsCount: Int,
-    userCoinsBalance: Int,
+    userCoinsBalance: Int?,
     isLive: Boolean,
     onClose: () -> Unit,
     onFollow: () -> Unit,
@@ -612,7 +617,7 @@ fun ViewerCountAndPointsDisplay(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Column {
-                        Text(
+                        if (hostName.isNotBlank()) Text(
                             text = hostName,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -620,7 +625,7 @@ fun ViewerCountAndPointsDisplay(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        if (hostCountry.isNotBlank()) Text(
                             text = hostCountry,
                             fontSize = 10.sp,
                             color = AyerGold,
@@ -749,33 +754,35 @@ fun ViewerCountAndPointsDisplay(
                 }
             }
 
-            // User Coins Balance Badge
-            Surface(
-                color = AyerSurfaceElevated.copy(alpha = 0.85f),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.5f)),
-                modifier = Modifier
-                    .clickable(onClick = onPointsClick)
-                    .testTag("user_coins_balance_badge")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            // User Coins Balance Badge: hidden until a real balance is known.
+            if (userCoinsBalance != null) {
+                Surface(
+                    color = AyerSurfaceElevated.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .clickable(onClick = onPointsClick)
+                        .testTag("user_coins_balance_badge")
                 ) {
-                    Text(text = "🪙", fontSize = 12.sp)
-                    Text(
-                        text = stringResource(R.string.livestream_your_balance, userCoinsBalance),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = stringResource(R.string.livestream_topup),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AyerCyan
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(text = "🪙", fontSize = 12.sp)
+                        Text(
+                            text = stringResource(R.string.livestream_your_balance, userCoinsBalance),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = stringResource(R.string.livestream_topup),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AyerCyan
+                        )
+                    }
                 }
             }
         }

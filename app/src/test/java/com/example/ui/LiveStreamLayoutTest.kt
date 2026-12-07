@@ -56,6 +56,7 @@ class LiveStreamLayoutTest {
         composeTestRule.setContent {
             LiveStreamBasicLayout(
                 streamTitle = "بث مباشر تجريبي",
+                streamResolutionText = "1080p 60fps HD",
                 hostName = "ريم محمد",
                 hostCountry = "الإمارات 🇦🇪",
                 viewersCount = 1850,
@@ -143,6 +144,8 @@ class LiveStreamLayoutTest {
         composeTestRule.onNodeWithTag("start_stream_button").assertExists()
         composeTestRule.onNodeWithTag("stop_stream_button").assertExists()
         composeTestRule.onNodeWithTag("switch_camera_button").assertExists()
+        // No resolution was passed, so the quality badge must not claim one.
+        composeTestRule.onNodeWithTag("stream_quality_badge").assertDoesNotExist()
 
         // 1. Click Start Stream
         composeTestRule.onNodeWithTag("start_stream_button").performClick()
