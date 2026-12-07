@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
@@ -68,6 +70,7 @@ fun EarthGlobeSelector(
     Box(
         modifier = modifier
             .size(size)
+            .testTag("earth_globe_selector")
             .pointerInput(Unit) {
                 detectTransformGestures(
                     onGesture = { _, pan, zoom, _ ->
@@ -119,43 +122,25 @@ fun EarthGlobeSelector(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull()
-                                if (change != null && change.pressed) {
-                                    val localX = change.position.x
-                                    val localY = change.position.y
-                                    val radius = size.toPx() / 2f
-                                    val dx = localX - radius
-                                    val dy = localY - radius
-                                    val distSq = dx * dx + dy * dy
-
-                                    if (distSq <= radius * radius) {
-                                        val nx = dx / radius
-                                        val ny = dy / radius
-                                        val nz = sqrt((1.0f - nx * nx - ny * ny).coerceAtLeast(0f))
-
-                                        val radX = Math.toRadians(rotationX.toDouble()).toFloat()
-                                        val radY = Math.toRadians(rotationY.toDouble()).toFloat()
-
-                                        val lat = Math.toDegrees(asin(ny * cos(radX) + nz * sin(radX)).toDouble()).toFloat()
-                                        val lon = Math.toDegrees(atan2(nx.toDouble(), (nz * cos(radX) - ny * sin(radX)).toDouble())).toFloat() - rotationY
-
-                                        val targetCountry = when {
-                                            lat in 15f..35f && lon in 30f..50f -> "SA" // Saudi Arabia
-                                            lat in 20f..32f && lon in 25f..35f -> "EG" // Egypt
-                                            lat in 20f..26f && lon in 50f..56f -> "AE" // UAE
-                                            lat in 35f..55f && lon in -10f..25f -> "EU" // Europe
-                                            lat in 20f..50f && lon in -120f..-70f -> "US" // USA
-                                            else -> "GLOBAL"
-                                        }
-                                        selectedCountryCode = targetCountry
-                                        onCountrySelected(targetCountry)
-                                    }
-                                }
-                            }
+                    // Selection happens on a tap, once. This used to run inside an
+                    // awaitPointerEventScope loop that recomputed a country for every pointer
+                    // event while the finger was down, so a drag across the globe fired
+                    // onCountrySelected dozens of times with a different country each time.
+                    .pointerInput(rotationX, rotationY) {
+                        // `size` on its own resolves to this composable's Dp parameter, not to the
+                        // pointer input area, so the radius is read off the receiver explicitly.
+                        val radius = this.size.width / 2f
+                        detectTapGestures { offset ->
+                            val point = globePointToLatLon(
+                                x = offset.x,
+                                y = offset.y,
+                                radius = radius,
+                                rotationX = rotationX,
+                                rotationY = rotationY
+                            ) ?: return@detectTapGestures
+                            val targetCountry = countryForLatLon(point.first, point.second)
+                            selectedCountryCode = targetCountry
+                            onCountrySelected(targetCountry)
                         }
                     }
             ) {
@@ -248,17 +233,25 @@ fun EarthGlobeSelector(
                 }
 
                 // 4. Selected Country Marker with calm pulsing ring
-                if (selectedCountryCode != null) {
+                // Drawn at the selected country's own coordinates, and not at all while that
+                // country faces away from the viewer. It used to sit at a fixed offset from the
+                // centre, so it never marked what had been selected.
+                val markerAt = selectedCountryCode?.let { code ->
+                    countryCentroid(code)?.let { (lat, lon) ->
+                        projectToGlobe(lat, lon, radius, rotationX, rotationY)
+                    }
+                }
+                if (markerAt != null) {
                     drawCircle(
                         color = AyerGold,
                         radius = 10.dp.toPx(),
-                        center = Offset(center.x + 20f, center.y - 10f),
+                        center = markerAt,
                         style = Stroke(width = 2.dp.toPx())
                     )
                     drawCircle(
                         color = AyerGold.copy(alpha = 0.35f),
                         radius = 20.dp.toPx(),
-                        center = Offset(center.x + 20f, center.y - 10f)
+                        center = markerAt
                     )
                 }
 
@@ -300,3 +293,74 @@ private fun Modifier.scale(scale: Float): Modifier = this.graphicsLayer(
     scaleX = scale,
     scaleY = scale
 )
+
+
+/**
+ * The five boxes the globe recognises, plus GLOBAL. A toy country map, kept as it was: the point of
+ * the change below is when and where it is applied, not the shape of the map.
+ */
+internal fun countryForLatLon(lat: Float, lon: Float): String = when {
+    lat in 15f..35f && lon in 30f..50f -> "SA"
+    lat in 20f..32f && lon in 25f..35f -> "EG"
+    lat in 20f..26f && lon in 50f..56f -> "AE"
+    lat in 35f..55f && lon in -10f..25f -> "EU"
+    lat in 20f..50f && lon in -120f..-70f -> "US"
+    else -> "GLOBAL"
+}
+
+/** A rough centre for each recognised code, so the marker has somewhere real to sit. */
+internal fun countryCentroid(code: String): Pair<Float, Float>? = when (code) {
+    "SA" -> 24f to 45f
+    "EG" -> 26f to 30f
+    "AE" -> 24f to 54f
+    "EU" -> 50f to 10f
+    "US" -> 39f to -98f
+    else -> null
+}
+
+/** The lat/lon under a point on the globe, or null when the point is outside it. */
+internal fun globePointToLatLon(
+    x: Float,
+    y: Float,
+    radius: Float,
+    rotationX: Float,
+    rotationY: Float
+): Pair<Float, Float>? {
+    if (radius <= 0f) return null
+    val dx = x - radius
+    val dy = y - radius
+    val distSq = dx * dx + dy * dy
+    if (distSq > radius * radius) return null
+    val nx = dx / radius
+    val ny = dy / radius
+    val nz = sqrt((1.0f - nx * nx - ny * ny).coerceAtLeast(0f))
+    val radX = Math.toRadians(rotationX.toDouble()).toFloat()
+    val lat = Math.toDegrees(asin((ny * cos(radX) + nz * sin(radX)).toDouble())).toFloat()
+    val lon = Math.toDegrees(
+        atan2(nx.toDouble(), (nz * cos(radX) - ny * sin(radX)).toDouble())
+    ).toFloat() - rotationY
+    return lat to lon
+}
+
+/**
+ * Where a lat/lon sits on the globe right now, or null when it faces away. The inverse of
+ * [globePointToLatLon], used to put the selection marker on the country it marks.
+ */
+internal fun projectToGlobe(
+    lat: Float,
+    lon: Float,
+    radius: Float,
+    rotationX: Float,
+    rotationY: Float
+): Offset? {
+    val latRad = Math.toRadians(lat.toDouble()).toFloat()
+    val lonRad = Math.toRadians((lon + rotationY).toDouble()).toFloat()
+    val nx = cos(latRad) * sin(lonRad)
+    val ny = sin(latRad)
+    val nz = cos(latRad) * cos(lonRad)
+    val radX = Math.toRadians(rotationX.toDouble()).toFloat()
+    val nyTilted = ny * cos(radX) - nz * sin(radX)
+    val nzTilted = ny * sin(radX) + nz * cos(radX)
+    if (nzTilted < 0f) return null
+    return Offset(radius + nx * radius, radius - nyTilted * radius)
+}
