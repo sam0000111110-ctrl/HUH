@@ -2,6 +2,7 @@ package com.example.util
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.example.R
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -11,6 +12,7 @@ import com.google.firebase.firestore.PersistentCacheSettings
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -50,6 +52,44 @@ object FirestoreClients {
         }
         return firestore
     }
+
+    /**
+     * Drops the on-disk copy of the account that is signing out.
+     *
+     * Firestore's persistent cache holds chats and profiles, and nothing ever cleared it, so a
+     * signed-out user's conversations stayed readable offline on the device. The API only allows
+     * clearing after terminate(), and a terminated instance is dead, so the settings-applied-once
+     * marker is dropped with it: the next [getDatabase] builds a fresh instance and configures it
+     * again.
+     *
+     * Best effort on purpose. A cache that will not clear must never block a sign-out.
+     */
+    suspend fun resetAfterSignOut(context: Context): Result<Unit> {
+        val dbId = context.applicationContext.getString(R.string.firestore_database_id)
+        // Dropped before the instance is killed, not after: a getDatabase() running in that window
+        // would re-add the marker for the instance being terminated, and the fresh instance that
+        // follows would be treated as already configured and run without its offline cache.
+        configuredDatabases.remove(dbId)
+        return runCatching {
+            val firestore = FirebaseFirestore.getInstance(dbId)
+            firestore.terminate().await()
+            firestore.clearPersistence().await()
+            Unit
+        }.onFailure { error ->
+            Log.w(TAG, "Could not clear the Firestore cache on sign-out; signing out anyway", error)
+        }
+    }
+
+    /** Marks the database as configured, so the sign-out test can prove the reset clears it. */
+    @VisibleForTesting
+    internal fun markConfiguredForTesting(context: Context) {
+        configuredDatabases.add(context.applicationContext.getString(R.string.firestore_database_id))
+    }
+
+    /** Whether this database has already had its settings applied. Used by the sign-out test. */
+    @VisibleForTesting
+    internal fun isConfiguredForTesting(context: Context): Boolean =
+        configuredDatabases.contains(context.applicationContext.getString(R.string.firestore_database_id))
 }
 
 fun handleFirestoreError(

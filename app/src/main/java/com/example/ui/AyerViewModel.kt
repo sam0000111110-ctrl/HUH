@@ -64,6 +64,7 @@ import com.example.util.AyerNotificationManager
 import com.example.util.MediaImageHelper
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
+import com.example.util.FirestoreClients
 import com.example.util.ModerationDisclosure
 import com.example.util.PushRegistrationCleanup
 import com.example.util.StreamModerationSampler
@@ -109,6 +110,9 @@ private val signOutInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
 /** How long the push-registration removal may take before sign-out stops waiting for it. */
 private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
+
+/** The Firestore cache delete, bounded: it scales with whatever the account cached. */
+private const val FIRESTORE_RESET_TIMEOUT_MS = 5_000L
 
 class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // User-facing notices come from resources so every locale gets the same message.
@@ -3042,6 +3046,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { com.example.util.AppImageCache.clear(getApplication()) }
                     runCatching { AyerNotificationManager.cancelAll(getApplication()) }
                 }
+            }
+            // Last, and genuinely best effort: the tray is already cleared and the app already says
+            // signed out, so this can be bounded at five seconds without costing anything anyone
+            // can see. The cache holds the departed account's chats and profile and its delete
+            // scales with whatever that account accumulated. Bounded outside NonCancellable,
+            // because a bound nested inside it can never cancel its own block; a timeout leaves the
+            // cache until the next attempt, which is a privacy regression for one launch, not a hang.
+            val firestoreReset = withTimeoutOrNull(FIRESTORE_RESET_TIMEOUT_MS) {
+                FirestoreClients.resetAfterSignOut(getApplication())
+            }
+            if (firestoreReset == null) {
+                Log.w("AyerViewModel", "Timed out clearing the Firestore cache; it stays until the next attempt")
+            } else if (firestoreReset.isFailure) {
+                Log.w("AyerViewModel", "Could not clear the Firestore cache; it stays until the next attempt")
             }
             signOutInFlight.set(false)
         }

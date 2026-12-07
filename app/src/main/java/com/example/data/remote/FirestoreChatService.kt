@@ -38,13 +38,16 @@ private const val PRIVATE_CHAT_WINDOW = 100L
  */
 class FirestoreChatService(private val context: Context) {
 
-    private val firestore: FirebaseFirestore? by lazy {
-        runCatching { FirestoreClients.getDatabase(context) }
+    /**
+     * Resolved on every use rather than memoised: sign-out terminates the instance to clear its
+     * on-disk cache, and a field captured before that would keep pointing at a dead database.
+     */
+    private val firestore: FirebaseFirestore?
+        get() = runCatching { FirestoreClients.getDatabase(context) }
             .onFailure {
                 Log.w("FirestoreChatService", "Firestore unavailable: ${it.message}")
             }
             .getOrNull()
-    }
 
     private fun currentUid(): String? =
         runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()?.takeIf { it.isNotBlank() }

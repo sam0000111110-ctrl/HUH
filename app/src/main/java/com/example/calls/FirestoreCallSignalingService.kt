@@ -17,13 +17,17 @@ import kotlinx.coroutines.flow.callbackFlow
  * Real-time 1-on-1 call signaling over the named Firebase Firestore database (`calls/{callId}`).
  */
 class FirestoreCallSignalingService(private val context: Context) {
-    private val firestore: FirebaseFirestore? by lazy {
-        runCatching { FirestoreClients.getDatabase(context) }
+    /**
+     * Resolved on every use rather than memoised: sign-out terminates the instance to clear its
+     * on-disk cache, and a field captured before that would keep pointing at a dead database, so
+     * the next call attempt would fail until the process restarted.
+     */
+    private val firestore: FirebaseFirestore?
+        get() = runCatching { FirestoreClients.getDatabase(context) }
             .onFailure {
                 Log.w("CallSignaling", "Firestore unavailable: ${it.message}")
             }
             .getOrNull()
-    }
 
     private fun currentUid(): String? =
         runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()?.takeIf { it.isNotBlank() }
