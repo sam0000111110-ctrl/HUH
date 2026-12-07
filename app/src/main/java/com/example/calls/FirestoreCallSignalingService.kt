@@ -145,7 +145,14 @@ class FirestoreCallSignalingService(private val context: Context) {
                 }
                 val raw = doc?.getString("status") ?: return@addSnapshotListener
                 val parsed = runCatching { CallLifecycleState.valueOf(raw) }.getOrNull()
-                if (parsed != null && CallSignalingRuntime.acceptIncoming(callId, doc?.getLong("seq"))) {
+                // Both sides write this document, so the writer matters as much as the number.
+                val accepted = CallSignalingRuntime.acceptIncomingFrom(
+                    callId = callId,
+                    sequence = doc?.getLong("seq"),
+                    actorId = doc?.getString("lastActorId"),
+                    myUid = authUid
+                )
+                if (parsed != null && accepted) {
                     trySend(parsed)
                 }
             }

@@ -205,8 +205,23 @@ interface CallBackendApi {
     ): Response<CallConfigDto>
 
     companion object {
+        /**
+         * One client per backend URL. Every `create` used to build a new OkHttpClient with its own
+         * connection pool and dispatcher, and the heartbeat asks for one every few seconds during
+         * a call, so each beat paid for a fresh TLS handshake and left a thread pool behind.
+         */
+        private val clients = HashMap<String, CallBackendApi>()
+
+        @Synchronized
         fun create(baseUrl: String): CallBackendApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+            clients[normalized]?.let { return it }
+            val built = build(normalized)
+            clients[normalized] = built
+            return built
+        }
+
+        private fun build(normalized: String): CallBackendApi {
             // Never log Authorization headers or LiveKit tokens in OkHttp logs
             val logger = HttpLoggingInterceptor().apply {
                 // Request URLs carry stream ids, chat ids and admin paths; keep them

@@ -24,8 +24,17 @@ object CallSignalingRuntime {
     /** True when an incoming status write is newer than the last one this device accepted. */
     fun acceptIncoming(callId: String, sequence: Long?): Boolean {
         if (!isEnabled()) return true
-        if (sequence == null || sequence <= 0L) return true
-        return sequences.accept(callId, sequence)
+        return sequences.acceptFrom(callId, sequence, actorId = null, myUid = null)
+    }
+
+    /**
+     * The same decision for a write read from the shared `calls/{callId}` document, where both
+     * sides write. [actorId] is who wrote it and [myUid] is this device: our own writes are
+     * already on screen, and only the peer's numbers may advance the accepted counter.
+     */
+    fun acceptIncomingFrom(callId: String, sequence: Long?, actorId: String?, myUid: String?): Boolean {
+        if (!isEnabled()) return true
+        return sequences.acceptFrom(callId, sequence, actorId, myUid)
     }
 
     /** True when this invite should reach the UI, false for a repeat of the one already shown. */
@@ -58,11 +67,17 @@ object CallSignalingRuntime {
  * is a duplicate or an out-of-order straggler and must not be applied.
  */
 class CallSignalSequenceTracker {
+    /**
+     * Outgoing numbers and accepted incoming numbers are two counters, not one. Both sides of a
+     * call number their own writes from 1, and both write the same document, so one shared
+     * counter let whichever side wrote more reject the other side's updates outright.
+     */
+    private val outgoing = HashMap<String, Long>()
     private val lastAccepted = HashMap<String, Long>()
 
     fun nextSequence(callId: String): Long {
-        val next = (lastAccepted[callId] ?: 0L) + 1
-        lastAccepted[callId] = next
+        val next = (outgoing[callId] ?: 0L) + 1
+        outgoing[callId] = next
         return next
     }
 
@@ -73,9 +88,21 @@ class CallSignalSequenceTracker {
         return true
     }
 
+    /**
+     * Accept a write that may have come from the other side. Our own write is already applied
+     * here, so it is not re-applied, and a document written before this feature has no sequence
+     * to compare and is accepted.
+     */
+    fun acceptFrom(callId: String, sequence: Long?, actorId: String?, myUid: String?): Boolean {
+        if (actorId != null && myUid != null && actorId == myUid) return false
+        if (sequence == null || sequence <= 0L) return true
+        return accept(callId, sequence)
+    }
+
     fun lastAccepted(callId: String): Long = lastAccepted[callId] ?: 0L
 
     fun reset(callId: String) {
+        outgoing.remove(callId)
         lastAccepted.remove(callId)
     }
 }
