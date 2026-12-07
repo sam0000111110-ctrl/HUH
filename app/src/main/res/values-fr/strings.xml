@@ -374,7 +374,9 @@
     <string name="tx_total_earned">Gains totaux</string>
     <string name="tx_total_gifts">Total des cadeaux et dépenses</string>
     <string name="tx_search_hint">Rechercher (cadeau, mission, recharge...)</string>
+    <string name="tx_search_hint_loaded">Rechercher dans l’historique chargé</string>
     <string name="tx_filter_all">Tout (%1$d)</string>
+    <string name="tx_showing_latest">Affichage des %1$d plus récents sur %2$d</string>
     <string name="tx_filter_earned">Gains et récompenses (+)</string>
     <string name="tx_filter_spent">Dépenses et cadeaux (-)</string>
     <string name="tx_empty">Aucune transaction ne correspond au filtre</string>

@@ -110,6 +110,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     val userProfile: StateFlow<UserProfile?>
     val transactions: StateFlow<List<PointTransaction>>
+    val transactionCount: StateFlow<Int>
+    val totalEarned: StateFlow<Long>
+    val totalSpent: StateFlow<Long>
     val notifications: StateFlow<List<AppNotification>>
     val unreadNotificationCount: StateFlow<Int>
     val featureFlags: StateFlow<com.example.data.remote.FeatureFlagsDto>
@@ -737,6 +740,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             emptyList()
+        )
+
+        transactionCount = repository.transactionCount.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+
+        totalEarned = repository.totalEarned.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0L
+        )
+
+        totalSpent = repository.totalSpent.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0L
         )
 
         notifications = repository.notifications.stateIn(

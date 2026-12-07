@@ -374,7 +374,9 @@
     <string name="tx_total_earned">Всего заработано</string>
     <string name="tx_total_gifts">Всего подарков и трат</string>
     <string name="tx_search_hint">Поиск по транзакциям (подарок, задание, пополнение...)</string>
+    <string name="tx_search_hint_loaded">Поиск по загруженной истории</string>
     <string name="tx_filter_all">Все (%1$d)</string>
+    <string name="tx_showing_latest">Показаны последние %1$d из %2$d</string>
     <string name="tx_filter_earned">Начисления и награды (+)</string>
     <string name="tx_filter_spent">Траты и подарки (-)</string>
     <string name="tx_empty">Нет транзакций по выбранному фильтру</string>

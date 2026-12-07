@@ -374,7 +374,9 @@
     <string name="tx_total_earned">Gesamteinnahmen</string>
     <string name="tx_total_gifts">Geschenke und Ausgaben insgesamt</string>
     <string name="tx_search_hint">Transaktionen suchen (Geschenk, Mission, Aufladung...)</string>
+    <string name="tx_search_hint_loaded">Geladene Historie durchsuchen</string>
     <string name="tx_filter_all">Alle (%1$d)</string>
+    <string name="tx_showing_latest">Die neuesten %1$d von %2$d werden angezeigt</string>
     <string name="tx_filter_earned">Einnahmen und Belohnungen (+)</string>
     <string name="tx_filter_spent">Ausgaben und Geschenke (-)</string>
     <string name="tx_empty">Keine Transaktionen passen zum Filter</string>
