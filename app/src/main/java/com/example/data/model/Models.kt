@@ -217,7 +217,16 @@ data class StreamMessage(
      * carry one, and then the pill shows no level badge: the level used to be the literal "Lv.7"
      * for every sender, so every viewer saw everyone else at the same invented rank.
      */
-    val senderLevel: Int? = null
+    val senderLevel: Int? = null,
+    /**
+     * The sender's VIP status as the server reported it on this message. Null when the payload does
+     * not carry one, and then no VIP chip is drawn: absent means not VIP.
+     *
+     * Written only when the sender's own token claim says so, because the message rule accepts the
+     * field only as that claim allows. Never written as false: a present field that is not true is
+     * refused, which would fail the whole post.
+     */
+    val senderVip: Boolean? = null
 )
 
 data class MatchCandidate(
