@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -538,7 +539,6 @@ fun Real3DGlobe(
     var isDragging by remember { mutableStateOf(false) }
     var dragVelocity by remember { mutableFloatStateOf(0f) }
     var lastDragTimestamp by remember { mutableLongStateOf(0L) }
-    var totalDragDistance by remember { mutableFloatStateOf(0f) }
 
     // Butter-smooth frame-time continuous auto-rotation engine
     LaunchedEffect(isSearching, autoRotate, isDragging, lastDragTimestamp) {
@@ -611,35 +611,37 @@ fun Real3DGlobe(
         label = "globe_zoom"
     )
 
-    // Gesture modifier for manual drag and spin
+    // Gesture modifiers for manual drag, spin and tap.
+    //
+    // A tap used to be inferred from the drag detector: onDragEnd fired onClick when the total
+    // drag stayed under 8px. detectDragGestures only starts after the touch slop is passed, so a
+    // plain tap never reached onDragStart or onDragEnd and onClick never ran - the globe's tap
+    // action was dead in the configuration every caller uses. Tap and drag are separate detectors
+    // now: once a drag passes the slop the drag detector consumes the movement, which cancels the
+    // pending tap, so a drag never also fires onClick.
     val gestureModifier = if (enableGestures) {
-        Modifier.pointerInput(size) {
-            detectDragGestures(
-                onDragStart = {
-                    isDragging = true
-                    totalDragDistance = 0f
-                    dragVelocity = 0f
-                    coroutineScope.launch {
-                        rotationAnim.stop()
-                    }
-                },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    val moveDist = hypot(dragAmount.x, dragAmount.y)
-                    totalDragDistance += moveDist
-                    val sensitivity = 360f / (size.toPx() * 3.14159f)
-                    val deltaDeg = -dragAmount.x * sensitivity * 1.5f
-                    dragVelocity = deltaDeg
-                    coroutineScope.launch {
-                        rotationAnim.snapTo(rotationAnim.value + deltaDeg)
-                    }
-                },
-                onDragEnd = {
-                    isDragging = false
-                    lastDragTimestamp = System.currentTimeMillis()
-                    if (totalDragDistance < 8f) {
-                        onClick()
-                    } else {
+        Modifier
+            .pointerInput(size) {
+                detectDragGestures(
+                    onDragStart = {
+                        isDragging = true
+                        dragVelocity = 0f
+                        coroutineScope.launch {
+                            rotationAnim.stop()
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val sensitivity = 360f / (size.toPx() * 3.14159f)
+                        val deltaDeg = -dragAmount.x * sensitivity * 1.5f
+                        dragVelocity = deltaDeg
+                        coroutineScope.launch {
+                            rotationAnim.snapTo(rotationAnim.value + deltaDeg)
+                        }
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        lastDragTimestamp = System.currentTimeMillis()
                         coroutineScope.launch {
                             val flingAmount = dragVelocity * 12f
                             if (abs(flingAmount) > 1.2f) {
@@ -649,14 +651,16 @@ fun Real3DGlobe(
                                 )
                             }
                         }
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        lastDragTimestamp = System.currentTimeMillis()
                     }
-                },
-                onDragCancel = {
-                    isDragging = false
-                    lastDragTimestamp = System.currentTimeMillis()
-                }
-            )
-        }
+                )
+            }
+            .pointerInput(size) {
+                detectTapGestures(onTap = { onClick() })
+            }
     } else {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
