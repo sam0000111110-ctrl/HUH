@@ -178,7 +178,10 @@ data class LiveStreamRoom(
     // client cannot make. The server sends it for rooms it actually verified, and the
     // card renders nothing when it is absent.
     val previewBadge: String = "",
-    val startedAt: Long = System.currentTimeMillis() - (12 * 60 * 1000L),
+    // Null when the server did not say when the stream started. The default used to be "now minus
+    // twelve minutes", so a room with no start time still showed a timer that began twelve minutes
+    // ago - a duration the app invented and displayed as the broadcast's age.
+    val startedAt: Long? = null,
     val hostUid: String = "",
     val roomName: String = ""
 )
