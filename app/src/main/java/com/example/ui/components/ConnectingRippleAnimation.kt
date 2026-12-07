@@ -300,8 +300,13 @@ fun ConnectingWaveformFeedback(
 }
 
 /**
- * High-profile 'Connecting' status banner with live telemetry,
- * animated ripple beacon, signal bars, and dynamic stage description.
+ * 'Connecting' status banner: ripple beacon, signal bars, and the destination it is connecting to.
+ *
+ * It used to narrate a handshake it was not observing - a phase line cycling "connecting to the
+ * server and encrypting P2P channels", "checking compatible candidates", "WebRTC key exchange" on a
+ * 4.5s timer - and it showed a latency badge that defaulted to 24ms, so the number on screen was a
+ * constant dressed up as a measurement. The phase line is gone (no caller observes a real phase),
+ * and the latency badge appears only when the caller has a measured value to pass.
  */
 @Composable
 fun ConnectingStatusBanner(
@@ -309,27 +314,8 @@ fun ConnectingStatusBanner(
     destinationLabel: String = "العالم",
     chatTypeEmoji: String = "📹",
     chatTypeTitle: String = "فيديو",
-    latencyMs: Int = 24
+    latencyMs: Int? = null
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "connecting_banner_stage")
-
-    // Dynamic phase indicator cycle (0 to 3)
-    val phaseProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase_progress"
-    )
-
-    val currentPhaseText = when (phaseProgress.toInt().coerceIn(0, 2)) {
-        0 -> "جاري الاتصال بالسيرفر وتشفير القنوات P2P..."
-        1 -> "فحص وتحديد المرشحين المتوافقين في $destinationLabel..."
-        else -> "تبادل مفاتيح WebRTC والربط بالمستخدم..."
-    }
-
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xF0180F33),
@@ -369,8 +355,10 @@ fun ConnectingStatusBanner(
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
+                    // The destination is a fact about the attempt; the phase it used to show here
+                    // was scripted, not observed.
                     Text(
-                        text = currentPhaseText,
+                        text = destinationLabel,
                         fontSize = 11.sp,
                         color = Color(0xFFB0B0D0),
                         maxLines = 1
@@ -386,19 +374,22 @@ fun ConnectingStatusBanner(
                     barCount = 4,
                     barColor = AyerCyan
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0x3300E676),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF00E676).copy(alpha = 0.6f))
-                ) {
-                    Text(
-                        text = "${latencyMs}ms ⚡",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00E676),
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                    )
+                val measuredLatency = latencyMs
+                if (measuredLatency != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0x3300E676),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF00E676).copy(alpha = 0.6f))
+                    ) {
+                        Text(
+                            text = "${measuredLatency}ms ⚡",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF00E676),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
         }

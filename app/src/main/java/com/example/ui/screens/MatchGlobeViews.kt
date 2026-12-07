@@ -177,8 +177,7 @@ fun SearchingReal3DGlobeView(
                 .fillMaxWidth(0.96f),
             destinationLabel = "${destinationCountry.flag} ${countryDisplayName(destinationCountry.code)}",
             chatTypeEmoji = selectedChatType.iconEmoji,
-            chatTypeTitle = selectedChatType.titleText().asString(),
-            latencyMs = 22
+            chatTypeTitle = selectedChatType.titleText().asString()
         )
 
         Spacer(modifier = Modifier.height(20.dp))
