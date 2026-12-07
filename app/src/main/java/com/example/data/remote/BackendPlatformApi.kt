@@ -347,9 +347,14 @@ data class EconomyConfigDto(
     val agentCommissionPercent: Int = 20,
     val platformCommissionPercent: Int = 30,
     val minPlatformPercent: Int = 15,
-    val coinsPerUsd: Int = 250,
-    val minPayoutCoins: Int = 500,
-    val payoutHoldHours: Int = 24,
+    /**
+     * Null when the server's config did not carry the value. These three used to default to
+     * 250 coins per dollar, a 500 coin payout floor and a 24 hour hold, so the admin screen could
+     * show numbers as the platform's settings before anything had been read.
+     */
+    val coinsPerUsd: Int? = null,
+    val minPayoutCoins: Int? = null,
+    val payoutHoldHours: Int? = null,
     val dailyFreeRewardCapCoins: Int = 30
 )
 
@@ -449,7 +454,8 @@ data class AgencySubAgentDto(
     val hostsCount: Int = 0,
     val monthlyRevenueCoins: Int = 0,
     val agentCommissionEarned: Int = 0,
-    val status: String = "نشط"
+    /** Null when the server did not send a state. The default used to be the word "نشط" (active). */
+    val status: String? = null
 )
 
 @Keep
@@ -693,7 +699,12 @@ data class DeleteAccountResponseDto(
 data class JoinMatchRequestDto(
     val displayName: String,
     val country: String = "",
-    val countryCode: String = "SA",
+    /**
+     * The requester's own country code, or null when the app does not know it. The default used to
+     * be "SA", so a user who never set a country queued as a Saudi one and their partner was shown
+     * a flag for a place nobody had said.
+     */
+    val countryCode: String? = null,
     val userGender: String = "ANY",
     val bio: String = "",
     val chatType: String = "VIDEO",
@@ -706,9 +717,11 @@ data class JoinMatchRequestDto(
 data class MatchPartnerDto(
     val uid: String = "",
     val name: String = "",
-    val age: Int = 21,
+    /** Null when the server did not send an age. The default used to be 21, an age the app made up. */
+    val age: Int? = null,
     val country: String = "",
-    val countryCode: String = "SA",
+    /** Null when the server did not send a country code. The default used to be "SA". */
+    val countryCode: String? = null,
     val gender: String = "ANY",
     val bio: String = ""
 )
@@ -744,7 +757,11 @@ data class LiveStreamDto(
     val hostUid: String = "",
     val hostName: String = "",
     val hostCountry: String = "",
-    val hostCountryCode: String = "SA",
+    /**
+     * Null when the payload did not say. The default used to be "SA", so a host whose country the
+     * server never sent was shown to viewers under a Saudi flag.
+     */
+    val hostCountryCode: String? = null,
     val title: String = "",
     val category: String = "",
     val agencyName: String? = null,
@@ -752,7 +769,11 @@ data class LiveStreamDto(
     val isVip: Boolean = false,
     val viewersCount: Int = 0,
     val diamondsReceived: Int = 0,
-    val status: String = "LIVE",
+    /**
+     * Null when the payload did not say. The default used to be the literal "LIVE", so a room the
+     * server said nothing about still drew a pill claiming someone was broadcasting.
+     */
+    val status: String? = null,
     val startedAtMs: Long = 0L,
     /**
      * True when the server did not know when the room actually started and stamped an estimate
@@ -778,8 +799,10 @@ data class StartStreamRequestDto(
     val title: String,
     val category: String = "تعارف وسوالف",
     val hostName: String = "",
-    val hostCountry: String = "",
-    val hostCountryCode: String = "SA"
+    /** Null when the host's own profile does not carry a country; the server is not told a guess. */
+    val hostCountry: String? = null,
+    /** Null when the host's own profile does not carry a code. The default used to be "SA". */
+    val hostCountryCode: String? = null
 )
 
 @Keep

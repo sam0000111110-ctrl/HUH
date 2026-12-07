@@ -1263,7 +1263,9 @@ class AyerRepository(
                         hostsCount = it.hostsCount,
                         monthlyRevenueCoins = it.monthlyRevenueCoins,
                         agentCommissionEarned = it.agentCommissionEarned,
-                        status = it.status
+                        // Blank when the server sent no state. The item's own default is the word
+                        // "active", which is a claim the server never made.
+                        status = it.status.orEmpty()
                     )
                 }
                 _myPayouts.value = dash.payouts
@@ -1945,8 +1947,10 @@ class AyerRepository(
             id = id,
             title = title,
             hostName = hostName,
-            hostCountry = hostCountry.ifBlank { "العالم 🌐" },
-            hostCountryCode = hostCountryCode.ifBlank { "SA" },
+            // The globe is the app's own "no country known" mark, not a country. A blank code used
+            // to become "SA" here, which put a Saudi flag on a host from anywhere.
+            hostCountry = hostCountry?.trim().orEmpty().ifBlank { "العالم 🌐" },
+            hostCountryCode = hostCountryCode?.trim().orEmpty().ifBlank { "🌍" },
             viewersCount = viewersCount,
             category = category.ifBlank { "تعارف وسوالف" },
             isVip = isVip,
@@ -1981,8 +1985,10 @@ class AyerRepository(
         title: String,
         category: String,
         hostName: String,
-        hostCountry: String,
-        hostCountryCode: String
+        /** Null when the host's profile carries no country; the request then carries none. */
+        hostCountry: String?,
+        /** Null when the host's profile carries no country code. */
+        hostCountryCode: String?
     ): Result<StreamSessionResponseDto> {
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_stream_server_unavailable))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
@@ -2031,7 +2037,8 @@ class AyerRepository(
     suspend fun joinMatchQueue(
         displayName: String,
         country: String,
-        countryCode: String,
+        /** Null when the user has no country code of their own: the request then carries none. */
+        countryCode: String?,
         userGender: String,
         bio: String,
         chatType: String,

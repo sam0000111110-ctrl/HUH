@@ -33,6 +33,7 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -213,12 +214,15 @@ class PhaseASecurityAndPolicyTest {
     }
 
     @Test
-    fun `WP-1 DTO defaults enforce 250 coins per USD, held coins, platform revenue, and masked IBAN`() {
+    fun `WP-1 the economy DTO invents no rate, floor or hold it was not told, and the rest still holds`() {
         val econ = EconomyConfigDto()
-        assertEquals(250, econ.coinsPerUsd)
+        // The three money numbers used to default to 250 / 500 / 24, so an admin screen could show
+        // them as the platform's settings before the server had sent anything. Absence now reads as
+        // absence; the percentages below are still the documented split.
+        assertNull(econ.coinsPerUsd)
         assertEquals(15, econ.minPlatformPercent)
-        assertEquals(500, econ.minPayoutCoins)
-        assertEquals(24, econ.payoutHoldHours)
+        assertNull(econ.minPayoutCoins)
+        assertNull(econ.payoutHoldHours)
         assertEquals(30, econ.dailyFreeRewardCapCoins)
         assertEquals(100, econ.hostCommissionPercent + econ.agentCommissionPercent + econ.platformCommissionPercent)
 
