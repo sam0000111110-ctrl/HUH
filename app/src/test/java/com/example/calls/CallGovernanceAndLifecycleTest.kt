@@ -460,4 +460,108 @@ class CallGovernanceAndLifecycleTest {
         assertEquals("CALL_ALREADY_IN_PROGRESS", busy.code)
         assertEquals(com.example.R.string.call_block_already_in_progress, busy.reasonRes)
     }
+
+    /** A finished video call of [seconds], accepted at [acceptedAtMs]. */
+    private fun videoRecord(id: String, acceptedAtMs: Long, seconds: Int) = CallRecordEntity(
+        callId = id,
+        roomName = "r_$id",
+        callerId = "u9",
+        callerName = "مستخدم",
+        calleeId = "u10",
+        calleeName = "مستخدمة",
+        callType = CallType.VIDEO.name,
+        status = CallLifecycleState.ENDED.name,
+        initiatedAtMs = acceptedAtMs,
+        acceptedAtMs = acceptedAtMs,
+        endedAtMs = acceptedAtMs + seconds * 1000L,
+        connectedDurationSeconds = seconds,
+        estimatedCost = 0.0,
+        finalized = true
+    )
+
+    @Test
+    fun `the monthly video cap ignores video minutes from an earlier month`() = runBlocking {
+        manager.updateGovernanceConfig(
+            CallGovernanceConfigEntity(
+                monthlyVideoLimitMinutes = 5,
+                perUserDailyVideoLimitMinutes = 0,
+                perUserDailyCallLimitMinutes = 0
+            )
+        )
+        // 30 video minutes last month: over the cap, but last month.
+        db.callDao().upsertCallRecord(
+            videoRecord("call_last_month", fakeWallClockMs - 45L * 24L * 3600L * 1000L, 1800)
+        )
+        val fresh = manager.initiateCall("u1", "سامر", "u2", "سارة", CallType.VIDEO)
+        assertTrue(fresh is CallInitiationOutcome.Ready)
+        fresh as CallInitiationOutcome.Ready
+        assertEquals("last month's minutes must not spend this month's cap", CallType.VIDEO, fresh.effectiveCallType)
+        assertFalse(fresh.downgradedToAudio)
+
+        // 30 video minutes this month: the cap bites, so the next video call drops to audio.
+        db.callDao().upsertCallRecord(videoRecord("call_this_month", fakeWallClockMs, 1800))
+        val downgraded = manager.initiateCall("u3", "خالد", "u4", "ندى", CallType.VIDEO)
+        assertTrue(downgraded is CallInitiationOutcome.Ready)
+        downgraded as CallInitiationOutcome.Ready
+        assertEquals(CallType.AUDIO, downgraded.effectiveCallType)
+        assertTrue(downgraded.downgradedToAudio)
+    }
+
+    @Test
+    fun `a successful provider call clears the provider health alert`() = runBlocking {
+        val okApi = object : CallBackendApi {
+            override suspend fun initiateCall(
+                bearerToken: String,
+                body: InitiateCallRequestDto
+            ): retrofit2.Response<InitiateCallResponseDto> = retrofit2.Response.success(
+                InitiateCallResponseDto(
+                    call = CallRecordDto(
+                        callId = "c_ok",
+                        roomName = "r_ok",
+                        callerId = "u1",
+                        callerName = "سامر",
+                        calleeId = "u2",
+                        calleeName = "سارة",
+                        callType = "AUDIO",
+                        status = "DIALING",
+                        initiatedAt = fakeWallClockMs
+                    ),
+                    livekitUrl = "wss://livekit.example",
+                    token = "participant-token",
+                    expiresAtMs = fakeWallClockMs + 300_000L,
+                    maxDurationSeconds = 1800
+                )
+            )
+
+            override suspend fun acceptCall(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun rejectCall(bearerToken: String, callId: String, body: EndCallRequestDto) = throw UnsupportedOperationException()
+            override suspend fun reportConnectionState(bearerToken: String, callId: String, body: ConnectionStateRequestDto) = throw UnsupportedOperationException()
+            override suspend fun getReconnectToken(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun endCall(bearerToken: String, callId: String, body: EndCallRequestDto) = throw UnsupportedOperationException()
+            override suspend fun updateGovernanceConfig(bearerToken: String, config: CallConfigDto) = throw UnsupportedOperationException()
+            override suspend fun getGovernanceConfig(bearerToken: String) = throw UnsupportedOperationException()
+            override suspend fun ackRing(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun postCallTelemetry(bearerToken: String, callId: String, body: CallTelemetryRequestDto) = throw UnsupportedOperationException()
+            override suspend fun postCallHeartbeat(bearerToken: String, callId: String) = throw UnsupportedOperationException()
+            override suspend fun prewarmCall(bearerToken: String, body: CallPrewarmRequestDto) = throw UnsupportedOperationException()
+        }
+        val online = CallGovernanceManager(
+            callDao = db.callDao(),
+            notificationDao = db.notificationDao(),
+            remoteApi = okApi,
+            wallClockProvider = { fakeWallClockMs },
+            elapsedRealtimeProvider = { fakeMonoClockMs },
+            authTokenProvider = { "valid-firebase-token" }
+        )
+        online.updateGovernanceConfig(CallGovernanceConfigEntity(providerHealthHealthy = false))
+        assertEquals(false, db.callDao().getGovernanceConfigSync()?.providerHealthHealthy)
+
+        val outcome = online.initiateCall("u1", "سامر", "u2", "سارة", CallType.AUDIO)
+        assertTrue(outcome is CallInitiationOutcome.Ready)
+        assertEquals(
+            "a provider call that worked must clear the stale alert",
+            true,
+            db.callDao().getGovernanceConfigSync()?.providerHealthHealthy
+        )
+    }
 }
