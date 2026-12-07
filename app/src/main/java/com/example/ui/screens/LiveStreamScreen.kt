@@ -1061,7 +1061,10 @@ fun LiveRoomViewer(
                 messageInput += emoji
                 triggerFloatingReaction(emoji)
             },
-            onDismiss = { showEmojiSheet = false }
+            onDismiss = { showEmojiSheet = false },
+            // The sender's own subscription, as the server reported it. Nothing is derived here: the
+            // picker offers the VIP set only on this value, and hides it when it is not known.
+            subscription = viewModel.subscriptionStatus.collectAsStateWithLifecycle().value
         )
     }
 
