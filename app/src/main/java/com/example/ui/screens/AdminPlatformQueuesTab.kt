@@ -147,7 +147,9 @@ fun AdminPlatformQueuesTab(
     var commissionInput by remember { mutableStateOf("20") }
     var agencyNameInput by remember { mutableStateOf("") }
     var selectedNewAdminRole by remember { mutableStateOf(AdminRoleScopes.MODERATION_ADMIN) }
-    var paymentRefInput by remember { mutableStateOf("") }
+    // One reference per payout request. A single field for the whole list enabled the PAID button
+    // of every row at once and let a reference typed for one request be submitted against another.
+    val paymentRefByRequest = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var statusTargetUid by remember { mutableStateOf("") }
     var statusReason by remember { mutableStateOf("") }
 
@@ -267,16 +269,6 @@ fun AdminPlatformQueuesTab(
             }
 
             AdminQueueSection.PAYOUTS -> {
-                item {
-                    OutlinedTextField(
-                        value = paymentRefInput,
-                        onValueChange = { paymentRefInput = it },
-                        label = { Text(stringResource(R.string.admq_wire_ref_label)) },
-                        placeholder = { Text(stringResource(R.string.admq_wire_ref_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
                 if (payouts.isEmpty()) {
                     item {
                         EmptyQueueCard(
@@ -316,16 +308,39 @@ fun AdminPlatformQueuesTab(
                                 Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.payoutMethod), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 if (req.status == "PENDING_REVIEW" || req.status == "APPROVED") {
                                     Spacer(modifier = Modifier.height(10.dp))
+                                    val reference = paymentRefByRequest[req.id].orEmpty()
+                                    OutlinedTextField(
+                                        value = reference,
+                                        onValueChange = { paymentRefByRequest[req.id] = it },
+                                        label = { Text(stringResource(R.string.admq_wire_ref_label)) },
+                                        placeholder = { Text(stringResource(R.string.admq_wire_ref_hint)) },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("payout_ref_${req.id}")
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        // Marking a withdrawal PAID needs the bank's own reference. This
+                                        // button used to invent "PAY-<timestamp>" when the field was
+                                        // empty, which stored a fabricated string as the only record
+                                        // that real money left the platform. It now refuses until the
+                                        // operator has pasted something real for this request.
                                         Button(
                                             onClick = {
                                                 onReviewPayout(
                                                     req.id,
                                                     "PAID",
                                                     context.getString(R.string.admq_paid),
-                                                    paymentRefInput.ifBlank { "PAY-${System.currentTimeMillis()}" }
+                                                    reference.trim()
                                                 )
+                                                // The reference stays until the request leaves the
+                                                // pending list: clearing it here would throw away
+                                                // what the operator pasted if the server refused the
+                                                // submit, and the entry is keyed by request id so it
+                                                // can never be recorded against another one.
                                             },
+                                            enabled = reference.isNotBlank(),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
                                             modifier = Modifier.weight(1f)
                                         ) {

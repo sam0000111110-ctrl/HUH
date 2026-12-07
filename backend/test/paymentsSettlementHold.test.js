@@ -110,3 +110,75 @@ test('withdrawable: the wallet summary reports the same availability the payout 
     'the refusal quotes the number the summary showed'
   );
 });
+
+test('payout: the memory store refuses a PAID decision with no bank reference', async () => {
+  const { store, clock } = await setup();
+  for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `ref_${i}` });
+  clock.now += 49 * H;
+  const { request } = await payout(store);
+  clock.now += 25 * H; // past the review hold, so the reference check is what refuses
+
+  for (const reference of [undefined, null, '', '   ']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'PAID', paymentReference: reference }),
+      (e) => e.code === 'PAYMENT_REFERENCE_REQUIRED',
+      `a PAID decision with ${JSON.stringify(reference)} must be refused`
+    );
+  }
+  const pending = Array.from(store.payoutRequests.values()).find((r) => r.id === request.id);
+  assert.equal(pending.status, 'PENDING_REVIEW', 'a refused payment leaves the request pending');
+
+  const paid = await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'PAID', paymentReference: 'SA-REF-9' });
+  assert.equal(paid.request.status, 'PAID', 'a real reference still pays it');
+});
+
+test('payout: reviewing your own request is refused before the reference is checked', async () => {
+  const { store, clock } = await setup();
+  for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `self_${i}` });
+  clock.now += 49 * H;
+  const { request } = await payout(store);
+  await assert.rejects(
+    () => store.reviewPayoutRequest({ reviewerUid: 'host1', requestId: request.id, decision: 'PAID' }),
+    (e) => e.code === 'SELF_APPROVAL_FORBIDDEN',
+    'self-review is the refusal, not a missing reference'
+  );
+});
+
+test('payout: the memory store refuses an approval inside the hold for the hold, not for a missing reference', async () => {
+  const { store, clock } = await setup();
+  for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `hold_${i}` });
+  clock.now += 49 * H;
+  const { request } = await payout(store);
+
+  // The request is one second old, so the 24h review hold is live and no reference is supplied.
+  // The hold is the refusal: the reference check must not answer first, or the two stores
+  // disagree about which rule a reviewer hit and the operator is told to fill a field instead of
+  // being told the request is held.
+  for (const decision of ['APPROVED', 'PAID']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision }),
+      (e) => e.code === 'PAYOUT_HOLD_ACTIVE',
+      `an approval inside the hold must be refused for the hold (${decision})`
+    );
+  }
+  const pending = Array.from(store.payoutRequests.values()).find((r) => r.id === request.id);
+  assert.equal(pending.status, 'PENDING_REVIEW', 'the hold leaves the request pending');
+  assert.equal(pending.paymentReference ?? '', '', 'nothing was recorded as paid');
+
+  clock.now += 25 * H;
+  const paid = await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'PAID', paymentReference: 'SA-REF-10' });
+  assert.equal(paid.request.status, 'PAID', 'past the hold, a real reference pays it');
+});
+
+test('payout: inside the hold a PAID with no reference is refused for the hold', async () => {
+  const { store, clock } = await setup();
+  for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `prec_${i}` });
+  clock.now += 49 * H;
+  const r = await payout(store);
+  const id = r.request?.id ?? r.id;
+  await assert.rejects(
+    () => store.reviewPayoutRequest({ reviewerUid: 'admin_a', requestId: id, decision: 'PAID' }),
+    (e) => e.code === 'PAYOUT_HOLD_ACTIVE',
+    'inside the hold the refusal is the hold, not a missing field'
+  );
+});

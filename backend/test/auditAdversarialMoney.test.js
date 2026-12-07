@@ -361,3 +361,30 @@ test('payout: the Postgres summary reports the availability the payout check enf
     'the refusal quotes the number the summary showed'
   );
 });
+
+test('payout: PAID without a bank reference is refused, and the request stays payable', { skip }, async () => {
+  const store = await makeStore();
+  const sender = await withCoins(store, uid('ps5'), 1000);
+  const host = await adult(store, uid('pay5'));
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p5_${host}_${i}` });
+  const w = (await store.getWalletSummary(host)).wallet;
+  const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
+  const { request } = await store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' });
+  await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
+
+  for (const reference of [undefined, null, '', '   ']) {
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'PAID', paymentReference: reference }),
+      (err) => err.code === 'PAYMENT_REFERENCE_REQUIRED',
+      `a PAID decision with reference ${JSON.stringify(reference)} must be refused`
+    );
+  }
+  const still = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [request.id]);
+  assert.equal(still.rows[0].status, 'PENDING_REVIEW', 'a refused payment leaves the request where it was');
+  const w2 = (await store.getWalletSummary(host)).wallet;
+  assert.equal(w2.reservedPayoutCoins, earnings, 'reserved coins are untouched by a refused payment');
+
+  const paid = await store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'PAID', paymentReference: 'SA-REF-1' });
+  assert.equal(paid.request.status, 'PAID', 'a real reference still pays the request');
+});
