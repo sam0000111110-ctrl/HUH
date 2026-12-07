@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">Durée : %1$d s</string>
     <string name="pchat_ai_translate">Traduire le message avec l\'IA</string>
     <string name="pchat_live_translation">Traduction en direct</string>
+    <string name="chat_ai_translation_notice">La traduction ici passe par un service d\'IA externe (Google Gemini) : le texte du message lui est envoyé pour être traduit.</string>
+    <string name="settings_auto_translate_title">Traduire les discussions automatiquement</string>
+    <string name="settings_auto_translate_desc">Les messages des discussions de match sont envoyés à Google Gemini pour être traduits.</string>
+    <string name="chat_ai_translation_notice_dismiss">Masquer l\'avertissement</string>
     <string name="pchat_image_sent">Image envoyée</string>
     <string name="pchat_image_revealed">Image déverrouillée</string>
     <string name="pchat_image_locked">Image verrouillée</string>

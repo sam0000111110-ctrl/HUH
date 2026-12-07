@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
@@ -107,6 +108,7 @@ fun ProfileScreen(
     val isDarkThemePref by viewModel.isDarkTheme.collectAsStateWithLifecycle()
     val isDarkTheme = isDarkThemePref ?: androidx.compose.foundation.isSystemInDarkTheme()
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val isTranslationEnabled by viewModel.isTranslationEnabled.collectAsStateWithLifecycle()
     var showLanguageBottomSheet by remember { mutableStateOf(false) }
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
@@ -896,6 +898,50 @@ fun ProfileScreen(
                         currentLanguage = appLanguage,
                         onOpenLanguageDialog = { showLanguageBottomSheet = true }
                     )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = HuhTheme.colors.surfaceVariant)
+
+                    // Auto-translation: the notice tells people they can turn this off, so the switch
+                    // has to exist, work, and remember its position.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auto_translate_switch_row"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Translate,
+                                contentDescription = null,
+                                tint = HuhTheme.colors.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_auto_translate_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = HuhTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_auto_translate_desc),
+                                    fontSize = 11.sp,
+                                    color = HuhTheme.colors.textSecondary
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = isTranslationEnabled,
+                            onCheckedChange = { viewModel.toggleTranslation() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = HuhTheme.colors.primary,
+                                checkedTrackColor = HuhTheme.colors.primary.copy(alpha = 0.3f),
+                                uncheckedThumbColor = HuhTheme.colors.textSecondary
+                            ),
+                            modifier = Modifier.testTag("auto_translate_switch")
+                        )
+                    }
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = HuhTheme.colors.surfaceVariant)
 

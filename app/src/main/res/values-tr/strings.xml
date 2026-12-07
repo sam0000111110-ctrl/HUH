@@ -239,6 +239,10 @@
     <string name="pchat_voice_duration">Süre: %1$d sn</string>
     <string name="pchat_ai_translate">Mesajı yapay zekâ ile çevir</string>
     <string name="pchat_live_translation">Canlı çeviri</string>
+    <string name="chat_ai_translation_notice">Buradaki çeviri harici bir yapay zekâ hizmeti (Google Gemini) kullanır: çevrilmek üzere mesaj metni oraya gönderilir.</string>
+    <string name="settings_auto_translate_title">Sohbetleri otomatik çevir</string>
+    <string name="settings_auto_translate_desc">Eşleşme sohbetlerindeki mesajlar çevrilmek üzere Google Gemini\'a gönderilir.</string>
+    <string name="chat_ai_translation_notice_dismiss">Uyarıyı gizle</string>
     <string name="pchat_image_sent">Görsel gönderildi</string>
     <string name="pchat_image_revealed">Açılmış görsel</string>
     <string name="pchat_image_locked">Kilitli görsel</string>

@@ -30,7 +30,7 @@ HUH is a mobile app for adults (18 and over) with live streams, one-to-one chat,
 | Device identifiers: push token, App Check token, a hashed device id | Your device | Send notifications, block abuse, limit one free daily claim per device | Firestore `users/{uid}/private_settings/notifications`, `AppCheckInterceptor`, `daily_device_claims`, `hashDeviceId` in `ledgerStore.js` |
 | Network address (IP) | Your connection to our servers | Rate limiting, security, server access logs | `backend/src/hardening.js:29-38`, `deploy/Caddyfile:18-21` (request log to standard output) |
 | Crash reports and diagnostics (release builds) | Firebase Crashlytics | Find and fix crashes | `app/build.gradle.kts:244`, debug build turns it off in `app/src/debug/AndroidManifest.xml` |
-| Text you ask to translate | You, when you tap translate | Produce the translation | `AiTranslationService.kt` (Firebase AI Logic, Google Gemini) |
+| Message text that is translated | You, when you tap translate on a message; and while translation is switched on in a match chat, where it is on by default, the messages both people send there | Produce the translation | `AiTranslationService.kt` (Firebase AI Logic, Google Gemini); the switch is `_isTranslationEnabled` in `AyerViewModel.kt`, on by default, toggled from the match screen |
 
 We do **not** collect your precise or approximate location, contacts, SMS, calendar, health data, or files. The app declares no such permission. [evidence: `app/src/main/AndroidManifest.xml`, the location SDK line in `app/build.gradle.kts:261` is commented out]
 
@@ -61,7 +61,7 @@ We do not use your data for advertising. We do not sell it. The app has no adver
 | Provider | What it handles | Evidence |
 |---|---|---|
 | Google Firebase: Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check | Sign-in, profiles, chats, media files, notifications, crash data, abuse prevention | `app/build.gradle.kts:226-254` |
-| Google (Gemini through Firebase AI Logic) | Text you choose to translate | `AiTranslationService.kt` |
+| Google (Gemini through Firebase AI Logic) | Message text that is translated, as described in section 3 | `AiTranslationService.kt` |
 | LiveKit | Call and stream audio and video in transit, room details needed to connect | `backend/src/livekitJwt.js`, `CallLiveKitEngine.kt` |
 | Google Play | Purchases and subscriptions | `backend/src/playBillingVerifier.js` |
 | Our moderation provider: `[[Google Cloud Vision / Sightengine / OpenAI, or "none, built-in check only"]]` | The still frames from live streams and the result | `backend/src/moderationService.js`, `docs/PROVIDER_SETUP.md`. In production the server refuses to start without a provider or an explicit local check |

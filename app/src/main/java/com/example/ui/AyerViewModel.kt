@@ -460,7 +460,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _matchChatMessages = MutableStateFlow<List<StreamMessage>>(emptyList())
     val matchChatMessages = _matchChatMessages.asStateFlow()
 
-    private val _isTranslationEnabled = MutableStateFlow(true)
+    // On out of the box, and remembered: the notice tells people they can turn it off, so the switch
+    // must not forget on the next launch.
+    private val _isTranslationEnabled = MutableStateFlow(
+        com.example.ui.screens.TranslationPrefs.isEnabled(getApplication())
+    )
     val isTranslationEnabled = _isTranslationEnabled.asStateFlow()
 
     private val _isVideoCallActive = MutableStateFlow(false)
@@ -1115,7 +1119,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTranslation() {
-        _isTranslationEnabled.value = !_isTranslationEnabled.value
+        val next = !_isTranslationEnabled.value
+        _isTranslationEnabled.value = next
+        com.example.ui.screens.TranslationPrefs.setEnabled(getApplication(), next)
     }
 
     fun startRandomMatch() {
