@@ -284,7 +284,12 @@ service cloud.firestore {
           streamSenderNameIsOwn(request.auth.uid, request.resource.data.senderName) &&
           request.resource.data.originalText is string &&
           request.resource.data.originalText.size() >= 1 &&
-          request.resource.data.originalText.size() <= 1000;
+          request.resource.data.originalText.size() <= 1000 &&
+          // The VIP sticker labels are entitlement claims. Typed text is authored by whoever
+          // sends it, so a message may not carry one: the marker belongs to the sticker set,
+          // not to a comment. Narrow on purpose - only these labels, matched exactly, so
+          // ordinary bracketed words people type still post.
+          !request.resource.data.originalText.matches('.*(VIP HOST KING|LEGENDARY SUPPORTER|MEGA ROCKET HYPER|LION ROAR 500X|AYER UNSTOPPABLE).*');
         allow delete: if isAuthenticated() && (
           get(/databases/$(database)/documents/streams/$(streamId)).data.hostId == request.auth.uid ||
           isAdmin()

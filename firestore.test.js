@@ -592,3 +592,38 @@ test("stream chat: a message cannot be posted under another user's name", async 
   // A user with no profile document yet is not locked out of chat.
   await assertSucceeds(bmsgs.doc("m3").set(msg(BOB_UID, "Whatever")));
 });
+
+test("A live chat message cannot carry a VIP sticker label, but ordinary bracketed text posts", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  await assertSucceeds(
+    aliceDb.collection("streams").doc("stream_labels").set({
+      hostId: ALICE_UID,
+      title: "Labels",
+      roomName: "lk_stream_labels",
+      status: "LIVE",
+    })
+  );
+  const post = (id, text) =>
+    bobDb.collection("streams").doc("stream_labels").collection("messages").doc(id).set({
+      senderId: BOB_UID,
+      senderName: "Bob",
+      originalText: text,
+    });
+
+  // Ordinary text, including bracketed words people actually type.
+  await assertSucceeds(post("m1", "Great stream!"));
+  await assertSucceeds(post("m2", "[SALE] 50% off tomorrow"));
+  await assertSucceeds(post("m3", "[مهم] شكرا على البث"));
+  await assertSucceeds(post("m4", "my link [LINK] is in my bio"));
+  await assertSucceeds(post("m5", "VIP"));
+  await assertSucceeds(post("m6", "legendary supporter of this channel"));
+
+  // The sticker labels, alone and embedded, are refused.
+  await assertFails(post("m7", "👑 [VIP HOST KING] 👑"));
+  await assertFails(post("m8", "💎 [LEGENDARY SUPPORTER] 💎"));
+  await assertFails(post("m9", "🚀 [MEGA ROCKET HYPER] 🚀"));
+  await assertFails(post("m10", "🦁 [LION ROAR 500X] 🦁"));
+  await assertFails(post("m11", "⚡ [AYER UNSTOPPABLE] ⚡"));
+  await assertFails(post("m12", "hello [VIP HOST KING] there"));
+});
