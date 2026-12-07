@@ -119,6 +119,31 @@ These are easy to miss because they are outside the app.
 - [ ] 31. English UI: the badge name is English where the server sent one.
 - [ ] 32. English UI, badge with no English name: the name falls back to Arabic rather than blank.
 
+## Sign-out, notifications and the money gate
+
+These steps cover what a unit test cannot: a real keystore, a real Firebase session, a real
+notification tray. Run them on a device that has had the app installed before, not a fresh one.
+
+- [ ] 33. Sign in, open several chat photos so they are cached, then sign out and sign in as a
+      different account. Correct: the first account's photos are not shown from cache, and right
+      after sign-out the app's `cache/image_cache` directory is empty (`adb shell run-as <pkg> ls
+      cache/image_cache`).
+- [ ] 34. Turn airplane mode on, then sign out. Correct: sign-out finishes within a few seconds and
+      returns to the sign-in screen; it does not hang waiting for a push registration.
+- [ ] 35. With the app signed out, send a message to that account from another phone. Correct: no
+      notification appears and no message preview is shown. Restart the app and send another one:
+      still nothing.
+- [ ] 36. Sign back in as the same account and send a message from another phone. Correct:
+      notifications work again, with no reinstall.
+- [ ] 37. On an account that has not passed +18 verification, tap a wallet action and a host
+      application. Correct: the age gate appears with the server's own message, not a generic
+      "something went wrong"; once verification is approved, the same action works without a
+      restart.
+- [ ] 38. Signed in, with the network off for a few minutes, tap a wallet action. Correct: the app
+      says it cannot reach the server and offers a retry; when the network returns, the action
+      succeeds without a restart. This is the App Check path - a device that cannot get an
+      integrity verdict now fails the call instead of sending it unattested.
+
 ---
 
 ## Recording results
