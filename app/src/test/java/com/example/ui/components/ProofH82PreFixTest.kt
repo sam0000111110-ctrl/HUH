@@ -8,7 +8,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.R
-import com.example.data.model.ReportReasons
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +46,6 @@ class ProofH82PreFixTest {
         composeTestRule.onNodeWithTag("submit_stream_report_button").performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals(ReportReasons.HARASSMENT, submittedReason)
+        assertEquals("HARASSMENT", submittedReason)
     }
 }
