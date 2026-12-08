@@ -41,9 +41,11 @@ test('a host cancels their own request and the reservation goes back to the buck
   const held = (await store.getWalletSummary('host_1')).wallet;
   assert.equal(held.reservedPayoutCoins, 500);
 
+  const totalBefore = totalCoins(store);
   const out = await store.cancelPayoutRequest({ uid: 'host_1', requestId });
   assert.equal(out.request.status, 'CANCELLED');
   assert.ok(out.request.cancelledAtMs > 0);
+  assert.equal(totalCoins(store), totalBefore, 'the cancel moved coins back, it did not create any');
   assert.equal(out.wallet.reservedPayoutCoins, 0);
   assert.equal(out.wallet.hostEarningsCoins, before.hostEarningsCoins);
   assert.equal(out.wallet.hostEarningsWithdrawableCoins, before.hostEarningsWithdrawableCoins);
@@ -75,10 +77,14 @@ test('one host cannot cancel another host\'s request, and a paid one cannot be c
   const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
   const requestId = created.request.id;
 
+  const hostBefore = (await store.getWalletSummary('host_1')).wallet;
   await assert.rejects(
     () => store.cancelPayoutRequest({ uid: 'host_2', requestId }),
     (err) => err.code === 'PAYOUT_NOT_FOUND' && err.statusCode === 404
   );
+  const hostAfter = (await store.getWalletSummary('host_1')).wallet;
+  assert.equal(hostAfter.reservedPayoutCoins, hostBefore.reservedPayoutCoins, 'the owner\'s wallet did not move');
+  assert.equal(hostAfter.hostEarningsCoins, hostBefore.hostEarningsCoins);
   assert.equal((await store.getWalletSummary('host_2')).wallet.reservedPayoutCoins, 0);
   assert.equal(store.payoutRequests.get(requestId).status, 'PENDING_REVIEW');
 
@@ -173,6 +179,9 @@ test('the Postgres twin restores the held amount and stamps cancelled_at', async
       if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
       if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) {
         return params[1] === 'host_pg' ? { rowCount: 1, rows: [{ ...requestRow }] } : { rowCount: 0, rows: [] };
+      }
+      if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) {
+        return { rowCount: 1, rows: [{ reserved_payout_coins: walletRow.reserved_payout_coins }] };
       }
       if (sql.startsWith('UPDATE wallet_accounts')) {
         walletUpdates.push(params);
@@ -273,6 +282,7 @@ test('a missing wallet is a plain refusal, not a crash in the mapper', async () 
       if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) {
         return { rowCount: 1, rows: [{ id: 'r1', uid: 'host_pg', amount_coins: 380, from_sub_agents_coins: 0, from_host_coins: 500, status: 'PENDING_REVIEW', earliest_review_at: new Date(0).toISOString() }] };
       }
+      if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 380 }] };
       if (sql.startsWith('UPDATE wallet_accounts')) return { rowCount: 0, rows: [] };
       throw new Error(`unhandled SQL: ${sql}`);
     }
@@ -285,4 +295,110 @@ test('a missing wallet is a plain refusal, not a crash in the mapper', async () 
     () => store.cancelPayoutRequest({ uid: 'host_pg', requestId: 'r1' }),
     (err) => err.code === 'WALLET_NOT_FOUND' && err.statusCode === 404
   );
+});
+
+const totalCoins = (store) => {
+  let sum = 0;
+  for (const w of store.wallets.values()) {
+    sum += (w.pointsBalance || 0) + (w.heldCoins || 0) + (w.hostEarningsCoins || 0) +
+      (w.subAgentsEarningsCoins || 0) + (w.reservedPayoutCoins || 0) + (w.platformRevenueCoins || 0);
+  }
+  return sum;
+};
+
+test('a reservation short of the request restores only what the wallet holds, not what the request asks', async () => {
+  const store = await storeWithHosts();
+  const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
+  const requestId = created.request.id;
+  // No reachable state leaves a wallet reserved short of its active request; this is the floor under
+  // a corrupted one. Crediting the request's 500 while the debit only finds 300 would mint 200 coins.
+  const wallet = store._ensureUserSync({ uid: 'host_1' }).wallet;
+  wallet.reservedPayoutCoins = 300;
+  const before = { earnings: wallet.hostEarningsCoins, total: totalCoins(store) };
+
+  const out = await store.cancelPayoutRequest({ uid: 'host_1', requestId });
+  assert.equal(out.wallet.reservedPayoutCoins, 0);
+  assert.equal(out.wallet.hostEarningsCoins, before.earnings + 300, 'only the 300 that were reserved came back');
+  const rows = store.ledger.filter((e) => e.referenceId === requestId && e.entryType === 'WITHDRAWAL_REFUND');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].delta, 300, 'the row carries the restored amount, not the request figure');
+  assert.equal(totalCoins(store), before.total, 'the cancel created no coins');
+});
+
+test('a second cancel is refused and restores nothing', async () => {
+  const store = await storeWithHosts();
+  const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
+  const requestId = created.request.id;
+  await store.cancelPayoutRequest({ uid: 'host_1', requestId });
+  const after = (await store.getWalletSummary('host_1')).wallet;
+  const total = totalCoins(store);
+  const rowsAfter = store.ledger.filter((e) => e.referenceId === requestId).length;
+
+  await assert.rejects(
+    () => store.cancelPayoutRequest({ uid: 'host_1', requestId }),
+    (err) => err.code === 'PAYOUT_ALREADY_FINALIZED' && err.statusCode === 409
+  );
+  const again = (await store.getWalletSummary('host_1')).wallet;
+  assert.equal(again.hostEarningsCoins, after.hostEarningsCoins);
+  assert.equal(again.reservedPayoutCoins, 0);
+  assert.equal(totalCoins(store), total);
+  assert.equal(store.ledger.filter((e) => e.referenceId === requestId).length, rowsAfter, 'the second cancel wrote no row');
+});
+
+test('an approved request keeps the review it had when the host cancels it', async () => {
+  const nowRef = { value: 1_750_000_000_000 };
+  const store = await storeWithHosts(nowRef);
+  const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
+  const requestId = created.request.id;
+  nowRef.value += 25 * 60 * 60 * 1000;
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'APPROVED' });
+  const reviewedAt = store.payoutRequests.get(requestId).reviewedAtMs;
+  assert.ok(reviewedAt > 0);
+
+  const out = await store.cancelPayoutRequest({ uid: 'host_1', requestId });
+  assert.equal(out.request.status, 'CANCELLED');
+  // reviewed_at is null only for a request that was never reviewed. An approval did happen here and
+  // the record keeps it; cancelled_at is what says it was withdrawn.
+  assert.equal(store.payoutRequests.get(requestId).reviewedAtMs, reviewedAt);
+  assert.ok(out.request.cancelledAtMs > 0);
+});
+
+test('the Postgres twin caps the restore at the reservation, not the request amount', async () => {
+  const walletUpdates = [];
+  const requestRow = {
+    id: 'r_short', uid: 'host_pg', amount_coins: 380, from_sub_agents_coins: 0, from_host_coins: 500,
+    usd_equivalent_cents: 380, status: 'PENDING_REVIEW', reviewer_uid: null, reviewer_note: null,
+    payment_reference: null, iban_masked: 'SA44****1234', iban_or_account: 'enc', display_name: 'host',
+    earliest_review_at: new Date(0).toISOString(), created_at: new Date(0).toISOString(),
+    reviewed_at: null, cancelled_at: null, payout_method: 'BANK_TRANSFER',
+    bank_account_holder: 'holder', bank_name: 'bank', refund_adjustments: []
+  };
+  const walletRow = {
+    uid: 'host_pg', points_balance: 0, free_coins_remaining: 0, debt_coins: 0, total_accumulated_points: 0,
+    reserved_payout_coins: 300, host_earnings_coins: 1000, host_earnings_withdrawable_coins: 1000,
+    sub_agents_earnings_coins: 0, sub_agents_earnings_withdrawable_coins: 0
+  };
+  const client = {
+    release() {},
+    async query(q, params = []) {
+      const sql = String(q).trim();
+      if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
+      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) return { rowCount: 1, rows: [{ ...requestRow }] };
+      if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 300 }] };
+      if (sql.startsWith('UPDATE wallet_accounts')) {
+        walletUpdates.push(params);
+        return { rowCount: 1, rows: [{ ...walletRow, reserved_payout_coins: 0, host_earnings_coins: 1300 }] };
+      }
+      if (sql.startsWith('INSERT INTO ledger_entries')) return { rowCount: 1, rows: [] };
+      if (sql.startsWith("UPDATE payout_requests SET status = 'CANCELLED'")) return { rowCount: 1, rows: [{ ...requestRow, status: 'CANCELLED' }] };
+      if (sql.startsWith('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+      throw new Error(`unhandled SQL: ${sql}`);
+    }
+  };
+  const store = new PostgresLedgerStore({
+    pool: { query: (q, p) => client.query(q, p), connect: async () => client },
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'k'.repeat(32) }
+  });
+  await store.cancelPayoutRequest({ uid: 'host_pg', requestId: 'r_short' });
+  assert.deepEqual(walletUpdates[0], [300, 0, 300, 'host_pg'], 'debit and credit are the 300 that were reserved');
 });

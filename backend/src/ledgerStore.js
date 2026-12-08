@@ -3045,10 +3045,14 @@ export class MemoryLedgerStore {
       const { wallet } = this._ensureUserSync({ uid });
       const nowMs = this.now();
       const held = Number(reqItem.amountCoins) || 0;
-      const backToSubAgents = Math.min(Number(reqItem.fromSubAgentsCoins) || 0, held);
-      const backToHost = held - backToSubAgents;
+      // The request's figure, floored by what the wallet actually has reserved. Every state reachable
+      // today keeps the two equal, but if a reservation ever fell short, crediting the request's
+      // amount while debiting less would mint the difference. Restore what is there, not what is owed.
+      const restore = Math.min(held, Math.max(0, Number(wallet.reservedPayoutCoins) || 0));
+      const backToSubAgents = Math.min(Number(reqItem.fromSubAgentsCoins) || 0, restore);
+      const backToHost = restore - backToSubAgents;
 
-      wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - held);
+      wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - restore);
       wallet.subAgentsEarningsCoins += backToSubAgents;
       wallet.subAgentsEarningsWithdrawableCoins += backToSubAgents;
       wallet.hostEarningsCoins += backToHost;
@@ -3089,7 +3093,7 @@ export class MemoryLedgerStore {
         actorUid: uid,
         action: 'PAYOUT_CANCELLED',
         targetId: requestId,
-        details: { uid, amountCoins: held }
+        details: { uid, amountCoins: restore }
       });
 
       return { request: this._publicPayoutView(reqItem), wallet: { ...wallet } };
@@ -7146,8 +7150,13 @@ export class PostgresLedgerStore {
         throw new CallEngineError('PAYOUT_ALREADY_FINALIZED', 'تم البت في طلب السحب هذا مسبقاً', 409);
       }
       const held = Number(reqRow.amount_coins) || 0;
-      const backToSubAgents = Math.min(Number(reqRow.from_sub_agents_coins) || 0, held);
-      const backToHost = held - backToSubAgents;
+      // The wallet is read for update before the restore, for the same reason the memory store caps
+      // it: the credit is what the reservation can pay, never more than the request's own figure.
+      const wRes = await c.query(`SELECT reserved_payout_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [uid]);
+      const reserved = Math.max(0, Number(wRes.rows[0]?.reserved_payout_coins || 0));
+      const restore = Math.min(held, reserved);
+      const backToSubAgents = Math.min(Number(reqRow.from_sub_agents_coins) || 0, restore);
+      const backToHost = restore - backToSubAgents;
 
       const wUpd = await c.query(
         `UPDATE wallet_accounts
@@ -7158,7 +7167,7 @@ export class PostgresLedgerStore {
              host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $3,
              updated_at = NOW()
          WHERE uid = $4 RETURNING *`,
-        [held, backToSubAgents, backToHost, uid]
+        [restore, backToSubAgents, backToHost, uid]
       );
       // The request row carries the uid, so the wallet exists; a missing one is a broken account, not
       // a crash inside the mapper. Refuse it plainly instead.
@@ -7188,7 +7197,7 @@ export class PostgresLedgerStore {
       );
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_CANCELLED',$2,$3)`,
-        [uid, String(requestId), JSON.stringify({ uid, amountCoins: held })]
+        [uid, String(requestId), JSON.stringify({ uid, amountCoins: restore })]
       );
 
       return { request: this._mapPayoutRequest(upd.rows[0]), wallet: wAfter };
