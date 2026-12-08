@@ -322,6 +322,10 @@ service cloud.firestore {
         request.resource.data.callerId == request.auth.uid &&
         request.resource.data.calleeId is string &&
         request.resource.data.calleeId != request.auth.uid &&
+        // A person who blocked the caller does not get rung by them. The block list belongs to the
+        // callee and only its owner may read it; this check is the rules' own read, so it works
+        // without widening who can see a block list.
+        !exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId)/blocks/$(request.auth.uid)) &&
         request.resource.data.callType in ['AUDIO', 'VIDEO'];
       allow update: if isAuthenticated() && (
         request.auth.uid == resource.data.callerId ||

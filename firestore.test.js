@@ -289,6 +289,52 @@ test("A message cannot be filed into a chat the sender is not part of", async ()
   if (seen.data().text !== "hello Alice") throw new Error("Alice cannot read the message Eve sent her");
 });
 
+test("A person who blocked the caller does not get rung", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_789").firestore();
+
+  // Bob blocked Eve. The block list belongs to Bob: Eve cannot read it, and the rule reads it with
+  // the rules' own privileges rather than by widening who may see a block list.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(BOB_UID).collection("blocks").doc("eve_789").set({
+      blockedUid: "eve_789",
+      createdAt: Date.now(),
+    });
+  });
+
+  await assertFails(
+    eveDb.collection("calls").doc("call_blocked").set({
+      callerId: "eve_789",
+      callerName: "Eve",
+      calleeId: BOB_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+  // Everyone else still rings him, and Eve still rings people who have not blocked her.
+  await assertSucceeds(
+    aliceDb.collection("calls").doc("call_ok").set({
+      callerId: ALICE_UID,
+      callerName: "Alice",
+      calleeId: BOB_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+  await assertSucceeds(
+    eveDb.collection("calls").doc("call_ok2").set({
+      callerId: "eve_789",
+      callerName: "Eve",
+      calleeId: ALICE_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+});
+
 test("Moderation reports enforce reporter identity and admin-only resolution", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
