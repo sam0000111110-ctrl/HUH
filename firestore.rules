@@ -145,6 +145,22 @@ service cloud.firestore {
         request.resource.data.updatedAt <= request.time;
     }
 
+    // One query for a user's own messages, across every chat.
+    //
+    // The chat list shows the last message of each conversation, and reading that used to mean one
+    // listener per chat. A collection-group query over `messages` does it in one, and a
+    // collection-group read is allowed only when a rule can decide it per document, so this rule
+    // decides it from the document itself: the reader has to be listed in its participantIds.
+    //
+    // That is the whole scope. A message that does not list the reader stays unreadable this way,
+    // and a stream chat message carries no participantIds at all, so a collection-group query
+    // cannot reach stream chat. The per-path rules below are unchanged and still decide every
+    // other read: this adds a way to read messages the reader is already a participant in, and
+    // takes nothing away.
+    match /{path=**}/messages/{messageId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+    }
+
     // Users & user-scoped subcollections
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin() || (

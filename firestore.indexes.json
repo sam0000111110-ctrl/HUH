@@ -6,6 +6,14 @@
       "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]
     },
     {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "participantIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "protected",
       "queryScope": "COLLECTION_GROUP",
       "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]

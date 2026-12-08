@@ -802,3 +802,49 @@ test("A client cannot write a friends document in either direction", async () =>
     bobDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).delete()
   );
 });
+
+test("A user reads their own messages in one collection-group query, and nobody else's", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    // Alice and Bob's chat: two messages she is a participant in.
+    await db.collection("private_chats").doc("chat_ab").collection("messages").doc("m1").set({
+      senderId: ALICE_UID, recipientId: BOB_UID, participantIds: [ALICE_UID, BOB_UID],
+      text: "hi", timestamp: now - 3000,
+    });
+    await db.collection("private_chats").doc("chat_ab").collection("messages").doc("m2").set({
+      senderId: BOB_UID, recipientId: ALICE_UID, participantIds: [ALICE_UID, BOB_UID],
+      text: "hello", timestamp: now - 2000,
+    });
+    // A conversation Alice is not in.
+    await db.collection("private_chats").doc("chat_bc").collection("messages").doc("m3").set({
+      senderId: BOB_UID, recipientId: "carol_789", participantIds: [BOB_UID, "carol_789"],
+      text: "not hers", timestamp: now - 1000,
+    });
+    // A stream chat message carries no participantIds at all.
+    await db.collection("streams").doc("s1").collection("messages").doc("m4").set({
+      senderId: BOB_UID, senderName: "Bob", originalText: "stream chat", timestamp: now,
+    });
+  });
+
+  // The document rule: a message she is listed in, and one she is not.
+  await assertSucceeds(
+    aliceDb.collection("private_chats").doc("chat_ab").collection("messages").doc("m1").get()
+  );
+  await assertFails(
+    aliceDb.collection("private_chats").doc("chat_bc").collection("messages").doc("m3").get()
+  );
+
+  // The one query the preview needs: hers only, newest first, and no stream chat in it.
+  const snap = await assertSucceeds(
+    aliceDb.collectionGroup("messages")
+      .where("participantIds", "array-contains", ALICE_UID)
+      .orderBy("timestamp", "desc")
+      .get()
+  );
+  const ids = snap.docs.map((doc) => doc.id);
+  if (JSON.stringify(ids) !== JSON.stringify(["m2", "m1"])) {
+    throw new Error(`collection-group query returned ${JSON.stringify(ids)}, expected ["m2","m1"]`);
+  }
+});
