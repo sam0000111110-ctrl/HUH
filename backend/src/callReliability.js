@@ -42,7 +42,11 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   fastDeathDetection: false,
   recoveryLadder: false,
   networkChangeTrigger: false,
-  honestConnected: false,
+  // Billing reads server-observed presence. On: a client's CONNECTED/RECONNECTING claim can
+  // neither start, stop nor pause a charge, and the free part of a reconnect is only the time after
+  // the last heartbeat or provider webhook the server itself saw. Off is the old lenient mode, for
+  // harnesses and local work. This one is on by default because it is a billing rule, not a feature.
+  honestConnected: true,
   startupSpeed: false,
   osSurvival: false,
   interruptions: false,
@@ -236,8 +240,13 @@ export function resolveCallReliabilityConfig(env = process.env) {
 
   const flags = { ...CALL_RELIABILITY_FLAGS };
   for (const flag of Object.keys(CALL_RELIABILITY_FLAGS)) {
-    flags[flag] = parseBoolFlag(env?.[flagEnvName(flag)], false);
+    // The declared default is the fallback, not a blanket false: a flag that must be on for a rule
+    // to hold cannot depend on an operator remembering to set it.
+    flags[flag] = parseBoolFlag(env?.[flagEnvName(flag)], CALL_RELIABILITY_FLAGS[flag]);
   }
+  // A production boot bills from server evidence with nobody setting a flag, and the environment
+  // cannot turn that off: a charge a client can pause is not a charge.
+  if (String(env?.NODE_ENV || '') === 'production') flags.honestConnected = true;
 
   const bounded = (section, key) => {
     const bounds = CALL_RELIABILITY_BOUNDS[key];

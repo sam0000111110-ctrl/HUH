@@ -143,7 +143,10 @@ export class AuthoritativeCallEngine {
     nowProvider = () => Date.now(),
     coinsPerMinute = 5,
     initialState = null,
-    zeroDurationMeans = null
+    zeroDurationMeans = null,
+    honestConnected = true,
+    rejoinWindowMs = 30000,
+    zombieTimeoutMs = 60000
   } = {}) {
     this.livekitUrl = livekitUrl;
     this.apiKey = apiKey;
@@ -153,6 +156,16 @@ export class AuthoritativeCallEngine {
     this.coinsPerMinute = Number.isFinite(Number(coinsPerMinute)) ? Math.max(0, Math.trunc(Number(coinsPerMinute))) : 5;
     this.roomCloser = roomCloser;
     this.now = nowProvider;
+    // Server-observed presence decides what is billed. On (the production default) a client's own
+    // CONNECTED/RECONNECTING claim can neither start, stop nor pause a charge: the free part of a
+    // reconnect is only the time after the last moment the server itself saw a participant, from a
+    // heartbeat it authenticated or a provider webhook. Off is the old lenient behaviour, kept for
+    // harnesses and local work.
+    this.honestConnected = honestConnected !== false;
+    this.reconnectWindows = {
+      rejoinWindowMs: Number.isFinite(Number(rejoinWindowMs)) && Number(rejoinWindowMs) >= 0 ? Number(rejoinWindowMs) : 30000,
+      zombieTimeoutMs: Number.isFinite(Number(zombieTimeoutMs)) && Number(zombieTimeoutMs) > 0 ? Number(zombieTimeoutMs) : 60000
+    };
     // What `maxCallDurationMinutes: 0` means for this engine. An explicit value wins, so tests
     // and a future admin setting can pin it; otherwise it comes from CALL_DURATION_ZERO_MEANS.
     this.zeroDurationMeans = zeroDurationMeans === CALL_DURATION_ZERO_MEANS_DEFAULT_CAP
@@ -186,6 +199,64 @@ export class AuthoritativeCallEngine {
    * with a clear answer once that many calls are in progress. Calls already running are
    * never touched: this only runs inside initiateCall.
    */
+  /**
+   * The reconnect policy, set once at boot from the call-reliability config. `honestConnected`
+   * is the switch: on, billing reads server evidence; off, it believes the client.
+   */
+  setReconnectPolicy({ honestConnected = null, rejoinWindowMs = null, zombieTimeoutMs = null } = {}) {
+    if (honestConnected != null) this.honestConnected = Boolean(honestConnected);
+    if (Number.isFinite(Number(rejoinWindowMs)) && Number(rejoinWindowMs) >= 0) {
+      this.reconnectWindows.rejoinWindowMs = Number(rejoinWindowMs);
+    }
+    if (Number.isFinite(Number(zombieTimeoutMs)) && Number(zombieTimeoutMs) > 0) {
+      this.reconnectWindows.zombieTimeoutMs = Number(zombieTimeoutMs);
+    }
+  }
+
+  /**
+   * A participant was seen by the server itself: an authenticated heartbeat, or a provider webhook
+   * with its own event time. This is the only thing a reconnect may be free for, so it is recorded
+   * on the call the moment it arrives rather than being asked for later.
+   */
+  noteServerObservation({ callId, uid = null, atMs = null, source = 'heartbeat' } = {}) {
+    const call = this.calls.get(callId);
+    if (!call) return null;
+    const observedAt = Number.isFinite(Number(atMs)) && Number(atMs) > 0 ? Number(atMs) : this.now();
+    if (call.lastServerObservationAt == null || observedAt > call.lastServerObservationAt) {
+      call.lastServerObservationAt = observedAt;
+      call.lastServerObservationSource = String(source);
+    }
+    if (uid != null && String(uid)) {
+      const key = String(uid);
+      const previous = Number((call.observedAtByUid || {})[key] || 0);
+      call.observedAtByUid = { ...(call.observedAtByUid || {}), [key]: Math.max(previous, observedAt) };
+    }
+    return { ...call };
+  }
+
+  /**
+   * Where the billable clock stops while a reconnect is open: the last moment the server itself saw
+   * a participant. Everything after that is free, because the server has no evidence anyone was
+   * there - and it is free only until the state expires, so it cannot run for a whole call.
+   */
+  _reconnectGapEnd(call, nowMs) {
+    const observed = Number(call.lastServerObservationAt || 0);
+    if (observed > 0) return Math.min(nowMs, observed);
+    // No observation at all: fall back to the claim itself, which is the lenient clock. A call that
+    // never produced a heartbeat is a harness call, not a production one.
+    return Math.min(nowMs, Number(call.reconnectingStartedAt || 0));
+  }
+
+  /**
+   * Where a call that ended during a reconnect is recorded as ending. Never before the minutes
+   * already charged, so the log cannot say 2 minutes for a call that billed 20.
+   */
+  _reconnectEndAt(call, nowMs) {
+    const gapEnd = this._reconnectGapEnd(call, nowMs);
+    const chargedUntil = Number(call.acceptedAt || 0) + Number(call.billedMinutes || 0) * 60000;
+    return Math.max(Number(call.acceptedAt || 0), Math.min(nowMs, Math.max(gapEnd, chargedUntil)));
+  }
+
   setAdmission({ enabled = false, maxConcurrentCalls = 0 } = {}) {
     const cap = Math.floor(Number(maxConcurrentCalls));
     this.admission = { enabled: Boolean(enabled), maxConcurrentCalls: Number.isFinite(cap) && cap > 0 ? cap : 0 };
@@ -695,6 +766,11 @@ export class AuthoritativeCallEngine {
       pendingPeerLeaveAt: null,
       ringAckedAt: null,
       disconnectedGapMs: 0,
+      // Server-observed presence, and per participant. Null means the server has never seen a
+      // participant on this call, which is exactly what a room nobody joined looks like.
+      lastServerObservationAt: null,
+      lastServerObservationSource: null,
+      observedAtByUid: {},
       connectedDurationSeconds: 0,
       billedMinutes: 0,
       estimatedCost: 0,
@@ -815,7 +891,9 @@ export class AuthoritativeCallEngine {
       }
     } else if (state === 'CONNECTED') {
       if (call.status === CALL_STATUS.RECONNECTING && call.reconnectingStartedAt != null) {
-        call.disconnectedGapMs += Math.max(0, nowMs - call.reconnectingStartedAt);
+        call.disconnectedGapMs += this.honestConnected
+          ? Math.max(0, nowMs - this._reconnectGapEnd(call, nowMs))
+          : Math.max(0, nowMs - call.reconnectingStartedAt);
         call.reconnectingStartedAt = null;
       }
       call.status = CALL_STATUS.ACTIVE;
@@ -847,7 +925,13 @@ export class AuthoritativeCallEngine {
     if (!call || call.acceptedAt == null) return 0;
     let gap = Number(call.disconnectedGapMs || 0);
     if (call.reconnectingStartedAt != null) {
-      gap += Math.max(0, nowMs - call.reconnectingStartedAt);
+      gap += this.honestConnected
+        // Free only from the last moment the server saw a participant. A client that says
+        // RECONNECTING while its heartbeat still arrives is charged for the difference, and one
+        // that stops beating is charged up to its last observation and not a second further.
+        ? Math.max(0, nowMs - this._reconnectGapEnd(call, nowMs))
+        // Lenient: the client's claim is the clock. Harnesses and local work only.
+        : Math.max(0, nowMs - call.reconnectingStartedAt);
     }
     return Math.max(0, nowMs - call.acceptedAt - gap);
   }
@@ -862,7 +946,12 @@ export class AuthoritativeCallEngine {
     if (!(this.coinsPerMinute > 0)) return charges;
     const calls = callId ? [this.calls.get(callId)].filter(Boolean) : this.calls.values();
     for (const call of calls) {
-      if (call.status !== CALL_STATUS.ACTIVE) continue;
+      // RECONNECTING is billed: it is a connected call the client says it cannot hear, not a call
+      // that stopped. Skipping it was how a claim bought free minutes. The lenient clock keeps the
+      // old behaviour, which is the whole reason it is not what production gets.
+      if (call.status !== CALL_STATUS.ACTIVE) {
+        if (!(this.honestConnected && call.status === CALL_STATUS.RECONNECTING)) continue;
+      }
       if (call.finalized || call.acceptedAt == null) continue;
       const elapsedMinutes = Math.floor(this._connectedMs(call, nowMs) / 60000);
       const billed = Number(call.billedMinutes || 0);
@@ -923,7 +1012,13 @@ export class AuthoritativeCallEngine {
     }
 
     if (call.reconnectingStartedAt != null) {
-      call.disconnectedGapMs += Math.max(0, nowMs - call.reconnectingStartedAt);
+      if (this.honestConnected) {
+        const recordedEnd = this._reconnectEndAt(call, nowMs);
+        call.disconnectedGapMs += Math.max(0, nowMs - recordedEnd);
+        call.endedAt = recordedEnd;
+      } else {
+        call.disconnectedGapMs += Math.max(0, nowMs - call.reconnectingStartedAt);
+      }
       call.reconnectingStartedAt = null;
     }
 
@@ -1080,8 +1175,31 @@ export class AuthoritativeCallEngine {
     const nowMs = this.now();
     const durationLimit = this.callDurationLimit();
     const closed = [];
+    const reconnectExpiryMs = Math.max(this.reconnectWindows.rejoinWindowMs, this.reconnectWindows.zombieTimeoutMs);
     for (const call of this.calls.values()) {
       if (TERMINAL_STATUSES.has(call.status)) continue;
+      // A reconnect nobody came back from ends on its own, whether or not the state-machine flag is
+      // on, and before the duration cap is considered. The silence is measured from the last thing
+      // the server saw, so a client cannot hold a call open by saying it is reconnecting, and the
+      // call is recorded as ending at that observation rather than at the sweep that noticed.
+      if (call.status === CALL_STATUS.RECONNECTING && call.reconnectingStartedAt != null) {
+        const lastEvidenceAt = Math.max(
+          Number(call.reconnectingStartedAt || 0),
+          Number(call.lastServerObservationAt || 0)
+        );
+        if (nowMs - lastEvidenceAt >= reconnectExpiryMs) {
+          const res = await this.endCall({
+            callId: call.callId,
+            actorId: 'system',
+            finalStatus: CALL_STATUS.ENDED,
+            reason: 'RECONNECT_EXPIRED',
+            systemOverride: true,
+            endedAtMs: this.honestConnected ? this._reconnectEndAt(call, nowMs) : nowMs
+          });
+          closed.push(res.call);
+          continue;
+        }
+      }
       if (call.status === CALL_STATUS.DIALING && nowMs - call.initiatedAt >= dialingTimeoutMs) {
         const res = await this.endCall({
           callId: call.callId,
@@ -1105,7 +1223,9 @@ export class AuthoritativeCallEngine {
         });
         closed.push(res.call);
       } else if (call.acceptedAt && durationLimit.enabled) {
-        const elapsedMs = nowMs - call.acceptedAt - call.disconnectedGapMs;
+        // The cap is measured on the billable clock, so a reconnect gap can never be used to hold
+        // a call past its own limit.
+        const elapsedMs = this._connectedMs(call, nowMs);
         if (elapsedMs >= durationLimit.ms) {
           const res = await this.endCall({
             callId: call.callId,

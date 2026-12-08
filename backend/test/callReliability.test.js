@@ -30,11 +30,30 @@ function startServer(extraEnv = {}) {
   });
 }
 
-test('every call-reliability flag is off unless the environment turns it on', () => {
+test('every call-reliability flag is off unless the environment turns it on, except the billing rule', () => {
   const config = resolveCallReliabilityConfig({});
   for (const flag of Object.keys(CALL_RELIABILITY_FLAGS)) {
+    if (flag === 'honestConnected') continue;
     assert.equal(config.flags[flag], false, `${flag} must default to off`);
   }
+  // honestConnected is the one flag that is a billing rule rather than a feature: a charge a client
+  // can pause is not a charge, so it is on with nobody setting it.
+  assert.equal(config.flags.honestConnected, true);
+  assert.equal(
+    resolveCallReliabilityConfig({ NODE_ENV: 'production' }).flags.honestConnected,
+    true,
+    'a production boot bills from server evidence without anyone setting a flag'
+  );
+  assert.equal(
+    resolveCallReliabilityConfig({ NODE_ENV: 'production', [flagEnvName('honestConnected')]: 'false' }).flags.honestConnected,
+    true,
+    'production cannot opt back into believing the client'
+  );
+  assert.equal(
+    resolveCallReliabilityConfig({ [flagEnvName('honestConnected')]: 'false' }).flags.honestConnected,
+    false,
+    'local work and harnesses may ask for the lenient clock'
+  );
   assert.deepEqual(config.flags, defaultCallReliabilityConfig().flags);
 });
 
@@ -93,14 +112,14 @@ test('the config route is public and serves the resolved values', async () => {
   }
 });
 
-test('the config route works with no environment at all, and keeps every flag off', async () => {
+test('the config route works with no environment at all, and turns on only the billing rule', async () => {
   const s = await startServer();
   try {
     const res = await fetch(`${s.baseUrl}/api/config/call-reliability`);
     assert.equal(res.status, 200);
     const body = await res.json();
     const on = Object.entries(body.flags).filter(([, value]) => value === true);
-    assert.deepEqual(on, []);
+    assert.deepEqual(on, [['honestConnected', true]]);
   } finally {
     await s.close();
   }
