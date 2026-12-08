@@ -780,6 +780,9 @@ export class MemoryLedgerStore {
     return {
       id: reqItem.id,
       uid: reqItem.uid,
+      // The reviewer decides on a payout for a person who may no longer have an account. The row
+      // carries that state so the decision is made knowing it, instead of the queue looking normal.
+      accountDeleted: Boolean(this.users.get(reqItem.uid)?.deletedAt),
       displayName: reqItem.displayName,
       amountCoins: reqItem.amountCoins,
       usdEquivalentCents: reqItem.usdEquivalentCents,
@@ -4464,6 +4467,9 @@ export class PostgresLedgerStore {
     return {
       id: r.id,
       uid: r.uid,
+      // True when the requester's account is deleted. Only the queries that join users carry the
+      // column; everywhere else the flag is false rather than absent, so a caller can read it.
+      accountDeleted: Boolean(r.deleted_at),
       displayName: r.display_name || '',
       amountCoins: Number(r.amount_coins),
       freeCoinsHeld: Number(r.free_coins_held || 0),
@@ -6708,7 +6714,7 @@ export class PostgresLedgerStore {
       where.push(`(p.created_at, p.id) < ($${tsIdx}::timestamptz, $${params.length})`);
     }
     params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
-    const sql = `SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
+    const sql = `SELECT p.*, u.display_name, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
     const res = await this.pool.query(sql, params);
     return res.rows.map((r) => this._mapPayoutRequest(r));
   }
@@ -6746,6 +6752,8 @@ export class PostgresLedgerStore {
       const rRes = await c.query(`SELECT * FROM payout_requests WHERE id = $1 FOR UPDATE`, [requestId]);
       if (rRes.rowCount === 0) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
       const reqRow = rRes.rows[0];
+      const requesterState = await c.query(`SELECT deleted_at FROM users WHERE uid = $1`, [reqRow.uid]);
+      reqRow.deleted_at = requesterState.rows[0]?.deleted_at ?? null;
       if (reviewerUid === reqRow.uid) {
         throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب الخاص به', 403);
       }
@@ -6869,6 +6877,7 @@ export class PostgresLedgerStore {
         [reviewerUid, `PAYOUT_${norm}`, requestId, JSON.stringify({ uid: reqRow.uid, amountCoins, note, paymentReference })]
       );
       const wRes = await c.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [reqRow.uid]);
+      upd.rows[0].deleted_at = reqRow.deleted_at;
       return { request: this._mapPayoutRequest(upd.rows[0]), wallet: this._mapWallet(wRes.rows[0]) };
     });
   }
