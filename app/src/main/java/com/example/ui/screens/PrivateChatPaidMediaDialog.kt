@@ -108,6 +108,25 @@ import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+/**
+ * The highest price a paid-media message may carry. It is the server's own bound, not a client
+ * choice: the chat write is refused unless `mediaPriceCoins` is an int in 1..1000
+ * (firestore.rules:233-236), so offering more here would only produce a failed send.
+ */
+internal const val MAX_PAID_MEDIA_PRICE_COINS = 1000
+
+/**
+ * The price the buyer will be charged, or null when the field does not name one.
+ *
+ * This used to be `(priceStr.toIntOrNull() ?: 50).coerceAtLeast(1)` inline at the send button: an
+ * empty field sold the image at 50 coins and an overflowing one did the same, so the seller got a
+ * price nobody typed (H31). A field that names no price now names no price.
+ */
+internal fun paidMediaPriceOrNull(input: String): Int? {
+    val parsed = input.trim().toIntOrNull() ?: return null
+    return if (parsed in 1..MAX_PAID_MEDIA_PRICE_COINS) parsed else null
+}
+
 @Composable
 fun SendPaidMediaDialog(
     onDismiss: () -> Unit,
@@ -122,6 +141,7 @@ fun SendPaidMediaDialog(
     var priceStr by remember { mutableStateOf("50") }
     var selectedMediaUri by remember { mutableStateOf<String?>(null) }
     var mediaError by remember { mutableStateOf<String?>(null) }
+    var priceError by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -200,7 +220,8 @@ fun SendPaidMediaDialog(
 
                 OutlinedTextField(
                     value = priceStr,
-                    onValueChange = { priceStr = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { priceStr = it.filter { ch -> ch.isDigit() }; priceError = false },
+                    isError = priceError,
                     label = { Text(stringResource(R.string.pchat_coin_price), color = HuhTheme.colors.textSecondary) },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -210,12 +231,24 @@ fun SendPaidMediaDialog(
                         unfocusedTextColor = HuhTheme.colors.textPrimary
                     )
                 )
+                if (priceError) {
+                    Text(
+                        text = stringResource(R.string.pchat_price_out_of_range, 1, MAX_PAID_MEDIA_PRICE_COINS),
+                        color = HuhTheme.colors.error,
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("pchat_price_error")
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val p = (priceStr.toIntOrNull() ?: 50).coerceAtLeast(1)
+                    val p = paidMediaPriceOrNull(priceStr)
+                    if (p == null) {
+                        priceError = true
+                        return@Button
+                    }
                     val video = selectedVideoUri
                     if (video != null && selectedMediaUri == null && onSendVideo != null) {
                         onSendVideo(video, p)

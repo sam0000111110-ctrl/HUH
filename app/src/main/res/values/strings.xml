@@ -260,6 +260,7 @@
     <string name="pchat_change_image">تغيير الصورة المختارة</string>
     <string name="pchat_image_preview">معاينة الصورة</string>
     <string name="pchat_coin_price">سعر النقاط</string>
+    <string name="pchat_price_out_of_range">اكتب سعراً بين %1$d و%2$d نقطة</string>
     <string name="pchat_image_process_failed">تعذر معالجة الصورة المختارة.</string>
     <string name="pchat_preparing">جارٍ التجهيز...</string>
     <string name="pchat_send_now">إرسال الآن</string>

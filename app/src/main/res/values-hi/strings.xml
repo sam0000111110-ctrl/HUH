@@ -260,6 +260,7 @@
     <string name="pchat_change_image">चुनी हुई इमेज बदलें</string>
     <string name="pchat_image_preview">इमेज प्रीव्यू</string>
     <string name="pchat_coin_price">कॉइन कीमत</string>
+    <string name="pchat_price_out_of_range">%1$d से %2$d अंकों के बीच मूल्य दर्ज करें</string>
     <string name="pchat_image_process_failed">चुनी हुई इमेज प्रोसेस नहीं हो सकी।</string>
     <string name="pchat_preparing">तैयार हो रहा है...</string>
     <string name="pchat_send_now">अभी भेजें</string>

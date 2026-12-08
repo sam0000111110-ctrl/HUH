@@ -260,6 +260,7 @@
     <string name="pchat_change_image">Ganti gambar yang dipilih</string>
     <string name="pchat_image_preview">Pratinjau gambar</string>
     <string name="pchat_coin_price">Harga koin</string>
+    <string name="pchat_price_out_of_range">Masukkan harga antara %1$d dan %2$d poin</string>
     <string name="pchat_image_process_failed">Tidak bisa memproses gambar yang dipilih.</string>
     <string name="pchat_preparing">Menyiapkan...</string>
     <string name="pchat_send_now">Kirim sekarang</string>
