@@ -130,9 +130,12 @@ export async function revokeRefundedPaidMedia({
     const objectPath = String(parsed.objectPath || '');
     // The gated original stays: a refund is not a removal. Only copies that were delivered go.
     if (objectPath.startsWith(PAID_MEDIA_PREFIX)) continue;
-    if (objectPath.startsWith(DELIVERED_MEDIA_PREFIX) || objectPath.startsWith(CHAT_MEDIA_PREFIX)) {
-      objectPaths.add(objectPath);
-    }
+    // A client-written URL, so it has to name a copy inside this chat: a bare prefix test let it
+    // name another chat's delivered copy and have the refund's cleanup delete that instead.
+    const inThisChat =
+      objectPath.startsWith(`${DELIVERED_MEDIA_PREFIX}${resolvedChatId}/`) ||
+      (seller && objectPath.startsWith(`${CHAT_MEDIA_PREFIX}${resolvedChatId}/${seller}/`));
+    if (inThisChat) objectPaths.add(objectPath);
   }
 
   // Whatever an earlier call could not delete is still live and still signable: retry it here

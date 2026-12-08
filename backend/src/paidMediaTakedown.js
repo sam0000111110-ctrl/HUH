@@ -61,11 +61,15 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
       objectPaths.add(`private_chats/${chatId}/${sellerUid}/${messageId}_t${k}${ext}`);
     }
   }
-  // Legacy uploads: the URL itself names the object.
+  // Legacy uploads: the URL itself names the object. It is a client-written field, so it is held to
+  // the same shape as the declared paths: this seller's own object for this very message. Without
+  // that, a seller could point mediaUri at another chat's object and have the takedown delete it.
   const legacy = parseStorageDownloadUrl(protectedFields.mediaUri);
   if (legacy) {
     bucket = legacy.bucket;
-    objectPaths.add(legacy.objectPath);
+    if (paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: legacy.objectPath })) {
+      objectPaths.add(legacy.objectPath);
+    }
   }
 
   let removedObjects = [];
