@@ -964,6 +964,29 @@ export class MemoryLedgerStore {
   }
 
 
+  /**
+   * The minimum an operator needs to confirm they are acting on the right account (H48).
+   *
+   * A ban or a role change is aimed by a uid, and a typed uid identifies nothing to the person
+   * about to act on it. This is the identity line that confirmation needs and nothing more: no
+   * email, no phone, no wallet. Null for an unknown uid, so the route answers 404 instead of an
+   * empty object that reads like an account - and this must not go through _ensureUserSync,
+   * which would create the account it was asked about.
+   */
+  async getAdminAccountSummary(uid) {
+    return this._withLock(() => {
+      const user = this.users.get(String(uid || '').trim());
+      if (!user || user.deletedAt) return null;
+      return {
+        uid: user.uid,
+        displayName: user.displayName || '',
+        status: user.status || 'ACTIVE',
+        isHost: Boolean(user.isHost),
+        agencyName: user.agencyName || null
+      };
+    });
+  }
+
   async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
     return this._withLock(() => {
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : this.economyConfig.hostCommissionPercent;
@@ -4203,6 +4226,29 @@ export class PostgresLedgerStore {
     });
   }
 
+
+  /**
+   * The same projection as the memory store's, for the same reason (H48): the identity line under
+   * a ban or a role change, and nothing beyond it. Read straight off the users row - not through
+   * _ensureUserTx, which inserts a missing account and would turn a mistyped uid into a 200.
+   */
+  async getAdminAccountSummary(uid) {
+    const res = await this.pool.query(
+      `SELECT uid, display_name, status, is_host, agency_name
+         FROM users
+        WHERE uid = $1 AND deleted_at IS NULL`,
+      [String(uid || '').trim()]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      uid: row.uid,
+      displayName: row.display_name || '',
+      status: row.status || 'ACTIVE',
+      isHost: Boolean(row.is_host),
+      agencyName: row.agency_name || null
+    };
+  }
 
   async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
     return this._withTx(async (c) => {
