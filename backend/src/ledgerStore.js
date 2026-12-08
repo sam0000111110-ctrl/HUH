@@ -2929,36 +2929,44 @@ export class MemoryLedgerStore {
         wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - reqItem.amountCoins);
         // The draw came out of the withdrawable subsets, so the restore goes back there: a rejection
         // must not launder non-withdrawable earnings into a payable balance.
-        wallet.subAgentsEarningsCoins += reqItem.fromSubAgentsCoins;
-        wallet.subAgentsEarningsWithdrawableCoins += reqItem.fromSubAgentsCoins;
-        wallet.hostEarningsCoins += reqItem.fromHostCoins;
-        wallet.hostEarningsWithdrawableCoins += reqItem.fromHostCoins;
+        //
+        // What comes back is what the request still holds, not the split it was created with: a
+        // refund clawback shrinks amountCoins and leaves fromSubAgentsCoins/fromHostCoins at their
+        // original figures, so restoring the original split hands the host back the coins the
+        // platform already paid a buyer. Sub-agents first, the order creation draws in.
+        const held = Number(reqItem.amountCoins) || 0;
+        const backToSubAgents = Math.min(Number(reqItem.fromSubAgentsCoins) || 0, held);
+        const backToHost = held - backToSubAgents;
+        wallet.subAgentsEarningsCoins += backToSubAgents;
+        wallet.subAgentsEarningsWithdrawableCoins += backToSubAgents;
+        wallet.hostEarningsCoins += backToHost;
+        wallet.hostEarningsWithdrawableCoins += backToHost;
         wallet.updatedAtMs = nowMs;
 
-        if (reqItem.fromSubAgentsCoins > 0) {
+        if (backToSubAgents > 0) {
           this._appendLedgerSync({
             uid: reqItem.uid,
             entryType: 'WITHDRAWAL_REFUND',
             bucket: 'AGENCY_EARNINGS',
-            delta: reqItem.fromSubAgentsCoins,
+            delta: backToSubAgents,
             balanceAfter: wallet.subAgentsEarningsCoins,
             idempotencyKey: `payout_refund_ag_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${reqItem.fromSubAgentsCoins} نقطة)`,
-            metadata: { withdrawableCoins: reqItem.fromSubAgentsCoins }
+            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${backToSubAgents} نقطة)`,
+            metadata: { withdrawableCoins: backToSubAgents }
           });
         }
-        if (reqItem.fromHostCoins > 0) {
+        if (backToHost > 0) {
           this._appendLedgerSync({
             uid: reqItem.uid,
             entryType: 'WITHDRAWAL_REFUND',
             bucket: 'HOST_EARNINGS',
-            delta: reqItem.fromHostCoins,
+            delta: backToHost,
             balanceAfter: wallet.hostEarningsCoins,
             idempotencyKey: `payout_refund_host_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${reqItem.fromHostCoins} نقطة)`,
-            metadata: { withdrawableCoins: reqItem.fromHostCoins }
+            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${backToHost} نقطة)`,
+            metadata: { withdrawableCoins: backToHost }
           });
         }
       } else if (normalized === 'PAID') {
@@ -6920,10 +6928,11 @@ export class PostgresLedgerStore {
       }
 
       const amountCoins = Number(reqRow.amount_coins);
-      const fromSub = Number(reqRow.from_sub_agents_coins || 0);
-      const fromHost = reqRow.from_host_coins !== undefined && reqRow.from_host_coins !== null
-        ? Number(reqRow.from_host_coins)
-        : Math.max(0, amountCoins - fromSub);
+      // Capped at what the request still holds, sub-agents first: a refund clawback shrinks
+      // amount_coins and leaves the original split on the row, so the original split would hand the
+      // host back coins the platform already paid a buyer.
+      const fromSub = Math.min(Number(reqRow.from_sub_agents_coins || 0), amountCoins);
+      const fromHost = amountCoins - fromSub;
 
       if (norm === 'REJECTED') {
         const wUpd = await c.query(
