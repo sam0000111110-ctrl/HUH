@@ -767,7 +767,11 @@ export class MemoryLedgerStore {
   }
 
   async getEconomyConfig() {
-    return this._withLock(() => ({ ...this.economyConfig }));
+    return this._withLock(() => ({
+      ...this.economyConfig,
+      // The number an operator reads is the hold the money path applies, not a constant beside it.
+      payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000)
+    }));
   }
   // ---------------------------------------------------------------------------
   // Paid gift catalog, gift feed and account ranks
@@ -3661,7 +3665,13 @@ export class PostgresLedgerStore {
 
   async _getEconomyConfigTx(client) {
     const res = await client.query(`SELECT * FROM economy_config WHERE id = 1`);
-    if (res.rowCount === 0) return { ...DEFAULT_ECONOMY_CONFIG };
+    if (res.rowCount === 0) {
+      return {
+        ...DEFAULT_ECONOMY_CONFIG,
+        payoutHoldHours: Math.round(resolvePayoutHoldMs({ env: this.env }) / 3600000),
+        payoutHoldHoursOverride: null
+      };
+    }
     const r = res.rows[0];
     return {
       hostCommissionPercent: Number(r.host_commission_percent ?? DEFAULT_ECONOMY_CONFIG.hostCommissionPercent),
@@ -3670,12 +3680,13 @@ export class PostgresLedgerStore {
       minPlatformPercent: Number(r.min_platform_percent ?? MIN_PLATFORM_PERCENT),
       coinsPerUsd: Number(r.coins_per_usd ?? COINS_PER_USD),
       minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
-      payoutHoldHours: Number(r.payout_hold_hours ?? PAYOUT_HOLD_HOURS),
-      // The operator override for the settlement hold. The column arrives with its own migration, so
-      // a database without it reads undefined here and the hold falls back to the env setting.
-      payoutHoldHoursOverride: r.payout_hold_hours_override === undefined || r.payout_hold_hours_override === null
+      // The settlement hold. `payout_hold_hours` is the operator's setting; a row that has never
+      // carried one holds NULL (migration 018 drops the 24 default) and the hold falls back to
+      // PAYOUT_SETTLEMENT_HOLD_HOURS. The published number is the one the money path applies.
+      payoutHoldHoursOverride: r.payout_hold_hours === undefined || r.payout_hold_hours === null
         ? null
-        : Number(r.payout_hold_hours_override),
+        : Number(r.payout_hold_hours),
+      payoutHoldHours: Math.round(resolvePayoutHoldMs({ overrideHours: r.payout_hold_hours, env: this.env }) / 3600000),
       dailyFreeRewardCapCoins: Number(r.daily_free_reward_cap_coins ?? DAILY_FREE_REWARD_CAP_COINS)
     };
   }
@@ -4193,9 +4204,12 @@ export class PostgresLedgerStore {
   }
 
 
-  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent }) {
+  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
     return this._withTx(async (c) => {
       const current = await this._getEconomyConfigTx(c);
+      const holdHours = payoutHoldHours !== undefined && payoutHoldHours !== null
+        ? normalizePayoutHoldHours(payoutHoldHours)
+        : current.payoutHoldHoursOverride;
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : current.hostCommissionPercent;
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : current.agentCommissionPercent;
       const split = validateCommissionPair(nextHost, nextAgent);
@@ -4226,7 +4240,7 @@ export class PostgresLedgerStore {
           current.dailyFreeRewardCapCoins,
           current.coinsPerUsd,
           current.minPayoutCoins,
-          current.payoutHoldHours,
+          holdHours,
           reviewerUid
         ]
       );

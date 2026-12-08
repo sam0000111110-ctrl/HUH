@@ -1217,6 +1217,9 @@ function createStatefulPgHarness() {
     // H137: the gift path asks whether either side blocked the other, before anything moves. This
     // harness keeps no block rows, so the answer is "nobody blocked anybody".
     if (q.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
+    // Migration 018 drops the 24 default and the NOT NULL on economy_config.payout_hold_hours so a
+    // row that never carried a chosen hold can say so. The harness does not model that column.
+    if (q.includes('ALTER COLUMN payout_hold_hours DROP NOT NULL')) return { rowCount: 0, rows: [] };
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }
