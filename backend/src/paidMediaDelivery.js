@@ -99,6 +99,13 @@ export async function deliverPaidMediaToChat({
   // Legacy object already on the client-readable chat path: it predates the gated
   // prefix, so copying gains nothing.
   if (!objectPath.startsWith(PAID_MEDIA_PREFIX)) return { delivered: false, mediaUri: raw };
+  // The seller writes this path, so it is only trusted as far as its shape: the object has to sit
+  // in the seller's own folder of this chat. Without the check a seller names another chat's paid
+  // object here and the backend copies it to their own buyer, who then reads someone else's image.
+  const sellerPrefix = `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/`;
+  if (chatId && sellerUid && !objectPath.startsWith(sellerPrefix)) {
+    throw new CallEngineError('MEDIA_PATH_NOT_IN_CHAT', 'مسار المحتوى لا يخص هذه المحادثة', 400);
+  }
   if (!bucket) {
     const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
     if (!projectId) {

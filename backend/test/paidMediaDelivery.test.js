@@ -249,3 +249,23 @@ test('a failed delivery is retryable and the retry does not charge again', async
     await srv.close();
   }
 });
+
+test('a seller cannot point delivery at another chat\'s paid object', async () => {
+  let copies = 0;
+  const fetchImpl = async (url) => {
+    if (String(url).includes('/copyTo/')) copies += 1;
+    return { ok: true, json: async () => ({}) };
+  };
+  await assert.rejects(
+    () => deliverPaidMediaToChat({
+      adminBridge: { getAccessTokenForScope: async () => 'tok' },
+      fetchImpl,
+      mediaUri: `${BUCKET_URL}paid_media%2Fother_chat%2Fvictim%2Fm1.jpg?alt=media`,
+      chatId: 'c1',
+      sellerUid: 'u1',
+      messageId: 'm1'
+    }),
+    (err) => err && err.code === 'MEDIA_PATH_NOT_IN_CHAT'
+  );
+  assert.equal(copies, 0, 'nothing was copied out of the other chat');
+});

@@ -269,7 +269,15 @@ service cloud.firestore {
         // in the backend). participantIds is written by the sender, so without this check a
         // signed-in user could file a message into any other pair's chat by naming its id.
         (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
-         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId);
+         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId) &&
+        // The media path names the object /api/chat/media-url signs, so its shape is fixed here:
+        // the sender's own folder in this chat, named after this message. A free-form path would
+        // let a sender point that route at another chat's object, and a signed URL reads straight
+        // past storage.rules.
+        (!request.resource.data.keys().hasAny(['mediaStoragePath']) ||
+         (request.resource.data.mediaStoragePath is string &&
+          (request.resource.data.mediaStoragePath.matches('private_chats/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?') ||
+           request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?'))));
       // Only the translation may change after a message is written. In particular a
       // recipient can no longer mark paid media unlocked: the server does that, and
       // only after the coins actually moved.
@@ -282,6 +290,7 @@ service cloud.firestore {
           'timestamp',
           'text',
           'mediaUri',
+          'mediaStoragePath',
           'mediaResId',
           'mediaPriceCoins',
           'hasPaidMedia',
@@ -325,7 +334,13 @@ service cloud.firestore {
          (request.resource.data.mediaPriceCoins >= paidVideoMinPriceCoins() &&
           request.resource.data.mediaPriceCoins <= paidVideoMaxPriceCoins())) &&
         request.resource.data.mediaPriceCoins > 0 &&
-        request.resource.data.mediaPriceCoins <= 1000;
+        request.resource.data.mediaPriceCoins <= 1000 &&
+        // The backend reads this path to score the upload, to copy it to the buyer and, on a
+        // blocked verdict, to delete the object. A seller-chosen path would point all three at
+        // someone else's object, so the shape is the seller's own folder in this chat.
+        (!request.resource.data.keys().hasAny(['mediaStoragePath']) ||
+         (request.resource.data.mediaStoragePath is string &&
+          request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?')));
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 

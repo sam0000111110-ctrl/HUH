@@ -137,6 +137,48 @@ export function signStorageUrl({
 /** The prefixes a chat-media signed URL may cover. `paid_media/` is never one of them. */
 const SIGNABLE_PREFIXES = ['private_chats/', 'delivered_paid/'];
 
+/**
+ * Whether one object path belongs to the chat and message it is being signed for.
+ *
+ * The path comes out of a document the sender writes, and a signed URL bypasses `storage.rules`,
+ * so the route cannot take the document's word for it: a sender could name another chat's object
+ * and be handed a URL for it. Everything signable has a fixed shape, so this checks the shape
+ * instead of trusting the value:
+ *
+ *   private_chats/{chatId}/{uid}/{messageId}.{ext}   the chat's own media
+ *   delivered_paid/{chatId}/{messageId}[suffix][.ext] the copies the backend made for this chat
+ *
+ * Anything else is a refusal, including a well-formed path for a different chat or a different
+ * message in the same chat.
+ */
+export function chatScopedMediaPath({ chatId, messageId, objectPath } = {}) {
+  const chat = String(chatId || '').trim();
+  const message = String(messageId || '').trim();
+  const raw = String(objectPath || '').trim().replace(/^\/+/, '');
+  if (!chat || !message || !raw) return false;
+
+  const chatPrefix = `private_chats/${chat}/`;
+  if (raw.startsWith(chatPrefix)) {
+    const rest = raw.slice(chatPrefix.length).split('/');
+    if (rest.length !== 2 || !rest[0] || !rest[1]) return false;
+    // The file is named after the message, so one message can never be pointed at another's bytes.
+    const base = rest[1];
+    return base.startsWith(`${message}.`) && base.length > message.length + 1;
+  }
+
+  const deliveredPrefix = `delivered_paid/${chat}/`;
+  if (raw.startsWith(deliveredPrefix)) {
+    const base = raw.slice(deliveredPrefix.length);
+    if (!base || base.includes('/')) return false;
+    if (!base.startsWith(message)) return false;
+    const next = base.charAt(message.length);
+    // Exactly the message id, or the id plus the tier suffix and extension the backend writes.
+    return next === '' || next === '.' || next === '_' || next === '-';
+  }
+
+  return false;
+}
+
 /** A path under `paid_media/` holds media the buyer has not paid for yet. Never sign it. */
 export function isSignableMediaPath(objectPath) {
   const raw = String(objectPath || '').trim().replace(/^\/+/, '');
@@ -180,8 +222,12 @@ export function objectPathFromDownloadUrl(downloadUrl, bucket) {
     return path ? decodeURIComponent(path) : '';
   }
   if (parsed.hostname === firebaseHost) {
-    const match = parsed.pathname.match(/^\/v0\/b\/[^/]+\/o\/(.+)$/);
-    return match ? decodeURIComponent(match[1]) : '';
+    const match = parsed.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
+    if (!match) return '';
+    // The bucket in the URL has to be this bucket. Otherwise a stored URL naming another project
+    // would hand back an object path that happens to exist here, and the route would sign it.
+    if (bucket && decodeURIComponent(match[1]) !== bucket) return '';
+    return decodeURIComponent(match[2]);
   }
   return '';
 }

@@ -157,3 +157,36 @@ test('a Firestore failure is a 503, not a signed URL', async () => {
   assert.equal(res.code, 'CHAT_MEDIA_CHAT_LOOKUP_FAILED');
   assert.equal(res.status, 503);
 });
+
+test('a message that names another chat\'s object is refused, not signed', async () => {
+  const bridge = fakeBridge({ message: { mediaStoragePath: 'private_chats/uidA_uidC/uidA/msg1.jpg' } });
+  const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidA', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'CHAT_MEDIA_PATH_NOT_IN_CHAT');
+  assert.equal(res.status, 403);
+  assert.equal(res.url, undefined);
+});
+
+test('a message that names another message\'s object in the same chat is refused', async () => {
+  const bridge = fakeBridge({ message: { mediaStoragePath: `private_chats/${CHAT_ID}/uidA/msg2.jpg` } });
+  const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidA', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'CHAT_MEDIA_PATH_NOT_IN_CHAT');
+});
+
+test('a legacy download URL for another chat is refused after its path is read', async () => {
+  const bridge = fakeBridge({
+    message: { mediaUri: `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/private_chats%2FuidA_uidC%2FuidA%2Fmsg1.jpg?alt=media` }
+  });
+  const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidA', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'CHAT_MEDIA_PATH_NOT_IN_CHAT');
+});
+
+test('the delivered copy of this chat and message is signable', async () => {
+  const bridge = fakeBridge({ message: { mediaStoragePath: `delivered_paid/${CHAT_ID}/msg1.jpg` } });
+  const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(res.objectPath, `delivered_paid/${CHAT_ID}/msg1.jpg`);
+  assert.equal(verify(res.url, res.objectPath), true);
+});

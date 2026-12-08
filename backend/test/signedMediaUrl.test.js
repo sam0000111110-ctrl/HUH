@@ -5,6 +5,7 @@ import {
   buildSignedUrlParts,
   chatIdIncludesUid,
   isSignableMediaPath,
+  chatScopedMediaPath,
   objectPathFromDownloadUrl,
   signStorageUrl,
   SIGNED_URL_ALGORITHM,
@@ -160,4 +161,41 @@ test('an old message keeps its object path when only a download URL is stored', 
   assert.equal(objectPathFromDownloadUrl('https://example.invalid/x.jpg', BUCKET), '');
   assert.equal(objectPathFromDownloadUrl('data:image/jpeg;base64,AAAA', BUCKET), '');
   assert.equal(objectPathFromDownloadUrl(null, BUCKET), '');
+});
+
+test('a signable path is only signable for the chat and message it belongs to', () => {
+  const chat = 'uidA_uidB';
+  // The shapes the app and the backend actually write.
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `${'private_chats'}/${chat}/uidA/msg1.jpg` }), true);
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `delivered_paid/${chat}/msg1.jpg` }), true);
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `delivered_paid/${chat}/msg1_v2.jpg` }), true);
+  // Another chat's object, with a perfectly well-formed path of its own.
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: 'private_chats/uidA_uidC/uidA/msg1.jpg' }), false);
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: 'delivered_paid/uidA_uidC/msg1.jpg' }), false);
+  // This chat, this sender, but a different message: one message may not borrow another's bytes.
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `private_chats/${chat}/uidA/msg10.jpg` }), false);
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `delivered_paid/${chat}/msg10.jpg` }), false);
+  // Prefix lookalikes that are not the same folder.
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `private_chats/${chat}x/uidA/msg1.jpg` }), false);
+  // Nested folders under the chat prefix are not the shape either.
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: `private_chats/${chat}/uidA/deeper/msg1.jpg` }), false);
+  assert.equal(chatScopedMediaPath({ chatId: chat, messageId: 'msg1', objectPath: '' }), false);
+  assert.equal(chatScopedMediaPath({}), false);
+});
+
+test('a download URL naming another bucket yields no object path', () => {
+  assert.equal(
+    objectPathFromDownloadUrl(
+      'https://firebasestorage.googleapis.com/v0/b/someone-elses-bucket/o/private_chats%2FuidA_uidB%2FuidA%2Fmsg1.jpg?alt=media',
+      BUCKET
+    ),
+    ''
+  );
+  assert.equal(
+    objectPathFromDownloadUrl(
+      `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/private_chats%2FuidA_uidB%2FuidA%2Fmsg1.jpg?alt=media`,
+      BUCKET
+    ),
+    'private_chats/uidA_uidB/uidA/msg1.jpg'
+  );
 });
