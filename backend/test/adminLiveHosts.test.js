@@ -34,14 +34,15 @@ function liveStream(overrides = {}) {
   };
 }
 
-// The route needs listLiveStreams; the server also calls three setters once at boot, so the fake
+// The route needs listLiveStreams; the server also calls four setters once at boot, so the fake
 // carries them as no-ops rather than making the test build a full LiveKit-backed engine.
 function fakeRealtime(streams) {
   return {
     listLiveStreams: () => streams,
     setStreamAdmission() {},
     setStreamHostGrace() {},
-    setStreamTokenRefresh() {}
+    setStreamTokenRefresh() {},
+    setStreamHeartbeat() {}
   };
 }
 
