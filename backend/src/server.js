@@ -1490,7 +1490,35 @@ export function createCallServer({
             throw callerErr;
           }
 
-          matchResult.wallet = callerCapture.wallet;
+          // H146: a gender filter the engine could not apply - the other side never declared a
+          // gender - was charged anyway. The match goes ahead, so the surcharge is reversed here,
+          // once, through the refund the rest of this path already uses; the ledger row carries
+          // the reason, so the money stays explainable instead of being quietly kept.
+          const filterRefunds = [];
+          for (const [refundUid, coins] of [
+            [user.uid, matchResult.filterRefundCoins],
+            [matchResult.partnerUid, matchResult.partnerFilterRefundCoins]
+          ]) {
+            if (!refundUid || !Number.isInteger(coins) || coins <= 0) continue;
+            try {
+              const refundRes = await activeLedger.refundMatchCapture({
+                uid: refundUid,
+                amount: coins,
+                matchId: matchResult.matchId,
+                reason: 'GENDER_FILTER_UNAVAILABLE',
+                description: `استرداد فرق فلتر الجنس لأن الطرف الآخر لم يعلن جنسه (+${coins} نقطة)`
+              });
+              filterRefunds.push({ uid: refundUid, coins, duplicate: Boolean(refundRes?.duplicate) });
+              if (refundUid === user.uid && refundRes?.wallet) matchResult.wallet = refundRes.wallet;
+            } catch (refundErr) {
+              console.error(
+                `MATCH_FILTER_REFUND_FAILED match=${matchResult.matchId} uid=${refundUid}`,
+                refundErr?.message || refundErr
+              );
+            }
+          }
+          if (filterRefunds.length > 0) matchResult.filterRefunds = filterRefunds;
+          if (!matchResult.wallet) matchResult.wallet = callerCapture.wallet;
 
           // The app's in-match chat lives in Firestore matches/{matchId}/messages and
           // firestore.rules resolves participants from the parent doc. Only the server
