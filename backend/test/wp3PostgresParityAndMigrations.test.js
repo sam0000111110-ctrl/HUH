@@ -200,7 +200,8 @@ function createStatefulPgHarness() {
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS chat_id') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority') ||
-      q.includes('ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source')
+      q.includes('ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source') ||
+      q.includes('ADD COLUMN IF NOT EXISTS revenue_micros')
     ) {
       if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
         state.triggers.add('trg_ledger_entries_immutable');

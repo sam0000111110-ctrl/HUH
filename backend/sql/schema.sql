@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS iap_transactions (
     amount_micros BIGINT NOT NULL DEFAULT 0,
     currency_code TEXT NOT NULL DEFAULT 'USD',
     amount_source TEXT NOT NULL DEFAULT 'catalog_usd',
+    revenue_micros BIGINT GENERATED ALWAYS AS (CASE WHEN amount_source = 'google_play' THEN amount_micros ELSE 0 END) STORED,
     purchase_state INT NOT NULL,
     acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
     obfuscated_external_account_id TEXT,
