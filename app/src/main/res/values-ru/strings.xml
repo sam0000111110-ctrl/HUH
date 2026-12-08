@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">Списано %1$d монет</string>
     <string name="match_filter_refund_reason">%1$d монет возвращено: фильтр по полу не удалось применить, потому что другой человек не указал пол</string>
     <string name="vm_match_filter_refund">Возвращено %1$d монет: фильтр по полу не удалось применить, потому что другой человек не указал пол</string>
+    <string name="stream_channel_name">Прямые трансляции - HUH</string>
+    <string name="stream_channel_desc">Показывается, пока вы ведёте прямую трансляцию</string>
+    <string name="stream_notif_title">Вы в прямом эфире на HUH</string>
+    <string name="stream_notif_text">Нажмите, чтобы вернуться к трансляции</string>
+    <string name="stream_notif_stop">Остановить трансляцию</string>
 </resources>

@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">%1$d jeton çekildi</string>
     <string name="match_filter_refund_reason">%1$d jeton iade edildi: cinsiyet filtresi uygulanamadı çünkü karşı taraf cinsiyetini belirtmedi</string>
     <string name="vm_match_filter_refund">%1$d jeton iade edildi: cinsiyet filtresi uygulanamadı çünkü karşı taraf cinsiyetini belirtmedi</string>
+    <string name="stream_channel_name">Canlı yayınlar - HUH</string>
+    <string name="stream_channel_desc">Canlı yayında olduğunuz sürece görünür</string>
+    <string name="stream_notif_title">HUH üzerinde canlı yayındasınız</string>
+    <string name="stream_notif_text">Yayınınıza dönmek için dokunun</string>
+    <string name="stream_notif_stop">Yayını durdur</string>
 </resources>

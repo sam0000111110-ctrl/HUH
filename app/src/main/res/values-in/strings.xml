@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">%1$d koin ditagih</string>
     <string name="match_filter_refund_reason">%1$d koin dikembalikan: filter gender tidak bisa diterapkan karena orang lain tidak menyatakan gendernya</string>
     <string name="vm_match_filter_refund">%1$d koin dikembalikan: filter gender tidak bisa diterapkan karena orang lain tidak menyatakan gendernya</string>
+    <string name="stream_channel_name">Siaran langsung - HUH</string>
+    <string name="stream_channel_desc">Tampil saat Anda sedang siaran langsung</string>
+    <string name="stream_notif_title">Anda sedang siaran langsung di HUH</string>
+    <string name="stream_notif_text">Ketuk untuk kembali ke siaran Anda</string>
+    <string name="stream_notif_stop">Hentikan siaran</string>
 </resources>

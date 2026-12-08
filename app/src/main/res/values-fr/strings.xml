@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">%1$d pièces débitées</string>
     <string name="match_filter_refund_reason">%1$d pièces rendues : le filtre de genre n\'a pas pu s\'appliquer car l\'autre personne n\'a pas indiqué son genre</string>
     <string name="vm_match_filter_refund">%1$d pièces remboursées : le filtre de genre n\'a pas pu s\'appliquer car l\'autre personne n\'a pas indiqué son genre</string>
+    <string name="stream_channel_name">Diffusions en direct - HUH</string>
+    <string name="stream_channel_desc">S\'affiche pendant que vous diffusez en direct</string>
+    <string name="stream_notif_title">Vous êtes en direct sur HUH</string>
+    <string name="stream_notif_text">Touchez pour revenir à votre diffusion</string>
+    <string name="stream_notif_stop">Arrêter la diffusion</string>
 </resources>

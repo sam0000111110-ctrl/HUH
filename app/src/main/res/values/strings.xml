@@ -1669,4 +1669,9 @@
     <string name="match_charged_coins">دفعت %1$d نقطة</string>
     <string name="match_filter_refund_reason">رجع %1$d نقطة: فلتر الجنس ما اشتغل لأن الطرف الآخر ما حدد جنسه</string>
     <string name="vm_match_filter_refund">رجع لك %1$d نقطة: فلتر الجنس ما اشتغل لأن الطرف الآخر ما حدد جنسه</string>
+    <string name="stream_channel_name">البث المباشر - HUH</string>
+    <string name="stream_channel_desc">بيظهر وقت ما إنت بتبث مباشر</string>
+    <string name="stream_notif_title">إنت على الهوا في HUH</string>
+    <string name="stream_notif_text">اضغط للرجوع للبث</string>
+    <string name="stream_notif_stop">إيقاف البث</string>
 </resources>
