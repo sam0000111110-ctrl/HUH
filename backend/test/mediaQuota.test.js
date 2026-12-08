@@ -1,0 +1,195 @@
+// Per-account media quota: the sweep has to read the bucket, count what each account stored, delete
+// the oldest objects of an account that is over, and leave one moderation report behind. The
+// counting is the part that must be right: a tally that reads the wrong path segment would delete
+// someone else's media or blame the wrong account.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  accountForObject,
+  tallyByAccount,
+  planAccountDeletions,
+  runMediaQuotaSweep
+} from '../src/mediaQuota.js';
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
+
+const obj = (name, size, timeCreated) => ({ name, size: String(size), timeCreated });
+
+test('the account is the uid segment the rules tie to the writer', () => {
+  assert.equal(accountForObject('private_chats/alice_bob/alice/m1.jpg'), 'alice');
+  assert.equal(accountForObject('paid_media/alice_bob/bob/m1.mp4'), 'bob');
+  // Server-written delivered copies belong to no account, and a short path names nobody.
+  assert.equal(accountForObject('delivered_paid/alice_bob/m1.jpg'), '');
+  assert.equal(accountForObject('private_chats/alice_bob/m1.jpg'), '');
+  assert.equal(accountForObject(''), '');
+});
+
+test('objects and bytes are tallied per account and nothing else is counted', () => {
+  const tally = tallyByAccount([
+    obj('private_chats/a_b/a/1.jpg', 100, '2026-12-01T00:00:00Z'),
+    obj('private_chats/a_b/a/2.jpg', 200, '2026-12-02T00:00:00Z'),
+    obj('paid_media/a_b/b/3.mp4', 1000, '2026-12-03T00:00:00Z'),
+    obj('delivered_paid/a_b/4.jpg', 5000, '2026-12-04T00:00:00Z')
+  ]);
+  assert.equal(tally.size, 2);
+  assert.deepEqual(
+    { objects: tally.get('a').objects, bytes: tally.get('a').bytes },
+    { objects: 2, bytes: 300 }
+  );
+  assert.deepEqual(
+    { objects: tally.get('b').objects, bytes: tally.get('b').bytes },
+    { objects: 1, bytes: 1000 }
+  );
+});
+
+test('a plan deletes the oldest objects until the account is back inside both caps', () => {
+  const entry = tallyByAccount([
+    obj('private_chats/a_b/a/old.jpg', 400, '2026-12-01T00:00:00Z'),
+    obj('private_chats/a_b/a/mid.jpg', 400, '2026-12-02T00:00:00Z'),
+    obj('private_chats/a_b/a/new.jpg', 400, '2026-12-03T00:00:00Z')
+  ]).get('a');
+  const byCount = planAccountDeletions(entry, { maxObjects: 1, maxBytes: 1e9 });
+  assert.equal(byCount.over, true);
+  assert.deepEqual(byCount.remove.map((i) => i.name), [
+    'private_chats/a_b/a/old.jpg',
+    'private_chats/a_b/a/mid.jpg'
+  ]);
+  assert.equal(byCount.keptObjects, 1);
+
+  const byBytes = planAccountDeletions(entry, { maxObjects: 100, maxBytes: 500 });
+  assert.deepEqual(byBytes.remove.map((i) => i.name), [
+    'private_chats/a_b/a/old.jpg',
+    'private_chats/a_b/a/mid.jpg'
+  ]);
+  assert.equal(byBytes.keptBytes, 400);
+
+  const inside = planAccountDeletions(entry, { maxObjects: 10, maxBytes: 1e9 });
+  assert.equal(inside.over, false);
+  assert.deepEqual(inside.remove, []);
+});
+
+function fakeBucket({ objects, failList = false, failDelete = false }) {
+  const calls = { list: 0, del: [] };
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'DELETE') {
+      calls.del.push(decodeURIComponent(url.split('/o/')[1]));
+      return failDelete ? { ok: false, status: 500 } : { ok: true, status: 204 };
+    }
+    calls.list += 1;
+    if (failList) return { ok: false, status: 403, json: async () => ({}) };
+    const prefix = decodeURIComponent(/prefix=([^&]+)/.exec(url)[1]);
+    const items = objects.filter((o) => o.name.startsWith(prefix));
+    return { ok: true, status: 200, json: async () => ({ items }) };
+  };
+  return { fetchImpl, calls };
+}
+
+const bridge = { getStorageBucket: () => 'demo.appspot.com', getAccessTokenForScope: async () => 'tok' };
+
+test('a sweep deletes over-quota objects and files one flag for the account', async () => {
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/1.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/2.jpg', 10, '2026-12-02T00:00:00Z'),
+      obj('private_chats/a_b/a/3.jpg', 10, '2026-12-03T00:00:00Z'),
+      obj('private_chats/a_b/b/1.jpg', 10, '2026-12-01T00:00:00Z')
+    ]
+  });
+  const summary = await runMediaQuotaSweep({
+    adminBridge: bridge, ledger: store, fetchImpl, maxObjects: 2, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.equal(summary.ok, true);
+  assert.equal(summary.accounts, 2);
+  assert.equal(summary.overQuota, 1);
+  assert.equal(summary.deleted, 1);
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/1.jpg']);
+  assert.equal(summary.flagged, 1);
+  assert.deepEqual(summary.flaggedUids, ['a']);
+
+  const report = Array.from(store.moderationReports.values())[0];
+  assert.equal(report.reportType, 'MEDIA_QUOTA');
+  assert.equal(report.targetUserId, 'a');
+  assert.equal(report.status, 'PENDING_REVIEW');
+  const details = JSON.parse(report.details);
+  assert.equal(details.objects, 3);
+  assert.equal(details.deletedObjects, 1);
+});
+
+test('flagging twice leaves one open report, and deletion off leaves the objects alone', async () => {
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/1.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/2.jpg', 10, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const opts = { adminBridge: bridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: false };
+  const first = await runMediaQuotaSweep(opts);
+  const second = await runMediaQuotaSweep(opts);
+  assert.equal(first.flagged, 1);
+  assert.equal(second.flagged, 0, 'the second pass finds the open report');
+  assert.equal(store.moderationReports.size, 1);
+  assert.deepEqual(calls.del, [], 'nothing deleted while deletion is off');
+});
+
+test('deletion is off by default: the sweep flags an over-quota account and removes nothing', async () => {
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/1.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/2.jpg', 10, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const summary = await runMediaQuotaSweep({ adminBridge: bridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9 });
+  assert.equal(summary.overQuota, 1);
+  assert.equal(summary.deleteEnabled, false);
+  assert.equal(summary.deleted, 0);
+  assert.deepEqual(calls.del, []);
+  assert.equal(summary.flagged, 1, 'the account is still flagged for a reviewer');
+});
+
+test('a sweep with no bucket or a failing listing says so instead of counting zero', async () => {
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const noBucket = await runMediaQuotaSweep({ adminBridge: { getStorageBucket: () => '' }, ledger: store });
+  assert.equal(noBucket.ok, false);
+  assert.equal(noBucket.reason, 'NO_STORAGE_BUCKET');
+
+  const { fetchImpl } = fakeBucket({ objects: [], failList: true });
+  const failed = await runMediaQuotaSweep({ adminBridge: bridge, ledger: store, fetchImpl });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.reason, 'LIST_FAILED');
+  assert.equal(failed.status, 403);
+});
+
+test('the postgres half files the flag with one read and one insert, and a second pass reuses it', async () => {
+  const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
+  const seen = [];
+  let stored = null;
+  const pool = {
+    query: async (sql, params) => {
+      seen.push({ sql, params });
+      if (/SELECT \* FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA'/.test(sql)) {
+        return { rows: stored ? [{ ...stored }] : [], rowCount: stored ? 1 : 0 };
+      }
+      if (sql.startsWith('INSERT INTO moderation_reports')) {
+        stored = {
+          id: params[0], report_type: 'MEDIA_QUOTA', target_user_id: params[1], reporter_uid: 'system',
+          reason: 'MEDIA_QUOTA', details: params[2], priority: 'NORMAL', status: 'PENDING_REVIEW'
+        };
+        return { rows: [{ ...stored }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    }
+  };
+  const store = new PostgresLedgerStore({ pool, env: {} });
+  const first = await store.flagMediaQuota({ uid: 'a', objects: 400, bytes: 1, limitObjects: 300, limitBytes: 2 });
+  assert.equal(first.flagged, true);
+  const insert = seen.find((s) => s.sql.startsWith('INSERT INTO moderation_reports'));
+  assert.match(insert.sql, /report_type, target_user_id, reporter_uid, reason, details, priority/);
+  assert.equal(insert.params[1], 'a');
+  assert.equal(insert.params[2], JSON.stringify({ objects: 400, bytes: 1, limitObjects: 300, limitBytes: 2, deletedObjects: 0, deletedBytes: 0 }));
+
+  const second = await store.flagMediaQuota({ uid: 'a', objects: 400, bytes: 1 });
+  assert.equal(second.flagged, false);
+  assert.equal(seen.filter((s) => s.sql.startsWith('INSERT INTO moderation_reports')).length, 1);
+});

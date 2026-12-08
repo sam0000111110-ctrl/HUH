@@ -3628,6 +3628,50 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Flags an account because its stored media is over quota. Filed as a moderation report rather
+   * than a status change: the sweep counts bytes, and only a person decides what an account that
+   * uploaded a great deal of media meant by it. One open flag per account, so a sweep every few
+   * hours does not bury the queue it is trying to fill.
+   */
+  async flagMediaQuota({ uid, objects = 0, bytes = 0, limitObjects = null, limitBytes = null, deletedObjects = 0, deletedBytes = 0, atMs = null }) {
+    return this._withLock(() => {
+      const targetUid = String(uid || '').trim();
+      if (!targetUid) throw new CallEngineError('MISSING_UID', 'معرف الحساب مطلوب', 400);
+      const open = Array.from(this.moderationReports.values()).find((r) =>
+        String(r.status || '').toUpperCase() === 'PENDING_REVIEW' &&
+        String(r.reportType || '').toUpperCase() === 'MEDIA_QUOTA' &&
+        String(r.targetUserId || '') === targetUid
+      );
+      if (open) return { flagged: false, report: { ...open } };
+      const id = `rep_${crypto.randomUUID()}`;
+      const nowMs = atMs || this.now();
+      const report = {
+        id,
+        reportType: 'MEDIA_QUOTA',
+        targetUserId: targetUid,
+        streamId: null,
+        chatId: null,
+        messageId: null,
+        reporterUid: 'system',
+        reason: 'MEDIA_QUOTA',
+        details: JSON.stringify({ objects, bytes, limitObjects, limitBytes, deletedObjects, deletedBytes }),
+        status: 'PENDING_REVIEW',
+        actionTaken: null,
+        reviewerUid: null,
+        createdAtMs: nowMs,
+        reviewedAtMs: null,
+        priority: 'NORMAL',
+        contentHiddenAtMs: null,
+        evidenceNotedAtMs: null,
+        externalReportRef: null,
+        externalReportedAtMs: null
+      };
+      this.moderationReports.set(id, report);
+      return { flagged: true, report: { ...report } };
+    });
+  }
+
   async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
     return this._withLock(() => {
       const target = String(status || '').toUpperCase();
@@ -7892,6 +7936,29 @@ export class PostgresLedgerStore {
       else normal += n;
     }
     return { normal, urgent, dayStartMs };
+  }
+
+  /**
+   * Postgres twin of `flagMediaQuota`: one open MEDIA_QUOTA report per account, filed by the
+   * sweep, so a reviewer sees the account in the queue they already read.
+   */
+  async flagMediaQuota({ uid, objects = 0, bytes = 0, limitObjects = null, limitBytes = null, deletedObjects = 0, deletedBytes = 0, atMs = null }) {
+    const targetUid = String(uid || '').trim();
+    if (!targetUid) throw new CallEngineError('MISSING_UID', 'معرف الحساب مطلوب', 400);
+    const existing = await this.pool.query(
+      `SELECT * FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA' AND target_user_id = $1 AND status = 'PENDING_REVIEW' LIMIT 1`,
+      [targetUid]
+    );
+    const open = Array.isArray(existing.rows) ? existing.rows[0] : null;
+    if (open) return { flagged: false, report: open };
+    const id = `rep_${crypto.randomUUID()}`;
+    const details = JSON.stringify({ objects, bytes, limitObjects, limitBytes, deletedObjects, deletedBytes });
+    const res = await this.pool.query(
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, reporter_uid, reason, details, priority) VALUES ($1,'MEDIA_QUOTA',$2,'system','MEDIA_QUOTA',$3,'NORMAL') RETURNING *`,
+      [id, targetUid, details]
+    );
+    const row = Array.isArray(res.rows) ? res.rows[0] : null;
+    return { flagged: true, report: row || { id, reportType: 'MEDIA_QUOTA', targetUserId: targetUid, details } };
   }
 
   async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
