@@ -197,13 +197,26 @@ service cloud.firestore {
       }
 
       match /friends/{friendId} {
-        // Read-only for clients. Every friends document is written by the server now, in both
-        // directions, from the profile documents: a client that writes the other party's copy can
-        // put a name it typed in it, or write it as ACCEPTED and forge the friendship. The Admin
-        // SDK bypasses these rules, which is why the endpoints are enough.
+        // The document itself is written by the server, in both directions, from the profile
+        // documents: a client that writes the other party's copy can put a name it typed in it, or
+        // write it as ACCEPTED and forge the friendship. The Admin SDK bypasses these rules, which
+        // is why the endpoints are enough.
+        //
+        // The one exception is the preview line. Private messages go straight from the client to
+        // Firestore, so the server never sees them and cannot fill this in; without it the row says
+        // "friendship accepted" forever. So the owner may write lastMessage and updatedAt on their
+        // own copy and nothing else: status stays admin-only, the other party's copy stays theirs,
+        // and updatedAt has to be the server's own clock so a client cannot claim a recency the
+        // message did not have.
         allow list: if isOwner(userId) || isAdmin();
         allow get: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isAdmin();
-        allow write: if isAdmin();
+        allow update: if isAdmin()
+          || (isOwner(userId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+            && request.resource.data.lastMessage is string
+            && request.resource.data.lastMessage.size() <= 200
+            && request.resource.data.updatedAt == request.time);
+        allow create, delete: if isAdmin();
       }
     }
 

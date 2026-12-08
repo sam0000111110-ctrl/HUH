@@ -223,9 +223,10 @@ test('block writes the block document and marks both copies', async () => {
   }
 });
 
-test('the rules let no client write a friends document in either direction', () => {
+test('the rules let a client write nothing on a friends document except the preview line', () => {
   // No emulator in this suite: the shape of the rule is checked at the source, and the emulator
-  // suite carries the behavioural case (a signed-in client cannot create, update or delete one).
+  // suite carries the behavioural cases (the owner's preview write allowed; a status flip, a
+  // client-chosen timestamp and the other party's copy refused).
   const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
   const start = rules.indexOf('match /friends/{friendId}');
   assert.ok(start > 0, 'the friends rule exists');
@@ -233,8 +234,12 @@ test('the rules let no client write a friends document in either direction', () 
   const block = rest.slice(0, rest.indexOf('\n      }'));
   assert.match(block, /allow list:/, 'reads stay');
   assert.match(block, /allow get:/, 'reads stay');
-  assert.doesNotMatch(block, /allow create/, 'no client create');
-  assert.doesNotMatch(block, /allow update/, 'no client update');
-  assert.doesNotMatch(block, /allow delete/, 'no client delete');
-  assert.match(block, /allow write: if isAdmin\(\)/, 'only an admin, and the Admin SDK bypasses rules');
+  assert.doesNotMatch(block, /allow create, delete: if isAuthenticated/, 'no client create or delete');
+  assert.match(block, /allow create, delete: if isAdmin\(\)/, 'create and delete stay admin-only');
+  assert.doesNotMatch(block, /allow write:/, 'no blanket write');
+  // The one client write: the preview line, on the owner's own copy, with the server's clock.
+  assert.match(block, /allow update: if isAdmin\(\)/, 'an admin keeps the whole document');
+  assert.match(block, /isOwner\(userId\)/, 'the owner branch is scoped to their own copy');
+  assert.match(block, /hasOnly\(\['lastMessage', 'updatedAt'\]\)/, 'the owner writes those two fields and nothing else');
+  assert.match(block, /request\.resource\.data\.updatedAt == request\.time/, 'and the time is the server\'s');
 });
