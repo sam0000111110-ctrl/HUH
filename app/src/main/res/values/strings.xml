@@ -1052,6 +1052,7 @@
     <string name="share_copy_section">أو نسخ رابط البث المباشر:</string>
     <string name="share_copied">تم النسخ! ✓</string>
     <string name="share_copy_link">نسخ الرابط</string>
+    <string name="share_link_unavailable">لا يتوفر رابط لهذا البث بعد.</string>
     <string name="share_other_options">خيارات مشاركة أخرى عبر النظام...</string>
     <string name="share_clip_label">رابط بث HUH</string>
     <string name="share_toast_copied">تم نسخ رابط البث إلى الحافظة بنجاح 📋</string>
