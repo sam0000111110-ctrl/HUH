@@ -43,7 +43,7 @@ test('seller pays first: buyer made whole, seller earnings clawed back, platform
   await unlock('buyerA', 'm1', 100);
   assert.equal((await w('seller')).hostEarningsCoins, 100);
   const r = await store.refundTakenDownPaidMedia({ messageId: 'm1', sellerUid: 'seller' });
-  assert.deepEqual(r.refunds, [{ buyerUid: 'buyerA', refundedCoins: 100, recoveredFromSeller: 100, absorbedByPlatform: 0 }]);
+  assert.deepEqual(r.refunds, [{ buyerUid: 'buyerA', sellerUid: 'seller', refundedCoins: 100, recoveredFromSeller: 100, absorbedByPlatform: 0 }]);
   assert.equal((await w('buyerA')).pointsBalance, 500);
   assert.equal((await w('seller')).hostEarningsCoins, 0);
   assert.equal(absorbedTotal(store), 0);

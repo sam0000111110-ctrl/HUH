@@ -3722,7 +3722,7 @@ export class MemoryLedgerStore {
       targetId: buyerUid,
       details: { messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
     });
-    return { ok: true, refund: { buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+    return { ok: true, refund: { buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
   }
 
   /** What one buyer actually paid for one paid-media message, from the ledger itself. */
@@ -7521,7 +7521,7 @@ export class PostgresLedgerStore {
       [actorUid, cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND', buyerUid,
         JSON.stringify({ messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
     );
-    return { ok: true, refund: { buyerUid, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+    return { ok: true, refund: { buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
   }
 
   async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {
