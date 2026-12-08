@@ -478,6 +478,7 @@ ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id TEXT;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'NORMAL';
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS content_hidden_at TIMESTAMPTZ;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS evidence_noted_at TIMESTAMPTZ;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS low_trust BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_report_ref TEXT;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_reported_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_moderation_reports_priority ON moderation_reports (priority, created_at DESC) WHERE priority <> 'NORMAL';

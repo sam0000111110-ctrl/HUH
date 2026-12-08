@@ -59,7 +59,7 @@ test('postgres: insert carries priority, steps update only urgent rows and write
   const inserts = () => seen.filter((entry) => /INSERT INTO moderation_reports/.test(entry.sql));
   // One statement: the insert carries the priority and the duplicate guard travels with it, so a
   // second filing of the same thing cannot pass a check the insert does not see.
-  assert.match(inserts()[0].sql, /details, priority\)/);
+  assert.match(inserts()[0].sql, /details, priority, low_trust\)/);
   assert.match(inserts()[0].sql, /WHERE NOT EXISTS \(/);
   assert.equal(inserts()[0].params[9], 'URGENT');
   const normal = await l.createModerationReport({ reportType: 'USER_PROFILE', reporterUid: 'a', reason: 'spam' });

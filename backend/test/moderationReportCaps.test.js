@@ -105,10 +105,10 @@ test('urgent reports are never capped', async () => {
   assert.equal(counts.normal, REPORTS_PER_DAY, 'and they do not eat the ordinary allowance');
 });
 
-async function startTestServer() {
+async function startTestServer(env = {}) {
   const tokens = { 'u:reporter_1': { uid: 'reporter_1', name: 'Reporter', email: 'r@huh.app', isAdmin: false } };
   const { server, getLedger } = createCallServer({
-    env: {},
+    env,
     tokenVerifier: async (token) => tokens[token] || null
   });
   const baseUrl = await new Promise((resolve) => {
@@ -127,7 +127,7 @@ async function post(baseUrl, token, body) {
 }
 
 test('the report route refuses the 21st ordinary report of the day, and says when it resets', async () => {
-  const srv = await startTestServer();
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '500' });
   try {
     for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
       const res = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: `target_${i}`, reason: 'abuse' });
@@ -142,8 +142,8 @@ test('the report route refuses the 21st ordinary report of the day, and says whe
   }
 });
 
-test('the report route still accepts a child-safety report after the ordinary cap is spent', async () => {
-  const srv = await startTestServer();
+test('a child-safety report is filed after the ordinary cap is spent, and marked low-trust', async () => {
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '500' });
   try {
     for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
       await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: `target_${i}`, reason: 'abuse' });
@@ -152,7 +152,48 @@ test('the report route still accepts a child-safety report after the ordinary ca
       const urgent = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: `urgent_${i}`, reason: 'CHILD_SAFETY' });
       assert.equal(urgent.status, 201, `child-safety report ${i + 1} accepted`);
       assert.equal(urgent.json.report.priority, 'URGENT');
+      assert.equal(urgent.json.report.lowTrust, true, 'filed, and ordered below a first report');
     }
+    // The allowance is spent, so an ordinary report is still refused: the urgent lane did not
+    // reset it, and the count did include the urgent filings.
+    const over = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: 'again', reason: 'abuse' });
+    assert.equal(over.status, 429);
+    assert.equal(over.json.error, 'REPORT_DAILY_CAP');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a type and a reason that disagree are filed as urgent and marked low-trust, never refused', async () => {
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '500' });
+  try {
+    for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
+      await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: `target_${i}`, reason: 'abuse' });
+    }
+    // The client controls both strings, so it cannot buy an uncounted lane with one of them.
+    const claiming = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: 'x1', reason: 'spam' });
+    assert.equal(claiming.status, 201);
+    assert.equal(claiming.json.report.priority, 'URGENT', 'urgent for filing');
+    assert.equal(claiming.json.report.lowTrust, true, 'low-trust for ordering');
+    // The other way round: the reason says safety, the type says profile. Same treatment.
+    const reasonOnly = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: 'x2', reason: 'CHILD_SAFETY' });
+    assert.equal(reasonOnly.status, 201);
+    assert.equal(reasonOnly.json.report.lowTrust, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a flood of reports hits the per-minute limit, whatever the type', async () => {
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '3' });
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      const ok = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: `flood_${i}`, reason: 'CHILD_SAFETY' });
+      assert.equal(ok.status, 201, `report ${i + 1} inside the per-minute limit`);
+    }
+    const flood = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: 'flood_over', reason: 'CHILD_SAFETY' });
+    assert.equal(flood.status, 429);
+    assert.equal(flood.json.error, 'REPORT_RATE_LIMITED');
   } finally {
     await srv.close();
   }

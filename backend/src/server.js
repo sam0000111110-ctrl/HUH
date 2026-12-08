@@ -594,6 +594,10 @@ export function createCallServer({
   // keeps a much higher per-IP ceiling as a flood guard and gets its own per-user budget.
   const authedIpLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_PER_IP_AUTH_PER_MINUTE) || 1200 });
   const userLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_PER_USER_PER_MINUTE) || 300 });
+  // Reports of any type from one account, per minute. This is flood control, not a volume cap: a
+  // person filing a real report will never come near it, and it is what makes "never refuse an
+  // urgent report" safe to keep.
+  const reportsLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_REPORTS_PER_MINUTE) || 10 });
   const moneyLimiter = createMoneyRateLimiter(env);
   const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
@@ -1450,9 +1454,30 @@ export function createCallServer({
         // stop a broadcast, and a system report stopped being recorded. Urgent reports have no cap
         // at all, because the sixth child-safety report is the one that must still be heard; they
         // keep their own priority and triage, and the dedupe below still collapses a double tap.
-        const urgentReport = isChildSafetyReport({ reportType: body.reportType || 'USER_PROFILE', reason: body.reason });
-        const counts = urgentReport ? null : await activeLedger.countReporterReportsToday({ reporterUid: user.uid });
-        if (counts && counts.normal >= MODERATION_REPORTS_PER_DAY) {
+        // Flood control first: a small per-minute limit on reports of any type from one account. A
+        // person filing real reports never comes near it, and a flood cannot get past it. It is not
+        // the volume cap and it never refuses the sixth report of the day.
+        const reportVerdict = reportsLimiter.check(user.uid);
+        if (!reportVerdict.allowed) {
+          res.setHeader('Retry-After', String(reportVerdict.retryAfterSec));
+          throw new CallEngineError(
+            'REPORT_RATE_LIMITED',
+            'بلاغات كتير في وقت قصير. استنى شوية وحاول تاني.',
+            429,
+            { retryAfterSec: reportVerdict.retryAfterSec }
+          );
+        }
+        // Every report counts toward the daily allowance, urgent ones included, so a client cannot
+        // buy itself an uncounted lane by sending CHILD_SAFETY. Urgent is read from the type and the
+        // reason separately, because the client writes both: if they disagree the report is still
+        // urgent for filing and marked low-trust for ordering, never the other way round.
+        const reportType = body.reportType || 'USER_PROFILE';
+        const typeSaysUrgent = isChildSafetyReport({ reportType });
+        const reasonSaysUrgent = isChildSafetyReport({ reportType: 'USER_PROFILE', reason: body.reason });
+        const urgentReport = typeSaysUrgent || reasonSaysUrgent;
+        const counts = await activeLedger.countReporterReportsToday({ reporterUid: user.uid });
+        const spentAllowance = counts.normal >= MODERATION_REPORTS_PER_DAY;
+        if (!urgentReport && spentAllowance) {
           throw new CallEngineError(
             'REPORT_DAILY_CAP',
             'تم بلوغ الحد الأقصى للبلاغات اليومية.',
@@ -1470,7 +1495,10 @@ export function createCallServer({
           messageId: body.messageId || null,
           reporterUid: user.uid,
           reason: body.reason,
-          details: body.details || ''
+          details: body.details || '',
+          // Ordering for the queue, never a reason to refuse: the account had spent its ordinary
+          // allowance, or the report's type and reason disagree about whether it is a safety report.
+          lowTrust: spentAllowance || (typeSaysUrgent !== reasonSaysUrgent)
         });
         if (report.priority === 'URGENT') {
           // Child-safety report: make it loud. Ids only, never the report text.
