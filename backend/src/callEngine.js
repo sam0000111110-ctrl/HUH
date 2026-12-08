@@ -257,7 +257,12 @@ export class AuthoritativeCallEngine {
     if (callerFirst > 0 && calleeFirst > 0) return Math.max(acceptedAt, callerFirst, calleeFirst);
     // Nobody has been seen: no evidence either way, so bill as before rather than give the call away.
     if (!callerFirst && !calleeFirst) return acceptedAt;
-    // Exactly one side has been seen: the other never joined, and an empty room is not a call.
+    // The callee has been seen, so the room is real even when the payer's own heartbeat never
+    // arrives. That heartbeat is the client's own timer, and a client that simply never posts it
+    // would otherwise be invisible to the meter - which made more server evidence mean a smaller
+    // bill. The payer's clock starts at the moment the callee was first seen.
+    if (calleeFirst > 0) return Math.max(acceptedAt, calleeFirst);
+    // A caller seen with no callee is still an empty room: nobody joined, and that is not a call.
     return null;
   }
 
