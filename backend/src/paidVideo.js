@@ -54,6 +54,28 @@ export function resolveVideoConfig(env = process.env) {
   };
 }
 
+/** Where the resolved price band is published for the listing rule to read (H152). */
+export const PAID_VIDEO_BOUNDS_DOC_PATH = 'config/paidVideo';
+
+/**
+ * The band the backend is allowed to publish for the listing rule, or null when it must not.
+ *
+ * The rule narrows its literals with this document, never widens them: a value outside the
+ * absolute band, or a band that is inside out, is not published at all and the rule keeps its
+ * literals. A rule that trusted whatever the document said would have moved the hole, not
+ * closed it.
+ */
+export function paidVideoBoundsForPublish(env = process.env) {
+  const { minPriceCoins, maxPriceCoins } = resolveVideoConfig(env);
+  const insideAbsoluteBand = (n) =>
+    Number.isInteger(n) &&
+    n >= PAID_VIDEO_MIN_PRICE_COINS_DEFAULT &&
+    n <= PAID_VIDEO_MAX_PRICE_COINS_DEFAULT;
+  if (!insideAbsoluteBand(minPriceCoins) || !insideAbsoluteBand(maxPriceCoins)) return null;
+  if (minPriceCoins > maxPriceCoins) return null;
+  return { minPriceCoins, maxPriceCoins };
+}
+
 export function isVideoDoc(fields) {
   return String(fields?.mediaKind || '').toLowerCase() === 'video';
 }

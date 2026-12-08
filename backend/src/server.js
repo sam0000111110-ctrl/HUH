@@ -3,6 +3,7 @@ import http from 'node:http';
 import { analyzeLedgerForAbuse, resolveMonitorConfig, MONITORED_ENTRY_TYPES } from './paymentsMonitor.js';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt, verifyLivekitWebhook } from './livekitJwt.js';
+import { PAID_VIDEO_BOUNDS_DOC_PATH, paidVideoBoundsForPublish } from './paidVideo.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
 import { CallStateSweeper } from './callStateMachine.js';
@@ -3093,6 +3094,41 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     retentionPurgeTimer.unref();
     setTimeout(runRetention, 60_000).unref();
   }
+
+  // H152: the paid-video listing rule cannot read an environment variable, so the resolved price
+  // band is published where the rule can read it. Startup only, and skipped when the document
+  // already says the same thing, so a redeploy with the same environment does not churn it. A band
+  // outside 50..600 is never published - the rule keeps its literals and the operator gets a log
+  // line instead of a rule that trusts a number nobody bounded.
+  const publishPaidVideoBounds = async () => {
+    const bounds = paidVideoBoundsForPublish(env);
+    if (!bounds) {
+      console.warn(JSON.stringify({
+        level: 'warn',
+        msg: 'paid_video_bounds_not_published',
+        reason: 'resolved band is outside the absolute band or inside out; the rule keeps its literals'
+      }));
+      return;
+    }
+    try {
+      const existing = await adminBridge.getDocument({ path: PAID_VIDEO_BOUNDS_DOC_PATH });
+      if (
+        existing?.exists &&
+        Number(existing.fields?.minPriceCoins) === bounds.minPriceCoins &&
+        Number(existing.fields?.maxPriceCoins) === bounds.maxPriceCoins
+      ) {
+        return;
+      }
+      await adminBridge.setDocument({ path: PAID_VIDEO_BOUNDS_DOC_PATH, fields: bounds });
+    } catch (err) {
+      console.warn(JSON.stringify({
+        level: 'warn',
+        msg: 'paid_video_bounds_publish_failed',
+        error: String(err?.message || err)
+      }));
+    }
+  };
+  publishPaidVideoBounds().catch(() => {});
 
   // Slow-loris and header-flood protection: explicit, env-tunable, clamped.
   const httpTimeouts = applyHttpTimeouts(server, env);
