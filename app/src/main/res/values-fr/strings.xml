@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Votre interaction avec le journal a été enregistrée</string>
     <string name="up_like">J\'aime</string>
     <string name="up_new_highlight">Publier une mise en avant ou une activité</string>
+    <string name="up_tag_live">#EnDirect</string>
+    <string name="up_tag_global_chat">#ChatMondial</string>
+    <string name="up_tag_highlight">#ÀLaUne</string>
+    <string name="up_tag_agency_achievement">#SuccèsAgence</string>
+    <string name="up_tag_vip_gifts">#CadeauxVIP</string>
+    <string name="up_highlight_unavailable">Publier un temps fort n\'est pas encore disponible : il n\'y a nulle part où l\'enregistrer, donc rien n\'est publié.</string>
     <string name="up_highlight_title_label">Titre de l\'activité ou de la mise en avant</string>
     <string name="up_highlight_title_hint">Exemple : Soirée sympa entre amis</string>
     <string name="up_details_label">Détails et description</string>

@@ -903,6 +903,12 @@
     <string name="up_activity_logged">लॉग के साथ आपकी सहभागिता दर्ज हुई</string>
     <string name="up_like">पसंद</string>
     <string name="up_new_highlight">हाइलाइट या नई गतिविधि पोस्ट करें</string>
+    <string name="up_tag_live">#लाइव</string>
+    <string name="up_tag_global_chat">#ग्लोबल_चैट</string>
+    <string name="up_tag_highlight">#हाइलाइट</string>
+    <string name="up_tag_agency_achievement">#एजेंसी_उपलब्धि</string>
+    <string name="up_tag_vip_gifts">#VIP_गिफ़्ट</string>
+    <string name="up_highlight_unavailable">हाइलाइट प्रकाशित करना अभी उपलब्ध नहीं है: इसे सहेजने की जगह नहीं है, इसलिए कुछ भी प्रकाशित नहीं होगा।</string>
     <string name="up_highlight_title_label">गतिविधि या हाइलाइट शीर्षक</string>
     <string name="up_highlight_title_hint">उदाहरण: दोस्तों के साथ मज़ेदार शाम</string>
     <string name="up_details_label">विवरण और विवरणिका</string>

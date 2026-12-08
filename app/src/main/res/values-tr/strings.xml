@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Kayıtla etkileşimin kaydedildi</string>
     <string name="up_like">Beğen</string>
     <string name="up_new_highlight">Öne çıkan içerik veya yeni etkinlik paylaş</string>
+    <string name="up_tag_live">#Canlı</string>
+    <string name="up_tag_global_chat">#KüreselSohbet</string>
+    <string name="up_tag_highlight">#ÖneÇıkan</string>
+    <string name="up_tag_agency_achievement">#AjansBaşarısı</string>
+    <string name="up_tag_vip_gifts">#VIPHediyeler</string>
+    <string name="up_highlight_unavailable">Öne çıkan yayınlamak henüz kullanılamıyor: kaydedilecek bir yer yok, bu yüzden hiçbir şey yayınlanmıyor.</string>
     <string name="up_highlight_title_label">Etkinlik veya öne çıkan başlık</string>
     <string name="up_highlight_title_hint">Örnek: Arkadaşlarla keyifli gece</string>
     <string name="up_details_label">Detaylar ve açıklama</string>

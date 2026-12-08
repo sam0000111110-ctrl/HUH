@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Sua interação com o registro foi gravada</string>
     <string name="up_like">Curtir</string>
     <string name="up_new_highlight">Publicar um destaque ou atividade nova</string>
+    <string name="up_tag_live">#AoVivo</string>
+    <string name="up_tag_global_chat">#ChatGlobal</string>
+    <string name="up_tag_highlight">#Destaque</string>
+    <string name="up_tag_agency_achievement">#ConquistaAgência</string>
+    <string name="up_tag_vip_gifts">#PresentesVIP</string>
+    <string name="up_highlight_unavailable">Publicar um destaque ainda não está disponível: não há onde guardá-lo, então nada é publicado.</string>
     <string name="up_highlight_title_label">Título da atividade ou destaque</string>
     <string name="up_highlight_title_hint">Exemplo: Noite divertida com amigos</string>
     <string name="up_details_label">Detalhes e descrição</string>
