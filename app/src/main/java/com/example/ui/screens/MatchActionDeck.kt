@@ -371,7 +371,12 @@ fun AgencyClipManagerDialog(
     onAddNewAgencyStream: ((LiveStreamRoom) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    var selectedStream by remember { mutableStateOf(liveStreams.firstOrNull()) }
+    // The dialog outlives the list it was opened with: a stream can start, end or be removed while
+    // it is up. Holding the stream object meant the dialog kept whatever it opened with, even after
+    // that room was gone. The choice is held as an id and resolved against the current list, so it
+    // survives while the room exists and falls back to the first room when it does not.
+    var selectedStreamId by remember { mutableStateOf(liveStreams.firstOrNull()?.id) }
+    val selectedStream = resolveSelectedStream(liveStreams, selectedStreamId)
     val fallbackClipTitle = stringResource(R.string.match_featured_clip)
     val fallbackAgencyName = stringResource(R.string.match_agency_name_sample)
     var clipTitle by remember(selectedStream) {
@@ -417,7 +422,7 @@ fun AgencyClipManagerDialog(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSel) AyerPrimary else Color.White.copy(alpha = 0.08f),
                             border = if (isSel) BorderStroke(1.dp, AyerGold) else null,
-                            modifier = Modifier.clickable { selectedStream = stream }
+                            modifier = Modifier.clickable { selectedStreamId = stream.id }
                         ) {
                             Text(
                                 text = stream.hostName,
@@ -500,3 +505,14 @@ fun AgencyClipManagerDialog(
         containerColor = AyerSurfaceElevated
     )
 }
+
+/**
+ * H40. The clip manager holds the stream the admin picked as an id, so the pick can be resolved
+ * against the list as it is now: the chosen room while it still exists, the first room when it is
+ * gone, and nothing when there are no rooms. Holding the object instead kept a room the list no
+ * longer contained, and the dialog kept offering to save a clip to it.
+ */
+internal fun resolveSelectedStream(
+    streams: List<LiveStreamRoom>,
+    selectedId: String?
+): LiveStreamRoom? = streams.firstOrNull { it.id == selectedId } ?: streams.firstOrNull()
