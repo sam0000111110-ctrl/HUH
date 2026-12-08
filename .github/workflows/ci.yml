@@ -120,7 +120,7 @@ jobs:
       - name: Run rules tests on the emulator
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js"
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js rules3.test.js"
       # The reader's two scripts, behind a wrapper that turns a SURPRISE into a failure. Its own
       # step, not another file in the line above: it seeds and clears the emulator itself, so it must
       # not run beside a suite that is using the same instance.

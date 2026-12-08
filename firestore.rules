@@ -293,31 +293,16 @@ service cloud.firestore {
           (request.resource.data.mediaTierPaths.size() < 2 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[1], chatId, request.resource.data.senderId, messageId)) &&
           (request.resource.data.mediaTierPaths.size() < 3 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[2], chatId, request.resource.data.senderId, messageId)) &&
           (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId))));
-      // Only the translation may change after a message is written. In particular a
-      // recipient can no longer mark paid media unlocked: the server does that, and
-      // only after the coins actually moved.
+      // Only the translation may change after a message is written, and it is an allowlist rather
+      // than a list of forbidden fields: the denylist this replaces named the server-owned fields
+      // one by one, so every field added later - unlockRevoked, deleted, deliveredStage - was
+      // writable by a participant the moment it existed. A buyer could clear unlockRevoked on a
+      // refunded image and re-render it, or set deleted to turn a refund into an automatic payout.
+      // Anything the server needs to change here it changes with the admin SDK, which the rules do
+      // not apply to.
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.participantIds &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'senderId',
-          'recipientId',
-          'participantIds',
-          'timestamp',
-          'text',
-          'mediaUri',
-          'mediaStoragePath',
-          'mediaResId',
-          'mediaPriceCoins',
-          'hasPaidMedia',
-          'mediaKind',
-          'isUnlocked',
-          'unlockProgress',
-          'mediaRemovedByModeration',
-          'voiceAudioBase64',
-          'voiceFilePath',
-          'voiceDurationSeconds',
-          'isVoiceMessage'
-        ]);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
       allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isAdmin());
     }
 
