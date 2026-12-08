@@ -211,6 +211,20 @@ open class AyerRepository(
      */
     private val _reservedPayoutCoins = MutableStateFlow(0)
     val reservedPayoutCoins: StateFlow<Int> = _reservedPayoutCoins.asStateFlow()
+
+    /**
+     * How much of each balance is free to use or to withdraw, from the same wallet response as the
+     * balances themselves. Not Room columns: they are figures the next wallet response overwrites,
+     * the same trade [reservedPayoutCoins] makes, and a display figure does not earn a schema
+     * migration. Zero is also what the app shows before the first wallet response, and the server
+     * sends zero until it starts writing them.
+     */
+    private val _freeCoinsRemaining = MutableStateFlow(0)
+    val freeCoinsRemaining: StateFlow<Int> = _freeCoinsRemaining.asStateFlow()
+    private val _hostEarningsWithdrawableCoins = MutableStateFlow(0)
+    val hostEarningsWithdrawableCoins: StateFlow<Int> = _hostEarningsWithdrawableCoins.asStateFlow()
+    private val _subAgentsEarningsWithdrawableCoins = MutableStateFlow(0)
+    val subAgentsEarningsWithdrawableCoins: StateFlow<Int> = _subAgentsEarningsWithdrawableCoins.asStateFlow()
     /** The newest page of transactions. The history screen is bounded; see [transactionCount]. */
     val transactions: Flow<List<PointTransaction>> = transactionDao.getRecentTransactions()
 
@@ -487,6 +501,11 @@ open class AyerRepository(
         // Written in the same call as the balance, from the same wallet response, so the balance
         // and the reserved line can never contradict each other on screen.
         _reservedPayoutCoins.value = wallet.reservedPayoutCoins
+        // Read from the same response as the balances above, so the withdrawable subset can never
+        // be larger than the balance it belongs to on screen.
+        _freeCoinsRemaining.value = wallet.freeCoinsRemaining
+        _hostEarningsWithdrawableCoins.value = wallet.hostEarningsWithdrawableCoins
+        _subAgentsEarningsWithdrawableCoins.value = wallet.subAgentsEarningsWithdrawableCoins
         if (ledgerEntries != null) {
             transactionDao.clearAll()
             ledgerEntries.forEach { entry ->
