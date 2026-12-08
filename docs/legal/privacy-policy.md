@@ -1,106 +1,119 @@
-# HUH Privacy Policy (DRAFT for the owner's review)
+# HUH Privacy Policy
 
-> **Draft, not published, not legal advice.** Fill every `[[PLACEHOLDER]]` and have a lawyer in your jurisdiction check it before it goes live. The bracketed `[evidence: ...]` notes name the file or route that supports each claim. They are for the owner's checking and must be stripped from the published copy.
+Status: **draft for the owner's review. Not published, not legal advice.** Every `[[PLACEHOLDER]]` is a business fact only the operator can supply, listed in `owner-facts-needed.md`. The evidence for each statement below is in `evidence-notes.md`, kept out of this file so this file can be published as it stands once the placeholders are filled.
 
 Last updated: `[[DATE]]`
 Operator: `[[LEGAL ENTITY NAME]]`, `[[REGISTERED ADDRESS]]`
 Privacy contact: `[[PRIVACY EMAIL]]`
 Website: `[[DOMAIN]]`
-Governing law and courts: `[[JURISDICTION]]`
 
 ## 1. What HUH is
-HUH is a mobile app for adults (18 and over) with live streams, one-to-one chat, voice and video calls, matching, gifts and an in-app coin balance. [evidence: `docs/AGE_VERIFICATION.md`, `backend/src/server.js` `requireAgeVerified` on money and match routes]
+
+HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and video calls, matching, gifts, and a coin balance you buy through Google Play.
 
 ## 2. What we collect
 
-| Data | Where it comes from | Why we use it | Evidence |
-|---|---|---|---|
-| Name, email, profile photo, account id | Google sign-in through Firebase Authentication | Create and secure the account, show your profile | `LoginScreen.kt`, `AuthExtensions.kt`, `users` table in `backend/migrations/001_initial_schema.sql` |
-| Date of birth, gender, country | You | Enforce the 18+ rule and matching choices | `users.dob`, `users.gender`, `users.country` (same migration) |
-| Bio, profile settings (who can see you, who can message you) | You | Your profile and privacy choices | `users.bio`, `profile_visibility`, `direct_message_permission` |
-| Age declaration and the time you accepted the terms and this policy | You | Prove the 18+ declaration and consent | `POST /api/age-verification/submit`, `users.accepted_terms_at`, `accepted_privacy_at` |
-| Private messages, images and voice notes you send | You | Deliver them to the person you sent them to | Firestore `private_chats/{chatId}/messages`, Storage `private_chats/` (`FirestoreChatService.kt`, `StorageMediaHelper.kt`) |
-| Paid images and videos you sell | You | Sell them to a buyer who pays | Storage `paid_media/`, `delivered_paid/` (`backend/src/paidMediaDelivery.js`, `routes/wallet.js`) |
-| Stream chat and gifts in live streams | You | Show the chat, deliver gifts | `streams` documents, `gift_events` table |
-| One still frame of your own camera every 45 seconds while you stream | The app, while you are live | Check the stream against the rules and end it if it breaks them | `StreamModerationSampler.kt` (`intervalMs = 45_000`), `POST /api/moderation/samples` |
-| Call records: who called whom, start time, duration, how it ended, estimated cost | The app and the call server | Show call history, bill call minutes, handle abuse reports | `call_sessions`, `call_completions` tables, `backend/src/callEngine.js` |
-| Call audio and video | Carried live by LiveKit | Make the call work. We do not record calls | `CallLiveKitEngine.kt`; no recording code exists in `backend/src` |
-| Coin balance, purchases, gifts, spends, refunds | Google Play Billing and our server | Run the coin balance, keep accounting records | `wallet_accounts`, `ledger_entries`, `iap_transactions` tables, `PlayBillingManager.kt` |
-| Reports and blocks you make, and reports about you | You and other users | Safety and moderation | `moderation_reports`, `user_blocks` tables |
-| Device identifiers: push token, App Check token, a hashed device id | Your device | Send notifications, block abuse, limit one free daily claim per device | Firestore `users/{uid}/private_settings/notifications`, `AppCheckInterceptor`, `daily_device_claims`, `hashDeviceId` in `ledgerStore.js` |
-| Network address (IP) | Your connection to our servers | Rate limiting, security, server access logs | `backend/src/hardening.js:29-38`, `deploy/Caddyfile:18-21` (request log to standard output) |
-| Crash reports and diagnostics (release builds) | Firebase Crashlytics | Find and fix crashes | `app/build.gradle.kts:244`, debug build turns it off in `app/src/debug/AndroidManifest.xml` |
-| Message text that is translated | You, when you tap translate on a message; and while translation is switched on in a match chat, where it is on by default, the messages both people send there | Produce the translation | `AiTranslationService.kt` (Firebase AI Logic, Google Gemini); the switch is `_isTranslationEnabled` in `AyerViewModel.kt`, on by default, toggled from the match screen |
+| What | Where it comes from | Why we have it |
+|---|---|---|
+| Name, email address, profile photo, account id | Your Google account, through Firebase Authentication | Create and secure your account, show your profile |
+| Date of birth, gender, country | You, when you confirm you are 18 and in your profile | Apply the 18+ rule, show your profile, matching choices |
+| Phone number (optional) | You, in your profile | Your account record, and so our administrators can identify you in the admin screens. It is not shown on your public profile |
+| Bio and profile settings: who can see your profile, who can message you | You | Your profile and your privacy choices |
+| Your 18+ declaration: the date of birth you entered and when you accepted these documents | You | Show that you confirmed your age and accepted the terms and this policy |
+| Private messages, images, voice notes and paid media you send | You | Deliver them to the person you sent them to, or sell them |
+| Live stream content: the stream listing, the chat in your stream, gifts sent in it | You and your viewers | Run the stream and its chat |
+| One frame of your camera every 45 seconds while you are live | Your device, while you broadcast | Check the stream against our rules. The app tells you this before you go live and asks you to agree; if you do not agree, frames are not sent |
+| Call records: who called whom, when, how long, how it ended, what it cost | Our server and the app | Show your call history, charge calls correctly, answer abuse reports |
+| Call and stream audio and video | Carried live between the people in the call or stream | Make the call or stream work. We do not record calls or streams |
+| Coin balance, purchases, gifts, spends, refunds, earnings inside the app | Google Play and our server | Run the balance, keep accounting records |
+| Reports and blocks you make, and reports other people make about you | You and other users | Safety and moderation |
+| Message text you ask us to translate | You, when you tap translate on a message, and the messages in a match chat while automatic translation is on. Automatic translation is on by default in match chats and can be switched off in the app | Show you the translation |
+| Push token and notification content | Your device and Google's notification service | Deliver call and message alerts. A message alert carries a short preview of the message |
+| A hashed device identifier and an app-integrity token | Your device | Limit the free daily reward to one per device, stop a device that failed the 18+ check from trying again, and block automated abuse |
+| Crash reports and diagnostics | Release builds only | Find and fix crashes |
+| Network address (IP) | Your connection to our servers | Rate limiting, security, and server access logs |
 
-We do **not** collect your precise or approximate location, contacts, SMS, calendar, health data, or files. The app declares no such permission. [evidence: `app/src/main/AndroidManifest.xml`, the location SDK line in `app/build.gradle.kts:261` is commented out]
+We do **not** collect or use your precise or approximate location, and we do not work out where you are from your IP address. We do not collect your contacts, SMS, calendar, health data, files, browsing history or installed apps. We do not collect an ID document or a selfie. We do not use an advertising identifier, and the app has no advertising or analytics software other than crash reporting.
 
-If you were found to be under 18 when you declared your date of birth, we keep a record of that: a hashed device id, the date of birth you entered and the reason, so the same device cannot simply try again. [evidence: `underage_device_locks` table, `ledgerStore.js` around line 4949-4977]
-
-We do **not** currently collect bank details or any payout information, because withdrawals are switched off. [evidence: `PAYOUTS_ENABLED=false` in `backend/.env.example:71`, `server.js:1126,1140` refuse payout routes while off] If withdrawals are ever offered, this policy must be updated first.
-
-We do not use your data for advertising. We do not sell it. The app has no advertising SDK. [evidence: `app/build.gradle.kts`]
+We do not hold bank or card details. Payments go through Google Play, and money never passes through HUH. If we ever offer withdrawals, this policy changes first.
 
 ## 3. How we use it
-- Run the app: accounts, profiles, matching, chat, streams, gifts, calls, notifications.
-- Keep money correct: balances, purchases, gifts, call billing, refunds, fraud checks.
-- Keep people safe: age checks, reports, blocks, moderation of streams and chats, suspension.
+
+- Run the app: accounts, profiles, matching, chat, streams, calls, gifts, notifications.
+- Keep money correct: balances, purchases, gifts, call charges, refunds, fraud checks.
+- Keep people safe: the 18+ check, reports, blocks, moderation of streams and chats, suspension.
 - Fix the app: crash reports.
-- Meet legal duties: accounting and tax records.
+- Keep the records the law requires, such as accounting records.
 
-## 4. Who can see your data
+We do not sell your data. We do not use it for advertising.
 
-| Who | What they can see | Evidence |
-|---|---|---|
-| Other users | Your public profile (name, photo, bio, country, badges, level, whether you are live), your stream chat messages and gifts in a stream they watch, messages you send them | `profile_visibility`, `firestore.rules` |
-| The person you chat with | The messages, images and voice notes you send them. Only the two people in a chat can read it | `firestore.rules` `private_chats` |
-| Our administrators, by role | Super admins and moderation admins see reports, age declarations and moderation results. Finance admins see payment and billing records. Bank details are visible only to finance admins and each reveal is logged | `backend/src/authMiddleware.js` `ROLE_PERMISSION_MATRIX`, `PAYOUTS_IBAN_REVEAL` |
-| Our service providers | See section 5 | |
+## 4. Who can see it
 
-## 5. Service providers we use
+| Who | What they see |
+|---|---|
+| Other users | Your public profile: name, profile photo, bio, country, badges and level, your rank, gifts you received publicly, and whether you are live. Your stream chat messages. Messages and media you send them |
+| The person you are chatting with | The messages, images and voice notes you send them |
+| Our staff, by role | Moderation staff see reports, the 18+ declarations and moderation results. Finance staff see purchase, gift and payout records. Super administrators see account records including the phone number you entered. Access is limited by role, and administrator changes are written to an audit log |
+| Our service providers | See section 5 |
 
-| Provider | What it handles | Evidence |
-|---|---|---|
-| Google Firebase: Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check | Sign-in, profiles, chats, media files, notifications, crash data, abuse prevention | `app/build.gradle.kts:226-254` |
-| Google (Gemini through Firebase AI Logic) | Message text that is translated, as described in section 3 | `AiTranslationService.kt` |
-| LiveKit | Call and stream audio and video in transit, room details needed to connect | `backend/src/livekitJwt.js`, `CallLiveKitEngine.kt` |
-| Google Play | Purchases and subscriptions | `backend/src/playBillingVerifier.js` |
-| Our moderation provider: `[[Google Cloud Vision / Sightengine / OpenAI, or "none, built-in check only"]]` | The still frames from live streams and the result | `backend/src/moderationService.js`, `docs/PROVIDER_SETUP.md`. In production the server refuses to start without a provider or an explicit local check |
-| Our server hosting provider: `[[HOSTING PROVIDER AND REGION]]` | Our database and API | `deploy/`, `docker-compose` files |
+## 5. Who processes it for us
 
-These providers process data for us. We have not set up any advertising or analytics provider.
+| Provider | What it handles |
+|---|---|
+| Google Firebase: Authentication, Firestore, Cloud Storage, Cloud Messaging, Crashlytics, App Check | Sign-in, profiles, chat messages and media, notifications, crash reports, abuse prevention |
+| Google Gemini through Firebase AI Logic | Message text you ask us to translate |
+| LiveKit | Audio and video of calls and streams while they are running |
+| Google Play | Purchases and subscriptions |
+| Our moderation provider: `[[MODERATION PROVIDER NAME, or "none, the built-in check only"]]` | The camera frames from live streams and the result of the check |
+| Our hosting provider: `[[HOSTING PROVIDER AND REGION]]` | Our database and API |
+
+These providers process data on our instructions. Some of them operate outside your country; `[[OWNER: add the transfer wording your jurisdiction requires]]`.
 
 ## 6. Where it is stored and how it is protected
-Account and content data is in Google Cloud (Firestore and Storage). Money, call, moderation and account records are in our own PostgreSQL database on `[[HOSTING PROVIDER AND REGION]]`. Traffic uses HTTPS and the app refuses plain HTTP in release builds. [evidence: `network_security_config.xml`, https-only checks in `app/src/main/java/com/example/calls/`] Paid images are withheld from the buyer until payment is settled. [evidence: `routes/wallet.js` unlock flow] The app does not back itself up to the cloud. [evidence: `AndroidManifest.xml` `allowBackup="false"`]
 
-International transfers: Google and our hosting provider may process data in other countries. `[[OWNER: add the transfer wording your jurisdiction requires]]`
+Account, chat and media data are in Google Cloud (Firestore and Cloud Storage). Money, call, moderation and account records are in our own database on `[[HOSTING PROVIDER AND REGION]]`. Everything travels over HTTPS, and release builds of the app refuse unencrypted connections. The app blocks screenshots and screen recording on calls, private chats, the wallet and the agency screens. Paid media is withheld until the payment has cleared. The app does not back itself up to the cloud.
 
 ## 7. How long we keep it
-Account data and content are kept while your account exists. The periods below are what the code is built to enforce. **Before publishing, confirm the purge job is switched on in production** (`RETENTION_PURGE_ENABLED`, see `docs/RETENTION.md`). It ships off.
 
-| Record | Kept for | Evidence |
-|---|---|---|
-| Purchase, gift and ledger records | 5 years after your last transaction | `retentionPurge.js` `moneyRetentionYears` |
-| Call records | 12 months after the call | `callRecordMonths` |
-| Record of a finished stream | 12 months after it ends. Your total hours and views stay as totals | `streamRecordMonths`, `broadcaster_stats` |
-| Moderation frames' results | 180 days, longer while a report about them is open | `moderationEvidenceDays`. The image itself is not stored, only labels, score, provider and action taken (the `moderation_samples` table has no image column: `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25-40`) |
-| A deleted account's database row | 30 days after deletion, if nothing else needs it | `softDeletedUserGraceDays` |
-| Database backup | Up to 14 days after deletion | `[[CONFIRM: project backup setting, not in the repo]]` |
+| Record | Kept for |
+|---|---|
+| Purchase, gift and coin ledger records | 5 years after your last transaction |
+| Call records | 12 months after the call |
+| The record of a finished stream | 12 months after it ends. Your totals for level and rank stay as totals |
+| The result of a moderation check on a frame | 180 days, and longer while a report that depends on it is open. We keep the result, not the image |
+| Your database record after you delete your account | 30 days, if nothing else needs it |
+| Database backups | Up to 14 days |
+
+Your messages, media and profile stay while your account exists.
+
+`[[OWNER: confirm the retention job is switched on in production before publishing this section. It ships switched off, and until it is on, these periods are what the software is built to do rather than what it does.]]`
 
 ## 8. Deleting your account
-Profile tab, then "Delete account", then confirm. You will be asked to sign in with Google again first, so a half-finished deletion cannot happen. [evidence: `UserProfileSettingsCards.kt:571`, `AccountDeletionReauth.kt`]
 
-Deleted: your profile and sign-in, age declaration, blocks, friends list, push token, the messages you sent and the chat images and voice notes they point at, streams you hosted, calls you started, reports you filed, paid images nobody bought. [evidence: `DELETE /api/account` in `server.js:1353`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md`]
+In the app: **Profile**, then **Account preferences**, then **Delete account and all data permanently**, then confirm, then sign in with Google once more so we know it is you. The app calls our server, which closes the account and deletes your content.
 
-Kept: purchase, gift and ledger records (5 years), call and stream records (12 months), moderation records, paid images a buyer already bought (the buyer's purchase), and a stream chat that is under an open report until the report closes. The other person in a match still sees an account called "deleted account". [evidence: `docs/account-deletion.md` section 4]
+Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country and phone number are removed, and what is left is an empty account that shows as deleted, so that reports and records which point at it still make sense.
 
-## 9. Your rights
-You can see and edit your profile in the app, hide yourself, choose who can message you, block and report, and delete your account. For any other request about your data write to `[[PRIVACY EMAIL]]`. `[[OWNER: add the specific rights your jurisdiction gives, for example access, correction, portability, objection, and the authority people can complain to]]`
+Kept: purchase, gift and ledger records (5 years), call records (12 months), the record of a finished stream (12 months), moderation results (180 days), paid media somebody already bought (it is their purchase), a stream chat under an open report until the report closes, and backups for up to 14 days.
+
+Your sign-in record is deleted, and any session still open stops working. We cannot contact you on that address again.
+
+If you cannot use the app, write to `[[PRIVACY EMAIL]]` from the address on your Google account and we will do it for you.
+
+## 9. Your choices
+
+You can see and edit your profile, hide your profile, choose who may message you, switch automatic translation off, block and report people, and delete your account, all in the app. For anything else about your data, write to `[[PRIVACY EMAIL]]`.
+
+`[[OWNER: add the specific rights your jurisdiction gives people, for example access, correction, portability, objection, and the authority they can complain to.]]`
 
 ## 10. Children
-HUH is for adults only. We ask for your date of birth, store it, and refuse anyone who enters an age under 18. Adults wait for review before they can spend or match. We do **not** collect an ID document or a selfie. A date of birth you type is a declaration and not proof, so we also rely on reports, blocks and admin bans. [evidence: `docs/AGE_VERIFICATION.md`, `server.js:1980`] If we learn an account belongs to a child, we close it.
+
+HUH is for adults. We ask for your date of birth, refuse anyone under 18, and record on the device that it failed the check so the same device cannot simply try again with a different date. We do not ask for an ID document. A date of birth someone types is a declaration, not proof, so we also depend on reports, blocks and bans. If we learn that an account belongs to a child, we close it.
 
 ## 11. Changes
-If we change this policy in a way that matters we will tell you in the app before it applies.
+
+If we change this policy in a way that matters, we tell you in the app before the change applies.
 
 ## 12. Contact
-`[[PRIVACY EMAIL]]`, `[[POSTAL ADDRESS]]`
+
+`[[PRIVACY EMAIL]]`, `[[REGISTERED ADDRESS]]`

@@ -125,7 +125,7 @@ Format per part: what it is, state (grade), what it needs. "Owner" = Sam or a pr
 
 ### 3.20 Play release, store, legal, web
 - Manifest, signing config, `versionCode = 1`, R8 on (V); store text drafts in `store/google-play/`; privacy and deletion pages in `web/` with placeholders (per readiness doc).
-- Needs, owner: Play Console account, listing assets, real privacy-policy entity and contact, Data safety form (`docs/PLAY_DATA_SAFETY.md`), content rating, 18+ declaration, foreground service declaration, closed-test period, release-build smoke test with R8 (U), hosting deploy.
+- Needs, owner: Play Console account, listing assets, real privacy-policy entity and contact, Data safety form (`docs/legal/data-safety-answer-sheet.md`), content rating, 18+ declaration, foreground service declaration, closed-test period, release-build smoke test with R8 (U), hosting deploy.
 
 ## 4. Order I would do it in
 

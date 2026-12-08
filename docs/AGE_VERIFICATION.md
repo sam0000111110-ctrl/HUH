@@ -10,4 +10,4 @@ What the code does today (read on main c7339fa):
 
 Open question for Sam (not decided here): after the user enters an adult date of birth, should they be approved automatically (pure self-declaration), or wait in the admin queue as they do now? Today they wait. Switching to automatic approval is a small backend change behind a flag, off by default, but it changes who can use the app on day one and what the privacy policy and Play age declaration must say.
 
-Policy and store consistency: `docs/privacy-policy.md`, `docs/PLAY_DATA_SAFETY.md` and the Play target-audience answer must say "self-declared date of birth, no identity document collected". A self-declared age is not proof of age; keep the report, block and admin ban tools as the backstop.
+Policy and store consistency: `docs/legal/privacy-policy.md`, `docs/legal/data-safety-answer-sheet.md` and the Play target-audience answer must say "self-declared date of birth, no identity document collected". A self-declared age is not proof of age; keep the report, block and admin ban tools as the backstop.

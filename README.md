@@ -57,6 +57,6 @@ Only ports 80 and 443 are public; the database and the backend are reachable onl
 
 ## More
 - `docs/PRODUCTION_CHECKLIST.md`: what is done and what needs accounts or decisions.
-- `docs/PLAY_DATA_SAFETY.md`: draft answers for the Play Data safety form.
+- `docs/legal/data-safety-answer-sheet.md`: draft answers for the Play Data safety form.
 - `deploy/`: production stack for a single VPS (PostgreSQL + backend + Caddy), driven by `scripts/deploy.sh`.
 - `web/`: privacy policy, account deletion page, landing page (Firebase Hosting). They contain placeholders and need legal review.

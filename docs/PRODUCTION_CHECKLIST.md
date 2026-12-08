@@ -17,7 +17,7 @@ Status of work that needs a provider account or a human decision. Code-only item
 
 ## Blocking the store listing
 
-- The operator's legal name, a postal address and a contact email do not exist anywhere in this repo. Every place that needs them carries a clearly marked placeholder: `docs/legal/privacy-policy.template.md`, `web/privacy.html`, `web/delete-account.html`, and the two `[TO FILL: operator]` / `[TO FILL: privacy contact email]` lines in `docs/privacy-policy.md`. Sam has no domain yet and will supply them later. **The privacy policy and the Play listing cannot go live until real values replace every one of these**, and nothing carrying a placeholder may be published. Do not invent them, and do not remove those markers; they are separate from the retention markers, which can go once the code matches.
+- The operator's legal name, a postal address, a contact email and a domain do not exist anywhere in this repo. Every place that needs one carries a `[[MARKER]]`: `docs/legal/privacy-policy.md`, `docs/legal/terms-of-service.md` and `docs/legal/account-deletion-page.md`. `docs/legal/owner-facts-needed.md` lists every marker and what fills it. Sam has no domain yet and will supply these later. **The privacy policy, the deletion page and the Play listing cannot go live until real values replace every one of them**, and nothing carrying a marker may be published. Do not invent them, and do not remove those markers; they are separate from the retention markers, which can go once the code matches.
 
 ## Retention enforcement (separate from the identity placeholders)
 
@@ -32,9 +32,9 @@ Status of work that needs a provider account or a human decision. Code-only item
 - Turning on `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `MISSION_REWARDS_ENABLED` (KYC, tax, payment licensing).
 
 ## Done since this list was written
-- Account deletion exists: in-app flow (profile screen) calls the backend endpoint, removes Firestore data, then the Auth account. Web page in `web/delete-account.html`. What it actually deletes, and the eight gaps left before it satisfies Play, are in `docs/account-deletion.md`.
+- Account deletion exists: in-app flow (profile screen) calls the backend endpoint, removes Firestore data, then the Auth account. Web page in `docs/legal/account-deletion-page.md`. What it actually deletes, and the eight gaps left before it satisfies Play, are in `docs/account-deletion.md`.
 - Crashlytics (release only), release signing from local `keystore.properties`, backend reads the Firebase Admin key from a mounted file, release builds refuse a non-https `CALL_BACKEND_URL`.
-- Root `README.md` has build and release steps. `docs/PLAY_DATA_SAFETY.md` has the draft Data safety answers.
+- Root `README.md` has build and release steps. `docs/legal/data-safety-answer-sheet.md` has the draft Data safety answers.
 
 ## Still to do in code
 - `gradlew` and the wrapper jar are not in the repo (CI uses setup-gradle). Generate with `gradle wrapper` locally and commit if wanted.

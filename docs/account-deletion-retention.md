@@ -71,9 +71,9 @@ The mechanism already exists: the backend's Firebase admin bridge has `queryColl
 
 ## Not decided here
 
-- the retention period for money records (accounting decision, `docs/privacy-policy.md`)
+- the retention period for money records (accounting decision, `docs/legal/privacy-policy.md`)
 - whether a deleted account keeps its lifetime rank totals (harmless either way; A's simple version keeps them)
-- the operator's legal name, contact address and the backup window (still placeholders in `web/delete-account.html`)
+- the operator's legal name, contact address and the backup window (still placeholders in `docs/legal/account-deletion-page.md`)
 
 ## What A has to get right
 
