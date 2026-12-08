@@ -27,6 +27,7 @@ import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
 import { isPlainUid } from './friendRequests.js';
 import { deleteFriendsForDeletedUser } from './friendCleanup.js';
+import { applyRtdnSubscriptionStart } from './subscriptionRtdn.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
@@ -867,6 +868,24 @@ export function createCallServer({
               throw err;
             }
           }
+          // A purchase that Play says is paid for, and every renewal after it, arrive here and
+          // not from the app: a renewal happens while the app is closed, and a purchase can
+          // outlive the app being killed at the payment sheet. Both grant the period through the
+          // same idempotent call the app path uses, then acknowledge it to Google.
+          const starts = { 4: 'RTDN_SUBSCRIPTION_PURCHASED', 2: 'RTDN_SUBSCRIPTION_RENEWED' };
+          if (starts[t]) {
+            const started = await applyRtdnSubscriptionStart({
+              activeLedger,
+              env,
+              fetchImpl,
+              packageName: env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live',
+              purchaseToken: subNote.purchaseToken,
+              subscriptionId: subNote.subscriptionId || null,
+              syncClaims: syncEntitlementClaims,
+              verify: (args) => verifyGooglePlaySubscription({ ...args, customVerifier: playBillingSubscriptionVerifier })
+            });
+            return sendJson(res, 200, { ok: true, ...started });
+          }
           return sendJson(res, 200, { ok: true, received: true });
         }
 
@@ -1197,7 +1216,9 @@ export function createCallServer({
           planId: verified.plan.planId,
           productId: verified.plan.productId,
           purchaseToken: body.purchaseToken,
-          orderId: verified.orderId || body.orderId || null,
+          // Google's order id only. A client-supplied one becomes part of the grant key, and a
+          // key the client can choose is a second credit of the same period waiting to happen.
+          orderId: verified.orderId || null,
           activeUntilMs: verified.activeUntilMs,
           autoRenewing: verified.autoRenewing,
           priceUsd: verified.plan.priceUsd,
