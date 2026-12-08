@@ -11,6 +11,7 @@ import com.example.data.model.LiveStreamReport
 import com.example.data.model.UserProfileReport
 import com.example.util.FirestoreClients
 import com.example.util.isDeliveredPaidUri
+import com.example.util.buyerPaidMediaUri
 import com.example.util.OperationType
 import com.example.util.awaitAckOrQueue
 import com.example.util.handleFirestoreError
@@ -822,6 +823,8 @@ class FirestoreChatService(private val context: Context) {
                 onSnapshot()
                 val msgs = snapshot?.documents?.mapNotNull { doc ->
                     runCatching {
+                        val unlockRevoked = doc.getBoolean("unlockRevoked") == true
+                        val senderIsMe = doc.getString("senderId") == myUid
                         com.example.data.model.PrivateChatMessage(
                             id = doc.id,
                             senderId = doc.getString("senderId") ?: "",
@@ -834,16 +837,21 @@ class FirestoreChatService(private val context: Context) {
                             // stage was charged, so a partly paid reveal (image tier or video
                             // stage) still shows. See revealedMediaUri for why the segment and
                             // not a substring.
-                            mediaUri = revealedMediaUri(
-                                hasPaidMedia = doc.getBoolean("hasPaidMedia") == true,
-                                isUnlocked = doc.getBoolean("isUnlocked") == true,
-                                mediaUri = doc.getString("mediaUri")
+                            mediaUri = buyerPaidMediaUri(
+                                isMe = senderIsMe,
+                                unlockRevoked = unlockRevoked,
+                                mediaUri = revealedMediaUri(
+                                    hasPaidMedia = doc.getBoolean("hasPaidMedia") == true,
+                                    isUnlocked = doc.getBoolean("isUnlocked") == true,
+                                    mediaUri = doc.getString("mediaUri")
+                                )
                             ),
                             mediaPriceCoins = (doc.getLong("mediaPriceCoins") ?: 0L).toInt(),
                             mediaKind = doc.getString("mediaKind"),
                             isUnlocked = doc.getBoolean("isUnlocked") ?: false,
                             unlockProgress = (doc.getDouble("unlockProgress") ?: 0.0).toFloat(),
                             mediaRemovedByModeration = doc.getBoolean("mediaRemovedByModeration") ?: false,
+                            unlockRevoked = unlockRevoked,
                             isVoiceMessage = doc.getBoolean("isVoiceMessage") ?: false,
                             voiceDurationSeconds = (doc.getLong("voiceDurationSeconds") ?: 0L).toInt(),
                             voiceFilePath = doc.getString("voiceFilePath"),
