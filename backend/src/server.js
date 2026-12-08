@@ -26,7 +26,7 @@ import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
-import { isPlainUid } from './friendRequests.js';
+import { isPlainUid, countPendingOutgoing, PENDING_FRIEND_REQUEST_LIMIT } from './friendRequests.js';
 import { deleteFriendsForDeletedUser } from './friendCleanup.js';
 import { deleteAccountScopedDocuments } from './accountDocuments.js';
 import { anonymizeProfileForDeletedUser } from './profileAnonymize.js';
@@ -1727,6 +1727,21 @@ export function createCallServer({
             status: 'ACCEPTED',
             sender: { name: mine.name || String(user.name || '').trim().slice(0, 80) || 'مستخدم HUH', country: myCountryAccepted }
           });
+        }
+        // A modest ceiling on unanswered requests. Without it one account can put a request in
+        // front of every user it can name, and the recipient has no way to tell that apart from a
+        // person who is simply sociable. A repeat request to the same person is the same request,
+        // so it is not counted again.
+        if (existingStatus !== 'PENDING_OUTGOING') {
+          const pendingOutgoing = await countPendingOutgoing({ adminBridge, uid: user.uid }).catch(() => null);
+          if (pendingOutgoing !== null && pendingOutgoing >= PENDING_FRIEND_REQUEST_LIMIT) {
+            throw new CallEngineError(
+              'FRIEND_REQUEST_LIMIT',
+              'لديك عدد كبير من طلبات الصداقة المعلّقة. انتظر ردًا على أحدها أولًا.',
+              429,
+              { pendingLimit: PENDING_FRIEND_REQUEST_LIMIT, pendingOutgoing }
+            );
+          }
         }
         if (!theirs.exists) {
           throw new CallEngineError('FRIEND_TARGET_NOT_FOUND', 'هذا المستخدم غير موجود', 404);
