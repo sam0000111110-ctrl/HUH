@@ -2103,6 +2103,12 @@ export class MemoryLedgerStore {
       if (!isAdmin && !ownsAgency) {
         throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
       }
+      // An agent's own row is not a host row. Moving it would re-home the agency itself, which this
+      // route does not do.
+      const hostRowBefore = this.agencyMemberships.get(hostUid);
+      if (hostRowBefore && hostRowBefore.role === 'AGENT') {
+        throw new CallEngineError('NOT_A_HOST', 'هذا الحساب وكيل ولا يمكن إسناده كمضيف', 409);
+      }
       const previous = host.subAgentUid || null;
       host.subAgentUid = subAgentUid || null;
       if (membership) host.agencyId = membership.agencyId || host.agencyId;
@@ -3011,6 +3017,27 @@ export class MemoryLedgerStore {
         });
       }
 
+      // A top-level agent recruits hosts with their own code, so their code has to resolve to a
+      // membership row the way a sub-agent's does. The row is theirs: no parent, role AGENT, and the
+      // rate their agency earns on the hosts attributed to them. An existing row is left alone, so a
+      // sub-agent who is promoted to agent keeps the row they were recruited on and its parent.
+      if (user.isAgent && !this.agencyMemberships.get(targetUid)) {
+        this.agencyMemberships.set(targetUid, {
+          id: targetUid,
+          uid: targetUid,
+          name: user.displayName || '',
+          country: user.country || '',
+          agencyId: user.agencyId || `ag_${targetUid}`,
+          parentAgentUid: null,
+          commissionPercent: user.agentCommissionPercent ?? null,
+          role: 'AGENT',
+          hostsCount: null,
+          monthlyRevenueCoins: null,
+          agentCommissionEarned: null,
+          status: 'قيد التفعيل'
+        });
+      }
+
       this._auditSync({
         actorUid: reviewerUid,
         action: 'ADMIN_UPDATE_USER_ROLES',
@@ -3077,7 +3104,7 @@ export class MemoryLedgerStore {
       const subAgents = Array.from(this.agencyMemberships.values())
         // A host attributed to a sub-agent carries a row in the same table. The agency's list is its
         // sub-agents; a host that appeared here would be a colleague it could re-price.
-        .filter((m) => m.parentAgentUid === uid && m.role !== 'HOST')
+        .filter((m) => m.parentAgentUid === uid && !['HOST', 'AGENT'].includes(m.role))
         .map((m) => this._subAgentFiguresSync(m));
       const payouts = Array.from(this.payoutRequests.values())
         .filter((r) => r.uid === uid)
@@ -3129,7 +3156,7 @@ export class MemoryLedgerStore {
       };
       this.agencyMemberships.set(targetUid, membership);
       user.subAgentsCount = Array.from(this.agencyMemberships.values())
-        .filter((m) => m.parentAgentUid === agentUid && m.role !== 'HOST').length;
+        .filter((m) => m.parentAgentUid === agentUid && !['HOST', 'AGENT'].includes(m.role)).length;
       return { membership: { ...membership }, subAgentsCount: user.subAgentsCount };
     });
   }
@@ -3149,7 +3176,7 @@ export class MemoryLedgerStore {
       const membership = this.agencyMemberships.get(subAgentUid);
       // A host's attribution row lives in the same table, and re-pricing it is not a sub-agent
       // operation: it would let an agent change what a host's row pays them.
-      if (!membership || membership.role === 'HOST') {
+      if (!membership || ['HOST', 'AGENT'].includes(membership.role)) {
         throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
       }
       if (!isAdmin && membership.parentAgentUid !== actorUid) {
@@ -5644,10 +5671,10 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       let membership = null;
       if (subAgentUid) {
-        const m = await c.query(`SELECT uid, agency_id, parent_agent_uid FROM agency_memberships WHERE uid = $1`, [subAgentUid]);
+        const m = await c.query(`SELECT uid, agency_id, parent_agent_uid, role FROM agency_memberships WHERE uid = $1`, [subAgentUid]);
         // A host's attribution row lives in the same table, and re-pricing it is not a sub-agent
       // operation: it would let an agent change what a host's row pays them.
-      if (m.rowCount === 0 || m.rows[0].role === 'HOST') throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+      if (m.rowCount === 0 || ['HOST', 'AGENT'].includes(m.rows[0].role)) throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
         membership = m.rows[0];
       }
       const before = await c.query(`SELECT sub_agent_uid FROM users WHERE uid = $1`, [hostUid]);
@@ -5660,6 +5687,11 @@ export class PostgresLedgerStore {
       }
       if (!isAdmin && !ownsAgency) {
         throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      // An agent's own row is not a host row: moving it would re-home the agency itself.
+      const hostRowBefore = await c.query(`SELECT role FROM agency_memberships WHERE uid = $1`, [hostUid]);
+      if (hostRowBefore.rowCount > 0 && hostRowBefore.rows[0].role === 'AGENT') {
+        throw new CallEngineError('NOT_A_HOST', 'هذا الحساب وكيل ولا يمكن إسناده كمضيف', 409);
       }
       const res = await c.query(
         `UPDATE users SET sub_agent_uid = $1, agency_id = COALESCE($2, agency_id), updated_at = NOW()
@@ -6564,6 +6596,17 @@ export class PostgresLedgerStore {
           [resolvedAgencyId, targetUid, updatedUser.agencyName || `وكالة ${updatedUser.displayName}`, updatedUser.country || '', updatedUser.agentCommissionPercent]
         );
       }
+      // The agent's own row, so their referral code resolves the way a sub-agent's does. No parent:
+      // the row is theirs. An existing row is left alone (a sub-agent promoted to agent keeps the
+      // row they were recruited on and its parent).
+      if (updatedUser.isAgent) {
+        await c.query(
+          `INSERT INTO agency_memberships (uid, agency_id, role, parent_agent_uid, commission_percent)
+           VALUES ($1, $2, 'AGENT', NULL, $3)
+           ON CONFLICT (uid) DO NOTHING`,
+          [targetUid, resolvedAgencyId || `ag_${targetUid}`, updatedUser.agentCommissionPercent ?? null]
+        );
+      }
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'ADMIN_UPDATE_USER_ROLES',$2,$3)`,
         [
@@ -6588,7 +6631,7 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
       const subs = await c.query(
-        `SELECT m.*, u.display_name, u.country FROM agency_memberships m LEFT JOIN users u ON u.uid = m.uid WHERE m.parent_agent_uid = $1 AND m.role <> 'HOST'`,
+        `SELECT m.*, u.display_name, u.country FROM agency_memberships m LEFT JOIN users u ON u.uid = m.uid WHERE m.parent_agent_uid = $1 AND (m.role IS NULL OR m.role NOT IN ('HOST','AGENT'))`,
         [uid]
       );
       const payouts = await c.query(`SELECT * FROM payout_requests WHERE uid = $1 ORDER BY created_at DESC LIMIT 50`, [uid]);
@@ -6708,7 +6751,7 @@ export class PostgresLedgerStore {
       if (!insertedMembership.rowCount) {
         throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
       }
-      const countRes = await c.query(`SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1 AND role <> 'HOST'`, [agentUid]);
+      const countRes = await c.query(`SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1 AND (role IS NULL OR role NOT IN ('HOST','AGENT'))`, [agentUid]);
       return {
         membership: {
           id: targetUid,

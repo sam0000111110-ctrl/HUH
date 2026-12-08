@@ -771,9 +771,23 @@ function createStatefulPgHarness() {
       return { rowCount: 1, rows: [] };
     }
     if (q.startsWith('INSERT INTO agency_memberships')) {
+      // The agent's own row carries its role and no parent; the host and sub-agent rows carry a
+      // parent. DO NOTHING means an existing row keeps what it had.
+      if (q.includes("'AGENT'")) {
+        const [uid, agency_id, commission_percent] = params;
+        if (!state.agencyMemberships.has(uid)) {
+          state.agencyMemberships.set(uid, { uid, agency_id, parent_agent_uid: null, commission_percent, role: 'AGENT' });
+        }
+        return { rowCount: 1, rows: [] };
+      }
       const [uid, agency_id, parent_agent_uid, commission_percent] = params;
-      state.agencyMemberships.set(uid, { uid, agency_id, parent_agent_uid, commission_percent });
+      const role = q.includes("'HOST'") ? 'HOST' : q.includes("'SUB_AGENT'") ? 'SUB_AGENT' : null;
+      state.agencyMemberships.set(uid, { uid, agency_id, parent_agent_uid, commission_percent, role });
       return { rowCount: 1, rows: [] };
+    }
+    if (q.startsWith('SELECT') && q.includes('FROM agency_memberships WHERE uid = $1')) {
+      const m = state.agencyMemberships.get(params[0]);
+      return { rowCount: m ? 1 : 0, rows: m ? [{ ...m }] : [] };
     }
     if (q.startsWith('SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1')) {
       const cnt = Array.from(state.agencyMemberships.values()).filter((m) => m.parent_agent_uid === params[0]).length;
