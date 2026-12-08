@@ -86,3 +86,14 @@ test('a custom verifier reporting a completed purchase still credits', async () 
     assert.equal(r.json.creditedCoins, 110);
   } finally { await s.close(); }
 });
+
+test('a custom verifier that omits the purchase state is refused, not treated as completed', async () => {
+  const s = await boot({});
+  try {
+    const r = await verify(s.baseUrl, 'buyer_nostate');
+    assert.equal(r.status, 402);
+    assert.equal(r.json.error, 'PLAY_PURCHASE_NOT_COMPLETED');
+    const { wallet } = await s.ledger.ensureUser({ uid: 'buyer_nostate' });
+    assert.equal(wallet.pointsBalance, 0);
+  } finally { await s.close(); }
+});
