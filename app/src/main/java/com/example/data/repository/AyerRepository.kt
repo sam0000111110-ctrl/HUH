@@ -227,6 +227,23 @@ open class AyerRepository(
         internal fun installDeviceIdSource(androidId: String?, storedFallback: () -> String): String =
             androidId?.takeIf { it.isNotBlank() } ?: storedFallback()
 
+        /**
+         * The body of the chat-notify request. The server needs the id of the stored message: it
+         * reads the notification text from that document and refuses a request without it.
+         */
+        internal fun chatPushNotifyBody(
+            senderUid: String,
+            friendUid: String,
+            messageId: String,
+            text: String?
+        ): com.example.data.remote.ChatPushNotifyRequestDto =
+            com.example.data.remote.ChatPushNotifyRequestDto(
+                recipientUid = friendUid,
+                chatId = listOf(senderUid, friendUid).sorted().joinToString("_"),
+                text = text,
+                messageId = messageId
+            )
+
         private fun buildOptionalPlatformApi(): BackendPlatformApi? {
             val url = BuildConfig.CALL_BACKEND_URL.trim()
             val isAllowedScheme = url.startsWith("https://") ||
@@ -2630,9 +2647,10 @@ open class AyerRepository(
         runCatching {
             api.notifyChatMessage(
                 bearer,
-                ChatPushNotifyRequestDto(
-                    recipientUid = friendUid,
-                    chatId = listOf(senderUid, friendUid).sorted().joinToString("_"),
+                chatPushNotifyBody(
+                    senderUid = senderUid,
+                    friendUid = friendUid,
+                    messageId = message.id,
                     text = message.text
                 )
             )

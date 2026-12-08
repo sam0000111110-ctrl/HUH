@@ -277,7 +277,11 @@ data class VerifyPlayPurchaseRequestDto(
 data class ChatPushNotifyRequestDto(
     val recipientUid: String,
     val chatId: String? = null,
-    val text: String? = null
+    val text: String? = null,
+    // The stored message this notification is about. The server takes the notification text from
+    // that document and refuses a request without it, and the notify call is best-effort, so a
+    // missing id would turn every notification off with nothing in a log: no default.
+    val messageId: String
 )
 
 @Keep
