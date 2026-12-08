@@ -519,6 +519,7 @@
     <string name="agency_usd_equiv">≈ $%1$s (Mindestauszahlung 500 Punkte)</string>
     <string name="agency_withdrawable_line">Verfügbares Guthaben: %1$d Punkte (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Auszahlbares Guthaben: %1$d Punkte</string>
+    <string name="agency_withdrawable_unknown">Auszahlbares Guthaben ist derzeit nicht verfügbar</string>
     <string name="agency_payout_amount">%1$d Punkte (≈ $%2$s)</string>
     <string name="agency_payment_reference">Überweisungsreferenz: %1$s</string>
     <string name="agency_reviewer_note">Hinweis des Teams: %1$s</string>

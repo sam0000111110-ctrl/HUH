@@ -519,6 +519,7 @@
     <string name="agency_usd_equiv">≈ $%1$s (न्यूनतम निकासी 500 पॉइंट)</string>
     <string name="agency_withdrawable_line">निकालने योग्य बैलेंस: %1$d पॉइंट (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">निकालने योग्य शेष: %1$d पॉइंट</string>
+    <string name="agency_withdrawable_unknown">निकालने योग्य शेष अभी उपलब्ध नहीं है</string>
     <string name="agency_payout_amount">%1$d पॉइंट (≈ $%2$s)</string>
     <string name="agency_payment_reference">ट्रांसफ़र संदर्भ: %1$s</string>
     <string name="agency_reviewer_note">टीम नोट: %1$s</string>
