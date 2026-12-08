@@ -28,6 +28,7 @@ import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
 import { isPlainUid } from './friendRequests.js';
 import { deleteFriendsForDeletedUser } from './friendCleanup.js';
 import { deleteAccountScopedDocuments } from './accountDocuments.js';
+import { anonymizeProfileForDeletedUser } from './profileAnonymize.js';
 import { applyRtdnSubscriptionStart } from './subscriptionRtdn.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
@@ -1403,16 +1404,20 @@ export function createCallServer({
         // and the age-verification document. Same reason as friends - that sweep now runs from an
         // account that was just disabled, so its writes are refused and the refusals are silent.
         const accountDocuments = await deleteAccountScopedDocuments({ adminBridge, uid: user.uid }).catch(() => null);
+        // The profile document stays as the referent every report, moderation record and payout row
+        // points at, and the person leaves it: what names or shows a human goes, what records the
+        // account's status, its role and the decisions taken about it stays.
+        const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).catch(() => null);
         // What the user wrote goes with them: chat messages, the media those messages point
         // at, and their stream, call, report and unlock documents. A stream chat still under
         // review stays until the report is closed, and the count is written to the audit log.
         const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
         if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
           await Promise.resolve(
-            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup, documents: accountDocuments } })
+            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup, documents: accountDocuments, profile: profileAnonymization } })
           ).catch(() => {});
         }
-        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup, accountDocuments });
+        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup, accountDocuments, profileAnonymization });
       }
 
       // ==========================================================
