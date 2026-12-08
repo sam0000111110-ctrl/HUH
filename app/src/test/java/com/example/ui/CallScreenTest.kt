@@ -259,15 +259,6 @@ class CallScreenTest {
 
         val initialFront = viewModel.activeCallSession.value?.isFrontCamera ?: true
 
-        // Keep the first switch in flight long enough to observe it, instead of hoping two threads
-        // collide. Whether the two clicks overlapped used to depend on thread scheduling, so this
-        // test passed or failed on the machine rather than on the guard.
-        viewModel.webRTCManager?.mockSwitchDelayMs = 400L
-        // This test needs a switch it can watch, and a JVM has no native camera. Without the seam
-        // the manager refuses the switch outright (H74), which is the right production behaviour
-        // and no use for exercising the ViewModel's own guard.
-        viewModel.webRTCManager?.mockCameraSwitchEnabled = true
-
         // A JVM has no camera, so the switch itself cannot succeed here and asserting its result
         // would be asserting the test machine. What is environment-independent, and what the guard
         // is for: the call returns, the in-flight state is cleared whether the switch succeeded or

@@ -496,14 +496,12 @@ jobs:
   # Play requires native libraries to be 16 KB page-size aligned. That is a fact about the bytes in
   # the APK, not about the dependency graph: a library can look fine in Gradle and still ship a
   # 4 KB-aligned .so. So this job builds the release APK the way a developer would (no signing
-  # config, hence the unsigned artifact), uploads it, then reads every .so in lib/ and prints its
-  # LOAD alignment per ABI into the job summary.
+  # config), then reads every .so in lib/ and prints its LOAD alignment per ABI into the job
+  # summary and the log.
   #
-  # Deliberately not in the CI gate yet: a brand-new job should prove itself green a few times
-  # before it can block a merge. Move it into the gate's needs list once it has.
-  #
-  # It reports misalignment rather than failing on it while the tree still has one. When the tree
-  # is clean, the report becomes a failure by changing the last line to `exit $misaligned`.
+  # It fails on a 64-bit misalignment. It could only report until the Google WebRTC artifact was
+  # gone: every 64-bit offender came from it, so gating earlier would have blocked the very commit
+  # that made the gate passable. That commit is this one, so the last line is now `exit 1`.
   release-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -636,12 +634,14 @@ jobs:
             echo "them, and 32-bit-only phones are still part of this app's audience."
           } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "$total .so files checked; $misaligned64 misaligned on 64-bit; $misaligned32 on 32-bit."
-          # Reporting, not failing, on misalignment - for now. The gate turns on in the commit that
-          # removes the last 64-bit offender (the Google WebRTC artifact), because a required check
-          # that cannot pass until then would block the very PR that makes it passable. A build
-          # failure, an empty .so list or a failed bundletool check still fail this job today.
+          # Failing on a 64-bit misalignment, which is what Play checks. The gate was report-only
+          # until the commit that removed the Google WebRTC artifact, because every 64-bit offender
+          # came from it and a required check that cannot pass would have blocked the very PR that
+          # made it passable. A build failure, an empty .so list or a failed bundletool check fail
+          # this job as well.
           if [ "$misaligned64" -ne 0 ]; then
-            echo "::warning::$misaligned64 .so file(s) are not 16 KB aligned on a 64-bit ABI; the gate turns on when they are gone"
+            echo "::error::$misaligned64 .so file(s) are not 16 KB aligned on a 64-bit ABI"
+            exit 1
           fi
 
   # The release path has four combinations, and the signed-bundle path for Play is one of them, so

@@ -27,10 +27,11 @@
     @retrofit2.http.* <methods>;
 }
 
-# LiveKit & WebRTC native bindings
--keep class org.webrtc.** { *; }
+# LiveKit native bindings. The org.webrtc rules that used to sit here went with the Google
+# WebRTC artifact; livekit-android bundles its own org.webrtc classes under the livekit.
+# prefix, and the ones this app uses directly (VideoFrame, VideoSink) are kept by R8 as
+# reachable code, not by a blanket rule.
 -keep class io.livekit.android.** { *; }
--dontwarn org.webrtc.**
 -dontwarn livekit.**
 
 # Google Play Billing (when enabled)
