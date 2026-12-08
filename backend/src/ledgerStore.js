@@ -193,6 +193,8 @@ export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /** How many reports one account may file in a day, and how many of those may be urgent. */
 export const MODERATION_REPORTS_PER_DAY = 20;
+// No cap on urgent reports: a safety report is never refused. Kept named so the triage allowance
+// and the priority itself stay discoverable.
 export const URGENT_REPORTS_PER_DAY = 5;
 
 /** Midnight UTC of the day a timestamp falls in, which is the window the report caps count. */
@@ -3583,22 +3585,9 @@ export class MemoryLedgerStore {
         String(r.streamId || '') === String(streamId || '')
       );
       if (open) return { ...open, duplicate: true };
-      // A daily cap per reporter, counted separately for urgent reports: an account cannot bury the
-      // queue, and a flood of urgent reports cannot ride on the normal allowance or hide in it.
-      const dayStartMs = startOfUtcDay(nowMs);
-      const today = Array.from(this.moderationReports.values()).filter((r) =>
-        String(r.reporterUid) === String(reporterUid) && Number(r.createdAtMs || 0) >= dayStartMs
-      );
-      const used = today.filter((r) => String(r.priority || 'NORMAL') === priority).length;
-      const cap = priority === 'URGENT' ? URGENT_REPORTS_PER_DAY : MODERATION_REPORTS_PER_DAY;
-      if (used >= cap) {
-        throw new CallEngineError(
-          priority === 'URGENT' ? 'URGENT_REPORT_DAILY_CAP' : 'REPORT_DAILY_CAP',
-          'تم بلوغ الحد الأقصى للبلاغات اليومية.',
-          429,
-          { nextAvailableAtMs: dayStartMs + 24 * 60 * 60 * 1000 }
-        );
-      }
+      // No daily cap here. The spam cap belongs to the report route, because in the store it also
+      // refused the emergency stream stop and the automated moderation block: a viewer who had filed
+      // twenty reports could not stop a broadcast, and a system report stopped being recorded.
       const id = `rep_${crypto.randomUUID()}`;
       const report = {
         id,
@@ -3623,6 +3612,19 @@ export class MemoryLedgerStore {
       };
       this.moderationReports.set(id, report);
       return { ...report };
+    });
+  }
+
+  // What the report route counts before it accepts a filing. It lives on the ledger so the route
+  // works the same against either store, and it is a read: nothing here refuses anything.
+  async countReporterReportsToday({ reporterUid, nowMs = null } = {}) {
+    const dayStartMs = startOfUtcDay(nowMs === null ? this.now() : nowMs);
+    return this._withLock(() => {
+      const today = Array.from(this.moderationReports.values()).filter((r) =>
+        String(r.reporterUid) === String(reporterUid) && Number(r.createdAtMs || 0) >= dayStartMs
+      );
+      const urgent = today.filter((r) => String(r.priority || 'NORMAL') === 'URGENT').length;
+      return { normal: today.length - urgent, urgent, dayStartMs };
     });
   }
 
@@ -7838,43 +7840,58 @@ export class PostgresLedgerStore {
 
   async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
     const id = `rep_${crypto.randomUUID()}`;
-    const nowMs = this.now();
     const priority = isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL';
-    // The same two rules as the memory store, in one read: the reporter's open reports and the ones
-    // filed today. A duplicate open report is handed back rather than inserted, and the daily cap is
-    // counted per priority so urgent reports cannot ride on the normal allowance.
-    const dayStartMs = startOfUtcDay(nowMs);
-    const priorRes = await this.pool.query(
-      `SELECT * FROM moderation_reports WHERE reporter_uid = $1 AND (status = 'PENDING_REVIEW' OR created_at >= $2)`,
-      [reporterUid, new Date(dayStartMs)]
-    );
-    const prior = Array.isArray(priorRes.rows) ? priorRes.rows : [];
-    const sameThing = (row) =>
-      String(row.status || '').toUpperCase() === 'PENDING_REVIEW' &&
-      String(row.target_user_id || '') === String(targetUserId || '') &&
-      String(row.chat_id || '') === String(chatId || '') &&
-      String(row.message_id || '') === String(messageId || '') &&
-      String(row.stream_id || '') === String(streamId || '');
-    const duplicate = prior.find(sameThing);
-    if (duplicate) return { ...this._mapModerationReport(duplicate), duplicate: true };
-    const used = prior.filter((row) =>
-      String(row.priority || 'NORMAL') === priority &&
-      new Date(row.created_at || 0).getTime() >= dayStartMs
-    ).length;
-    const cap = priority === 'URGENT' ? URGENT_REPORTS_PER_DAY : MODERATION_REPORTS_PER_DAY;
-    if (used >= cap) {
-      throw new CallEngineError(
-        priority === 'URGENT' ? 'URGENT_REPORT_DAILY_CAP' : 'REPORT_DAILY_CAP',
-        'تم بلوغ الحد الأقصى للبلاغات اليومية.',
-        429,
-        { nextAvailableAtMs: dayStartMs + 24 * 60 * 60 * 1000 }
-      );
-    }
+    // Dedupe and insert in one statement, and no cap: the spam cap lives in the report route, so the
+    // emergency stream stop and the automated moderation block are never refused. The NOT EXISTS is
+    // evaluated by the database in the same statement as the insert, so two filings of the same thing
+    // cannot both pass the way a read-then-write can.
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+       WHERE NOT EXISTS (
+         SELECT 1 FROM moderation_reports
+         WHERE status = 'PENDING_REVIEW'
+           AND reporter_uid = $7
+           AND COALESCE(target_user_id,'') = COALESCE($3,'')
+           AND COALESCE(chat_id,'') = COALESCE($5,'')
+           AND COALESCE(message_id,'') = COALESCE($6,'')
+           AND COALESCE(stream_id,'') = COALESCE($4,'')
+       )
+       RETURNING *`,
       [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority]
     );
-    return this._mapModerationReport(res.rows[0]);
+    const inserted = Array.isArray(res.rows) ? res.rows[0] : null;
+    if (inserted) return this._mapModerationReport(inserted);
+    // The open report won the race: hand it back so a double tap is still one queue entry.
+    const existing = await this.pool.query(
+      `SELECT * FROM moderation_reports
+       WHERE status = 'PENDING_REVIEW' AND reporter_uid = $1
+         AND COALESCE(target_user_id,'') = COALESCE($2,'')
+         AND COALESCE(chat_id,'') = COALESCE($3,'')
+         AND COALESCE(message_id,'') = COALESCE($4,'')
+         AND COALESCE(stream_id,'') = COALESCE($5,'')
+       ORDER BY created_at DESC LIMIT 1`,
+      [reporterUid, targetUserId, chatId, messageId, streamId]
+    );
+    const open = Array.isArray(existing.rows) ? existing.rows[0] : null;
+    if (open) return { ...this._mapModerationReport(open), duplicate: true };
+    throw new CallEngineError('REPORT_WRITE_FAILED', 'تعذر حفظ البلاغ', 500);
+  }
+
+  async countReporterReportsToday({ reporterUid, nowMs = null } = {}) {
+    const dayStartMs = startOfUtcDay(nowMs === null ? this.now() : nowMs);
+    const res = await this.pool.query(
+      `SELECT priority, count(*)::int AS n FROM moderation_reports WHERE reporter_uid = $1 AND created_at >= $2 GROUP BY priority`,
+      [reporterUid, new Date(dayStartMs)]
+    );
+    let normal = 0;
+    let urgent = 0;
+    for (const row of res.rows || []) {
+      const n = Number(row.n) || 0;
+      if (String(row.priority || 'NORMAL') === 'URGENT') urgent += n;
+      else normal += n;
+    }
+    return { normal, urgent, dayStartMs };
   }
 
   async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {

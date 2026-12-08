@@ -1,15 +1,19 @@
-// One open report per reporter and target, and a daily cap per reporter that is counted separately
-// for urgent reports. Without the first, a double tap becomes two queue entries; without the second,
-// one account can bury the moderation queue, and a flood of urgent reports can hide in the same
-// allowance as ordinary ones.
+// The daily report cap exists to stop one account burying the moderation queue. It must never reach
+// the paths that are not one person choosing to file: the emergency stream stop (a viewer who has
+// filed twenty reports still has to be able to stop a broadcast), the automated moderation block
+// (the record of what the platform itself saw, written inside a catch that swallows failures), and a
+// child-safety report (the sixth one is the one that must still be heard).
+//
+// So the cap lives in the report route and nowhere else. The store keeps the dedupe, which is about
+// the same report twice, not about how many a person may file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
-// Pinned as values rather than imported, so this file tests the rule's behaviour and not a
-// mirror of the constant.
+// Pinned as a value rather than imported, so this file tests the rule's behaviour and not a mirror
+// of the constant.
 const REPORTS_PER_DAY = 20;
-const URGENT_PER_DAY = 5;
 
 const mk = () => new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
 
@@ -37,39 +41,119 @@ test('a different message is a different report', async () => {
   assert.equal(ledger.moderationReports.size, 2);
 });
 
-test('a reporter hits the daily cap, and the day starts again after midnight', async () => {
-  let now = 1_760_000_000_000;
-  const ledger = new MemoryLedgerStore({ nowProvider: () => now, env: {} });
-  for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
-    await file(ledger, { targetUserId: `target_${i}` });
+test('the store files the 21st ordinary report of the day; the cap belongs to the route', async () => {
+  const ledger = mk();
+  for (let i = 0; i < REPORTS_PER_DAY + 1; i += 1) {
+    const report = await file(ledger, { targetUserId: `target_${i}` });
+    assert.ok(report.id, `report ${i + 1} was filed`);
   }
-  await assert.rejects(
-    () => file(ledger, { targetUserId: 'one_too_many' }),
-    (e) => e.code === 'REPORT_DAILY_CAP' && e.statusCode === 429 && typeof e.details.nextAvailableAtMs === 'number'
-  );
-
-  // Midnight UTC is the window: a report filed the next day goes through.
-  now = Math.ceil(now / 86400000) * 86400000 + 1000;
-  const nextDay = await file(ledger, { targetUserId: 'one_too_many' });
-  assert.ok(nextDay.id);
+  const counts = await ledger.countReporterReportsToday({ reporterUid: 'reporter_1' });
+  assert.equal(counts.normal, REPORTS_PER_DAY + 1, 'the count the route reads');
+  assert.equal(counts.urgent, 0);
 });
 
-test('urgent reports have their own allowance', async () => {
+test('an automated moderation report is never capped', async () => {
   const ledger = mk();
-  // Use up the ordinary allowance first.
+  // The platform's own reports: volume tracks what was seen in the room, not what a person chose.
+  for (let i = 0; i < 25; i += 1) {
+    const report = await ledger.createModerationReport({
+      reportType: 'AUTO_MODERATION_BLOCK',
+      targetUserId: `target_${i}`,
+      streamId: `s${i}`,
+      reporterUid: 'system_moderation',
+      reason: 'رصد آلي لمخالفة (VIOLENCE)',
+      details: `sampleId=smp${i}`
+    });
+    assert.ok(report.id, `automated report ${i + 1} was recorded`);
+  }
+});
+
+test('an emergency stream stop is never blocked by the spam cap', async () => {
+  const ledger = mk();
   for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
     await file(ledger, { targetUserId: `target_${i}` });
   }
-  // A child-safety report is still filed: the urgent allowance is separate, and burying it behind
-  // the ordinary one would be the worst possible failure mode.
-  const urgent = await file(ledger, { reportType: 'CHILD_SAFETY', reason: 'CHILD_SAFETY', targetUserId: 'urgent_target' });
-  assert.equal(urgent.priority, 'URGENT');
+  // The same viewer who just hit the cap hits the stop: the report insert must not throw here,
+  // because the handler aborts and the broadcast is never ended.
+  const stop = await ledger.createModerationReport({
+    reportType: 'EMERGENCY_STREAM_STOP',
+    targetUserId: 'host_1',
+    streamId: 's_live',
+    reporterUid: 'reporter_1',
+    reason: 'إيقاف طارئ لحماية السلامة (+18)',
+    details: 'EMERGENCY_STOP_TRIGGERED'
+  });
+  assert.ok(stop.id);
+  assert.equal(stop.status, 'PENDING_REVIEW');
+});
 
-  for (let i = 1; i < URGENT_PER_DAY; i += 1) {
-    await file(ledger, { reportType: 'CHILD_SAFETY', reason: 'CHILD_SAFETY', targetUserId: `urgent_${i}` });
+test('urgent reports are never capped', async () => {
+  const ledger = mk();
+  for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
+    await file(ledger, { targetUserId: `target_${i}` });
   }
-  await assert.rejects(
-    () => file(ledger, { reportType: 'CHILD_SAFETY', reason: 'CHILD_SAFETY', targetUserId: 'urgent_over' }),
-    (e) => e.code === 'URGENT_REPORT_DAILY_CAP' && e.statusCode === 429
-  );
+  for (let i = 0; i < 8; i += 1) {
+    const urgent = await file(ledger, {
+      reportType: 'CHILD_SAFETY',
+      reason: 'CHILD_SAFETY',
+      targetUserId: `urgent_${i}`
+    });
+    assert.equal(urgent.priority, 'URGENT', `urgent report ${i + 1} was filed`);
+  }
+  const counts = await ledger.countReporterReportsToday({ reporterUid: 'reporter_1' });
+  assert.equal(counts.urgent, 8, 'urgent reports are counted separately for triage');
+  assert.equal(counts.normal, REPORTS_PER_DAY, 'and they do not eat the ordinary allowance');
+});
+
+async function startTestServer() {
+  const tokens = { 'u:reporter_1': { uid: 'reporter_1', name: 'Reporter', email: 'r@huh.app', isAdmin: false } };
+  const { server, getLedger } = createCallServer({
+    env: {},
+    tokenVerifier: async (token) => tokens[token] || null
+  });
+  const baseUrl = await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
+  });
+  return { baseUrl, getLedger, close: () => new Promise((r) => server.close(r)) };
+}
+
+async function post(baseUrl, token, body) {
+  const res = await fetch(`${baseUrl}/api/reports`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body)
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+
+test('the report route refuses the 21st ordinary report of the day, and says when it resets', async () => {
+  const srv = await startTestServer();
+  try {
+    for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
+      const res = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: `target_${i}`, reason: 'abuse' });
+      assert.equal(res.status, 201, `report ${i + 1} accepted`);
+    }
+    const over = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: 'one_too_many', reason: 'abuse' });
+    assert.equal(over.status, 429);
+    assert.equal(over.json.error, 'REPORT_DAILY_CAP');
+    assert.equal(typeof over.json.details.nextAvailableAtMs, 'number');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the report route still accepts a child-safety report after the ordinary cap is spent', async () => {
+  const srv = await startTestServer();
+  try {
+    for (let i = 0; i < REPORTS_PER_DAY; i += 1) {
+      await post(srv.baseUrl, 'u:reporter_1', { reportType: 'USER_PROFILE', targetUserId: `target_${i}`, reason: 'abuse' });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const urgent = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: `urgent_${i}`, reason: 'CHILD_SAFETY' });
+      assert.equal(urgent.status, 201, `child-safety report ${i + 1} accepted`);
+      assert.equal(urgent.json.report.priority, 'URGENT');
+    }
+  } finally {
+    await srv.close();
+  }
 });
