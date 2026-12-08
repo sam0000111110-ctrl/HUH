@@ -248,6 +248,17 @@ export function createWalletRoutes({
         });
       }
 
+      // A refunded purchase is finished. The refund returns the coins and marks the ledger row, but
+      // without this check a buyer could take the refund, retry the unlock, and be delivered the
+      // content for free while keeping the money.
+      const refunded = await activeLedger.mediaRefundFor({ buyerUid: user.uid, messageId });
+      if (refunded) {
+        return sendJson(res, 409, {
+          error: 'PURCHASE_REFUNDED',
+          message: 'تم استرداد ثمن هذا المحتوى، فلا يمكن فتحه مرة أخرى.'
+        });
+      }
+
       // Tiered reveal: when the seller uploaded staged renditions, the buyer pays in
       // PAID_MEDIA_STAGES steps and the backend delivers one sharper tier per step, so a
       // modified client can never hold more image than it paid for. Documents without

@@ -3657,6 +3657,16 @@ export class MemoryLedgerStore {
    * request for one of them is decided, so the decision has to be able to read "already refunded"
    * as done - and only when the entry really is a refund of this message to this buyer.
    */
+  /**
+   * The refund the ledger holds for this buyer and this message, or null.
+   *
+   * Public because the unlock route has to ask before it charges: a refunded purchase is finished,
+   * and a retry that delivered the content anyway would hand the buyer the image and the coins.
+   */
+  async mediaRefundFor({ buyerUid, messageId } = {}) {
+    return this._withLock(() => this._existingMediaRefundSync({ buyerUid, messageId }));
+  }
+
   _existingMediaRefundSync({ buyerUid, messageId }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     const entry = this.ledger.find((e) => e.idempotencyKey === key
@@ -7486,6 +7496,11 @@ export class PostgresLedgerStore {
 
   /** Postgres twin of `_refundOneBuyerSync`: one purchase, one buyer, paid once, whoever asks. */
   /** The refund the ledger already holds for this buyer and this message, or null. */
+  /** The Postgres half of `mediaRefundFor`. */
+  async mediaRefundFor({ buyerUid, messageId } = {}) {
+    return this._withTx((c) => this._existingMediaRefundTx(c, { buyerUid, messageId }));
+  }
+
   async _existingMediaRefundTx(c, { buyerUid, messageId }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     const res = await c.query(
