@@ -1,53 +1,58 @@
-# Account deletion page (DRAFT, content for the public URL Google Play requires)
+# Delete your HUH account
 
-> **Draft, not published.** This is the text for the public page. Host it at a stable `https://[[DOMAIN]]/delete-account` URL and put that URL in Play Console under App content, Data safety, "Delete account URL". The page must name the app and the developer exactly as the store listing does. Strip the `[evidence]` notes. An older draft with the same purpose is `web/delete-account.html`. This file replaces its wording: it fixes the in-app path steps and adds the sign-in step and the two blocked cases.
+Status: **draft for the owner's review. Not published.** This is the text for the public page Google Play requires at App content, Data safety, "Delete account URL". Host it at a stable address on `[[DOMAIN]]` and put that address in the console. The page must name the app and the developer exactly as the store listing does. Evidence for each statement is in `evidence-notes.md`.
+
+`[[OWNER FACT: the page URL. It does not exist yet: there is no domain, so the console field stays empty until there is one. Until then Play cannot be told where the page is.]]`
 
 ---
 
-## Delete your HUH account
-
 App: **HUH**. Developer: `[[LEGAL ENTITY NAME]]`.
 
-### Delete it in the app (fastest)
+## Delete it in the app
+
 1. Open HUH and sign in.
 2. Open the **Profile** tab.
-3. Tap **Delete account** (the red button, "حذف الحساب وجميع البيانات نهائياً").
-4. Read the confirmation and tap **Yes, delete permanently**.
-5. Sign in with Google again when asked. This proves it is you and makes sure the deletion can finish.
+3. Open **Account preferences**.
+4. Tap **Delete account and all data permanently**.
+5. Confirm on the screen that says the deletion cannot be undone.
+6. Sign in with Google once more when asked. This proves the account is yours and lets the deletion finish.
 
-[evidence: `UserProfileSettingsCards.kt:571` and `:639`, `UserProfileScreen.kt:781`, `AccountDeletionReauth.kt`]
+Deleting cannot be undone. Any coins left in your balance are lost. `[[OWNER DECISION: confirm you want this stated.]]`
 
-Deleting cannot be undone. Any coins left in your balance are lost. `[[OWNER DECISION: confirm]]`
+## Delete it without the app
 
-### Delete it without the app
-Email `[[PRIVACY EMAIL]]` from the email address linked to your Google sign-in. Use the subject "Delete my HUH account" and include your display name. We reply to confirm and finish within `[[N, e.g. 30]]` days. [evidence: `docs/account-deletion.md` section 7. There must be a real inbox and a person who answers it before this goes live.]
+Write to `[[PRIVACY EMAIL]]` from the address on your Google account, with the subject "Delete my HUH account", and tell us the display name on the account. We reply to confirm, and finish within `[[OWNER FACT: the number of days you commit to, for example 30]]` days.
 
-### What we delete
-- Your profile, sign-in, date of birth and age declaration, blocks, friends list and notification token.
+## What we delete
+
+- Your profile: the name, photo, bio, country and phone number are removed from it. What is left is an empty account that shows as deleted, so that reports and records which point at it still make sense.
+- Your 18+ declaration, your blocks, your friends list on both sides, and your notification token.
 - The messages you sent, and the chat images and voice notes they point at. In a one-to-one chat the other person's copy of those messages goes too.
-- Streams you hosted, calls you started, reports you filed, and paid images you unlocked.
-- Paid images and videos you were selling that nobody bought.
+- Streams you hosted, calls you started, reports you filed, unlocks you bought, and paid images or videos you were selling that nobody bought.
 
-[evidence: `DELETE /api/account` in `server.js:1353`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md` section 4]
+Your sign-in record is deleted, and any session still open stops working. Nothing left behind can sign in as you.
 
-### What we keep, and for how long
-| Kept | Why | For how long | Evidence |
-|---|---|---|---|
-| Purchase, gift and coin ledger records | Accounting and tax law | 5 years after your last transaction | `retentionPurge.js` `moneyRetentionYears` |
-| Call records (who, when, how long) | Abuse reports and billing questions | 12 months after the call | `callRecordMonths` |
-| Record of a finished stream | Abuse reports | 12 months after it ends. Your totals for level and rank stay as totals | `streamRecordMonths` |
-| Moderation results from stream checks | Safety | 180 days, longer while a report about them is open | `moderationEvidenceDays` |
-| A stream chat that is under an open report | It is evidence | Until the report is closed | `contentRetention.js`, `content_purge_queue` |
-| Paid images another person already bought | It is their purchase | Stays with the buyer | `paidMediaRetention.js` |
-| A record that a device failed the 18+ check | So the same device cannot try again | `[[OWNER: no period is set in the code. Decide and add one]]` | `underage_device_locks` |
-| Database backups | Recovery | Up to 14 days | `[[CONFIRM in the cloud project, not in the repo]]` |
+## What we keep, and for how long
 
-Other users who matched with you see an account named "deleted account". We do not use kept records for anything else.
+| Kept | Why | For how long |
+|---|---|---|
+| Purchase, gift and coin ledger records | Accounting and tax records | 5 years after your last transaction |
+| Call records: who, when, how long | Abuse reports and billing questions | 12 months after the call |
+| The record of a finished stream | Abuse reports | 12 months after it ends. Your totals for level and rank stay as totals |
+| The result of a moderation check | Safety | 180 days, longer while a report about it is open |
+| A stream chat that is under an open report | It is evidence | Until the report closes |
+| Paid images another person already bought | It is their purchase | Stays with the buyer |
+| A record that a device failed the 18+ check | So the same device cannot try again | `[[OWNER DECISION: the software sets no period. Decide one.]]` |
+| Backups of our database | Recovery | Up to 14 days |
 
-> **Read this before publishing:** these periods are what `backend/src/retentionPurge.js:46-56` defines, and that job ships switched off (`enabled: false`, `dryRun: true`). Until it is enabled in the deployment, the periods describe what the code defines, not what the running service does. Either enable the purge or publish the page with this sentence kept in.
+The backup is the only place a deleted record can still exist, and only until those 14 days pass.
 
+Other people who matched with you see an account named "deleted account". We do not use what we keep for anything else.
 
-### If the deletion fails
-You see an error in the app. Try again, or email `[[PRIVACY EMAIL]]`.
+`[[OWNER: confirm the retention job is switched on in production before this page goes live. It ships switched off; until it is on, these periods describe the software rather than the running service.]]`
 
-[Privacy Policy](`[[PRIVACY POLICY URL]]`) | Contact: `[[PRIVACY EMAIL]]`
+## If the deletion fails
+
+You see an error in the app. Try again, or write to `[[PRIVACY EMAIL]]`.
+
+Privacy Policy: `[[PRIVACY POLICY URL]]`

@@ -92,12 +92,12 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 | Play Console developer account and app entry | PENDING-U | owner |
 | Play App Signing (recommended) | PENDING-U | owner |
 | Store listing: title, descriptions, icon 512, feature graphic, screenshots | PENDING-U (worker can draft text) | owner |
-| Privacy policy URL (web/privacy.html on Firebase Hosting) with REAL entity, address, contact, retention, legal review | PLACEHOLDERS, PENDING-U | owner |
-| Account deletion URL (web/delete-account.html) | placeholders, PENDING-U | owner |
-| Data safety form | draft in docs/PLAY_DATA_SAFETY.md, PENDING-U to submit | owner |
-| Content rating questionnaire (UGC, live video, chat, purchases) | PENDING-U | owner |
+| Privacy policy URL, published from `docs/legal/privacy-policy.md`, with REAL entity, address, contact, retention, legal review | PLACEHOLDERS, PENDING-U | owner |
+| Account deletion URL, published from `docs/legal/account-deletion-page.md` | placeholders, PENDING-U | owner |
+| Data safety form | answers in `docs/legal/data-safety-answer-sheet.md`, PENDING-U to submit | owner |
+| Content rating questionnaire (UGC, live video, chat, purchases) | answers in `docs/legal/content-rating-and-declarations.md`, PENDING-U | owner |
 | Target audience 18+, ads declaration, government/finance declarations | PENDING-U | owner |
-| Foreground service declaration (microphone, camera) with demo video | PENDING-U | owner |
+| Foreground service declarations, two services (microphone, camera), with demo videos | text in `docs/legal/content-rating-and-declarations.md`, PENDING-U | owner |
 | UGC policy: report, block, moderation contact | code DONE; listing contact PENDING-U | owner |
 | Testing track (internal, then closed testing: new personal accounts need a closed test with testers for a period before production) | PENDING-U | owner |
 | Hosting for web pages: `firebase deploy --only hosting` to huh-2026 | NOT DONE. Worker can try with the Admin key once placeholders are replaced | owner then worker |

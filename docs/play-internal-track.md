@@ -10,9 +10,9 @@ This is the path from a signed AAB on your PC to a build a small group can insta
 
 ## 2. Fill the App content section first
 Internal testing will not go live until these are done, and they are the ones that take time to review:
-- **Privacy policy**: publish `docs/privacy-policy.md` (fill the `[TO FILL]` placeholders first) and paste its URL.
+- **Privacy policy**: publish `docs/legal/privacy-policy.md` (fill the `[TO FILL]` placeholders first) and paste its URL.
 - **Account deletion**: publish `docs/account-deletion.md` and paste its URL. Play also asks for the in-app path; it is Profile → Delete account.
-- **Data safety**: answer using `docs/data-safety.md` row by row.
+- **Data safety**: answer using `docs/legal/data-safety-answer-sheet.md` row by row.
 - **Content rating**: complete the questionnaire (user-generated content, live video, chat, in-app purchases).
 - **Target audience**: 18+ only.
 - **Ads**: no ads.
@@ -52,7 +52,7 @@ The applicationId is the app's permanent identity in Play and Firebase. Today it
 - `app/build.gradle.kts:38` (`applicationId`)
 - `backend/src/server.js:856,936` and `backend/src/playReconciliation.js:41` (the default when
   `ANDROID_PACKAGE_NAME` is unset; Play purchase verification sends it)
-- `web/index.html:44-45` and `web/privacy.html:6` (the Play link and the policy header)
+- `web/index.html` (the Play link). The policy text itself is `docs/legal/privacy-policy.md`; `web/privacy.html` is now a pointer to it
 
 Nothing in LiveKit references it: the backend mints tokens by user id, and the webhook is a
 server-side URL.
@@ -69,7 +69,7 @@ server-side URL.
 | Crashlytics / Analytics | Keyed to the Firebase app | New Firebase app entry; old data stays under the old app |
 | Play Billing | Products, base plans and purchase tokens are per package | Recreate every product (coin packs and `huh_sub_monthly`) under the new package; purchase tokens from the old package are not valid for the new one |
 | Backend purchase verification | Uses `ANDROID_PACKAGE_NAME`, defaulting to the old value | Set `ANDROID_PACKAGE_NAME` to the new package and restart; leaving the default would reject every purchase |
-| Web pages | The Play link and the policy header name the package | Update `web/index.html` and `web/privacy.html` |
+| Web pages | The Play link and the policy header name the package | Update `web/index.html` and `docs/legal/privacy-policy.md` |
 | Play App Signing key | A new package gets its own signing key | New upload key/certificate in CI; the old one signs nothing once the old package is retired |
 | Installed users | An app with a different applicationId is a different app to Android | No in-place upgrade: users must install the new one; the old one can only be updated under its own package |
 

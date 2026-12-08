@@ -299,13 +299,13 @@ Storage. Firestore عندنا في `me-west1`، فالقريب منه أقل ت�
 1. سياسة الخصوصية: املأ الفراغات في `docs/legal/privacy-policy.template.md` (الكيان القانوني،
    تاريخ التحديث، عنوان التواصل). لا تُنشر قبل تعبئتها.
 2. نموذج Data safety في Play Console ← App content (Monitor and improve ← Policy and programs ←
-   App content). الأسئلة والأجوبة الجاهزة في `docs/data-safety.md`.
+   App content). الأسئلة والأجوبة الجاهزة في `docs/legal/data-safety-answer-sheet.md`.
 3. تصنيف المحتوى: نفس صفحة App content ← Start ← بريدك (يُستخدم لمراسلة IARC) ← الفئة ←
    الاستبيان ← راجع الملخص ← Submit.
 4. إقرار الصلاحيات (Foreground service وcamera/microphone): يظهر أثناء عملية الإصدار إذا طلب
    الـ bundle صلاحيات تحتاج إقراراً. يحتاج **فيديو يوضح الوظيفة**، وتعليمات دخول لحساب تجريبي إن
    كان التطبيق يحتاج تسجيل دخول، والمراجعة قد تأخذ أسابيع. جهّز الفيديو مسبقاً.
-5. حذف الحساب: صفحة الويب موجودة (`web/delete-account.html`)، والمسار داخل التطبيق موجود. ضع
+5. حذف الحساب: صفحة الويب موجودة (`docs/legal/account-deletion-page.md`)، والمسار داخل التطبيق موجود. ضع
    الرابط في Play Console وفي السياسة.
 6. حالة التاجر (Trader status): تُسأل عنها أثناء إنشاء الحساب وتظهر في مناطق مثل الاتحاد الأوروبي
    وبريطانيا.

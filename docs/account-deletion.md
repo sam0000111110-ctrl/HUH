@@ -1,6 +1,6 @@
 # Account deletion: what the code does today
 
-Audit of the shipped code at `25b8221` (2026-12-06), updated for the content-deletion work merged after it. Gaps G1 to G4 and G6 are closed in the code; what is left is listed in section 5. This is the internal document: every claim below names the file and line it came from. The page meant for publishing is `web/delete-account.html`; the Play Console answers are in `docs/data-safety.md`; the policy text is `docs/privacy-policy.md`.
+Audit of the shipped code at `25b8221` (2026-12-06), updated for the content-deletion work merged after it. Gaps G1 to G4 and G6 are closed in the code; what is left is listed in section 5. This is the internal document: every claim below names the file and line it came from. The page meant for publishing is `docs/legal/account-deletion-page.md`; the Play Console answers are in `docs/legal/data-safety-answer-sheet.md`; the policy text is `docs/legal/privacy-policy.md`.
 
 Where the code does **not** do something the public pages say it does, that is written as a gap in section 5. Nothing here is aspirational.
 
@@ -92,7 +92,7 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 
 ## 5. Gaps, in the order they matter for release
 
-**Resolved.** G1 (server call skipped silently), G2 (Firestore result ignored), G3 (recent-login failure left a half-deleted account) were closed by the deletion hardening; the flow now fails instead of skipping, checks the Firestore result, and re-authenticates before anything irreversible runs (`AccountDeletionReauth`). G4 (messages, chat media and stream content survived deletion) is closed by `contentRetention.js`; G6 (public pages described a different flow) is closed by this change: `web/delete-account.html`, `docs/privacy-policy.md` and `docs/data-safety.md` now describe what section 3 does.
+**Resolved.** G1 (server call skipped silently), G2 (Firestore result ignored), G3 (recent-login failure left a half-deleted account) were closed by the deletion hardening; the flow now fails instead of skipping, checks the Firestore result, and re-authenticates before anything irreversible runs (`AccountDeletionReauth`). G4 (messages, chat media and stream content survived deletion) is closed by `contentRetention.js`; G6 (public pages described a different flow) is closed by this change: `docs/legal/account-deletion-page.md`, `docs/legal/privacy-policy.md` and `docs/legal/data-safety-answer-sheet.md` now describe what section 3 does.
 
 **G1. the server call can be skipped silently.** `AyerRepository.kt:1616` only calls the server when both `platformApi` and the bearer are non-null. With no backend configured, or a session that lost its token, the app deletes the Firestore data and the Auth account and reports success while the server-side account (ledger, wallet, blocks, moderation records) is untouched. *Fix: fail the flow when the server call cannot be made, or queue it.*
 
@@ -104,7 +104,7 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 
 **G5. no purge job.** The retention periods are now decided (money 5 years after the last transaction; a stream chat under an open report until the report closes), but nothing enforces them: `deleted_at` is written and never acted on, and no job deletes expired money records. The published pages state the policy; the enforcement is the remaining work. *Fix: a scheduled purge keyed on `deleted_at` and on the last transaction date, plus a test that it does not touch a row an open report needs.*
 
-**G6. the public pages describe a different flow.** `web/delete-account.html` says "Go to Settings" (the button is on Profile) and lists "profile, messages, media and device tokens" as deleted, which overstates G4. `docs/privacy-policy.md` repeats it in "How long we keep it". *Fix: align both with sections 2 to 4 of this file.*
+**G6. the public pages describe a different flow.** `docs/legal/account-deletion-page.md` says "Go to Settings" (the button is on Profile) and lists "profile, messages, media and device tokens" as deleted, which overstates G4. `docs/legal/privacy-policy.md` repeats it in "How long we keep it". *Fix: align both with sections 2 to 4 of this file.*
 
 **G7. the web path is not usable yet.** The retention periods are filled in; the contact address is still a PLACEHOLDER (the operator's own fields are the open item in `docs/PRODUCTION_CHECKLIST.md`), and there is no inbox or process behind it.
 
@@ -143,7 +143,7 @@ So "initial cleanup landed" (the deletion now deletes what it says) and "retenti
 | Web deletion path | page exists, contact and retention are placeholders (G7) |
 | Deletion covers the data types declared in Data safety | yes: section 3 steps 1 to 5 |
 | Retention of what is kept is stated | stated on both pages; not yet enforced (G5) |
-| Answers sheet kept in sync with the build | `docs/data-safety.md`, updated with this change |
+| Answers sheet kept in sync with the build | `docs/legal/data-safety-answer-sheet.md`, updated with this change |
 
 ## 7. Not determined from the code
 - ~~the retention period for safety and abuse records~~ decided: call records 12 months after the call, raw stream rows 12 months after the stream, moderation evidence 180 days and longer while a report is open. Records of a decision (`moderation_reports`, `call_alerts`) are kept with no period; see `docs/RETENTION.md`.
