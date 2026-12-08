@@ -6884,12 +6884,9 @@ export class PostgresLedgerStore {
 
     const preCheck = await this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid, displayName, email });
-      // The check below is read-then-write, so two submissions at the same instant could both find
-      // no pending row and both write, and the second would silently overwrite the first. The users
-      // upsert above already locks this account's row for the rest of the transaction, which
-      // serializes the two; this lock says so out loud, so the guarantee does not rest on a reader
-      // noticing that an ON CONFLICT DO UPDATE takes a row lock. ageVerificationConcurrency.test.js
-      // fires two submissions at once against a real database to hold it to that.
+      // The account row is locked for the rest of this transaction, so two submissions at the same
+      // instant cannot interleave their checks. This is not enough on its own: the write below runs
+      // in a later transaction, so the decision that matters is re-asserted there, on the row itself.
       await c.query(`SELECT 1 FROM users WHERE uid = $1 FOR UPDATE`, [uid]);
       assertAccountActive(user);
       let deviceLocked = false;
@@ -7011,18 +7008,11 @@ export class PostgresLedgerStore {
       const { user } = await this._ensureUserTx(c, { uid, displayName, email });
       const isApproved = providerOutcome.status === 'APPROVED';
       const reviewerUid = providerOutcome.status === 'PENDING_REVIEW' ? null : `provider:${providerOutcome.provider}`;
-      await c.query(
-        `UPDATE users
-         SET dob = $1,
-             age_years = $2,
-             accepted_terms_at = $3,
-             accepted_privacy_at = $4,
-             age_verified = $5,
-             age_verification_status = $6,
-             updated_at = NOW()
-         WHERE uid = $7`,
-        [ageCheck.normalizedDob, ageCheck.ageYears, Number(acceptedTermsAt), Number(acceptedPrivacyAt), isApproved, providerOutcome.status, uid]
-      );
+      // The pending check above runs in an earlier transaction, so between that check and this write
+      // a second submission can pass the same check. The row decides instead: this insert only
+      // overwrites a row that is REJECTED, which is the one state a resubmission may replace. A
+      // concurrent submission that finds a PENDING_REVIEW row changes nothing, gets no row back, and
+      // is refused below - which is what stops the second write from silently replacing the first.
       const res = await c.query(
         `INSERT INTO age_verifications (uid, display_name, email, dob, age_years, status, reviewer_uid, rejection_reason, accepted_terms_at, accepted_privacy_at, reviewed_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
@@ -7036,6 +7026,7 @@ export class PostgresLedgerStore {
            accepted_privacy_at = EXCLUDED.accepted_privacy_at,
            submitted_at = NOW(),
            reviewed_at = EXCLUDED.reviewed_at
+         WHERE age_verifications.status = 'REJECTED'
          RETURNING *`,
         [
           uid,
@@ -7051,7 +7042,32 @@ export class PostgresLedgerStore {
           providerOutcome.status === 'PENDING_REVIEW' ? null : new Date(nowMs).toISOString()
         ]
       );
-      return { ...this._mapAgeVerification(res.rows[0]), provider: providerOutcome.provider };
+      const written = Array.isArray(res.rows) ? res.rows[0] : null;
+      if (!written) {
+        // Another submission got there first, or the account is already verified. Read the row that
+        // won and say which it is, rather than reporting a success that overwrote it.
+        const current = await c.query(`SELECT status, submitted_at FROM age_verifications WHERE uid = $1`, [uid]);
+        const row = Array.isArray(current.rows) ? current.rows[0] : null;
+        if (String(row?.status || '').toUpperCase() === 'APPROVED') {
+          throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
+        }
+        throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
+          submittedAtMs: row?.submitted_at ? new Date(row.submitted_at).getTime() : null
+        });
+      }
+      await c.query(
+        `UPDATE users
+         SET dob = $1,
+             age_years = $2,
+             accepted_terms_at = $3,
+             accepted_privacy_at = $4,
+             age_verified = $5,
+             age_verification_status = $6,
+             updated_at = NOW()
+         WHERE uid = $7`,
+        [ageCheck.normalizedDob, ageCheck.ageYears, Number(acceptedTermsAt), Number(acceptedPrivacyAt), isApproved, providerOutcome.status, uid]
+      );
+      return { ...this._mapAgeVerification(written), provider: providerOutcome.provider };
     });
   }
 
