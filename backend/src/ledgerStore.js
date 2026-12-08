@@ -655,7 +655,12 @@ export class MemoryLedgerStore {
       };
       this.users.set(safeUid, user);
     } else {
-      if (displayName && !user.displayName) user.displayName = displayName;
+      // A rename has to reach the record. This was first-write-wins, so the leaderboard, the gift
+      // rows, the admin payout queue, the default agency name and the stream host name all kept the
+      // name from the first sync forever, and no route could change it. A blank name still never
+      // overwrites a real one.
+      const nextName = String(displayName || '').trim();
+      if (nextName) user.displayName = nextName;
       if (email && !user.email) user.email = email;
       const safePhone = sanitizePhoneNumber(phoneNumber);
       if (safePhone) user.phoneNumber = safePhone;
@@ -3909,22 +3914,27 @@ export class PostgresLedgerStore {
     const safeUid = String(uid || '').trim();
     if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
     const isTreasury = safeUid === PLATFORM_TREASURY_UID;
+    // A rename has to reach the record: this was first-write-wins, so every screen that reads the
+    // name kept the one from the first sync. $8 is the name this call actually supplied, and a blank
+    // one never overwrites a real name - the insert still falls back to the default for a new row.
+    const providedName = isTreasury ? 'خزينة المنصة' : String(displayName || '').trim();
     await client.query(
       `INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (uid) DO UPDATE SET
-         display_name = CASE WHEN users.display_name = '' THEN EXCLUDED.display_name ELSE users.display_name END,
+         display_name = CASE WHEN $8 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
          email = CASE WHEN users.email = '' THEN EXCLUDED.email ELSE users.email END,
          phone_number = CASE WHEN EXCLUDED.phone_number <> '' THEN EXCLUDED.phone_number ELSE users.phone_number END,
          updated_at = NOW()`,
       [
         safeUid,
-        isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم HUH'),
+        providedName || 'مستخدم HUH',
         email || '',
         sanitizePhoneNumber(phoneNumber),
         generateReferralCode(safeUid),
         isTreasury,
-        isTreasury ? 'SUPER_ADMIN' : 'NONE'
+        isTreasury ? 'SUPER_ADMIN' : 'NONE',
+        providedName
       ]
     );
     await client.query(
