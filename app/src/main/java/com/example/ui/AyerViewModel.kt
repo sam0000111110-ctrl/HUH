@@ -3774,6 +3774,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         submitUserReport(friendId, friendName, "محتوى مدفوع غير لائق", "", chatId, messageId)
     }
 
+    /**
+     * H33. The stage schedule the server published on the last unlock for a message, keyed by
+     * message id. The bubble reads the price of the next stage from here; nothing on the device
+     * recomputes it, and an absent entry means the price is not known yet, which shows no price
+     * rather than a guess.
+     */
+    private val _paidMediaStageContracts =
+        MutableStateFlow<Map<String, com.example.data.repository.AyerRepository.PaidMediaStageContract>>(emptyMap())
+    val paidMediaStageContracts: StateFlow<Map<String, com.example.data.repository.AyerRepository.PaidMediaStageContract>> =
+        _paidMediaStageContracts.asStateFlow()
+
     /** The buyer's reveal progress for a paid image, 0..1, or null when nothing is paid. */
     suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
         repository.paidMediaUnlockProgress(friendId, messageId)
@@ -3798,14 +3809,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Staged reveal charges only this stage's slice of the price; a full unlock needs
         // up to the whole price (the server charges only what is still unpaid).
-        val stageCost = if (stage != null) {
-            val target = { s: Int -> Math.round(price * s / 4f) }
-            target(stage) - target(stage - 1)
-        } else {
-            price
-        }
+        // H33: the price of the stage being unlocked is the server's number, published on the last
+        // unlock response for this message. The device used to recompute it with float math that
+        // merely happened to match. When it is not known the balance check is skipped and the
+        // server decides - the buyer is never shown a price the app invented.
+        val servedNextStage = _paidMediaStageContracts.value[messageId]?.nextStagePriceCoins
+        val stageCost: Int? = if (stage != null) servedNextStage else price
         val currentProfile = userProfile.value
-        if (currentProfile == null || currentProfile.pointsBalance < stageCost) {
+        if (stageCost != null && (currentProfile == null || currentProfile.pointsBalance < stageCost)) {
             promptInsufficientCoins(
                 msg(R.string.vm_unlock_insufficient_points, stageCost),
                 stageCost
@@ -3819,14 +3830,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // message; the live listener brings both back. Nothing is unlocked locally.
             val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage, price)
             onResult?.invoke(unlockRes.isSuccess)
+            unlockRes.getOrNull()?.let { contract ->
+                // The server's own schedule for the next tap, kept for the bubble.
+                _paidMediaStageContracts.value = _paidMediaStageContracts.value + (messageId to contract)
+            }
             if (unlockRes.isSuccess) {
                 _uiNotice.value = if (stage != null && stage < 4) {
-                    msg(R.string.vm_unlock_points_deducted_continue, stageCost)
+                    msg(R.string.vm_unlock_points_deducted_continue, stageCost ?: price)
                 } else {
                     msg(R.string.vm_unlock_success)
                 }
             } else {
-                showSpendFailure(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed, stageCost)
+                showSpendFailure(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed, stageCost ?: price)
             }
         }
     }

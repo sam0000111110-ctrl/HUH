@@ -36,12 +36,6 @@ import androidx.media3.ui.PlayerView
 import com.example.data.model.PrivateChatMessage
 import com.example.util.isDeliveredPaidUri
 
-/** Price of one stage, same rounding as the server and the image reveal. */
-internal fun videoStageCost(price: Int, stage: Int): Int {
-    val target = { s: Int -> Math.round(price * s / 4f) }
-    return target(stage) - target(stage - 1)
-}
-
 /**
  * Paid video bubble. The video is bought by playback time in four steps (25/50/75/100%).
  * Each step charges that slice of the price and the server delivers a longer file, which
@@ -54,7 +48,15 @@ fun PaidVideoBubble(
     isMe: Boolean,
     paidMediaEnabled: Boolean,
     onUnlock: (Int) -> Unit,
-    loadUnlockProgress: (suspend () -> Float?)?
+    loadUnlockProgress: (suspend () -> Float?)?,
+    /**
+     * H33. The server's own schedule for this message, from the last unlock response. The price of
+     * the next stage is `nextStagePriceCoins` and the stage already delivered is `deliveredStage`;
+     * both are null when the server did not publish them, and then the bubble shows no price and
+     * no stage. Nothing here recomputes either number.
+     */
+    nextStagePriceCoins: Int? = null,
+    deliveredStage: Int? = null
 ) {
     val seconds = (message.mediaDurationMs / 1000L).toInt()
     var paidStagesState by remember { mutableStateOf(0) }
@@ -65,7 +67,9 @@ fun PaidVideoBubble(
             }
         }
     }
-    val paidStages = if (message.isUnlocked) 4 else paidStagesState
+    // The server's count wins when it has one: it is what was actually delivered.
+    val paidStages = deliveredStage?.coerceIn(0, 4)
+        ?: if (message.isUnlocked) 4 else paidStagesState
 
     Column(
         modifier = Modifier
@@ -94,7 +98,8 @@ fun PaidVideoBubble(
             Spacer(modifier = Modifier.height(6.dp))
             val next = paidStages + 1
             val percent = next * 25
-            val cost = videoStageCost(message.mediaPriceCoins, next)
+            // No local arithmetic: the price is the server's, or it is not shown (H33).
+            val cost = nextStagePriceCoins
             Text(
                 text = if (seconds > 0) "المشاهدة بالمراحل: ${paidStages * 25}% مدفوع من ${seconds} ثانية" else "المشاهدة بالمراحل: ${paidStages * 25}% مدفوع",
                 color = Color.White.copy(alpha = 0.7f),
@@ -109,7 +114,11 @@ fun PaidVideoBubble(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = if (paidMediaEnabled) "افتح حتى $percent% ($cost نقطة)" else "متوقف مؤقتاً",
+                        text = when {
+                            !paidMediaEnabled -> "متوقف مؤقتاً"
+                            cost != null -> "افتح حتى $percent% ($cost نقطة)"
+                            else -> "افتح حتى $percent%"
+                        },
                         color = Color.Black,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
