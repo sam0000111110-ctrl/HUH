@@ -464,6 +464,11 @@ export function createCallServer({
     enabled: callReliabilityConfig.flags.streamHostGrace,
     graceMs: callReliabilityConfig.grace.streamHostGraceMs
   });
+  // A fresh token for someone already in a live room, for broadcasts that outlive the one hour a
+  // participant token lasts. Off by default: the route then does not exist.
+  realtimeEngine.setStreamTokenRefresh({
+    enabled: callReliabilityConfig.flags.streamTokenRefresh
+  });
 
   // One outgoing call per account at a time, whatever the admission cap says.
   callEngine.setOutgoingLimit({
@@ -1624,6 +1629,26 @@ export function createCallServer({
           await activeLedger.recordServerActivity({ uid: user.uid, activityType: 'STREAM_WATCHED', count: 1 });
         }
         return sendJson(res, 200, joined);
+      }
+
+      // A fresh token for someone already in the room. A broadcast has no maximum duration and a
+      // participant token lasts an hour, so without this a dropped connection after that hour is
+      // final. Only the host and viewers the stream already counts get one. Off by default, and
+      // with the flag off the path does not exist at all, which is what it was before.
+      const streamTokenMatch = pathname.match(/^\/api\/streams\/([^/]+)\/token$/);
+      if (method === 'POST' && streamTokenMatch) {
+        if (!callReliabilityConfig.flags.streamTokenRefresh) {
+          return sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        }
+        await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        const refreshed = realtimeEngine.refreshStreamToken({
+          streamId: decodeURIComponent(streamTokenMatch[1]),
+          uid: user.uid
+        });
+        if (!refreshed) {
+          throw new CallEngineError('NOT_IN_STREAM', 'مش متسجل إنك في البث ده', 403);
+        }
+        return sendJson(res, 200, refreshed);
       }
 
       const streamLeaveMatch = pathname.match(/^\/api\/streams\/([^/]+)\/leave$/);

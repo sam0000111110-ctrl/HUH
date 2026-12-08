@@ -39,6 +39,7 @@ only test call sites counts as having no reader.
 | `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:357` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `streamHostGrace` | `backend/src/server.js` (`setStreamHostGrace`), `realtimeEngine.js` webhook branch and `sweepPendingHostLeave` | A host's leave from a live room is recorded instead of ending the broadcast; the 15 s sweeper ends it only after `streamHostGraceMs`. Off: the leave ends the stream immediately |
+| `streamTokenRefresh` | `backend/src/server.js` (`setStreamTokenRefresh`, `POST /api/streams/:id/token`), `realtimeEngine.js` `refreshStreamToken` | A fresh LiveKit token for the host or a counted viewer of a live room, for broadcasts longer than the one hour a participant token lasts. Off: the route is absent and the engine mints nothing |
 | `signalingReliability` | `FirestoreCallSignalingService.kt:74,113,148` | Stamps a sequence on every status write, drops a status that is older than the last one this device accepted, and surfaces one ring per invite instead of one per snapshot. Off: the sequence is 0 and every reader treats that as "no order" |
 | `causeAttribution` | `CallLiveKitEngine.kt` quality tick; `AyerViewModel.kt` `onCauseAttributed`; `MinimalCallOverlay.kt` banner | Works out whether the trouble is this phone's network, the other side's, or this device's microphone, and names it in the call banner instead of the generic "weak connection" line. Off: the tick computes nothing and the banner is the generic line it always was |
 | `degradationLadder` | `CallLiveKitEngine.kt:198-238` | A tick every two seconds feeds the connection quality to `CallDegradationLadder`, which steps video down after enough bad samples and back up only after a stable period, inside a cooldown. Off: the loop never starts. With it on it owns the camera, and `audioPriority` stops acting so the two cannot fight |
@@ -63,7 +64,7 @@ acceptable on a real phone on mobile data?) and the relayed half.
 
 ## What this means for the rollout doc
 
-`docs/CALL_RELIABILITY.md` lists all seventeen flags with "set `false`" as the rollback. For the five
+`docs/CALL_RELIABILITY.md` lists all nineteen flags with "set `false`" as the rollback. For the five
 above that rollback is meaningless today, because there is nothing on to turn off. The table in that
 file marks them, and this file says what each one needs before it is a real switch.
 
