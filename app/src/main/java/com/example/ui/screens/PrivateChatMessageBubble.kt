@@ -132,7 +132,9 @@ fun ChatMessageBubble(
     onRequestRefund: (() -> Unit)? = null,
     // True when the server charged this buyer and then failed to deliver the copy: the message is
     // still locked, so isUnlocked alone would hide the refund from the only person who needs it.
-    buyerCharged: Boolean = false
+    buyerCharged: Boolean = false,
+    // The server's price when the seller moved it after this bubble drew the old one.
+    priceCoinsOverride: Int? = null
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -413,7 +415,7 @@ fun ChatMessageBubble(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = if (paidMediaEnabled) stringResource(R.string.pchat_unlock_cost, message.mediaPriceCoins)
+                                            text = if (paidMediaEnabled) stringResource(R.string.pchat_unlock_cost, priceCoinsOverride ?: message.mediaPriceCoins)
                                             else stringResource(R.string.pchat_paid_media_paused),
                                             color = AyerGold,
                                             fontWeight = FontWeight.SemiBold,

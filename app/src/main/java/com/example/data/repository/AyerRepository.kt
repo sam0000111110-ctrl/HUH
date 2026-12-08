@@ -1414,6 +1414,16 @@ open class AyerRepository(
         val chargedTotal: Int
     ) : IllegalStateException(message)
 
+    /**
+     * The seller moved the price after the buyer's screen drew it. The refusal carries the price the
+     * server will charge, and the buyer decides again on that number instead of retrying forever
+     * against a price that no longer exists.
+     */
+    class PaidMediaPriceChanged(
+        message: String,
+        val newPriceCoins: Int
+    ) : IllegalStateException(message)
+
     data class PaidMediaStageContract(
         val stagePrices: List<Int>? = null,
         val nextStagePriceCoins: Int? = null,
@@ -1459,17 +1469,20 @@ open class AyerRepository(
                     .ifBlank { context.getString(R.string.err_paid_content_payment_failed) }
                 val chargedStages = body?.optInt("chargedStages", 0) ?: 0
                 val chargedTotal = body?.optInt("chargedTotal", 0) ?: 0
+                // The seller can raise the price after this bubble drew the old one. The refusal
+                // carries the price the server will charge; without it the buyer retries a number
+                // that no longer exists and is refused for ever.
+                val newPriceCoins = body?.optInt("priceCoins", 0) ?: 0
                 Result.failure(
-                    // Two shapes on the wire: a staged image reports the stage it charged, and a
-                    // single-charge image reports the whole price with chargedStages 0. Both mean
-                    // the coins left, so both must reach the buyer as a charge that landed.
-                    // Two shapes on the wire: a staged image reports the stage it charged, and a
-                    // single-charge image reports the whole price with chargedStages 0. Both mean
-                    // the coins left, so both must reach the buyer as a charge that landed.
-                    if (chargedStages > 0 || chargedTotal > 0) {
-                        PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
-                    } else {
-                        spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) }
+                    when {
+                        code.equals("PRICE_CHANGED", ignoreCase = true) && newPriceCoins > 0 ->
+                            PaidMediaPriceChanged(message, newPriceCoins)
+                        // Two shapes on the wire: a staged image reports the stage it charged, and a
+                        // single-charge image reports the whole price with chargedStages 0. Both
+                        // mean the coins left, so both must reach the buyer as a charge that landed.
+                        chargedStages > 0 || chargedTotal > 0 ->
+                            PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
+                        else -> spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) }
                     }
                 )
             }

@@ -4008,6 +4008,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _paidMediaChargedMessages = MutableStateFlow<Set<String>>(emptySet())
     val paidMediaChargedMessages = _paidMediaChargedMessages.asStateFlow()
 
+    /**
+     * The server's price for a message whose seller moved it after the bubble drew the old one. The
+     * bubble shows this instead, and the retry sends it, so the buyer is never stuck refusing a
+     * price that no longer exists.
+     */
+    private val _paidMediaPriceOverrides = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val paidMediaPriceOverrides = _paidMediaPriceOverrides.asStateFlow()
+
     fun unlockMediaMessage(
         friendId: String,
         messageId: String,
@@ -4029,7 +4037,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         // merely happened to match. When it is not known the balance check is skipped and the
         // server decides - the buyer is never shown a price the app invented.
         val servedNextStage = _paidMediaStageContracts.value[messageId]?.nextStagePriceCoins
-        val stageCost: Int? = if (stage != null) servedNextStage else price
+        // A seller can move the price after this bubble drew it. Once the server has told us the
+        // price it will charge, that is the price the buyer sees and the price the retry agrees to.
+        val effectivePrice = _paidMediaPriceOverrides.value[messageId] ?: price
+        val stageCost: Int? = if (stage != null) servedNextStage else effectivePrice
         val currentProfile = userProfile.value
         if (stageCost != null && stageCost > 0 && (currentProfile == null || currentProfile.pointsBalance < stageCost)) {
             promptInsufficientCoins(
@@ -4043,8 +4054,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // The server charges first and then writes isUnlocked + the image onto the
             // message; the live listener brings both back. Nothing is unlocked locally.
-            val unlockRes = unlockCall?.invoke(friendId, messageId, stage, price)
-                ?: repository.unlockPaidMedia(friendId, messageId, stage, price)
+            val unlockRes = unlockCall?.invoke(friendId, messageId, stage, effectivePrice)
+                ?: repository.unlockPaidMedia(friendId, messageId, stage, effectivePrice)
             onResult?.invoke(unlockRes.isSuccess)
             unlockRes.getOrNull()?.let { contract ->
                 // The server's own schedule for the next tap, kept for the bubble.
@@ -4058,6 +4069,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } else {
                 val failure = unlockRes.exceptionOrNull()
+                if (failure is AyerRepository.PaidMediaPriceChanged && failure.newPriceCoins > 0) {
+                    _paidMediaPriceOverrides.value =
+                        _paidMediaPriceOverrides.value + (messageId to failure.newPriceCoins)
+                }
                 if (failure is AyerRepository.PaidMediaChargeWithoutDelivery &&
                     (failure.chargedStages > 0 || failure.chargedTotal > 0)
                 ) {
