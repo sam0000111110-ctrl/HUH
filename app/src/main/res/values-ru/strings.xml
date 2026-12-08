@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">Не удалось отправить сообщение.</string>
     <string name="vm_message_translate_failed">Не удалось перевести сообщение.</string>
     <string name="vm_content_unlock_payment_failed">Оплата за доступ к этому контенту не прошла.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">В этой трансляции нет зрителя с таким именем.</string>
+    <string name="vm_block_name_ambiguous">Несколько зрителей носят это имя. Выберите зрителя из списка, а не вводите имя.</string>
     <string name="vm_comment_blocked_user">\'%1$s\' заблокирован для комментариев в эфире 🛡️</string>
     <string name="vm_comment_unblocked_user">\'%1$s\' разблокирован и снова может комментировать ✅</string>
     <string name="vm_restricted_word_added">Запрещённое слово \'%1$s\' добавлено, чат фильтруется 🚫</string>

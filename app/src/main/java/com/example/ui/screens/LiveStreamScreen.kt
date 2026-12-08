@@ -98,6 +98,7 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.StreamMessage
+import com.example.data.model.StreamViewer
 import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
 import com.example.ui.addRestrictedKeyword
@@ -146,7 +147,7 @@ fun LiveStreamScreen(
     modifier: Modifier = Modifier
 ) {
     if (selectedStream != null) {
-        val blockedUsers by viewModel.streamBlockedUsers.collectAsStateWithLifecycle()
+        val blockedViewers by viewModel.streamBlockedViewers.collectAsStateWithLifecycle()
         val restrictedKeywords by viewModel.streamRestrictedKeywords.collectAsStateWithLifecycle()
         val activeViewers by viewModel.activeStreamViewers.collectAsStateWithLifecycle()
         val flaggedStreamIds by viewModel.flaggedStreamIds.collectAsStateWithLifecycle()
@@ -173,7 +174,7 @@ fun LiveStreamScreen(
             onRetryGiftFeed = { viewModel.retryGiftFeed() },
             giftDiscountPercent = myRank?.giftDiscountPercent ?: 0,
             senderSubscription = viewModel.subscriptionStatus.collectAsStateWithLifecycle().value,
-            blockedUsers = blockedUsers,
+            blockedViewers = blockedViewers,
             restrictedKeywords = restrictedKeywords,
             activeViewers = activeViewers,
             isFlagged = isFlagged,
@@ -215,8 +216,9 @@ fun LiveStreamScreen(
             onEmergencyStop = { reason ->
                 viewModel.emergencyStopLiveStream(selectedStream.id, reason)
             },
-            onBlockUser = { viewModel.blockStreamUser(it) },
-            onUnblockUser = { viewModel.unblockStreamUser(it) },
+            onBlockUser = { viewModel.blockStreamViewer(it) },
+            onUnblockUser = { viewModel.unblockStreamViewer(it) },
+            onBlockTypedName = { viewModel.blockStreamViewerByName(it) },
             onAddKeyword = { viewModel.addRestrictedKeyword(it) },
             onRemoveKeyword = { viewModel.removeRestrictedKeyword(it) },
             onClearChat = { viewModel.clearLiveStreamChat() },
@@ -256,9 +258,9 @@ fun LiveRoomViewer(
      * device to decide entitlement.
      */
     senderSubscription: com.example.data.remote.SubscriptionStatusDto? = null,
-    blockedUsers: Set<String> = emptySet(),
+    blockedViewers: List<StreamViewer> = emptyList(),
     restrictedKeywords: Set<String> = emptySet(),
-    activeViewers: List<String> = emptyList(),
+    activeViewers: List<StreamViewer> = emptyList(),
     isFlagged: Boolean = false,
     isHost: Boolean = false,
     showEmergencyStop: Boolean = false,
@@ -270,8 +272,9 @@ fun LiveRoomViewer(
     onSwitchCamera: (Boolean) -> Unit = {},
     onSubmitReport: suspend (streamId: String, reason: String, details: String) -> Boolean = { _, _, _ -> false },
     onEmergencyStop: (reason: String) -> Unit = {},
-    onBlockUser: (String) -> Unit = {},
-    onUnblockUser: (String) -> Unit = {},
+    onBlockUser: (StreamViewer) -> Unit = {},
+    onUnblockUser: (StreamViewer) -> Unit = {},
+    onBlockTypedName: (String) -> Unit = {},
     onAddKeyword: (String) -> Unit = {},
     onRemoveKeyword: (String) -> Unit = {},
     onClearChat: () -> Unit = {},
@@ -1050,11 +1053,12 @@ fun LiveRoomViewer(
     // Live Stream Creator Moderation Dashboard Bottom Sheet
     if (showModerationSheet) {
         LiveStreamModerationSheet(
-            blockedUsers = blockedUsers,
+            blockedViewers = blockedViewers,
             restrictedKeywords = restrictedKeywords,
             activeViewers = activeViewers,
             onBlockUser = onBlockUser,
             onUnblockUser = onUnblockUser,
+            onBlockTypedName = onBlockTypedName,
             onAddKeyword = onAddKeyword,
             onRemoveKeyword = onRemoveKeyword,
             onClearChat = onClearChat,

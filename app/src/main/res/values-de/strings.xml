@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">Die Nachricht konnte nicht gesendet werden.</string>
     <string name="vm_message_translate_failed">Die Nachricht konnte nicht übersetzt werden.</string>
     <string name="vm_content_unlock_payment_failed">Die Zahlung zum Freischalten dieses Inhalts ist fehlgeschlagen.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">Kein Zuschauer in diesem Stream hat diesen Namen.</string>
+    <string name="vm_block_name_ambiguous">Mehrere Zuschauer haben diesen Namen. Wähle den Zuschauer aus der Liste statt den Namen zu tippen.</string>
     <string name="vm_comment_blocked_user">\'%1$s\' wurde vom Kommentieren im Stream blockiert 🛡️</string>
     <string name="vm_comment_unblocked_user">\'%1$s\' wurde entsperrt und darf wieder kommentieren ✅</string>
     <string name="vm_restricted_word_added">Das gesperrte Wort \'%1$s\' wurde hinzugefügt und der Chat gefiltert 🚫</string>

@@ -31,6 +31,7 @@ import com.example.calls.IncomingCallInvite
 import com.example.calls.InterruptionAction
 import com.example.data.local.AyerDatabase
 import com.example.data.model.ActiveCallSession
+import com.example.data.model.StreamViewer
 import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.AppNotification
 import com.example.data.model.CallQualityMode
@@ -529,13 +530,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val streamMessages = _streamMessages.asStateFlow()
 
     // Live Stream Creator Moderation Dashboard State
-    private val _streamBlockedUsers = MutableStateFlow<Set<String>>(emptySet())
-    val streamBlockedUsers = _streamBlockedUsers.asStateFlow()
+    // Keyed on uid, not on the display name: a name is not an identity, and two viewers can share
+    // one (H81). The name is carried only so the host's list stays readable.
+    private val _streamBlockedViewers = MutableStateFlow<List<StreamViewer>>(emptyList())
+    val streamBlockedViewers = _streamBlockedViewers.asStateFlow()
 
     internal val _streamRestrictedKeywords = MutableStateFlow<Set<String>>(emptySet())
     val streamRestrictedKeywords = _streamRestrictedKeywords.asStateFlow()
 
-    private val _activeStreamViewers = MutableStateFlow<List<String>>(emptyList())
+    private val _activeStreamViewers = MutableStateFlow<List<StreamViewer>>(emptyList())
     val activeStreamViewers = _activeStreamViewers.asStateFlow()
 
     private val _activeGiftEffect = MutableStateFlow<GiftItem?>(null)
@@ -1534,8 +1537,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isBlank()) return
         val sender = userProfile.value?.name ?: msg(R.string.vm_default_self_name)
 
-        // Check if sender is blocked by creator
-        if (_streamBlockedUsers.value.contains(sender)) {
+        // Check if sender is blocked by creator - by uid, because that is what the block is keyed on
+        val myUid = userProfile.value?.uid.orEmpty()
+        if (myUid.isNotBlank() && _streamBlockedViewers.value.any { it.uid == myUid }) {
             _uiNotice.value = msg(R.string.vm_chat_blocked_by_host)
             return
         }
@@ -1574,10 +1578,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             var firstEmission = true
             repository.observeStreamMessages(streamId).collect { messages ->
                 _streamMessages.value = messages
+                // Identity is the uid; the name rides along only for display (H81). A message with no
+                // uid cannot be blocked safely, so it is not offered as a viewer.
                 _activeStreamViewers.value = messages
-                    .map { it.senderName }
-                    .filter { it.isNotBlank() }
-                    .distinct()
+                    .mapNotNull { m ->
+                        m.senderId.trim().takeIf { it.isNotBlank() }
+                            ?.let { StreamViewer(uid = it, name = m.senderName.trim()) }
+                    }
+                    .distinctBy { it.uid }
                     .takeLast(50)
                 // Gifts are broadcast as chat lines, so every viewer plays the same
                 // animation instead of only the sender seeing it.
@@ -1618,35 +1626,58 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // Live Stream Creator Moderation Operations
     // ==========================================
 
-    fun blockStreamUser(username: String) {
-        if (username.isBlank()) return
-        val trimmed = username.trim()
-        _streamBlockedUsers.value = _streamBlockedUsers.value + trimmed
+    /**
+     * Blocks the viewer behind this uid (H81).
+     *
+     * The uid is the whole point: it is the identity the server stores and the one a block can
+     * follow. The name is carried for the confirmation line and the host's list only.
+     */
+    fun blockStreamViewer(viewer: StreamViewer) {
+        val uid = viewer.uid.trim()
+        if (uid.isBlank()) return
+        val display = viewer.name.ifBlank { uid }
+        if (_streamBlockedViewers.value.none { it.uid == uid }) {
+            _streamBlockedViewers.value = _streamBlockedViewers.value + StreamViewer(uid, display)
+        }
         val streamId = _selectedLiveStream.value?.id
-        val targetUid = _streamMessages.value
-            .firstOrNull { it.senderName == trimmed && it.senderId.isNotBlank() }
-            ?.senderId
-        if (!streamId.isNullOrBlank() && !targetUid.isNullOrBlank()) {
+        if (!streamId.isNullOrBlank()) {
             viewModelScope.launch {
-                repository.setStreamViewerBlocked(streamId, targetUid, true)
+                repository.setStreamViewerBlocked(streamId, uid, true)
             }
         }
-        _uiNotice.value = msg(R.string.vm_comment_blocked_user, trimmed)
+        _uiNotice.value = msg(R.string.vm_comment_blocked_user, display)
     }
 
-    fun unblockStreamUser(username: String) {
-        val trimmed = username.trim()
-        _streamBlockedUsers.value = _streamBlockedUsers.value - trimmed
+    fun unblockStreamViewer(viewer: StreamViewer) {
+        val uid = viewer.uid.trim()
+        if (uid.isBlank()) return
+        val display = viewer.name.ifBlank { uid }
+        _streamBlockedViewers.value = _streamBlockedViewers.value.filterNot { it.uid == uid }
         val streamId = _selectedLiveStream.value?.id
-        val targetUid = _streamMessages.value
-            .firstOrNull { it.senderName == trimmed && it.senderId.isNotBlank() }
-            ?.senderId
-        if (!streamId.isNullOrBlank() && !targetUid.isNullOrBlank()) {
+        if (!streamId.isNullOrBlank()) {
             viewModelScope.launch {
-                repository.setStreamViewerBlocked(streamId, targetUid, false)
+                repository.setStreamViewerBlocked(streamId, uid, false)
             }
         }
-        _uiNotice.value = msg(R.string.vm_comment_unblocked_user, trimmed)
+        _uiNotice.value = msg(R.string.vm_comment_unblocked_user, display)
+    }
+
+    /**
+     * Blocks the viewer the host typed a name for (H81).
+     *
+     * A typed name is not an identity, so it is resolved only when exactly one viewer carries it.
+     * With no match, or with two viewers sharing the name, nothing is blocked and the host is told
+     * why: guessing here is how the wrong person got blocked before.
+     */
+    fun blockStreamViewerByName(name: String) {
+        val wanted = name.trim()
+        if (wanted.isBlank()) return
+        val matches = _activeStreamViewers.value.filter { it.name.equals(wanted, ignoreCase = true) }
+        when {
+            matches.isEmpty() -> _uiNotice.value = msg(R.string.vm_block_name_not_found, wanted)
+            matches.size > 1 -> _uiNotice.value = msg(R.string.vm_block_name_ambiguous, wanted)
+            else -> blockStreamViewer(matches.first())
+        }
     }
 
 
