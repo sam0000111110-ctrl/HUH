@@ -37,6 +37,7 @@ import com.example.data.remote.EarningsAvailabilityDto
 import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
+import com.example.data.remote.AdminUserSummaryDto
 import com.example.data.remote.ApplyHostRequestDto
 import com.example.data.remote.SetSubAgentCommissionRequestDto
 import com.example.data.remote.AuditLogItemDto
@@ -1604,6 +1605,26 @@ open class AyerRepository(
                 Result.success(res.body()!!)
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث حالة الحساب" }))
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * H48: the account an operator is about to suspend or ban. A 404 is a real answer - there is
+     * no such account - so it comes back as a successful null rather than as a failure, and the
+     * screen can say so before the operator confirms.
+     */
+    suspend fun getAdminUser(targetUid: String): Result<AdminUserSummaryDto?> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.getAdminUser(bearer, targetUid.trim())
+            when {
+                res.isSuccessful -> Result.success(res.body())
+                res.code() == 404 -> Result.success(null)
+                else -> Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر قراءة بيانات الحساب" }))
             }
         } catch (t: Throwable) {
             Result.failure(t)

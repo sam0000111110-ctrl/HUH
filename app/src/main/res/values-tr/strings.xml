@@ -577,6 +577,15 @@
     <string name="admq_host_terms_fail">Ajans koşullarını karşılamıyor</string>
     <string name="admq_account_status_title">Hesap durumunu yönet ve oturumları hemen sonlandır</string>
     <string name="admq_account_status_body">Kullanıcıyı askıya almak veya yasaklamak yayınları, aramaları ve eşleşme kuyruklarını hemen bitirir ve jetonlarını iptal eder.</string>
+    <string name="admq_status_confirm_title">Hesap durumu değişikliğini onayla</string>
+    <string name="admq_status_confirm_body">Bu, %1$s öğesini %2$s hesabına uygular. Kaydedilen gerekçe: %3$s</string>
+    <string name="admq_reason_required">Değişikliği uygulamadan önce bir gerekçe yazın</string>
+    <string name="admq_cancel">İptal</string>
+    <string name="admq_lookup_checking">Hesap denetleniyor…</string>
+    <string name="admq_lookup_not_found">Bu kimliğe sahip bir hesap yok</string>
+    <string name="admq_lookup_failed">Hesap denetlenemedi</string>
+    <string name="admq_lookup_found">Ad: %1$s · Durum: %2$s · Ajans: %3$s</string>
+    <string name="admq_lookup_host">yayıncı</string>
     <string name="admq_uid_label">Kullanıcı Firebase UID</string>
     <string name="admq_reason_label">İşlem nedeni (denetim kaydına yazılır)</string>
     <string name="admq_suspend">Yönetici askıya alması</string>

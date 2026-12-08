@@ -577,6 +577,15 @@
     <string name="admq_host_terms_fail">Не соответствует условиям агентства</string>
     <string name="admq_account_status_title">Управление статусом аккаунта и мгновенное завершение сессий</string>
     <string name="admq_account_status_body">Приостановка или блокировка сразу завершает стримы, звонки и очереди подбора и отзывает токены.</string>
+    <string name="admq_status_confirm_title">Подтвердите изменение статуса аккаунта</string>
+    <string name="admq_status_confirm_body">Будет применено %1$s к аккаунту %2$s. Записанная причина: %3$s</string>
+    <string name="admq_reason_required">Укажите причину перед применением изменения</string>
+    <string name="admq_cancel">Отмена</string>
+    <string name="admq_lookup_checking">Проверяем аккаунт…</string>
+    <string name="admq_lookup_not_found">Аккаунта с таким идентификатором нет</string>
+    <string name="admq_lookup_failed">Не удалось проверить аккаунт</string>
+    <string name="admq_lookup_found">Имя: %1$s · Статус: %2$s · Агентство: %3$s</string>
+    <string name="admq_lookup_host">ведущий</string>
     <string name="admq_uid_label">Firebase UID пользователя</string>
     <string name="admq_reason_label">Причина действия (записывается в журнал аудита)</string>
     <string name="admq_suspend">Административная приостановка</string>

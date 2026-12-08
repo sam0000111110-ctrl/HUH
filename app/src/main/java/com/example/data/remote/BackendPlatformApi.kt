@@ -404,6 +404,16 @@ data class UpdateEconomyConfigRequestDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class AdminUserSummaryDto(
+    val uid: String = "",
+    val displayName: String = "",
+    val status: String = "",
+    val isHost: Boolean = false,
+    val agencyName: String? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class BadgeLevelDto(
     val level: Int = 0,
     val nameAr: String = "",
@@ -1186,6 +1196,16 @@ suspend fun setSubAgentCommission(
         @Header("Authorization") bearerToken: String,
         @Query("limit") limit: Int = 100
     ): Response<AuditLogsListResponseDto>
+
+    /**
+     * H48: who an account is, before an operator suspends or bans it. USER_STATUS only on the
+     * server; 404 means there is no such account.
+     */
+    @GET("api/admin/users/{uid}")
+    suspend fun getAdminUser(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String
+    ): Response<AdminUserSummaryDto>
 
     @GET("api/admin/economy/config")
     suspend fun getEconomyConfigAdmin(

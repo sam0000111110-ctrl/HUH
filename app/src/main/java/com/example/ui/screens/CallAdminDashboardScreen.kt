@@ -90,6 +90,7 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
 import com.example.ui.loadAdminQueues
+import com.example.ui.lookupAdminUser
 import com.example.ui.resolveReportAdmin
 import com.example.ui.reviewAgeVerificationAdmin
 import com.example.ui.reviewHostApplicationAdmin
@@ -357,6 +358,7 @@ fun CallAdminDashboardScreen(
                     },
                     onResolveReport = { id, status, action -> viewModel.resolveReportAdmin(id, status, action) },
                     onUpdateUserStatus = { uid, status, reason -> viewModel.updateUserStatusAdmin(uid, status, reason) },
+                    onLookupUser = { uid -> viewModel.lookupAdminUser(uid) },
                     onReviewHostApplication = { uid, decision, pct, reason ->
                         viewModel.reviewHostApplicationAdmin(uid, decision, pct, reason)
                     },

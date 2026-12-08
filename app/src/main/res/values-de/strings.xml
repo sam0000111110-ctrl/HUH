@@ -577,6 +577,15 @@
     <string name="admq_host_terms_fail">Erfüllt Agenturbedingungen nicht</string>
     <string name="admq_account_status_title">Kontostatus verwalten und Sitzungen sofort beenden</string>
     <string name="admq_account_status_body">Sperren oder Bannen beendet sofort Streams, Anrufe und aktive Matching-Warteschlangen und entzieht Tokens.</string>
+    <string name="admq_status_confirm_title">Kontostatusänderung bestätigen</string>
+    <string name="admq_status_confirm_body">Dies wendet %1$s auf das Konto %2$s an. Der gespeicherte Grund: %3$s</string>
+    <string name="admq_reason_required">Gib einen Grund ein, bevor du die Änderung anwendest</string>
+    <string name="admq_cancel">Abbrechen</string>
+    <string name="admq_lookup_checking">Konto wird geprüft…</string>
+    <string name="admq_lookup_not_found">Kein Konto mit dieser ID</string>
+    <string name="admq_lookup_failed">Das Konto konnte nicht geprüft werden</string>
+    <string name="admq_lookup_found">Name: %1$s · Status: %2$s · Agentur: %3$s</string>
+    <string name="admq_lookup_host">Gastgeber</string>
     <string name="admq_uid_label">Firebase-UID des Nutzers</string>
     <string name="admq_reason_label">Grund der Maßnahme (im Prüfprotokoll erfasst)</string>
     <string name="admq_suspend">Administrative Sperre</string>
