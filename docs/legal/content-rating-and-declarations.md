@@ -25,7 +25,7 @@ The console asks you to pick a category first, and the category decides which qu
 
 An image sent in private chat is not checked by anything. The only automated check in the app runs on live stream frames, every 45 seconds, and paid media is acted on only after somebody reports it. So a user can send an explicit image to another user and the app will not see it, and a seller can put an explicit paid image on sale and it stays up until a person reports it.
 
-The answers above are written for an app that allows users to share images and video in private chat, and the store listing must not claim that chat images are screened, that the app reviews private messages, or that content is filtered before it is sent. What does exist is the reporting and blocking path in the UGC row, moderators who act on reports, and the automated check on streams.
+The answers above are written for an app that allows users to share images and video in private chat, and the store listing must not claim that chat images are screened, that the app reviews private messages, or that content is filtered before it is sent. Chat-image moderation is a tracked work item behind a switch that ships off. The answer above stays **Yes** until that switch is on and enforced: only a check that is actually shipped and running changes the answer, and the answer is not softened in the meantime. What does exist is the reporting and blocking path in the UGC row, moderators who act on reports, and the automated check on streams.
 
 Two things worth knowing before you answer:
 

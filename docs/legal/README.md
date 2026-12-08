@@ -35,6 +35,10 @@ Read from `main` at `a78350e`. The code won wherever it disagreed with the earli
 - **The profile document is emptied rather than removed**, after #565: name, photo, bio, country and phone number go, and the empty document stays so reports and records that point at it still resolve. The pages say that instead of claiming the profile is deleted.
 - **One copy of each document.** The older copies at `docs/privacy-policy.md`, `docs/data-safety.md`, `docs/PLAY_DATA_SAFETY.md` are deleted, `web/privacy.html` and `web/delete-account.html` are now pointer pages that name this directory as the source, and the docs that linked to the old paths were updated in the same change.
 
+## Publication gate (owner, 8 Dec 2026)
+
+The pages are published exactly as written, with no "coming soon" or "not enforced yet" qualifier in the public text. Publication is gated on the account-deletion change being on `main`: until `DELETE /api/account` deletes the Firebase sign-in record, nothing is hosted and nothing goes to Play. The owner holds that gate, not the documents.
+
 ## Before anything is published
 
 1. Fill `owner-facts-needed.md`. The three that block Play are the domain, the privacy email and the legal entity.
