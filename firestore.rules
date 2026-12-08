@@ -68,6 +68,14 @@ service cloud.firestore {
       );
     }
 
+    // mediaTierPaths is written by the client and the server deletes what it names (takedown and
+    // account deletion), so an element may only be the sender's own object for this message. The
+    // list is bounded, so each slot is checked rather than trusting the count alone.
+    function mediaTierPathIsOwn(path, chat, sender, message) {
+      return path is string &&
+        path.matches('paid_media/' + chat + '/' + sender + '/' + message + '[._-][^/]*');
+    }
+
     // Coins and earnings belong to the backend ledger and the owner-only wallet document,
     // never to the profile document: any signed-in user can read a public profile, so a
     // balance there is a balance shown to strangers.
@@ -277,7 +285,14 @@ service cloud.firestore {
         (!request.resource.data.keys().hasAny(['mediaStoragePath']) ||
          (request.resource.data.mediaStoragePath is string &&
           (request.resource.data.mediaStoragePath.matches('private_chats/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?') ||
-           request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?'))));
+           request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?')))) &&
+        (!request.resource.data.keys().hasAny(['mediaTierPaths']) ||
+         (request.resource.data.mediaTierPaths is list &&
+          request.resource.data.mediaTierPaths.size() <= 4 &&
+          (request.resource.data.mediaTierPaths.size() < 1 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[0], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 2 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[1], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 3 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[2], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId))));
       // Only the translation may change after a message is written. In particular a
       // recipient can no longer mark paid media unlocked: the server does that, and
       // only after the coins actually moved.

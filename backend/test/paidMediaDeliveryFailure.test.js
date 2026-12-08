@@ -13,7 +13,7 @@ const BUCKET = 'bucket-1';
 const PRICE = 100;
 const STAGES = 4;
 const stageTarget = (stage) => Math.round((PRICE * stage) / STAGES);
-const gatedUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2Fseller%2Fm1.jpg?alt=media`;
+const gatedUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2F${CHAT}%2Fseller%2Fm1.jpg?alt=media`;
 
 function fakeBridge({ docs = {} } = {}) {
   const store = new Map(Object.entries(docs));
@@ -38,7 +38,7 @@ function fakeBridge({ docs = {} } = {}) {
 
 function fixtures({ tiered }) {
   const tierPaths = tiered
-    ? Array.from({ length: STAGES }, (_, i) => `paid_media/seller/m1_t${i + 1}.jpg`)
+    ? Array.from({ length: STAGES }, (_, i) => `paid_media/${CHAT}/seller/m1_t${i + 1}.jpg`)
     : [];
   return {
     [`private_chats/${CHAT}/protected/m1`]: {
@@ -46,7 +46,7 @@ function fixtures({ tiered }) {
       recipientId: 'buyerA',
       participantIds: ['buyerA', 'seller'],
       mediaUri: gatedUrl,
-      mediaStoragePath: 'paid_media/seller/m1.jpg',
+      mediaStoragePath: `paid_media/${CHAT}/seller/m1.jpg`,
       mediaPriceCoins: PRICE,
       ...(tiered ? { mediaTierPaths: tierPaths } : {})
     },

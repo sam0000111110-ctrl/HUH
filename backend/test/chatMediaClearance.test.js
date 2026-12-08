@@ -12,7 +12,7 @@ import { resolveChatMediaReview, isChatMediaCleared } from '../src/chatMediaClea
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
 const PRICE = 100;
-const paidUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2Fseller%2Fm1.jpg?alt=media`;
+const paidUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2F${CHAT}%2Fseller%2Fm1.jpg?alt=media`;
 
 function fakeBridge({ docs = {} } = {}) {
   const store = new Map(Object.entries(docs));
@@ -47,7 +47,7 @@ function fixtures() {
       recipientId: 'buyerA',
       participantIds: ['buyerA', 'seller'],
       mediaUri: paidUrl,
-      mediaStoragePath: 'paid_media/seller/m1.jpg',
+      mediaStoragePath: `paid_media/${CHAT}/seller/m1.jpg`,
       mediaPriceCoins: PRICE
     },
     [`private_chats/${CHAT}/messages/m1`]: {
@@ -171,7 +171,7 @@ test('a clean upload is cleared, and only then can it be bought', async () => {
     assert.equal(clearance.sellerUid, 'seller');
     // The provider scored the gated object, through a URL of our own making.
     assert.equal(calls.length, 1);
-    assert.match(decodeURIComponent(calls[0]), /paid_media\/seller\/m1\.jpg/);
+    assert.match(decodeURIComponent(calls[0]), /paid_media\/buyerA_seller\/seller\/m1\.jpg/);
     assert.match(calls[0], /X-Goog-Signature/);
     const before = await s.balance('buyerA');
     const res = await s.unlock();
@@ -193,7 +193,7 @@ test('a blocked upload is deleted, marked on the seller side, and never cleared'
     assert.equal(res.status, 403);
     const body = await res.json();
     assert.equal(body.error, 'CHAT_MEDIA_MODERATION_BLOCKED');
-    assert.deepEqual(s.deleted, ['paid_media/seller/m1.jpg'], 'the bytes leave Storage');
+    assert.deepEqual(s.deleted, [`paid_media/${CHAT}/seller/m1.jpg`], 'the bytes leave Storage');
     assert.equal(s.bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
     assert.equal(s.bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false, 'no clearance for a blocked image');
     const queue = await s.ledger.listModerationSamples('QUEUE');
@@ -265,7 +265,7 @@ test('an admin approval makes a queued image sellable', async () => {
   assert.equal(await isChatMediaCleared({ adminBridge: bridge, chatId: CHAT, messageId: 'm1' }), true);
   const written = bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
   assert.equal(written.verdict, 'ADMIN_APPROVED');
-  assert.equal(written.objectPath, 'paid_media/seller/m1.jpg');
+  assert.equal(written.objectPath, `paid_media/${CHAT}/seller/m1.jpg`);
   assert.equal(written.sellerUid, 'seller');
 });
 
