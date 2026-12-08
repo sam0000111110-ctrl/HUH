@@ -59,6 +59,9 @@ export function normalizeShareBaseUrl(raw) {
   return `${parsed.origin}${path}`;
 }
 
+/** How long after a broadcast ends a late gift still reaches the host's diamond count. */
+const STREAM_GIFT_DISPLAY_GRACE_MS = 60_000;
+
 export class RealtimeBroadcastAndMatchEngine {
   constructor({
     livekitUrl = '',
@@ -830,7 +833,17 @@ export class RealtimeBroadcastAndMatchEngine {
 
   recordStreamGift({ streamId, coinsCost }) {
     const stream = this.streams.get(streamId);
-    if (stream && stream.status === 'LIVE') {
+    if (!stream) return null;
+    // A gift that lands as the broadcast ends is still the host's: the ledger has already charged the
+    // sender and split the coins, so the only thing a refused count does is leave the number on the
+    // host's screen short of the money. Count it when the stream ended within the last moment. This
+    // is display only - the coins and the earnings are recorded by the ledger, not here.
+    const endedAtMs = Number(stream.endedAtMs);
+    const justEnded = stream.status === 'ENDED'
+      && Number.isFinite(endedAtMs)
+      && endedAtMs > 0
+      && this.now() - endedAtMs <= STREAM_GIFT_DISPLAY_GRACE_MS;
+    if (stream.status === 'LIVE' || justEnded) {
       stream.diamondsReceived += Number(coinsCost || 0);
       return this._serializeStream(stream);
     }
