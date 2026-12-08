@@ -1266,6 +1266,7 @@
     <string name="vm_friend_request_send_failed">Не удалось отправить заявку в друзья</string>
     <string name="vm_image_send_failed">Не удалось отправить изображение.</string>
     <string name="vm_video_send_failed">Не удалось отправить видео.</string>
+    <string name="vm_video_price_refused">Цена платного видео должна быть от %1$d до %2$d монет. Измените цену и отправьте снова.</string>
     <string name="vm_voice_note_send_failed">Не удалось отправить голосовое сообщение.</string>
     <string name="vm_call_status_verifying_policy">Проверяем правила и готовим соединение...</string>
     <string name="vm_call_status_ringing">Идёт вызов: %1$s...</string>

@@ -105,16 +105,15 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import com.example.ui.paidMediaPriceBounds
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-/**
- * The highest price a paid-media message may carry. It is the server's own bound, not a client
- * choice: the chat write is refused unless `mediaPriceCoins` is an int in 1..1000
- * (firestore.rules:233-236), so offering more here would only produce a failed send.
- */
-internal const val MAX_PAID_MEDIA_PRICE_COINS = 1000
+// The price windows live in one place, com.example.ui.paidMediaPriceBounds: the chat-media window
+// (1..1000, firestore.rules:233-236) and the paid-video window (50..600, the backend's own bounds).
+// This file used to declare its own copy of the ceiling, and a video priced by it was accepted here
+// and refused at unlock (H31).
 
 /**
  * The price the buyer will be charged, or null when the field does not name one.
@@ -135,9 +134,12 @@ internal const val MAX_PAID_VIDEO_MS = 30_000L
 internal fun paidVideoDurationIsAcceptable(durationMs: Long?): Boolean =
     durationMs != null && durationMs in MIN_PAID_VIDEO_MS..MAX_PAID_VIDEO_MS
 
-internal fun paidMediaPriceOrNull(input: String): Int? {
+internal fun paidMediaPriceOrNull(
+    input: String,
+    bounds: IntRange = paidMediaPriceBounds(isVideo = false)
+): Int? {
     val parsed = input.trim().toIntOrNull() ?: return null
-    return if (parsed in 1..MAX_PAID_MEDIA_PRICE_COINS) parsed else null
+    return if (parsed in bounds) parsed else null
 }
 
 @Composable
@@ -178,6 +180,10 @@ fun SendPaidMediaDialog(
     var selectedMediaUri by remember { mutableStateOf<String?>(null) }
     var mediaError by remember { mutableStateOf<String?>(null) }
     var priceError by remember { mutableStateOf(false) }
+    // A video is priced by the video's own window, an image by the chat-media window (H31).
+    val priceBounds = paidMediaPriceBounds(
+        isVideo = videoEnabled && onSendVideo != null && selectedVideoUri != null && selectedMediaUri == null
+    )
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -282,7 +288,11 @@ fun SendPaidMediaDialog(
                 )
                 if (priceError) {
                     Text(
-                        text = stringResource(R.string.pchat_price_out_of_range, 1, MAX_PAID_MEDIA_PRICE_COINS),
+                        text = stringResource(
+                            R.string.pchat_price_out_of_range,
+                            priceBounds.first,
+                            priceBounds.last
+                        ),
                         color = HuhTheme.colors.error,
                         fontSize = 12.sp,
                         modifier = Modifier.testTag("pchat_price_error")
@@ -293,7 +303,7 @@ fun SendPaidMediaDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val p = paidMediaPriceOrNull(priceStr)
+                    val p = paidMediaPriceOrNull(priceStr, priceBounds)
                     if (p == null) {
                         priceError = true
                         return@Button

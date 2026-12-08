@@ -1268,6 +1268,7 @@
     <string name="vm_friend_request_send_failed">تعذر إرسال طلب الصداقة</string>
     <string name="vm_image_send_failed">تعذر إرسال الصورة.</string>
     <string name="vm_video_send_failed">تعذر إرسال الفيديو.</string>
+    <string name="vm_video_price_refused">سعر الفيديو المدفوع يجب أن يكون بين %1$d و%2$d نقطة. عدّل السعر ثم أرسل مرة أخرى.</string>
     <string name="vm_voice_note_send_failed">تعذر إرسال الرسالة الصوتية.</string>
     <string name="vm_call_status_verifying_policy">جاري التحقق من السياسة وتجهيز الاتصال...</string>
     <string name="vm_call_status_ringing">يرن الآن لدى %1$s...</string>

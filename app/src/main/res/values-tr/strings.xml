@@ -1266,6 +1266,7 @@
     <string name="vm_friend_request_send_failed">Arkadaşlık isteği gönderilemedi</string>
     <string name="vm_image_send_failed">Görsel gönderilemedi.</string>
     <string name="vm_video_send_failed">Video gönderilemedi.</string>
+    <string name="vm_video_price_refused">Ücretli video %1$d ile %2$d jeton arasında fiyatlanmalı. Fiyatı değiştirip tekrar gönderin.</string>
     <string name="vm_voice_note_send_failed">Sesli mesaj gönderilemedi.</string>
     <string name="vm_call_status_verifying_policy">Politika kontrol ediliyor ve bağlantı hazırlanıyor...</string>
     <string name="vm_call_status_ringing">%1$s aranıyor...</string>
