@@ -4093,16 +4093,35 @@ export class PostgresLedgerStore {
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : current.agentCommissionPercent;
       const split = validateCommissionPair(nextHost, nextAgent);
 
+      // Every field this call does not edit is written back with the value that was already in
+      // force. Leaving them out made the row take the column defaults instead, so saving the
+      // commission split silently reset the daily free cap (25 in the table against the code's 30)
+      // and would have reset the payout rate and floor the same way.
       await c.query(
-        `INSERT INTO economy_config (id, host_commission_percent, agent_commission_percent, platform_commission_percent, updated_by, updated_at)
-         VALUES (1,$1,$2,$3,$4,NOW())
+        `INSERT INTO economy_config (id, host_commission_percent, agent_commission_percent, platform_commission_percent,
+                                     daily_free_reward_cap_coins, coins_per_usd, min_payout_coins, payout_hold_hours,
+                                     updated_by, updated_at)
+         VALUES (1,$1,$2,$3,$4,$5,$6,$7,$8,NOW())
          ON CONFLICT (id) DO UPDATE SET
            host_commission_percent = EXCLUDED.host_commission_percent,
            agent_commission_percent = EXCLUDED.agent_commission_percent,
            platform_commission_percent = EXCLUDED.platform_commission_percent,
+           daily_free_reward_cap_coins = EXCLUDED.daily_free_reward_cap_coins,
+           coins_per_usd = EXCLUDED.coins_per_usd,
+           min_payout_coins = EXCLUDED.min_payout_coins,
+           payout_hold_hours = EXCLUDED.payout_hold_hours,
            updated_by = EXCLUDED.updated_by,
            updated_at = NOW()`,
-        [split.hostCommissionPercent, split.agentCommissionPercent, split.platformCommissionPercent, reviewerUid]
+        [
+          split.hostCommissionPercent,
+          split.agentCommissionPercent,
+          split.platformCommissionPercent,
+          current.dailyFreeRewardCapCoins,
+          current.coinsPerUsd,
+          current.minPayoutCoins,
+          current.payoutHoldHours,
+          reviewerUid
+        ]
       );
 
       await c.query(

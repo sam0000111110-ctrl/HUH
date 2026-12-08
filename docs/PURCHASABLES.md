@@ -21,7 +21,7 @@ true if you can point at the line.
 
 | What | Where | Cap |
 | --- | --- | --- |
-| Daily bonus, 10 coins / 24h | `POST /api/wallet/daily-bonus` → `claimDailyBonus` | Once per account and once per device per day, and never more than `dailyFreeRewardCapCoins` (25) per account or device per day |
+| Daily bonus, 10 coins / 24h | `POST /api/wallet/daily-bonus` → `claimDailyBonus` | Once per account and once per device per day, and never more than `dailyFreeRewardCapCoins` (30) per account or device per day |
 | Mission rewards | `POST /api/wallet/mission-reward` → `claimMissionReward` | Mission must exist in `SERVER_MISSION_CATALOG`, the server must have recorded the required activity today, once per mission per day, and the same daily free-coin cap applies |
 
 ## Not purchasable
