@@ -24,6 +24,38 @@ service cloud.firestore {
         name == get(/databases/$(database)/documents/users/$(uid)).data.displayName;
     }
 
+    // H152: the paid-video price band the listing rule enforces. A rule cannot read an
+    // environment variable, so the backend publishes its resolved band to config/paidVideo at
+    // startup and the rule reads it here. The published number is trusted only inside the
+    // absolute band: a document that is missing, malformed, out of band, or inside out falls
+    // back to the literals below, so the document can narrow the band and never widen it.
+    // backend/test/paidVideoPriceBoundsParity.test.js pins the fallback literals to paidVideo.js.
+    function paidVideoBoundsDocument() {
+      return /databases/$(database)/documents/config/paidVideo;
+    }
+
+    function paidVideoMinPriceCoins() {
+      return exists(paidVideoBoundsDocument()) &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins is int &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins >= 50 &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins <= 600 &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins <=
+          get(paidVideoBoundsDocument()).data.maxPriceCoins
+        ? get(paidVideoBoundsDocument()).data.minPriceCoins
+        : 50;
+    }
+
+    function paidVideoMaxPriceCoins() {
+      return exists(paidVideoBoundsDocument()) &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins is int &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins >= 50 &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins <= 600 &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins >=
+          get(paidVideoBoundsDocument()).data.minPriceCoins
+        ? get(paidVideoBoundsDocument()).data.maxPriceCoins
+        : 600;
+    }
+
     function isAdmin() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
@@ -232,17 +264,16 @@ service cloud.firestore {
         request.resource.data.mediaUri.size() < 900000 &&
         request.resource.data.mediaPriceCoins is int &&
         // A paid video is priced against its own bounds, not the image's: the unlock in
-        // routes/wallet.js refuses anything outside them (paidVideo.js
-        // PAID_VIDEO_MIN/MAX_PRICE_COINS defaults), so a listing outside them could never be
-        // sold and must not be creatable. A rule cannot read an environment variable, so the
-        // two numbers are copied here and backend/test/paidVideoPriceBoundsParity.test.js fails
-        // the build if they drift from the backend defaults. Anything else that is not a video
-        // keeps the chat-media bound of 1000.
+        // routes/wallet.js refuses anything outside them, so a listing outside them could never
+        // be sold and must not be creatable. A rule cannot read an environment variable, so the
+        // band comes from config/paidVideo when the backend has published one and falls back to
+        // the paidVideo.js defaults otherwise; both are bounded by 50..600 either way (H152).
+        // Anything else that is not a video keeps the chat-media bound of 1000.
         (!(request.resource.data.keys().hasAny(['mediaKind']) &&
            request.resource.data.mediaKind is string &&
            request.resource.data.mediaKind.lower() == 'video') ||
-         (request.resource.data.mediaPriceCoins >= 50 &&   // PAID_VIDEO_MIN_PRICE_COINS
-          request.resource.data.mediaPriceCoins <= 600)) && // PAID_VIDEO_MAX_PRICE_COINS
+         (request.resource.data.mediaPriceCoins >= paidVideoMinPriceCoins() &&
+          request.resource.data.mediaPriceCoins <= paidVideoMaxPriceCoins())) &&
         request.resource.data.mediaPriceCoins > 0 &&
         request.resource.data.mediaPriceCoins <= 1000;
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;

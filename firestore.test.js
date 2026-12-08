@@ -708,3 +708,54 @@ test("A message may only carry the entitlement and level its sender's token clai
   await assertSucceeds(post(vipDb, "c7", { senderLevel: 3 }));
   await assertSucceeds(post(plainDb, "c8", { senderLevel: 0 }));
 });
+
+test("the paid-video band follows the published config and can only narrow (H152)", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
+  const video = (priceCoins) => ({
+    senderId: ALICE_UID,
+    recipientId: BOB_UID,
+    participantIds: [ALICE_UID, BOB_UID],
+    mediaUri: "https://storage.example/paid_media/clip.mp4",
+    mediaStoragePath: "paid_media/clip.mp4",
+    mediaKind: "video",
+    mediaDurationMs: 12000,
+    mediaPriceCoins: priceCoins,
+    createdAt: Date.now(),
+  });
+  const list = (docId, priceCoins) => chat(aliceDb).collection("protected").doc(docId).set(video(priceCoins));
+  const publishBand = async (fields) =>
+    testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection("config").doc("paidVideo").set(fields);
+    });
+
+  // 1. No published document: the rule's literals, exactly as before this change.
+  await assertFails(list("h152_absent_10", 10));
+  await assertSucceeds(list("h152_absent_50", 50));
+  await assertFails(list("h152_absent_700", 700));
+
+  // 2. A published band inside the absolute band is followed: it can narrow the window.
+  await publishBand({ minPriceCoins: 100, maxPriceCoins: 200 });
+  await assertSucceeds(list("h152_narrow_100", 100));
+  await assertSucceeds(list("h152_narrow_200", 200));
+  await assertFails(list("h152_narrow_50", 50));
+  await assertFails(list("h152_narrow_250", 250));
+
+  // 3. A published band that tries to widen is ignored: the literals still hold.
+  await publishBand({ minPriceCoins: 10, maxPriceCoins: 900 });
+  await assertFails(list("h152_wide_10", 10));
+  await assertFails(list("h152_wide_700", 700));
+  await assertSucceeds(list("h152_wide_50", 50));
+  await assertSucceeds(list("h152_wide_600", 600));
+
+  // 4. A malformed document falls back rather than opening the window.
+  await publishBand({ minPriceCoins: "abc", maxPriceCoins: 900 });
+  await assertSucceeds(list("h152_malformed_50", 50));
+  await assertFails(list("h152_malformed_700", 700));
+
+  // 5. A band that is inside out is not trusted either: each end falls back to its literal, so
+  // the window is the absolute band rather than an empty one or an open one.
+  await publishBand({ minPriceCoins: 400, maxPriceCoins: 100 });
+  await assertSucceeds(list("h152_inverted_300", 300));
+  await assertFails(list("h152_inverted_700", 700));
+});
