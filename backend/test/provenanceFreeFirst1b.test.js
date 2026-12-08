@@ -101,3 +101,21 @@ test('I1: the free subset stays inside the balance across 200 random operations'
   invariant(w, 'final');
   assert.ok(PLATFORM_TREASURY_UID.length > 0);
 });
+
+test('the first purchase bonus is free, not paid', async () => {
+  process.env.FIRST_PURCHASE_BONUS_PERCENT = '50';
+  const s = new MemoryLedgerStore({ nowProvider: () => 1_750_000_000_000 });
+  const uid = 'u_first_bonus';
+  const out = await s.creditPlayPurchase({
+    uid, packageId: 'pkg', productId: 'prod', coinsCredited: 100, purchaseToken: 'tok_first_bonus'
+  });
+  const w = s._ensureUserSync({ uid }).wallet;
+  const bonusRow = s.ledger.find((e) => e.entryType === 'FIRST_PURCHASE_BONUS');
+  assert.ok(bonusRow, 'the bonus row exists');
+  const bonus = bonusRow.delta;
+  assert.ok(bonus > 0, 'the harness bonus is on');
+  assert.equal(bonusRow.metadata.freeCoins, bonus, 'the row is marked free');
+  assert.equal(w.freeCoinsRemaining, bonus, 'only the bonus is free; the pack itself is paid');
+  assert.equal(w.pointsBalance, out.wallet.pointsBalance);
+  delete process.env.FIRST_PURCHASE_BONUS_PERCENT;
+});

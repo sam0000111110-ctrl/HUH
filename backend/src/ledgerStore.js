@@ -1631,7 +1631,10 @@ export class MemoryLedgerStore {
       });
 
       if (firstPurchaseBonusCoins > 0) {
+        // The first-purchase bonus is a reward, not coins the user paid for, so it is free: only paid
+        // coins may turn into cash, and leaving it unmarked made it a third category nobody owned.
         wallet.pointsBalance += firstPurchaseBonusCoins;
+        wallet.freeCoinsRemaining += firstPurchaseBonusCoins;
         wallet.totalAccumulatedPoints += firstPurchaseBonusCoins;
         this._appendLedgerSync({
           uid,
@@ -1642,7 +1645,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `iap_bonus_${purchaseToken}`,
           referenceId: orderId || purchaseToken,
           description: `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
-          metadata: { purchaseToken, orderId, packageId, percent: this.firstPurchaseBonusPercent }
+          metadata: { purchaseToken, orderId, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins }
         });
       }
 
@@ -5266,6 +5269,7 @@ export class PostgresLedgerStore {
         const bonusUpd = await c.query(
           `UPDATE wallet_accounts
            SET points_balance = points_balance + $1,
+               free_coins_remaining = free_coins_remaining + $1,
                total_accumulated_points = total_accumulated_points + $1,
                updated_at = NOW()
            WHERE uid = $2
@@ -5284,7 +5288,7 @@ export class PostgresLedgerStore {
             `iap_bonus_${purchaseToken}`,
             orderId || purchaseToken,
             `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
-            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent })
+            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins })
           ]
         );
       }
