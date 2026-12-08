@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">يحوّل جميع المكالمات إلى صوتية فائقة التوفير عند تفعيله</string>
     <string name="admc_limits_title">حدود الاستخدام والأمان</string>
     <string name="admc_max_call_minutes">أقصى مدة للمكالمة (د)</string>
+    <string name="admc_max_call_minutes_hint">اكتب 0 لإلغاء الحد الأقصى للمكالمة.</string>
     <string name="admc_daily_user_limit">الحد اليومي للمستخدم (د)</string>
     <string name="admc_daily_video_user">فيديو يومي/مستخدم (د)</string>
     <string name="admc_monthly_video_total">فيديو شهري عام (د)</string>
@@ -1121,6 +1122,7 @@
     <string name="vm_stream_reconnected">تمت استعادة اتصال البث</string>
     <string name="vm_stream_started">تم بدء البث المباشر بنجاح! 🔴</string>
     <string name="vm_stream_stopped_policy">تم إيقاف البث آلياً بعد رصد مخالفة لسياسة المحتوى.</string>
+    <string name="vm_stream_publish_stopped">انتهى البث لأن التطبيق توقف عن الإرسال. اضغط للرجوع.</string>
     <string name="vm_chat_blocked_by_host">تم حظرك من إرسال التعليقات في هذا البث من قِبل المضيف 🚫</string>
     <string name="vm_comment_filtered">تم حجب التعليق لاحتوائه على كلمات محظورة في هذا البث ⚠️</string>
     <string name="vm_stream_blocked_by_host">تم حظرك من هذا البث من قِبل المضيف 🚫</string>

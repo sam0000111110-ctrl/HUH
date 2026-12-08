@@ -111,7 +111,10 @@ class CallGovernanceManager(
                 monthlyBudgetAmount = config.monthlyBudgetAmount.coerceAtLeast(0.0),
                 alertThreshold1Percent = config.alertThreshold1Percent.coerceIn(1, 99),
                 alertThreshold2Percent = config.alertThreshold2Percent.coerceIn(config.alertThreshold1Percent.coerceIn(1, 99), 100),
-                maxCallDurationMinutes = config.maxCallDurationMinutes.coerceAtLeast(1),
+                // 0 means no cap. The two read sites already treat it that way: the billing cap
+                // below uses `if (maxAllowedMs > 0L)` and the call timer uses `> 0`. Clamping to 1 here
+                // made the setting impossible to turn off from the admin screen.
+                maxCallDurationMinutes = config.maxCallDurationMinutes.coerceAtLeast(0),
                 perUserDailyCallLimitMinutes = config.perUserDailyCallLimitMinutes.coerceAtLeast(0),
                 perUserDailyVideoLimitMinutes = config.perUserDailyVideoLimitMinutes.coerceAtLeast(0),
                 monthlyVideoLimitMinutes = config.monthlyVideoLimitMinutes.coerceAtLeast(0),

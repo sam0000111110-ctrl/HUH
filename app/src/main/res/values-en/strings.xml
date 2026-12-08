@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">Switches all calls to low-cost audio when enabled</string>
     <string name="admc_limits_title">Usage and safety limits</string>
     <string name="admc_max_call_minutes">Max call duration (min)</string>
+    <string name="admc_max_call_minutes_hint">Enter 0 to remove the maximum call length.</string>
     <string name="admc_daily_user_limit">Daily limit per user (min)</string>
     <string name="admc_daily_video_user">Daily video per user (min)</string>
     <string name="admc_monthly_video_total">Monthly video overall (min)</string>
@@ -1119,6 +1120,7 @@
     <string name="vm_stream_reconnected">Stream connection restored</string>
     <string name="vm_stream_started">Your live stream started! 🔴</string>
     <string name="vm_stream_stopped_policy">The stream was stopped automatically after a content policy violation.</string>
+    <string name="vm_stream_publish_stopped">The broadcast stopped because the app stopped sending. Tap to go back.</string>
     <string name="vm_chat_blocked_by_host">The host blocked you from commenting in this stream 🚫</string>
     <string name="vm_comment_filtered">Your comment was hidden because it contains words blocked in this stream ⚠️</string>
     <string name="vm_stream_blocked_by_host">The host blocked you from this stream 🚫</string>
