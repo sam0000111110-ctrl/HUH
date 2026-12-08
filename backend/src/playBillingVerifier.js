@@ -135,6 +135,16 @@ export async function verifyGooglePlayProductPurchase({
       purchaseToken,
       expectedObfuscatedAccountId
     });
+    // A custom verifier answers for Google, so its answer is held to the same bar the real API
+    // response is held to below. Without this a verifier that reported a canceled or pending
+    // purchase still credited the coins, and one that reported an already-consumed token credited
+    // it a second time.
+    if ((verified.purchaseState ?? 0) !== 0) {
+      throw new CallEngineError('PLAY_PURCHASE_NOT_COMPLETED', 'حالة الشراء غير مكتملة أو ملغاة', 402);
+    }
+    if (verified.consumptionState === 1) {
+      throw new CallEngineError('PLAY_PURCHASE_ALREADY_CONSUMED', 'تم استهلاك عملية الشراء هذه مسبقاً', 409);
+    }
     if (expectedObfuscatedAccountId) {
       const actualId = verified.obfuscatedExternalAccountId || null;
       if (!actualId && env.ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID !== 'true') {
