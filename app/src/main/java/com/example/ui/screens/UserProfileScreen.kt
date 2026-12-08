@@ -413,7 +413,6 @@ fun UserProfileScreen(
     // The membership badge comes from the server's subscription view, never a local guess.
     val vipBadgeLabel = MembershipBadge.labelFor(subscriptionStatus, stringResource(R.string.profile_vip_badge))
     val dailyMissions by viewModel.dailyMissions.collectAsStateWithLifecycle()
-    val isTwoFactorAuthEnabled by viewModel.isTwoFactorAuthEnabled.collectAsStateWithLifecycle()
     val lastLoginTimestamp by viewModel.lastLoginTimestamp.collectAsStateWithLifecycle()
     val lastLoginIpAndDevice by viewModel.lastLoginIpAndDevice.collectAsStateWithLifecycle()
 
@@ -793,8 +792,6 @@ fun UserProfileScreen(
             item {
                 AnimatedEntranceCard(index = 11) {
                     AccountSecurityCard(
-                        isTwoFactorAuthEnabled = isTwoFactorAuthEnabled,
-                        onToggleTwoFactorAuth = { viewModel.setTwoFactorAuthEnabled(it) },
                         lastLoginTimestamp = lastLoginTimestamp,
                         lastLoginIpAndDevice = lastLoginIpAndDevice
                     )

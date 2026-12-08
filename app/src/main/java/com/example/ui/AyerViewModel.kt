@@ -333,9 +333,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val ageVerificationError: StateFlow<String?> = _ageVerificationError.asStateFlow()
 
     // Account Security & Transparency State
-    private val _isTwoFactorAuthEnabled = MutableStateFlow(true)
-    val isTwoFactorAuthEnabled: StateFlow<Boolean> = _isTwoFactorAuthEnabled.asStateFlow()
-
+    // The two-factor flag that used to live here was a local boolean with nothing behind it: it
+    // defaulted to true, was set to true on every sign-in, and drove a switch and a green badge
+    // that claimed the account was protected with a second factor. No second factor exists, so
+    // the flag and the claim are gone together (H53).
     private val _lastLoginTimestamp = MutableStateFlow(msg(R.string.vm_last_login_never))
     val lastLoginTimestamp: StateFlow<String> = _lastLoginTimestamp.asStateFlow()
 
@@ -343,15 +344,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         "${Build.MANUFACTURER.orEmpty()} ${Build.MODEL.orEmpty()} • Android ${Build.VERSION.RELEASE.orEmpty()}".trim()
     )
     val lastLoginIpAndDevice: StateFlow<String> = _lastLoginIpAndDevice.asStateFlow()
-
-    fun setTwoFactorAuthEnabled(enabled: Boolean) {
-        _isTwoFactorAuthEnabled.value = enabled
-        _uiNotice.value = if (enabled) {
-            msg(R.string.vm_login_protection_enabled)
-        } else {
-            msg(R.string.vm_security_alerts_pref_updated)
-        }
-    }
 
     // App Theme State (null = Follow System, true = Dark Mode, false = Light Mode)
     private val _isDarkTheme = MutableStateFlow<Boolean?>(null)
@@ -996,7 +988,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         } else {
                             msg(R.string.vm_auth_session_active)
                         }
-                        _isTwoFactorAuthEnabled.value = true
                         authSessionSyncJob = launch {
                             repository.syncAuthenticatedUser(firebaseUser)
                             launch {

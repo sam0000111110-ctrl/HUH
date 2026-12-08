@@ -191,8 +191,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AccountSecurityCard(
-    isTwoFactorAuthEnabled: Boolean,
-    onToggleTwoFactorAuth: (Boolean) -> Unit,
     lastLoginTimestamp: String,
     lastLoginIpAndDevice: String,
     modifier: Modifier = Modifier
@@ -247,30 +245,11 @@ fun AccountSecurityCard(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF10B981).copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = Color(0xFF10B981),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.up_account_protected),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF10B981)
-                        )
-                    }
-                }
+                // There used to be a green "account protected" badge here, and an "active
+                // session" pill on the row below. Nothing computed either: the app has one sign-in
+                // method and no second factor, so the badge was an unconditional assurance about a
+                // state the card never read (H53). What is left is the one fact this screen really
+                // has - when this account last signed in - stated without the claim.
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -318,18 +297,6 @@ fun AccountSecurityCard(
                             )
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = HuhTheme.colors.surfaceVariant
-                        ) {
-                            Text(
-                                text = stringResource(R.string.up_active_session),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF10B981),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -354,8 +321,10 @@ fun AccountSecurityCard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    // The caller passes the device this session signed in on. It was drawn with a
+                    // location pin, which read as an IP the app never had (H53).
                     Text(
-                        text = "📍 $lastLoginIpAndDevice",
+                        text = lastLoginIpAndDevice,
                         fontSize = 11.sp,
                         color = HuhTheme.colors.textSecondary
                     )
