@@ -3,6 +3,7 @@ import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 import { paidMediaObjectExists, paidMediaDeliveryFailed } from '../paidMediaDelivery.js';
+import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
@@ -71,6 +72,19 @@ export function createWalletRoutes({
       }
       const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId });
       const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed });
+      if (result.status === 'REFUNDED') {
+        // The money is back; the copies the buyer was handed have to go too, or the refund hides a
+        // bubble while the file stays one URL away. Reported in the response, never thrown: the
+        // refund has already paid out.
+        result.revocation = await revokeRefundedPaidMedia({
+          adminBridge,
+          fetchImpl,
+          chatId,
+          messageId,
+          buyerUid: user.uid,
+          sellerUid: result.refund?.sellerUid || null
+        }).catch((err) => ({ revoked: false, complete: false, error: String((err && err.message) || err) }));
+      }
       return sendJson(res, result.status === 'REFUSED' ? 409 : 200, result);
     },
 

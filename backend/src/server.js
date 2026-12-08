@@ -55,6 +55,7 @@ import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
+import { revokeRefundedPaidMedia } from './paidMediaRefundRevoke.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
@@ -2832,6 +2833,18 @@ export function createCallServer({
             approve: body.approve === true,
             note: String(body.note || '')
           });
+          if (result && result.refund && result.request && result.request.messageId) {
+            // An approved refund pays the buyer back; the delivered copies go with it. This path is
+            // a refund decision, not a removal: content taken down for a policy reason goes through
+            // POST /api/admin/paid-media/takedown, which deletes everything.
+            result.revocation = await revokeRefundedPaidMedia({
+              adminBridge,
+              fetchImpl,
+              messageId: result.request.messageId,
+              buyerUid: result.request.buyerUid || null,
+              sellerUid: result.request.sellerUid || result.refund.sellerUid || null
+            }).catch((err) => ({ revoked: false, complete: false, error: String((err && err.message) || err) }));
+          }
           return sendJson(res, 200, result);
         }
 
