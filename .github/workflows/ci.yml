@@ -121,6 +121,12 @@ jobs:
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js"
+      # The reader's two scripts, behind a wrapper that turns a SURPRISE into a failure. Its own
+      # step, not another file in the line above: it seeds and clears the emulator itself, so it must
+      # not run beside a suite that is using the same instance.
+      - name: Run the reader's rules checks
+        run: |
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.surprises.test.js"
   # The Android build is two jobs so the two halves run at the same time instead of one after
   # the other. Unit tests are the long pole (795s of a 1208s job in run 47956978226); lint and
   # the R8 build took 105s and 276s after them in the same job, so nothing started on them until

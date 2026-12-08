@@ -380,16 +380,20 @@ test("Matches and streams enforce participant and host ownership boundaries", as
     })
   );
 
-  // Streams: host can create/update/delete; non-host cannot update/delete stream
-  await assertSucceeds(
-    aliceDb.collection("streams").doc("stream_1").set({
-      hostId: ALICE_UID,
-      hostName: "Alice",
-      title: "Live Room",
-      roomName: "lk_stream_1",
-      status: "LIVE",
-    })
-  );
+  // Streams: the row is written by the backend, so a client create is refused even for the host who
+  // will appear on it. A client that can write it can publish any hostId and any counters.
+  const streamRow = {
+    hostId: ALICE_UID,
+    hostName: "Alice",
+    title: "Live Room",
+    roomName: "lk_stream_1",
+    status: "LIVE",
+  };
+  await assertFails(aliceDb.collection("streams").doc("stream_1").set(streamRow));
+  // The row the rest of this test works on is the one the backend would have written.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_1").set(streamRow);
+  });
   await assertSucceeds(
     bobDb.collection("streams").doc("stream_1").collection("messages").doc("sm1").set({
       senderId: BOB_UID,
@@ -410,11 +414,13 @@ test("A host block stops the blocked viewer from posting to the live chat", asyn
   const hostDb = testEnv.authenticatedContext(HOST_UID, { email: `${HOST_UID}@huh.app` }).firestore();
   const viewerDb = testEnv.authenticatedContext(BLOCKED_UID, { email: `${BLOCKED_UID}@huh.app` }).firestore();
 
-  await hostDb.collection("streams").doc("stream_block").set({
-    hostId: HOST_UID,
-    hostName: "Host",
-    title: "Moderated Room",
-    status: "LIVE",
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_block").set({
+      hostId: HOST_UID,
+      hostName: "Host",
+      title: "Moderated Room",
+      status: "LIVE",
+    });
   });
 
   await assertSucceeds(
@@ -670,14 +676,15 @@ test("stream chat: a message cannot be posted under another user's name", async 
 test("A live chat message cannot carry a VIP sticker label, but ordinary bracketed text posts", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  await assertSucceeds(
-    aliceDb.collection("streams").doc("stream_labels").set({
+  // The stream row is written by the backend, so the test seeds it where a client cannot.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_labels").set({
       hostId: ALICE_UID,
       title: "Labels",
       roomName: "lk_stream_labels",
       status: "LIVE",
-    })
-  );
+    });
+  });
   const post = (id, text) =>
     bobDb.collection("streams").doc("stream_labels").collection("messages").doc(id).set({
       senderId: BOB_UID,
@@ -714,14 +721,15 @@ test("A message may only carry the entitlement and level its sender's token clai
   const plainDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const vipDb = testEnv.authenticatedContext(BOB_UID, { vipActive: true, broadcastLevel: 3 }).firestore();
   const demotedDb = testEnv.authenticatedContext(BOB_UID, { vipActive: false, broadcastLevel: 3 }).firestore();
-  await assertSucceeds(
-    aliceDb.collection("streams").doc("stream_claims").set({
+  // The stream row is written by the backend, so the test seeds it where a client cannot.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_claims").set({
       hostId: ALICE_UID,
       title: "Claims",
       roomName: "lk_stream_claims",
       status: "LIVE",
-    })
-  );
+    });
+  });
   const post = (db, id, extra) =>
     db.collection("streams").doc("stream_claims").collection("messages").doc(id).set({
       senderId: BOB_UID,

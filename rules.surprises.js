@@ -1,0 +1,110 @@
+const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
+const { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, orderBy, limitToLast, getDocs, where } = require("firebase/firestore");
+const fs = require("node:fs");
+
+let env;
+const ALICE = "alice_123", BOB = "bob_456", CAROL = "carol_789";
+
+function db(uid) { return env.authenticatedContext(uid).firestore(); }
+async function seed(fn) { await env.withSecurityRulesDisabled(async (ctx) => { await fn(ctx.firestore()); }); }
+const results = [];
+async function check(label, expect, fn) {
+  let ok = false, err = "";
+  try { await fn(); ok = true; } catch (e) { ok = false; err = String(e.code || e.message || e).slice(0, 120); }
+  const pass = (ok === expect);
+  results.push({ label, expect: expect ? "ALLOW" : "DENY", got: ok ? "ALLOW" : "DENY", verdict: pass ? "as-expected" : "SURPRISE", err });
+}
+
+(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-no-project",
+    firestore: { rules: fs.readFileSync("./firestore.rules", "utf8"), host: "127.0.0.1", port: 8085 },
+  });
+  await env.clearFirestore();
+
+  // seed: alice+bob have a chat, both have profiles
+  await seed(async (s) => {
+    await setDoc(doc(s, "users", ALICE), { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC" });
+    await setDoc(doc(s, "users", BOB), { uid: BOB, displayName: "Bob", profileVisibility: "PUBLIC" });
+    await setDoc(doc(s, "users", CAROL), { uid: CAROL, displayName: "Carol", profileVisibility: "PUBLIC" });
+    await setDoc(doc(s, "private_chats", [ALICE, BOB].sort().join("_"), "messages", "m1"), {
+      senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB], text: "hi", timestamp: new Date(),
+    });
+    await setDoc(doc(s, "streams", "s1"), { hostId: ALICE, title: "Live", status: "LIVE" });
+  });
+
+  const chatId = [ALICE, BOB].sort().join("_");
+
+  await check("stranger get a message in a chat they are not in", false, () =>
+    getDoc(doc(db(CAROL), "private_chats", chatId, "messages", "m1")));
+  await check("participant get their own message doc", true, () =>
+    getDoc(doc(db(ALICE), "private_chats", chatId, "messages", "m1")));
+  // DENIED TODAY, ON PURPOSE. The app's thread listener asks for the chat's messages ordered by
+  // timestamp with no filter, and a rule cannot prove a whole unfiltered query is hers: the rule
+  // reads participantIds, so the query has to name it. The client switch to whereArrayContains is
+  // the fix; when it lands this expectation goes back to true and this line flags that.
+  await check("participant LISTEN query on own thread (orderBy timestamp, limitToLast) - what the app does", false, () =>
+    getDocs(query(collection(db(ALICE), "private_chats", chatId, "messages"), orderBy("timestamp"), limitToLast(200))));
+  // The pairing rule: the chat id has to be the two uids in the message, so a stranger cannot file
+  // one into another pair's conversation.
+  await check("stranger writes a message into ALICE_BOB chatId, listing themself + alice", false, () =>
+    setDoc(doc(db(CAROL), "private_chats", chatId, "messages", "inject1"), {
+      senderId: CAROL, recipientId: ALICE, participantIds: [CAROL, ALICE], text: "injected", timestamp: new Date(),
+    }));
+  // Nothing to read: the write above is refused, so the injection does not exist.
+  await check("alice can read the injected message inside her thread with bob", false, () =>
+    getDoc(doc(db(ALICE), "private_chats", chatId, "messages", "inject1")));
+  await check("bob (the other half of the thread) cannot read it", false, () =>
+    getDoc(doc(db(BOB), "private_chats", chatId, "messages", "inject1")));
+  // The paid-media payload carries the same pairing check, so this is refused too.
+  await check("stranger writes a protected/paid doc into ALICE_BOB chatId", false, () =>
+    setDoc(doc(db(CAROL), "private_chats", chatId, "protected", "p1"), {
+      senderId: CAROL, recipientId: ALICE, participantIds: [CAROL, ALICE], mediaUri: "x", mediaPriceCoins: 10,
+    }));
+
+  await check("stranger get a PUBLIC profile", true, () => getDoc(doc(db(CAROL), "users", ALICE)));
+  await check("stranger list users with no filter", false, () => getDocs(collection(db(CAROL), "users")));
+  await check("stranger list users filtered to PUBLIC", true, () =>
+    getDocs(query(collection(db(CAROL), "users"), where("profileVisibility", "==", "PUBLIC"))));
+  await check("owner sets isAdmin on own profile", false, () =>
+    updateDoc(doc(db(CAROL), "users", CAROL), { isAdmin: true, updatedAt: new Date() }));
+  await check("owner changes profileVisibility", true, () =>
+    updateDoc(doc(db(CAROL), "users", CAROL), { profileVisibility: "PRIVATE_HIDDEN", updatedAt: new Date() }));
+  // The stream row is written by the backend; a client create is refused.
+  await check("non-host creates a stream doc naming themself host", false, () =>
+    setDoc(doc(db(CAROL), "streams", "s_carol"), { hostId: CAROL, title: "Carol live", status: "LIVE" }));
+  await check("stranger creates a call doc ringing bob", true, () =>
+    setDoc(doc(db(CAROL), "calls", "c1"), { callerId: CAROL, calleeId: BOB, callType: "AUDIO", roomName: "room_x", status: "DIALING" }));
+  await check("callee's ring listener query (calleeId==me, status==DIALING)", true, () =>
+    getDocs(query(collection(db(BOB), "calls"), where("calleeId", "==", BOB), where("status", "==", "DIALING"))));
+  await check("client writes the friend summary onto its own friends doc", false, () =>
+    setDoc(doc(db(ALICE), "users", ALICE, "friends", BOB), { lastMessage: "hi", updatedAt: new Date() }, { merge: true }));
+  await check("reporter updates their own report (escalationFailed)", false, () =>
+    setDoc(doc(db(ALICE), "reports", "r1"), { reporterId: ALICE, status: "PENDING_REVIEW", reason: "x" }).then(() =>
+      updateDoc(doc(db(ALICE), "reports", "r1"), { escalationFailed: true })));
+  await check("age_verifications: ageYears 18 with a dob of a 9-year-old", true, () =>
+    setDoc(doc(db(CAROL), "age_verifications", CAROL), {
+      userId: CAROL, status: "PENDING_REVIEW", dob: "2017-01-01", ageYears: 18,
+      acceptedTermsAt: new Date(), acceptedPrivacyAt: new Date(), submittedAt: new Date(),
+    }));
+  // A payout request is created by the server, which owns the reserve, the hold and the balance.
+  await check("payout_requests: 999,999,999 coins with no balance", false, () =>
+    setDoc(doc(db(CAROL), "payout_requests", "pr1"), {
+      userId: CAROL, status: "PENDING_ADMIN_REVIEW", coinsRequested: 999999999, createdAt: new Date(),
+    }));
+  await check("stream chat: senderLevel spoofed without the claim", false, () =>
+    setDoc(doc(db(CAROL), "streams", "s1", "messages", "sm1"), {
+      senderId: CAROL, senderName: "Carol", originalText: "hi", senderLevel: 99, timestamp: new Date(),
+    }));
+  await check("owner deletes own users doc", true, () => deleteDoc(doc(db(CAROL), "users", CAROL)));
+  await check("after deleting it, carol posts a stream message under alice's name", true, () =>
+    setDoc(doc(db(CAROL), "streams", "s1", "messages", "sm2"), {
+      senderId: CAROL, senderName: "Alice", originalText: "I am alice", timestamp: new Date(),
+    }));
+
+  const surprises = results.filter((r) => r.verdict === "SURPRISE");
+  for (const r of results) console.log(`${r.verdict.padEnd(11)} ${r.label}  [expected ${r.expect}, got ${r.got}${r.err ? " | " + r.err : ""}]`);
+  console.log(`\n${results.length} checks, ${surprises.length} surprises`);
+  await env.cleanup();
+  process.exit(0);
+})().catch((e) => { console.error("HARNESS FAILURE", e); process.exit(1); });
