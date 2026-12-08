@@ -3,6 +3,7 @@ process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
@@ -68,12 +69,20 @@ function startTestServer({
   });
 }
 
-async function api(baseUrl, method, path, token, body = null) {
+// The app sends a sha256 of the device id; the free-coin routes now require it, so every call in
+// this file carries one unless a test passes its own. One device per account here, because this
+// file is not testing the device ceiling: a shared device would make one account's verification
+// visible to the next.
+const deviceIdFor = (token) => crypto.createHash('sha256').update(`ci-device:${token || 'anon'}`).digest('hex');
+
+async function api(baseUrl, method, path, token, body = null, extraHeaders = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'X-Device-Id': deviceIdFor(token),
+      ...extraHeaders
     },
     ...(body !== null ? { body: JSON.stringify(body) } : {})
   });
