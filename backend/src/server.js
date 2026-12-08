@@ -11,7 +11,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
-import { authenticateRequest, assertAdminPermission, ADMIN_PERMISSIONS } from './authMiddleware.js';
+import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
@@ -2902,7 +2902,7 @@ export function createCallServer({
               chatId: resolved.chatId,
               messageId: resolved.messageId
             });
-            if (featureFlags.takedownRefundEnabled) {
+            if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
               try {
                 resolved.refund = await activeLedger.refundTakenDownPaidMedia({ messageId: resolved.messageId, sellerUid: removed.sellerUid || null, actorUid: user.uid });
               } catch (err) {
@@ -2944,14 +2944,16 @@ export function createCallServer({
         // pays exactly what the buyer paid, seller first and the platform covering the shortfall,
         // through the same ledger path a moderation takedown uses.
         if (method === 'GET' && pathname === '/api/admin/paid-media/refunds') {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          // The refund queue is money, not moderation: what a buyer gets back and whether the
+          // platform absorbs it is a finance decision.
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           const status = parsedUrl.searchParams.get('status') || 'PENDING';
           const result = await activeLedger.listPaidMediaRefundRequests(status, { limit: 100 });
           return sendJson(res, 200, result);
         }
 
         if (method === 'POST' && pathname === '/api/admin/paid-media/refunds/decide') {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           const body = await readJsonBody(req);
           const requestId = String(body.requestId || '').trim();
           if (!requestId) {
@@ -3068,7 +3070,12 @@ export function createCallServer({
             return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
           }
           const result = await takedownPaidMedia({ adminBridge, fetchImpl, chatId, messageId });
-          if (featureFlags.takedownRefundEnabled) {
+          // Removing the content is moderation's call; moving the money is not. A moderator takes
+          // the image down and the refund waits for someone who holds PAYOUTS_REVIEW.
+          if (featureFlags.takedownRefundEnabled && !hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
+            result.refundSkipped = 'PAYOUTS_REVIEW_REQUIRED';
+          }
+          if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
             try {
               result.refund = await activeLedger.refundTakenDownPaidMedia({ messageId, sellerUid: result.sellerUid || null, actorUid: user.uid });
             } catch (err) {
@@ -3081,7 +3088,9 @@ export function createCallServer({
 
         // Retry / manual trigger for the buyer refunds of a removed paid image. Idempotent per buyer.
         if (method === 'POST' && pathname === '/api/admin/paid-media/refund-buyers') {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+          // Sweeping every buyer of a removed image pays money out, so it is the same permission the
+          // refund queue takes. Removing the content stays moderation's, one route up.
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           assertFeatureEnabled(featureFlags.takedownRefundEnabled, 'PAID_MEDIA_TAKEDOWN_REFUND_ENABLED', 'استرداد مشتري المحتوى المزال');
           const body = await readJsonBody(req);
           const messageId = String(body.messageId || '').trim();

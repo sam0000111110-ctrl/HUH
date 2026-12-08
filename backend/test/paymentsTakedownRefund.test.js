@@ -116,22 +116,30 @@ test('a wrong seller uid refunds nothing', async () => {
   assert.equal(r.refunds.length, 0);
 });
 
-test('admin refund route: off by default (503), on for moderators only', async () => {
+test('admin refund route: off by default (503), on for finance, never for a moderator', async () => {
   const run = async (env) => {
     const { server, getLedger } = createCallServer({
-      env: { LIVEKIT_URL: 'wss://t.local', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 's-12345678901234567890', ADMIN_ROLE_MAP: 'mod_admin:MODERATION_ADMIN', ...env },
-      tokenVerifier: async (t) => ({ 'u:mod_admin': { uid: 'mod_admin', name: 'M', email: 'm@huh.app', isAdmin: false }, 'u:user': { uid: 'user', name: 'U', email: 'u@huh.app', isAdmin: false } }[t] || null)
+      env: { LIVEKIT_URL: 'wss://t.local', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 's-12345678901234567890', ADMIN_ROLE_MAP: 'mod_admin:MODERATION_ADMIN,fin_admin:FINANCE_ADMIN', ...env },
+      tokenVerifier: async (t) => ({
+        'u:mod_admin': { uid: 'mod_admin', name: 'M', email: 'm@huh.app', isAdmin: false },
+        'u:fin_admin': { uid: 'fin_admin', name: 'F', email: 'f@huh.app', isAdmin: false },
+        'u:user': { uid: 'user', name: 'U', email: 'u@huh.app', isAdmin: false }
+      }[t] || null)
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${server.address().port}`;
     const post = (tok) => fetch(`${base}/api/admin/paid-media/refund-buyers`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ messageId: 'm1' }) });
-    try { return { mod: await post('u:mod_admin'), user: await post('u:user'), getLedger }; } finally { await new Promise((r) => server.close(r)); }
+    try { return { mod: await post('u:mod_admin'), fin: await post('u:fin_admin'), user: await post('u:user'), getLedger }; } finally { await new Promise((r) => server.close(r)); }
   };
+  // The sweep moves money, so it answers finance only. A moderator is refused before the flag is
+  // even read: the permission is not theirs to hold, switched on or off.
   const off = await run({});
-  assert.equal(off.mod.status, 503);
+  assert.equal(off.fin.status, 503);
+  assert.equal(off.mod.status, 403);
   const on = await run({ PAID_MEDIA_TAKEDOWN_REFUND_ENABLED: 'true' });
-  assert.equal(on.mod.status, 200);
-  assert.deepEqual((await on.mod.json()).refunds, []);
+  assert.equal(on.fin.status, 200);
+  assert.deepEqual((await on.fin.json()).refunds, []);
+  assert.equal(on.mod.status, 403);
   assert.ok([401, 403].includes(on.user.status));
 });
 

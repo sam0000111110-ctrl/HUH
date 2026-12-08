@@ -85,7 +85,9 @@ async function setup({ buyers = ['buyerA'], pendingRequest = true } = {}) {
     },
     tokenVerifier: async (t) => ({
       'u:buyerA': { uid: 'buyerA', name: 'B', email: 'b@huh.app', isAdmin: false },
-      'session:mod': { uid: 'mod_1', name: 'Mod', email: 'mod@huh.app', isAdmin: true, adminRole: 'MODERATION_ADMIN' }
+      // Deciding a refund pays money out, so the caller is a finance admin: the route stopped
+      // accepting a moderation admin when the money permissions were split off the report ones.
+      'session:mod': { uid: 'mod_1', name: 'Mod', email: 'mod@huh.app', isAdmin: true, adminRole: 'FINANCE_ADMIN' }
     }[t] || null),
     firebaseAdminBridge: bridge,
     fetchImpl: storage.fetchImpl
