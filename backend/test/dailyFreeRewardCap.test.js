@@ -19,12 +19,12 @@ test('the daily free cap is 30 and the economy default carries it', () => {
 test('the daily bonus and the three missions share one cap', () => {
   const missionTotal = Object.values(SERVER_MISSION_CATALOG)
     .reduce((sum, mission) => sum + mission.rewardCoins, 0);
-  assert.equal(missionTotal, 25);
+  assert.equal(missionTotal, 23);
   assert.equal(DAILY_BONUS_COINS, 10);
   // Pinned on purpose: the bonus is drawn from the same cap as the missions, so
-  // bonus + missions (35) still exceeds the cap (30) for a user who does everything.
-  // Raising the cap above 35 is an owner decision, not a silent code change.
-  assert.equal(DAILY_BONUS_COINS + missionTotal, 35);
+  // bonus + missions (33) still exceeds the cap (30) for a user who does everything.
+  // Raising the cap above 33 is an owner decision, not a silent code change.
+  assert.equal(DAILY_BONUS_COINS + missionTotal, 33);
 });
 
 // H136: the Postgres table defaulted the cap to 25 while the code says 30, and saving the

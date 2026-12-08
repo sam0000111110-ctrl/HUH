@@ -150,7 +150,8 @@ test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown,
     assert.equal(giftRes.status, 200);
     const mGift = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_gifts' }, { 'X-Device-Id': 'device-A' });
     assert.equal(mGift.status, 200);
-    assert.equal(mGift.json.creditedCoins, 5);
+    // The gift mission pays less than the rose that earns it, so it cannot fund itself.
+    assert.equal(mGift.json.creditedCoins, 3);
 
     // 6. Even with MATCH_COMPLETED activity, u1 has hit the 25-coin daily free cap -> 429
     await srv.ledger.recordServerActivity({ uid: 'u1', activityType: 'MATCH_COMPLETED', count: 1 });

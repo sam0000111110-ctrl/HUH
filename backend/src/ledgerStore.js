@@ -310,7 +310,10 @@ export const SERVER_MISSION_CATALOG = Object.freeze({
   }),
   mission_gifts: Object.freeze({
     missionId: 'mission_gifts',
-    rewardCoins: 5,
+    // Below the cheapest gift in SERVER_GIFT_CATALOG on purpose: at 5 the mission paid for the rose
+    // that earned it, so the day's gift mission was free coins for no net spend (more than free with
+    // a rank discount). The relationship, not the number, is what the test pins.
+    rewardCoins: 3,
     requiredActivity: 'GIFT_SENT',
     minCount: 1,
     description: 'إرسال هدية تشجيعية'
@@ -1838,15 +1841,41 @@ export class MemoryLedgerStore {
         description: description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
         metadata: { matchId, reason }
       });
-      this._creditPlatformRevenueSync({
-        amount: -safeAmount,
-        idempotencyKey: `${key}_plat`,
-        referenceId: matchId,
-        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
-        metadata: { uid, matchId, reason },
-        allowNegative: true
-      });
-      return { wallet: { ...wallet }, duplicate: false };
+      // platform_revenue_coins cannot go below zero, so the reversal is clamped to what the treasury
+      // holds and the rest is minted as absorbed - the shape a paid-media refund already uses. The
+      // old code reversed the full amount with allowNegative and relied on a floor it did not have:
+      // on Postgres the CHECK rejected the UPDATE and the whole refund rolled back, leaving a user
+      // charged for a match that never started.
+      const { wallet: platWallet } = this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
+      const reversable = Math.min(safeAmount, Math.max(0, platWallet.platformRevenueCoins));
+      const absorbed = safeAmount - reversable;
+      if (reversable > 0) {
+        this._creditPlatformRevenueSync({
+          amount: -reversable,
+          idempotencyKey: `${key}_plat`,
+          referenceId: matchId,
+          description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
+          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
+          allowNegative: true
+        });
+      }
+      if (absorbed > 0) {
+        const total = this.ledger
+          .filter((e) => e.uid === PLATFORM_TREASURY_UID && e.bucket === 'PLATFORM_ABSORBED_REFUNDS')
+          .reduce((a, e) => a + e.delta, 0) + absorbed;
+        this._appendLedgerSync({
+          uid: PLATFORM_TREASURY_UID,
+          entryType: 'PLATFORM_ABSORBED_REFUND',
+          bucket: 'PLATFORM_ABSORBED_REFUNDS',
+          delta: absorbed,
+          balanceAfter: total,
+          idempotencyKey: `${key}_absorbed`,
+          referenceId: matchId,
+          description: `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`,
+          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed }
+        });
+      }
+      return { wallet: { ...wallet }, duplicate: false, absorbedByPlatform: absorbed };
     });
   }
 
@@ -5390,15 +5419,41 @@ export class PostgresLedgerStore {
           JSON.stringify({ matchId, reason })
         ]
       );
-      await this._creditPlatformRevenueTx(c, {
-        amount: -safeAmount,
-        idempotencyKey: `${key}_plat`,
-        referenceId: matchId,
-        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${safeAmount} نقطة)`,
-        metadata: { uid, matchId, reason },
-        allowNegative: true
-      });
-      return { wallet: this._mapWallet(upd.rows[0]), duplicate: false };
+      // Clamp the reversal to what the treasury actually holds; wallet_accounts.platform_revenue_coins
+      // has CHECK (platform_revenue_coins >= 0), so reversing more than that used to violate the
+      // CHECK, roll the whole transaction back and leave the user charged for a match that never
+      // started. The uncovered part is minted as PLATFORM_ABSORBED_REFUND, which reconcileLedger
+      // already counts as a mint, so conservation stays exact.
+      await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
+      const treRes = await c.query(
+        `SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
+        [PLATFORM_TREASURY_UID]
+      );
+      const reversable = Math.min(safeAmount, Math.max(0, Number(treRes.rows[0]?.platform_revenue_coins || 0)));
+      const absorbed = safeAmount - reversable;
+      if (reversable > 0) {
+        await this._creditPlatformRevenueTx(c, {
+          amount: -reversable,
+          idempotencyKey: `${key}_plat`,
+          referenceId: matchId,
+          description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
+          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
+          allowNegative: true
+        });
+      }
+      if (absorbed > 0) {
+        const tot = await c.query(
+          `SELECT COALESCE(SUM(delta), 0) AS total FROM ledger_entries WHERE uid = $1 AND bucket = 'PLATFORM_ABSORBED_REFUNDS'`,
+          [PLATFORM_TREASURY_UID]
+        );
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8)`,
+          [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_absorbed`, matchId,
+            `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`, JSON.stringify({ uid, matchId, reason, absorbedByPlatform: absorbed })]
+        );
+      }
+      return { wallet: this._mapWallet(upd.rows[0]), duplicate: false, absorbedByPlatform: absorbed };
     });
   }
 
