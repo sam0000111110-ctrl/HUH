@@ -139,7 +139,9 @@ export async function verifyGooglePlayProductPurchase({
     // response is held to below. Without this a verifier that reported a canceled or pending
     // purchase still credited the coins, and one that reported an already-consumed token credited
     // it a second time.
-    if ((verified.purchaseState ?? 0) !== 0) {
+    // Fail closed. The real API path refuses a response that carries no purchase state, and a
+    // verifier that omits the field must not be read as "completed": absent is not zero.
+    if (verified.purchaseState !== 0) {
       throw new CallEngineError('PLAY_PURCHASE_NOT_COMPLETED', 'حالة الشراء غير مكتملة أو ملغاة', 402);
     }
     if (verified.consumptionState === 1) {
