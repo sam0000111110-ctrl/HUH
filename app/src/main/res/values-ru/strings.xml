@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">Сейчас нет прямых трансляций</string>
     <string name="admin_live_hosts_error">Не удалось загрузить список хостов в эфире.</string>
     <string name="admin_live_hosts_retry">Повторить</string>
+    <string name="admin_live_hosts_not_live">Эта трансляция больше не идёт.</string>
 </resources>

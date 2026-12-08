@@ -112,7 +112,8 @@ private enum class CallAdminDashboardTab {
     MONITORING,
     LOGS,
     BUDGET,
-    GOVERNANCE
+    GOVERNANCE,
+    LIVE_HOSTS
 }
 
 /**
@@ -147,6 +148,8 @@ fun CallAdminDashboardScreen(
     val badgeUsersQueue by viewModel.adminBadgeUsers.collectAsStateWithLifecycle()
     val badgeLevelsQueue by viewModel.adminBadgeLevels.collectAsStateWithLifecycle()
     val giftsQueue by viewModel.adminGifts.collectAsStateWithLifecycle()
+    val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
+    val liveHostsState by viewModel.liveHostsState.collectAsStateWithLifecycle()
 
     // No promotion to SUPER_ADMIN here. A profile with no role gets no privileged tabs; the server
     // refuses the calls either way, and a screen that offers them is a lie about what the user can do.
@@ -156,7 +159,8 @@ fun CallAdminDashboardScreen(
         ?.takeIf { it in AdminRoleScopes.ASSIGNABLE_ROLES }
         ?: userProfile?.effectiveAdminRole
         ?: AdminRoleScopes.NONE
-    val visibleTabs = remember(displayRole) {
+    val liveHostsEnabled = featureFlags.adminLiveHostPickerEnabled
+    val visibleTabs = remember(displayRole, liveHostsEnabled) {
         buildList {
             if (AdminRoleScopes.canManageCalls(displayRole)) {
                 add(CallAdminDashboardTab.MONITORING)
@@ -168,6 +172,11 @@ fun CallAdminDashboardScreen(
             // matrix is every assignable role and nothing else.
             if (AdminRoleScopes.canReadAuditLogs(displayRole)) {
                 add(CallAdminDashboardTab.GOVERNANCE)
+            }
+            // Sits after the queues and only exists when the server flag is on: with the flag off the
+            // route answers 503, and an entry that opens a list that cannot load is worse than no entry.
+            if (liveHostsEnabled && AdminRoleScopes.canReadAuditLogs(displayRole)) {
+                add(CallAdminDashboardTab.LIVE_HOSTS)
             }
         }
     }
@@ -274,6 +283,7 @@ fun CallAdminDashboardScreen(
                             CallAdminDashboardTab.LOGS -> stringResource(R.string.admc_tab_logs, snapshot.callLogs.size)
                             CallAdminDashboardTab.BUDGET -> stringResource(R.string.admc_tab_budget)
                             CallAdminDashboardTab.GOVERNANCE -> if (pendingTotal > 0) stringResource(R.string.admc_tab_reviews, pendingTotal) else stringResource(R.string.admc_tab_reviews_governance)
+                            CallAdminDashboardTab.LIVE_HOSTS -> stringResource(R.string.admin_live_hosts_title)
                         }
                         Tab(
                             selected = isSelected,
@@ -281,6 +291,9 @@ fun CallAdminDashboardScreen(
                                 selectedTab = idx
                                 if (tab == CallAdminDashboardTab.GOVERNANCE) {
                                     viewModel.loadAdminQueues()
+                                }
+                                if (tab == CallAdminDashboardTab.LIVE_HOSTS) {
+                                    viewModel.loadAdminLiveHosts()
                                 }
                             },
                             text = {
@@ -330,6 +343,12 @@ fun CallAdminDashboardScreen(
                 CallAdminDashboardTab.BUDGET -> CallBudgetControlsTab(
                     config = snapshot.config,
                     onSaveConfig = { viewModel.updateCallGovernanceConfig(it) }
+                )
+                CallAdminDashboardTab.LIVE_HOSTS -> AdminLiveHostsRoute(
+                    flagEnabled = liveHostsEnabled,
+                    state = liveHostsState,
+                    onOpenBroadcast = { streamId -> viewModel.openLiveStreamById(streamId) },
+                    onRetry = { viewModel.loadAdminLiveHosts() }
                 )
                 CallAdminDashboardTab.GOVERNANCE -> AdminPlatformQueuesTab(
                     adminRole = displayRole,

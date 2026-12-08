@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">Gerade keine Live-Übertragung</string>
     <string name="admin_live_hosts_error">Die Live-Hosts konnten nicht geladen werden.</string>
     <string name="admin_live_hosts_retry">Erneut versuchen</string>
+    <string name="admin_live_hosts_not_live">Diese Übertragung ist nicht mehr live.</string>
 </resources>

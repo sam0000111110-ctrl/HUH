@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">Şu anda canlı yayın yok</string>
     <string name="admin_live_hosts_error">Canlı yayıncılar yüklenemedi.</string>
     <string name="admin_live_hosts_retry">Yeniden dene</string>
+    <string name="admin_live_hosts_not_live">Bu yayın artık canlı değil.</string>
 </resources>
