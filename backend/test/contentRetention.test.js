@@ -47,7 +47,8 @@ function fakeBridge({ docs, onSet, failReports = false, failDocumentRead = null 
         )
       };
     },
-    disableAndRevokeUser: async () => ({ ok: true })
+    disableAndRevokeUser: async () => ({ ok: true }),
+    deleteUser: async () => ({ configured: true, ok: true, deleted: true })
   };
 }
 

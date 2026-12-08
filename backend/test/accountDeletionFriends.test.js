@@ -34,6 +34,9 @@ function fakeFirestore({ docs = [], failDeletes = new Set() } = {}) {
     },
     async disableAndRevokeUser() {
       return { configured: true, ok: true };
+    },
+    async deleteUser() {
+      return { configured: true, ok: true, deleted: true };
     }
   };
 }

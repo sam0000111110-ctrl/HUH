@@ -51,7 +51,8 @@ test('deleting the account removes the seller gated inventory but keeps nothing 
       configured: true,
       paths: [...docs.keys()].filter((p) => docs.get(p)[fieldPath] === equalsValue)
     }),
-    disableAndRevokeUser: async () => ({ ok: true })
+    disableAndRevokeUser: async () => ({ ok: true }),
+    deleteUser: async () => ({ configured: true, ok: true, deleted: true })
   };
   const fetchImpl = async (url, opts = {}) => {
     if (opts.method === 'DELETE' && url.includes('storage.googleapis.com')) {
