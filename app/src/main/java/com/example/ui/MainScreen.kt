@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.NotificationNav
 import com.example.R
 import com.example.data.model.UserProfile
 import com.example.ui.components.AyerSearchBar
@@ -163,6 +164,27 @@ fun MainScreen(viewModel: AyerViewModel) {
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val showRateUsDialog by viewModel.showRateUsDialog.collectAsStateWithLifecycle()
     val completedMissionsClaimCount by viewModel.completedMissionsClaimCount.collectAsStateWithLifecycle()
+
+    // A notification tap asks for a screen. Applied here, once, after the tree is up, and only
+    // where the target actually leads: the missions card lives on the profile tab, a running call
+    // or stream opens from its own state, and the admin dashboard is only opened for an agent.
+    val navRequest by NotificationNav.request.collectAsStateWithLifecycle()
+    LaunchedEffect(navRequest) {
+        val request = navRequest ?: return@LaunchedEffect
+        NotificationNav.consume()
+        when (request.target) {
+            NotificationNav.TARGET_CHAT -> {
+                val friend = request.chatPartnerId?.let { id -> friends.firstOrNull { it.id == id } }
+                if (friend != null) selectedChatFriend = friend else showFriendsDialog = true
+            }
+            NotificationNav.TARGET_MISSIONS -> currentScreen = AyerScreen.Profile
+            NotificationNav.TARGET_CALL_ADMIN -> if (userProfile?.isAgent == true) showCallAdminDashboard = true
+            NotificationNav.TARGET_ACTIVE_STREAM -> currentScreen = AyerScreen.Live
+            // An incoming or a running call draws its own overlay from the call state, so the tap
+            // only has to bring the app forward.
+            else -> Unit
+        }
+    }
 
     // Global Call & Incoming Call Layer (ensures calls launched from PrivateChatScreen or anywhere always render cleanly)
     if (showCallAdminDashboard) {

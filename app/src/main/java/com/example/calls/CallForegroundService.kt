@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import com.example.NotificationNav
 import com.example.BuildConfig
 import com.example.R
 import com.google.firebase.auth.FirebaseAuth
@@ -205,7 +206,7 @@ class CallForegroundService : Service() {
     private fun buildNotification(partnerName: String, isVideo: Boolean): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "active_call")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_ACTIVE_CALL)
         }
         val openPending = PendingIntent.getActivity(
             this,

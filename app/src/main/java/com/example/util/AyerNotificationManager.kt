@@ -14,6 +14,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
+import com.example.NotificationNav
 import com.example.R
 import com.example.data.model.NotificationType
 import android.util.Log
@@ -192,7 +193,7 @@ object AyerNotificationManager {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "chat")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_CHAT)
             putExtra("EXTRA_CHAT_PARTNER_ID", chatPartnerId)
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -246,7 +247,7 @@ object AyerNotificationManager {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "missions")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_MISSIONS)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -362,10 +363,10 @@ object AyerNotificationManager {
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "incoming_call")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_INCOMING_CALL)
+            // The call id and nothing else about the call: this activity is exported, and the
+            // name and the call type are the server's to state, not the intent's.
             putExtra("EXTRA_CALL_ID", callId)
-            putExtra("EXTRA_CALLER_NAME", callerName)
-            putExtra("EXTRA_CALL_IS_VIDEO", isVideo)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -436,9 +437,8 @@ object AyerNotificationManager {
             (callId.hashCode() * 31) + 1,
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("EXTRA_NAVIGATE_TO", "incoming_call")
+                putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_INCOMING_CALL)
                 putExtra("EXTRA_CALL_ID", callId)
-                putExtra("EXTRA_CALLER_NAME", callerName)
                 putExtra("EXTRA_CALL_ANSWER", true)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -505,7 +505,7 @@ object AyerNotificationManager {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "call_admin")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_CALL_ADMIN)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
