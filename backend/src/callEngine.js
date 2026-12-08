@@ -26,6 +26,22 @@ export const TERMINAL_STATUSES = new Set([
   CALL_STATUS.FAILED,
   CALL_STATUS.BLOCKED_BUDGET
 ]);
+/**
+ * The statuses a participant may name when it ends its own call.
+ *
+ * Everything else in CALL_STATUS is either non-terminal (DIALING, ACTIVE, RECONNECTING), the
+ * server's own budget verdict (BLOCKED_BUDGET), or a status this route has no business writing.
+ * POST /api/calls/:id/end used to copy `body.finalStatus` straight onto the call, so a client could
+ * file any string it liked as the outcome, and that string is what the call log, the telemetry and
+ * any later report read.
+ */
+export const CLIENT_END_STATUSES = new Set([
+  CALL_STATUS.ENDED,
+  CALL_STATUS.CANCELLED,
+  CALL_STATUS.MISSED,
+  CALL_STATUS.REJECTED,
+  CALL_STATUS.FAILED
+]);
 
 export const DEFAULT_GOVERNANCE_CONFIG = Object.freeze({
   monthlyBudgetAmount: 1000.0,
@@ -894,6 +910,12 @@ export class AuthoritativeCallEngine {
     }
     if (!systemOverride && String(actorId) !== call.callerId && String(actorId) !== call.calleeId) {
       throw new CallEngineError('FORBIDDEN_PARTICIPANT', 'غير مصرح بإنهاء هذه المكالمة', 403);
+    }
+    // The status a caller names becomes the recorded outcome of the call, so a participant may only
+    // declare one of the terminal statuses. A server-side end (timeout, budget, admin action) passes
+    // systemOverride and keeps its own vocabulary.
+    if (!systemOverride && finalStatus != null && !CLIENT_END_STATUSES.has(String(finalStatus))) {
+      throw new CallEngineError('INVALID_FINAL_STATUS', 'حالة الإنهاء غير معروفة', 400);
     }
 
     if (call.finalized && TERMINAL_STATUSES.has(call.status)) {

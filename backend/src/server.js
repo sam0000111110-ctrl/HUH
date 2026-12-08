@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { analyzeLedgerForAbuse, resolveMonitorConfig, MONITORED_ENTRY_TYPES } from './paymentsMonitor.js';
-import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
+import { AuthoritativeCallEngine, CallEngineError, CLIENT_END_STATUSES } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt, verifyLivekitWebhook } from './livekitJwt.js';
 import { PAID_VIDEO_BOUNDS_DOC_PATH, paidVideoBoundsForPublish } from './paidVideo.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
@@ -2255,11 +2255,17 @@ export function createCallServer({
       const endMatch = pathname.match(/^\/api\/calls\/([^/]+)\/end$/);
       if (method === 'POST' && endMatch) {
         const body = await readJsonBody(req);
+        // The status the caller names is what the call log and the telemetry record as the outcome,
+        // so an unknown one is refused before anything moves - the ring retry is stopped below.
+        const requestedFinalStatus = body.finalStatus ? String(body.finalStatus) : null;
+        if (requestedFinalStatus !== null && !CLIENT_END_STATUSES.has(requestedFinalStatus)) {
+          return sendJson(res, 400, { error: 'INVALID_FINAL_STATUS', message: 'حالة الإنهاء غير معروفة' });
+        }
         ringRetry.stop(endMatch[1]);
         const result = await callEngine.endCall({
           callId: endMatch[1],
           actorId: user.uid,
-          finalStatus: body.finalStatus || null,
+          finalStatus: requestedFinalStatus,
           reason: body.reason || null
         });
         await persistCallMutation({ calls: [result.call] });
