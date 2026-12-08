@@ -15,6 +15,11 @@ import {
 // they disagree, so an operator who moves one number and not the other gets a red build instead
 // of a listing that can be created and never sold.
 //
+// This guard arrived with the H31 rule fix, merged as ee70aa20 (PR #505): the rule refuses a
+// paid video priced outside 50..600, and this test is the only thing that keeps that copy equal
+// to the backend's. If it ever fails, the question is which number moved and why, not which file
+// to edit.
+//
 // Static check on the rule text: it does not run the emulator. The runtime behaviour of the
 // bounds is pinned by the emulator test in firestore.test.js ("a paid video cannot be listed at
 // a price no unlock would accept").
