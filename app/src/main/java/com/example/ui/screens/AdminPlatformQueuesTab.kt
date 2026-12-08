@@ -304,7 +304,7 @@ fun AdminPlatformQueuesTab(
                                         Text(stringResource(R.string.admq_age_approve), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewAge(sub.uid, "REJECTED", context.getString(R.string.admq_age_mismatch)) },
+                                        onClick = { onReviewAge(sub.uid, "REJECTED", AdminAuditDefaults.AGE_MISMATCH) },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(16.dp))
@@ -397,7 +397,7 @@ fun AdminPlatformQueuesTab(
                                             Text(stringResource(R.string.admq_confirm_paid), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
-                                            onClick = { onReviewPayout(req.id, "REJECTED", context.getString(R.string.admq_account_incomplete), null) },
+                                            onClick = { onReviewPayout(req.id, "REJECTED", AdminAuditDefaults.PAYOUT_ACCOUNT_INCOMPLETE, null) },
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Text(stringResource(R.string.admq_reject_refund), color = Color(0xFFFF5252), fontSize = 11.sp)
@@ -501,14 +501,14 @@ fun AdminPlatformQueuesTab(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { onReviewModerationSample(sample.id, "CONFIRMED", context.getString(R.string.admq_mod_confirm_close)) },
+                                        onClick = { onReviewModerationSample(sample.id, "CONFIRMED", AdminAuditDefaults.MOD_CONFIRM_CLOSE) },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(stringResource(R.string.admq_mod_confirm), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewModerationSample(sample.id, "APPROVED", context.getString(R.string.admq_mod_ok_reviewed)) },
+                                        onClick = { onReviewModerationSample(sample.id, "APPROVED", AdminAuditDefaults.MOD_OK_REVIEWED) },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(stringResource(R.string.admq_mod_ok), color = Color(0xFF00E676), fontSize = 11.sp)
@@ -553,7 +553,7 @@ fun AdminPlatformQueuesTab(
                                         Text(stringResource(R.string.admq_host_approve), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { onReviewHostApplication(applicant.uid, "REJECTED", null, context.getString(R.string.admq_host_terms_fail)) },
+                                        onClick = { onReviewHostApplication(applicant.uid, "REJECTED", null, AdminAuditDefaults.HOST_TERMS_FAIL) },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(stringResource(R.string.admq_reject), color = Color(0xFFFF5252), fontSize = 12.sp)
@@ -1174,6 +1174,22 @@ private sealed interface AdminUserLookupState {
 
 /** A status change waiting for the operator to confirm it, so nothing is applied on one tap. */
 private data class StatusChange(val uid: String, val status: String, val reason: String)
+
+/**
+ * H150. The audit log must never carry a sentence in the operator's voice that the operator did not
+ * write. Four review buttons had no reason box at all and sent a canned sentence as the reason; they
+ * send a machine token now. The token starts with `system:` and holds no spaces, so anyone reading
+ * the log can tell a typed reason from a default, and a later prose string cannot pass for machinery.
+ */
+internal object AdminAuditDefaults {
+    private const val PREFIX = "system:"
+    const val AGE_MISMATCH = PREFIX + "admq_age_mismatch"
+    const val PAYOUT_ACCOUNT_INCOMPLETE = PREFIX + "admq_account_incomplete"
+    const val MOD_CONFIRM_CLOSE = PREFIX + "admq_mod_confirm_close"
+    const val MOD_OK_REVIEWED = PREFIX + "admq_mod_ok_reviewed"
+    const val HOST_TERMS_FAIL = PREFIX + "admq_host_terms_fail"
+    val all = listOf(AGE_MISMATCH, PAYOUT_ACCOUNT_INCOMPLETE, MOD_CONFIRM_CLOSE, MOD_OK_REVIEWED, HOST_TERMS_FAIL)
+}
 
 @Composable
 private fun EmptyQueueCard(title: String, subtitle: String) {

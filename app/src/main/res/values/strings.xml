@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">تظهر هنا طلبات التحقق من تاريخ الميلاد والموافقة القانونية للمراجعة.</string>
     <string name="admq_age_line">تاريخ الميلاد: %1$s • العمر المحسوب: %2$d سنة</string>
     <string name="admq_age_approve">اعتماد +18</string>
-    <string name="admq_age_mismatch">تاريخ الميلاد غير متطابق</string>
     <string name="admq_reject">رفض</string>
     <string name="admq_wire_ref_label">مرجع التحويل البنكي (عند الاعتماد كمدفوع)</string>
     <string name="admq_wire_ref_hint">مثال: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">الحساب / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">تم التحويل البنكي</string>
     <string name="admq_confirm_paid">تأكيد الصرف (PAID)</string>
-    <string name="admq_account_incomplete">بيانات الحساب غير مكتملة</string>
     <string name="admq_reject_refund">رفض واسترداد</string>
     <string name="admq_reports_empty_title">لا توجد بلاغات معلقة</string>
     <string name="admq_reports_empty_body">جميع بلاغات المحتوى والحسابات تمت مراجعتها.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">تظهر هنا العينات المشتبهة أو الموقوفة تلقائياً من محرك الفحص الآلي أو الإيقاف الطارئ.</string>
     <string name="admq_mod_user">المستخدم: %1$s • البث: %2$s</string>
     <string name="admq_mod_risk">درجة الخطورة: %1$s • التصنيفات: %2$s</string>
-    <string name="admq_mod_confirm_close">تأكيد المخالفة وإغلاق البث</string>
     <string name="admq_mod_confirm">تأكيد المخالفة</string>
-    <string name="admq_mod_ok_reviewed">سليم بعد المراجعة البشرية</string>
     <string name="admq_mod_ok">سليم (اعتماد)</string>
     <string name="admq_hosts_empty_title">لا توجد طلبات مضيفين معلقة</string>
     <string name="admq_hosts_empty_body">تظهر هنا طلبات الانضمام كمضيف بث معتمد للموافقة أو الرفض من مدير الوكالات.</string>
     <string name="admq_host_line">UID: %1$s • الوكالة: %2$s</string>
     <string name="admq_host_approve">اعتماد المضيف</string>
-    <string name="admq_host_terms_fail">لم يستوفِ شروط الوكالة</string>
     <string name="admq_account_status_title">إدارة حالة الحساب وإنهاء الجلسات الفوري</string>
     <string name="admq_account_status_body">إيقاف أو حظر المستخدم ينهي البثوث والمكالمات وطوابير المطابقة النشطة فوراً ويسحب رموز دخوله.</string>
     <string name="admq_status_confirm_title">تأكيد تغيير حالة الحساب</string>

@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Doğum tarihi ve yasal onay doğrulama istekleri inceleme için burada görünür.</string>
     <string name="admq_age_line">Doğum tarihi: %1$s • Hesaplanan yaş: %2$d</string>
     <string name="admq_age_approve">18+ onayla</string>
-    <string name="admq_age_mismatch">Doğum tarihi uyuşmuyor</string>
     <string name="admq_reject">Reddet</string>
     <string name="admq_wire_ref_label">Banka havalesi referansı (ödendi olarak onaylarken)</string>
     <string name="admq_wire_ref_hint">Örnek: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Hesap / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Banka havalesi yapıldı</string>
     <string name="admq_confirm_paid">Ödemeyi onayla (PAID)</string>
-    <string name="admq_account_incomplete">Hesap bilgileri eksik</string>
     <string name="admq_reject_refund">Reddet ve iade et</string>
     <string name="admq_reports_empty_title">Bekleyen şikayet yok</string>
     <string name="admq_reports_empty_body">Tüm içerik ve hesap şikayetleri incelendi.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Tarama motoru veya acil durdurma tarafından işaretlenen ya da otomatik durdurulan örnekler burada görünür.</string>
     <string name="admq_mod_user">Kullanıcı: %1$s • Yayın: %2$s</string>
     <string name="admq_mod_risk">Risk puanı: %1$s • Etiketler: %2$s</string>
-    <string name="admq_mod_confirm_close">İhlali onayla ve yayını kapat</string>
     <string name="admq_mod_confirm">İhlali onayla</string>
-    <string name="admq_mod_ok_reviewed">İnsan incelemesinden sonra temiz</string>
     <string name="admq_mod_ok">Temiz (onayla)</string>
     <string name="admq_hosts_empty_title">Bekleyen yayıncı başvurusu yok</string>
     <string name="admq_hosts_empty_body">Doğrulanmış yayıncı olarak katılma başvuruları, ajans yöneticisinin onayı veya reddi için burada görünür.</string>
     <string name="admq_host_line">UID: %1$s • Ajans: %2$s</string>
     <string name="admq_host_approve">Yayıncıyı onayla</string>
-    <string name="admq_host_terms_fail">Ajans koşullarını karşılamıyor</string>
     <string name="admq_account_status_title">Hesap durumunu yönet ve oturumları hemen sonlandır</string>
     <string name="admq_account_status_body">Kullanıcıyı askıya almak veya yasaklamak yayınları, aramaları ve eşleşme kuyruklarını hemen bitirir ve jetonlarını iptal eder.</string>
     <string name="admq_status_confirm_title">Hesap durumu değişikliğini onayla</string>

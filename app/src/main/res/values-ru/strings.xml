@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Заявки на проверку даты рождения и юридического согласия появятся здесь.</string>
     <string name="admq_age_line">Дата рождения: %1$s • Расчётный возраст: %2$d лет</string>
     <string name="admq_age_approve">Подтвердить 18+</string>
-    <string name="admq_age_mismatch">Дата рождения не совпадает</string>
     <string name="admq_reject">Отклонить</string>
     <string name="admq_wire_ref_label">Ссылка на банковский перевод (при подтверждении оплаты)</string>
     <string name="admq_wire_ref_hint">Пример: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Счёт / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Перевод выполнен</string>
     <string name="admq_confirm_paid">Подтвердить выплату (PAID)</string>
-    <string name="admq_account_incomplete">Данные счёта неполные</string>
     <string name="admq_reject_refund">Отклонить и вернуть</string>
     <string name="admq_reports_empty_title">Нет ожидающих жалоб</string>
     <string name="admq_reports_empty_body">Все жалобы на контент и аккаунты рассмотрены.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Образцы, отмеченные сканером или аварийно остановленные, появятся здесь.</string>
     <string name="admq_mod_user">Пользователь: %1$s • Стрим: %2$s</string>
     <string name="admq_mod_risk">Оценка риска: %1$s • Метки: %2$s</string>
-    <string name="admq_mod_confirm_close">Подтвердить нарушение и закрыть стрим</string>
     <string name="admq_mod_confirm">Подтвердить нарушение</string>
-    <string name="admq_mod_ok_reviewed">Чисто после ручной проверки</string>
     <string name="admq_mod_ok">Чисто (одобрить)</string>
     <string name="admq_hosts_empty_title">Нет ожидающих заявок ведущих</string>
     <string name="admq_hosts_empty_body">Заявки на статус проверенного ведущего появятся здесь для одобрения или отклонения.</string>
     <string name="admq_host_line">UID: %1$s • Агентство: %2$s</string>
     <string name="admq_host_approve">Одобрить ведущего</string>
-    <string name="admq_host_terms_fail">Не соответствует условиям агентства</string>
     <string name="admq_account_status_title">Управление статусом аккаунта и мгновенное завершение сессий</string>
     <string name="admq_account_status_body">Приостановка или блокировка сразу завершает стримы, звонки и очереди подбора и отзывает токены.</string>
     <string name="admq_status_confirm_title">Подтвердите изменение статуса аккаунта</string>
