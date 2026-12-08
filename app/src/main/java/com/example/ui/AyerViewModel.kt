@@ -4036,11 +4036,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         // unlock response for this message. The device used to recompute it with float math that
         // merely happened to match. When it is not known the balance check is skipped and the
         // server decides - the buyer is never shown a price the app invented.
-        val servedNextStage = _paidMediaStageContracts.value[messageId]?.nextStagePriceCoins
         // A seller can move the price after this bubble drew it. Once the server has told us the
         // price it will charge, that is the price the buyer sees and the price the retry agrees to.
         val effectivePrice = _paidMediaPriceOverrides.value[messageId] ?: price
-        val stageCost: Int? = if (stage != null) servedNextStage else effectivePrice
+        // Hole 4: the gate compares the balance with the charge the server will actually make for
+        // this tap - that stage's slice, or what is still unpaid for the whole image - not with the
+        // total, which is what blocked buyers who could afford the stage. No published schedule
+        // means no invented number: the server decides.
+        val stageContract = _paidMediaStageContracts.value[messageId]
+        val stageCost: Int? = when {
+            stageContract != null && effectivePrice > 0 ->
+                AyerRepository.paidMediaNextCharge(effectivePrice, stage, stageContract)
+            stage == null && effectivePrice > 0 -> effectivePrice
+            else -> null
+        }
         val currentProfile = userProfile.value
         if (stageCost != null && stageCost > 0 && (currentProfile == null || currentProfile.pointsBalance < stageCost)) {
             promptInsufficientCoins(

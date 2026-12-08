@@ -184,6 +184,38 @@ open class AyerRepository(
     private val friendsApi: FriendsApi? = buildOptionalFriendsApi()
 ) {
     companion object {
+        /**
+         * The coins the next tap will actually take, from the server's own schedule.
+         *
+         * [stage] null is the "open everything" button: the charge is the whole price minus the
+         * stages already paid. A stage is the delta up to that stage's cumulative target. Every
+         * number here comes from the schedule the server published, in integer arithmetic, so the
+         * label and the balance gate can never disagree with the ledger.
+         */
+        internal fun paidMediaNextCharge(
+            totalPriceCoins: Int,
+            stage: Int?,
+            contract: PaidMediaStageContract?
+        ): Int {
+            val schedule = contract?.stagePrices
+            if (schedule.isNullOrEmpty()) return totalPriceCoins.coerceAtLeast(0)
+            val paidStages = contract.deliveredStage ?: 0
+            val paidSoFar = if (paidStages in 1..schedule.size) schedule[paidStages - 1] else 0
+            // The price the server locked for this image, not the bubble's copy of the message: a
+            // seller who moved the price after this bubble drew it must not make the app quote a
+            // number the ledger will not charge. stagePrices.last() is target(4), the full price.
+            val lockedTotal = schedule.last()
+            val unpaid = (lockedTotal - paidSoFar).coerceAtLeast(0)
+            if (stage == null) return unpaid
+            if (stage <= paidStages) return 0
+            if (stage in 1..schedule.size) {
+                // The server charges stageTarget(stage) - stageTarget(chargedStages), so the base is
+                // what this buyer has already paid, not the stage before the one being bought.
+                return (schedule[stage - 1] - paidSoFar).coerceAtLeast(0)
+            }
+            return unpaid
+        }
+
         private fun buildOptionalPlatformApi(): BackendPlatformApi? {
             val url = BuildConfig.CALL_BACKEND_URL.trim()
             val isAllowedScheme = url.startsWith("https://") ||

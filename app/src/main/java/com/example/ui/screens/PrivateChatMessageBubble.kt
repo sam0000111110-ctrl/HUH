@@ -415,8 +415,18 @@ fun ChatMessageBubble(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = if (paidMediaEnabled) stringResource(R.string.pchat_unlock_cost, priceCoinsOverride ?: message.mediaPriceCoins)
-                                            else stringResource(R.string.pchat_paid_media_paused),
+                                            // Hole 4: the number on the veil is the charge the
+                                            // button will actually make, from the server's
+                                            // schedule - the unpaid remainder once stages are paid,
+                                            // not the total the buyer already paid part of.
+                                            text = if (paidMediaEnabled) stringResource(
+                                                R.string.pchat_unlock_cost,
+                                                com.example.data.repository.AyerRepository.paidMediaNextCharge(
+                                                    priceCoinsOverride ?: message.mediaPriceCoins,
+                                                    null,
+                                                    paidMediaStageContract
+                                                )
+                                            ) else stringResource(R.string.pchat_paid_media_paused),
                                             color = AyerGold,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp
