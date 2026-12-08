@@ -8,6 +8,31 @@ service cloud.firestore {
         !('status' in request.auth.token && request.auth.token.status in ['SUSPENDED', 'BANNED']);
     }
 
+    // A ban reaches Firestore through the token claim, and a rule is evaluated when a listener opens,
+
+    // not when a claim changes, so an open listener keeps receiving until the client reconnects. The
+
+    // server writes `accessRevokedAtMs` on the user document on every ban, suspension and deletion, and
+
+    // this compares it with the token's own auth_time: a token minted before the revocation is refused
+
+    // on its next snapshot, even inside an open query. The rules can refuse the read; only the client
+
+    // can close the listener it already holds.
+
+    function accountNotRevoked(userId) {
+
+      return !exists(/databases/$(database)/documents/users/$(userId)) ||
+
+        !('accessRevokedAtMs' in get(/databases/$(database)/documents/users/$(userId)).data) ||
+
+        !(request.auth.token.auth_time is int) ||
+
+        request.auth.token.auth_time * 1000 > get(/databases/$(database)/documents/users/$(userId)).data.accessRevokedAtMs;
+
+    }
+
+
     function isAuthenticated() {
       return request.auth != null && isTokenAccountActive();
     }
@@ -173,14 +198,15 @@ service cloud.firestore {
     // other read: this adds a way to read messages the reader is already a participant in, and
     // takes nothing away.
     match /{path=**}/messages/{messageId} {
-      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds
+        && accountNotRevoked(request.auth.uid);
     }
 
     // Users & user-scoped subcollections
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin() || (
+      allow get: if (isOwner(userId) || isAdmin() || (
         isAuthenticated() && resource.data.profileVisibility != 'PRIVATE_HIDDEN'
-      );
+      )) && accountNotRevoked(request.auth.uid);
       allow list: if isAdmin() || (
         isAuthenticated() && resource.data.profileVisibility == 'PUBLIC'
       );
@@ -270,7 +296,8 @@ service cloud.firestore {
 
     // 1-on-1 Private Chats
     match /private_chats/{chatId}/messages/{messageId} {
-      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin())
+        && accountNotRevoked(request.auth.uid);
       allow create: if isAuthenticated() &&
         request.resource.data.senderId == request.auth.uid &&
         request.resource.data.participantIds is list &&
