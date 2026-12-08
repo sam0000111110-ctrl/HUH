@@ -214,8 +214,14 @@ data class RecentActivityItem(
     val title: String,
     val subtitle: String,
     val timestamp: String,
-    val viewsCount: Int,
-    val likesCount: Int,
+    /**
+     * H55. Null means the item has no such counter, and the row renders nothing for it. A point
+     * transaction has no views and no likes on the server, and the feed used to fill both with a
+     * zero - so every transaction claimed "0 views" beside an eye icon and offered a like button
+     * whose count lived only in that composable.
+     */
+    val viewsCount: Int? = null,
+    val likesCount: Int? = null,
     val pointsEarned: Int? = null,
     val tag: String,
     val isHighlight: Boolean = false,
