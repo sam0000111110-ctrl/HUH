@@ -2935,6 +2935,11 @@ export function createCallServer({
                 refundedBuyers: swept.refunds.length,
                 refundedCoins: swept.refunds.reduce((total, row) => total + (Number(row.refundedCoins) || 0), 0),
                 remainingBuyers: swept.skipped.length,
+                // Buyers the sweep could not pay are money still owed, not a footnote: the decision
+                // response says so with the coins and the reason.
+                owedBuyers: swept.owed.length,
+                owedCoins: swept.owedCoins,
+                owed: swept.owed,
                 skipped: swept.skipped
               };
             } catch (err) {
