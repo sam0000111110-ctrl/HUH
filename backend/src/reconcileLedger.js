@@ -125,6 +125,12 @@ export function reconcileLedgerSnapshot({
     // A capture spends coins that left the free pool when the hold was taken, so it is not a free
     // pool event: counting it here would subtract the same coins twice.
     if (entry.entryType === 'MATCH_REFUND') bump(freeReplayByUid, entry.uid, num(meta.freeCoins));
+    // A media refund comes back in the currency it went out in: the free part of the purchase
+    // returns to the free pool, and the row says how much that was. Without this the replay sees a
+    // free pool larger than its own sum and reports drift on a ledger that is correct.
+    if (entry.entryType === 'MEDIA_REFUND' || entry.entryType === 'MEDIA_TAKEDOWN_REFUND') {
+      bump(freeReplayByUid, entry.uid, num(meta.freePart));
+    }
 
     // Withdrawable earnings: what was credited as cash, what a payout moved out, what came back and
     // what a clawback took off the payable side.

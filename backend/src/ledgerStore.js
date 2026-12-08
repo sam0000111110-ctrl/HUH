@@ -3705,6 +3705,11 @@ export class MemoryLedgerStore {
         : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
 
     buyerState.wallet.pointsBalance += paid;
+    // The refund comes back in the currency it went out in. Free coins that were spent used to come
+    // back as plain points, so a free coin spent on a paid image returned as money the buyer could
+    // gift on and a host could cash out. The split the seller clawback already uses decides how
+    // much of this refund is free again.
+    buyerState.wallet.freeCoinsRemaining = (buyerState.wallet.freeCoinsRemaining || 0) + provenance.freePart;
     buyerState.wallet.updatedAtMs = nowMs;
     this._appendLedgerSync({
       uid: buyerUid, entryType, bucket: 'POINTS', delta: paid,
@@ -7543,8 +7548,14 @@ export class PostgresLedgerStore {
         : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
 
     const bUpd = await c.query(
-      `UPDATE wallet_accounts SET points_balance = points_balance + $1, updated_at = NOW() WHERE uid = $2 RETURNING points_balance`,
-      [paid, buyerUid]
+      // Same rule as the memory half: the free part of the refund goes back to the free pool, so a
+      // refunded free coin cannot be gifted on and withdrawn as cash.
+      `UPDATE wallet_accounts
+         SET points_balance = points_balance + $1,
+             free_coins_remaining = free_coins_remaining + $2,
+             updated_at = NOW()
+       WHERE uid = $3 RETURNING points_balance`,
+      [paid, provenance.freePart, buyerUid]
     );
     await c.query(
       `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
