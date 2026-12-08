@@ -231,6 +231,18 @@ service cloud.firestore {
         request.resource.data.mediaUri.size() > 0 &&
         request.resource.data.mediaUri.size() < 900000 &&
         request.resource.data.mediaPriceCoins is int &&
+        // A paid video is priced against its own bounds, not the image's: the unlock in
+        // routes/wallet.js refuses anything outside them (paidVideo.js
+        // PAID_VIDEO_MIN/MAX_PRICE_COINS defaults), so a listing outside them could never be
+        // sold and must not be creatable. A rule cannot read an environment variable, so the
+        // two numbers are copied here and backend/test/paidVideoPriceBoundsParity.test.js fails
+        // the build if they drift from the backend defaults. Anything else that is not a video
+        // keeps the chat-media bound of 1000.
+        (!(request.resource.data.keys().hasAny(['mediaKind']) &&
+           request.resource.data.mediaKind is string &&
+           request.resource.data.mediaKind.lower() == 'video') ||
+         (request.resource.data.mediaPriceCoins >= 50 &&   // PAID_VIDEO_MIN_PRICE_COINS
+          request.resource.data.mediaPriceCoins <= 600)) && // PAID_VIDEO_MAX_PRICE_COINS
         request.resource.data.mediaPriceCoins > 0 &&
         request.resource.data.mediaPriceCoins <= 1000;
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
