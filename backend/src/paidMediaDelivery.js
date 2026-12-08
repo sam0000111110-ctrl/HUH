@@ -145,13 +145,22 @@ export async function deliverPaidMediaToChat({
  * "granted on the spot". If the check itself fails, the answer is `false`: the request then waits
  * for a human instead of paying automatically on a guess.
  */
-export async function paidMediaDeliveryFailed({ adminBridge, chatId, messageId }) {
+export async function paidMediaDeliveryFailed({ adminBridge, chatId, messageId, buyerUid = null }) {
   if (!adminBridge || typeof adminBridge.getDocument !== 'function') return false;
   try {
-    const [messageRes, protectedRes] = await Promise.all([
+    const buyer = String(buyerUid || '').trim();
+    const [messageRes, protectedRes, unlockRes] = await Promise.all([
       adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
-      adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` })
+      adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` }),
+      // A charge that never delivered is a failed delivery even though both documents are still
+      // there: the buyer paid and has nothing to open. The unlock route records it, because the
+      // retry has to stay free and chargedStages cannot be used for this.
+      buyer
+        ? adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` }).catch(() => null)
+        : Promise.resolve(null)
     ]);
+    const undeliveredCoins = Number(unlockRes?.fields?.undeliveredCoins || 0);
+    if (unlockRes?.exists && undeliveredCoins > 0) return true;
     const fields = messageRes?.fields || {};
     if (messageRes?.exists && (fields.mediaRemovedByModeration === true || fields.deleted === true)) return true;
     if (!messageRes?.exists && !protectedRes?.exists) return true;
