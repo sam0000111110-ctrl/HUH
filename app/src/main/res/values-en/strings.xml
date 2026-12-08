@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">Could not send the message.</string>
     <string name="vm_message_translate_failed">Could not translate the message.</string>
     <string name="vm_content_unlock_payment_failed">The payment to unlock this content did not go through.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">No viewer in this stream has that name.</string>
+    <string name="vm_block_name_ambiguous">More than one viewer has that name. Pick the viewer from the list instead of typing the name.</string>
     <string name="vm_comment_blocked_user">Blocked \'%1$s\' from commenting on the stream 🛡️</string>
     <string name="vm_comment_unblocked_user">Unblocked \'%1$s\' and allowed commenting again ✅</string>
     <string name="vm_restricted_word_added">Added the restricted word \'%1$s\' and filtered the chat 🚫</string>

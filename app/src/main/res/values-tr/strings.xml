@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">Mesaj gönderilemedi.</string>
     <string name="vm_message_translate_failed">Mesaj çevrilemedi.</string>
     <string name="vm_content_unlock_payment_failed">Bu içeriğin kilidini açma ödemesi tamamlanamadı.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">Bu yayında bu isimde bir izleyici yok.</string>
+    <string name="vm_block_name_ambiguous">Birden fazla izleyici bu ismi kullanıyor. İsmi yazmak yerine listeden izleyici seç.</string>
     <string name="vm_comment_blocked_user">\'%1$s\' yayında yorum yapmaktan engellendi 🛡️</string>
     <string name="vm_comment_unblocked_user">\'%1$s\' engeli kaldırıldı, artık yorum yapabilir ✅</string>
     <string name="vm_restricted_word_added">Kısıtlı kelime \'%1$s\' eklendi ve sohbet filtrelendi 🚫</string>

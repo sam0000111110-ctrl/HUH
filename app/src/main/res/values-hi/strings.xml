@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">संदेश नहीं भेजा जा सका।</string>
     <string name="vm_message_translate_failed">संदेश का अनुवाद नहीं हो सका।</string>
     <string name="vm_content_unlock_payment_failed">इस सामग्री को खोलने का भुगतान पूरा नहीं हुआ।</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">इस स्ट्रीम में इस नाम का कोई दर्शक नहीं है।</string>
+    <string name="vm_block_name_ambiguous">एक से अधिक दर्शकों का यही नाम है। नाम लिखने के बजाय सूची से दर्शक चुनें।</string>
     <string name="vm_comment_blocked_user">\'%1$s\' को स्ट्रीम पर टिप्पणी करने से रोका गया 🛡️</string>
     <string name="vm_comment_unblocked_user">\'%1$s\' का ब्लॉक हटाया गया और अब फिर टिप्पणी कर सकता है ✅</string>
     <string name="vm_restricted_word_added">प्रतिबंधित शब्द \'%1$s\' जोड़ा गया और चैट फ़िल्टर की गई 🚫</string>

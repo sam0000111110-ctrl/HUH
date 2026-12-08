@@ -207,6 +207,18 @@ data class LiveStreamRoom(
     val status: String? = null
 )
 
+/**
+ * A viewer in a live room (H81).
+ *
+ * The uid is the identity a block is keyed on; the name is only what the host reads on screen.
+ * Blocking used to be keyed on the name, which meant a viewer who copied someone else's display
+ * name got that other person blocked, and a viewer who never commented could not be blocked at all.
+ */
+data class StreamViewer(
+    val uid: String,
+    val name: String
+)
+
 data class GiftItem(
     val id: String,
     val name: String,
