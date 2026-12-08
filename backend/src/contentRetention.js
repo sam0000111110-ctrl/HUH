@@ -133,7 +133,12 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
       if (!doc || doc.exists === false) continue;
       const fields = doc.fields || {};
       const streamId = String(fields.streamId || '');
-      const objectPaths = chatMediaPaths(fields);
+      const docParts = String(path).split('/');
+      const objectPaths = chatMediaPaths(fields, {
+        chatId: docParts[1] || '',
+        senderUid: String(fields.senderId || uid),
+        messageId: docParts[3] || ''
+      });
 
       if (streamId && reports.streamIds.has(streamId)) {
         // The only exception in the policy: a stream chat under review is the evidence that
@@ -257,15 +262,31 @@ export async function enqueue({ adminBridge, kind, key, fields = {} }) {
   }
 }
 
+/**
+ * Whether a path is this message's own object: `private_chats/{chatId}/{sender}/{messageId}` plus
+ * an optional bounded suffix. The chat prefix alone is not enough - both fields are written by the
+ * client, and a sweep that deletes by a prefix deletes whatever the field names.
+ */
+function chatMediaPathIsOwn(objectPath, { chatId, senderUid, messageId } = {}) {
+  if (!chatId || !senderUid || !messageId) return false;
+  const prefix = `${CHAT_MEDIA_PREFIX}${chatId}/${senderUid}/`;
+  const path = String(objectPath || '');
+  if (!path.startsWith(prefix)) return false;
+  const file = path.slice(prefix.length);
+  if (!file || file.includes('/') || !file.startsWith(messageId)) return false;
+  const suffix = file.slice(messageId.length);
+  return suffix === '' || /^[._-][^/]*$/.test(suffix);
+}
+
 /** Object paths under private_chats/ that belong to this message. */
-function chatMediaPaths(fields) {
+function chatMediaPaths(fields, context = {}) {
   const paths = new Set();
   for (const value of [fields.mediaUri, fields.voiceFilePath]) {
     const raw = String(value || '').trim();
     if (!raw) continue;
     const parsed = parseStorageDownloadUrl(raw);
     const objectPath = parsed ? parsed.objectPath : raw;
-    if (objectPath.startsWith(CHAT_MEDIA_PREFIX)) paths.add(objectPath);
+    if (chatMediaPathIsOwn(objectPath, context)) paths.add(objectPath);
   }
   return paths;
 }
