@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">Vous êtes en direct sur HUH</string>
     <string name="stream_notif_text">Touchez pour revenir à votre diffusion</string>
     <string name="stream_notif_stop">Arrêter la diffusion</string>
+    <string name="admin_live_hosts_title">En direct maintenant</string>
+    <string name="admin_live_hosts_viewers">%1$d spectateurs</string>
+    <string name="admin_live_hosts_open">Ouvrir la diffusion</string>
+    <string name="admin_live_hosts_empty">Aucune diffusion en direct pour le moment</string>
+    <string name="admin_live_hosts_error">Impossible de charger les hôtes en direct.</string>
+    <string name="admin_live_hosts_retry">Réessayer</string>
 </resources>

@@ -1671,4 +1671,10 @@
     <string name="stream_notif_title">إنت على الهوا في HUH</string>
     <string name="stream_notif_text">اضغط للرجوع للبث</string>
     <string name="stream_notif_stop">إيقاف البث</string>
+    <string name="admin_live_hosts_title">المذيعون المباشرون الآن</string>
+    <string name="admin_live_hosts_viewers">%1$d مشاهد</string>
+    <string name="admin_live_hosts_open">افتح البث</string>
+    <string name="admin_live_hosts_empty">لا يوجد بث مباشر الآن</string>
+    <string name="admin_live_hosts_error">تعذر تحميل قائمة المذيعين المباشرين.</string>
+    <string name="admin_live_hosts_retry">إعادة المحاولة</string>
 </resources>

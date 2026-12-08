@@ -38,6 +38,7 @@ import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
 import com.example.data.remote.FriendsApi
 import com.example.data.remote.FriendTargetRequestDto
+import com.example.data.remote.AdminLiveHostDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.AdminUserSummaryDto
 import com.example.data.remote.ApplyHostRequestDto
@@ -1550,6 +1551,19 @@ open class AyerRepository(
             val res = api.reviewAdminAgeVerification(bearer, targetUid, ReviewAgeRequestDto(decision, reason))
             if (res.isSuccessful) Result.success(Unit)
             else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر مراجعة طلب +18" }))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /** The hosts who are live now, in the order the server sent them (most watched first). */
+    suspend fun fetchAdminLiveHosts(limit: Int = 50): Result<List<AdminLiveHostDto>> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.listAdminLiveHosts(bearer, limit)
+            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.hosts)
+            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب المذيعين المباشرين" }))
         } catch (t: Throwable) {
             Result.failure(t)
         }

@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">You are live on HUH</string>
     <string name="stream_notif_text">Tap to return to your broadcast</string>
     <string name="stream_notif_stop">Stop broadcast</string>
+    <string name="admin_live_hosts_title">Live hosts right now</string>
+    <string name="admin_live_hosts_viewers">%1$d viewers</string>
+    <string name="admin_live_hosts_open">Open broadcast</string>
+    <string name="admin_live_hosts_empty">No live broadcast right now</string>
+    <string name="admin_live_hosts_error">Could not load the live hosts.</string>
+    <string name="admin_live_hosts_retry">Try again</string>
 </resources>

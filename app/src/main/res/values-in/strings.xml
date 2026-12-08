@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">Anda sedang siaran langsung di HUH</string>
     <string name="stream_notif_text">Ketuk untuk kembali ke siaran Anda</string>
     <string name="stream_notif_stop">Hentikan siaran</string>
+    <string name="admin_live_hosts_title">Host yang sedang live</string>
+    <string name="admin_live_hosts_viewers">%1$d penonton</string>
+    <string name="admin_live_hosts_open">Buka siaran</string>
+    <string name="admin_live_hosts_empty">Tidak ada siaran langsung saat ini</string>
+    <string name="admin_live_hosts_error">Tidak dapat memuat host yang sedang live.</string>
+    <string name="admin_live_hosts_retry">Coba lagi</string>
 </resources>
