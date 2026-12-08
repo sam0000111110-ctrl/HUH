@@ -52,6 +52,10 @@
             android:name="com.example.calls.CallForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone|camera" />
+        <service
+            android:name="com.example.calls.StreamForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
 
         <!-- Firebase Cloud Messaging Service -->
         <service

@@ -96,6 +96,14 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 36 | Viewer, network never returns | Leave airplane mode on | After two attempts the app says the room could not be reached (`vm_stream_room_connect_failed`) instead of sitting on the connecting screen for ever |
 | 37 | Host, own publish drops | Host a stream, then drop the host's network for about 20 seconds | The host's own screen says it is reconnecting and then that it is back, and the viewers keep the room. With the flags off, none of the notices appear and the room behaves as it does today |
 
+## Host broadcast in the background (`CALL_RELIABILITY_STREAM_FOREGROUND=true`)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 38 | Host leaves the app mid-broadcast | Host a stream with the flag on, then press home and leave the phone for two minutes. Watch from a second phone | The second phone keeps the video and the audio the whole time. The host's phone shows an ongoing "you are live" notification with a Stop action, and pulling the notification down does not remove it |
+| 39 | Stop from the notification | While broadcasting in the background, tap Stop in the notification | The broadcast ends for the viewers too, the notification disappears, and the app shows the same state as a stop from the app. This is the row that proves both stops are one path |
+| 40 | Flag off | Repeat 38 on a build talking to a server with the flag off | No notification is posted and nothing changes from today: the broadcast behaves exactly as it did before this change |
+
 ## Report submission (H97)
 
 | # | Screen | Do | Expect |
