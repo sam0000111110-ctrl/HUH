@@ -32,13 +32,16 @@ tasks.configureEach {
 
 // One place decides the app version. versionName is major.minor.patch and versionCode is derived
 // from the same three numbers, so the two can never drift and nobody has to remember a second
-// field. Play refuses an upload whose versionCode is not higher than the last one, and the
-// derivation keeps that true as long as one of the three numbers goes up: 1.0.0 -> 10000.
+// field. Play refuses an upload whose versionCode is not higher than the last one.
+//
+// The fields are 1000 wide each, not 100: with two-digit minor and patch, 1.0.100 and 1.1.0 both
+// computed 10100, so the second of them was a version Play would refuse. Now 1.0.100 -> 1000100 and
+// 1.1.0 -> 1001000, and each field can reach 999 before it carries into the next.
 val appVersionMajor = 1
 val appVersionMinor = 0
 val appVersionPatch = 0
 val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
-val appVersionCode = appVersionMajor * 10_000 + appVersionMinor * 100 + appVersionPatch
+val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
 
 android {
   namespace = "com.example"
@@ -78,12 +81,6 @@ android {
         keyPassword = keyPass
       }
     }
-    create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
-    }
   }
 
   buildTypes {
@@ -94,8 +91,29 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfigs.getByName("release").takeIf { it.storeFile != null }?.let { signingConfig = it }
     }
-    debug { signingConfig = signingConfigs.getByName("debugConfig") }
+    // Debug is left to AGP: it generates and keeps its own debug keystore under the build
+    // directory. The custom one this used to point at was gitignored and not in the tree, so a
+    // clean clone could not assembleDebug at all.
   }
+}
+
+// A release bundle with no keystore is unsigned and Play refuses it. CI builds unsigned on purpose,
+// so the check is opt-in: the release script sets RELEASE_SIGNING_REQUIRED=1 and a missing keystore
+// then fails the build instead of leaving an artifact that looks finished.
+gradle.taskGraph.whenReady {
+  val required = providers.environmentVariable("RELEASE_SIGNING_REQUIRED").orNull == "1"
+  if (required && allTasks.any { it.name == "bundleRelease" || it.name == "assembleRelease" }) {
+    val ks = android.signingConfigs.getByName("release").storeFile
+    if (ks == null) {
+      throw org.gradle.api.GradleException(
+        "A signed release was requested but no release keystore is configured. " +
+          "Put keystore.properties at the repo root, or set KEYSTORE_PATH and STORE_PASSWORD."
+      )
+    }
+  }
+}
+
+android {
   lint {
     textReport = true
     textOutput = file("build/reports/lint-results.txt")
