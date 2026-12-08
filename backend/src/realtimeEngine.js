@@ -9,20 +9,22 @@ export const MATCH_COSTS = Object.freeze({
 });
 
 /**
- * What the gender filter costs on top of the base price.
+ * What one non-ANY filter costs on top of the base price, for the gender filter and the country
+ * filter alike.
  *
- * One number, because two places spend it: `calculateMatchCost` charges it, and the match path
- * gives it back when the filter could not be applied (H146). A refund written from a second
- * literal is how a charge and its reversal drift apart.
+ * One number, because three places spend it: `calculateMatchCost` charges it, the match path
+ * gives the gender half back when the filter could not be applied (H146), and the pricing view
+ * publishes it so the app can show it (`pricingCatalog.js`). A second literal anywhere is how a
+ * shown price and a charged price drift apart, and this one had three definitions.
  */
-export const GENDER_FILTER_SURCHARGE_COINS = 2;
+export const MATCH_FILTER_SURCHARGE_COINS = 2;
 
 export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', countryFilter = 'ANY' }) {
   const normalizedType = String(chatType || 'VIDEO').toUpperCase();
   const base = MATCH_COSTS[normalizedType] ?? MATCH_COSTS.VIDEO;
   let cost = base;
-  if (genderFilter && genderFilter !== 'ANY') cost += GENDER_FILTER_SURCHARGE_COINS;
-  if (countryFilter && countryFilter !== 'ANY') cost += 2;
+  if (genderFilter && genderFilter !== 'ANY') cost += MATCH_FILTER_SURCHARGE_COINS;
+  if (countryFilter && countryFilter !== 'ANY') cost += MATCH_FILTER_SURCHARGE_COINS;
   return cost;
 }
 
@@ -320,7 +322,7 @@ export class RealtimeBroadcastAndMatchEngine {
         // sides' filters and both sides' declared genders.
         const genderFilterApplied = (entry, other) =>
           entry.genderFilter === 'ANY' || Boolean(other.userGender && other.userGender !== 'ANY');
-        const surchargePaid = (entry) => (entry.genderFilter !== 'ANY' ? GENDER_FILTER_SURCHARGE_COINS : 0);
+        const surchargePaid = (entry) => (entry.genderFilter !== 'ANY' ? MATCH_FILTER_SURCHARGE_COINS : 0);
         const callerGenderFilterApplied = genderFilterApplied(callerEntry, candidate);
         const partnerGenderFilterApplied = genderFilterApplied(candidate, callerEntry);
         const callerFilterRefundCoins = callerGenderFilterApplied ? 0 : surchargePaid(callerEntry);
