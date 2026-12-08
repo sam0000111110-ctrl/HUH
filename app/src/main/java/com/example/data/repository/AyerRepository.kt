@@ -216,6 +216,17 @@ open class AyerRepository(
             return unpaid
         }
 
+        /**
+         * The raw value the per-device cap is keyed on, before hashing.
+         *
+         * The platform's ANDROID_ID is per app-signing-key and per user and survives a data clear
+         * or a reinstall, so a farmer cannot reset the cap by clearing the app. The stored UUID is
+         * only a fallback for the platforms that hand us nothing, where a per-install id is all
+         * that exists.
+         */
+        internal fun installDeviceIdSource(androidId: String?, storedFallback: () -> String): String =
+            androidId?.takeIf { it.isNotBlank() } ?: storedFallback()
+
         private fun buildOptionalPlatformApi(): BackendPlatformApi? {
             val url = BuildConfig.CALL_BACKEND_URL.trim()
             val isAllowedScheme = url.startsWith("https://") ||
@@ -445,9 +456,23 @@ open class AyerRepository(
     val dailyMissions = _dailyMissions.asStateFlow()
 
     internal fun getInstallDeviceIdHash(): String {
-        val prefs = context.applicationContext.getSharedPreferences("ayer_device_prefs", Context.MODE_PRIVATE)
-        val raw = prefs.getString("install_device_uuid", null) ?: UUID.randomUUID().toString().also {
-            prefs.edit().putString("install_device_uuid", it).apply()
+        // ANDROID_ID is per app-signing-key and per user, and it survives clearing app data and
+        // reinstalling, so the free-coin device cap cannot be reset by a farmer who does either.
+        // It changes only on a factory reset. The stored UUID is the fallback for a platform that
+        // hands us nothing, where a per-install id is the best that exists.
+        val androidId = try {
+            android.provider.Settings.Secure.getString(
+                context.applicationContext.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            )
+        } catch (_: Throwable) {
+            null
+        }
+        val raw = installDeviceIdSource(androidId) {
+            val prefs = context.applicationContext.getSharedPreferences("ayer_device_prefs", Context.MODE_PRIVATE)
+            prefs.getString("install_device_uuid", null) ?: UUID.randomUUID().toString().also {
+                prefs.edit().putString("install_device_uuid", it).apply()
+            }
         }
         return PlayBillingManager.sha256Hex(raw)
     }

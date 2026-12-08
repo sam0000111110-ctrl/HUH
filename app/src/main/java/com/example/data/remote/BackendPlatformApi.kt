@@ -988,14 +988,17 @@ interface BackendPlatformApi {
     @POST("api/wallet/daily-bonus")
     suspend fun claimDailyBonus(
         @Header("Authorization") bearerToken: String,
-        @Header("X-Device-Id") deviceId: String? = null
+        // Non-nullable with no default on purpose: the server's free-coin device cap is skipped
+        // when this header is missing, so a call site that forgets it must not compile.
+        @Header("X-Device-Id") deviceId: String
     ): Response<DailyBonusResponseDto>
 
     @POST("api/wallet/mission-reward")
     suspend fun claimMissionReward(
         @Header("Authorization") bearerToken: String,
         @Body body: MissionRewardRequestDto,
-        @Header("X-Device-Id") deviceId: String? = null
+        // See claimDailyBonus: the cap is skipped without this header.
+        @Header("X-Device-Id") deviceId: String
     ): Response<MissionRewardResponseDto>
 
     @POST("api/host/apply")
