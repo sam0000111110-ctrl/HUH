@@ -211,7 +211,8 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     reviewer_note TEXT,
     payment_reference TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    reviewed_at TIMESTAMPTZ
+    reviewed_at TIMESTAMPTZ,
+    cancelled_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status, created_at DESC);

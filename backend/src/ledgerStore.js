@@ -819,6 +819,7 @@ export class MemoryLedgerStore {
       paymentReference: reqItem.paymentReference,
       createdAtMs: reqItem.createdAtMs,
       reviewedAtMs: reqItem.reviewedAtMs,
+      cancelledAtMs: reqItem.cancelledAtMs ?? null,
       refundAdjustments: Array.isArray(reqItem.refundAdjustments) ? reqItem.refundAdjustments : []
     };
   }
@@ -3025,6 +3026,80 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * The host withdraws their own request before the money leaves. An approved request that has not
+   * been paid yet is still the host's: the approval decides it may be paid, not that it will be.
+   * The restore is the rejection restore, capped the same way, so a refund clawback that shrank the
+   * request cannot hand the host back coins the platform already paid a buyer.
+   */
+  async cancelPayoutRequest({ uid, requestId }) {
+    return this._withLock(() => {
+      const reqItem = this.payoutRequests.get(requestId);
+      // Not "forbidden": a host must not be able to probe which request ids exist.
+      if (!reqItem || reqItem.uid !== uid) {
+        throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
+      }
+      if (reqItem.status !== 'PENDING_REVIEW' && reqItem.status !== 'APPROVED') {
+        throw new CallEngineError('PAYOUT_ALREADY_FINALIZED', 'تم البت في طلب السحب هذا مسبقاً', 409);
+      }
+      const { wallet } = this._ensureUserSync({ uid });
+      const nowMs = this.now();
+      const held = Number(reqItem.amountCoins) || 0;
+      // The request's figure, floored by what the wallet actually has reserved. Every state reachable
+      // today keeps the two equal, but if a reservation ever fell short, crediting the request's
+      // amount while debiting less would mint the difference. Restore what is there, not what is owed.
+      const restore = Math.min(held, Math.max(0, Number(wallet.reservedPayoutCoins) || 0));
+      const backToSubAgents = Math.min(Number(reqItem.fromSubAgentsCoins) || 0, restore);
+      const backToHost = restore - backToSubAgents;
+
+      wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - restore);
+      wallet.subAgentsEarningsCoins += backToSubAgents;
+      wallet.subAgentsEarningsWithdrawableCoins += backToSubAgents;
+      wallet.hostEarningsCoins += backToHost;
+      wallet.hostEarningsWithdrawableCoins += backToHost;
+      wallet.updatedAtMs = nowMs;
+
+      if (backToSubAgents > 0) {
+        this._appendLedgerSync({
+          uid,
+          entryType: 'WITHDRAWAL_REFUND',
+          bucket: 'AGENCY_EARNINGS',
+          delta: backToSubAgents,
+          balanceAfter: wallet.subAgentsEarningsCoins,
+          idempotencyKey: `payout_cancel_ag_${requestId}`,
+          referenceId: requestId,
+          description: `إلغاء طلب سحب من صاحبه: عودة أرباح الوكالة (+${backToSubAgents} نقطة)`,
+          metadata: { withdrawableCoins: backToSubAgents }
+        });
+      }
+      if (backToHost > 0) {
+        this._appendLedgerSync({
+          uid,
+          entryType: 'WITHDRAWAL_REFUND',
+          bucket: 'HOST_EARNINGS',
+          delta: backToHost,
+          balanceAfter: wallet.hostEarningsCoins,
+          idempotencyKey: `payout_cancel_host_${requestId}`,
+          referenceId: requestId,
+          description: `إلغاء طلب سحب من صاحبه: عودة أرباح المضيف (+${backToHost} نقطة)`,
+          metadata: { withdrawableCoins: backToHost }
+        });
+      }
+
+      reqItem.status = 'CANCELLED';
+      reqItem.cancelledAtMs = nowMs;
+
+      this._auditSync({
+        actorUid: uid,
+        action: 'PAYOUT_CANCELLED',
+        targetId: requestId,
+        details: { uid, amountCoins: restore }
+      });
+
+      return { request: this._publicPayoutView(reqItem), wallet: { ...wallet } };
+    });
+  }
+
   async setUserStatus({ reviewerUid, targetUid, status, reason = '' }) {
     return this._withLock(() => {
       const normalized = String(status || '').trim().toUpperCase();
@@ -4648,6 +4723,7 @@ export class PostgresLedgerStore {
       paymentReference: r.payment_reference || null,
       createdAtMs: r.created_at ? new Date(r.created_at).getTime() : this.now(),
       reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null,
+      cancelledAtMs: r.cancelled_at ? new Date(r.cancelled_at).getTime() : null,
       refundAdjustments: Array.isArray(r.refund_adjustments) ? r.refund_adjustments : []
     };
   }
@@ -7058,6 +7134,76 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * Postgres twin of the host's own cancel. The request row is locked and matched on uid in one
+   * statement, so a cancelled request cannot be paid from a decision that was already in flight.
+   */
+  async cancelPayoutRequest({ uid, requestId }) {
+    return this._withTx(async (c) => {
+      const rRes = await c.query(
+        `SELECT * FROM payout_requests WHERE id = $1 AND uid = $2 FOR UPDATE`,
+        [requestId, uid]
+      );
+      if (rRes.rowCount === 0) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
+      const reqRow = rRes.rows[0];
+      if (reqRow.status !== 'PENDING_REVIEW' && reqRow.status !== 'APPROVED') {
+        throw new CallEngineError('PAYOUT_ALREADY_FINALIZED', 'تم البت في طلب السحب هذا مسبقاً', 409);
+      }
+      const held = Number(reqRow.amount_coins) || 0;
+      // The wallet is read for update before the restore, for the same reason the memory store caps
+      // it: the credit is what the reservation can pay, never more than the request's own figure.
+      const wRes = await c.query(`SELECT reserved_payout_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [uid]);
+      const reserved = Math.max(0, Number(wRes.rows[0]?.reserved_payout_coins || 0));
+      const restore = Math.min(held, reserved);
+      const backToSubAgents = Math.min(Number(reqRow.from_sub_agents_coins) || 0, restore);
+      const backToHost = restore - backToSubAgents;
+
+      const wUpd = await c.query(
+        `UPDATE wallet_accounts
+         SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1),
+             sub_agents_earnings_coins = sub_agents_earnings_coins + $2,
+             sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $2,
+             host_earnings_coins = host_earnings_coins + $3,
+             host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $3,
+             updated_at = NOW()
+         WHERE uid = $4 RETURNING *`,
+        [restore, backToSubAgents, backToHost, uid]
+      );
+      // The request row carries the uid, so the wallet exists; a missing one is a broken account, not
+      // a crash inside the mapper. Refuse it plainly instead.
+      if (wUpd.rowCount === 0) {
+        throw new CallEngineError('WALLET_NOT_FOUND', 'محفظة الحساب غير موجودة', 404);
+      }
+      const wAfter = this._mapWallet(wUpd.rows[0]);
+
+      if (backToSubAgents > 0) {
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+          [crypto.randomUUID(), uid, backToSubAgents, wAfter.subAgentsEarningsCoins, `payout_cancel_ag_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents })]
+        );
+      }
+      if (backToHost > 0) {
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+          [crypto.randomUUID(), uid, backToHost, wAfter.hostEarningsCoins, `payout_cancel_host_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost })]
+        );
+      }
+
+      const upd = await c.query(
+        `UPDATE payout_requests SET status = 'CANCELLED', cancelled_at = NOW() WHERE id = $1 RETURNING *`,
+        [requestId]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_CANCELLED',$2,$3)`,
+        [uid, String(requestId), JSON.stringify({ uid, amountCoins: restore })]
+      );
+
+      return { request: this._mapPayoutRequest(upd.rows[0]), wallet: wAfter };
+    });
+  }
+
   async setUserStatus({ reviewerUid, targetUid, status, reason = '' }) {
     return this._withTx(async (c) => {
       const normalized = String(status || '').trim().toUpperCase();
@@ -7984,7 +8130,12 @@ export class PostgresLedgerStore {
         [backToSubAgents, backToHost, taken + returned, uid]
       );
       // Same reason as the memory store: the wallet moved, so the ledger has to carry an entry, with
-      // its own keys so a minimum rejection is distinguishable from a reviewer's rejection.
+      // its own keys so a minimum rejection is distinguishable from a reviewer's rejection. The
+      // request row carries the uid, so a missing wallet here is a broken account, not a crash in
+      // the mapper: refuse it plainly, before anything is written.
+      if (wUpd.rowCount === 0) {
+        throw new CallEngineError('WALLET_NOT_FOUND', 'محفظة الحساب غير موجودة', 404);
+      }
       const wAfterMin = this._mapWallet(wUpd.rows[0]);
       if (backToSubAgents > 0) {
         await c.query(

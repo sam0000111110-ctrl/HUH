@@ -96,6 +96,7 @@ export function createMoneyRateLimiter(env = process.env) {
  */
 export const STRICT_MONEY_ROUTE_LIMITS = Object.freeze({
   '/api/payouts/request': { limit: 5, windowMs: 3_600_000, envKey: 'PAYOUT_REQUEST_LIMIT_PER_HOUR' },
+  '/api/payouts/cancel': { limit: 10, windowMs: 3_600_000, envKey: 'PAYOUT_CANCEL_LIMIT_PER_HOUR' },
   '/api/billing/verify-play-subscription': { limit: 10, windowMs: 60_000, envKey: 'SUBSCRIPTION_VERIFY_LIMIT_PER_MINUTE' },
   '/api/billing/verify-play-purchase': { limit: 10, windowMs: 60_000, envKey: 'PURCHASE_VERIFY_LIMIT_PER_MINUTE' },
   '/api/paid-media/unlock': { limit: 20, windowMs: 60_000, envKey: 'UNLOCK_LIMIT_PER_MINUTE' },
