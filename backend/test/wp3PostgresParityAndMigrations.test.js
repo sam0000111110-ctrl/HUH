@@ -606,12 +606,15 @@ function createStatefulPgHarness() {
       const [amt, uid] = params;
       const w = state.wallets.get(uid);
       w.host_earnings_coins += amt;
+      // The gift row carries the withdrawable part as $3; the fake credits it so the payout path sees it.
+      w.host_earnings_withdrawable_coins = (w.host_earnings_withdrawable_coins || 0) + Number(params[2] || 0);
       return { rowCount: 1, rows: [{ ...w }] };
     }
     if (q.includes('SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1')) {
       const [amt, uid] = params;
       const w = state.wallets.get(uid);
       w.sub_agents_earnings_coins += amt;
+      w.sub_agents_earnings_withdrawable_coins = (w.sub_agents_earnings_withdrawable_coins || 0) + Number(params[2] || 0);
       return { rowCount: 1, rows: [{ ...w }] };
     }
     if (q.includes('SET platform_revenue_coins = platform_revenue_coins + $1')) {
@@ -620,16 +623,21 @@ function createStatefulPgHarness() {
       w.platform_revenue_coins += amt;
       return { rowCount: 1, rows: [{ ...w }] };
     }
-    if (q.includes('SET sub_agents_earnings_coins = sub_agents_earnings_coins - $1, host_earnings_coins = host_earnings_coins - $2, reserved_payout_coins = reserved_payout_coins + $3')) {
+    if (q.includes('SET sub_agents_earnings_coins = sub_agents_earnings_coins - $1') && q.includes('reserved_payout_coins = reserved_payout_coins + $3')) {
       const [fromSub, fromHost, total, uid] = params;
       const w = state.wallets.get(uid);
       w.sub_agents_earnings_coins -= fromSub; w.host_earnings_coins -= fromHost; w.reserved_payout_coins += total;
+        // The draw now takes the same amounts out of the withdrawable subsets.
+        w.sub_agents_earnings_withdrawable_coins = (w.sub_agents_earnings_withdrawable_coins || 0) - fromSub;
+        w.host_earnings_withdrawable_coins = (w.host_earnings_withdrawable_coins || 0) - fromHost;
       return { rowCount: 1, rows: [{ ...w }] };
     }
-    if (q.includes('SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), sub_agents_earnings_coins = sub_agents_earnings_coins + $2, host_earnings_coins = host_earnings_coins + $3')) {
+    if (q.includes('SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), sub_agents_earnings_coins = sub_agents_earnings_coins + $2') && q.includes('host_earnings_coins = host_earnings_coins + $3')) {
       const [amt, fromSub, fromHost, uid] = params;
       const w = state.wallets.get(uid);
       w.reserved_payout_coins = Math.max(0, w.reserved_payout_coins - amt); w.sub_agents_earnings_coins += fromSub; w.host_earnings_coins += fromHost;
+        w.sub_agents_earnings_withdrawable_coins = (w.sub_agents_earnings_withdrawable_coins || 0) + fromSub;
+        w.host_earnings_withdrawable_coins = (w.host_earnings_withdrawable_coins || 0) + fromHost;
       return { rowCount: 1, rows: [{ ...w }] };
     }
     if (q.includes('SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), updated_at = NOW()')) {
