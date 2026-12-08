@@ -26,6 +26,7 @@ import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
 import { isPlainUid } from './friendRequests.js';
+import { deleteFriendsForDeletedUser } from './friendCleanup.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
@@ -1372,16 +1373,20 @@ export function createCallServer({
         // delivered to paying buyers stay (they are the buyers' purchases). Cleanup
         // must never fail the deletion itself.
         const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
+        // A friendship is two documents, and one of them lives in someone else's account. The app
+        // used to sweep its own copy, but the rules refuse client writes now, so the server deletes
+        // both or the account is reported gone with its friend list intact.
+        const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() => null);
         // What the user wrote goes with them: chat messages, the media those messages point
         // at, and their stream, call, report and unlock documents. A stream chat still under
         // review stays until the report is closed, and the count is written to the audit log.
         const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
         if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
           await Promise.resolve(
-            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: contentCleanup })
+            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup } })
           ).catch(() => {});
         }
-        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup });
+        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup });
       }
 
       // ==========================================================
