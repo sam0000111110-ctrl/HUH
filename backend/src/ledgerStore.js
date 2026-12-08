@@ -3657,7 +3657,12 @@ export class MemoryLedgerStore {
       // What the sweep could not pay is money the platform still owes a buyer, so it is named as
       // owed rather than left as a skipped row somebody has to notice.
       const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
-      return { messageId, refunds, skipped, owed: skipped, owedCoins };
+      // A buyer who deleted their account is not owed anything: the seller was still clawed back and
+      // the recovered coins went to platform revenue. Those rows are reported as recovered so they
+      // are not read as a refund that was paid out, and not as money still owed either.
+      const recovered = refunds.filter((r) => r.buyerDeleted === true);
+      const recoveredCoins = recovered.reduce((total, row) => total + (Number(row.recoveredCoins) || 0), 0);
+      return { messageId, refunds, recovered, recoveredCoins, skipped, owed: skipped, owedCoins };
     });
   }
 
@@ -3838,7 +3843,18 @@ export class MemoryLedgerStore {
     // person who is gone, and crediting it would leave the ledger owing money to a row that no
     // longer answers. The refund is refused instead of paid into it.
     const buyer = this.users.get(String(buyerUid || ''));
-    if (buyer && buyer.deletedAt) return { ok: false, reason: 'BUYER_DELETED' };
+    // A buyer-initiated refund has nowhere to land once the buyer is gone, so it stays refused. A
+    // takedown is not the buyer's move: the platform removed the content, and refusing the whole
+    // refund let the seller keep coins for an image that no longer exists while the sweep reported
+    // the purchase as still owed. On that cause the buyer credit is skipped and the seller clawback
+    // still runs, with what it recovers booked to platform revenue.
+    const buyerDeleted = Boolean(buyer && buyer.deletedAt);
+    if (buyerDeleted && cause !== 'TAKEDOWN') return { ok: false, reason: 'BUYER_DELETED' };
+    // The buyer's credit row is the only row that carries this dedupe key, and that row does not
+    // run when the buyer is gone. Without recording the key a second sweep of the same message
+    // claws the seller again for a sale they no longer hold: a re-confirmed violation, a retry, or
+    // an admin running the sweep twice would eat real earnings.
+    if (buyerDeleted) this.idempotencyKeys.add(key);
     const nowMs = this.now();
     const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
     // The cap stops a buyer farming refunds; it does not apply to content the platform removed,
@@ -3872,36 +3888,38 @@ export class MemoryLedgerStore {
     const fromWithdrawable = fromWithdrawableEarnings + reservation.taken;
     const recovered = fromNonWithdrawable + fromWithdrawable;
     const absorbed = paid - recovered;
-    const buyerState = this._ensureUserSync({ uid: buyerUid });
-    const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
-    const label = cause === 'TAKEDOWN'
-      ? 'استرداد ثمن محتوى مدفوع أُزيل بالإشراف'
-      : cause === 'BUYER_AUTO'
-        ? 'استرداد ثمن محتوى مدفوع لم يصل'
-        : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
+    if (!buyerDeleted) {
+      const buyerState = this._ensureUserSync({ uid: buyerUid });
+      const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
+      const label = cause === 'TAKEDOWN'
+        ? 'استرداد ثمن محتوى مدفوع أُزيل بالإشراف'
+        : cause === 'BUYER_AUTO'
+          ? 'استرداد ثمن محتوى مدفوع لم يصل'
+          : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
 
-    buyerState.wallet.pointsBalance += paid;
-    // The refund comes back in the currency it went out in. Free coins that were spent used to come
-    // back as plain points, so a free coin spent on a paid image returned as money the buyer could
-    // gift on and a host could cash out. The split the seller clawback already uses decides how
-    // much of this refund is free again.
-    buyerState.wallet.freeCoinsRemaining = (buyerState.wallet.freeCoinsRemaining || 0) + provenance.freePart;
-    buyerState.wallet.updatedAtMs = nowMs;
-    this._appendLedgerSync({
-      uid: buyerUid, entryType, bucket: 'POINTS', delta: paid,
-      balanceAfter: buyerState.wallet.pointsBalance, idempotencyKey: key, referenceId: messageId,
-      description: `${label} (+${paid} نقطة)`,
-      metadata: {
-        messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
-        freePart: provenance.freePart, paidPart: provenance.paidPart,
-        // recoveredFromWithdrawable is only the part that left the withdrawable bucket, because the
-        // reconciliation replays the withdrawable balance from it; the reservation part is its own field.
-        recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
-        recoveredFromReservation: reservation.taken,
-        payoutRequestId: reservation.request?.id || null,
-        payoutRequestStatusAfter: reservation.request?.status || null
-      }
-    });
+      buyerState.wallet.pointsBalance += paid;
+      // The refund comes back in the currency it went out in. Free coins that were spent used to come
+      // back as plain points, so a free coin spent on a paid image returned as money the buyer could
+      // gift on and a host could cash out. The split the seller clawback already uses decides how
+      // much of this refund is free again.
+      buyerState.wallet.freeCoinsRemaining = (buyerState.wallet.freeCoinsRemaining || 0) + provenance.freePart;
+      buyerState.wallet.updatedAtMs = nowMs;
+      this._appendLedgerSync({
+        uid: buyerUid, entryType, bucket: 'POINTS', delta: paid,
+        balanceAfter: buyerState.wallet.pointsBalance, idempotencyKey: key, referenceId: messageId,
+        description: `${label} (+${paid} نقطة)`,
+        metadata: {
+          messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
+          freePart: provenance.freePart, paidPart: provenance.paidPart,
+          // recoveredFromWithdrawable is only the part that left the withdrawable bucket, because the
+          // reconciliation replays the withdrawable balance from it; the reservation part is its own field.
+          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+          recoveredFromReservation: reservation.taken,
+          payoutRequestId: reservation.request?.id || null,
+          payoutRequestStatusAfter: reservation.request?.status || null
+        }
+      });
+    }
     if (recovered > 0) {
       // Only what came out of the earnings buckets is deducted here. The reservation part was already
       // taken out of reservedPayoutCoins by the helper, and deducting it twice would eat into what the
@@ -3934,18 +3952,32 @@ export class MemoryLedgerStore {
         metadata: { messageId, buyerUid, sellerUid: seller, cause }
       });
     }
+    if (buyerDeleted && recovered > 0) {
+      // The coins came out of the seller's earnings for content the platform removed, and there is
+      // no buyer wallet to pay them into, so they land in platform revenue rather than vanishing.
+      this._creditPlatformRevenueSync({
+        amount: recovered,
+        idempotencyKey: `${key}_recovered`,
+        referenceId: messageId,
+        description: `محتوى مدفوع أُزيل الإشراف واستُرد من البائع (${recovered} نقطة)`,
+        metadata: { messageId, buyerUid, sellerUid: seller, cause, buyerDeleted: true }
+      });
+    }
     this._auditSync({
       actorUid,
       action: cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND',
       targetId: buyerUid,
-      details: { messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
+      details: { messageId, sellerUid: seller, refunded: buyerDeleted ? 0 : paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause, buyerDeleted }
     });
     return {
       ok: true,
       refund: {
         buyerUid,
         sellerUid: seller,
-        refundedCoins: paid,
+        // A deleted buyer is credited nothing: what the clawback recovered is reported separately
+        // so the sweep can call it recovered instead of counting it as a refund paid out.
+        refundedCoins: buyerDeleted ? 0 : paid,
+        ...(buyerDeleted ? { buyerDeleted: true, recoveredCoins: recovered } : {}),
         recoveredFromSeller: recovered,
         absorbedByPlatform: absorbed,
         // Only present when a payout request was involved, so the shape stays the same for every
@@ -7708,7 +7740,11 @@ export class PostgresLedgerStore {
       // What the sweep could not pay is money the platform still owes a buyer, so it is named as
       // owed rather than left as a skipped row somebody has to notice.
       const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
-      return { messageId, refunds, skipped, owed: skipped, owedCoins };
+      // Same rule as the memory half: a buyer who deleted their account is not owed anything, and
+      // what the seller paid back is reported as recovered rather than as a refund paid out.
+      const recovered = refunds.filter((r) => r.buyerDeleted === true);
+      const recoveredCoins = recovered.reduce((total, row) => total + (Number(row.recoveredCoins) || 0), 0);
+      return { messageId, refunds, recovered, recoveredCoins, skipped, owed: skipped, owedCoins };
     });
   }
 
@@ -7865,7 +7901,31 @@ export class PostgresLedgerStore {
     // Coins paid back to a deleted account are coins nobody can spend, so the refund is refused
     // rather than credited into a wallet whose owner is gone.
     const buyerRow = await c.query(`SELECT deleted_at FROM users WHERE uid = $1`, [buyerUid]);
-    if (buyerRow.rowCount > 0 && buyerRow.rows[0].deleted_at) return { ok: false, reason: 'BUYER_DELETED' };
+    // Same rule as the memory half: a buyer-initiated refund has nowhere to land once the buyer is
+    // gone and stays refused, while a takedown still claws the seller back and books what it
+    // recovers to platform revenue instead of leaving the purchase reported as owed.
+    const buyerDeleted = buyerRow.rowCount > 0 && Boolean(buyerRow.rows[0].deleted_at);
+    if (buyerDeleted && cause !== 'TAKEDOWN') return { ok: false, reason: 'BUYER_DELETED' };
+    if (buyerDeleted) {
+      // Same reason as the memory half, and it has to be a ledger row here because the dedupe check
+      // above is a SELECT on idempotency_key. Zero delta: this row records the decision, it does not
+      // move a coin.
+      const markerWallet = await c.query(`SELECT points_balance FROM wallet_accounts WHERE uid = $1`, [buyerUid]);
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'MEDIA_TAKEDOWN_REFUND','POINTS',0,$3,$4,$5,$6,$7)
+         ON CONFLICT (idempotency_key) DO NOTHING`,
+        [
+          crypto.randomUUID(),
+          buyerUid,
+          Number(markerWallet.rows[0]?.points_balance || 0),
+          key,
+          messageId,
+          'استرداد محتوى مدفوع أُزيل الإشراف (صاحب الحساب محذوف، لم يُضف رصيد)',
+          JSON.stringify({ messageId, sellerUid: seller, cause, buyerDeleted: true, marker: true })
+        ]
+      );
+    }
     // Same rule as the memory half: the cap is about buyer-initiated refunds, not about content the
     // platform removed.
     if (cause !== 'TAKEDOWN') {
@@ -7911,29 +7971,31 @@ export class PostgresLedgerStore {
         ? 'استرداد ثمن محتوى مدفوع لم يصل'
         : 'استرداد ثمن محتوى مدفوع بموافقة الإدارة';
 
-    const bUpd = await c.query(
-      // Same rule as the memory half: the free part of the refund goes back to the free pool, so a
-      // refunded free coin cannot be gifted on and withdrawn as cash.
-      `UPDATE wallet_accounts
-         SET points_balance = points_balance + $1,
-             free_coins_remaining = free_coins_remaining + $2,
-             updated_at = NOW()
-       WHERE uid = $3 RETURNING points_balance`,
-      [paid, provenance.freePart, buyerUid]
-    );
-    await c.query(
-      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-       VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
-      [crypto.randomUUID(), buyerUid, entryType, paid, Number(bUpd.rows[0].points_balance), key, messageId,
-        `${label} (+${paid} نقطة)`,
-        JSON.stringify({
-          messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
-          freePart: provenance.freePart, paidPart: provenance.paidPart,
-          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
-          recoveredFromReservation: reservation.taken,
-          payoutRequestId: reservation.request?.id || null
-        })]
-    );
+    if (!buyerDeleted) {
+      const bUpd = await c.query(
+        // Same rule as the memory half: the free part of the refund goes back to the free pool, so a
+        // refunded free coin cannot be gifted on and withdrawn as cash.
+        `UPDATE wallet_accounts
+           SET points_balance = points_balance + $1,
+               free_coins_remaining = free_coins_remaining + $2,
+               updated_at = NOW()
+         WHERE uid = $3 RETURNING points_balance`,
+        [paid, provenance.freePart, buyerUid]
+      );
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
+        [crypto.randomUUID(), buyerUid, entryType, paid, Number(bUpd.rows[0].points_balance), key, messageId,
+          `${label} (+${paid} نقطة)`,
+          JSON.stringify({
+            messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
+            freePart: provenance.freePart, paidPart: provenance.paidPart,
+            recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+            recoveredFromReservation: reservation.taken,
+            payoutRequestId: reservation.request?.id || null
+          })]
+      );
+    }
     if (recovered > 0) {
       const sUpd = await c.query(
         `UPDATE wallet_accounts
@@ -7970,15 +8032,29 @@ export class PostgresLedgerStore {
           `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`, JSON.stringify({ messageId, buyerUid, sellerUid: seller, cause })]
       );
     }
+    if (buyerDeleted && recovered > 0) {
+      // The coins came out of the seller's earnings for content the platform removed and there is no
+      // buyer wallet to pay them into, so they land in platform revenue instead of vanishing.
+      await this._creditPlatformRevenueTx(c, {
+        amount: recovered,
+        idempotencyKey: `${key}_recovered`,
+        referenceId: messageId,
+        description: `محتوى مدفوع أُزيل الإشراف واستُرد من البائع (${recovered} نقطة)`,
+        metadata: { messageId, buyerUid, sellerUid: seller, cause, buyerDeleted: true }
+      });
+    }
     await c.query(
       `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
       [actorUid, cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND', buyerUid,
-        JSON.stringify({ messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
+        JSON.stringify({ messageId, sellerUid: seller, refunded: buyerDeleted ? 0 : paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause, buyerDeleted })]
     );
     return {
       ok: true,
       refund: {
-        buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed,
+        buyerUid, sellerUid: seller,
+        refundedCoins: buyerDeleted ? 0 : paid,
+        ...(buyerDeleted ? { buyerDeleted: true, recoveredCoins: recovered } : {}),
+        recoveredFromSeller: recovered, absorbedByPlatform: absorbed,
         ...(reservation.request
           ? { recoveredFromReservation: reservation.taken, payoutRequestId: reservation.request.id }
           : {})
