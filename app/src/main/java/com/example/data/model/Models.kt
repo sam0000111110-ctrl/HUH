@@ -219,6 +219,19 @@ data class StreamViewer(
     val name: String
 )
 
+/**
+ * A per-send identifier for a gift animation (H98).
+ *
+ * The overlay keys the sound and the confetti on identity, so two sends of the same gift have to
+ * look different to it. Pure and deterministic on its inputs so the rule can be tested: the time
+ * alone can repeat inside a millisecond, and a nonce alone can collide across sessions.
+ */
+object GiftSendId {
+    fun next(nowMs: Long, nonce: Int): String = "gift_${nowMs}_$nonce"
+
+    fun next(): String = next(System.currentTimeMillis(), (1000..9999).random())
+}
+
 data class GiftItem(
     val id: String,
     val name: String,
@@ -233,7 +246,16 @@ data class GiftItem(
     // res/raw when the file exists, and falls back to the emoji overlay when it does not.
     val animationKey: String = "",
     val soundKey: String = "",
-    val tier: String = "STANDARD"
+    val tier: String = "STANDARD",
+    /**
+     * Identifies this one send, not the gift in the catalog (H98).
+     *
+     * The overlay keys its sound on the sound name and its confetti on [id], and remote gifts were
+     * emitted with the constant id "remote_gift". So the second of two gifts inside the same three
+     * seconds was silent and got no burst: the app treated a second send as the same event. Every
+     * emission now carries its own id, and the overlay keys on this instead.
+     */
+    val sendId: String = ""
 )
 
 data class StreamMessage(
