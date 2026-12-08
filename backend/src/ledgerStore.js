@@ -53,6 +53,40 @@ export function resolveSettlementHoldMs(env = process.env) {
   return Math.floor(n * 3600 * 1000);
 }
 
+// Thirty days. Long enough for a finance team that wants a month of chargeback room, short enough
+// that a typo cannot hold a host's earnings for a year.
+export const MAX_PAYOUT_HOLD_HOURS = 720;
+
+/**
+ * The settlement hold the money path applies, in milliseconds.
+ *
+ * An operator override wins when it is a real number of hours - 0 disables the hold, which the env
+ * setting already allows - otherwise the env setting, then its 48-hour default. A deployment that
+ * never sets an override keeps exactly the hold it runs today, and the wallet summary and the
+ * payout check both come through here, so the number a host is shown and the number the payout is
+ * refused against cannot drift apart.
+ */
+export function resolvePayoutHoldMs({ overrideHours = null, env = process.env } = {}) {
+  const override = Number(overrideHours);
+  if (overrideHours !== null && overrideHours !== undefined && Number.isFinite(override) && override >= 0) {
+    return Math.floor(override * 3600 * 1000);
+  }
+  return resolveSettlementHoldMs(env);
+}
+
+/** Refuse a hold that is not a whole number of hours in range, rather than storing it as written. */
+function normalizePayoutHoldHours(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_PAYOUT_HOLD_HOURS) {
+    throw new CallEngineError(
+      'INVALID_PAYOUT_HOLD',
+      `فترة تسوية الأرباح يجب أن تكون عدداً صحيحاً من الساعات بين 0 و ${MAX_PAYOUT_HOLD_HOURS}`,
+      400
+    );
+  }
+  return n;
+}
+
 // ==========================================================
 // Broadcast badges: config-driven levels from broadcast hours + total views
 // ==========================================================
@@ -488,8 +522,12 @@ export class MemoryLedgerStore {
   } = {}) {
     this.mode = 'memory';
     this.now = nowProvider;
+    this.env = env;
     this.payoutHoldMs = payoutHoldMs;
+    // The env setting, resolved once. An operator override, when one is set, is applied per call by
+    // _payoutHoldMs so a change takes effect without a restart.
     this.settlementHoldMs = resolveSettlementHoldMs(env);
+    this.payoutHoldHoursOverride = null;
     this.ageVerificationProvider = ageVerificationProvider;
     this.bankKey = resolveBankEncryptionKey(env, createEphemeralKey());
     this.users = new Map();
@@ -922,11 +960,13 @@ export class MemoryLedgerStore {
   }
 
 
-  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent }) {
+  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
     return this._withLock(() => {
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : this.economyConfig.hostCommissionPercent;
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : this.economyConfig.agentCommissionPercent;
       const split = validateCommissionPair(nextHost, nextAgent);
+      const holdHours = payoutHoldHours !== undefined ? normalizePayoutHoldHours(payoutHoldHours) : null;
+      if (holdHours !== null) this.payoutHoldHoursOverride = holdHours;
       this.economyConfig = {
         ...this.economyConfig,
         ...split
@@ -935,7 +975,7 @@ export class MemoryLedgerStore {
         actorUid: reviewerUid,
         action: 'UPDATE_ECONOMY_CONFIG',
         targetId: 'economy_config',
-        details: split
+        details: holdHours === null ? split : { ...split, payoutHoldHours: holdHours }
       });
       return { ...this.economyConfig };
     });
@@ -2347,11 +2387,17 @@ export class MemoryLedgerStore {
    * `reservedPayoutCoins` is deliberately not subtracted here: creating a request already moves the
    * coins out of the earnings buckets and into that field, so the buckets never contain them.
    */
+  /** The hold in force right now: an operator override, else the env setting. */
+  _payoutHoldMs() {
+    return resolvePayoutHoldMs({ overrideHours: this.payoutHoldHoursOverride, env: this.env });
+  }
+
   _earningsAvailabilitySync(uid, wallet) {
     const totalEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+    const holdMs = this._payoutHoldMs();
     let unsettledCoins = 0;
-    if (this.settlementHoldMs > 0) {
-      const cutoff = this.now() - this.settlementHoldMs;
+    if (holdMs > 0) {
+      const cutoff = this.now() - holdMs;
       for (const e of this.ledger) {
         if (e.uid === uid && (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS') &&
             e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) unsettledCoins += e.delta;
@@ -2360,7 +2406,7 @@ export class MemoryLedgerStore {
     return {
       availableEarningsCoins: Math.max(0, totalEarnings - unsettledCoins),
       unsettledCoins,
-      settlementHoldHours: Math.round(this.settlementHoldMs / 3600000)
+      settlementHoldHours: Math.round(holdMs / 3600000)
     };
   }
 
@@ -2401,11 +2447,11 @@ export class MemoryLedgerStore {
       if (availableEarnings < coins) {
         throw new CallEngineError(unsettled > 0 && totalEarnings >= coins ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',
           unsettled > 0 && totalEarnings >= coins
-            ? `جزء من أرباحك لا يزال في فترة التسوية (${Math.round(this.settlementHoldMs / 3600000)} ساعة). المتاح للسحب الآن أقل من المطلوب.`
+            ? `جزء من أرباحك لا يزال في فترة التسوية (${availability.settlementHoldHours} ساعة). المتاح للسحب الآن أقل من المطلوب.`
             : 'رصيد الأرباح القابل للسحب غير كافٍ', 402, {
           availableEarnings,
           unsettledCoins: unsettled,
-          settlementHoldHours: Math.round(this.settlementHoldMs / 3600000),
+          settlementHoldHours: availability.settlementHoldHours,
           requested: coins
         });
       }
@@ -3625,6 +3671,11 @@ export class PostgresLedgerStore {
       coinsPerUsd: Number(r.coins_per_usd ?? COINS_PER_USD),
       minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
       payoutHoldHours: Number(r.payout_hold_hours ?? PAYOUT_HOLD_HOURS),
+      // The operator override for the settlement hold. The column arrives with its own migration, so
+      // a database without it reads undefined here and the hold falls back to the env setting.
+      payoutHoldHoursOverride: r.payout_hold_hours_override === undefined || r.payout_hold_hours_override === null
+        ? null
+        : Number(r.payout_hold_hours_override),
       dailyFreeRewardCapCoins: Number(r.daily_free_reward_cap_coins ?? DAILY_FREE_REWARD_CAP_COINS)
     };
   }
@@ -4666,9 +4717,11 @@ export class PostgresLedgerStore {
    */
   async _earningsAvailabilityTx(c, uid, wallet) {
     const earningsCoins = (wallet.hostEarningsCoins || 0) + (wallet.subAgentsEarningsCoins || 0);
+    const config = await this._getEconomyConfigTx(c);
+    const holdMs = resolvePayoutHoldMs({ overrideHours: config.payoutHoldHoursOverride, env: this.env });
     let unsettledCoins = 0;
-    if (this.settlementHoldMs > 0) {
-      const cutoffIso = new Date(this.now() - this.settlementHoldMs).toISOString();
+    if (holdMs > 0) {
+      const cutoffIso = new Date(this.now() - holdMs).toISOString();
       const uRes = await c.query(
         `SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries
          WHERE uid = $1 AND bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS') AND delta > 0
@@ -4680,7 +4733,7 @@ export class PostgresLedgerStore {
     return {
       availableEarningsCoins: Math.max(0, earningsCoins - unsettledCoins),
       unsettledCoins,
-      settlementHoldHours: Math.round(this.settlementHoldMs / 3600000)
+      settlementHoldHours: Math.round(holdMs / 3600000)
     };
   }
 
@@ -5738,8 +5791,8 @@ export class PostgresLedgerStore {
       if (avail < coins) {
         const settling = unsettled > 0 && total >= coins;
         throw new CallEngineError(settling ? 'EARNINGS_SETTLING' : 'INSUFFICIENT_EARNINGS',
-          settling ? `جزء من أرباحك لا يزال في فترة التسوية (${Math.round(this.settlementHoldMs / 3600000)} ساعة). المتاح للسحب الآن أقل من المطلوب.` : 'رصيد الأرباح غير كافٍ', 402,
-          { availableEarnings: avail, unsettledCoins: unsettled, settlementHoldHours: Math.round(this.settlementHoldMs / 3600000), requested: coins });
+          settling ? `جزء من أرباحك لا يزال في فترة التسوية (${availability.settlementHoldHours} ساعة). المتاح للسحب الآن أقل من المطلوب.` : 'رصيد الأرباح غير كافٍ', 402,
+          { availableEarnings: avail, unsettledCoins: unsettled, settlementHoldHours: availability.settlementHoldHours, requested: coins });
       }
 
       let rem = coins;
