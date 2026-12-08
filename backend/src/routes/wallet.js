@@ -70,7 +70,7 @@ export function createWalletRoutes({
       if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
         throw new CallEngineError('INVALID_REQUEST', 'معرّف المحادثة والرسالة مطلوبان', 400);
       }
-      const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId });
+      const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId, buyerUid: user.uid });
       const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed });
       if (result.status === 'REFUNDED') {
         // The money is back; the copies the buyer was handed have to go too, or the refund hides a
@@ -361,18 +361,49 @@ export function createWalletRoutes({
           const tierPath = tierPaths[nextStage - 1] || mediaStoragePath;
           // Deliver this stage's tier only after its money moved. The final stage lands
           // on the canonical chat path; earlier tiers get a _t{stage} suffix.
-          const delivery = paidMediaDeliverer
-            ? await paidMediaDeliverer({
-                adminBridge,
-                fetchImpl,
-                mediaUri,
-                mediaStoragePath: tierPath,
-                chatId,
+          let delivery;
+          try {
+            delivery = paidMediaDeliverer
+              ? await paidMediaDeliverer({
+                  adminBridge,
+                  fetchImpl,
+                  mediaUri,
+                  mediaStoragePath: tierPath,
+                  chatId,
+                  sellerUid,
+                  messageId,
+                  objectSuffix: isFinalStage ? '' : `_t${nextStage}`
+                })
+              : { mediaUri };
+          } catch (deliveryError) {
+            // The money for this stage has already moved and the loop variable has not caught up
+            // yet, so the numbers come from the charge that happened, not from chargedStages. A
+            // buyer whose coins were taken has to be able to see that, and to ask for them back,
+            // without the message ever having been marked unlocked.
+            // Recorded where the retry cannot trip over it: never in chargedStages, because a
+            // retry that sees requestedStage <= chargedStages takes the duplicate path and answers
+            // 200 without ever delivering the missing tier. The marker is what tells a refund that
+            // this stage was charged and never arrived.
+            await adminBridge.setDocument({
+              path: unlockDocPath,
+              fields: {
+                buyerUid: user.uid,
                 sellerUid,
                 messageId,
-                objectSuffix: isFinalStage ? '' : `_t${nextStage}`
-              })
-            : { mediaUri };
+                undeliveredStage: nextStage,
+                undeliveredAtMs: Date.now(),
+                undeliveredCoins: stageTarget(nextStage)
+              }
+            }).catch(() => {});
+            return sendJson(res, 502, {
+              error: 'MEDIA_DELIVERY_FAILED',
+              message: 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.',
+              chargedStages: nextStage,
+              chargedTotal: stageTarget(nextStage),
+              priceCoins: lockedPriceCoins,
+              ...(await activeLedger.getWalletSummary(user.uid, 5))
+            });
+          }
           chargedStages = nextStage;
           await adminBridge.setDocument({
             path: `private_chats/${chatId}/messages/${messageId}`,
@@ -387,6 +418,10 @@ export function createWalletRoutes({
               lockedPriceCoins,
               chargedStages,
               chargedTotal: stageTarget(chargedStages),
+              // The stage arrived, so nothing is owed for it any more.
+              undeliveredStage: null,
+              undeliveredAtMs: null,
+              undeliveredCoins: 0,
               updatedAtMs: Date.now()
             }
           });
@@ -425,21 +460,56 @@ export function createWalletRoutes({
       // prefix clients can never read, so the backend copies the object into the chat
       // path and hands the buyer a fresh download URL for the copy. The unlock is
       // idempotent per buyer, so a failed delivery can be retried without a double charge.
-      const delivery = paidMediaDeliverer
-        ? await paidMediaDeliverer({
-            adminBridge,
-            fetchImpl,
-            mediaUri,
-            mediaStoragePath,
-            chatId,
+      let delivery;
+      try {
+        delivery = paidMediaDeliverer
+          ? await paidMediaDeliverer({
+              adminBridge,
+              fetchImpl,
+              mediaUri,
+              mediaStoragePath,
+              chatId,
+              sellerUid,
+              messageId
+            })
+          : { mediaUri };
+      } catch (deliveryError) {
+        // This path has no stages: the whole price was charged in one entry. chargedStages is 0
+        // because no stage model applies here, and chargedTotal is the coins that actually left
+        // the buyer's balance, which is the number a refund has to be based on.
+        await adminBridge.setDocument({
+          path: unlockDocPath,
+          fields: {
+            buyerUid: user.uid,
             sellerUid,
-            messageId
-          })
-        : { mediaUri };
+            messageId,
+            lockedPriceCoins,
+            undeliveredStage: 0,
+            undeliveredAtMs: Date.now(),
+            undeliveredCoins: lockedPriceCoins
+          }
+        }).catch(() => {});
+        return sendJson(res, 502, {
+          error: 'MEDIA_DELIVERY_FAILED',
+          message: 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.',
+          chargedStages: 0,
+          chargedTotal: lockedPriceCoins,
+          priceCoins: lockedPriceCoins,
+          ...(await activeLedger.getWalletSummary(user.uid, 5))
+        });
+      }
       await adminBridge.setDocument({
         path: `private_chats/${chatId}/messages/${messageId}`,
         fields: { mediaUri: delivery.mediaUri, isUnlocked: true }
       });
+      if (progress) {
+        // A retry that delivered has nothing owed against it. No document is created here for a
+        // purchase that never failed.
+        await adminBridge.setDocument({
+          path: unlockDocPath,
+          fields: { undeliveredStage: null, undeliveredAtMs: null, undeliveredCoins: 0 }
+        }).catch(() => {});
+      }
       const summary = await activeLedger.getWalletSummary(user.uid, 5);
       return sendJson(res, 200, {
         ...summary,
