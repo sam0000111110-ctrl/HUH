@@ -217,12 +217,21 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     assert.equal(hostRole.status, 200);
 
     // agent_1 recruits host_1 as sub-member under agency
+    // A sub-agent is recruited as a new identity, and the host is then attributed to it. Naming the
+    // host's own uid here was the shortcut that let an agency adopt an existing account, and it is
+    // refused now; the attribution route is the one that binds an existing host and checks who owns
+    // the agency.
     const recruit = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:agent_1', {
-      subAgentUid: 'host_1',
-      subAgentName: 'المضيفة هدى',
+      subAgentName: 'الوكيلة هدى',
       country: 'EG'
     });
     assert.equal(recruit.status, 201);
+    const recruitedSubUid = recruit.json.membership.uid;
+    const attribution = await api(srv.baseUrl, 'POST', `/api/agency/hosts/host_1/attribution`, 'u:agent_1', {
+      subAgentUid: recruitedSubUid
+    });
+    assert.equal(attribution.status, 200);
+    assert.equal(attribution.json.user.subAgentUid, recruitedSubUid);
 
     // Buyer purchases 1400 coins (pkg_1200) and sends two 600-coin gift_rocket gifts (1200 total) to host_1
     await api(srv.baseUrl, 'POST', '/api/billing/verify-play-purchase', 'u:sender_1', {

@@ -463,10 +463,14 @@ function createStatefulPgHarness() {
       return { rowCount: 1, rows: [] };
     }
     if (q.startsWith('UPDATE users SET host_status = CASE WHEN is_host = FALSE')) {
-      const [cleanAgency, uid] = params;
+      const [cleanAgency, uid, recruiterAgencyId = null, attributedSubAgent = null] = params;
       const u = state.users.get(uid);
       if (!u.is_host && u.host_status !== 'APPROVED') u.host_status = 'PENDING';
       if (cleanAgency) u.agency_name = cleanAgency;
+      // The application carries the attribution its code resolved to. COALESCE keeps the one the
+      // host already had, so a second application with a different code changes nothing.
+      if (recruiterAgencyId) u.agency_id = u.agency_id || recruiterAgencyId;
+      u.sub_agent_uid = u.sub_agent_uid || attributedSubAgent || null;
       return { rowCount: 1, rows: [{ ...u }] };
     }
     if (q.startsWith('UPDATE users SET is_agent = COALESCE')) {
@@ -775,9 +779,23 @@ function createStatefulPgHarness() {
       const cnt = Array.from(state.agencyMemberships.values()).filter((m) => m.parent_agent_uid === params[0]).length;
       return { rowCount: 1, rows: [{ cnt }] };
     }
+    if (q.startsWith('SELECT parent_agent_uid, commission_percent FROM agency_memberships WHERE uid = $1')) {
+      const m = state.agencyMemberships.get(params[0]);
+      return { rowCount: m ? 1 : 0, rows: m ? [{ parent_agent_uid: m.parent_agent_uid, commission_percent: m.commission_percent }] : [] };
+    }
     if (q.startsWith('SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1')) {
       const m = state.agencyMemberships.get(params[0]);
       return { rowCount: m ? 1 : 0, rows: m ? [{ parent_agent_uid: m.parent_agent_uid }] : [] };
+    }
+    // A host's attribution is resolved from the code the applicant typed: the code belongs to a
+    // user, and that user must hold a membership row, because the membership row is the table
+    // attribution lives in. The harness models both, so the join is answered for real.
+    if (q.startsWith('SELECT u.uid, m.agency_id FROM users u JOIN agency_memberships m')) {
+      const [code, excludeUid] = params;
+      const owner = Array.from(state.users.values()).find((u) => u.referral_code === code && u.uid !== excludeUid);
+      const membership = owner ? state.agencyMemberships.get(owner.uid) : null;
+      if (!owner || !membership) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [{ uid: owner.uid, agency_id: membership.agency_id }] };
     }
 
     // Age verifications
@@ -1313,12 +1331,14 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   assert.equal(promotedHost.hostStatus, 'APPROVED');
   assert.equal(promotedHost.agencyName, 'وكالة النخبة');
 
-  await store.recruitSubAgent({
-    agentUid: 'agent_c1',
-    subAgentUid: 'host_c1',
-    subAgentName: 'مضيف العقد',
-    country: 'SA'
-  });
+  // The host is attributed the way production does it: the agency recruits a sub-agent, and the
+  // host applies with that sub-agent's code, which writes the membership row. Handing recruit a
+  // ready-made account was the shortcut the hijack fix refuses.
+  const recruitedC1 = await store.recruitSubAgent({ agentUid: 'agent_c1', subAgentName: 'وكيل فرعي للعقد', country: 'SA' });
+  const subC1Code = (await store.ensureUser({ uid: recruitedC1.membership.uid })).user.referralCode;
+  const attributedC1 = await store.applyForHost({ uid: 'host_c1', agentCode: subC1Code });
+  assert.equal(attributedC1.agentCodeOutcome, 'APPLIED');
+  assert.equal((await store.ensureUser({ uid: 'host_c1' })).user.subAgentUid, recruitedC1.membership.uid);
 
   // 3. Age verification submit + review writes REVIEW_AGE_VERIFICATION audit log
   await store.submitAgeVerification({
