@@ -4,6 +4,7 @@ import { analyzeLedgerForAbuse, resolveMonitorConfig, MONITORED_ENTRY_TYPES } fr
 import { AuthoritativeCallEngine, CallEngineError, CLIENT_END_STATUSES } from './callEngine.js';
 import { LiveKitRoomClient, verifyHs256Jwt, verifyLivekitWebhook } from './livekitJwt.js';
 import { PAID_VIDEO_BOUNDS_DOC_PATH, paidVideoBoundsForPublish } from './paidVideo.js';
+import { deletionMoneyNotice, authDeletionNotice } from './accountDeletionCopy.js';
 import { resolveCallReliabilityConfig } from './callReliability.js';
 import { CallTelemetryStore } from './callTelemetry.js';
 import { CallStateSweeper } from './callStateMachine.js';
@@ -1395,6 +1396,10 @@ export function createCallServer({
       }
 
       if (method === 'DELETE' && pathname === '/api/account') {
+        // What the account is holding, read while it still exists. The deletion is not blocked by
+        // any of it: the person asked to leave, and refusing to let them because they have coins
+        // would trap them. They are told, in their own numbers, what goes with the account.
+        const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: user.uid })).catch(() => null);
         await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
         const deletedRes = await activeLedger.deleteUserAccount({ uid: user.uid });
         // The Auth record itself is deleted, not just disabled: a disabled record keeps the address
@@ -1423,12 +1428,42 @@ export function createCallServer({
         // at, and their stream, call, report and unlock documents. A stream chat still under
         // review stays until the report is closed, and the count is written to the audit log.
         const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
+        // Whether the person can still sign in is the one thing this response must not leave
+        // implied. A deployment with no Firebase Admin service account cannot delete the Auth
+        // record, so the data is gone and the login is not; the response says that in words, and
+        // the same state goes into the audit row so an admin sees it long after this call.
+        const authState = authDeletionNotice(authDeletion);
         if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
           await Promise.resolve(
-            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup, documents: accountDocuments, profile: profileAnonymization } })
+            activeLedger.recordAccountDeletionCleanup({
+              uid: user.uid,
+              details: {
+                ...contentCleanup,
+                friends: friendCleanup,
+                documents: accountDocuments,
+                profile: profileAnonymization,
+                auth: {
+                  authRecordGone: authState.authRecordGone,
+                  signInStillPossible: authState.signInStillPossible,
+                  reason: (authDeletion && authDeletion.reason) || null,
+                  configured: authDeletion && authDeletion.configured !== false
+                }
+              }
+            })
           ).catch(() => {});
         }
-        return sendJson(res, 200, { ...deletedRes, authDeletion, mediaCleanup, contentCleanup, friendCleanup, accountDocuments, profileAnonymization });
+        return sendJson(res, 200, {
+          ...deletedRes,
+          authDeletion,
+          mediaCleanup,
+          contentCleanup,
+          friendCleanup,
+          accountDocuments,
+          profileAnonymization,
+          moneyLeftBehind,
+          moneyLeftBehindNotice: deletionMoneyNotice(moneyLeftBehind),
+          ...authState
+        });
       }
 
       // ==========================================================

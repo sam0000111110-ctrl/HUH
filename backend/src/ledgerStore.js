@@ -3536,6 +3536,36 @@ export class MemoryLedgerStore {
     return this._withLock(() => Array.from(this.blocks.get(uid) || []));
   }
 
+  /**
+   * What the account is holding at the moment it is deleted, read before the deletion runs.
+   *
+   * The confirmation used to say nothing about money, so a person could delete an account holding
+   * coins, withdrawable earnings or a payout under review without being told any of it went with
+   * them. This is a read: it never blocks the deletion and never changes a balance.
+   */
+  async getAccountDeletionMoneySummary({ uid }) {
+    return this._withLock(() => {
+      const { wallet } = this._ensureUserSync({ uid });
+      const openPayouts = Array.from(this.payoutRequests.values())
+        .filter((r) => r.uid === uid && (r.status === 'PENDING_REVIEW' || r.status === 'APPROVED'));
+      const pendingRefunds = Array.from(this.paidMediaRefundRequests.values())
+        .filter((r) => r.buyerUid === uid && r.status === 'PENDING');
+      return {
+        pointsBalance: Number(wallet.pointsBalance || 0),
+        heldCoins: Number(wallet.heldCoins || 0),
+        freeCoinsRemaining: Number(wallet.freeCoinsRemaining || 0),
+        hostEarningsCoins: Number(wallet.hostEarningsCoins || 0),
+        subAgentsEarningsCoins: Number(wallet.subAgentsEarningsCoins || 0),
+        withdrawableEarningsCoins:
+          Number(wallet.hostEarningsWithdrawableCoins || 0) + Number(wallet.subAgentsEarningsWithdrawableCoins || 0),
+        reservedPayoutCoins: Number(wallet.reservedPayoutCoins || 0),
+        debtCoins: Number(wallet.debtCoins || 0),
+        openPayoutRequests: openPayouts.length,
+        pendingRefundRequests: pendingRefunds.length
+      };
+    });
+  }
+
   async deleteUserAccount({ uid }) {
     return this._withLock(() => {
       const user = this.users.get(uid);
@@ -7533,6 +7563,38 @@ export class PostgresLedgerStore {
   async getBlockedUsers(uid) {
     const res = await this.pool.query(`SELECT blocked_uid FROM user_blocks WHERE blocker_uid=$1`, [uid]);
     return res.rows.map((r) => r.blocked_uid);
+  }
+
+  /** The same summary on the Postgres side: wallet, open payouts and pending media refunds. */
+  async getAccountDeletionMoneySummary({ uid }) {
+    return this._withTx(async (c) => {
+      const wRes = await c.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [uid]);
+      const pRes = await c.query(
+        `SELECT count(*)::int AS n, COALESCE(SUM(amount_coins), 0)::bigint AS coins
+           FROM payout_requests WHERE uid = $1 AND status IN ('PENDING_REVIEW','APPROVED')`,
+        [uid]
+      );
+      const rRes = await c.query(
+        `SELECT count(*)::int AS n FROM media_refund_requests WHERE buyer_uid = $1 AND status = 'PENDING'`,
+        [uid]
+      );
+      const wallet = wRes.rowCount ? this._mapWallet(wRes.rows[0]) : {};
+      const payout = pRes.rows[0] || {};
+      const refunds = rRes.rows[0] || {};
+      return {
+        pointsBalance: Number(wallet.pointsBalance || 0),
+        heldCoins: Number(wallet.heldCoins || 0),
+        freeCoinsRemaining: Number(wallet.freeCoinsRemaining || 0),
+        hostEarningsCoins: Number(wallet.hostEarningsCoins || 0),
+        subAgentsEarningsCoins: Number(wallet.subAgentsEarningsCoins || 0),
+        withdrawableEarningsCoins:
+          Number(wallet.hostEarningsWithdrawableCoins || 0) + Number(wallet.subAgentsEarningsWithdrawableCoins || 0),
+        reservedPayoutCoins: Number(wallet.reservedPayoutCoins || 0),
+        debtCoins: Number(wallet.debtCoins || 0),
+        openPayoutRequests: Number(payout.n || 0),
+        pendingRefundRequests: Number(refunds.n || 0)
+      };
+    });
   }
 
   async deleteUserAccount({ uid }) {

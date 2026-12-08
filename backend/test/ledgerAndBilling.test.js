@@ -361,6 +361,36 @@ test('Atomic gift splits host earnings and parent agency commission and supports
   }
 });
 
+test('deleting an account says what money is left behind, and the deletion is not blocked by it', async () => {
+  const srv = await startTestServer();
+  try {
+    const { wallet } = srv.ledger._ensureUserSync({ uid: 'u_leaver' });
+    wallet.pointsBalance = 750;
+    wallet.hostEarningsCoins = 400;
+    wallet.hostEarningsWithdrawableCoins = 400;
+
+    const del = await api(srv.baseUrl, 'DELETE', '/api/account', 'u:u_leaver');
+
+    assert.equal(del.status, 200, 'money in the wallet does not stop the person leaving');
+    assert.equal(del.json.deleted, true);
+    assert.equal(del.json.moneyLeftBehind.pointsBalance, 750);
+    assert.equal(del.json.moneyLeftBehind.withdrawableEarningsCoins, 400);
+    assert.match(del.json.moneyLeftBehindNotice, /750/, 'the notice carries the wallet number');
+    assert.match(del.json.moneyLeftBehindNotice, /400/, 'and the earnings number');
+    assert.equal(del.json.authRecordGone, false, 'this test server has no Admin service account');
+    assert.equal(del.json.signInStillPossible, true, 'so the record is still there and the person can sign in');
+    assert.match(del.json.authNotice, /Firebase Admin/, 'the response names what closes it');
+
+    // The same state has to outlive this response: an admin reads it from the deletion audit row.
+    const logs = await srv.ledger.getAuditLogs({ action: 'ACCOUNT_CONTENT_CLEANUP', targetId: 'u_leaver' });
+    assert.equal(logs.length > 0, true, 'the deletion wrote its cleanup row');
+    assert.equal(logs[0].details.auth.signInStillPossible, true);
+    assert.equal(logs[0].details.auth.authRecordGone, false);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('Moderation reports, user blocks, and account deletion endpoints work safely', async () => {
   const srv = await startTestServer();
   try {
