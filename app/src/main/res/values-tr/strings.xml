@@ -550,6 +550,8 @@
     <string name="admq_age_line">Doğum tarihi: %1$s • Hesaplanan yaş: %2$d</string>
     <string name="admq_age_approve">18+ onayla</string>
     <string name="admq_reject">Reddet</string>
+    <string name="admq_approve_payout">Çekimi onayla</string>
+    <string name="admq_approve_first">Birinci adım: talebi onaylayın. Ödendi olarak işaretleme ancak bundan sonra görünür, çünkü talep incelemedeyken sunucu PAID isteğini reddeder</string>
     <string name="admq_wire_ref_label">Banka havalesi referansı (ödendi olarak onaylarken)</string>
     <string name="admq_wire_ref_hint">Örnek: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Şu anda ödeme isteği yok</string>

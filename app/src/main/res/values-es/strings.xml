@@ -550,6 +550,8 @@
     <string name="admq_age_line">Fecha de nacimiento: %1$s • Edad calculada: %2$d años</string>
     <string name="admq_age_approve">Aprobar +18</string>
     <string name="admq_reject">Rechazar</string>
+    <string name="admq_approve_payout">Aprobar el retiro</string>
+    <string name="admq_approve_first">Primer paso: aprobar la solicitud. Marcar como pagado solo aparece después, porque el servidor rechaza PAID mientras la solicitud sigue en revisión</string>
     <string name="admq_wire_ref_label">Referencia de transferencia bancaria (al aprobar como pagado)</string>
     <string name="admq_wire_ref_hint">Ejemplo: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">No hay solicitudes de retiro ahora</string>

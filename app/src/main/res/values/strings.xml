@@ -550,6 +550,8 @@
     <string name="admq_age_line">تاريخ الميلاد: %1$s • العمر المحسوب: %2$d سنة</string>
     <string name="admq_age_approve">اعتماد +18</string>
     <string name="admq_reject">رفض</string>
+    <string name="admq_approve_payout">اعتماد السحب</string>
+    <string name="admq_approve_first">الخطوة الأولى: اعتماد الطلب. زر تأكيد الصرف يظهر بعد الاعتماد فقط، لأن الخادم يرفض تسجيله كمدفوع وهو ما زال قيد المراجعة</string>
     <string name="admq_wire_ref_label">مرجع التحويل البنكي (عند الاعتماد كمدفوع)</string>
     <string name="admq_wire_ref_hint">مثال: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">لا توجد طلبات سحب أرباح حالياً</string>

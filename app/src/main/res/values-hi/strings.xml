@@ -550,6 +550,8 @@
     <string name="admq_age_line">जन्म तिथि: %1$s • गणना की गई आयु: %2$d वर्ष</string>
     <string name="admq_age_approve">18+ स्वीकृत करें</string>
     <string name="admq_reject">अस्वीकार करें</string>
+    <string name="admq_approve_payout">निकासी स्वीकृत करें</string>
+    <string name="admq_approve_first">पहला चरण: अनुरोध स्वीकृत करें। भुगतान हुआ के रूप में चिह्नित करना उसके बाद ही दिखता है, क्योंकि अनुरोध समीक्षा में रहते हुए सर्वर PAID अस्वीकार करता है</string>
     <string name="admq_wire_ref_label">बैंक ट्रांसफ़र संदर्भ (भुगतान के रूप में स्वीकृत करते समय)</string>
     <string name="admq_wire_ref_hint">उदाहरण: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">अभी कोई भुगतान अनुरोध नहीं</string>

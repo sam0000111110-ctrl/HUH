@@ -550,6 +550,8 @@
     <string name="admq_age_line">Дата рождения: %1$s • Расчётный возраст: %2$d лет</string>
     <string name="admq_age_approve">Подтвердить 18+</string>
     <string name="admq_reject">Отклонить</string>
+    <string name="admq_approve_payout">Одобрить выплату</string>
+    <string name="admq_approve_first">Первый шаг: одобрить заявку. Отметка «выплачено» появляется только после этого, потому что сервер отклоняет PAID, пока заявка на рассмотрении</string>
     <string name="admq_wire_ref_label">Ссылка на банковский перевод (при подтверждении оплаты)</string>
     <string name="admq_wire_ref_hint">Пример: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Сейчас нет заявок на выплату</string>

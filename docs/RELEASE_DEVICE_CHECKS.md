@@ -138,6 +138,7 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 | # | Screen | Do | Expect |
 |---|---|---|---|
 | 51 | Profile, agency card, the reserved line | As a host with a withdrawal in progress, open the profile and read the agency card. Then, as a host with nothing reserved, open the same card | With something reserved, a line under the personal earnings reads "محجوز للسحب: N" and N is the amount the payout screen is holding back. With nothing reserved the line is absent, not shown as zero. The balance above it comes from the same wallet response, so the reserved amount can never look larger than the balance |
+| 52 | Admin dashboard, payouts queue | As an admin with payout review rights, open a request that is still pending review, then one that is already approved | The pending row offers اعتماد and رفض فقط, with no way to mark it paid. After approving, the same row shows the bank reference field and تأكيد الصرف. If a paid submit is refused, the server's own reason appears as the notice rather than a generic failure |
 
 ## What this list does not cover
 

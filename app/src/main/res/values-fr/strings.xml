@@ -550,6 +550,8 @@
     <string name="admq_age_line">Date de naissance : %1$s • Âge calculé : %2$d ans</string>
     <string name="admq_age_approve">Approuver 18+</string>
     <string name="admq_reject">Rejeter</string>
+    <string name="admq_approve_payout">Approuver le retrait</string>
+    <string name="admq_approve_first">Première étape : approuver la demande. Le marquage comme payé n’apparaît qu’ensuite, car le serveur refuse PAID tant que la demande est en cours d’examen</string>
     <string name="admq_wire_ref_label">Référence du virement (lors de l\'approbation comme payé)</string>
     <string name="admq_wire_ref_hint">Exemple : WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Aucune demande de retrait pour l\'instant</string>
