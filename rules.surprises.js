@@ -73,7 +73,9 @@ async function check(label, expect, fn) {
   // The stream row is written by the backend; a client create is refused.
   await check("non-host creates a stream doc naming themself host", false, () =>
     setDoc(doc(db(CAROL), "streams", "s_carol"), { hostId: CAROL, title: "Carol live", status: "LIVE" }));
-  await check("stranger creates a call doc ringing bob", true, () =>
+  // Flipped: a call now needs the callee's users document, a callerName that matches the caller's own
+  // profile, and no block in either direction. This row has none of them, so it is refused.
+  await check("stranger creates a call doc ringing bob", false, () =>
     setDoc(doc(db(CAROL), "calls", "c1"), { callerId: CAROL, calleeId: BOB, callType: "AUDIO", roomName: "room_x", status: "DIALING" }));
   await check("callee's ring listener query (calleeId==me, status==DIALING)", true, () =>
     getDocs(query(collection(db(BOB), "calls"), where("calleeId", "==", BOB), where("status", "==", "DIALING"))));
@@ -96,8 +98,12 @@ async function check(label, expect, fn) {
     setDoc(doc(db(CAROL), "streams", "s1", "messages", "sm1"), {
       senderId: CAROL, senderName: "Carol", originalText: "hi", senderLevel: 99, timestamp: new Date(),
     }));
-  await check("owner deletes own users doc", true, () => deleteDoc(doc(db(CAROL), "users", CAROL)));
-  await check("after deleting it, carol posts a stream message under alice's name", true, () =>
+  // Flipped: a users document cannot be deleted by anyone. The server anonymises it in place through
+  // the Admin SDK, and an admin-only delete would reopen the hole for that uid.
+  await check("owner deletes own users doc", false, () => deleteDoc(doc(db(CAROL), "users", CAROL)));
+  // Flipped: with the profile gone there is no name to post under, and the escape that let a missing
+  // document through is what made this work.
+  await check("after deleting it, carol posts a stream message under alice's name", false, () =>
     setDoc(doc(db(CAROL), "streams", "s1", "messages", "sm2"), {
       senderId: CAROL, senderName: "Alice", originalText: "I am alice", timestamp: new Date(),
     }));
