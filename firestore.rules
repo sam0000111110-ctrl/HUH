@@ -292,7 +292,21 @@ service cloud.firestore {
           (request.resource.data.mediaTierPaths.size() < 1 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[0], chatId, request.resource.data.senderId, messageId)) &&
           (request.resource.data.mediaTierPaths.size() < 2 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[1], chatId, request.resource.data.senderId, messageId)) &&
           (request.resource.data.mediaTierPaths.size() < 3 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[2], chatId, request.resource.data.senderId, messageId)) &&
-          (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId))));
+          (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId)))) &&
+        // Server-owned fields are not the sender's to write when the message is created. The sender
+        // may delete their own message, so without this they delete a refunded paid message and
+        // re-create it at the same id with isUnlocked true and unlockRevoked false, and the
+        // purchase the refund ended is live again.
+        (!request.resource.data.keys().hasAny(['isUnlocked']) || request.resource.data.isUnlocked == false) &&
+        !request.resource.data.keys().hasAny(['unlockRevoked']) &&
+        (!request.resource.data.keys().hasAny(['deleted']) || request.resource.data.deleted == false) &&
+        // A paid listing is created unpaid: priced, and with nothing recorded about delivery.
+        (!request.resource.data.keys().hasAny(['hasPaidMedia']) ||
+         request.resource.data.hasPaidMedia == false ||
+         (request.resource.data.hasPaidMedia == true &&
+          request.resource.data.mediaPriceCoins is int &&
+          request.resource.data.mediaPriceCoins > 0)) &&
+        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt', 'unlockRevokePendingPaths']);
       // Only the translation may change after a message is written, and it is an allowlist rather
       // than a list of forbidden fields: the denylist this replaces named the server-owned fields
       // one by one, so every field added later - unlockRevoked, deleted, deliveredStage - was
