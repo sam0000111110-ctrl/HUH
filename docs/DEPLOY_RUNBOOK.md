@@ -1,0 +1,265 @@
+# Deploy runbook: one VPS, from nothing to a working API
+
+This is the ordered version of what the repo already enforces in code. Everything below is read out of the tree at the commit it was written on: the environment validator, the migration runner, the server's own startup path, and the Gradle file that sets the app's API address. Where a value can only be known once the VPS exists, there is a marked blank instead of a guess.
+
+Nothing in this file is a secret. Keys, passwords and tokens stay in the environment file on the server and are never committed.
+
+Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID>`. Fill them as you go.
+
+## 0. What has to exist before the first command
+
+- A domain you control. The DNS record is the only step that happens at the registrar, not on the server.
+- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:153`).
+- A Postgres database. It can be on the same VPS or managed.
+- A Firebase project, a LiveKit project, a Google Play service account with the `androidpublisher` scope, and either a moderation provider key or a deliberate decision to run keyword-only moderation.
+- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`app/build.gradle.kts:18`, see step 5).
+
+## 1. What the server reads from the environment
+
+The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:124`), which runs when `NODE_ENV=production` (`backend/src/server.js:3241`) and aborts the process when anything in the first group is missing. The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
+
+### 1a. Required in production (`backend/src/hardening.js:127`)
+
+| Variable | What it is | Checked |
+|---|---|---|
+| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (`hardening.js:133`) |
+| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (`:134`) |
+| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (`:134`) |
+| `FIREBASE_PROJECT_ID` | Must match the Android app's Firebase project | Placeholder values rejected (`:134`) |
+| `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (`:137`) |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Service account JSON for Play verification | Must be non-empty |
+
+One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, or `OPENAI_API_KEY`, unless you set `MODERATION_PROVIDER=heuristic_local` to accept keyword-only moderation out loud (`hardening.js:140-150`). Without either, every image sample comes back CLEAN, which is a silent no-op in front of the content Play reviews.
+
+### 1b. Must stay off in production (`hardening.js:129-157`)
+
+- `ALLOW_DEV_AUTH` must not be `true`.
+- `ALLOW_ADMIN_API_KEY_IN_PROD` must not be `true`.
+- `ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID` must not be `true`; it lets a purchase token be credited to any account.
+- `INSTANCE_COUNT` and `REPLICA_COUNT` must stay 1. Two processes would silently split rate limits, the match queue and live call state.
+
+### 1c. Optional, with a default (all from `backend/.env.example`)
+
+- Server: `PORT` (8080), `DATA_FILE`, `TRUST_PROXY` (false; set true only behind this nginx), `RATE_LIMIT_PER_MINUTE` (120), `MONEY_RATE_LIMIT_PER_MINUTE` (30), `LOG_LEVEL` (info), `METRICS_TOKEN` and `METRICS_PUBLIC` (false).
+- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:233`).
+- Postgres: `PG_SSL`, `PG_SSL_CA`, `PG_SSL_REJECT_UNAUTHORIZED` (true), `PG_SSL_ALLOW_INSECURE` (false; refused in production), `PG_POOL_MAX` (20), `PG_IDLE_TIMEOUT_MS`, `PG_CONNECT_TIMEOUT_MS`, `PG_STATEMENT_TIMEOUT_MS`, `PG_LOCK_TIMEOUT_MS`, `PG_IDLE_IN_TX_TIMEOUT_MS`, `PG_APP_NAME` (`backend/src/pgResilience.js`).
+- Firebase admin, needed for custom claims and push: `FIREBASE_SERVICE_ACCOUNT_JSON`, or `FIREBASE_SERVICE_ACCOUNT_FILE` / `GOOGLE_APPLICATION_CREDENTIALS` with a mounted file.
+- Admin: `ADMIN_UIDS`, `ADMIN_ROLE_MAP`, `ADMIN_API_KEY`, `ADMIN_KEY_ALLOWED_IPS`, `ADMIN_CONSOLE_ACTOR_UIDS`.
+- Push: `PUSH_ENABLED` (true), `PUSH_TIMEOUT_MS`, `PUSH_CALL_TTL_SECONDS`, `PUSH_CHAT_TTL_SECONDS`, `PUSH_CHAT_PER_MINUTE`.
+- App Check: `APP_CHECK_MODE` (off; `shadow` logs, `enforce` rejects), `FIREBASE_PROJECT_NUMBER`, `APP_CHECK_ALLOWED_APP_IDS`.
+- Play reconciliation: `PLAY_RECONCILE_ENABLED` (true), `PLAY_RECONCILE_INTERVAL_MS`, `PLAY_RECONCILE_WINDOW_DAYS`.
+- Alerts: `ALERT_WEBHOOK_URL` (empty; the job does nothing until it is set), `ALERT_WEBHOOK_TIMEOUT_MS`, `ALERT_MAX_AGE_HOURS`, `ALERT_TELEMETRY_HOURS`.
+- Sharing: `PUBLIC_SHARE_BASE_URL` (empty; unset means the app offers no share action rather than a link to a domain this product does not run).
+
+### 1d. Flags that stay off until you turn them on
+
+`PAYOUTS_ENABLED`, `MISSION_REWARDS_ENABLED`, `PAID_MEDIA_ENABLED`, `AGENCIES_ENABLED` are all `false` in `.env.example` and every flag is off unless the environment turns it on. `APP_CHECK_MODE=off` belongs here too. The admin live-hosts picker is off in the same way: while its flag is off the route answers 503 and the app hides the entry point.
+
+## 2. The database
+
+21 migrations, applied in filename order, each `NNN_description.sql`:
+
+```
+001_initial_schema.sql
+002_wp2_wp1_economy_and_holds.sql
+003_wp3_pg_parity_ledger_immutability_and_calls.sql
+004_wp4_identity_status_rbac_moderation.sql
+005_broadcast_badges.sql
+006_app_copy.sql
+007_hot_path_indexes.sql
+008_gift_catalog_and_ranks.sql
+009_vip_subscription.sql
+010_paid_media_reports.sql
+011_child_safety_cases.sql
+012_retention_purge.sql
+013_record_retention_windows.sql
+014_media_refund_requests.sql
+015_call_sessions_updated_at_index.sql
+016_users_sub_agent_attribution.sql
+017_daily_free_cap_parity.sql
+018_payout_hold_override.sql
+019_min_platform_percent_floor.sql
+020_payout_payment_reference_unique.sql
+021_coin_provenance.sql
+```
+
+How they are applied: `npm run migrate` in `backend/`, which is `node scripts/migrate.mjs` and drives `backend/src/migrator.js`. It needs `DATABASE_URL` and uses the same TLS rules as the server (`backend/src/postgresSsl.js`).
+
+- `npm run migrate -- --plan` prints the ordered list with checksums and touches nothing. Useful before the first real run.
+- `npm run migrate -- --status` prints what is applied and what is pending.
+- `npm run migrate` applies the pending ones in order and exits non-zero on failure.
+
+Fresh database: all 21 run, in order, once. Existing database: only the versions not yet recorded run. A duplicate version number is a hard error (`migrator.js`), and a file edited after it was applied is caught by its checksum.
+
+The server does not run or check migrations at boot. A server started against an unmigrated database starts, answers `/health`, and then fails on the first query that needs a table. Migrate first.
+
+## 3. The command sequence
+
+### 3a. PowerShell on Windows, once
+
+Generate a key so you never type a password again, then copy it up. Replace `<SERVER_IP>`.
+
+```powershell
+ssh-keygen -t ed25519 -C huh-vps
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@<SERVER_IP> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+```
+
+Check DNS before anything else. The record is created at your registrar: an `A` record for `<DOMAIN>` pointing at `<SERVER_IP>`. Wait for this to answer with the right IP; certbot cannot issue a certificate before it does.
+
+```powershell
+nslookup <DOMAIN>
+```
+
+### 3b. On the server, as root, once
+
+```bash
+adduser --disabled-password --gecos "" huh
+usermod -aG sudo huh
+apt update && apt upgrade -y
+apt install -y curl git nginx postgresql-client certbot python3-certbot-nginx ufw
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+apt install -y nodejs
+node -v    # must be 20 or newer; backend/package.json engines
+ufw allow OpenSSH && ufw allow 'Nginx Full' && ufw --force enable
+```
+
+### 3c. On the server: the code and the environment file
+
+```bash
+su - huh
+git clone https://github.com/sam0000111110-ctrl/HUH.git
+cd HUH/backend
+npm ci --omit=dev
+sudo mkdir -p /etc/huh
+sudo cp .env.example /etc/huh/backend.env
+sudo chmod 600 /etc/huh/backend.env
+sudo nano /etc/huh/backend.env
+```
+
+In that file, at minimum: `NODE_ENV=production`, `PORT=8080`, the six required variables from 1a, a moderation provider or `MODERATION_PROVIDER=heuristic_local`, `DATABASE_URL` pointing at your database, and `PG_SSL=true` when the provider requires TLS. Leave every feature flag `false`.
+
+### 3d. On the server: the database
+
+```bash
+cd ~/HUH/backend
+set -a; . /etc/huh/backend.env; set +a
+npm run migrate -- --plan
+npm run migrate -- --status
+npm run migrate
+```
+
+If Postgres is on this same VPS and you have not created the role yet:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE ayer LOGIN PASSWORD '<DB_PASSWORD>';"
+sudo -u postgres psql -c "CREATE DATABASE ayer_prod OWNER ayer;"
+```
+
+### 3e. On the server: the service
+
+```bash
+sudo tee /etc/systemd/system/huh-backend.service > /dev/null <<'EOF'
+[Unit]
+Description=HUH backend
+After=network.target
+
+[Service]
+Type=simple
+User=huh
+WorkingDirectory=/home/huh/HUH/backend
+EnvironmentFile=/etc/huh/backend.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now huh-backend
+sudo systemctl status huh-backend --no-pager
+```
+
+### 3f. On the server: TLS
+
+```bash
+sudo tee /etc/nginx/sites-available/huh > /dev/null <<'EOF'
+server {
+    listen 80;
+    server_name <DOMAIN>;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 75s;
+    }
+}
+EOF
+sudo ln -sf /etc/nginx/sites-available/huh /etc/nginx/sites-enabled/huh
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d <DOMAIN>
+```
+
+Because nginx is in front, set `TRUST_PROXY=true` in `/etc/huh/backend.env` so rate limiting reads the real client IP, then restart:
+
+```bash
+sudo systemctl restart huh-backend
+```
+
+### 3g. On the build machine: the address the app calls
+
+The app does not take a server address at runtime. `app/build.gradle.kts:18` reads the repo-root `.env` at configure time and `:109` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
+
+```
+CALL_BACKEND_URL=https://<DOMAIN>
+```
+
+Set that line in the repo-root `.env` before the release build you install, and rebuild the APK. An app built against the old address will call the old address no matter what is deployed.
+
+## 4. Smoke checks
+
+Run these from anywhere; replace `<DOMAIN>`.
+
+| Command | Healthy answer | What it means when it is not |
+|---|---|---|
+| `curl -s https://<DOMAIN>/ready` | `{"status":"ready"}` | 503 means the ledger or the call store did not hydrate; the journal has the driver error |
+| `curl -s https://<DOMAIN>/health` | `status:"ok"`, `storageMode:"postgres"`, `livekitConfigured:true`, `playBillingConfigured:true`, `appCheckMode:"off"`, every flag `false` | `livekitConfigured:false` is a missing LiveKit variable; `playBillingConfigured:false` is a missing service account |
+| `curl -s https://<DOMAIN>/api/config/flags` | the same flags object, `Cache-Control: private, max-age=0, must-revalidate` | 404 means the proxy is pointing at the wrong port or path |
+| `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/pricing` | `200` | `502` is nginx up, backend down; `429` is the rate limiter answering |
+| `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/wallet/spend -X POST` | `401` | `500` means the request reached the handler and failed inside it |
+
+The healthy startup log, from `journalctl -u huh-backend -n 50 --no-pager`:
+
+```
+[ayer-calls-backend] Ready (ledger=postgres, calls=postgres)
+[ayer-calls-backend] Listening on port 8080
+```
+
+`ledger=` and `calls=` must both say `postgres`. If either says a file mode, the environment file is not being read by the unit.
+
+Last check, on a phone: sign in, open Live, and post one message in a stream chat. That path crosses auth, App Check, the stream rules and the ledger in one action.
+
+## 5. When it does not start
+
+- **The process exits at once with "... is required in production"** - one of the six in 1a is empty. The message names it.
+- **"Placeholder values from .env.example are still set"** - a key still contains `your_`, `example` or `replace_with`.
+- **"DATABASE_URL still uses the example credentials"** - the URL still has `ayer_password@localhost`.
+- **`ECONNREFUSED` or "password authentication failed"** - Postgres is not listening on that address, the password is wrong, or `PG_SSL` does not match what the provider requires. With a provider CA, set `PG_SSL_CA`.
+- **nginx answers 502** - the unit is not running, or it listens on a different `PORT` than `proxy_pass` targets.
+- **`/health` is 200 but `/ready` is 503** - the process is up and the datastore is not; the journal has the error above the readiness failure.
+- **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (`hardening.js:140`).
+- **The app gets `APP_CHECK_REQUIRED` while curl works** - `APP_CHECK_MODE=enforce` and the installed build carries no App Check token. Leave it `off` until the Play build carries one.
+- **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
+- **A money route answers 500 on a fresh database** - the migrations were not applied. `npm run migrate -- --status` says what is pending.
+
+## What this runbook does not cover
+
+- Provider wiring itself: `docs/PROVIDER_SETUP.md` covers Play Console, Firebase, Postgres, LiveKit and the legal pages in the order they are needed.
+- Backups and restore: `docs/BACKUP_AND_RESTORE.md`.
+- The release build itself: `docs/RELEASE_BUILD_CONFIG.md`.
+- What to check on a device after the build: `docs/RELEASE_DEVICE_CHECKS.md`.
