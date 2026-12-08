@@ -459,6 +459,12 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
   // Call-reliability thresholds and flags: one place, resolved once, served to the app.
   const callReliabilityConfig = resolveCallReliabilityConfig(env);
+  // What a reconnect may be free for, and whether a client's claim is believed at all.
+  callEngine.setReconnectPolicy({
+    honestConnected: callReliabilityConfig.flags.honestConnected,
+    rejoinWindowMs: callReliabilityConfig.stateMachine.rejoinWindowMs,
+    zombieTimeoutMs: callReliabilityConfig.stateMachine.zombieTimeoutMs
+  });
   callEngine.setAdmission({
     enabled: callReliabilityConfig.flags.admissionControl,
     maxConcurrentCalls: callReliabilityConfig.admission.maxConcurrentCalls
@@ -785,7 +791,18 @@ export function createCallServer({
               reason: 'ROOM_DISCONNECT',
               endedAtMs: ended.call?.endedAt
             });
-          } else if (matchingCall && eventName === 'participant_left') {
+          } else if (matchingCall && (eventName === 'participant_joined' || eventName === 'participant_left')) {
+            // The provider's own event time, not the time we processed it: this is the moment the
+            // server has evidence a participant was in the room.
+            const eventAtMs = Date.parse(body?.createdAt || '');
+            callEngine.noteServerObservation({
+              callId: matchingCall.callId,
+              uid: participantIdentity,
+              atMs: Number.isFinite(eventAtMs) ? eventAtMs : null,
+              source: `livekit_webhook:${eventName}`
+            });
+          }
+          if (matchingCall && eventName === 'participant_left') {
             if (callReliabilityConfig.flags.graceHangup) {
               // A full reconnection makes the client leave and come back, so a leave alone is
               // not proof the call is over. Record it; the sweeper ends it after the grace.
@@ -2286,6 +2303,11 @@ export function createCallServer({
         if (String(user.uid) !== call.callerId && String(user.uid) !== call.calleeId) {
           throw new CallEngineError('FORBIDDEN_PARTICIPANT', 'مشارك غير مصرح له', 403);
         }
+        // The heartbeat is the server's own evidence that this participant is still there: the
+        // route is authenticated and the uid is checked against the call above. Recording it here
+        // is what lets a reconnect be billed up to the last thing the server saw instead of up to
+        // whatever the client claims.
+        callEngine.noteServerObservation({ callId, uid: user.uid, source: 'heartbeat' });
         callStateSweeper.heartbeat(callId, {
           uid: user.uid,
           lastFailure: req.headers['x-huh-heartbeat-last-failure'],
