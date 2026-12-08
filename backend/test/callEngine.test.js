@@ -83,10 +83,15 @@ test('Server-authoritative timer starts strictly on accept, excludes RECONNECTIN
   clock.advanceSeconds(15);
   const acceptRes = engine.acceptCall({ callId: initRes.call.callId, calleeId: 'user_b' });
   assert.equal(acceptRes.call.status, CALL_STATUS.ACTIVE);
+  // Both joined: the meter starts when the room is real, which is the second participant appearing.
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_a', atMs: clock.now(), source: 'heartbeat' });
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_b', atMs: clock.now(), source: 'heartbeat' });
 
   // Talk 60s
   clock.advanceSeconds(60);
-  // Drop network for 20s (excluded!)
+  // Drop network for 20s (excluded!) - the server saw the caller at the drop, which is what the
+  // exclusion is measured from. A claim with no observation behind it buys nothing.
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_a', atMs: clock.now(), source: 'heartbeat' });
   engine.reportConnectionState({ callId: initRes.call.callId, actorId: 'user_a', state: 'RECONNECTING' });
   clock.advanceSeconds(20);
   engine.reportConnectionState({ callId: initRes.call.callId, actorId: 'user_a', state: 'CONNECTED' });
