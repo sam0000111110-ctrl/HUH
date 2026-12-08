@@ -15,7 +15,7 @@ Status: **drafts for the owner's review. Nothing here is published or hosted, an
 
 ## Revision 2, after the owner's decisions
 
-1. Deletion now states that the sign-in record is deleted, not closed: the pages say so and the answer sheet records the decision, with a note that the route change is still in flight.
+1. Deletion now states that the sign-in record is deleted, not closed: the pages say so and the answer sheet records the decision. The route change that makes it true has since landed (`deleteAuthUserForDeletedAccount`).
 2. The profile is described as emptied rather than deleted, after #565 anonymises the document.
 3. One copy of each document: `docs/privacy-policy.md`, `docs/data-safety.md` and `docs/PLAY_DATA_SAFETY.md` are gone, `web/privacy.html` and `web/delete-account.html` are pointer pages, and the docs that linked to the old paths were updated.
 4. The content rating answers sexual content as Yes, names the report and block paths that exist, and states the unmoderated private chat image gap in the open questions.
@@ -31,13 +31,13 @@ Read from `main` at `a78350e`. The code won wherever it disagreed with the earli
 - **Deletion disables the sign-in record rather than erasing it.** The code disables the account and revokes sessions and never deletes the Firebase user. The page says "sign-in is closed" rather than claiming the record is gone, and the open question is written down.
 - **The 14-day backup figure now has a source in the repository** (`deploy/backup.sh`), and it covers the database dump only.
 - **Features that ship off are described as off**: withdrawals, agencies, paid media, paid video, missions, the VIP subscription.
-- **The sign-in record is deleted, not closed.** The owner decided on 8 Dec 2026 that disabling the Firebase user is not enough for Play, so the pages say the record is deleted and the route is being changed to do it. Until that lands, the pages are ahead of the code, and `evidence-notes.md` says so on the row.
+- **The sign-in record is deleted, not closed.** The owner decided on 8 Dec 2026 that disabling the Firebase user is not enough for Play, so the pages say the record is deleted. The route does that now: `DELETE /api/account` calls `deleteAuthUserForDeletedAccount`, and a failure falls back to the old disable-and-revoke instead of failing the request.
 - **The profile document is emptied rather than removed**, after #565: name, photo, bio, country and phone number go, and the empty document stays so reports and records that point at it still resolve. The pages say that instead of claiming the profile is deleted.
 - **One copy of each document.** The older copies at `docs/privacy-policy.md`, `docs/data-safety.md`, `docs/PLAY_DATA_SAFETY.md` are deleted, `web/privacy.html` and `web/delete-account.html` are now pointer pages that name this directory as the source, and the docs that linked to the old paths were updated in the same change.
 
 ## Publication gate (owner, 8 Dec 2026)
 
-The pages are published exactly as written, with no "coming soon" or "not enforced yet" qualifier in the public text. Publication is gated on the account-deletion change being on `main`: until `DELETE /api/account` deletes the Firebase sign-in record, nothing is hosted and nothing goes to Play. The owner holds that gate, not the documents.
+The pages are published exactly as written, with no "coming soon" or "not enforced yet" qualifier in the public text. Publication was gated on the account-deletion change being on `main`, and that condition is met now: `DELETE /api/account` deletes the Firebase sign-in record (`backend/src/accountAuthDeletion.js:33`). What remains before anything is hosted is the owner's to do: fill `owner-facts-needed.md`, turn the retention purge on, and decide to publish.
 
 ## Before anything is published
 

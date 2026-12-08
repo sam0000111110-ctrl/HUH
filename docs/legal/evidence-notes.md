@@ -6,24 +6,24 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 
 | Claim | Evidence |
 |---|---|
-| 18+ app; date of birth collected and enforced | `backend/src/server.js:1245` (`POST /api/age-verification/submit`), `backend/migrations/001_initial_schema.sql:118` (`age_verifications`), `firestore.rules:387` (a client may only submit `ageYears >= 18`) |
-| Name, email, photo, account id from Google sign-in | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:75` (email and photo from the Firebase user), `backend/src/server.js:1032` (`/api/auth/sync`) |
-| Email and date of birth are not on the readable profile | `firestore.rules:87` (`profileHasNoNewPii`), `:92` (`isSafeUserSelfCreate` refuses `email` and `dob`), `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:133` (`savePrivateIdentity`), `firestore.rules:176` (private settings readable by owner and admin only) |
-| Phone number is optional, stored on our server, cleared on deletion | `backend/migrations/005_broadcast_badges.sql:4` (`phone_number`), `backend/src/server.js:1032`, `backend/src/ledgerStore.js:6833` (cleared in the deletion update), `backend/src/ledgerStore.js:4293` (public profile selects only uid and display name) |
-| Gender, country, bio | `backend/migrations/001_initial_schema.sql:4` (`users`), `app/src/main/java/com/example/data/repository/AyerRepository.kt:1062` (name, bio, country to Firestore) |
+| 18+ app; date of birth collected and enforced | `backend/src/server.js:1251` (`POST /api/age-verification/submit`), `backend/migrations/001_initial_schema.sql:118` (`age_verifications`), `firestore.rules:442` (a client may only submit `ageYears >= 18`) |
+| Name, email, photo, account id from Google sign-in | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:76` (email and photo from the Firebase user), `backend/src/server.js:1038` (`/api/auth/sync`) |
+| Email and date of birth are not on the readable profile | `firestore.rules:88` (`profileHasNoNewPii`), `:92` (`isSafeUserSelfCreate` refuses `email` and `dob`), `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:134` (`savePrivateIdentity`), `firestore.rules:187` (private settings readable by owner and admin only) |
+| Phone number is optional, stored on our server, cleared on deletion | `backend/migrations/005_broadcast_badges.sql:4` (`phone_number`), `backend/src/server.js:1038`, `backend/src/ledgerStore.js:7372` (cleared in the deletion update), `backend/src/ledgerStore.js:4649` (public profile selects only uid and display name) |
+| Gender, country, bio | `backend/migrations/001_initial_schema.sql:4` (`users`), `app/src/main/java/com/example/data/repository/AyerRepository.kt:1122` (name, bio, country to Firestore) |
 | Acceptance timestamps | `backend/migrations/001_initial_schema.sql:4` (`accepted_terms_at`, `accepted_privacy_at`), `backend/migrations/001_initial_schema.sql:118` |
-| Private messages, images, voice notes | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:804` (messages path), `app/src/main/java/com/example/util/StorageMediaHelper.kt:70` (media path), `storage.rules:26` |
-| Only the two people in a chat may read it | `firestore.rules:236`, `storage.rules:26` (`isChatParticipant`) |
-| Paid media withheld until paid, then copied to the buyer | `storage.rules:39` (nobody reads `paid_media/` from a client), `backend/src/paidMediaDelivery.js:20` (`delivered_paid/`), `storage.rules:57` (buyer and seller read, nobody writes) |
-| Stream chat and gifts | `firestore.rules:336` (stream messages), `backend/migrations/008_gift_catalog_and_ranks.sql` (`gift_events`) |
-| One camera frame every 45 seconds while live | `app/src/main/java/com/example/util/StreamModerationSampler.kt:37` (`intervalMs = 45_000L`), `backend/src/server.js:1426` |
-| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1642` (the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
+| Private messages, images, voice notes | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:805` (messages path), `app/src/main/java/com/example/util/StorageMediaHelper.kt:70` (media path), `storage.rules:26` |
+| Only the two people in a chat may read it | `firestore.rules:260`, `storage.rules:26` (`isChatParticipant`) |
+| Paid media withheld until paid, then copied to the buyer | `storage.rules:43` (nobody reads `paid_media/` from a client), `backend/src/paidMediaDelivery.js:20` (`delivered_paid/`), `storage.rules:61` (buyer and seller read, nobody writes) |
+| Stream chat and gifts | `firestore.rules:379` (stream messages), `backend/migrations/008_gift_catalog_and_ranks.sql` (`gift_events`) |
+| One camera frame every 45 seconds while live | `app/src/main/java/com/example/util/StreamModerationSampler.kt:37` (`intervalMs = 45_000L`), `backend/src/server.js:1437` |
+| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1643` (the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
 | Only the result of a check is kept, not the image | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25` (`moderation_samples` has no image column) |
 | Call records | `backend/migrations/001_initial_schema.sql:139` (`call_sessions`), `backend/src/callEngine.js` |
 | Calls and streams are not recorded | no recording or egress code exists in `backend/src`; media is carried by LiveKit (`backend/src/livekitJwt.js:17`, `app/src/main/java/com/example/calls/CallLiveKitEngine.kt`) |
 | Coin balance, purchases, ledger | `backend/migrations/001_initial_schema.sql:47` (`ledger_entries`), `:64` (`iap_transactions`), `backend/src/playBillingVerifier.js` |
-| Reports and blocks | `firestore.rules:375` (`reports`), `backend/migrations/001_initial_schema.sql` (`user_blocks`) |
-| Translation, on by default in match chats | `app/src/main/java/com/example/ai/AiTranslationService.kt:79` (Gemini through Firebase AI Logic), `app/src/main/java/com/example/ui/AyerViewModel.kt:482`, `app/src/main/java/com/example/ui/screens/TranslationNotice.kt:42` |
+| Reports and blocks | `firestore.rules:418` (`reports`), `backend/migrations/001_initial_schema.sql` (`user_blocks`) |
+| Translation, on by default in match chats | `app/src/main/java/com/example/ai/AiTranslationService.kt:79` (Gemini through Firebase AI Logic), `app/src/main/java/com/example/ui/AyerViewModel.kt:488`, `app/src/main/java/com/example/ui/screens/TranslationNotice.kt:42` |
 | Push token and a short message preview | `backend/src/pushService.js:6` (`MAX_PREVIEW_CHARS = 120`), `backend/src/pushService.js:43` (`buildMessagePreview`) |
 | Hashed device id, free-coin limit, under-18 lock | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17` (`underage_device_locks`), `backend/migrations/004_wp4_identity_status_rbac_moderation.sql` (`daily_device_claims`) |
 | App-integrity token | `app/build.gradle.kts:311` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
@@ -37,31 +37,31 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 | Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `backend/src/retentionPurge.js:46` (`RETENTION_DEFAULTS`) |
 | Retention job ships off | `backend/src/retentionPurge.js:53` (`dryRun: true`), `:54` (`enabled: false`) |
 | Backups up to 14 days | `deploy/backup.sh:21` (`HUH_BACKUP_KEEP_DAYS:-14`) |
-| Deletion: route and what it removes | `backend/src/server.js:1391` (`DELETE /api/account`), `backend/src/contentRetention.js:34` (streams, calls, unlocks, messages and their media), `backend/src/accountDocuments.js:16` (private settings, blocks, badges, activity, the age declaration), `backend/src/friendCleanup.js:12` (both copies of a friendship), `backend/src/paidMediaRetention.js` (inventory, keeping what a buyer paid for) |
-| Deletion: the account row is anonymised, not removed immediately | `backend/src/ledgerStore.js:6833` |
+| Deletion: route and what it removes | `backend/src/server.js:1397` (`DELETE /api/account`), `backend/src/contentRetention.js:34` (streams, calls, unlocks, messages and their media), `backend/src/accountDocuments.js:16` (private settings, blocks, badges, activity, the age declaration), `backend/src/friendCleanup.js:12` (both copies of a friendship), `backend/src/paidMediaRetention.js` (inventory, keeping what a buyer paid for) |
+| Deletion: the account row is anonymised, not removed immediately | `backend/src/ledgerStore.js:7372` |
 | Deletion: the profile document is emptied, not removed | `backend/src/profileAnonymize.js:18` (`ANONYMIZED_DISPLAY_NAME`), `:24` (`PROFILE_FIELDS_TO_REMOVE`), called from the deletion route in `backend/src/server.js` (#565, merged 8 Dec 2026) |
-| Deletion: what the emptied profile document still holds | `backend/src/server.js:1409` ("the account's status, its role and the decisions taken about it stays"), `backend/src/profileAnonymize.js:48` (the write is a merge, so unnamed fields survive), `backend/src/profileAnonymize.js:52` (`merge: true`) |
-| Deletion: email and date of birth go too, and the SQL row blanks them | `backend/src/profileAnonymize.js:24` (`email`, `dob` in the removal list), `backend/src/accountDocuments.js:11` (`private_settings/identity` is where the readable email and date of birth live, deleted with the subcollection), `backend/src/ledgerStore.js:6833` (`email=''`, `phone_number=''`, `dob=NULL`) |
-| Deletion: the sign-in record is deleted | **Not yet true in the code.** At `a606fe5` the route disables the Firebase user and revokes its tokens (`backend/src/firebaseAdminBridge.js:561`) and no call to delete a Firebase user exists. The owner decided on 8 Dec 2026 that the record must be erased for Play, and the route change is in flight. The pages state the decision, not the current code. |
-| Under 18 refused, device recorded | `firestore.rules:387`, `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17`, `backend/src/ledgerStore.js` (`submitAgeVerification`) |
+| Deletion: what the emptied profile document still holds | `backend/src/server.js:1420` ("the account's status, its role and the decisions taken about it stays"), `backend/src/profileAnonymize.js:48` (the write is a merge, so unnamed fields survive), `backend/src/profileAnonymize.js:52` (`merge: true`) |
+| Deletion: email and date of birth go too, and the SQL row blanks them | `backend/src/profileAnonymize.js:24` (`email`, `dob` in the removal list), `backend/src/accountDocuments.js:11` (`private_settings/identity` is where the readable email and date of birth live, deleted with the subcollection), `backend/src/ledgerStore.js:7372` (`email=''`, `phone_number=''`, `dob=NULL`) |
+| Deletion: the sign-in record is deleted | `backend/src/server.js:1405` (`DELETE /api/account` calls `deleteAuthUserForDeletedAccount`), `backend/src/accountAuthDeletion.js:33` (deletes the Auth user; a record that is already gone counts as done), `backend/src/firebaseAdminBridge.js:579` (`deleteUser`), `:587` (`accounts:delete`). The owner decided on 8 Dec 2026 that disabling was not enough for Play, and the route does the delete now. A failure falls back to the disable-and-revoke that was there before (`backend/src/accountAuthDeletion.js:44`), which locks the account instead of failing the request. |
+| Under 18 refused, device recorded | `firestore.rules:442`, `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17`, `backend/src/ledgerStore.js` (`submitAgeVerification`) |
 
 ## Terms of Service
 
 | Claim | Evidence |
 |---|---|
-| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1092` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
-| A refund or void takes coins back | `backend/src/playReconciliation.js`, `backend/src/server.js:2702` (admin void processing) |
+| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1098` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
+| A refund or void takes coins back | `backend/src/playReconciliation.js`, `backend/src/server.js:2728` (admin void processing) |
 | Prices come from the server; a changed paid-media price refuses the purchase | `backend/src/routes/wallet.js`, `backend/src/pricingCatalog.js` (`PRICE_CHANGED`) |
 | Ledger is append-only | `backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql` |
 | Free coins are limited per account and per device | `backend/src/ledgerStore.js` (`claimDailyBonus`), `daily_device_claims` |
-| Boost: 24 hours, one at a time | `backend/src/boost.js:6` (`BOOST_PRICE_COINS`), `:7` (`BOOST_DURATION_MS`), `backend/src/routes/wallet.js:124` (`BOOST_ALREADY_ACTIVE`) |
-| Gifts are final; no reversal route exists | `backend/src/server.js:209` (`/api/wallet/gift`); no reverse route in `backend/src/routes/wallet.js` |
+| Boost: 24 hours, one at a time | `backend/src/boost.js:6` (`BOOST_PRICE_COINS`), `:7` (`BOOST_DURATION_MS`), `backend/src/routes/wallet.js:138` (`BOOST_ALREADY_ACTIVE`) |
+| Gifts are final; no reversal route exists | `backend/src/server.js:216` (`/api/wallet/gift`); no reverse route in `backend/src/routes/wallet.js` |
 | Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | `backend/src/paidMediaRefund.js:18`, `:19`, `:20` |
-| No cash-out: withdrawals and agencies off | `backend/src/server.js:172` (`payoutsEnabled`, `agenciesEnabled` default false), `backend/src/server.js:215` (`/api/payouts/request` is a money route and refuses while off) |
-| A banned account cannot spend | `backend/src/ledgerStore.js:396` (`assertAccountActive`), applied on the wallet and call paths at `:436` and `:1222` |
-| The stream can be ended automatically by the check | `backend/src/moderationService.js:22` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js` (`shouldTerminateStream`), `backend/src/server.js:1426` |
-| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1642` |
-| Features that ship off | `backend/src/server.js:172` (`resolveFeatureFlags`) |
+| No cash-out: withdrawals and agencies off | `backend/src/server.js:175` (`payoutsEnabled`, `agenciesEnabled` default false), `backend/src/server.js:221` (`/api/payouts/request` is a money route and refuses while off) |
+| A banned account cannot spend | `backend/src/ledgerStore.js:399` (`assertAccountActive`), applied on the wallet and call paths at `:436` and `:1222` |
+| The stream can be ended automatically by the check | `backend/src/moderationService.js:22` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js` (`shouldTerminateStream`), `backend/src/server.js:1437` |
+| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1643` |
+| Features that ship off | `backend/src/server.js:175` (`resolveFeatureFlags`) |
 
 ## Account deletion page
 
@@ -69,13 +69,13 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 |---|---|
 | In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:824` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:844` (button label), `:845` to `:847` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
 | What is deleted, what is kept | the deletion rows in the Privacy Policy table above |
-| Other people see "deleted account" | `backend/src/ledgerStore.js:6833` (`display_name='حساب محذوف'`) |
+| Other people see "deleted account" | `backend/src/ledgerStore.js:7372` (`display_name='حساب محذوف'`) |
 | Deletion by email | there is no such inbox yet: `[[PRIVACY EMAIL]]` is an owner fact |
 
-| Users can report a person, a message, a stream or a call | `backend/src/server.js:1348` (`POST /api/reports`), `firestore.rules:375` (a report is created by its reporter and can only be read by them or an administrator) |
-| Users can block a person | `backend/src/server.js:1375` (`POST /api/blocks`), `firestore.rules:180` (the blocks subcollection is the owner's and the administrator's) |
-| Moderators act on reports | `backend/src/server.js:2715` (`GET /api/admin/reports`), `backend/src/authMiddleware.js` (the role to permission matrix) |
-| No automated check exists on private chat images | `backend/src/server.js:1426` is the only moderation entry point and the client calls it only from the stream sampler (`app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:53`); nothing in `app/src/main` posts a chat image to it |
+| Users can report a person, a message, a stream or a call | `backend/src/server.js:1354` (`POST /api/reports`), `firestore.rules:418` (a report is created by its reporter and can only be read by them or an administrator) |
+| Users can block a person | `backend/src/server.js:1381` (`POST /api/blocks`), `firestore.rules:191` (the blocks subcollection is the owner's and the administrator's) |
+| Moderators act on reports | `backend/src/server.js:2741` (`GET /api/admin/reports`), `backend/src/authMiddleware.js` (the role to permission matrix) |
+| No automated check exists on private chat images | no chat image is scored today. The media-url route carries a chat-image gate that ships disabled (`CHAT_MEDIA_MODERATION_ENABLED`, `backend/src/chatMediaModeration.js`), and the stream-frame entry point (`backend/src/server.js:1437`) is reached only from the stream sampler (`app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:53`). Enabling the chat gate is pending the owner's moderation budget. |
 
 ## Data safety sheet
 
@@ -83,7 +83,7 @@ Each row's evidence is in the Privacy Policy table above. Two rows deserve their
 
 | Row | Evidence |
 |---|---|
-| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `strings.xml:1642` |
+| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `strings.xml:1643` |
 | Which provider receives the frame | `backend/src/moderationService.js:228` (`resolveModerationProvider`), `:48` (Google Cloud Vision endpoint), the Sightengine and OpenAI providers in the same file |
 | LiveKit is a processor, not a third party | `https://livekit.com/legal/data-processing-addendum` (fetched 8 Dec 2026), section 2.2(a): "Customer is a Controller and appoints LiveKit as a Processor on behalf of Customer to process Customer Content." |
 | LiveKit keeps no call or stream media | same addendum, Schedule 1, the User Content row: "Deleted after delivery, except where required by law, or where Customer enables recording or logging."; `https://livekit.com/security/overview` (fetched 8 Dec 2026): "Media is not persisted on LiveKit servers; it is decrypted in memory to perform forwarding and any opt-in server-side processing (recording, transcription) and then discarded."; no egress or recording code exists in `backend/src` |
