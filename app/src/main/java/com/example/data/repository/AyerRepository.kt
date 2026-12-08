@@ -449,7 +449,13 @@ open class AyerRepository(
         val current = userDao.getUserProfileSync() ?: UserProfile()
         val updated = current.copy(
             uid = backendUser?.uid?.ifBlank { current.uid } ?: current.uid,
-            name = backendUser?.displayName?.ifBlank { current.name } ?: current.name,
+            // The name is deliberately not taken from the backend. The users document is the one
+            // source of truth for it: firestore.rules compares the name this client posts on a
+            // stream message (and, next, on a call) to `users/{uid}.displayName`, so a row that
+            // the backend overwrote would post a name the document does not hold and be refused.
+            // The backend copy is written at first sync and never updated, so before this line was
+            // removed every wallet refresh put that first name back into the row and undid a
+            // rename.
             email = backendUser?.email?.ifBlank { current.email } ?: current.email,
             dob = backendUser?.dob ?: current.dob,
             age = backendUser?.ageYears?.takeIf { it > 0 } ?: current.age,
@@ -501,13 +507,32 @@ open class AyerRepository(
         val localExisting = userDao.getUserProfileSync()
 
         val remoteDoc = remoteResult.getOrNull()
+        // The document's own name, and nothing else. A blank one is healed in the document first,
+        // so the row and the document always hold the same value: posting a name the document does
+        // not hold is what firestore.rules refuses. A document name cannot be blank through this
+        // app (updateUserProfileFields falls back to مستخدم HUH and the create payload requires
+        // 1..80 characters), so this only fires on a hand-edited document, and the heal is retried
+        // at every sign-in until it takes.
+        var documentName = remoteDoc?.displayName?.trim().orEmpty()
+        if (remoteDoc != null && documentName.isBlank()) {
+            val fallback = (firebaseUser.displayName?.trim()?.takeIf { it.isNotBlank() }
+                ?: firebaseUser.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
+                ?: "مستخدم HUH").take(80)
+            runCatching {
+                firestoreChatService.updateUserProfileFields(
+                    uid = firebaseUser.uid,
+                    displayName = fallback,
+                    bio = remoteDoc.bio,
+                    country = remoteDoc.country
+                )
+            }
+            documentName = fallback
+        }
         val resolvedProfile = if (remoteDoc != null) {
             UserProfile(
                 id = 1L,
                 uid = firebaseUser.uid,
-                name = remoteDoc.displayName.ifBlank {
-                    firebaseUser.displayName ?: firebaseUser.email?.substringBefore('@') ?: "مستخدم HUH"
-                },
+                name = documentName,
                 age = remoteDoc.age,
                 country = remoteDoc.country,
                 countryCode = remoteDoc.countryCode,

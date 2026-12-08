@@ -140,6 +140,12 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 | 51 | Profile, agency card, the reserved line | As a host with a withdrawal in progress, open the profile and read the agency card. Then, as a host with nothing reserved, open the same card | With something reserved, a line under the personal earnings reads "محجوز للسحب: N" and N is the amount the payout screen is holding back. With nothing reserved the line is absent, not shown as zero. The balance above it comes from the same wallet response, so the reserved amount can never look larger than the balance |
 | 52 | Admin dashboard, payouts queue | As an admin with payout review rights, open a request that is still pending review, then one that is already approved | The pending row offers اعتماد and رفض فقط, with no way to mark it paid. After approving, the same row shows the bank reference field and تأكيد الصرف. If a paid submit is refused, the server's own reason appears as the notice rather than a generic failure. The same holds when اعتماد is refused because the host's wallet carries a debt: the notice is the server's debt message, not a generic failure |
 
+## One name for the profile
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 53 | Profile, rename then a wallet refresh | Rename the profile (Profile, edit, save), then open the profile so the wallet stats refresh, then post in a live stream chat and start a call to a second phone | The new name is still there after the refresh, the stream message is accepted instead of refused by the rules, and the call carries the new name so the other phone shows it. Before the fix the refresh put the old name back into the local row and both posts carried a name the users document did not hold |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.

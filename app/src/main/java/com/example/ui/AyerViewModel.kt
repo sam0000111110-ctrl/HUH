@@ -2126,8 +2126,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private fun currentCallActorId(): String =
         auth?.currentUser?.uid ?: "user_${userProfile.value?.id ?: 1L}"
 
+    /**
+     * The name a call document carries. It has to be the name on the user's own profile document,
+     * because firestore.rules compares the two, so there is deliberately no literal fallback here:
+     * an empty name fails that comparison instead of posting a name the document does not hold.
+     * The incoming-call overlay stays readable because the callee already falls back to متصل when
+     * the call document carries no name (FirestoreCallSignalingService.kt:114).
+     */
     private fun currentCallActorName(): String =
-        userProfile.value?.name ?: "سامر"
+        userProfile.value?.name?.trim().orEmpty()
 
     fun startCallSession(
         candidate: MatchCandidate,
