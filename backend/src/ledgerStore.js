@@ -189,6 +189,8 @@ function sanitizePhoneNumber(value) {
 }
 export const DAILY_BONUS_COINS = 10;
 export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** How long a rejected age submission must wait before the account may submit again. */
+export const AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 // Sits above what the three daily missions pay (10 + 10 + 5 = 25) so the most engaged
 // users are never told they are at the limit right after doing everything.
 export const DAILY_FREE_REWARD_CAP_COINS = 30;
@@ -2639,6 +2641,29 @@ export class MemoryLedgerStore {
       }
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
         throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
+      }
+      // One open submission per account, and a cooldown after a rejection. A resubmission used to
+      // overwrite the row and set the account back to PENDING_REVIEW, which wiped an approval and let
+      // a rejected applicant resubmit in a loop until a reviewer approved out of fatigue.
+      const existing = this.ageVerifications.get(uid);
+      if (existing) {
+        const existingStatus = String(existing.status || '').toUpperCase();
+        if (existingStatus === 'PENDING_REVIEW') {
+          throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
+            submittedAtMs: Number(existing.submittedAtMs || 0)
+          });
+        }
+        if (existingStatus === 'APPROVED') {
+          throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
+        }
+        if (existingStatus === 'REJECTED') {
+          const nextAvailableAtMs = Number(existing.reviewedAtMs || 0) + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
+          if (nextAvailableAtMs > nowMs) {
+            throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+              nextAvailableAtMs
+            });
+          }
+        }
       }
       return { underageLockedNow: false, ageCheck };
     });
@@ -6829,6 +6854,33 @@ export class PostgresLedgerStore {
 
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
         throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
+      }
+      // The same rule as the memory store, in the transaction the Postgres path runs: one open
+      // submission per account, no resubmission after an approval, and a cooldown after a rejection.
+      const priorRes = await c.query(
+        `SELECT status, submitted_at, reviewed_at FROM age_verifications WHERE uid = $1`,
+        [uid]
+      );
+      if (priorRes.rowCount > 0) {
+        const prior = priorRes.rows[0];
+        const priorStatus = String(prior.status || '').toUpperCase();
+        if (priorStatus === 'PENDING_REVIEW') {
+          throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
+            submittedAtMs: prior.submitted_at ? new Date(prior.submitted_at).getTime() : null
+          });
+        }
+        if (priorStatus === 'APPROVED') {
+          throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
+        }
+        if (priorStatus === 'REJECTED') {
+          const reviewedAtMs = prior.reviewed_at ? new Date(prior.reviewed_at).getTime() : 0;
+          const nextAvailableAtMs = reviewedAtMs + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
+          if (nextAvailableAtMs > nowMs) {
+            throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+              nextAvailableAtMs
+            });
+          }
+        }
       }
       return { underageLockedNow: false, ageCheck };
     });
