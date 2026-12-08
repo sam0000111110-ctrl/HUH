@@ -731,6 +731,10 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
   await assertFails(
     chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ deliveredStage: 3 }))
   );
+  // The revoke sweep deletes whatever this list names, so a client may not plant it.
+  await assertFails(
+    chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ unlockRevokePendingPaths: ["delivered_paid/other/m9.jpg"] }))
+  );
   // A paid listing created with no price can never be charged for, so it is not creatable.
   const { mediaPriceCoins: _omitted, ...noPrice } = paidCreate();
   await assertFails(chat(aliceDb).collection("messages").doc("paid_3").set(noPrice));

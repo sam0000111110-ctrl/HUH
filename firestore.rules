@@ -306,7 +306,7 @@ service cloud.firestore {
          (request.resource.data.hasPaidMedia == true &&
           request.resource.data.mediaPriceCoins is int &&
           request.resource.data.mediaPriceCoins > 0)) &&
-        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt']);
+        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt', 'unlockRevokePendingPaths']);
       // Only the translation may change after a message is written, and it is an allowlist rather
       // than a list of forbidden fields: the denylist this replaces named the server-owned fields
       // one by one, so every field added later - unlockRevoked, deleted, deliveredStage - was
