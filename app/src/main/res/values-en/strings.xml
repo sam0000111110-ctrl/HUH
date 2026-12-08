@@ -1534,6 +1534,8 @@
     <string name="match_chat_text">Text</string>
     <string name="rank_diamond_lv4">Lv.4 Diamond 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <!-- No server link for this profile: the QR code and the share action are not offered. -->
+    <string name="profile_link_unavailable">No link is available for your profile yet.</string>
     <string name="profile_share_text">🌟 HUH profile | Dating and live streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rank: %4$s\n📍 Country: %5$s\n💎 Points balance: %6$d points\n🔥 Daily streak: %7$d days in a row\n🌐 Invite code: %8$s\n\nJoin HUH for live streaming and chats:\n%9$s</string>
 
     <string name="profile_share_text_no_rank">🌟 HUH profile | Dating and live streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n📍 Country: %4$s\n💎 Points balance: %5$d points\n🔥 Daily streak: %6$d days in a row\n🌐 Invite code: %7$s\n\nJoin HUH for live streaming and chats:\n%8$s</string>

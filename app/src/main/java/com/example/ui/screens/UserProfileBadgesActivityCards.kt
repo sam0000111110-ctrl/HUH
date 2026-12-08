@@ -977,10 +977,16 @@ fun CreateNewHighlightDialog(
 @Composable
 fun UserProfileQrCodeDialog(
     userProfile: UserProfile,
+    /**
+     * The server's own link for this profile. Null when it configured no public address, and then
+     * the dialog draws no QR code and offers no share: the app used to build
+     * `https://ayer.app/u/<id>` itself, a domain this product does not run (H57).
+     */
+    profileShareUrl: String? = null,
     onDismiss: () -> Unit,
     onShareSheet: () -> Unit
 ) {
-    val profileUrl = "https://ayer.app/u/${userProfile.id}"
+    val profileUrl = profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1029,6 +1035,16 @@ fun UserProfileQrCodeDialog(
                     textAlign = TextAlign.Center
                 )
 
+                if (profileUrl == null) {
+                    // No server link: say so, and draw nothing that encodes an address nothing serves.
+                    Text(
+                        text = stringResource(R.string.profile_link_unavailable),
+                        fontSize = 12.sp,
+                        color = HuhTheme.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("profile_qr_unavailable")
+                    )
+                } else {
                 // White Card for crisp QR contrast in both light and dark modes
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -1082,10 +1098,11 @@ fun UserProfileQrCodeDialog(
                         )
                     }
                 }
+                }
             }
         },
         confirmButton = {
-            Button(
+            if (profileUrl != null) Button(
                 onClick = {
                     onDismiss()
                     onShareSheet()

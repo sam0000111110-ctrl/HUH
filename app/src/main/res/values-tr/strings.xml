@@ -1534,6 +1534,8 @@
     <string name="match_chat_text">Metin</string>
     <string name="rank_diamond_lv4">Lv.4 Elmas 💎</string>
     <string name="rank_basic_lv1">Lv.1 🌟</string>
+    <!-- No server link for this profile: the QR code and the share action are not offered. -->
+    <string name="profile_link_unavailable">Profiliniz için henüz bir bağlantı yok.</string>
     <string name="profile_share_text">🌟 HUH profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n👑 Rütbe: %4$s\n📍 Ülke: %5$s\n💎 Puan bakiyesi: %6$d puan\n🔥 Günlük seri: %7$d gün üst üste\n🌐 Davet kodu: %8$s\n\nCanlı yayın ve sohbet için HUH\'e katıl:\n%9$s</string>
 
     <string name="profile_share_text_no_rank">🌟 HUH profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n📍 Ülke: %4$s\n💎 Puan bakiyesi: %5$d puan\n🔥 Günlük seri: %6$d gün üst üste\n🌐 Davet kodu: %7$s\n\nCanlı yayın ve sohbet için HUH\'e katıl:\n%8$s</string>

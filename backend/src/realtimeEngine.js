@@ -522,6 +522,18 @@ export class RealtimeBroadcastAndMatchEngine {
   }
 
   /**
+   * A user's public profile link, or null when configuration names no public address (H57).
+   *
+   * Same configured origin as the stream link, on purpose: there is one web front end, so one key.
+   * A second key would let the two links point at different hosts and drift with nothing to catch it.
+   */
+  profileShareUrl(uid) {
+    const id = String(uid || '').trim();
+    if (!this.shareBaseUrl || !id) return null;
+    return `${this.shareBaseUrl}/u/${encodeURIComponent(id)}`;
+  }
+
+  /**
    * A live room always states when it started, and says so explicitly.
    *
    * The client used to fill the gap with its own clock, which turned "I do not know" into a
