@@ -2700,6 +2700,14 @@ export class MemoryLedgerStore {
         throw new CallEngineError('PAYMENT_REFERENCE_REQUIRED', 'لا يمكن تسجيل السحب كمدفوع بدون رقم مرجعي للتحويل.', 400);
       }
 
+      // Money leaves only from an approved request. PAID straight from PENDING_REVIEW would skip the
+      // approval decision, the person who made it and the audit row that records it, which is the
+      // order the owner set: approve, then pay. It sits after the hold and the reference check so
+      // those keep the precedence they had; this one holds whatever the clock says.
+      if (normalized === 'PAID' && reqItem.status !== 'APPROVED') {
+        throw new CallEngineError('PAYOUT_NOT_APPROVED', 'لا يمكن تسجيل السحب كمدفوع قبل اعتماده', 409);
+      }
+
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
 
       if (normalized === 'REJECTED') {
@@ -6115,6 +6123,13 @@ export class PostgresLedgerStore {
       // the hold is refused for the hold, not for a missing field.
       if (norm === 'PAID' && !String(paymentReference || '').trim()) {
         throw new CallEngineError('PAYMENT_REFERENCE_REQUIRED', 'لا يمكن تسجيل السحب كمدفوع بدون رقم مرجعي للتحويل.', 400);
+      }
+
+      // Same rule as the memory store: PAID is only reachable from APPROVED, so the approval
+      // decision and its audit row cannot be skipped. After the hold and the reference check, so
+      // those keep their precedence; this one holds whatever the clock says.
+      if (norm === 'PAID' && reqRow.status !== 'APPROVED') {
+        throw new CallEngineError('PAYOUT_NOT_APPROVED', 'لا يمكن تسجيل السحب كمدفوع قبل اعتماده', 409);
       }
 
       const amountCoins = Number(reqRow.amount_coins);

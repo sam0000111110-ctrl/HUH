@@ -332,6 +332,13 @@ test('Atomic gift splits host earnings and parent agency commission and supports
 
     srv.nowMsRef.value += 24 * 60 * 60 * 1000 + 1;
 
+    // Money leaves an approved request only, so the admin approves and then records the payment.
+    const approved = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p2.json.request.id}/review`, 'u:admin_1', {
+      decision: 'APPROVED'
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.json.request.status, 'APPROVED');
+
     const paid = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p2.json.request.id}/review`, 'u:admin_1', {
       decision: 'PAID',
       paymentReference: 'WIRE-2026-881'
