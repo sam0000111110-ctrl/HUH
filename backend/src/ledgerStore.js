@@ -1323,6 +1323,24 @@ export class MemoryLedgerStore {
         const { wallet } = this._ensureUserSync({ uid });
         return { wallet: { ...wallet }, creditedCoins: prior.coinsCredited, duplicate: true, subscription: this._subscriptionViewSync(uid) };
       }
+      // The grant key is built from the order id, and an order id the client chose would let the
+      // same paid period be credited again under a new key. A period that does not end later than
+      // one already granted on this token is that same period, whatever order id it arrives with.
+      for (const existing of this.subscriptionGrants.values()) {
+        // Two reads of the same period can differ by a moment, so a period that ends within a
+        // minute of one already granted on this token is that same period, not a renewal. A real
+        // renewal moves the date by a whole plan period.
+        if (existing.purchaseToken === purchaseToken && Number(existing.activeUntilMs) >= until - 60_000) {
+          const { wallet } = this._ensureUserSync({ uid });
+          return {
+            wallet: { ...wallet },
+            creditedCoins: Number(existing.coinsCredited) || 0,
+            duplicate: true,
+            duplicatePeriod: true,
+            subscription: this._subscriptionViewSync(uid)
+          };
+        }
+      }
       const { user, wallet } = this._ensureUserSync({ uid, displayName, email });
       assertAccountActive(user);
       const nowMs = this.now();
@@ -1380,6 +1398,23 @@ export class MemoryLedgerStore {
 
   async getSubscription(uid) {
     return this._withLock(() => this._subscriptionViewSync(uid));
+  }
+
+  /**
+   * Which account already redeemed this Play purchase token, or null.
+   *
+   * A renewal notification carries the token and nothing else that names a person, and the
+   * obfuscated account id Google returns cannot be turned back into a uid. The grant rows are the
+   * only record that says whose token this is.
+   */
+  async getSubscriptionUidByPurchaseToken(purchaseToken) {
+    if (!purchaseToken) return null;
+    return this._withLock(() => {
+      for (const grant of this.subscriptionGrants.values()) {
+        if (grant.purchaseToken === purchaseToken) return grant.uid;
+      }
+      return null;
+    });
   }
 
   /** Play says the subscription is over (expired, revoked, refunded). Access ends now. */
@@ -4664,6 +4699,25 @@ export class PostgresLedgerStore {
       if (otherOwner.rowCount > 0) {
         throw new CallEngineError('DUPLICATE_PURCHASE_TOKEN_OTHER_USER', 'رمز الاشتراك مسجل لحساب مستخدم آخر', 409);
       }
+      // A period that does not end later than one already granted on this token is the same
+      // period. The grant key alone cannot decide that: it carries the order id, and a period
+      // replayed under a different order id would insert a second row and credit the coins twice.
+      const samePeriod = await c.query(
+        `SELECT coins_credited FROM subscription_grants
+          WHERE purchase_token = $1 AND grant_key <> $2 AND period_end >= to_timestamp(($3 - 60000) / 1000.0)
+          LIMIT 1`,
+        [purchaseToken, grantKey, until]
+      );
+      if (samePeriod.rowCount > 0) {
+        const { wallet } = await this._ensureUserTx(c, { uid, displayName, email });
+        return {
+          wallet,
+          creditedCoins: Number(samePeriod.rows[0].coins_credited) || 0,
+          duplicate: true,
+          duplicatePeriod: true,
+          subscription: await this._subscriptionViewTx(c, uid)
+        };
+      }
       const insGrant = await c.query(
         `INSERT INTO subscription_grants (grant_key, uid, plan_id, purchase_token, order_id, coins_credited, period_end)
          VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0))
@@ -4758,6 +4812,18 @@ export class PostgresLedgerStore {
 
   async getSubscription(uid) {
     return this._withTx((c) => this._subscriptionViewTx(c, uid));
+  }
+
+  /** Which account already redeemed this Play purchase token, or null. See the memory store's. */
+  async getSubscriptionUidByPurchaseToken(purchaseToken) {
+    if (!purchaseToken) return null;
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `SELECT uid FROM subscription_grants WHERE purchase_token = $1 LIMIT 1`,
+        [purchaseToken]
+      );
+      return res.rowCount > 0 ? res.rows[0].uid : null;
+    });
   }
 
   async endSubscription(uid, { reason = 'EXPIRED' } = {}) {
