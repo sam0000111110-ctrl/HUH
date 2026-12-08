@@ -1,5 +1,6 @@
 import {
   chatIdIncludesUid,
+  chatScopedMediaPath,
   isSignableMediaPath,
   objectPathFromDownloadUrl,
   signStorageUrl,
@@ -102,6 +103,13 @@ export async function resolveChatMediaUrl({
     // Includes the paid_media/ prefix: those bytes are released by the paid flow after a
     // charge, and a signed URL here would hand them out for free.
     return refusal('CHAT_MEDIA_NOT_SIGNABLE', 404, { chatId: id, messageId: msgId, objectPath });
+  }
+
+  // The path is only trusted as far as its shape: it has to belong to this chat and this message.
+  // Without this a sender names another chat's object in their own message and the route signs it,
+  // which reads straight past storage.rules.
+  if (!chatScopedMediaPath({ chatId: id, messageId: msgId, objectPath })) {
+    return refusal('CHAT_MEDIA_PATH_NOT_IN_CHAT', 403, { chatId: id, messageId: msgId, objectPath });
   }
 
   const signer = typeof adminBridge.getStorageSigner === 'function' ? adminBridge.getStorageSigner() : null;

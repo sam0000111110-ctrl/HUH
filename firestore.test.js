@@ -727,24 +727,25 @@ test("a paid video cannot be listed at a price no unlock would accept (H31)", as
   // price off this document). A listing outside that range can never be sold: the seller sets
   // the price, the buyer taps, and the charge is refused with VIDEO_PRICE_TOO_LOW or
   // VIDEO_PRICE_TOO_HIGH. It must not be creatable in the first place.
-  const video = (priceCoins) => ({
+  const video = (docId, priceCoins) => ({
     senderId: ALICE_UID,
     recipientId: BOB_UID,
     participantIds: [ALICE_UID, BOB_UID],
     mediaUri: "https://storage.example/paid_media/clip.mp4",
-    mediaStoragePath: "paid_media/clip.mp4",
+    // The real shape the app writes: the seller's own folder, named after the message.
+    mediaStoragePath: `paid_media/alice_123_bob_456/${ALICE_UID}/${docId}_v1.mp4`,
     mediaKind: "video",
     mediaDurationMs: 12000,
     mediaPriceCoins: priceCoins,
     createdAt: Date.now(),
   });
 
-  await assertFails(chat(aliceDb).collection("protected").doc("vid_low").set(video(10)));
-  await assertFails(chat(aliceDb).collection("protected").doc("vid_high").set(video(700)));
+  await assertFails(chat(aliceDb).collection("protected").doc("vid_low").set(video("vid_low", 10)));
+  await assertFails(chat(aliceDb).collection("protected").doc("vid_high").set(video("vid_high", 700)));
 
   // The bounds themselves are sellable, so they are allowed.
-  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_min").set(video(50)));
-  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_max").set(video(600)));
+  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_min").set(video("vid_min", 50)));
+  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_max").set(video("vid_max", 600)));
 
   // An image keeps the chat-media bounds: a 20-coin image is a valid listing and stays one.
   await assertSucceeds(
@@ -861,18 +862,19 @@ test("A message may only carry the entitlement and level its sender's token clai
 test("the paid-video band follows the published config and can only narrow (H152)", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
-  const video = (priceCoins) => ({
+  const video = (docId, priceCoins) => ({
     senderId: ALICE_UID,
     recipientId: BOB_UID,
     participantIds: [ALICE_UID, BOB_UID],
     mediaUri: "https://storage.example/paid_media/clip.mp4",
-    mediaStoragePath: "paid_media/clip.mp4",
+    // The real shape the app writes: the seller's own folder, named after the message.
+    mediaStoragePath: `paid_media/alice_123_bob_456/${ALICE_UID}/${docId}_v1.mp4`,
     mediaKind: "video",
     mediaDurationMs: 12000,
     mediaPriceCoins: priceCoins,
     createdAt: Date.now(),
   });
-  const list = (docId, priceCoins) => chat(aliceDb).collection("protected").doc(docId).set(video(priceCoins));
+  const list = (docId, priceCoins) => chat(aliceDb).collection("protected").doc(docId).set(video(docId, priceCoins));
   const publishBand = async (fields) =>
     testEnv.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().collection("config").doc("paidVideo").set(fields);
@@ -1034,4 +1036,37 @@ test("the paid-media clearance document is written by the backend only", async (
   await assertFails(clearance(aliceDb).get());
   await assertFails(clearance(bobDb).get());
   await assertSucceeds(clearance(adminDb).get());
+});
+
+test("a message's media path has to be the sender's own file in that chat", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const chatId = `${ALICE_UID}_${BOB_UID}`;
+  const msg = (id, mediaStoragePath) => ({
+    senderId: ALICE_UID,
+    recipientId: BOB_UID,
+    participantIds: [ALICE_UID, BOB_UID],
+    text: "hello",
+    timestamp: Date.now(),
+    mediaStoragePath,
+  });
+  const ref = (id) => aliceDb.collection("private_chats").doc(chatId).collection("messages").doc(id);
+
+  // The path the app writes for the object it just uploaded.
+  await assertSucceeds(ref("m1").set(msg("m1", `paid_media/${chatId}/${ALICE_UID}/m1.jpg`)));
+  await assertSucceeds(ref("m2").set(msg("m2", `private_chats/${chatId}/${ALICE_UID}/m2.jpg`)));
+
+  // Another chat's object: this is the path the media-url route would sign.
+  await assertFails(ref("m3").set(msg("m3", `private_chats/${ALICE_UID}_${BOB_UID}x/${ALICE_UID}/m3.jpg`)));
+  await assertFails(ref("m4").set(msg("m4", "private_chats/someone_else_chat/x/m4.jpg")));
+  // This chat, but filed under the other participant's folder.
+  await assertFails(ref("m5").set(msg("m5", `paid_media/${chatId}/${BOB_UID}/m5.jpg`)));
+  // This chat, but named after a different message.
+  await assertFails(ref("m6").set(msg("m6", `private_chats/${chatId}/${ALICE_UID}/m7.jpg`)));
+
+  // And it cannot be moved after the fact either.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("private_chats").doc(chatId).collection("messages").doc("m8").set(msg("m8", `private_chats/${chatId}/${ALICE_UID}/m8.jpg`));
+  });
+  await assertFails(ref("m8").update({ mediaStoragePath: "private_chats/someone_else_chat/x/m8.jpg" }));
+  await assertSucceeds(ref("m8").update({ translatedText: "bonjour" }));
 });

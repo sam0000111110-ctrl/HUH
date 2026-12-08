@@ -76,8 +76,11 @@ const EXPECT = {
   await t("private message create: paid payload (hasPaidMedia)", () => setDoc(doc(db, "private_chats", chatId, "messages", "m2"),
     msg({ mediaPriceCoins: 50, hasPaidMedia: true, mediaKind: "video", id: "m2" })));
   await t("protected create: paid media doc", () => setDoc(doc(db, "private_chats", chatId, "protected", "m2"), {
-    senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB], mediaUri: "https://x/paid_media/a/b/c.jpg",
-    mediaPriceCoins: 50, createdAt: serverTimestamp(), mediaStoragePath: "paid_media/a/b/c.jpg" }));
+    senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB],
+    mediaUri: `https://x/paid_media/${chatId}/${ALICE}/m2.jpg`,
+    mediaPriceCoins: 50, createdAt: serverTimestamp(),
+    // The real shape: the seller's own folder in this chat, named after the message.
+    mediaStoragePath: `paid_media/${chatId}/${ALICE}/m2.jpg` }));
   const call = (name) => ({ callId: "c1", roomName: "room_x", callerId: ALICE, callerName: name, calleeId: BOB,
     callType: "AUDIO", status: "DIALING", updatedAt: Date.now() });
   await t("calls create: client payload, callerName = profile name", () => setDoc(doc(db, "calls", "c1"), call("Alice"), { merge: true }));
