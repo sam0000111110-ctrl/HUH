@@ -78,6 +78,10 @@ async function check(label, expect, fn) {
   await check("stranger list users with no filter", false, () => getDocs(collection(db(CAROL), "users")));
   await check("stranger list users filtered to PUBLIC", true, () =>
     getDocs(query(collection(db(CAROL), "users"), where("profileVisibility", "==", "PUBLIC"))));
+  await check("owner sets vipActive on own profile", false, () =>
+    updateDoc(doc(db(CAROL), "users", CAROL), { vipActive: true, updatedAt: serverTimestamp() }));
+  await check("owner sets broadcastLevel on own profile", false, () =>
+    updateDoc(doc(db(CAROL), "users", CAROL), { broadcastLevel: 9, updatedAt: serverTimestamp() }));
   await check("owner sets isAdmin on own profile", false, () =>
     updateDoc(doc(db(CAROL), "users", CAROL), { isAdmin: true, updatedAt: new Date() }));
   await check("owner changes profileVisibility", true, () =>

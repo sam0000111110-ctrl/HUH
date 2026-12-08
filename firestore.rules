@@ -114,6 +114,10 @@ service cloud.firestore {
     }
 
     function isSafeUserSelfUpdate() {
+      // vipActive and broadcastLevel are claims the server computes (the subscription view and the
+      // badge level) and puts on the token; the stream-chat rule reads them there. Nothing reads
+      // them from this document today, and they are closed here anyway: the next person to read one
+      // from the profile would inherit an entitlement its owner can grant himself.
       let restrictedFields = [
         'uid',
         'isAdmin',
@@ -137,6 +141,8 @@ service cloud.firestore {
         'hostEarningsCoins',
         'subAgentsEarningsCoins',
         'subAgentsCount',
+        'vipActive',
+        'broadcastLevel',
         'createdAt'
       ];
       return isTokenAccountActive() &&
