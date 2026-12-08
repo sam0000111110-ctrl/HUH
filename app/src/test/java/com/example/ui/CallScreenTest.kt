@@ -266,6 +266,10 @@ class CallScreenTest {
         // collide. Whether the two clicks overlapped used to depend on thread scheduling, so this
         // test passed or failed on the machine rather than on the guard.
         viewModel.webRTCManager?.mockSwitchDelayMs = 400L
+        // This test needs a switch it can watch, and a JVM has no native camera. Without the seam
+        // the manager refuses the switch outright (H74), which is the right production behaviour
+        // and no use for exercising the ViewModel's own guard.
+        viewModel.webRTCManager?.mockCameraSwitchEnabled = true
 
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
@@ -327,6 +331,7 @@ class CallScreenTest {
             assertFalse("The guard must be released again", viewModel.isCameraSwitchInProgress.value)
         } finally {
             viewModel.webRTCManager?.mockSwitchDelayMs = 0L
+            viewModel.webRTCManager?.mockCameraSwitchEnabled = false
             executor.shutdown()
         }
     }

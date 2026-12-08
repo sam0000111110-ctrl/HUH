@@ -118,6 +118,9 @@ class WebRTCManagerTest {
 
     @Test
     fun testSwitchCamera() {
+        // The seam is off in production; these three need a camera that can switch, because they
+        // test the guard and the torch rather than the refusal.
+        webRTCManager.mockCameraSwitchEnabled = true
         // Test camera flip toggle in host JVM
         val initialIsFront = webRTCManager.isFrontCamera
         var switchResult: Boolean? = null
@@ -136,6 +139,9 @@ class WebRTCManagerTest {
 
     @Test
     fun testConcurrencyGuardRejectsConcurrentCameraSwitch() {
+        // The seam is off in production; these three need a camera that can switch, because they
+        // test the guard and the torch rather than the refusal.
+        webRTCManager.mockCameraSwitchEnabled = true
         // Verify that Layer 2 AtomicBoolean guard inside WebRTCManager strictly prevents concurrent execution
         assertFalse("Initially isSwitching should be false", webRTCManager.isSwitching())
         val initialFront = webRTCManager.isFrontCamera
@@ -198,6 +204,9 @@ class WebRTCManagerTest {
 
     @Test
     fun testTorchSynchronizationOnCameraSwitch() {
+        // The seam is off in production; these three need a camera that can switch, because they
+        // test the guard and the torch rather than the refusal.
+        webRTCManager.mockCameraSwitchEnabled = true
         // Torch on front camera must be disallowed
         assertTrue("Initially front camera is active", webRTCManager.isFrontCamera)
         val torchOnFront = webRTCManager.setTorch(true)
