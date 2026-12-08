@@ -45,6 +45,8 @@
     <string name="friends_send_request">अनुरोध भेजें</string>
     <string name="friends_cancel">रद्द करें</string>
     <string name="friends_open_chat">चैट खोलें</string>
+    <string name="friends_unfriend">मित्र हटाएँ</string>
+    <string name="friends_unfriend_confirm">%1$s को अपने मित्रों से हटाएँ?</string>
     <string name="friends_request_from">%1$s से आपका मित्र बनना चाहता है</string>
     <string name="friends_accept">स्वीकार करें</string>
     <string name="friends_reject">अस्वीकार करें</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">मित्र अनुरोध अस्वीकार किया गया</string>
     <string name="vm_user_blocked_all_interactions">उपयोगकर्ता ब्लॉक किया गया और उसकी सभी गतिविधियाँ छिपा दी गईं 🛡️</string>
     <string name="vm_friendship_removed">मित्रता हटाई गई</string>
+    <string name="vm_friendship_remove_failed">मित्र को हटाया नहीं जा सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="vm_message_user_blocked">यह उपयोगकर्ता ब्लॉक है, आप इसे संदेश नहीं भेज सकते 🚫</string>
     <string name="vm_paid_video_not_enabled">सशुल्क वीडियो अभी चालू नहीं है।</string>
     <string name="vm_video_preparing">वीडियो तैयार हो रहा है...</string>

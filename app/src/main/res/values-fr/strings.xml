@@ -45,6 +45,8 @@
     <string name="friends_send_request">Envoyer la demande</string>
     <string name="friends_cancel">Annuler</string>
     <string name="friends_open_chat">Ouvrir la discussion</string>
+    <string name="friends_unfriend">Retirer un ami</string>
+    <string name="friends_unfriend_confirm">Retirer %1$s de vos amis ?</string>
     <string name="friends_request_from">Souhaite être votre ami depuis %1$s</string>
     <string name="friends_accept">Accepter</string>
     <string name="friends_reject">Refuser</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">Demande d\'ami refusée</string>
     <string name="vm_user_blocked_all_interactions">Utilisateur bloqué, toutes ses interactions sont masquées 🛡️</string>
     <string name="vm_friendship_removed">Amitié supprimée</string>
+    <string name="vm_friendship_remove_failed">Impossible de retirer cet ami. Vérifiez votre connexion et réessayez.</string>
     <string name="vm_message_user_blocked">Cet utilisateur est bloqué, tu ne peux pas lui écrire 🚫</string>
     <string name="vm_paid_video_not_enabled">La vidéo payante n\'est pas encore activée.</string>
     <string name="vm_video_preparing">Préparation de la vidéo...</string>

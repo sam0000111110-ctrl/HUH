@@ -45,6 +45,8 @@
     <string name="friends_send_request">Отправить заявку</string>
     <string name="friends_cancel">Отмена</string>
     <string name="friends_open_chat">Открыть чат</string>
+    <string name="friends_unfriend">Удалить друга</string>
+    <string name="friends_unfriend_confirm">Удалить %1$s из друзей?</string>
     <string name="friends_request_from">Хочет дружить с вами из %1$s</string>
     <string name="friends_accept">Принять</string>
     <string name="friends_reject">Отклонить</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">Заявка в друзья отклонена</string>
     <string name="vm_user_blocked_all_interactions">Пользователь заблокирован, все его действия скрыты 🛡️</string>
     <string name="vm_friendship_removed">Дружба удалена</string>
+    <string name="vm_friendship_remove_failed">Не удалось удалить друга. Проверьте подключение и попробуйте снова.</string>
     <string name="vm_message_user_blocked">Этот пользователь заблокирован, написать ему нельзя 🚫</string>
     <string name="vm_paid_video_not_enabled">Платное видео пока не включено.</string>
     <string name="vm_video_preparing">Готовим видео...</string>
