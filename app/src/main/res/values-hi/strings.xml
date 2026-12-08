@@ -820,6 +820,7 @@
     <string name="up_agent_commission">एजेंट कमीशन</string>
     <string name="up_agency_monthly_goal">एजेंसी का मासिक स्ट्रीम घंटे और राजस्व लक्ष्य</string>
     <string name="up_team_earnings">टीम और एजेंट कमाई</string>
+    <string name="up_reserved_payout">भुगतान के लिए आरक्षित: %1$d</string>
     <string name="up_points_value">%1$d अंक</string>
     <string name="up_personal_earnings">व्यक्तिगत स्ट्रीम कमाई</string>
     <string name="up_agency_dashboard">एजेंसी डैशबोर्ड</string>

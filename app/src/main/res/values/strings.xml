@@ -820,6 +820,7 @@
     <string name="up_agent_commission">عمولة الوكيل</string>
     <string name="up_agency_monthly_goal">هدف ساعات البث والإيراد الشهري للوكالة</string>
     <string name="up_team_earnings">أرباح الفريق والوكلاء</string>
+    <string name="up_reserved_payout">محجوز للسحب: %1$d</string>
     <string name="up_points_value">%1$d نقطة</string>
     <string name="up_personal_earnings">أرباح البث الشخصي</string>
     <string name="up_agency_dashboard">لوحة تحكم الوكالة</string>

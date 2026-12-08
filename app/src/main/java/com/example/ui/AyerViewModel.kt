@@ -159,6 +159,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesStore = AppPreferencesStore(application)
 
     val userProfile: StateFlow<UserProfile?>
+    /** Reserved for payout, from the same wallet response that sets the balance. */
+    val reservedPayoutCoins: StateFlow<Int>
     val transactions: StateFlow<List<PointTransaction>>
     val transactionCount: StateFlow<Int>
     val totalEarned: StateFlow<Long>
@@ -844,6 +846,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             UserProfile()
+        )
+        reservedPayoutCoins = repository.reservedPayoutCoins.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
         )
 
         // Runs after `userProfile` exists: the gift refresh reads the account's uid.

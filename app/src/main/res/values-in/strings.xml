@@ -820,6 +820,7 @@
     <string name="up_agent_commission">Komisi agen</string>
     <string name="up_agency_monthly_goal">Target jam siaran dan pendapatan bulanan agensi</string>
     <string name="up_team_earnings">Pendapatan tim dan agen</string>
+    <string name="up_reserved_payout">Disisihkan untuk pembayaran: %1$d</string>
     <string name="up_points_value">%1$d poin</string>
     <string name="up_personal_earnings">Pendapatan siaran pribadi</string>
     <string name="up_agency_dashboard">Dasbor agensi</string>

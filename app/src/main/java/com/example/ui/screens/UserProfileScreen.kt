@@ -413,6 +413,7 @@ fun UserProfileScreen(
     val myReceivedGifts by viewModel.myReceivedGifts.collectAsStateWithLifecycle()
     val myReceivedGiftCount by viewModel.myReceivedGiftCount.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
+    val reservedPayoutCoins by viewModel.reservedPayoutCoins.collectAsStateWithLifecycle()
     val engagementState by viewModel.engagementState.collectAsStateWithLifecycle()
     val myRank by viewModel.myRank.collectAsStateWithLifecycle()
     val subscriptionStatus by viewModel.subscriptionStatus.collectAsStateWithLifecycle()
@@ -753,6 +754,7 @@ fun UserProfileScreen(
                         userProfile = userProfile,
                         agenciesEnabled = featureFlags.agenciesEnabled,
                         payoutsEnabled = featureFlags.payoutsEnabled,
+                        reservedPayoutCoins = reservedPayoutCoins,
                         onOpenAgencyDashboard = onOpenAgenciesScreen,
                         onPayoutClick = onOpenAgenciesScreen
                     )
