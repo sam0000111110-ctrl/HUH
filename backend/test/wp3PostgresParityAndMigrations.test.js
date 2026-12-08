@@ -1256,6 +1256,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   });
   const ageReviewedHost = await store.reviewAgeVerification({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     targetUid: 'host_c1',
     decision: 'APPROVED'
   });
@@ -1274,6 +1275,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   // 2. Admin sets roles, commissions, and agencyName -> reflected on user & audit log
   const promotedAgent = await store.adminSetUserRolesAndCommission({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     targetUid: 'agent_c1',
     isAgent: true,
     agentCommissionPercent: 25,
@@ -1285,6 +1287,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
 
   const promotedHost = await store.adminSetUserRolesAndCommission({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     targetUid: 'host_c1',
     isHost: true,
     hostCommissionPercent: 55
@@ -1312,6 +1315,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   });
   const ageReviewed = await store.reviewAgeVerification({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     targetUid: 'host_c1',
     decision: 'APPROVED'
   });
@@ -1382,6 +1386,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
 
   const rejectedPayout = await store.reviewPayoutRequest({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     requestId: payout.request.id,
     decision: 'REJECTED',
     note: 'تحقق من الاسم'
@@ -1397,6 +1402,7 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   });
   const resolvedRep = await store.resolveModerationReport({
     reviewerUid: 'admin_c1',
+    reviewerAdminRole: 'SUPER_ADMIN',
     reportId: rep.id,
     status: 'RESOLVED',
     actionTaken: 'WARNING'

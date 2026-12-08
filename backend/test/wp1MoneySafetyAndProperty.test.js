@@ -438,18 +438,18 @@ test('WP-1 Exit Gate Property Test: 200 randomized financial operations maintain
   const admins = ['admin_a', 'admin_b'];
   const giftIds = Object.keys(SERVER_GIFT_CATALOG);
 
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'agent_0', isAgent: true, agentCommissionPercent: 20 });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'agent_0', isAgent: true, agentCommissionPercent: 20 });
   await store.submitAgeVerification({
     uid: 'agent_0', displayName: 'agent_0', email: 'agent_0@e.com', dob: '1992-03-03', ageYears: 34, acceptedTermsAt: 1, acceptedPrivacyAt: 1
   });
-  await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: 'agent_0', decision: 'APPROVED' });
+  await store.reviewAgeVerification({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'agent_0', decision: 'APPROVED' });
   for (const h of hosts) {
-    await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: h, isHost: true, hostCommissionPercent: 55 });
+    await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: h, isHost: true, hostCommissionPercent: 55 });
     await store.recruitSubAgent({ agentUid: 'agent_0', subAgentUid: h, subAgentName: h, country: 'SA' });
     await store.submitAgeVerification({
       uid: h, displayName: h, email: `${h}@e.com`, dob: '1994-05-05', ageYears: 32, acceptedTermsAt: 1, acceptedPrivacyAt: 1
     });
-    await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: h, decision: 'APPROVED' });
+    await store.reviewAgeVerification({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: h, decision: 'APPROVED' });
   }
   for (const b of buyers) {
     await approveAdult(store, b);
@@ -945,14 +945,14 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
     env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'pg-parity-secret' }
   });
 
-  await pgStore.updateEconomyConfig({ reviewerUid: 'admin_a', hostCommissionPercent: 60, agentCommissionPercent: 25 });
-  await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'pg_agent', isAgent: true, agentCommissionPercent: 25 });
-  await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'pg_host', isHost: true, hostCommissionPercent: 60 });
+  await pgStore.updateEconomyConfig({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', hostCommissionPercent: 60, agentCommissionPercent: 25 });
+  await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'pg_agent', isAgent: true, agentCommissionPercent: 25 });
+  await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'pg_host', isHost: true, hostCommissionPercent: 60 });
   await pgStore.recruitSubAgent({ agentUid: 'pg_agent', subAgentUid: 'pg_host', subAgentName: 'PG Host', country: 'SA' });
   await pgStore.submitAgeVerification({
     uid: 'pg_host', displayName: 'PG Host', email: 'h@pg.com', dob: '1995-01-01', ageYears: 30, acceptedTermsAt: 1, acceptedPrivacyAt: 1
   });
-  await pgStore.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: 'pg_host', decision: 'APPROVED' });
+  await pgStore.reviewAgeVerification({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'pg_host', decision: 'APPROVED' });
 
   await pgStore.creditPlayPurchase({
     uid: 'pg_buyer', packageId: 'pkg_1200', productId: 'ayer_coins_1200', coinsCredited: 1400, priceUsd: 9.99, purchaseToken: 'pg_wp1_1'

@@ -80,6 +80,7 @@ test('Phase D: Live broadcast lifecycle, publisher/subscriber JWTs, atomic gift,
     await ledger.ensureUser({ uid: 'viewer_1', displayName: 'Viewer Ali', email: 'v@huh.app' });
     await ledger.adminSetUserRolesAndCommission({
       reviewerUid: 'admin_1',
+      reviewerAdminRole: 'SUPER_ADMIN',
       targetUid: 'host_1',
       isHost: true,
       hostCommissionPercent: 60

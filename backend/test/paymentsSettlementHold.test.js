@@ -6,7 +6,7 @@ const H = 3600 * 1000;
 
 async function approve(store, uid) {
   await store.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1994-06-15', acceptedTermsAt: 10, acceptedPrivacyAt: 10 });
-  await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+  await store.reviewAgeVerification({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: uid, decision: 'APPROVED' });
 }
 
 async function setup(env = {}) {
@@ -15,7 +15,7 @@ async function setup(env = {}) {
     nowProvider: () => clock.now,
     env: { BANK_ENCRYPTION_KEY: 'k'.repeat(32), FIRST_PURCHASE_BONUS_PERCENT: '0', RANK_GIFT_DISCOUNT_ENABLED: 'false', ...env }
   });
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'host1', isHost: true, hostCommissionPercent: 50 });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'host1', isHost: true, hostCommissionPercent: 50 });
   await approve(store, 'host1');
   await approve(store, 'fan1');
   await store.creditPlayPurchase({ uid: 'fan1', packageId: 'pkg_big', productId: 'ayer_coins_100', coinsCredited: 5000, priceUsd: 20, purchaseToken: 'pt_settle_1' });
@@ -46,7 +46,7 @@ test('settlement hold: a rejected payout refund does not restart the clock', asy
   clock.now += 49 * H;
   const r = await payout(store);
   const id = r.request?.id ?? r.id;
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_a', requestId: id, decision: 'REJECTED', note: 'test' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', requestId: id, decision: 'REJECTED', note: 'test' });
   const again = await payout(store);
   assert.ok(again);
 });
@@ -177,7 +177,7 @@ test('payout: inside the hold a PAID with no reference is refused for the hold',
   const r = await payout(store);
   const id = r.request?.id ?? r.id;
   await assert.rejects(
-    () => store.reviewPayoutRequest({ reviewerUid: 'admin_a', requestId: id, decision: 'PAID' }),
+    () => store.reviewPayoutRequest({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', requestId: id, decision: 'PAID' }),
     (e) => e.code === 'PAYOUT_HOLD_ACTIVE',
     'inside the hold the refusal is the hold, not a missing field'
   );
