@@ -75,7 +75,7 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 | Users can report a person, a message, a stream or a call | `backend/src/server.js:1354` (`POST /api/reports`), `firestore.rules:418` (a report is created by its reporter and can only be read by them or an administrator) |
 | Users can block a person | `backend/src/server.js:1381` (`POST /api/blocks`), `firestore.rules:191` (the blocks subcollection is the owner's and the administrator's) |
 | Moderators act on reports | `backend/src/server.js:2741` (`GET /api/admin/reports`), `backend/src/authMiddleware.js` (the role to permission matrix) |
-| No automated check exists on private chat images | `backend/src/server.js:1437` is the only moderation entry point and the client calls it only from the stream sampler (`app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:53`); nothing in `app/src/main` posts a chat image to it |
+| No automated check exists on private chat images | no chat image is scored today. The media-url route carries a chat-image gate that ships disabled (`CHAT_MEDIA_MODERATION_ENABLED`, `backend/src/chatMediaModeration.js`), and the stream-frame entry point (`backend/src/server.js:1437`) is reached only from the stream sampler (`app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:53`). Enabling the chat gate is pending the owner's moderation budget. |
 
 ## Data safety sheet
 
