@@ -82,9 +82,10 @@ Account, chat and media data are in Google Cloud (Firestore and Cloud Storage). 
 | The record of a finished stream | 12 months after it ends. Your totals for level and rank stay as totals |
 | The result of a moderation check on a frame | 180 days, and longer while a report that depends on it is open. We keep the result, not the image |
 | Your database record after you delete your account | 30 days, if nothing else needs it |
+| The emptied account record that our reports, moderation records and payout rows point at | No fixed period. It holds no name, photo, contact details or date of birth |
 | Database backups | Up to 14 days |
 
-Your messages, media and profile stay while your account exists.
+Your messages, media and profile stay while your account exists. Translation is performed by Google: the text of a message you translate is processed by Google under its own terms, which keep it for a limited period for abuse and policy enforcement.
 
 `[[OWNER: confirm the retention job is switched on in production before publishing this section. It ships switched off, and until it is on, these periods are what the software is built to do rather than what it does.]]`
 
@@ -92,7 +93,7 @@ Your messages, media and profile stay while your account exists.
 
 In the app: **Profile**, then **Account preferences**, then **Delete account and all data permanently**, then confirm, then sign in with Google once more so we know it is you. The app calls our server, which closes the account and deletes your content.
 
-Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country and phone number are removed, and what is left is an empty account that shows as deleted, so that reports and records which point at it still make sense.
+Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country, phone number, email address and date of birth are removed, and what is left is an account that shows as deleted and holds only its status, its role and the decisions taken about it, so that reports and records which point at it still make sense.
 
 Kept: purchase, gift and ledger records (5 years), call records (12 months), the record of a finished stream (12 months), moderation results (180 days), paid media somebody already bought (it is their purchase), a stream chat under an open report until the report closes, and backups for up to 14 days.
 
