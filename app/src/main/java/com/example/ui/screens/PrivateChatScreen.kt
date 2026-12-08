@@ -433,8 +433,8 @@ fun PrivateChatScreen(
                                     viewModel.translatePrivateMessage(friend.id, msg.id, textToTranslate)
                                 },
                                 paidMediaEnabled = featureFlags.paidMediaEnabled,
-                                onUnlock = { stage ->
-                                    viewModel.unlockMediaMessage(friend.id, msg.id, msg.mediaPriceCoins, stage)
+                                onUnlock = { stage, onResult ->
+                                    viewModel.unlockMediaMessage(friend.id, msg.id, msg.mediaPriceCoins, stage, onResult)
                                 },
                                 loadUnlockProgress = {
                                     viewModel.paidMediaUnlockProgress(friend.id, msg.id)
