@@ -728,19 +728,25 @@ export class MemoryLedgerStore {
     // is reversing a credit passes allowNegative. Everything else is a credit.
     if (amount === 0 || (amount < 0 && !allowNegative)) return null;
     const { wallet: platWallet } = this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
-    platWallet.platformRevenueCoins += amount;
-    platWallet.updatedAtMs = this.now();
-    return this._appendLedgerSync({
+    const nextBalance = platWallet.platformRevenueCoins + amount;
+    // The ledger row is the record of the move, so the balance moves only when a row was written.
+    // Appending second meant a repeated key moved the treasury again while the ledger kept one
+    // row, and nothing could see the difference until a reconciliation ran.
+    const entry = this._appendLedgerSync({
       uid: PLATFORM_TREASURY_UID,
       entryType: 'PLATFORM_REVENUE',
       bucket: 'PLATFORM_REVENUE',
       delta: amount,
-      balanceAfter: platWallet.platformRevenueCoins,
+      balanceAfter: nextBalance,
       idempotencyKey,
       referenceId,
       description,
       metadata
     });
+    if (!entry) return null;
+    platWallet.platformRevenueCoins = nextBalance;
+    platWallet.updatedAtMs = this.now();
+    return nextBalance;
   }
 
   _recordActivitySync({ uid, activityType, count = 1 }) {
@@ -3751,7 +3757,21 @@ export class PostgresLedgerStore {
   async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
     // See _creditPlatformRevenueSync: a reversal has to move the number the other way.
     if (amount === 0 || (amount < 0 && !allowNegative)) return null;
-    await this._ensureUserTx(client, { uid: PLATFORM_TREASURY_UID });
+    const { wallet: platWallet } = await this._ensureUserTx(client, { uid: PLATFORM_TREASURY_UID });
+    const nextBalance = Number(platWallet.platformRevenueCoins || 0) + Number(amount);
+    // The ledger row is the record of the move, so the balance moves only when a row was actually
+    // inserted. Moving first meant a repeated key credited the treasury again while the ledger
+    // kept one row: the drift was invisible until a reconciliation ran.
+    const ins = await client.query(
+      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+       VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (idempotency_key) DO NOTHING
+       RETURNING entry_uuid`,
+      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata)]
+    );
+    if (ins.rowCount === 0) {
+      return Number(platWallet.platformRevenueCoins || 0);
+    }
     const upd = await client.query(
       `UPDATE wallet_accounts
        SET platform_revenue_coins = platform_revenue_coins + $1,
@@ -3760,14 +3780,7 @@ export class PostgresLedgerStore {
        RETURNING *`,
       [amount, PLATFORM_TREASURY_UID]
     );
-    const platBalance = Number(upd.rows[0].platform_revenue_coins);
-    await client.query(
-      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-       VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (idempotency_key) DO NOTHING`,
-      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, platBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata)]
-    );
-    return platBalance;
+    return Number(upd.rows[0].platform_revenue_coins);
   }
 
   async _recordActivityTx(client, { uid, activityType, count = 1 }) {
