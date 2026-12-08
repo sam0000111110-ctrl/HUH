@@ -3377,16 +3377,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         openPrivateChat(friendId)
     }
 
-    fun sendFriendRequest(name: String, country: String) {
-        sendFriendRequest(targetUid = "", name = name, country = country)
-    }
-
     /**
-     * [name] and [country] are no longer sent anywhere: the server reads both identities from the
-     * profile documents, which only their owners may write. The parameters stay for now because the
-     * dialog still collects them, and removing a field a user types is a visible change of its own.
+     * Only the uid is sent. The server reads both identities from the profile documents, which only
+     * their owners may write, so a name typed by the sender is no longer part of a friend request.
      */
-    fun sendFriendRequest(targetUid: String, name: String, country: String) {
+    fun sendFriendRequest(targetUid: String, name: String = "") {
         val myUid = currentUserUid()
         if (targetUid.isBlank() || myUid.isBlank()) {
             _uiNotice.value = msg(R.string.vm_friend_request_invalid_user)
@@ -3395,7 +3390,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.sendFriendRequest(targetUid = targetUid)
             _uiNotice.value = if (res.isSuccess) {
-                msg(R.string.vm_friend_request_sent, name)
+                // The dialog no longer asks for a name, and the server resolves the identity from the
+                // profiles, so a request without one says exactly that instead of showing a blank.
+                msg(R.string.vm_friend_request_sent, name.ifBlank { msg(R.string.friends_unknown_user) })
             } else {
                 noticeFor(res.exceptionOrNull(), R.string.vm_friend_request_send_failed)
             }

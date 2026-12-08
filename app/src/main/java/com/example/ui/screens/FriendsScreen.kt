@@ -268,12 +268,7 @@ fun FriendsScreen(
     }
 
     if (showAddFriendDialog) {
-        // Resolved here: remember{} and ifBlank{} are not composable contexts.
-        val worldLabel = stringResource(R.string.friends_world)
-        val unknownUserLabel = stringResource(R.string.friends_unknown_user)
         var targetUid by remember { mutableStateOf("") }
-        var targetName by remember { mutableStateOf("") }
-        var targetCountry by remember { mutableStateOf(worldLabel) }
         AlertDialog(
             onDismissRequest = { showAddFriendDialog = false },
             title = { Text(stringResource(R.string.friends_add_by_uid_title), color = HuhTheme.colors.textPrimary) },
@@ -286,30 +281,14 @@ fun FriendsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = targetName,
-                        onValueChange = { targetName = it },
-                        label = { Text(stringResource(R.string.friends_display_name_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = targetCountry,
-                        onValueChange = { targetCountry = it },
-                        label = { Text(stringResource(R.string.friends_country_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.sendFriendRequest(
-                            targetUid = targetUid,
-                            name = targetName.ifBlank { unknownUserLabel },
-                            country = targetCountry.ifBlank { worldLabel }
-                        )
+                        // Only the uid travels. The name and the country the recipient sees come
+                        // from the recipient's own profile, which the sender cannot write.
+                        viewModel.sendFriendRequest(targetUid = targetUid)
                         showAddFriendDialog = false
                     },
                     enabled = targetUid.isNotBlank(),
