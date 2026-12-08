@@ -1666,4 +1666,7 @@
     <string name="chat_media_removed_by_moderation">تم حذف هذا المحتوى بواسطة الإشراف 🛡️</string>
     <string name="up_settings_subtitle">التفضيلات وإعدادات التطبيق</string>
     <string name="livestream_follow">متابعة</string>
+    <string name="match_charged_coins">دفعت %1$d نقطة</string>
+    <string name="match_filter_refund_reason">رجع %1$d نقطة: فلتر الجنس ما اشتغل لأن الطرف الآخر ما حدد جنسه</string>
+    <string name="vm_match_filter_refund">رجع لك %1$d نقطة: فلتر الجنس ما اشتغل لأن الطرف الآخر ما حدد جنسه</string>
 </resources>

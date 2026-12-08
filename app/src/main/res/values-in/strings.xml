@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">Konten ini dihapus oleh moderasi 🛡️</string>
     <string name="up_settings_subtitle">Preferensi &amp; pengaturan aplikasi</string>
     <string name="livestream_follow">Ikuti</string>
+    <string name="match_charged_coins">%1$d koin ditagih</string>
+    <string name="match_filter_refund_reason">%1$d koin dikembalikan: filter gender tidak bisa diterapkan karena orang lain tidak menyatakan gendernya</string>
+    <string name="vm_match_filter_refund">%1$d koin dikembalikan: filter gender tidak bisa diterapkan karena orang lain tidak menyatakan gendernya</string>
 </resources>

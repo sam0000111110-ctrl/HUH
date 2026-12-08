@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">La moderación ha eliminado este contenido 🛡️</string>
     <string name="up_settings_subtitle">Preferencias y ajustes de la app</string>
     <string name="livestream_follow">Seguir</string>
+    <string name="match_charged_coins">Se cobraron %1$d monedas</string>
+    <string name="match_filter_refund_reason">%1$d monedas devueltas: el filtro de género no pudo aplicarse porque la otra persona no declaró su género</string>
+    <string name="vm_match_filter_refund">Se devolvieron %1$d monedas: el filtro de género no pudo aplicarse porque la otra persona no declaró su género</string>
 </resources>

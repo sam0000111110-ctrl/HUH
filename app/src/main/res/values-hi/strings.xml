@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">यह सामग्री मॉडरेशन द्वारा हटा दी गई है 🛡️</string>
     <string name="up_settings_subtitle">प्राथमिकताएँ और ऐप सेटिंग्स</string>
     <string name="livestream_follow">फ़ॉलो करें</string>
+    <string name="match_charged_coins">%1$d कॉइन काटे गए</string>
+    <string name="match_filter_refund_reason">%1$d कॉइन वापस: जेंडर फ़िल्टर लागू नहीं हो सका क्योंकि दूसरे व्यक्ति ने अपना जेंडर नहीं बताया</string>
+    <string name="vm_match_filter_refund">%1$d कॉइन वापस किए गए: जेंडर फ़िल्टर लागू नहीं हो सका क्योंकि दूसरे व्यक्ति ने अपना जेंडर नहीं बताया</string>
 </resources>

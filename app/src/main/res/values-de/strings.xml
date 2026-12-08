@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">Dieser Inhalt wurde von der Moderation entfernt 🛡️</string>
     <string name="up_settings_subtitle">Präferenzen &amp; App-Einstellungen</string>
     <string name="livestream_follow">Folgen</string>
+    <string name="match_charged_coins">%1$d Münzen berechnet</string>
+    <string name="match_filter_refund_reason">%1$d Münzen zurück: Der Geschlechtsfilter konnte nicht greifen, weil die andere Person kein Geschlecht angegeben hat</string>
+    <string name="vm_match_filter_refund">%1$d Münzen zurückerstattet: Der Geschlechtsfilter konnte nicht greifen, weil die andere Person kein Geschlecht angegeben hat</string>
 </resources>

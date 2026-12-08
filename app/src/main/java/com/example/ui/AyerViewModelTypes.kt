@@ -21,6 +21,24 @@ sealed class MatchingStatus {
     ) : MatchingStatus()
 }
 
+/**
+ * What the server charged for the match the user just joined, and what came back, taken from the
+ * match response rather than worked out from the price table. Every field is nullable on purpose:
+ * null means the server did not say, and the screen then shows no money figure instead of a guess
+ * (H146).
+ */
+data class MatchCharge(
+    val chargedCoins: Int? = null,
+    val genderFilterApplied: Boolean? = null,
+    val refundedCoins: Int? = null
+) {
+    /**
+     * The coins to name in a refund line: a refund that actually happened. A zero, a negative or an
+     * absent figure is not a refund, so the screen shows no refund line for it.
+     */
+    val refundedLineCoins: Int? get() = refundedCoins?.takeIf { it > 0 }
+}
+
 // A voice note is stored inside the chat document, so it needs a hard ceiling:
 // five minutes and roughly half a megabyte of base64.
 internal const val MAX_VOICE_NOTE_SECONDS = 300

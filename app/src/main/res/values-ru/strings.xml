@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">Этот контент удалён модерацией 🛡️</string>
     <string name="up_settings_subtitle">Предпочтения и настройки приложения</string>
     <string name="livestream_follow">Подписаться</string>
+    <string name="match_charged_coins">Списано %1$d монет</string>
+    <string name="match_filter_refund_reason">%1$d монет возвращено: фильтр по полу не удалось применить, потому что другой человек не указал пол</string>
+    <string name="vm_match_filter_refund">Возвращено %1$d монет: фильтр по полу не удалось применить, потому что другой человек не указал пол</string>
 </resources>

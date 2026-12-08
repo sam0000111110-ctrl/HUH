@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">Bu içerik moderasyon tarafından kaldırıldı 🛡️</string>
     <string name="up_settings_subtitle">Tercihler ve uygulama ayarları</string>
     <string name="livestream_follow">Takip et</string>
+    <string name="match_charged_coins">%1$d jeton çekildi</string>
+    <string name="match_filter_refund_reason">%1$d jeton iade edildi: cinsiyet filtresi uygulanamadı çünkü karşı taraf cinsiyetini belirtmedi</string>
+    <string name="vm_match_filter_refund">%1$d jeton iade edildi: cinsiyet filtresi uygulanamadı çünkü karşı taraf cinsiyetini belirtmedi</string>
 </resources>
