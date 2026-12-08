@@ -1142,6 +1142,9 @@
     <string name="vm_message_send_failed">Pesan tidak bisa dikirim.</string>
     <string name="vm_message_translate_failed">Pesan tidak bisa diterjemahkan.</string>
     <string name="vm_content_unlock_payment_failed">Pembayaran untuk membuka konten ini tidak berhasil.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">Tidak ada penonton dengan nama itu di siaran ini.</string>
+    <string name="vm_block_name_ambiguous">Lebih dari satu penonton memakai nama itu. Pilih penonton dari daftar, jangan menulis namanya.</string>
     <string name="vm_comment_blocked_user">\'%1$s\' diblokir dari berkomentar di siaran 🛡️</string>
     <string name="vm_comment_unblocked_user">Blokir \'%1$s\' dibuka dan boleh berkomentar lagi ✅</string>
     <string name="vm_restricted_word_added">Kata terbatas \'%1$s\' ditambahkan dan obrolan disaring 🚫</string>

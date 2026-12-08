@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.StreamViewer
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
@@ -94,11 +95,19 @@ data class RestrictedKeyword(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LiveStreamModerationSheet(
-    blockedUsers: Set<String>,
+    /**
+     * Blocked viewers as (uid, name). The uid is the identity the block is keyed on; the name is
+     * only what the host reads. Blocking used to be keyed on the display name, so a viewer who
+     * copied someone else's name got that person blocked (H81).
+     */
+    blockedViewers: List<StreamViewer>,
     restrictedKeywords: Set<String>,
-    activeViewers: List<String>,
-    onBlockUser: (String) -> Unit,
-    onUnblockUser: (String) -> Unit,
+    /** Viewers the host can block, each with the uid the block will follow. */
+    activeViewers: List<StreamViewer>,
+    onBlockUser: (StreamViewer) -> Unit,
+    onUnblockUser: (StreamViewer) -> Unit,
+    /** A name the host typed: resolved to a uid by the caller, which refuses an ambiguous name. */
+    onBlockTypedName: (String) -> Unit,
     onAddKeyword: (String) -> Unit,
     onRemoveKeyword: (String) -> Unit,
     onClearChat: () -> Unit,
@@ -182,7 +191,7 @@ fun LiveStreamModerationSheet(
 
             // Navigation Tabs (0: Blocked Users, 1: Restricted Keywords, 2: Chat Moderation)
             val tabs = listOf(
-                stringResource(R.string.mod_tab_blocked, blockedUsers.size),
+                stringResource(R.string.mod_tab_blocked, blockedViewers.size),
                 stringResource(R.string.mod_tab_keywords, restrictedKeywords.size),
                 stringResource(R.string.mod_tab_chat)
             )
@@ -256,7 +265,7 @@ fun LiveStreamModerationSheet(
                             Button(
                                 onClick = {
                                     if (newUserToBlockInput.isNotBlank()) {
-                                        onBlockUser(newUserToBlockInput.trim())
+                                        onBlockTypedName(newUserToBlockInput.trim())
                                         newUserToBlockInput = ""
                                     }
                                 },
@@ -294,7 +303,7 @@ fun LiveStreamModerationSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 activeViewers.take(6).forEach { viewer ->
-                                    val isBlocked = blockedUsers.contains(viewer)
+                                    val isBlocked = blockedViewers.any { it.uid == viewer.uid }
                                     FilterChip(
                                         selected = isBlocked,
                                         onClick = {
@@ -302,7 +311,11 @@ fun LiveStreamModerationSheet(
                                         },
                                         label = {
                                             Text(
-                                                text = if (isBlocked) stringResource(R.string.mod_viewer_blocked, viewer) else viewer,
+                                                text = if (isBlocked) {
+                                                    stringResource(R.string.mod_viewer_blocked, viewer.name.ifBlank { viewer.uid })
+                                                } else {
+                                                    viewer.name.ifBlank { viewer.uid }
+                                                },
                                                 fontSize = 11.sp
                                             )
                                         },
@@ -335,7 +348,7 @@ fun LiveStreamModerationSheet(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        if (blockedUsers.isEmpty()) {
+                        if (blockedViewers.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -365,11 +378,11 @@ fun LiveStreamModerationSheet(
                                     .height(180.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                items(blockedUsers.toList()) { user ->
+                                items(blockedViewers, key = { it.uid }) { user ->
                                     Card(
                                         colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                                         shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.testTag("blocked_user_row_$user")
+                                        modifier = Modifier.testTag("blocked_user_row_${user.uid}")
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -387,7 +400,7 @@ fun LiveStreamModerationSheet(
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
-                                                    text = user,
+                                                    text = user.name.ifBlank { user.uid },
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = Color.White

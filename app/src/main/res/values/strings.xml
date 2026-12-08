@@ -1144,6 +1144,9 @@
     <string name="vm_message_send_failed">تعذر إرسال الرسالة.</string>
     <string name="vm_message_translate_failed">تعذر ترجمة الرسالة.</string>
     <string name="vm_content_unlock_payment_failed">تعذر إتمام عملية الدفع لفتح المحتوى.</string>
+    <!-- The host typed a name that resolves to no viewer, or to more than one (H81). -->
+    <string name="vm_block_name_not_found">لا يوجد مشاهد بهذا الاسم في البث.</string>
+    <string name="vm_block_name_ambiguous">أكثر من مشاهد يحمل هذا الاسم. اختر المشاهد من القائمة بدلاً من كتابة الاسم.</string>
     <string name="vm_comment_blocked_user">تم حظر \'%1$s\' من التعليق في البث 🛡️</string>
     <string name="vm_comment_unblocked_user">تم إلغاء حظر \'%1$s\' والسماح له بالتعليق مجدداً ✅</string>
     <string name="vm_restricted_word_added">تمت إضافة الكلمة المقيدة \'%1$s\' وتصفية المحادثة 🚫</string>
