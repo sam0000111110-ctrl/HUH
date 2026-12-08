@@ -80,8 +80,15 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 29 | The same, with the caller going silent | Mirror of 28 with airplane mode on the caller's phone | Same ending and same log line, and the charge stops at the mark |
 | 30 | Both sides healthy | A ten-minute call with both phones on the network the whole time | No `call_participant_silent` line, and the call ends only when someone hangs up |
 
-## Report submission (H97)
+## Recovery ladder (`CALL_RELIABILITY_RECOVERY_LADDER=true`)
 
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 32 | Call, two phones, ladder on | A live call. On one phone turn airplane mode on for about 30 seconds, then off | The call comes back on both phones without re-dialling: the backend log shows `POST /api/calls/:id/reconnect-token`, and the screen goes from "reconnecting" back to the call. With the flag off the call ends instead, as it does today |
+| 33 | Same, network never returns | Leave airplane mode on past the ladder's stages | The call ends with `RECOVERY_EXHAUSTED` and the other side sees it end. It does not sit on "reconnecting" for ever, which is what happened before this change |
+| 34 | Same, with the flag off | Repeat 32 on a build talking to a server with the flag off | Behaviour is exactly what it was before: the SDK's own reconnect either works or the call ends. This is the row that proves the flag is a switch |
+
+## Report submission (H97)
 | # | Screen | Do | Expect |
 |---|---|---|---|
 | 31 | Live room, report dialog | Open a live room, tap report, choose a reason, then tap submit twice within one frame - two fingers on the button, or a fast double tap. Repeat once with the network throttled so the submission stays in flight | One submission: one spinner, one "sent" state, and exactly one report in the moderation queue for that room, reason and reporter. Two submissions is the failure. Covers the #380 ordering fix (`LiveStreamReportDialog.kt`, `isSubmitting` set before `scope.launch`). CI cannot reproduce this: the compose test harness runs the click's coroutine inline on the main thread, so the window between the tap and the coroutine starting does not exist there |

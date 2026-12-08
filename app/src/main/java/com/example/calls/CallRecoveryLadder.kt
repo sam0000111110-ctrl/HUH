@@ -14,12 +14,15 @@ import kotlinx.coroutines.launch
  * The recovery ladder: what to try, in what order, and when to stop trying.
  *
  * Today a dropped connection is left to the LiveKit SDK's own reconnect, and if that fails the
- * call just ends. The ladder makes the stages explicit and bounded: wait, restart ICE, force
- * relay, rebuild the room, rejoin, then give up with a reason. Every timeout comes from the
- * server config, and a circuit breaker stops a call that keeps failing from looping.
+ * call just ends. The ladder makes the stages explicit and bounded: wait, then the ICE-restart and
+ * relay windows (timing only: LiveKit owns ICE and TURN and exposes neither to the app), then
+ * rebuild and rejoin, then give up with a reason. Every timeout comes from the server config, and a
+ * circuit breaker stops a call that keeps failing from looping.
  *
- * Off unless `CALL_RELIABILITY_RECOVERY_LADDER` is on. The ladder decides; the engine only
- * observes and logs its decisions, so with the flag off nothing in the call path moves.
+ * Off unless `CALL_RELIABILITY_RECOVERY_LADDER` is on. With the flag off the engine only observes
+ * and logs these decisions, so nothing in the call path moves. With it on, `CallReconnectController`
+ * acts on them: it fetches a fresh token and rejoins the same room, and ends the call with
+ * `RECOVERY_EXHAUSTED` when the stages run out.
  */
 enum class RecoveryStep {
     WAIT,

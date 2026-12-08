@@ -2387,6 +2387,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     statusHint = msg(R.string.vm_call_status_no_audio)
                 )
             },
+            // The recovery ladder's action, when `recoveryLadder` is on: a fresh token from the
+            // server and a rejoin of the same room. With the flag off the engine never calls this.
+            rejoin = { id ->
+                val creds = com.example.calls.CallReconnectSource.fetch(id)
+                if (creds == null) {
+                    false
+                } else {
+                    callLiveKitEngine.reconnectRoom(
+                        livekitUrl = creds.first,
+                        token = creds.second,
+                        enableVideo = enableVideo
+                    )
+                }
+            },
             onDisconnected = { reason ->
                 if (_activeCallSession.value?.callId == callId) {
                     if (callReliabilityConfig().flags.graceHangup) {
