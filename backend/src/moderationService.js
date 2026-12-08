@@ -267,7 +267,8 @@ export class ModerationService {
     imageBase64 = null,
     imageUrl = null,
     textContent = '',
-    clientSignalHint = null
+    clientSignalHint = null,
+    allowTermination = false
   }) {
     if (!userUid) {
       throw new CallEngineError('MISSING_UID', 'معرف المستخدم مطلوب للفحص الآلي', 400);
@@ -281,6 +282,14 @@ export class ModerationService {
     const budgetExceeded =
       usage.sampleCount >= this.dailyMaxSamples ||
       (this.dailyBudgetUsd > 0 && estimatedCost > 0 && usage.estimatedCostUsd + estimatedCost > this.dailyBudgetUsd);
+
+    // Text the caller typed is never scored. The caller decides what it says, so a sample that
+    // carried it could have any verdict its author wanted - including BLOCKED, which ends the
+    // broadcast of whoever it named. A supplied text signal that matches a prohibited term can at
+    // most send the sample to a human; text that matches nothing is ignored.
+    const callerText = `${String(textContent || '')} ${String(clientSignalHint || '')}`.toLowerCase();
+    const textSignalsMatched = PROHIBITED_TEXT_SIGNALS.filter((kw) => callerText.includes(kw));
+    const callerTextSupplied = textSignalsMatched.length > 0;
 
     let result;
     let providerName = this.provider.name || 'unknown';
@@ -302,8 +311,6 @@ export class ModerationService {
         result = await this.provider.inspect({
           imageBase64,
           imageUrl,
-          textContent,
-          clientSignalHint,
           streamId,
           userUid
         });
@@ -320,9 +327,18 @@ export class ModerationService {
       }
     }
 
-    const status = result.verdict || MODERATION_STATUS.PENDING_MANUAL_REVIEW;
+    let status = result.verdict || MODERATION_STATUS.PENDING_MANUAL_REVIEW;
     const sampleId = `mod_${crypto.randomUUID()}`;
-    const shouldTerminateStream = Boolean(streamId && status === MODERATION_STATUS.BLOCKED);
+    // Two things have to hold before a verdict may end someone's broadcast: the content that
+    // scored was not text the caller typed, and the caller is the host of the stream. Anything
+    // else stops at a human instead of ending a broadcast.
+    const textDowngraded = callerTextSupplied && status === MODERATION_STATUS.BLOCKED;
+    if (callerTextSupplied && status !== MODERATION_STATUS.PENDING_MANUAL_REVIEW) {
+      status = MODERATION_STATUS.PENDING_MANUAL_REVIEW;
+    }
+    const shouldTerminateStream = Boolean(
+      streamId && status === MODERATION_STATUS.BLOCKED && allowTermination && !callerTextSupplied
+    );
     const actionTaken = shouldTerminateStream
       ? 'AUTO_STOP_STREAM_AND_FLAG'
       : (status === MODERATION_STATUS.FLAGGED || status === MODERATION_STATUS.PENDING_MANUAL_REVIEW)
@@ -340,7 +356,7 @@ export class ModerationService {
       labels: Array.isArray(result.labels) ? result.labels : [],
       estimatedCostUsd: billedCost,
       actionTaken,
-      details: String(result.details || ''),
+      details: `${String(result.details || '')}${textDowngraded ? ';CALLER_TEXT_NOT_SCORED' : ''}`.replace(/^;/, ''),
       dayKey,
       incrementUsage: !budgetExceeded && !fallbackReason
     });
