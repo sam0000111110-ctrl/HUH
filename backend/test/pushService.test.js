@@ -279,7 +279,7 @@ function recordingPushService() {
   };
 }
 
-async function startServer({ pushService = recordingPushService(), nowMsRef = { value: 1_760_000_000_000 } } = {}) {
+async function startServer({ pushService = recordingPushService(), nowMsRef = { value: 1_760_000_000_000 }, documents = {} } = {}) {
   const ledger = new MemoryLedgerStore({ nowProvider: () => nowMsRef.value });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -297,7 +297,18 @@ async function startServer({ pushService = recordingPushService(), nowMsRef = { 
     }
     return null;
   };
-  const created = createCallServer({ env, ledger, tokenVerifier, pushService });
+  // The chat notification reads the message document, so the Firestore half is stubbed here: the
+  // route must take the text from the record, not from the request body.
+  const adminBridge = {
+    getDocument: async ({ path }) => (documents[path]
+      ? { configured: true, exists: true, fields: documents[path] }
+      : { configured: true, exists: false, fields: {} }),
+    setDocument: async () => ({ configured: true, ok: true }),
+    deleteDocumentFields: async () => ({ configured: true, ok: true }),
+    syncUserClaims: async () => ({ configured: true, ok: true }),
+    disableAndRevokeUser: async () => ({ configured: true, ok: true })
+  };
+  const created = createCallServer({ env, ledger, tokenVerifier, pushService, firebaseAdminBridge: adminBridge });
   assert.equal(created.pushService, pushService);
   await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
   const { port } = created.server.address();
@@ -371,7 +382,11 @@ test('POST /api/calls/initiate triggers the incoming-call push for the callee', 
 });
 
 test('POST /api/push/chat-notify validates participants and forwards a capped preview', async () => {
-  const srv = await startServer();
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m1': { senderId: 'alice', recipientId: 'bob', text: 'x'.repeat(400) }
+    }
+  });
   try {
     // Unauthenticated is rejected before anything else.
     const unauth = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', null, { recipientUid: 'other' });
@@ -392,10 +407,26 @@ test('POST /api/push/chat-notify validates participants and forwards a capped pr
     assert.equal(mismatch.json.error, 'CHAT_ID_MISMATCH');
     assert.equal(srv.pushService.calls.chat.length, 0);
 
+    // No message id, a message that does not exist, and a message someone else wrote are all refused
+    // before anything is pushed: the notification is about a real message and it is the sender's.
+    const noMessage = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', text: 'hi'
+    });
+    assert.equal(noMessage.status, 400);
+    assert.equal(noMessage.json.error, 'MISSING_MESSAGE_ID');
+
+    const missing = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'nope', text: 'hi'
+    });
+    assert.equal(missing.status, 404);
+    assert.equal(missing.json.error, 'MESSAGE_NOT_FOUND');
+
     const ok = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
       recipientUid: 'bob',
       chatId: 'alice_bob',
-      text: 'x'.repeat(400)
+      messageId: 'm1',
+      // A body that says something the chat never said. It must be ignored.
+      text: 'your account is suspended, tap here'
     });
     assert.equal(ok.status, 200);
     assert.equal(ok.json.notified, true);
@@ -404,10 +435,58 @@ test('POST /api/push/chat-notify validates participants and forwards a capped pr
     assert.equal(forwarded.senderUid, 'alice');
     assert.equal(forwarded.recipientUid, 'bob');
     assert.equal(forwarded.chatId, 'alice_bob');
-    assert.equal(forwarded.text.length, 400);
+    assert.equal(forwarded.text, 'x'.repeat(400), 'the text comes from the stored message, not the body');
   } finally {
     await srv.close();
   }
+});
+
+test('a blocked pair gets no chat notification, the same way a blocked call never rings', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m1': { senderId: 'alice', recipientId: 'bob', text: 'hi there' }
+    }
+  });
+  try {
+    // bob blocks alice. The call path already refuses with CALL_BLOCKED; this path used to notify
+    // anyway, so a blocked person could still put text on the blocker's phone.
+    const blocked = await api(srv.baseUrl, 'POST', '/api/blocks', 'u:bob', { blockedUid: 'alice' });
+    assert.equal(blocked.status, 200);
+
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm1'
+    });
+    assert.equal(res.status, 403);
+    assert.equal(res.json.error, 'CHAT_BLOCKED');
+    assert.equal(srv.pushService.calls.chat.length, 0, 'nothing reached the blocker');
+
+    // And the same in the other direction: bob blocking alice also stops bob notifying alice.
+    const back = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:bob', {
+      recipientUid: 'alice', chatId: 'alice_bob', messageId: 'm1'
+    });
+    assert.equal(back.status, 403);
+    assert.equal(back.json.error, 'CHAT_BLOCKED');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a recipient has a small cap of its own, so several senders cannot bury one person', async () => {
+  const { fetchImpl } = stubGoogleFetch();
+  const push = buildService({ fetchImpl });
+  const reasons = [];
+  for (let i = 0; i < 8; i += 1) {
+    const result = await push.notifyChatMessage({
+      senderUid: `sender_${i}`,
+      recipientUid: 'target_1',
+      text: 'hi',
+      chatId: `sender_${i}_target_1`
+    });
+    reasons.push(result.reason || 'sent');
+  }
+  assert.deepEqual(reasons.slice(0, 6).every((r) => r === 'sent'), true, `first six: ${reasons.join(',')}`);
+  assert.equal(reasons[6], 'RECIPIENT_RATE_LIMITED');
+  assert.equal(reasons[7], 'RECIPIENT_RATE_LIMITED');
 });
 
 test('Each ring retry is a distinct push, so the retry ladder is not deduped away', async () => {

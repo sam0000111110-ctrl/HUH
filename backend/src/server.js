@@ -2467,11 +2467,53 @@ export function createCallServer({
             message: 'معرّف المحادثة لا يطابق طرفي المحادثة'
           });
         }
+        // A push must not reach someone who blocked you. The call path already reads the block list
+        // in both directions and refuses with CALL_BLOCKED, and matchmaking and streams honour blocks
+        // the same way; this was the one path that skipped it, so a blocked person could still put
+        // text on the blocker's phone. One answer for both directions, so neither side learns who
+        // blocked whom.
+        const [myBlocks, theirBlocks] = await Promise.all([
+          activeLedger.getBlockedUsers(user.uid),
+          activeLedger.getBlockedUsers(recipientUid)
+        ]);
+        if (myBlocks.includes(recipientUid) || theirBlocks.includes(user.uid)) {
+          return sendJson(res, 403, {
+            error: 'CHAT_BLOCKED',
+            message: 'لا يمكن إرسال إشعار لهذا الحساب'
+          });
+        }
+        // The notification is about a message that exists and that this sender wrote, and its text
+        // comes from the stored document rather than from this request. Otherwise any signed-in
+        // account can put words of its choosing on any other account's phone without ever writing to
+        // a chat - "your account is suspended, tap here" is exactly that.
+        const messageId = String(body.messageId || '').trim();
+        if (!messageId) {
+          return sendJson(res, 400, {
+            error: 'MISSING_MESSAGE_ID',
+            message: 'معرّف الرسالة مطلوب'
+          });
+        }
+        const storedMessage = await adminBridge.getDocument({
+          path: `private_chats/${chatId}/messages/${messageId}`
+        });
+        if (!storedMessage || storedMessage.exists === false) {
+          return sendJson(res, 404, {
+            error: 'MESSAGE_NOT_FOUND',
+            message: 'الرسالة غير موجودة'
+          });
+        }
+        if (String(storedMessage.fields?.senderId || '') !== String(user.uid)) {
+          return sendJson(res, 403, {
+            error: 'NOT_MESSAGE_SENDER',
+            message: 'لا يمكن إرسال إشعار عن رسالة ليست لك'
+          });
+        }
         const result = await push.notifyChatMessage({
           senderUid: user.uid,
           senderName: user.name || '',
           recipientUid,
-          text: body.text || '',
+          // The stored text, so the notification cannot say anything the chat does not say.
+          text: storedMessage.fields?.text || '',
           chatId
         });
         return sendJson(res, 200, {
