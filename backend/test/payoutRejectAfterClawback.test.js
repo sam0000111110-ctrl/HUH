@@ -114,3 +114,61 @@ test('the Postgres reject restores what the request holds, not the split it was 
   assert.equal(toHost, 1880, 'the host part is what the request still holds, not from_host_coins (2000)');
   assert.equal(uid, 'host_pg');
 });
+
+const totalCoins = (store) => {
+  let sum = 0;
+  for (const w of store.wallets.values()) {
+    sum += (w.pointsBalance || 0) + (w.heldCoins || 0) + (w.hostEarningsCoins || 0) +
+      (w.subAgentsEarningsCoins || 0) + (w.reservedPayoutCoins || 0) + (w.platformRevenueCoins || 0);
+  }
+  return sum;
+};
+
+async function conservationRun({ clawback, amountCoins = 2000, shortfall = 120 }) {
+  let now = 1_750_000_000_000;
+  const store = new MemoryLedgerStore({
+    nowProvider: () => now,
+    env: { BANK_ENCRYPTION_KEY: 'k'.repeat(32), PAYOUT_SETTLEMENT_HOLD_HOURS: '0', FIRST_PURCHASE_BONUS_PERCENT: '0' }
+  });
+  for (const uid of ['fan_1', 'host_1']) {
+    await store.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1990-01-01', acceptedTermsAt: 1, acceptedPrivacyAt: 1 });
+    await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+  }
+  await store.creditPlayPurchase({ uid: 'fan_1', packageId: 'pkg_big', productId: 'ayer_coins_100', coinsCredited: 50000, priceUsd: 200, purchaseToken: 'pt_conservation' });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'host_1', isHost: true, hostCommissionPercent: 60 });
+  for (let i = 0; i < 12; i += 1) {
+    await store.sendGiftAtomic({ senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rocket', idempotencyKey: `g${i}` });
+  }
+  const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins, ...BANK });
+  const requestId = created.request.id;
+  if (clawback) store._takeFromReservedPayoutSync({ uid: 'host_1', shortfall, messageId: 'm1', buyerUid: 'fan_1' });
+  const before = totalCoins(store);
+  const requestBefore = store.payoutRequests.get(requestId).status;
+  // A clawback that drops the request under the minimum closes it on the spot, so there is nothing
+  // left for the reviewer to reject.
+  if (requestBefore === 'PENDING_REVIEW' || requestBefore === 'APPROVED') {
+    await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'REJECTED' });
+  }
+  const after = totalCoins(store);
+  return { before, after, delta: after - before, requestId, requestBefore, status: store.payoutRequests.get(requestId).status, store };
+}
+
+test('a rejection creates no coins, whether or not a clawback reduced the request', async () => {
+  for (const clawback of [false, true]) {
+    const { before, after, delta } = await conservationRun({ clawback });
+    assert.equal(delta, 0, `clawback ${clawback ? 'yes' : 'no'}: total went ${before} -> ${after}`);
+  }
+});
+
+test('an auto-reject below the minimum writes the ledger row instead of a vanishing reservation', async () => {
+  // 600 held, a 150 clawback leaves 450, under the 500 minimum, so the clawback itself closes it.
+  const run = await conservationRun({ clawback: true, amountCoins: 600, shortfall: 150 });
+  assert.equal(run.status, 'REJECTED');
+  assert.equal(run.delta, 0, 'the automatic close creates no coins either');
+  const rows = run.store.ledger.filter((e) => e.entryType === 'WITHDRAWAL_REFUND' && e.referenceId === run.requestId);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].delta, 450);
+  assert.equal(rows[0].idempotencyKey, `payout_minreject_host_${run.requestId}`);
+  const wallet = (await run.store.getWalletSummary('host_1')).wallet;
+  assert.equal(wallet.reservedPayoutCoins, 0);
+});
