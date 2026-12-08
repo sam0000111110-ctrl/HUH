@@ -444,6 +444,10 @@ fun UserProfileScreen(
     var showEditAccountDialog by remember { mutableStateOf(false) }
     var showPresenceDialog by remember { mutableStateOf(false) }
     var showQrCodeDialog by remember { mutableStateOf(false) }
+    // The server's own link for this profile. Null means the profile offers no QR code and no share
+    // link at all: the client used to build https://ayer.app/u/<id> itself, a domain this product
+    // does not run, so every shared link was dead (H57).
+    val profileShareUrl by viewModel.profileShareUrl.collectAsStateWithLifecycle()
     var showCoverPickerBottomSheet by remember { mutableStateOf(false) }
     var showReportUserBottomSheet by remember { mutableStateOf(false) }
 
@@ -496,10 +500,19 @@ fun UserProfileScreen(
     val agencyLevelLabel = userProfile.agencyLevelTextOrNull()?.asString()
 
     // Share Profile function opening native Android share sheet
-    val onShareProfile: () -> Unit = {
+    val onShareProfile: () -> Unit = share@{
         val levelInfo = calculateUserLevel(userProfile.pointsBalance, context)
         val inviteCode = "HUH-${userProfile.id * 8921 + 1000}"
-        val profileLink = "https://ayer.app/u/${userProfile.id}"
+        val profileLink = profileShareUrl
+        if (profileLink.isNullOrBlank()) {
+            // No server link: say so rather than hand out an address nothing serves.
+            Toast.makeText(
+                context,
+                context.getString(R.string.profile_link_unavailable),
+                Toast.LENGTH_SHORT
+            ).show()
+            return@share
+        }
         val shareText = if (agencyLevelLabel != null) {
             context.getString(
                 R.string.profile_share_text,
@@ -1332,6 +1345,7 @@ fun UserProfileScreen(
     if (showQrCodeDialog) {
         UserProfileQrCodeDialog(
             userProfile = userProfile,
+            profileShareUrl = profileShareUrl,
             onDismiss = { showQrCodeDialog = false },
             onShareSheet = onShareProfile
         )

@@ -980,7 +980,13 @@ export function createCallServer({
             adminRole: user.adminRole || 'SUPER_ADMIN'
           });
         }
-        return sendJson(res, 200, { ...summary, featureFlags });
+        // The app's own public profile link, built here from the configured origin. The client used
+        // to assemble https://ayer.app/u/<id> itself, a domain this product does not run (H57).
+        return sendJson(res, 200, {
+          ...summary,
+          featureFlags,
+          profileShareUrl: realtimeEngine.profileShareUrl(user.uid)
+        });
       }
 
       // Broadcast badges: public level config + own progress

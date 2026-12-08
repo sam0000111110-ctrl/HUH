@@ -125,6 +125,12 @@ data class WalletSummaryResponseDto(
     val featureFlags: FeatureFlagsDto = FeatureFlagsDto(),
     // Null when the server build predates subscriptions, which is the same as "not a member".
     val subscription: SubscriptionStatusDto? = null,
+    /**
+     * This account's public profile link, built by the server from its configured public address.
+     * Null when none is configured, and then the profile offers no QR code and no share link: the
+     * client must not assemble one, because the domain is not the app's to invent (H57).
+     */
+    val profileShareUrl: String? = null,
     // What is actually withdrawable right now, computed by the server. Null on a server build that
     // predates it, and the screen then falls back to the earnings buckets it already has.
     val earningsAvailability: EarningsAvailabilityDto? = null

@@ -251,6 +251,11 @@ open class AyerRepository(
     private val _subscriptionStatus = MutableStateFlow<SubscriptionStatusDto?>(null)
     val subscriptionStatus = _subscriptionStatus.asStateFlow()
 
+    // The account's public profile link as the server built it. Null when the server configured no
+    // public address, and then the profile shows no QR code and offers no link (H57).
+    private val _profileShareUrl = MutableStateFlow<String?>(null)
+    val profileShareUrl = _profileShareUrl.asStateFlow()
+
     /**
      * Call-reliability thresholds and flags. Every flag is off until the server turns it on,
      * so a failed or missing fetch leaves the app on today's behaviour.
@@ -555,6 +560,7 @@ open class AyerRepository(
                     val body = res.body()!!
                     _featureFlags.value = body.featureFlags
                     _subscriptionStatus.value = body.subscription
+                    _profileShareUrl.value = body.profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 } else {
                     handleSecurityErrorResponse(res) { context.getString(R.string.err_account_sync_failed) }

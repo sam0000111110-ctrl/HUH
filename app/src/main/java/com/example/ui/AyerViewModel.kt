@@ -241,6 +241,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val isPlayBillingReady: StateFlow<Boolean>
     /** The account's VIP membership as the server reports it; null before the first refresh. */
     val subscriptionStatus: StateFlow<SubscriptionStatusDto?>
+    /**
+     * This account's public profile link, as the server built it. Null when the server has no public
+     * address configured, and then the profile offers no QR code and no link (H57).
+     */
+    val profileShareUrl: StateFlow<String?>
     val subscriptionPrices: StateFlow<Map<String, String>>
 
     private val _currentMatchId = MutableStateFlow<String?>(null)
@@ -742,6 +747,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         playProductPrices = playBillingManager.formattedPrices
         isPlayBillingReady = playBillingManager.isBillingReady
         subscriptionStatus = repository.subscriptionStatus
+        profileShareUrl = repository.profileShareUrl
         subscriptionPrices = playBillingManager.subscriptionPrices
         blockedUserIds = combine(repository.blockedUserIds, _firestoreBlockedUsers) { a, b -> a + b }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
