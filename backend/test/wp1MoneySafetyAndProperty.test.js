@@ -657,6 +657,14 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         return { rowCount: 1, rows: [] };
       }
       if (q.startsWith('INSERT INTO agency_memberships')) {
+        // The agent's own row: role AGENT, no parent, and DO NOTHING when it already exists.
+        if (q.includes("'AGENT'")) {
+          const [uid, agency_id, pct] = params;
+          if (!db.subAgents.some((s) => s.uid === uid)) {
+            db.subAgents.push({ uid, agency_id, role: 'AGENT', parent_agent_uid: null, commission_percent: pct });
+          }
+          return { rowCount: 1, rows: [] };
+        }
         const [uid, agency_id, parent_agent_uid, pct] = params;
         const idx = db.subAgents.findIndex((s) => s.uid === uid);
         const row = { uid, agency_id, role: 'SUB_AGENT', parent_agent_uid, commission_percent: pct };
