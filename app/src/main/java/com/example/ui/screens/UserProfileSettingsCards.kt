@@ -1053,6 +1053,29 @@ fun PrivacySettingsCard(
 /**
  * Bottom Sheet / Dialog for Reporting a User with Predefined Reasons & Firestore Persistence
  */
+/**
+ * The six reasons the report dialog offers, in the order it lists them: the label resource the user
+ * reads, and the token that travels to the server (H54). They live outside the composable so a
+ * plain unit test can pin the pair without a rendered dialog.
+ */
+internal val REPORT_REASON_LABELS: List<Int> = listOf(
+    R.string.up_reason_misconduct,
+    R.string.up_reason_explicit,
+    R.string.up_reason_impersonation,
+    R.string.up_reason_spam,
+    R.string.up_reason_underage,
+    R.string.up_reason_other
+)
+
+internal val REPORT_REASON_TOKENS: List<String> = listOf(
+    ReportReasons.HARASSMENT,
+    ReportReasons.INAPPROPRIATE,
+    ReportReasons.IMPERSONATION,
+    ReportReasons.SCAM,
+    ReportReasons.CHILD_SAFETY,
+    ReportReasons.OTHER
+)
+
 @Composable
 fun ReportUserBottomSheet(
     targetUserId: String,
@@ -1063,16 +1086,13 @@ fun ReportUserBottomSheet(
     var selectedReasonIndex by remember { mutableIntStateOf(0) }
     var detailsText by remember { mutableStateOf("") }
 
-    // label the user reads to the value the server receives. Only the child-safety row differs:
-    // it sends the token the backend escalates, the rest keep sending their label as before.
-    val predefinedReasons = listOf(
-        stringResource(R.string.up_reason_misconduct) to stringResource(R.string.up_reason_misconduct),
-        stringResource(R.string.up_reason_explicit) to stringResource(R.string.up_reason_explicit),
-        stringResource(R.string.up_reason_impersonation) to stringResource(R.string.up_reason_impersonation),
-        stringResource(R.string.up_reason_spam) to stringResource(R.string.up_reason_spam),
-        stringResource(R.string.up_reason_underage) to ReportReasons.CHILD_SAFETY,
-        stringResource(R.string.up_reason_other) to stringResource(R.string.up_reason_other)
-    )
+    // The label the user reads, and the stable token that travels to the server (H54). Five of
+    // these six used to send the localized label as the reason, so the backend received
+    // "سلوك غير لائق" on an Arabic device and its translation on an English one - a different
+    // value per language and per wording change, which nothing can group or escalate on.
+    val predefinedReasons = REPORT_REASON_LABELS
+        .zip(REPORT_REASON_TOKENS)
+        .map { (labelRes, token) -> stringResource(labelRes) to token }
 
     AlertDialog(
         onDismissRequest = onDismiss,
