@@ -240,7 +240,12 @@ service cloud.firestore {
         request.resource.data.participantIds is list &&
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.recipientId is string &&
-        request.resource.data.recipientId in request.resource.data.participantIds;
+        request.resource.data.recipientId in request.resource.data.participantIds &&
+        // The chat id is the two uids sorted and joined (privateChatId in the app, expectedChatId
+        // in the backend). participantIds is written by the sender, so without this check a
+        // signed-in user could file a message into any other pair's chat by naming its id.
+        (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
+         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId);
       // Only the translation may change after a message is written. In particular a
       // recipient can no longer mark paid media unlocked: the server does that, and
       // only after the coins actually moved.

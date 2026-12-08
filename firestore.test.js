@@ -255,6 +255,40 @@ test("Call signaling and private chats restrict access strictly to participants"
   );
 });
 
+test("A message cannot be filed into a chat the sender is not part of", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_789").firestore();
+
+  // Eve names Alice and Bob's chat id and lists herself as a participant. This used to be allowed:
+  // participantIds is written by the sender, so the rule was only checking the sender against
+  // fields the sender chose.
+  await assertFails(
+    eveDb.collection("private_chats").doc("alice_123_bob_456").collection("messages").doc("injected").set({
+      senderId: "eve_789",
+      recipientId: ALICE_UID,
+      participantIds: ["eve_789", ALICE_UID],
+      text: "hello from outside",
+      timestamp: Date.now(),
+    })
+  );
+
+  // The same write under her own pair's id is allowed: the rule pairs the chat id with the two uids
+  // in the message, it does not stop two people writing to each other.
+  await assertSucceeds(
+    eveDb.collection("private_chats").doc("alice_123_eve_789").collection("messages").doc("mine").set({
+      senderId: "eve_789",
+      recipientId: ALICE_UID,
+      participantIds: ["eve_789", ALICE_UID],
+      text: "hello Alice",
+      timestamp: Date.now(),
+    })
+  );
+  const seen = await assertSucceeds(
+    aliceDb.collection("private_chats").doc("alice_123_eve_789").collection("messages").doc("mine").get()
+  );
+  if (seen.data().text !== "hello Alice") throw new Error("Alice cannot read the message Eve sent her");
+});
+
 test("Moderation reports enforce reporter identity and admin-only resolution", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
