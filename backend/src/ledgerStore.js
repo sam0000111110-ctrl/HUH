@@ -2375,12 +2375,23 @@ export class MemoryLedgerStore {
       const agentShare = allowMediaUnlock ? 0 : split.agentShare;
       const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
+      // Free-first: the sender pays from the free subset as far as it goes. The recipient's
+      // withdrawable share is proportional to the paid part of the payment, floored on the
+      // withdrawable side, so the two sides always sum to the share and rounding can never
+      // over-credit the money side. Platform revenue is never paid out, so it needs no split.
+      const fundedFreeCoins = Math.min(sender.wallet.freeCoinsRemaining || 0, cost);
+      const fundedPaidCoins = cost - fundedFreeCoins;
+      const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
+      const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
+
       const nowMs = this.now();
       sender.wallet.pointsBalance -= cost;
+      sender.wallet.freeCoinsRemaining -= fundedFreeCoins;
       sender.wallet.totalPointsSpent += cost;
       sender.wallet.updatedAtMs = nowMs;
 
       recipient.wallet.hostEarningsCoins += hostShare;
+      recipient.wallet.hostEarningsWithdrawableCoins += hostWithdrawable;
       recipient.wallet.updatedAtMs = nowMs;
 
       const spendEntry = this._appendLedgerSync({
@@ -2394,7 +2405,7 @@ export class MemoryLedgerStore {
         description: giftDiscountPercent > 0
           ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})`
           : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`,
-        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent }
+        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins }
       });
 
       this._appendLedgerSync({
@@ -2406,11 +2417,12 @@ export class MemoryLedgerStore {
         idempotencyKey: `${key}_rx`,
         referenceId: streamId || senderUid,
         description: `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`,
-        metadata: { senderUid, giftId: catalogGift.giftId, streamId }
+        metadata: { senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable }
       });
 
       if (agent && agentShare > 0) {
         agent.wallet.subAgentsEarningsCoins += agentShare;
+        agent.wallet.subAgentsEarningsWithdrawableCoins += agentWithdrawable;
         agent.wallet.updatedAtMs = nowMs;
         this._appendLedgerSync({
           uid: agent.user.uid,
@@ -2421,7 +2433,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `${key}_ag`,
           referenceId: recipientUid,
           description: `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`,
-          metadata: { hostUid: recipientUid, giftId: catalogGift.giftId }
+          metadata: { hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable }
         });
       }
 
@@ -6002,35 +6014,42 @@ export class PostgresLedgerStore {
       const agentShare = allowMediaUnlock ? 0 : split.agentShare;
       const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
+      // Free-first, with the withdrawable share proportional to the paid part of the payment and
+      // floored on the withdrawable side so the two sides always sum to the share.
+      const fundedFreeCoins = Math.min(sender.wallet.freeCoinsRemaining || 0, cost);
+      const fundedPaidCoins = cost - fundedFreeCoins;
+      const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
+      const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
+
       const sUpd = await c.query(
-        `UPDATE wallet_accounts SET points_balance = points_balance - $1, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 RETURNING *`,
-        [cost, senderUid]
+        `UPDATE wallet_accounts SET points_balance = points_balance - $1, free_coins_remaining = free_coins_remaining - $3, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 AND free_coins_remaining >= $3 RETURNING *`,
+        [cost, senderUid, fundedFreeCoins]
       );
       const rUpd = await c.query(
-        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins + $1, updated_at = NOW() WHERE uid = $2 RETURNING *`,
-        [hostShare, recipientUid]
+        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins + $1, host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
+        [hostShare, recipientUid, hostWithdrawable]
       );
 
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent })]
+        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins })]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'GIFT_RECEIVE','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId })]
+        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable })]
       );
 
       if (agent && agentShare > 0) {
         const aUpd = await c.query(
-          `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, updated_at = NOW() WHERE uid = $2 RETURNING *`,
-          [agentShare, parentUid]
+          `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
+          [agentShare, parentUid, agentWithdrawable]
         );
         await c.query(
           `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
            VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), parentUid, agentShare, Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid, `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`, JSON.stringify({ hostUid: recipientUid, giftId: catalogGift.giftId })]
+          [crypto.randomUUID(), parentUid, agentShare, Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid, `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`, JSON.stringify({ hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable })]
         );
       }
 
