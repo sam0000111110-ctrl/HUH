@@ -206,7 +206,10 @@ service cloud.firestore {
       }
 
       match /activity/{activityId} {
-        allow read: if isAuthenticated();
+        // Owner and admin only. This was readable by every signed-in user, and nothing writes it
+        // yet, so the day something does it would be a public presence feed by accident. Badges are
+        // public on purpose; activity is not.
+        allow read: if isOwner(userId) || isAdmin();
         allow write: if isOwner(userId) || isAdmin();
       }
 
@@ -237,11 +240,12 @@ service cloud.firestore {
     // Random Match Rooms & Messages
     match /matches/{matchId} {
       allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
-      allow create: if isAuthenticated() &&
-        request.resource.data.participantIds is list &&
-        request.auth.uid in request.resource.data.participantIds &&
-        request.resource.data.createdAt is timestamp &&
-        request.resource.data.createdAt <= request.time;
+      // Server-owned. The match is written when the queue pairs two people, and the app only ever
+      // opens one by an id the server gave it, so a client create buys nothing and widens who can
+      // write a collection whose reads follow participantIds: a client could create a match naming
+      // any uid and then read it, and anything filed under it. The Admin SDK bypasses these rules,
+      // so the pairing path is unaffected.
+      allow create: if false;
       allow update: if isAdmin() || (
         isAuthenticated() &&
         request.auth.uid in resource.data.participantIds &&
@@ -270,6 +274,11 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         request.resource.data.senderId == request.auth.uid &&
         request.resource.data.participantIds is list &&
+        // participantIds is the read authorization for every message, and the sender writes it, so
+        // its shape is pinned here: exactly the sender and the recipient. Without the size check a
+        // sender could add a third party to their own message and that party could read the chat.
+        request.resource.data.participantIds.size() == 2 &&
+        request.resource.data.participantIds.hasAll([request.resource.data.senderId, request.resource.data.recipientId]) &&
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.recipientId is string &&
         request.resource.data.recipientId in request.resource.data.participantIds &&
