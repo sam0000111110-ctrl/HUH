@@ -127,6 +127,13 @@ jobs:
       - name: Run the reader's rules checks
         run: |
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.surprises.test.js"
+      # The client's own payload shapes, one row per write the app really makes, each with the verdict
+      # it has to get. This is the failure no rules test can see: the rule is right and the payload the
+      # app sends is refused, so the write dies silently in the app while every other check stays green.
+      # probe-client-table.md is the same table with the source line for every row.
+      - name: Run the client payload probe
+        run: |
+          npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node probe-client.js"
   # The Android build is two jobs so the two halves run at the same time instead of one after
   # the other. Unit tests are the long pole (795s of a 1208s job in run 47956978226); lint and
   # the R8 build took 105s and 276s after them in the same job, so nothing started on them until
