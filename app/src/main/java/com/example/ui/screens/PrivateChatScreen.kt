@@ -127,6 +127,7 @@ fun PrivateChatScreen(
     val threadLoadState by viewModel.privateChatLoadState.collectAsStateWithLifecycle()
     // H33: the stage schedules the server published, keyed by message id.
     val paidMediaStageContracts by viewModel.paidMediaStageContracts.collectAsStateWithLifecycle()
+    val paidMediaChargedMessages by viewModel.paidMediaChargedMessages.collectAsStateWithLifecycle()
     val isDark = HuhTheme.colors.isDark
     var textInput by remember { mutableStateOf("") }
     var selectedTextColor by remember { mutableStateOf(if (isDark) "#FFFFFF" else "#0F172A") }
@@ -413,6 +414,7 @@ fun PrivateChatScreen(
                         } else {
                             ChatMessageBubble(
                                 message = msg,
+                                buyerCharged = paidMediaChargedMessages.contains(msg.id),
                                 currentUserUid = currentUserUid,
                                 isPlayingVoice = playingVoiceMsgId == msg.id,
                                 onToggleVoicePlay = {

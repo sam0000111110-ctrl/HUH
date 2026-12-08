@@ -1404,6 +1404,16 @@ open class AyerRepository(
      * with no staged tiers publishes no schedule, the 409 that refuses an unseen price carries
      * none, and `nextStagePriceCoins` is null once all four stages are paid.
      */
+    /**
+     * A paid-media unlock that moved coins and then failed to deliver the copy. The numbers are the
+     * ledger's, taken from the refusal body the server sends after a delivery failure.
+     */
+    class PaidMediaChargeWithoutDelivery(
+        message: String,
+        val chargedStages: Int,
+        val chargedTotal: Int
+    ) : IllegalStateException(message)
+
     data class PaidMediaStageContract(
         val stagePrices: List<Int>? = null,
         val nextStagePriceCoins: Int? = null,
@@ -1438,8 +1448,30 @@ open class AyerRepository(
                     )
                 )
             } else {
-                val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_paid_content_payment_failed) }
-                Result.failure(spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) })
+                // The server charges before it delivers, so a refused unlock can still have moved
+                // coins. The body is read once here: `extractErrorInfo` would consume it, and the
+                // numbers it may carry are the difference between "nothing was charged" and
+                // "you paid and the picture did not arrive".
+                val raw = runCatching { res.errorBody()?.string().orEmpty() }.getOrDefault("")
+                val body = runCatching { JSONObject(raw) }.getOrNull()
+                val code = body?.optString("error").orEmpty()
+                val message = body?.optString("message").orEmpty()
+                    .ifBlank { context.getString(R.string.err_paid_content_payment_failed) }
+                val chargedStages = body?.optInt("chargedStages", 0) ?: 0
+                val chargedTotal = body?.optInt("chargedTotal", 0) ?: 0
+                Result.failure(
+                    // Two shapes on the wire: a staged image reports the stage it charged, and a
+                    // single-charge image reports the whole price with chargedStages 0. Both mean
+                    // the coins left, so both must reach the buyer as a charge that landed.
+                    // Two shapes on the wire: a staged image reports the stage it charged, and a
+                    // single-charge image reports the whole price with chargedStages 0. Both mean
+                    // the coins left, so both must reach the buyer as a charge that landed.
+                    if (chargedStages > 0 || chargedTotal > 0) {
+                        PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
+                    } else {
+                        spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) }
+                    }
+                )
             }
         } catch (t: Throwable) {
             Result.failure(t)
