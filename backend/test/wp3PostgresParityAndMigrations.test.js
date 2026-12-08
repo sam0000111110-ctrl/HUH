@@ -912,6 +912,10 @@ function createStatefulPgHarness() {
       state.moderationReports.set(id, row);
       return { rowCount: 1, rows: [{ ...row }] };
     }
+    if (q.startsWith('SELECT * FROM moderation_reports WHERE id = $1')) {
+      const row = state.moderationReports.get(params[0]);
+      return row ? { rowCount: 1, rows: [{ ...row }] } : { rowCount: 0, rows: [] };
+    }
     if (q.startsWith('UPDATE moderation_reports SET status=$1')) {
       const [status, action_taken, reviewer_uid, id] = params;
       const row = state.moderationReports.get(id);

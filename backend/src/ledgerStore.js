@@ -17,6 +17,13 @@ import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
 import { DEFAULT_GIFT_CATALOG, giftPriceForUser, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, LEADERBOARD_LIMITS, RANK_LIMITS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
+import {
+  assertCanChangeUserStatus,
+  assertCanResolveReport,
+  normalizeModerationResolution,
+  BAN_OR_SUSPEND_ACTIONS,
+  statusForModerationAction
+} from './adminAuthority.js';
 import { resolveSubscriptionPlan } from './subscriptions.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3106,7 +3113,26 @@ export class MemoryLedgerStore {
       if (!VALID_USER_STATUSES.has(normalized)) {
         throw new CallEngineError('INVALID_STATUS', 'الحالة يجب أن تكون ACTIVE أو SUSPENDED أو BANNED', 400);
       }
+      return this._applyUserStatusSync({ reviewerUid, targetUid, status: normalized, reason });
+    });
+  }
+
+  /**
+   * The one place a user's status changes. The moderation report path comes through here too, so
+   * "banned" means the same thing whichever route produced it, and both routes meet the same guard:
+   * a reviewer cannot act on themselves, or on an admin at or above their own authority.
+   */
+  _applyUserStatusSync({ reviewerUid, targetUid, status, reason = '' }) {
+    {
       const { user } = this._ensureUserSync({ uid: targetUid });
+      const { user: reviewer } = this._ensureUserSync({ uid: reviewerUid });
+      assertCanChangeUserStatus({
+        reviewerUid,
+        reviewerAdminRole: reviewer.adminRole,
+        targetUid,
+        targetAdminRole: user.adminRole
+      });
+      const normalized = status;
       const nowMs = this.now();
       const prevStatus = user.status || 'ACTIVE';
       user.status = normalized;
@@ -3123,7 +3149,7 @@ export class MemoryLedgerStore {
       });
 
       return { user: { ...user } };
-    });
+    }
   }
 
   async listHostApplications(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
@@ -3507,27 +3533,31 @@ export class MemoryLedgerStore {
       if (!rep) {
         throw new CallEngineError('REPORT_NOT_FOUND', 'البلاغ غير موجود', 404);
       }
+      const resolution = normalizeModerationResolution({ status, actionTaken });
+      assertCanResolveReport({ reviewerUid, targetUid: rep.targetUserId, reporterUid: rep.reporterUid });
+      // The status change runs first, so a refusal leaves the report exactly as it was: a decision
+      // that could not be carried out must not be recorded as one.
+      if (rep.targetUserId && BAN_OR_SUSPEND_ACTIONS.has(resolution.actionTaken)) {
+        // The same write the status route uses, guard included: a report ban is a ban, and it cannot
+        // reach an admin the caller could not have suspended directly.
+        this._applyUserStatusSync({
+          reviewerUid,
+          targetUid: rep.targetUserId,
+          status: statusForModerationAction(resolution.actionTaken),
+          reason: `بلاغ رقابي: ${rep.reason}`
+        });
+      }
       const nowMs = this.now();
-      rep.status = status;
-      rep.actionTaken = actionTaken;
+      rep.status = resolution.status;
+      rep.actionTaken = resolution.actionTaken;
       rep.reviewerUid = reviewerUid;
       rep.reviewedAtMs = nowMs;
-
-      if (rep.targetUserId && (actionTaken === 'SUSPEND_USER' || actionTaken === 'BAN_USER')) {
-        const targetStatus = actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
-        const { user } = this._ensureUserSync({ uid: rep.targetUserId });
-        user.status = targetStatus;
-        user.statusReason = `بلاغ رقابي: ${rep.reason}`;
-        user.statusUpdatedAtMs = nowMs;
-        user.statusUpdatedBy = reviewerUid;
-        user.updatedAtMs = nowMs;
-      }
 
       this._auditSync({
         actorUid: reviewerUid,
         action: 'RESOLVE_MODERATION_REPORT',
         targetId: reportId,
-        details: { status, actionTaken, targetUserId: rep.targetUserId }
+        details: { status: resolution.status, actionTaken: resolution.actionTaken, targetUserId: rep.targetUserId }
       });
       return { ...rep };
     });
@@ -7210,7 +7240,25 @@ export class PostgresLedgerStore {
       if (!VALID_USER_STATUSES.has(normalized)) {
         throw new CallEngineError('INVALID_STATUS', 'الحالة يجب أن تكون ACTIVE أو SUSPENDED أو BANNED', 400);
       }
+      return this._applyUserStatusTx(c, { reviewerUid, targetUid, status: normalized, reason });
+    });
+  }
+
+  /**
+   * Postgres twin of `_applyUserStatusSync`: the one place a status changes, the moderation report
+   * path included, with the same guard from adminAuthority.js.
+   */
+  async _applyUserStatusTx(c, { reviewerUid, targetUid, status, reason = '' }) {
+    {
       const { user } = await this._ensureUserTx(c, { uid: targetUid });
+      const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
+      assertCanChangeUserStatus({
+        reviewerUid,
+        reviewerAdminRole: reviewer.adminRole,
+        targetUid,
+        targetAdminRole: user.adminRole
+      });
+      const normalized = status;
       const nowMs = this.now();
       const prevStatus = user.status || 'ACTIVE';
       const nextReason = normalized === 'ACTIVE' ? null : (String(reason || '').trim() || 'إجراء إداري');
@@ -7231,7 +7279,7 @@ export class PostgresLedgerStore {
         [reviewerUid, targetUid, JSON.stringify({ previousStatus: prevStatus, status: normalized, reason: nextReason })]
       );
       return { user: this._mapUser(res.rows[0]) };
-    });
+    }
   }
 
   async listHostApplications(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
@@ -7659,29 +7707,29 @@ export class PostgresLedgerStore {
 
   async resolveModerationReport({ reviewerUid, reportId, status = 'RESOLVED', actionTaken = 'WARNING' }) {
     return this._withTx(async (c) => {
+      const existing = await c.query(`SELECT * FROM moderation_reports WHERE id = $1 FOR UPDATE`, [reportId]);
+      if (existing.rowCount === 0) throw new CallEngineError('REPORT_NOT_FOUND', 'البلاغ غير موجود', 404);
+      const before = this._mapModerationReport(existing.rows[0]);
+      const resolution = normalizeModerationResolution({ status, actionTaken });
+      assertCanResolveReport({ reviewerUid, targetUid: before.targetUserId, reporterUid: before.reporterUid });
+      // The status change runs first: a refusal rolls the whole transaction back, so a decision that
+      // could not be carried out is never recorded as one.
+      if (before.targetUserId && BAN_OR_SUSPEND_ACTIONS.has(resolution.actionTaken)) {
+        await this._applyUserStatusTx(c, {
+          reviewerUid,
+          targetUid: before.targetUserId,
+          status: statusForModerationAction(resolution.actionTaken),
+          reason: `بلاغ رقابي: ${before.reason}`
+        });
+      }
       const res = await c.query(
         `UPDATE moderation_reports SET status=$1, action_taken=$2, reviewer_uid=$3, reviewed_at=NOW() WHERE id=$4 RETURNING *`,
-        [status, actionTaken, reviewerUid, reportId]
+        [resolution.status, resolution.actionTaken, reviewerUid, reportId]
       );
-      if (res.rowCount === 0) throw new CallEngineError('REPORT_NOT_FOUND', 'البلاغ غير موجود', 404);
       const mapped = this._mapModerationReport(res.rows[0]);
-      if (mapped.targetUserId && (actionTaken === 'SUSPEND_USER' || actionTaken === 'BAN_USER')) {
-        const targetStatus = actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
-        await this._ensureUserTx(c, { uid: mapped.targetUserId });
-        await c.query(
-          `UPDATE users
-           SET status = $1,
-               status_reason = $2,
-               status_updated_at = $3,
-               status_updated_by = $4,
-               updated_at = NOW()
-           WHERE uid = $5`,
-          [targetStatus, `بلاغ رقابي: ${mapped.reason}`, this.now(), reviewerUid, mapped.targetUserId]
-        );
-      }
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'RESOLVE_MODERATION_REPORT',$2,$3)`,
-        [reviewerUid, reportId, JSON.stringify({ status, actionTaken, targetUserId: mapped.targetUserId })]
+        [reviewerUid, reportId, JSON.stringify({ status: resolution.status, actionTaken: resolution.actionTaken, targetUserId: mapped.targetUserId })]
       );
       return mapped;
     });
