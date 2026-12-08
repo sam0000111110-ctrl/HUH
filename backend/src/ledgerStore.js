@@ -659,11 +659,16 @@ export class MemoryLedgerStore {
       // rows, the admin payout queue, the default agency name and the stream host name all kept the
       // name from the first sync forever, and no route could change it. A blank name still never
       // overwrites a real one.
-      const nextName = String(displayName || '').trim();
-      if (nextName) user.displayName = nextName;
-      if (email && !user.email) user.email = email;
-      const safePhone = sanitizePhoneNumber(phoneNumber);
-      if (safePhone) user.phoneNumber = safePhone;
+      // A deleted account stays anonymised. The row keeps the erased identity, and this sync is the
+      // one thing that runs on every later sign-in, so letting it write here put the name, the email
+      // and the phone number back onto a deleted person.
+      if (!user.deletedAt) {
+        const nextName = String(displayName || '').trim();
+        if (nextName) user.displayName = nextName;
+        if (email && !user.email) user.email = email;
+        const safePhone = sanitizePhoneNumber(phoneNumber);
+        if (safePhone) user.phoneNumber = safePhone;
+      }
     }
 
     if (!this.wallets.has(safeUid)) {
@@ -4250,9 +4255,9 @@ export class PostgresLedgerStore {
       `INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (uid) DO UPDATE SET
-         display_name = CASE WHEN $8 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
-         email = CASE WHEN users.email = '' THEN EXCLUDED.email ELSE users.email END,
-         phone_number = CASE WHEN EXCLUDED.phone_number <> '' THEN EXCLUDED.phone_number ELSE users.phone_number END,
+         display_name = CASE WHEN users.deleted_at IS NOT NULL THEN users.display_name WHEN $8 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
+         email = CASE WHEN users.deleted_at IS NOT NULL THEN users.email WHEN users.email = '' THEN EXCLUDED.email ELSE users.email END,
+         phone_number = CASE WHEN users.deleted_at IS NOT NULL THEN users.phone_number WHEN EXCLUDED.phone_number <> '' THEN EXCLUDED.phone_number ELSE users.phone_number END,
          updated_at = NOW()`,
       [
         safeUid,
