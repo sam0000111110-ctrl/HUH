@@ -329,6 +329,9 @@
     <string name="live_refresh">Обновить</string>
     <string name="live_empty_section">В этом разделе сейчас нет активных трансляций</string>
     <string name="live_empty_section_hint">Попробуйте другой раздел или покажите все трансляции</string>
+    <string name="live_search_results_for">Результаты поиска: %1$s</string>
+    <string name="live_search_no_results">Нет трансляций по запросу %1$s</string>
+    <string name="live_search_clear">Очистить поиск</string>
     <string name="live_show_all">Показать все трансляции</string>
     <string name="live_permissions_title">Разрешения для трансляции 🎥🎙️</string>
     <string name="live_permissions_body">Вашей трансляции нужен доступ к камере и микрофону, чтобы передавать зрителям видео и звук в хорошем качестве.</string>

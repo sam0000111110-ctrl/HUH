@@ -144,6 +144,9 @@ fun LiveStreamScreen(
     streamMessages: List<StreamMessage>,
     activeGift: GiftItem?,
     onNavigateToStore: () -> Unit,
+    /** The query the top-bar search submitted, so the browse list can filter on it (H50). */
+    searchQuery: String? = null,
+    onClearSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (selectedStream != null) {
@@ -234,6 +237,8 @@ fun LiveStreamScreen(
             userBalance = userBalance,
             onSelectStream = { stream -> viewModel.openLiveStream(stream) },
             onNavigateToStore = onNavigateToStore,
+            searchQuery = searchQuery,
+            onClearSearch = onClearSearch,
             modifier = modifier
         )
     }

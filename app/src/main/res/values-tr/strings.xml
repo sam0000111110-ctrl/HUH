@@ -329,6 +329,9 @@
     <string name="live_refresh">Yenile</string>
     <string name="live_empty_section">Bu bölümde şu anda aktif yayın yok</string>
     <string name="live_empty_section_hint">Başka bir bölüme bak veya tüm yayınları göster</string>
+    <string name="live_search_results_for">%1$s için arama sonuçları</string>
+    <string name="live_search_no_results">%1$s ile eşleşen yayın yok</string>
+    <string name="live_search_clear">Aramayı temizle</string>
     <string name="live_show_all">Tüm yayınları göster</string>
     <string name="live_permissions_title">Canlı yayın izinleri 🎥🎙️</string>
     <string name="live_permissions_body">Canlı yayının izleyicilerine yüksek kaliteli görüntü ve ses iletmek için kamera ve mikrofon izni gerekir.</string>

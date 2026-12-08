@@ -329,6 +329,9 @@
     <string name="live_refresh">تحديث</string>
     <string name="live_empty_section">لا توجد بثوث نشطة في هذا القسم حالياً</string>
     <string name="live_empty_section_hint">جرب استكشاف أقسام أخرى أو إظهار كافة البثوث المتاحة</string>
+    <string name="live_search_results_for">نتائج البحث عن %1$s</string>
+    <string name="live_search_no_results">لا توجد بثوث تطابق %1$s</string>
+    <string name="live_search_clear">مسح البحث</string>
     <string name="live_show_all">عرض جميع البثوث</string>
     <string name="live_permissions_title">أذونات البث المباشر 🎥🎙️</string>
     <string name="live_permissions_body">يتطلب بثك المباشر منح أذونات الكاميرا والميكروفون لتمكين نقل الفيديو والصوت بجودة عالية لمشاهديك.</string>

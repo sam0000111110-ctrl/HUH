@@ -329,6 +329,9 @@
     <string name="live_refresh">रीफ़्रेश</string>
     <string name="live_empty_section">इस सेक्शन में अभी कोई सक्रिय स्ट्रीम नहीं</string>
     <string name="live_empty_section_hint">दूसरा सेक्शन देखें या सभी उपलब्ध स्ट्रीम दिखाएँ</string>
+    <string name="live_search_results_for">%1$s के लिए खोज परिणाम</string>
+    <string name="live_search_no_results">%1$s से कोई स्ट्रीम मेल नहीं खाती</string>
+    <string name="live_search_clear">खोज साफ़ करें</string>
     <string name="live_show_all">सभी स्ट्रीम दिखाएँ</string>
     <string name="live_permissions_title">लाइव स्ट्रीम अनुमतियाँ 🎥🎙️</string>
     <string name="live_permissions_body">आपके लाइव स्ट्रीम को दर्शकों तक अच्छी क्वालिटी का वीडियो और आवाज़ भेजने हेतु कैमरा और माइक्रोफ़ोन अनुमति चाहिए।</string>

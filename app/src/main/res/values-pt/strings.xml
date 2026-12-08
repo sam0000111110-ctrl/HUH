@@ -329,6 +329,9 @@
     <string name="live_refresh">Atualizar</string>
     <string name="live_empty_section">Nenhuma transmissão ativa nesta seção agora</string>
     <string name="live_empty_section_hint">Tente outra seção ou mostre todas as transmissões</string>
+    <string name="live_search_results_for">Resultados da pesquisa para %1$s</string>
+    <string name="live_search_no_results">Nenhuma stream corresponde a %1$s</string>
+    <string name="live_search_clear">Limpar pesquisa</string>
     <string name="live_show_all">Mostrar todas as transmissões</string>
     <string name="live_permissions_title">Permissões de transmissão ao vivo 🎥🎙️</string>
     <string name="live_permissions_body">Sua transmissão precisa de permissões de câmera e microfone para enviar vídeo e áudio de alta qualidade aos espectadores.</string>
