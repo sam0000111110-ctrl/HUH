@@ -26,16 +26,18 @@ function startServer() {
     admin_tok: { uid: 'admin_1', name: 'Admin', email: 'a@huh.app', adminRole: 'SUPER_ADMIN' },
     target_tok: { uid: 'target_1', name: 'Target', email: 't@huh.app' }
   };
-  const { server } = createCallServer({
+  const created = createCallServer({
     env: { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk', LIVEKIT_API_SECRET: 'lk-test' },
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: adminBridge
   });
+  const { server } = created;
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve({
       baseUrl: `http://127.0.0.1:${server.address().port}`,
       writes,
       clears,
+      getLedger: created.getLedger,
       close: () => new Promise((r) => server.close(r))
     }));
   });
@@ -75,6 +77,42 @@ test('a suspension writes it too, and re-activation clears it', async () => {
     const cleared = srv.clears.find((c) => c.path === 'users/target_1');
     assert.ok(cleared, 're-activation removes the mark so a stale ban cannot linger');
     assert.deepEqual(cleared.fieldPaths, ['accessRevokedAtMs', 'accessRevokedReason']);
+  } finally {
+    await srv.close();
+  }
+});
+
+// The two claims writes that carry no status. Both used to reach markAccessRevoked with an empty
+// status, which deleted the mark: an admin approving a verification or editing a role for a banned
+// account erased the one field that stops a pre-ban token reading on.
+test('an admin role edit does not clear the revocation mark', async () => {
+  const srv = await startServer();
+  try {
+    const res = await post(srv.baseUrl, '/api/admin/users/target_1/roles', { isAdmin: true, adminRole: 'MODERATION_ADMIN' });
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json().catch(() => ({}))));
+    const cleared = srv.clears.filter((c) => c.path === 'users/target_1');
+    assert.deepEqual(cleared, [], 'a claims write with no status must leave the mark alone');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('approving an age verification does not clear the revocation mark', async () => {
+  const srv = await startServer();
+  try {
+    const ledger = await srv.getLedger();
+    await ledger.submitAgeVerification({
+      uid: 'target_1',
+      displayName: 'Target',
+      email: 't@huh.app',
+      dob: '1995-05-12',
+      acceptedTermsAt: 1,
+      acceptedPrivacyAt: 1
+    });
+    const res = await post(srv.baseUrl, '/api/admin/age-verifications/target_1/review', { decision: 'APPROVED' });
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json().catch(() => ({}))));
+    const cleared = srv.clears.filter((c) => c.path === 'users/target_1');
+    assert.deepEqual(cleared, [], 'the review writes a claim, not a reactivation');
   } finally {
     await srv.close();
   }
