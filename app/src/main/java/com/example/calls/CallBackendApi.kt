@@ -94,7 +94,6 @@ data class ReconnectTokenResponseDto(
  * 404 while `streamTokenRefresh` is off on the server, so a caller must treat anything but 200 as
  * "no token" rather than as a failure of the stream.
  */
-@Keep
 @JsonClass(generateAdapter = true)
 data class StreamTokenResponseDto(
     val livekitUrl: String,
