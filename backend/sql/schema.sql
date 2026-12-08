@@ -391,3 +391,119 @@ CREATE TABLE IF NOT EXISTS media_refund_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_media_refund_requests_status ON media_refund_requests (status, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_media_refund_requests_pending ON media_refund_requests (message_id, buyer_uid) WHERE status = 'PENDING';
+CREATE TABLE IF NOT EXISTS app_copy_overrides (
+    copy_key TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    text TEXT NOT NULL,
+    updated_by TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (copy_key, lang)
+);
+CREATE INDEX IF NOT EXISTS app_copy_overrides_lang_idx ON app_copy_overrides (lang);
+
+CREATE TABLE IF NOT EXISTS gift_catalog (
+    gift_id TEXT PRIMARY KEY,
+    name_ar TEXT NOT NULL,
+    name_en TEXT NOT NULL DEFAULT '',
+    emoji TEXT NOT NULL DEFAULT '',
+    coins_cost BIGINT NOT NULL CHECK (coins_cost > 0),
+    tier TEXT NOT NULL DEFAULT 'STANDARD',
+    animation_key TEXT NOT NULL DEFAULT '',
+    sound_key TEXT NOT NULL DEFAULT '',
+    sort_order INT NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gift_catalog_active_sort ON gift_catalog (is_active, sort_order);
+
+CREATE TABLE IF NOT EXISTS gift_events (
+    id TEXT PRIMARY KEY,
+    sender_uid TEXT NOT NULL,
+    sender_name TEXT NOT NULL DEFAULT '',
+    recipient_uid TEXT NOT NULL,
+    recipient_name TEXT NOT NULL DEFAULT '',
+    gift_id TEXT NOT NULL,
+    gift_name TEXT NOT NULL DEFAULT '',
+    coins_cost BIGINT NOT NULL CHECK (coins_cost > 0),
+    stream_id TEXT,
+    is_public BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gift_events_created ON gift_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_events_recipient ON gift_events (recipient_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_events_sender ON gift_events (sender_uid, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS rank_tiers (
+    tier TEXT PRIMARY KEY,
+    name_ar TEXT NOT NULL,
+    name_en TEXT NOT NULL DEFAULT '',
+    min_score BIGINT NOT NULL CHECK (min_score >= 0),
+    updated_by TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    uid TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    active_until TIMESTAMPTZ NOT NULL,
+    auto_renewing BOOLEAN NOT NULL DEFAULT FALSE,
+    last_order_id TEXT,
+    last_purchase_token TEXT,
+    price_usd NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    verification_source TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS subscription_grants (
+    grant_key TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    purchase_token TEXT NOT NULL,
+    order_id TEXT,
+    coins_credited INTEGER NOT NULL CHECK (coins_credited >= 0),
+    period_end TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_subscription_grants_uid ON subscription_grants (uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_active_until ON subscriptions (active_until);
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS chat_id TEXT;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id TEXT;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'NORMAL';
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS content_hidden_at TIMESTAMPTZ;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS evidence_noted_at TIMESTAMPTZ;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_report_ref TEXT;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_reported_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_moderation_reports_priority ON moderation_reports (priority, created_at DESC) WHERE priority <> 'NORMAL';
+
+CREATE TABLE IF NOT EXISTS retention_purge_deletions (
+    id BIGSERIAL PRIMARY KEY,
+    uid TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    row_count INT NOT NULL,
+    money_cutoff TIMESTAMPTZ NOT NULL,
+    purged_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_retention_purge_deletions_uid ON retention_purge_deletions (uid, purged_at DESC);
+ALTER TABLE retention_purge_deletions ADD COLUMN IF NOT EXISTS window_name TEXT;
+CREATE INDEX IF NOT EXISTS idx_retention_purge_deletions_window
+  ON retention_purge_deletions (window_name, purged_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_users_sub_agent_uid ON users (sub_agent_uid) WHERE sub_agent_uid IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS payout_requests_payment_reference_paid_uniq
+  ON payout_requests (payment_reference)
+  WHERE status = 'PAID';
+ALTER TABLE wallet_accounts
+  ADD COLUMN IF NOT EXISTS free_coins_remaining INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS host_earnings_withdrawable_coins INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS sub_agents_earnings_withdrawable_coins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ledger_holds
+  ADD COLUMN IF NOT EXISTS free_coins_held INTEGER NOT NULL DEFAULT 0;
+
+-- =====================================================================
+-- Objects below were missing from this file and are reproduced verbatim from backend/migrations,
+-- which is the authoritative source (docs/DEPLOY_RUNBOOK.md). This file is the parity reference: a
+-- fresh database built from it must match a freshly migrated one, and backend/test/schemaDrift.test.js
+-- fails when the two disagree.
+-- =====================================================================
