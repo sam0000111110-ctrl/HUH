@@ -244,7 +244,7 @@ export function createWalletRoutes({
       if (featureFlags.chatMediaModerationEnabled && !(await isChatMediaCleared({ adminBridge, chatId, messageId }))) {
         return sendJson(res, 409, {
           error: 'MEDIA_NOT_CLEARED',
-          message: 'المحتوى لسه تحت الفحص. جرّب بعد لحظات، لم يُخصم منك شيء.'
+          message: 'المحتوى لا يزال تحت الفحص. جرّب بعد قليل، ولم يُخصم منك شيء.'
         });
       }
 

@@ -60,7 +60,7 @@ import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
-import { verifyChatMediaUpload } from './chatMediaClearance.js';
+import { verifyChatMediaUpload, resolveChatMediaReview, CHAT_MEDIA_REFUSAL_MESSAGES } from './chatMediaClearance.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 
 function secretsMatch(provided, expected) {
@@ -2300,7 +2300,12 @@ export function createCallServer({
             code: verdict.code || null,
             verdict: verdict.verdict || null
           });
-          return sendJson(res, verdict.status || 403, { error: verdict.code || 'CHAT_MEDIA_MODERATION_BLOCKED', verdict: verdict.verdict || null });
+          const code = verdict.code || 'CHAT_MEDIA_MODERATION_BLOCKED';
+          return sendJson(res, verdict.status || 403, {
+            error: code,
+            message: CHAT_MEDIA_REFUSAL_MESSAGES[code] || null,
+            verdict: verdict.verdict || null
+          });
         }
         return sendJson(res, 200, { cleared: true, verdict: verdict.verdict });
       }
@@ -3042,6 +3047,25 @@ export function createCallServer({
               isAdmin: true,
               reason: 'ADMIN_CONFIRMED_MODERATION_VIOLATION'
             }).catch(() => {});
+          }
+          // A queued chat image is the one sample whose review has to change what is for sale:
+          // approving it writes the clearance document the unlock route requires, and confirming
+          // it removes the object and any clearance it had. Without this the row could be cleared
+          // and the seller would still never be able to sell it.
+          if (updatedSample && updatedSample.sampleType === 'CHAT_MEDIA') {
+            await resolveChatMediaReview({
+              adminBridge,
+              fetchImpl,
+              bucket: typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '',
+              details: updatedSample.details || '',
+              decision: body.decision,
+              sellerUid: updatedSample.userUid || ''
+            }).catch((err) => {
+              logger.warn('chat_media_review_resolve_failed', {
+                sampleId: updatedSample.id || null,
+                error: String(err?.message || err)
+              });
+            });
           }
           return sendJson(res, 200, { sample: updatedSample });
         }

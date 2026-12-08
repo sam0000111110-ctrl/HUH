@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { resolveChatMediaReview, isChatMediaCleared } from '../src/chatMediaClearance.js';
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
@@ -249,4 +250,49 @@ test('the buyer cannot clear someone else\'s upload', async () => {
   } finally {
     await s.close();
   }
+});
+
+test('an admin approval makes a queued image sellable', async () => {
+  const bridge = fakeBridge({ docs: fixtures() });
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    bucket: BUCKET,
+    details: `clean;chat=${CHAT};message=m1;stage=UPLOAD`,
+    decision: 'APPROVED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.cleared, true);
+  assert.equal(await isChatMediaCleared({ adminBridge: bridge, chatId: CHAT, messageId: 'm1' }), true);
+  const written = bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
+  assert.equal(written.verdict, 'ADMIN_APPROVED');
+  assert.equal(written.objectPath, 'paid_media/seller/m1.jpg');
+  assert.equal(written.sellerUid, 'seller');
+});
+
+test('an admin confirmation takes a flagged image off sale', async () => {
+  const docs = fixtures();
+  docs[`private_chats/${CHAT}/media_cleared/m1`] = { cleared: true, verdict: 'FLAGGED' };
+  const bridge = fakeBridge({ docs });
+  const removed = [];
+  bridge.deleteDocument = async ({ path }) => {
+    bridge.store.delete(path);
+    return { ok: true };
+  };
+  const fetchImpl = async (url, opts = {}) => {
+    removed.push(`${opts.method || 'GET'} ${String(url).split('?')[0]}`);
+    return { ok: true, status: 204, text: async () => '', json: async () => ({}) };
+  };
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    fetchImpl,
+    bucket: BUCKET,
+    details: `chat=${CHAT};message=m1;stage=UPLOAD`,
+    decision: 'CONFIRMED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.cleared, false);
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
+  assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
+  assert.equal(removed.length, 1);
+  assert.match(removed[0], /^DELETE /);
 });

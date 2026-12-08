@@ -20,6 +20,84 @@ import { DEVSTORAGE_SCOPE, PAID_MEDIA_PREFIX } from './paidMediaDelivery.js';
 import { signStorageUrl } from './signedMediaUrl.js';
 
 export const CLEARANCE_COLLECTION = 'media_cleared';
+/** What the seller's screen shows when the upload cannot be sold. Codes carry the decision. */
+export const CHAT_MEDIA_REFUSAL_MESSAGES = {
+  CHAT_MEDIA_MODERATION_BLOCKED: 'لم يُنشر المحتوى وحُذف، لأنه لم يجتز الفحص الآلي. جرّب رفع صورة أخرى.',
+  CHAT_MEDIA_MODERATION_UNAVAILABLE:
+    'تعذّر فحص المحتوى الآن، فلم يُتِح للبيع. سيُراجع المحتوى، ولا حاجة لرفعه مرة أخرى.'
+};
+
+/** The chat and message a queue row came from, as `sampleContext` wrote them at upload. */
+const SAMPLE_CONTEXT_PATTERN = /chat=([^;]+);message=([^;]+)/;
+
+export function chatMediaIdsFromDetails(details) {
+  const match = SAMPLE_CONTEXT_PATTERN.exec(String(details || ''));
+  if (!match) return null;
+  const chatId = match[1].trim();
+  const messageId = match[2].trim();
+  return chatId && messageId ? { chatId, messageId } : null;
+}
+
+/**
+ * What an admin's decision on a queued chat-media row does to the image.
+ *
+ * A queue that cannot act is theatre: before this, clearing a row wrote nothing, so the seller
+ * waited for a review whose outcome could never make the image sellable. APPROVED writes the same
+ * clearance document the automatic path writes; CONFIRMED removes the object, marks the seller's
+ * document, and deletes any clearance so a flagged image that was sellable stops being sellable.
+ *
+ * @returns {Promise<{applied:boolean, cleared?:boolean, deleted?:boolean, reason?:string,
+ *   chatId?:string, messageId?:string}>}
+ */
+export async function resolveChatMediaReview({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  bucket = '',
+  details = '',
+  decision = '',
+  sellerUid = '',
+  nowMs = Date.now()
+} = {}) {
+  const ids = chatMediaIdsFromDetails(details);
+  if (!ids) return { applied: false, reason: 'NO_CHAT_CONTEXT' };
+  const norm = String(decision || '').trim().toUpperCase();
+  if (norm !== 'APPROVED' && norm !== 'CONFIRMED') return { applied: false, reason: 'NOT_A_DECISION', ...ids };
+  if (!adminBridge || typeof adminBridge.getDocument !== 'function') {
+    return { applied: false, reason: 'NO_BRIDGE', ...ids };
+  }
+
+  const protectedPath = `private_chats/${ids.chatId}/protected/${ids.messageId}`;
+  const protectedDoc = await adminBridge.getDocument({ path: protectedPath }).catch(() => null);
+  const objectPath = String(protectedDoc?.fields?.mediaStoragePath || '').trim();
+
+  if (norm === 'CONFIRMED') {
+    const deleted = objectPath ? await removeUpload({ adminBridge, fetchImpl, bucket, objectPath }) : false;
+    if (typeof adminBridge.setDocument === 'function') {
+      await adminBridge
+        .setDocument({ path: protectedPath, fields: { mediaRemovedByModeration: true } })
+        .catch(() => {});
+    }
+    // A FLAGGED image was cleared to sell while it waited. A confirmed violation takes that back.
+    if (typeof adminBridge.deleteDocument === 'function') {
+      await adminBridge.deleteDocument({ path: clearancePath(ids.chatId, ids.messageId) }).catch(() => {});
+    }
+    return { applied: true, cleared: false, deleted, ...ids };
+  }
+
+  if (typeof adminBridge.setDocument !== 'function') return { applied: false, reason: 'NO_WRITE', ...ids };
+  await adminBridge.setDocument({
+    path: clearancePath(ids.chatId, ids.messageId),
+    fields: {
+      cleared: true,
+      verdict: 'ADMIN_APPROVED',
+      sellerUid: String(sellerUid || ''),
+      objectPath,
+      clearedAtMs: nowMs
+    }
+  });
+  return { applied: true, cleared: true, ...ids };
+}
+
 /** The URL the provider fetches the upload from: for the score alone, never returned to a client. */
 export const PROVIDER_FETCH_TTL_SECONDS = 60;
 
