@@ -76,6 +76,7 @@ import com.example.util.ModerationDisclosure
 import com.example.util.PushRegistrationCleanup
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
+import com.example.calls.CallTorchController
 import com.example.webrtc.WebRTCManager
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
@@ -441,6 +442,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val isCameraSwitchInProgress: StateFlow<Boolean> = _isCameraSwitchInProgress.asStateFlow()
 
     fun isCameraSwitching(): Boolean = isSwitchingCamera.get()
+
+    /** The call torch, on Android's camera service; independent of any WebRTC implementation. */
+    private val callTorchController by lazy { CallTorchController(getApplication()) }
 
     // WebRTC Streaming Engine State
     private var _webRTCManager: WebRTCManager? = null
@@ -2158,16 +2162,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             liveSubtitles = null
         )
 
-        // Initialize fallback local WebRTC preview synchronously for instant responsiveness & test compatibility
-        try {
-            val rtc = webRTCManager
-            if (rtc != null) {
-                rtc.initLocalMedia(enableVideo = isVideo, enableAudio = true, isFrontFacing = true)
-            }
-        } catch (e: Throwable) {
-            android.util.Log.e("AyerViewModel", "WebRTC initLocalMedia skipped: ${e.message}")
-        }
-
         val callerId = currentCallActorId()
         val callerName = currentCallActorName()
         val requestedType = if (isVideo) CallType.VIDEO else CallType.AUDIO
@@ -2205,7 +2199,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
                     // If downgraded from video to audio due to admin quota/toggle, stop camera capture cleanly
                     if (outcome.downgradedToAudio) {
-                        try { webRTCManager?.setVideoEnabled(false) } catch (_: Throwable) {}
+                        viewModelScope.launch { callLiveKitEngine.setCameraEnabled(false) }
                         _uiNotice.value = msg(R.string.vm_call_audio_only_due_to_video_limits)
                     }
 
@@ -2324,13 +2318,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         isTranslationEnabled = _isTranslationEnabled.value,
                         statusHint = msg(R.string.vm_call_status_active_encrypted)
                     )
-                    try {
-                        val rtc = webRTCManager
-                        if (rtc != null) {
-                            rtc.initLocalMedia(enableVideo = effectiveIsVideo, enableAudio = true, isFrontFacing = true)
-                        }
-                    } catch (_: Throwable) {}
-
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
                     CallForegroundService.onHangupFromNotification = { endCallSession() }
                     CallForegroundService.start(getApplication(), invite.callerName, effectiveIsVideo, invite.callId)
@@ -2631,9 +2618,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         val newMute = !current.isMuted
         _activeCallSession.value = current.copy(isMuted = newMute)
-        try {
-            webRTCManager?.setAudioMuted(newMute)
-        } catch (_: Throwable) {}
         viewModelScope.launch {
             callLiveKitEngine.setMicrophoneMuted(newMute)
         }
@@ -2644,9 +2628,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         val newCamera = !current.isCameraEnabled
         _activeCallSession.value = current.copy(isCameraEnabled = newCamera)
-        try {
-            webRTCManager?.setVideoEnabled(newCamera)
-        } catch (_: Throwable) {}
         viewModelScope.launch {
             callLiveKitEngine.setCameraEnabled(newCamera)
         }
@@ -2697,9 +2678,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         if (current.isMuted == muted) return
         _activeCallSession.value = current.copy(isMuted = muted)
-        try {
-            webRTCManager?.setAudioMuted(muted)
-        } catch (_: Throwable) {}
         viewModelScope.launch { callLiveKitEngine.setMicrophoneMuted(muted) }
     }
 
@@ -2707,9 +2685,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val current = _activeCallSession.value ?: return
         if (current.isCameraEnabled == enabled) return
         _activeCallSession.value = current.copy(isCameraEnabled = enabled)
-        try {
-            webRTCManager?.setVideoEnabled(enabled)
-        } catch (_: Throwable) {}
         viewModelScope.launch { callLiveKitEngine.setCameraEnabled(enabled) }
     }
 
@@ -2739,57 +2714,31 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         try {
-            callLiveKitEngine.switchCamera(targetFront)
-            val started = webRTCManager?.switchCamera { success ->
-                try {
-                    val actualFront = webRTCManager?.isFrontCamera ?: targetFront
-                    val rtcTorch = webRTCManager?.isTorchOn ?: false
-                    _activeCallSession.value = _activeCallSession.value?.copy(
-                        isFrontCamera = actualFront,
-                        isSwitchingCamera = false,
-                        isCameraSwitchInProgress = false,
-                        isTorchOn = if (actualFront) false else rtcTorch
-                    )
-                    if (success) {
-                        _uiNotice.value = if (actualFront) msg(R.string.vm_call_switched_front) else msg(R.string.vm_call_switched_back)
-                    } else {
-                        _uiNotice.value = msg(R.string.vm_call_camera_switch_retry)
-                    }
-                    onResult?.invoke(success)
-                } finally {
-                    isSwitchingCamera.set(false)
-                    _isCameraSwitchInProgress.value = false
-                }
-            } ?: true
-
-            if (!started) {
-                _activeCallSession.value = _activeCallSession.value?.copy(
-                    isSwitchingCamera = false,
-                    isCameraSwitchInProgress = false
-                )
-                _uiNotice.value = msg(R.string.vm_call_camera_switch_in_progress)
-                isSwitchingCamera.set(false)
-                _isCameraSwitchInProgress.value = false
-                onResult?.invoke(false)
-                return false
+            // LiveKit owns the camera now, so its answer is the answer: the flip happened or it did
+            // not, and the session state follows it rather than a second, parallel camera session.
+            val switched = try {
+                callLiveKitEngine.switchCamera(targetFront)
+            } catch (t: Throwable) {
+                android.util.Log.e("AyerViewModel", "switchCamera failed: ${t.message}", t)
+                false
             }
-
-            if (webRTCManager == null) {
-                try {
-                    _activeCallSession.value = current.copy(
-                        isFrontCamera = targetFront,
-                        isSwitchingCamera = false,
-                        isCameraSwitchInProgress = false,
-                        isTorchOn = if (targetFront) false else current.isTorchOn
-                    )
-                    _uiNotice.value = if (targetFront) msg(R.string.vm_call_switched_front) else msg(R.string.vm_call_switched_back)
-                    onResult?.invoke(true)
-                } finally {
-                    isSwitchingCamera.set(false)
-                    _isCameraSwitchInProgress.value = false
-                }
+            val resultingFront = if (switched) targetFront else current.isFrontCamera
+            _activeCallSession.value = _activeCallSession.value?.copy(
+                isFrontCamera = resultingFront,
+                isSwitchingCamera = false,
+                isCameraSwitchInProgress = false,
+                // The torch only exists on the rear camera: coming back to the front turns it off.
+                isTorchOn = if (resultingFront) false else (_activeCallSession.value?.isTorchOn ?: false)
+            )
+            _uiNotice.value = when {
+                !switched -> msg(R.string.vm_call_camera_switch_retry)
+                resultingFront -> msg(R.string.vm_call_switched_front)
+                else -> msg(R.string.vm_call_switched_back)
             }
-            return true
+            onResult?.invoke(switched)
+            isSwitchingCamera.set(false)
+            _isCameraSwitchInProgress.value = false
+            return switched
         } catch (e: Throwable) {
             android.util.Log.e("AyerViewModel", "Exception during switchCamera invocation: ${e.message}", e)
             _activeCallSession.value = _activeCallSession.value?.copy(
@@ -2813,9 +2762,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val targetTorch = !current.isTorchOn
-        webRTCManager?.setTorch(targetTorch)
-        _activeCallSession.value = current.copy(isTorchOn = targetTorch)
-        _uiNotice.value = if (targetTorch) msg(R.string.vm_call_torch_on) else msg(R.string.vm_call_torch_off)
+        // The controller reports what actually happened. A refusal (another client holding the
+        // camera, no flash unit, the front camera in use) leaves the button showing off rather than
+        // claiming a torch that is not lit.
+        val applied = callTorchController.setTorch(targetTorch, frontCameraActive = current.isFrontCamera)
+        _activeCallSession.value = current.copy(isTorchOn = applied && targetTorch)
+        _uiNotice.value = if (applied && targetTorch) msg(R.string.vm_call_torch_on) else msg(R.string.vm_call_torch_off)
     }
 
     fun toggleCallSpeaker() {
@@ -2883,10 +2835,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
 
     fun disposeWebRTCResources() {
+        // A torch left lit after the call is the failure a user actually notices, so it is released
+        // with the rest of the call resources.
         try {
-            webRTCManager?.disposeCallResources()
+            callTorchController.release()
         } catch (e: Throwable) {
-            android.util.Log.e("AyerViewModel", "WebRTC cleanup failed: ${e.message}")
+            android.util.Log.e("AyerViewModel", "Torch release failed: ${e.message}")
         }
         try {
             callLiveKitEngine.disconnect()
@@ -4026,7 +3980,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             callAudioRouter.stopCallAudio()
         } catch (_: Throwable) {}
         try {
-            _webRTCManager?.release()
+            callTorchController.release()
         } catch (e: Throwable) {
             // ignore
         }
