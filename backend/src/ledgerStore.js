@@ -191,6 +191,15 @@ export const DAILY_BONUS_COINS = 10;
 export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /** How long a rejected age submission must wait before the account may submit again. */
 export const AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** How many reports one account may file in a day, and how many of those may be urgent. */
+export const MODERATION_REPORTS_PER_DAY = 20;
+export const URGENT_REPORTS_PER_DAY = 5;
+
+/** Midnight UTC of the day a timestamp falls in, which is the window the report caps count. */
+function startOfUtcDay(ms) {
+  const d = new Date(ms);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
 // Sits above what the three daily missions pay (10 + 10 + 5 = 25) so the most engaged
 // users are never told they are at the limit right after doing everything.
 export const DAILY_FREE_REWARD_CAP_COINS = 30;
@@ -3561,6 +3570,35 @@ export class MemoryLedgerStore {
       if (!reason) {
         throw new CallEngineError('MISSING_REASON', 'سبب البلاغ مطلوب', 400);
       }
+      const nowMs = this.now();
+      const priority = isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL';
+      // One open report per reporter, target and message: a second tap on the same thing must not
+      // become a second queue entry for a moderator to dismiss.
+      const open = Array.from(this.moderationReports.values()).find((r) =>
+        r.status === 'PENDING_REVIEW' &&
+        String(r.reporterUid) === String(reporterUid) &&
+        String(r.targetUserId || '') === String(targetUserId || '') &&
+        String(r.chatId || '') === String(chatId || '') &&
+        String(r.messageId || '') === String(messageId || '') &&
+        String(r.streamId || '') === String(streamId || '')
+      );
+      if (open) return { ...open, duplicate: true };
+      // A daily cap per reporter, counted separately for urgent reports: an account cannot bury the
+      // queue, and a flood of urgent reports cannot ride on the normal allowance or hide in it.
+      const dayStartMs = startOfUtcDay(nowMs);
+      const today = Array.from(this.moderationReports.values()).filter((r) =>
+        String(r.reporterUid) === String(reporterUid) && Number(r.createdAtMs || 0) >= dayStartMs
+      );
+      const used = today.filter((r) => String(r.priority || 'NORMAL') === priority).length;
+      const cap = priority === 'URGENT' ? URGENT_REPORTS_PER_DAY : MODERATION_REPORTS_PER_DAY;
+      if (used >= cap) {
+        throw new CallEngineError(
+          priority === 'URGENT' ? 'URGENT_REPORT_DAILY_CAP' : 'REPORT_DAILY_CAP',
+          'تم بلوغ الحد الأقصى للبلاغات اليومية.',
+          429,
+          { nextAvailableAtMs: dayStartMs + 24 * 60 * 60 * 1000 }
+        );
+      }
       const id = `rep_${crypto.randomUUID()}`;
       const report = {
         id,
@@ -3575,9 +3613,9 @@ export class MemoryLedgerStore {
         status: 'PENDING_REVIEW',
         actionTaken: null,
         reviewerUid: null,
-        createdAtMs: this.now(),
+        createdAtMs: nowMs,
         reviewedAtMs: null,
-        priority: isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL',
+        priority,
         contentHiddenAtMs: null,
         evidenceNotedAtMs: null,
         externalReportRef: null,
@@ -7800,9 +7838,41 @@ export class PostgresLedgerStore {
 
   async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
     const id = `rep_${crypto.randomUUID()}`;
+    const nowMs = this.now();
+    const priority = isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL';
+    // The same two rules as the memory store, in one read: the reporter's open reports and the ones
+    // filed today. A duplicate open report is handed back rather than inserted, and the daily cap is
+    // counted per priority so urgent reports cannot ride on the normal allowance.
+    const dayStartMs = startOfUtcDay(nowMs);
+    const priorRes = await this.pool.query(
+      `SELECT * FROM moderation_reports WHERE reporter_uid = $1 AND (status = 'PENDING_REVIEW' OR created_at >= $2)`,
+      [reporterUid, new Date(dayStartMs)]
+    );
+    const prior = Array.isArray(priorRes.rows) ? priorRes.rows : [];
+    const sameThing = (row) =>
+      String(row.status || '').toUpperCase() === 'PENDING_REVIEW' &&
+      String(row.target_user_id || '') === String(targetUserId || '') &&
+      String(row.chat_id || '') === String(chatId || '') &&
+      String(row.message_id || '') === String(messageId || '') &&
+      String(row.stream_id || '') === String(streamId || '');
+    const duplicate = prior.find(sameThing);
+    if (duplicate) return { ...this._mapModerationReport(duplicate), duplicate: true };
+    const used = prior.filter((row) =>
+      String(row.priority || 'NORMAL') === priority &&
+      new Date(row.created_at || 0).getTime() >= dayStartMs
+    ).length;
+    const cap = priority === 'URGENT' ? URGENT_REPORTS_PER_DAY : MODERATION_REPORTS_PER_DAY;
+    if (used >= cap) {
+      throw new CallEngineError(
+        priority === 'URGENT' ? 'URGENT_REPORT_DAILY_CAP' : 'REPORT_DAILY_CAP',
+        'تم بلوغ الحد الأقصى للبلاغات اليومية.',
+        429,
+        { nextAvailableAtMs: dayStartMs + 24 * 60 * 60 * 1000 }
+      );
+    }
     const res = await this.pool.query(
       `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL']
+      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority]
     );
     return this._mapModerationReport(res.rows[0]);
   }
