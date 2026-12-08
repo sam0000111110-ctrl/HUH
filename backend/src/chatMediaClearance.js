@@ -16,7 +16,7 @@
 // the admin SDK, and `firestore.rules` refuses every client write to it.
 import { MODERATION_STATUS } from './moderationService.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
-import { DEVSTORAGE_SCOPE, PAID_MEDIA_PREFIX } from './paidMediaDelivery.js';
+import { DEVSTORAGE_SCOPE, PAID_MEDIA_PREFIX, paidTierObjectPath } from './paidMediaDelivery.js';
 import { signStorageUrl } from './signedMediaUrl.js';
 
 export const CLEARANCE_COLLECTION = 'media_cleared';
@@ -151,6 +151,11 @@ export async function verifyChatMediaUpload({
     // Only the gated prefix is this gate's business. An inline payload or a legacy download URL is
     // not an object the seller uploaded to be sold, and there is nothing here to score.
     return { cleared: false, code: 'CHAT_MEDIA_NOT_A_PAID_UPLOAD', status: 400, ...base, reason: 'NOT_PAID_MEDIA' };
+  }
+  // The prefix alone says nothing about whose object this is. This gate signs the object and, on a
+  // blocked verdict, deletes it, so it has to be the seller's own object for this message first.
+  if (!paidTierObjectPath({ chatId: id, senderUid: String(sellerUid || fields.senderId || ''), messageId: msg, objectPath })) {
+    return { cleared: false, code: 'CHAT_MEDIA_INVALID_PATH', status: 400, ...base, reason: 'BAD_SHAPE' };
   }
   if (!signer || !bucket) {
     return { cleared: false, code: 'CHAT_MEDIA_SIGNER_UNAVAILABLE', status: 503, ...base, reason: 'NO_SIGNER' };

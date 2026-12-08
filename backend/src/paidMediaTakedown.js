@@ -3,7 +3,7 @@
 // is removed, and the chat message is tombstoned so buyers and the seller see that
 // moderation removed it instead of a dead image.
 import { CallEngineError } from './callEngine.js';
-import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+import { parseStorageDownloadUrl, paidTierObjectPath, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
 
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
@@ -33,10 +33,15 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
   // Every object this image could live as: the gated original/tiers, and the copies
   // delivered to buyers on the chat path.
   const objectPaths = new Set();
-  const tierPaths = Array.isArray(protectedFields.mediaTierPaths) ? protectedFields.mediaTierPaths : [];
-  for (const p of [...tierPaths, String(protectedFields.mediaStoragePath || '')]) {
+  // The list is client-written, so only a path that names an object this seller owns for this
+  // message is deleted; anything else would let one account remove another person's paid object.
+  const declaredPaths = [
+    ...(Array.isArray(protectedFields.mediaTierPaths) ? protectedFields.mediaTierPaths : []),
+    String(protectedFields.mediaStoragePath || '')
+  ];
+  for (const p of declaredPaths) {
     const clean = String(p || '').trim();
-    if (clean.startsWith(PAID_MEDIA_PREFIX)) objectPaths.add(clean);
+    if (paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: clean })) objectPaths.add(clean);
   }
   let bucket = parseStorageDownloadUrl(protectedFields.mediaUri)?.bucket || '';
   const ext = (() => {

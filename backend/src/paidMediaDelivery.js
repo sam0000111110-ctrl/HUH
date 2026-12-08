@@ -21,6 +21,29 @@ export const DELIVERED_MEDIA_PREFIX = 'delivered_paid/';
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
 /** Parses a Firebase Storage download URL into { bucket, objectPath }, or null. */
+/**
+ * Whether one path names a tier object this seller owns for this message.
+ *
+ * `mediaTierPaths` is written by the client, and the server used to trust it: a new account could
+ * name someone else's paid object in its own protected document and have the account-deletion sweep
+ * delete that object. The shape is the only thing that makes a path safe to act on, so it is checked
+ * at every site that deletes or delivers what the list names.
+ */
+export function paidTierObjectPath({ chatId, senderUid, messageId, objectPath } = {}) {
+  const chat = String(chatId || '').trim();
+  const sender = String(senderUid || '').trim();
+  const message = String(messageId || '').trim();
+  const raw = String(objectPath || '').trim().replace(/^\/+/, '');
+  if (!chat || !sender || !message || !raw.startsWith(PAID_MEDIA_PREFIX)) return false;
+  const rest = raw.slice(PAID_MEDIA_PREFIX.length).split('/');
+  if (rest.length !== 3) return false;
+  const [chatPart, senderPart, file] = rest;
+  if (chatPart !== chat || senderPart !== sender) return false;
+  if (!file.startsWith(message)) return false;
+  const suffix = file.slice(message.length);
+  return suffix === '' || /^[._-][^/]*$/.test(suffix);
+}
+
 export function parseStorageDownloadUrl(value) {
   const raw = String(value || '').trim();
   const m = raw.match(/^https?:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/([^?]+)/i);
@@ -103,7 +126,9 @@ export async function deliverPaidMediaToChat({
   // in the seller's own folder of this chat. Without the check a seller names another chat's paid
   // object here and the backend copies it to their own buyer, who then reads someone else's image.
   const sellerPrefix = `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/`;
-  if (chatId && sellerUid && !objectPath.startsWith(sellerPrefix)) {
+  // Fail closed: with an empty chat or seller the folder cannot be derived, so the path was never
+  // checked, and an unchecked copy is exactly what this guard exists to stop.
+  if (!chatId || !sellerUid || !objectPath.startsWith(sellerPrefix)) {
     throw new CallEngineError('MEDIA_PATH_NOT_IN_CHAT', 'مسار المحتوى لا يخص هذه المحادثة', 400);
   }
   if (!bucket) {

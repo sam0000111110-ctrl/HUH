@@ -2,7 +2,7 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists, paidMediaDeliveryFailed } from '../paidMediaDelivery.js';
+import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { isChatMediaCleared } from '../chatMediaClearance.js';
@@ -263,9 +263,16 @@ export function createWalletRoutes({
       // PAID_MEDIA_STAGES steps and the backend delivers one sharper tier per step, so a
       // modified client can never hold more image than it paid for. Documents without
       // tiers (sent before renditions shipped) take the single full-charge path below.
-      const tierPaths = Array.isArray(protectedDoc.fields.mediaTierPaths)
+      const declaredTierPaths = Array.isArray(protectedDoc.fields.mediaTierPaths)
         ? protectedDoc.fields.mediaTierPaths.map((p) => String(p || '').trim()).filter(Boolean)
         : [];
+      // The seller writes this list. A path that does not name an object this seller owns for this
+      // message used to be discovered only after the charge, when the copy failed: the buyer paid and
+      // got nothing while the coins stayed with the seller. Refuse before anything moves.
+      if (declaredTierPaths.some((p) => !paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: p }))) {
+        return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
+      }
+      const tierPaths = declaredTierPaths;
       const unlockDocPath = `private_chats/${chatId}/unlocks/${messageId}_${user.uid}`;
       const progressDoc = await adminBridge.getDocument({ path: unlockDocPath });
       const progress = progressDoc.exists ? progressDoc.fields : null;

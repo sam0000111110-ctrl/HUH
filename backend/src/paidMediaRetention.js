@@ -2,7 +2,7 @@
 // gated original they ever uploaded (and its staged tiers) leaves Storage, and the
 // sender-only protected documents go with it. Copies already DELIVERED to paying buyers
 // stay: those are the buyers' purchases, not the deleted user's inventory.
-import { parseStorageDownloadUrl, PAID_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+import { parseStorageDownloadUrl, paidTierObjectPath, PAID_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
 
 /**
@@ -30,10 +30,21 @@ export async function cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl = 
         const doc = await adminBridge.getDocument({ path: docPath });
         if (!doc.exists) continue;
         const objectPaths = new Set();
-        const tierPaths = Array.isArray(doc.fields.mediaTierPaths) ? doc.fields.mediaTierPaths : [];
-        for (const p of [...tierPaths, String(doc.fields.mediaStoragePath || '')]) {
+        // The deletion path runs with no human in the loop, so a path is only deleted when it is the
+        // deleted user's own object for this very message: private_chats/{chatId}/protected/{messageId}.
+        const parts = String(docPath).split('/');
+        const chatOfDoc = parts[1] || '';
+        const messageOfDoc = parts[3] || '';
+        const senderOfDoc = String(doc.fields.senderId || uid);
+        const declaredPaths = [
+          ...(Array.isArray(doc.fields.mediaTierPaths) ? doc.fields.mediaTierPaths : []),
+          String(doc.fields.mediaStoragePath || '')
+        ];
+        for (const p of declaredPaths) {
           const clean = String(p || '').trim();
-          if (clean.startsWith(PAID_MEDIA_PREFIX)) objectPaths.add(clean);
+          if (paidTierObjectPath({ chatId: chatOfDoc, senderUid: senderOfDoc, messageId: messageOfDoc, objectPath: clean })) {
+            objectPaths.add(clean);
+          }
         }
         const legacy = parseStorageDownloadUrl(doc.fields.mediaUri);
         if (legacy && legacy.objectPath.startsWith(PAID_MEDIA_PREFIX)) {

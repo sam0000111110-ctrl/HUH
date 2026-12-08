@@ -1070,3 +1070,36 @@ test("a message's media path has to be the sender's own file in that chat", asyn
   await assertFails(ref("m8").update({ mediaStoragePath: "private_chats/someone_else_chat/x/m8.jpg" }));
   await assertSucceeds(ref("m8").update({ translatedText: "bonjour" }));
 });
+
+test("mediaTierPaths may only name the sender's own objects for this message", async () => {
+  const eveDb = testEnv.authenticatedContext("eve_789").firestore();
+  const chatId = "alice_123_eve_789";
+  const base = {
+    senderId: "eve_789",
+    recipientId: ALICE_UID,
+    participantIds: ["eve_789", ALICE_UID],
+    text: "paid image",
+    timestamp: Date.now(),
+    hasPaidMedia: true,
+    mediaPriceCoins: 50,
+  };
+  // Someone else's paid object in the list. The server deletes what this list names (takedown, and
+  // the account-deletion sweep with no human in the loop), so a path outside the sender's own folder
+  // for this message must never be written.
+  await assertFails(
+    eveDb.collection("private_chats").doc(chatId).collection("messages").doc("paid1").set({
+      ...base,
+      mediaTierPaths: ["paid_media/otherChat_otherUser/otherUser/theirPaidImage.jpg"],
+    })
+  );
+  // Her own staged renditions of this very message are what the client writes, and they are allowed.
+  await assertSucceeds(
+    eveDb.collection("private_chats").doc(chatId).collection("messages").doc("paid2").set({
+      ...base,
+      mediaTierPaths: [
+        `paid_media/${chatId}/eve_789/paid2_t1.jpg`,
+        `paid_media/${chatId}/eve_789/paid2_t2.jpg`,
+      ],
+    })
+  );
+});
