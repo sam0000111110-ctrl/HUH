@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     id TEXT PRIMARY KEY,
     uid TEXT NOT NULL REFERENCES users(uid) ON DELETE RESTRICT,
     amount_coins BIGINT NOT NULL CHECK (amount_coins >= 0),
-    usd_equivalent_cents BIGINT NOT NULL CHECK (usd_equivalent_cents > 0),
+    usd_equivalent_cents BIGINT NOT NULL CHECK (usd_equivalent_cents >= 0),
     payout_method TEXT NOT NULL,
     bank_account_holder TEXT NOT NULL,
     bank_name TEXT NOT NULL,
