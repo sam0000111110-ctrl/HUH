@@ -74,6 +74,17 @@ class WebRTCManager(private val context: Context) {
     @Volatile
     var mockSwitchDelayMs: Long = 0L
 
+    /**
+     * Whether an uninitialised manager may *simulate* a camera switch. Off everywhere except tests.
+     *
+     * With the native stack missing there is no capturer to flip, so the only honest answer is
+     * failure. This used to report success and toggle [isFrontCamera] anyway, which told the call
+     * screen the camera had moved when nothing had (H74). A test that needs the simulation turns
+     * this on explicitly; production never does.
+     */
+    @Volatile
+    var mockCameraSwitchEnabled: Boolean = false
+
     fun isSwitching(): Boolean = isSwitchingCamera.get()
 
     private var currentCaptureWidth: Int = 720
@@ -138,6 +149,12 @@ class WebRTCManager(private val context: Context) {
 
     /**
      * Returns default public Google STUN servers for NAT traversal.
+     *
+     * H69, recorded as dead rather than repaired: no production path in this app creates a peer
+     * connection. [createPeerConnection], [createOffer] and [createAnswer] have no call site outside
+     * WebRTCManagerTest, because calls run on LiveKit, so this list cannot affect a real call and
+     * adding TURN credentials here would only make dead code look maintained. This says nothing
+     * about LiveKit's own relay configuration, which is configured and tested on the server side.
      */
     fun getDefaultIceServers(): List<PeerConnection.IceServer> {
         return listOf(
@@ -529,8 +546,18 @@ class WebRTCManager(private val context: Context) {
             setTorch(false)
         }
 
-        // Mock / Host unit test environment fallback (when native WebRTC is not initialized)
+        // No native video source: nothing can be switched.
         if (!isNativeInitialized || peerConnectionFactory == null || videoSource == null) {
+            if (!mockCameraSwitchEnabled) {
+                // H74: this branch used to flip isFrontCamera and report success, so a build whose
+                // native stack failed to start told the user the camera had switched while the
+                // video never moved. A false success is worse than an honest failure.
+                Log.w(TAG, "switchCamera: no active native video source; reporting failure rather than a simulated switch")
+                onResult?.invoke(false)
+                isSwitchingCamera.set(false)
+                return false
+            }
+            // Test-only simulation, reachable only when mockCameraSwitchEnabled is set.
             return try {
                 if (mockSwitchDelayMs > 0) {
                     Thread.sleep(mockSwitchDelayMs)
@@ -539,7 +566,7 @@ class WebRTCManager(private val context: Context) {
                 if (isFrontCamera) {
                     setTorch(false)
                 }
-                Log.w(TAG, "WebRTC native video source not active; toggled camera state to front=$isFrontCamera")
+                Log.w(TAG, "WebRTC native video source not active; simulated switch to front=$isFrontCamera")
                 onResult?.invoke(true)
                 true
             } finally {
