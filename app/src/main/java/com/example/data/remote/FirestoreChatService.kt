@@ -1008,11 +1008,28 @@ class FirestoreChatService(private val context: Context) {
                 "private message $chatId/${message.id}",
             )
 
-            // No friends-summary write here. `users/{uid}/friends/{friendId}` is server-owned now
-            // (`firestore.rules` allows `write` on it to admins only), so a client merge of
-            // lastMessage and updatedAt was denied every time and only ever failed silently. If a
-            // preview is wanted it belongs where the server writes both friends documents, in the
-            // same write that creates the friendship, not in a second client write.
+            // The friends list shows the last line of each conversation, and a private message goes
+            // from this device straight to Firestore, so the server never sees it and cannot fill
+            // that line in. The rules now let the owner write exactly two fields on their own
+            // friends row - lastMessage and updatedAt, the server's own clock - and nothing else:
+            // status, the name and the other party's row all stay the server's.
+            //
+            // An update, never a create: the server owns whether that document exists. A failure
+            // here costs a stale preview line, not the message, so it is reported and not returned.
+            val preview = friendsPreviewLine(message)
+            if (preview.isNotEmpty()) {
+                runCatching {
+                    fs.collection("users").document(authUid)
+                        .collection("friends").document(friendUid)
+                        .update(
+                            "lastMessage", preview,
+                            "updatedAt", FieldValue.serverTimestamp()
+                        )
+                        .await()
+                }.onFailure {
+                    handleFirestoreError(it, OperationType.UPDATE, "users/$authUid/friends/$friendUid")
+                }
+            }
             Result.success(message.copy(senderId = authUid))
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
@@ -1126,3 +1143,25 @@ internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
  */
 internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String? =
     if (hasPaidMedia && !isUnlocked && !isDeliveredPaidUri(mediaUri)) null else mediaUri
+
+/** The longest preview line the friends rules accept on the owner's own row. */
+internal const val FRIENDS_PREVIEW_MAX = 200
+
+/**
+ * The line the friends list shows for a conversation, from the message just sent.
+ *
+ * A message with no text still has to say something, and it has to be the same in every language:
+ * the emoji is the whole label, so nothing here needs translating. The result is capped at the
+ * length the rules accept, so the write is never refused for being too long.
+ */
+internal fun friendsPreviewLine(message: com.example.data.model.PrivateChatMessage): String {
+    val text = message.text?.trim().orEmpty()
+    val line = when {
+        text.isNotEmpty() -> text
+        message.isVoiceMessage -> "\uD83C\uDF99\uFE0F"
+        message.mediaPriceCoins > 0 -> "\uD83D\uDD12"
+        message.mediaUri != null || message.mediaResId != null -> "\uD83D\uDCF7"
+        else -> ""
+    }
+    return line.take(FRIENDS_PREVIEW_MAX)
+}
