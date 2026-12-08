@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">Удержание выплаты:</string>
     <string name="agency_payout_hold_value">%1$d ч</string>
     <string name="agency_payout_hold_unpublished">Сервер не передал значение</string>
-    <string name="agency_commission_min" formatted="false">5 % (минимум)</string>
-    <string name="agency_commission_max" formatted="false">35% (не менее 15 % платформе)</string>
+    <string name="agency_commission_min">%1$d %% (минимум)</string>
+    <string name="agency_commission_max">%1$d%% (не менее %2$d %% платформе)</string>
     <string name="agency_clips_title">Управление клипами 4 секунды (за глобусом)</string>
     <string name="agency_clips_body">Админ может добавить или одобрить трансляцию агента с 4-секундным клипом, которая видна в радарной ленте на главном экране.</string>
     <string name="agency_add_clip">+ Добавить 4-секундную трансляцию в ленту</string>

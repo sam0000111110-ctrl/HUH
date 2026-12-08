@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">भुगतान होल्ड:</string>
     <string name="agency_payout_hold_value">%1$d घंटे</string>
     <string name="agency_payout_hold_unpublished">सर्वर ने यह नहीं भेजा</string>
-    <string name="agency_commission_min" formatted="false">5% (न्यूनतम)</string>
-    <string name="agency_commission_max" formatted="false">35% (प्लेटफ़ॉर्म के लिए ≥15% छोड़कर)</string>
+    <string name="agency_commission_min">%1$d%% (न्यूनतम)</string>
+    <string name="agency_commission_max">%1$d%% (प्लेटफ़ॉर्म के लिए कम से कम %2$d%% छोड़कर)</string>
     <string name="agency_clips_title">4 सेकंड के स्ट्रीम क्लिप प्रबंधित करें (ग्लोब के पीछे)</string>
     <string name="agency_clips_body">एडमिन होम स्क्रीन के रडार स्ट्रिप में दिखने वाला 4 सेकंड का एनिमेटेड क्लिप वाला एजेंट स्ट्रीम जोड़ या स्वीकृत कर सकता है।</string>
     <string name="agency_add_clip">+ स्ट्रिप में 4 सेकंड का एजेंसी स्ट्रीम जोड़ें</string>
