@@ -877,6 +877,11 @@ function createStatefulPgHarness() {
       const r = state.payouts.find((p) => p.id === params[0]);
       return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
     }
+    // D5 follow-up: the payout reads that map rows for a human join users for deleted_at now.
+    if (q.startsWith('SELECT p.*, u.deleted_at FROM payout_requests p')) {
+      const rows = state.payouts.filter((p) => (q.includes('WHERE p.uid = $1') ? p.uid === params[0] : true));
+      return { rowCount: rows.length, rows: rows.map((p) => ({ ...p, deleted_at: null })) };
+    }
     if (q === 'SELECT * FROM payout_requests') {
       return { rowCount: state.payouts.length, rows: state.payouts.map((p) => ({ ...p })) };
     }

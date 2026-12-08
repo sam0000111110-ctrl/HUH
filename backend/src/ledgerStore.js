@@ -4504,7 +4504,10 @@ export class PostgresLedgerStore {
       uid: r.uid,
       // True when the requester's account is deleted. Only the queries that join users carry the
       // column; everywhere else the flag is false rather than absent, so a caller can read it.
-      accountDeleted: Boolean(r.deleted_at),
+      // Three states, not two. A query that did not join users has no deleted_at column at all, and
+      // reporting false there would tell a reviewer "live account" about a row nobody looked up.
+      // null means "not looked up", false means "looked up, live", true means deleted.
+      accountDeleted: Object.prototype.hasOwnProperty.call(r, 'deleted_at') ? Boolean(r.deleted_at) : null,
       displayName: r.display_name || '',
       amountCoins: Number(r.amount_coins),
       freeCoinsHeld: Number(r.free_coins_held || 0),
@@ -7167,7 +7170,11 @@ export class PostgresLedgerStore {
         `SELECT m.*, u.display_name, u.country FROM agency_memberships m LEFT JOIN users u ON u.uid = m.uid WHERE m.parent_agent_uid = $1 AND (m.role IS NULL OR m.role NOT IN ('HOST','AGENT'))`,
         [uid]
       );
-      const payouts = await c.query(`SELECT * FROM payout_requests WHERE uid = $1 ORDER BY created_at DESC LIMIT 50`, [uid]);
+      const payouts = await c.query(
+        `SELECT p.*, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid
+          WHERE p.uid = $1 ORDER BY p.created_at DESC LIMIT 50`,
+        [uid]
+      );
       const figures = await c.query(
         `WITH attributed AS (
            SELECT m.parent_agent_uid AS sub_agent_uid, m.uid
@@ -8237,7 +8244,9 @@ export class PostgresLedgerStore {
       const wRes = await c.query(`SELECT * FROM wallet_accounts`);
       const lRes = await c.query(`SELECT * FROM ledger_entries`);
       const hRes = await c.query(`SELECT * FROM ledger_holds`);
-      const pRes = await c.query(`SELECT * FROM payout_requests`);
+      const pRes = await c.query(
+        `SELECT p.*, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid`
+      );
       return {
         wallets: wRes.rows.map((w) => this._mapWallet(w)),
         ledgerEntries: lRes.rows.map((e) => ({

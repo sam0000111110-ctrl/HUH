@@ -911,6 +911,12 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       if (q === 'SELECT * FROM payout_requests' || q.startsWith('SELECT * FROM payout_requests ORDER BY created_at')) {
         return { rowCount: db.payouts.length, rows: db.payouts.map((p) => ({ ...p })) };
       }
+      // D5 follow-up: the two reads that map payouts for a human now join users for deleted_at. This
+      // harness models no deleted accounts, so every row comes back live, which is the truth here.
+      if (q.startsWith('SELECT p.*, u.deleted_at FROM payout_requests p')) {
+        const rows = db.payouts.filter((p) => (q.includes('WHERE p.uid = $1') ? p.uid === params[0] : true));
+        return { rowCount: rows.length, rows: rows.map((p) => ({ ...p, deleted_at: null })) };
+      }
       if (q.includes('SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), sub_agents_earnings_coins = sub_agents_earnings_coins + $2') && q.includes('host_earnings_coins = host_earnings_coins + $3')) {
         const [amt, fromSub, fromHost, uid] = params;
         const w = db.wallets.get(uid);
