@@ -38,7 +38,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `stateMachine` | Server-authoritative call state, zombie cleanup, the rejoin window, and the per-participant silence check that ends a call when one side stops beating for `CALL_PARTICIPANT_SILENCE_MS` (120 s by default), billing up to the silence mark rather than to the sweep that noticed. **This flag also gates the client heartbeat** (`CallHeartbeat.kt`): with it off the app sends no beats and the server has nothing to judge | set `false` |
 | `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations: a sequence on every status write, an out-of-order status dropped, one ring per invite (`FirestoreCallSignalingService.kt:74,113,148`) | a real switch; still needs the device row below |
 | `fastDeathDetection` | Heartbeat and inbound-packet stall detection instead of waiting for ICE | set `false` |
-| `recoveryLadder` | Staged recovery: wait, ICE restart, relay, rebuild, rejoin, then end with a reason | set `false` |
+| `recoveryLadder` | The staged plan is acted on, not only logged: after the wait, ICE-restart and relay windows the app asks the server for a fresh token and rejoins the same room, bounded by `maxAttempts` and the circuit breaker, and when the stages run out the call ends with `RECOVERY_EXHAUSTED` instead of sitting in "reconnecting". The ICE-restart and relay stages are timing only: LiveKit owns ICE and TURN and exposes neither to the app | set `false` |
 | `networkChangeTrigger` | A network change starts recovery immediately | set `false` |
 | `honestConnected` | "Connected" only after media is confirmed flowing both ways | set `false` |
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
@@ -213,7 +213,7 @@ before they are turned on, because CI cannot see a call:
 
 | Flag | What to check on a device |
 | --- | --- |
-| `recoveryLadder` | Airplane mode mid-call: the ladder logs each stage in order and stops at the breaker instead of looping |
+| `recoveryLadder` | Airplane mode mid-call for longer than the SDK's own reconnect window: the app fetches a fresh token, rejoins the same room and the call comes back. If it cannot, the call ends with `RECOVERY_EXHAUSTED` rather than staying in "reconnecting". With the flag off the call ends the way it always did |
 | `honestConnected` | A call where the other side is muted must not show "connected" until audio actually arrives |
 | `fastDeathDetection` | Silence from the peer is noticed within `packetStallMs`, not when ICE finally gives up |
 | `interruptions` | An incoming GSM call mutes the microphone and the call survives; unplugging the headset does the same |

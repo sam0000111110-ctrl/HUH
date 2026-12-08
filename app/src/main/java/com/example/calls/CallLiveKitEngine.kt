@@ -51,6 +51,7 @@ class CallLiveKitEngine(private val appContext: Context) {
     private var stallJob: Job? = null
     private var qualityJob: Job? = null
     private var ladder: CallDegradationLadder? = null
+    private var reconnectController: CallReconnectController? = null
 
     private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
     val localVideoTrack: StateFlow<VideoTrack?> = _localVideoTrack.asStateFlow()
@@ -83,7 +84,13 @@ class CallLiveKitEngine(private val appContext: Context) {
         onCauseAttributed: (CauseAttribution) -> Unit = {},
         onDisconnected: (String?) -> Unit,
         callId: String? = null,
-        onMediaStalled: () -> Unit = {}
+        onMediaStalled: () -> Unit = {},
+        /**
+         * What to do when the SDK's own reconnect gives up: fetch a fresh token and rejoin. Only
+         * used when `recoveryLadder` is on; with the flag off this is never called and the call
+         * path is exactly what it was. Null means "this caller has no way to rejoin".
+         */
+        rejoin: (suspend (String) -> Boolean)? = null
     ): Boolean {
         if (livekitUrl.isBlank() || token.isBlank()) {
             return false
@@ -107,13 +114,27 @@ class CallLiveKitEngine(private val appContext: Context) {
                         is RoomEvent.Reconnecting -> {
                             // The ladder only observes and logs while the flag is off.
                             telemetryCallId?.let { CallRecoveryRuntime.start(it) }
+                            // With the flag on it also acts: the stages become rejoin attempts, so a
+                            // call the SDK gave up on can still come back instead of ending.
+                            if (rejoin != null && callId != null && CallRecoveryRuntime.isEnabled()) {
+                                val config = CallReliabilityRuntime.config()
+                                val controller = reconnectController ?: CallReconnectController(
+                                    plan = CallRecoveryPlan(config.recovery, config.stateMachine.rejoinWindowMs),
+                                    maxAttempts = config.recovery.maxAttempts,
+                                    rejoin = rejoin,
+                                    onExhausted = { reason -> onDisconnected(reason) }
+                                ).also { reconnectController = it }
+                                controller.start(scope, callId)
+                            }
                             onReconnecting()
                         }
                         is RoomEvent.Reconnected -> {
+                            reconnectController?.cancel()
                             CallRecoveryRuntime.noteReconnected()
                             onReconnected()
                         }
                         is RoomEvent.Disconnected -> {
+                            reconnectController?.cancel()
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
                             onDisconnected(event.error?.message)
@@ -277,6 +298,33 @@ class CallLiveKitEngine(private val appContext: Context) {
         }
     }
 
+    /**
+     * Rejoins the room this engine already holds, on a freshly minted token.
+     *
+     * The SDK reconnects on its own with the token it was given, and that token expires after an
+     * hour, so the reconnect it cannot finish is the one this covers: same room, same renderer, new
+     * token. Only reached through the recovery ladder (`recoveryLadder`), never with the flag off.
+     *
+     * Returns false when there is nothing to rejoin or the attempt failed; the caller counts that as
+     * a failed attempt and the ladder decides what happens next.
+     */
+    suspend fun reconnectRoom(livekitUrl: String, token: String, enableVideo: Boolean): Boolean {
+        val current = room ?: return false
+        if (livekitUrl.isBlank() || token.isBlank()) return false
+        return try {
+            current.connect(url = livekitUrl, token = token)
+            _isConnected.value = true
+            current.localParticipant.setMicrophoneEnabled(true)
+            current.localParticipant.setCameraEnabled(enableVideo)
+            val publication = current.localParticipant.getTrackPublication(Track.Source.CAMERA)
+            _localVideoTrack.value = publication?.track as? VideoTrack
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "rejoin failed: ${t.message}")
+            false
+        }
+    }
+
     suspend fun setMicrophoneMuted(muted: Boolean) {
         try {
             room?.localParticipant?.setMicrophoneEnabled(!muted)
@@ -341,6 +389,8 @@ class CallLiveKitEngine(private val appContext: Context) {
     fun disconnect() {
         eventJob?.cancel()
         eventJob = null
+        reconnectController?.cancel()
+        reconnectController = null
         qualityJob?.cancel()
         qualityJob = null
         ladder?.reset()
