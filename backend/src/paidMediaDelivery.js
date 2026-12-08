@@ -195,6 +195,12 @@ export async function paidMediaDeliveryFailed({ adminBridge, chatId, messageId, 
     if (unlockRes?.exists && undeliveredCoins > 0) return true;
     const fields = messageRes?.fields || {};
     if (messageRes?.exists && (fields.mediaRemovedByModeration === true || fields.deleted === true)) return true;
+    // The moderation paths that never run a takedown (a confirmed violation, an upload blocked at
+    // sample time) mark the removal on the seller's protected document, which is the one their
+    // screen reads. Reading the marker only on the message would make a removal through those
+    // paths invisible here, and the buyer whose image is gone would wait for a human.
+    const protectedFields = protectedRes?.fields || {};
+    if (protectedRes?.exists && (protectedFields.mediaRemovedByModeration === true || protectedFields.deleted === true)) return true;
     if (!messageRes?.exists && !protectedRes?.exists) return true;
     return false;
   } catch {
