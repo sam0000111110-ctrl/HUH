@@ -1159,7 +1159,9 @@ export function createCallServer({
           purchaseState: verified.purchaseState ?? 0,
           acknowledged: verified.acknowledged ?? false,
           obfuscatedExternalAccountId: verified.obfuscatedExternalAccountId || expectedObfuscatedAccountId,
-          verificationSource: verified.verificationSource || 'google_play_androidpublisher_v3'
+          verificationSource: verified.verificationSource || 'google_play_androidpublisher_v3',
+          amountMicros: verified.chargedAmountMicros ?? null,
+          currencyCode: verified.chargedCurrencyCode ?? null
         });
 
         // 5. Acknowledge & consume on Google Play Developer API strictly AFTER atomic ledger credit

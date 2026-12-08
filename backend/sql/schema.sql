@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS iap_transactions (
     coins_credited BIGINT NOT NULL CHECK (coins_credited > 0),
     amount_micros BIGINT NOT NULL DEFAULT 0,
     currency_code TEXT NOT NULL DEFAULT 'USD',
+    amount_source TEXT NOT NULL DEFAULT 'catalog_usd',
     purchase_state INT NOT NULL,
     acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
     obfuscated_external_account_id TEXT,

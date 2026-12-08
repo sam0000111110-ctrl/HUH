@@ -933,11 +933,11 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
         return { rowCount: w ? 1 : 0, rows: w ? [{ ...w }] : [] };
       }
       if (q.startsWith('INSERT INTO iap_transactions')) {
-        const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
+        const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
         if (db.iap.has(purchase_token)) return { rowCount: 0, rows: [] };
         const row = {
           purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros,
-          currency_code: 'USD', purchase_state, acknowledged, obfuscated_external_account_id,
+          currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id,
           is_voided: false, voided_at: null, voided_reason: null, verification_source, verified_at: new Date().toISOString()
         };
         db.iap.set(purchase_token, row);
@@ -1087,6 +1087,12 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
   assert.equal(await pgStore.markIapAcknowledged('pg_pt_1'), true);
   assert.equal((await pgStore.getIapTransaction('pg_pt_1')).acknowledged, true);
 
+  // The Postgres row says where its amount came from instead of implying Google reported it.
+  const pgCatalogTx = await pgStore.getIapTransaction('pg_pt_1');
+  assert.equal(pgCatalogTx.amountMicros, 990000);
+  assert.equal(pgCatalogTx.currencyCode, 'USD');
+  assert.equal(pgCatalogTx.amountSource, 'catalog_usd');
+
   // 2. Idempotent same-user retry and different-user rejection
   const dup = await pgStore.creditPlayPurchase({
     uid: 'pg_user_1',
@@ -1143,6 +1149,24 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
   assert.equal(settle.debtSettled, 70);
   assert.equal(settle.wallet.debtCoins, 0);
   assert.equal(settle.wallet.pointsBalance, 40);
+
+  // A charge the receipt reports is kept in its own currency, and the row says so. Last on purpose:
+  // it credits another account, and the wallet assertions above are about pg_user_1.
+  await pgStore.creditPlayPurchase({
+    uid: 'pg_user_charged',
+    packageId: 'coins_100',
+    productId: 'ayer_coins_100',
+    coinsCredited: 110,
+    priceUsd: 0.99,
+    purchaseToken: 'pg_pt_charged',
+    orderId: 'GPA.pg.2',
+    amountMicros: 61234567,
+    currencyCode: 'egp'
+  });
+  const pgChargedTx = await pgStore.getIapTransaction('pg_pt_charged');
+  assert.equal(pgChargedTx.amountMicros, 61234567);
+  assert.equal(pgChargedTx.currencyCode, 'EGP');
+  assert.equal(pgChargedTx.amountSource, 'google_play');
 });
 
 
