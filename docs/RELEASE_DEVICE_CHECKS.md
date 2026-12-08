@@ -133,6 +133,12 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 
 | 50 | Video call, camera switch double tap | During a live video call, tap the camera switch twice as fast as you can, then once more after a second | Exactly one flip per settled tap: two fast taps leave the camera facing one way with the preview matching, not two flips or a frozen frame. The in-flight guard is what rejects the second tap, and after the WebRTC port a JVM test can no longer hold a switch open to prove it, so this is the only place it is checked |
 
+## Earnings: the reserved payout line
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 51 | Profile, agency card, the reserved line | As a host with a withdrawal in progress, open the profile and read the agency card. Then, as a host with nothing reserved, open the same card | With something reserved, a line under the personal earnings reads "محجوز للسحب: N" and N is the amount the payout screen is holding back. With nothing reserved the line is absent, not shown as zero. The balance above it comes from the same wallet response, so the reserved amount can never look larger than the balance |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.

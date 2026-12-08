@@ -820,6 +820,7 @@
     <string name="up_agent_commission">Комиссия агентства</string>
     <string name="up_agency_monthly_goal">Месячная цель агентства по эфиру и выручке</string>
     <string name="up_team_earnings">Доход команды и агентов</string>
+    <string name="up_reserved_payout">Зарезервировано для выплаты: %1$d</string>
     <string name="up_points_value">%1$d баллов</string>
     <string name="up_personal_earnings">Личный доход от эфиров</string>
     <string name="up_agency_dashboard">Панель агентства</string>

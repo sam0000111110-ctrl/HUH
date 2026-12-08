@@ -112,6 +112,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.tasks.await
@@ -201,6 +202,15 @@ open class AyerRepository(
     private val firestoreChatService = FirestoreChatService(context.applicationContext)
 
     val userProfile: Flow<UserProfile?> = userDao.getUserProfile()
+
+    /**
+     * The amount the server has reserved for a payout, taken from the same wallet response that
+     * sets the balance. Deliberately not a column on the profile entity: it is a display figure the
+     * next refresh overwrites, and a Room migration to store that is not worth the risk. Zero means
+     * nothing is reserved, which is also what the app shows before the first wallet response.
+     */
+    private val _reservedPayoutCoins = MutableStateFlow(0)
+    val reservedPayoutCoins: StateFlow<Int> = _reservedPayoutCoins.asStateFlow()
     /** The newest page of transactions. The history screen is bounded; see [transactionCount]. */
     val transactions: Flow<List<PointTransaction>> = transactionDao.getRecentTransactions()
 
@@ -468,6 +478,9 @@ open class AyerRepository(
             lastDailyClaimTime = wallet.lastDailyClaimMs
         )
         userDao.insertUser(updated)
+        // Written in the same call as the balance, from the same wallet response, so the balance
+        // and the reserved line can never contradict each other on screen.
+        _reservedPayoutCoins.value = wallet.reservedPayoutCoins
         if (ledgerEntries != null) {
             transactionDao.clearAll()
             ledgerEntries.forEach { entry ->

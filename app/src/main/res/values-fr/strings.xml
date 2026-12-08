@@ -820,6 +820,7 @@
     <string name="up_agent_commission">Commission de l\'agence</string>
     <string name="up_agency_monthly_goal">Objectif mensuel d\'heures et de revenus de l\'agence</string>
     <string name="up_team_earnings">Gains de l\'équipe et des agences</string>
+    <string name="up_reserved_payout">Réservé au versement : %1$d</string>
     <string name="up_points_value">%1$d points</string>
     <string name="up_personal_earnings">Gains personnels de diffusion</string>
     <string name="up_agency_dashboard">Tableau de bord de l\'agence</string>

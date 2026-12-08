@@ -1233,6 +1233,7 @@ fun AgencyAffiliationCard(
     userProfile: UserProfile,
     agenciesEnabled: Boolean = false,
     payoutsEnabled: Boolean = false,
+    reservedPayoutCoins: Int = 0,
     onOpenAgencyDashboard: () -> Unit,
     onPayoutClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -1445,6 +1446,16 @@ fun AgencyAffiliationCard(
                             fontWeight = FontWeight.Bold,
                             color = HuhTheme.colors.gold
                         )
+                        // Only when something is actually reserved. A "reserved: 0" line would
+                        // read as a state to act on, and there is nothing to act on.
+                        if (reservedPayoutCoins > 0) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.up_reserved_payout, reservedPayoutCoins),
+                                fontSize = 10.sp,
+                                color = HuhTheme.colors.textSecondary
+                            )
+                        }
                     }
                 }
             }
