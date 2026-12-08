@@ -16,6 +16,7 @@ object GiftCatalogMapper {
         id = dto.giftId,
         name = dto.name,
         pointsCost = dto.coinsCost,
+        userCoinsCost = dto.userCoinsCost,
         emoji = dto.emoji.ifBlank { "🎁" },
         soundEffectDesc = dto.nameEn,
         animationKey = dto.animationKey,

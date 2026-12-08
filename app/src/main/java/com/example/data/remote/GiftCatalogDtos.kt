@@ -14,6 +14,12 @@ data class GiftDto(
     val nameEn: String = "",
     val emoji: String = "",
     val coinsCost: Int,
+    /**
+     * What this caller is actually charged, computed by the same function the ledger charges with.
+     * Null when the server did not say - the picker then shows no price rather than working one out
+     * (H158).
+     */
+    val userCoinsCost: Int? = null,
     val tier: String = "STANDARD",
     val animationKey: String = "",
     val soundKey: String = "",

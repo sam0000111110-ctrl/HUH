@@ -247,6 +247,8 @@ data class GiftItem(
     val animationKey: String = "",
     val soundKey: String = "",
     val tier: String = "STANDARD",
+    /** What this user is charged, as the server published it, or null when it did not say (H158). */
+    val userCoinsCost: Int? = null,
     /**
      * Identifies this one send, not the gift in the catalog (H98).
      *
