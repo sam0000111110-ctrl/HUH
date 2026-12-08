@@ -8,11 +8,20 @@ export const MATCH_COSTS = Object.freeze({
   TEXT: 1
 });
 
+/**
+ * What the gender filter costs on top of the base price.
+ *
+ * One number, because two places spend it: `calculateMatchCost` charges it, and the match path
+ * gives it back when the filter could not be applied (H146). A refund written from a second
+ * literal is how a charge and its reversal drift apart.
+ */
+export const GENDER_FILTER_SURCHARGE_COINS = 2;
+
 export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', countryFilter = 'ANY' }) {
   const normalizedType = String(chatType || 'VIDEO').toUpperCase();
   const base = MATCH_COSTS[normalizedType] ?? MATCH_COSTS.VIDEO;
   let cost = base;
-  if (genderFilter && genderFilter !== 'ANY') cost += 2;
+  if (genderFilter && genderFilter !== 'ANY') cost += GENDER_FILTER_SURCHARGE_COINS;
   if (countryFilter && countryFilter !== 'ANY') cost += 2;
   return cost;
 }
@@ -283,6 +292,20 @@ export class RealtimeBroadcastAndMatchEngine {
         const roomName = `huh_match_${matchId}`;
         const canMedia = normalizedType !== 'TEXT';
 
+        // H146: `_areCompatible` lets the pair through when the other side never declared a
+        // gender, so the filter is skipped and the match still happens. Refusing everyone who
+        // has not filled the field in would strand both sides, so the match is the right call -
+        // but the surcharge for a filter that was not applied has to come back, and the money
+        // path can only reverse what it is told about. This is the one place that knows both
+        // sides' filters and both sides' declared genders.
+        const genderFilterApplied = (entry, other) =>
+          entry.genderFilter === 'ANY' || Boolean(other.userGender && other.userGender !== 'ANY');
+        const surchargePaid = (entry) => (entry.genderFilter !== 'ANY' ? GENDER_FILTER_SURCHARGE_COINS : 0);
+        const callerGenderFilterApplied = genderFilterApplied(callerEntry, candidate);
+        const partnerGenderFilterApplied = genderFilterApplied(candidate, callerEntry);
+        const callerFilterRefundCoins = callerGenderFilterApplied ? 0 : surchargePaid(callerEntry);
+        const partnerFilterRefundCoins = partnerGenderFilterApplied ? 0 : surchargePaid(candidate);
+
         const callerToken = canMedia
           ? this._mintToken({
               identity: uid,
@@ -331,6 +354,10 @@ export class RealtimeBroadcastAndMatchEngine {
           expiresAtMs: callerToken.expiresAtMs,
           chatType: normalizedType,
           costCoins: callerEntry.cost,
+          // Whether the gender filter this side paid for could be applied, and how much of the
+          // charge is therefore due back. The route reverses it on the ledger.
+          genderFilterApplied: callerGenderFilterApplied,
+          filterRefundCoins: callerFilterRefundCoins,
           partner: {
             uid: candidate.uid,
             name: candidate.displayName,
@@ -350,6 +377,8 @@ export class RealtimeBroadcastAndMatchEngine {
           expiresAtMs: partnerToken.expiresAtMs,
           chatType: normalizedType,
           costCoins: candidate.cost,
+          genderFilterApplied: partnerGenderFilterApplied,
+          filterRefundCoins: partnerFilterRefundCoins,
           partner: {
             uid: callerEntry.uid,
             name: callerEntry.displayName,
@@ -371,6 +400,8 @@ export class RealtimeBroadcastAndMatchEngine {
           partnerCostCoins: candidate.cost,
           callerHoldId: callerEntry.holdId,
           partnerHoldId: candidate.holdId,
+          partnerGenderFilterApplied,
+          partnerFilterRefundCoins,
           expiredEntries,
           ...callerPayload
         };

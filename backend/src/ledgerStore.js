@@ -1755,7 +1755,7 @@ export class MemoryLedgerStore {
    * Give back coins that were already captured for a match that never started.
    * Used when the second capture of a pair fails after the first one took money.
    */
-  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED' }) {
+  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
     const safeAmount = Number(amount);
     if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
       throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
@@ -1780,7 +1780,7 @@ export class MemoryLedgerStore {
         balanceAfter: wallet.pointsBalance,
         idempotencyKey: key,
         referenceId: matchId,
-        description: `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+        description: description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
         metadata: { matchId, reason }
       });
       this._creditPlatformRevenueSync({
@@ -5120,7 +5120,7 @@ export class PostgresLedgerStore {
    * Give back coins that were already captured for a match that never started.
    * Used when the second capture of a pair fails after the first one took money.
    */
-  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED' }) {
+  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
     const safeAmount = Number(amount);
     if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
       throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
@@ -5147,7 +5147,7 @@ export class PostgresLedgerStore {
           Number(upd.rows[0].points_balance),
           key,
           matchId,
-          `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+          description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
           JSON.stringify({ matchId, reason })
         ]
       );
