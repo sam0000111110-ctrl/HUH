@@ -3,4 +3,7 @@
 -- reports no price at all, so a row now records where its amount came from instead of implying a
 -- charge that was never observed. 'catalog_usd' means the number is our price list; 'google_play'
 -- means the receipt itself reported it.
+--
+-- amount_micros is NOT revenue when amount_source is 'catalog_usd': it is our own USD price
+-- list, not what Google charged. Anything that sums this column must filter on amount_source.
 ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source TEXT NOT NULL DEFAULT 'catalog_usd';
