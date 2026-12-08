@@ -27,6 +27,7 @@ import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
 import { isPlainUid } from './friendRequests.js';
 import { deleteFriendsForDeletedUser } from './friendCleanup.js';
+import { deleteAccountScopedDocuments } from './accountDocuments.js';
 import { applyRtdnSubscriptionStart } from './subscriptionRtdn.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
@@ -1398,16 +1399,20 @@ export function createCallServer({
         // used to sweep its own copy, but the rules refuse client writes now, so the server deletes
         // both or the account is reported gone with its friend list intact.
         const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() => null);
+        // The rest of what the app's own sweep covered: identity settings, blocks, badges, activity,
+        // and the age-verification document. Same reason as friends - that sweep now runs from an
+        // account that was just disabled, so its writes are refused and the refusals are silent.
+        const accountDocuments = await deleteAccountScopedDocuments({ adminBridge, uid: user.uid }).catch(() => null);
         // What the user wrote goes with them: chat messages, the media those messages point
         // at, and their stream, call, report and unlock documents. A stream chat still under
         // review stays until the report is closed, and the count is written to the audit log.
         const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid }).catch(() => null);
         if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
           await Promise.resolve(
-            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup } })
+            activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup, documents: accountDocuments } })
           ).catch(() => {});
         }
-        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup });
+        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup, accountDocuments });
       }
 
       // ==========================================================
