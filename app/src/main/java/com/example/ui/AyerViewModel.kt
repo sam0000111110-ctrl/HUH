@@ -16,8 +16,11 @@ import com.example.calls.CallAdminAlertEntity
 import com.example.calls.CallAudioFocusChange
 import com.example.calls.CallAudioRouter
 import com.example.calls.CallForegroundService
+import com.example.calls.StreamBeatResult
 import com.example.calls.StreamForegroundPolicy
 import com.example.calls.StreamForegroundService
+import com.example.calls.StreamHeartbeatPolicy
+import com.example.calls.StreamHeartbeatSender
 import com.example.calls.CallGovernanceConfigEntity
 import com.example.calls.CallGovernanceManager
 import com.example.calls.CallInitiationOutcome
@@ -1484,6 +1487,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         startStreamModerationSampling(room.id)
                         // `streamForeground` off, which is how it ships: no service is started and
                         // the host path is byte for byte what it was before this change.
+                        startStreamHeartbeat(room.id)
                         if (StreamForegroundPolicy.shouldRun(callReliabilityConfig())) {
                             StreamForegroundService.onStopFromNotification = { closeLiveStream() }
                             StreamForegroundService.start(getApplication(), room.id)
@@ -1550,6 +1554,31 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val maxStreamRecoveryAttempts = 2
     private var streamRecoveryAttempts = 0
     private var streamRecoveryJob: Job? = null
+    private var streamHeartbeatJob: Job? = null
+
+    /**
+     * The host's beat, `streamHeartbeat` on.
+     *
+     * With the flag off this returns immediately, which is exactly what the app did before: nothing
+     * is sent, and the server's silence window never applies to a broadcast from this build.
+     */
+    private fun startStreamHeartbeat(streamId: String) {
+        if (!StreamHeartbeatPolicy.shouldBeat(callReliabilityConfig()) || streamId.isBlank()) return
+        streamHeartbeatJob?.cancel()
+        streamHeartbeatJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(StreamHeartbeatPolicy.INTERVAL_MS)
+                val result = StreamHeartbeatSender.beat(streamId)
+                if (result is StreamBeatResult.Ended) {
+                    // The server ended this broadcast because the beats stopped arriving. The host is
+                    // looking at a live room nobody can see, so say so and close instead of leaving it.
+                    _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+                    closeLiveStream()
+                    return@launch
+                }
+            }
+        }
+    }
 
     private fun streamClientRecoveryEnabled(): Boolean =
         callReliabilityConfig().flags.streamClientRecovery
@@ -1563,9 +1592,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * and if that cannot be had the user is told instead of being left on a frozen frame.
      */
     private fun recoverStreamConnection(streamId: String, isHost: Boolean) {
-        if (!streamClientRecoveryEnabled() || streamId.isBlank()) return
+        if (!streamClientRecoveryEnabled() || streamId.isBlank()) {
+            // With the flag off this is where the app gives up, exactly as it did before. The host
+            // is not told, but the notification must not outlive the broadcast: a host who believes
+            // they are still live while the room is gone is worse off than one who is not told.
+            stopStreamNotification()
+            return
+        }
         if (streamRecoveryAttempts >= maxStreamRecoveryAttempts) {
             _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+            stopStreamNotification()
             return
         }
         streamRecoveryAttempts += 1
@@ -1582,6 +1618,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val creds = result as? com.example.calls.StreamTokenResult.Token
             if (creds == null) {
                 _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+                stopStreamNotification()
                 return@launch
             }
             _uiNotice.value = msg(R.string.vm_stream_reconnecting)
@@ -1602,8 +1639,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _uiNotice.value = msg(R.string.vm_stream_reconnected)
             } else {
                 _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+                stopStreamNotification()
             }
         }
+    }
+
+    /**
+     * Takes the host's broadcast notification down once the room is gone.
+     *
+     * Called only where the app has stopped trying, so one failed rejoin cannot tear down a
+     * broadcast that is still alive. A no-op when the service was never started.
+     */
+    private fun stopStreamNotification() {
+        com.example.calls.StreamForegroundService.onStopFromNotification = null
+        com.example.calls.StreamForegroundService.stop(getApplication())
     }
 
     fun closeLiveStream() {
@@ -1617,6 +1666,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         streamRecoveryJob?.cancel()
         streamRecoveryJob = null
         streamRecoveryAttempts = 0
+        streamHeartbeatJob?.cancel()
+        streamHeartbeatJob = null
         _activeStreamViewers.value = emptyList()
         _selectedLiveStream.value = null
         _activeGiftEffect.value = null
