@@ -139,3 +139,44 @@ test('an approved request that shrinks goes back to review, and the audit row na
   assert.equal(audit.details.newAmount, 500);
   assert.equal(audit.details.approvedByUid, 'admin_a');
 });
+
+// The production order: a buyer refund lands on a request that is already reserved, the request falls
+// under the minimum and auto-rejects, and the host gets the remainder back. The two tests above drive
+// the auto-reject through the primitive; this one enters where a real refund enters and follows the
+// coins the whole way, including the ledger row a reconciliation would look for.
+const totalCoins = (store) => {
+  let sum = 0;
+  for (const w of store.wallets.values()) {
+    sum += (w.pointsBalance || 0) + (w.heldCoins || 0) + (w.hostEarningsCoins || 0) +
+      (w.subAgentsEarningsCoins || 0) + (w.reservedPayoutCoins || 0) + (w.platformRevenueCoins || 0);
+  }
+  return sum;
+};
+
+test('a buyer refund that drops a reserved request under the minimum writes the ledger row and creates no coins', async () => {
+  const { store, unlock, request, w } = await setup();
+  await unlock('m1', 400);
+  await unlock('m2', 400);
+  const created = await request(500);
+  const before = totalCoins(store);
+
+  const refund = await store.requestPaidMediaRefund({ buyerUid: 'buyer', messageId: 'm1', deliveryFailed: true });
+  assert.equal(refund.status, 'REFUNDED', JSON.stringify(refund));
+  assert.equal(refund.refund.absorbedByPlatform, 0, 'the reservation paid the refund, not the platform');
+
+  const row = Array.from(store.payoutRequests.values()).find((r) => r.id === created.request.id);
+  assert.equal(row.status, 'REJECTED', 'what is left is under the minimum');
+  assert.equal(row.amountCoins, 0);
+
+  const seller = await w('seller');
+  assert.equal(seller.reservedPayoutCoins, 0, 'nothing stays reserved');
+  assert.equal(seller.hostEarningsCoins, 400, 'the remainder came back to the host');
+  assert.equal(seller.hostEarningsWithdrawableCoins, 400);
+
+  const rows = store.ledger.filter((e) => e.entryType === 'WITHDRAWAL_REFUND' && e.referenceId === row.id);
+  assert.equal(rows.length, 1, JSON.stringify(rows));
+  assert.equal(rows[0].delta, 400, 'the row carries what the request still held');
+  assert.equal(rows[0].idempotencyKey, `payout_minreject_host_${row.id}`);
+
+  assert.equal(totalCoins(store) - before, 0, 'the refund and the auto-reject create no coins');
+});
