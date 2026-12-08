@@ -16,6 +16,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { buildPricingView } from './pricingCatalog.js';
+import { reconcileLedgerSnapshot } from './reconcileLedger.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { entitlementClaimsFrom } from './entitlementClaims.js';
 import { ModerationService, MODERATION_STATUS } from './moderationService.js';
@@ -2177,6 +2178,21 @@ export function createCallServer({
           return sendJson(res, 200, result);
         }
 
+        // H141: the ledger's own conservation verifier, on demand. It was a library called only
+        // from tests, so drift in production was invisible until a user complained.
+        if (method === 'GET' && pathname === '/api/admin/ledger/reconcile') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AUDIT_LOGS_READ);
+          const report = reconcileLedgerSnapshot(await activeLedger.exportReconciliationSnapshot());
+          if (!report.ok) {
+            metrics.inc('ledger_reconciliation_drift_total');
+            logger.error('ledger_reconciliation_drift', {
+              discrepancyCount: report.discrepancyCount,
+              first: report.discrepancies[0] || null
+            });
+          }
+          return sendJson(res, 200, report);
+        }
+
         if (method === 'GET' && pathname === '/api/admin/audit-logs') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AUDIT_LOGS_READ);
           const logs = await activeLedger.getAuditLogs({
@@ -2839,9 +2855,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const ledgerForReconcile = await getLedger();
         const summary = await reconcileVoidedPurchases({ ledger: ledgerForReconcile, env });
         if (summary.voided > 0 || summary.failed > 0 || !summary.ok) {
+          // A warning line nobody reads is not a report; the counter is what an alert can watch.
+          if (!summary.ok || summary.failed > 0) metrics.inc('play_reconcile_failed_total');
           console.warn(`[ayer-calls-backend] play reconcile: ${JSON.stringify(summary)}`);
         }
       } catch (err) {
+        metrics.inc('play_reconcile_failed_total');
         console.warn(`[ayer-calls-backend] play reconcile failed: ${err?.message || 'UNKNOWN'}`);
       }
     };
@@ -2849,6 +2868,36 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     playReconcileTimer.unref();
     // One pass shortly after boot, so a restart also heals a missed notification.
     setTimeout(runPlayReconcile, 30_000).unref();
+  }
+
+  // Ledger conservation, daily. The verifier compares every wallet bucket against the holds, the
+  // pending payouts, the per-user ledger replay and the global minted-minus-clawed-back supply. It
+  // reports rather than refuses: a false positive that halted every payout would cost more than a
+  // day of undetected drift, so the metric and the error log are the alarm and the admin route is
+  // the way to look at it. Sam has no alerting wired yet - that is on the deploy list, and until it
+  // is, this is a number in a dashboard nobody is watching.
+  let ledgerReconcileTimer = null;
+  if (String(env.LEDGER_RECONCILE_ENABLED || 'true').toLowerCase() !== 'false') {
+    const ledgerReconcileIntervalMs = Math.max(60_000, Number(env.LEDGER_RECONCILE_INTERVAL_MS || 24 * 60 * 60 * 1000));
+    const runLedgerReconcile = async () => {
+      try {
+        const ledgerForReconcile = await getLedger();
+        const report = reconcileLedgerSnapshot(await ledgerForReconcile.exportReconciliationSnapshot());
+        if (!report.ok) {
+          metrics.inc('ledger_reconciliation_drift_total');
+          logger.error('ledger_reconciliation_drift', {
+            discrepancyCount: report.discrepancyCount,
+            first: report.discrepancies[0] || null
+          });
+        }
+      } catch (err) {
+        metrics.inc('ledger_reconciliation_failed_total');
+        logger.error('ledger_reconciliation_failed', { error: err?.message || 'UNKNOWN' });
+      }
+    };
+    ledgerReconcileTimer = setInterval(runLedgerReconcile, ledgerReconcileIntervalMs);
+    ledgerReconcileTimer.unref();
+    setTimeout(runLedgerReconcile, 5 * 60 * 1000).unref();
   }
 
   // Content a deleted account had to leave behind is not left behind for good: a chat kept for an
