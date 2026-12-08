@@ -121,6 +121,8 @@ import com.example.data.model.MatchChatType
 import com.example.data.model.StreamMessage
 import com.example.ui.AyerViewModel
 import com.example.ui.MatchingStatus
+import com.example.ui.coinPriceLabel
+import com.example.ui.coinSurchargeLabel
 import com.example.ui.components.AgeVerifiedBadge
 import com.example.ui.components.CoinBalanceBadge
 import com.example.ui.components.ConnectingRippleAnimation
@@ -206,6 +208,7 @@ fun MatchScreen(
                     selectedCountry = selectedCountry,
                     queueSize = queueSize,
                     waitSeconds = waitSeconds,
+                    matchCost = viewModel.calculateMatchCost(),
                     onCancel = { viewModel.endCurrentMatch() }
                 )
             }
@@ -260,21 +263,22 @@ fun MatchScreen(
  */
 data class CountryFilterItem(
     val code: String,
-    val flag: String,
-    val costExtra: Int
+    val flag: String
 )
 
+// The country surcharge used to be a literal 2 on every row here. It is the server's published
+// figure now, shown from the price list rather than repeated per country (H158).
 val AYER_AVAILABLE_COUNTRIES = listOf(
-    CountryFilterItem("ANY", "🌐", 0),
-    CountryFilterItem("SA", "🇸🇦", 2),
-    CountryFilterItem("EG", "🇪🇬", 2),
-    CountryFilterItem("AE", "🇦🇪", 2),
-    CountryFilterItem("KW", "🇰🇼", 2),
-    CountryFilterItem("QA", "🇶🇦", 2),
-    CountryFilterItem("BH", "🇧🇭", 2),
-    CountryFilterItem("OM", "🇴🇲", 2),
-    CountryFilterItem("JO", "🇯🇴", 2),
-    CountryFilterItem("MA", "🇲🇦", 2)
+    CountryFilterItem("ANY", "🌐"),
+    CountryFilterItem("SA", "🇸🇦"),
+    CountryFilterItem("EG", "🇪🇬"),
+    CountryFilterItem("AE", "🇦🇪"),
+    CountryFilterItem("KW", "🇰🇼"),
+    CountryFilterItem("QA", "🇶🇦"),
+    CountryFilterItem("BH", "🇧🇭"),
+    CountryFilterItem("OM", "🇴🇲"),
+    CountryFilterItem("JO", "🇯🇴"),
+    CountryFilterItem("MA", "🇲🇦")
 )
 
 @Composable
@@ -301,7 +305,9 @@ fun CompactTransparentFilterBar(
     onSelectGender: (String) -> Unit,
     selectedCountry: String,
     onSelectCountry: (String) -> Unit,
-    matchCost: Int,
+    matchCost: Int?,
+    filterSurcharge: Int?,
+    priceFor: (MatchChatType) -> Int?,
     modifier: Modifier = Modifier
 ) {
     var isChatTypeDropdownExpanded by remember { mutableStateOf(false) }
@@ -423,12 +429,15 @@ fun CompactTransparentFilterBar(
                             }
                         },
                         trailingContent = {
-                            Text(
-                                text = "${type.cost}🪙",
-                                fontSize = 11.sp,
-                                color = AyerGold,
-                                fontWeight = FontWeight.Bold
-                            )
+                            // The server's price for this type, or nothing when it published none (H158).
+                            coinPriceLabel(priceFor(type))?.let { label ->
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    color = AyerGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         },
                         isSelected = isSelected,
                         onClick = {
@@ -493,10 +502,13 @@ fun CompactTransparentFilterBar(
                 borderColor = AyerCyan.copy(alpha = 0.5f),
                 minWidth = 145.dp
             ) {
+                // The surcharge is the figure the server published, and nothing when it published
+                // none. "ANY" costs nothing extra, so it carries no figure (H158).
+                val surcharge = coinSurchargeLabel(filterSurcharge)
                 val genderOptions = listOf(
-                    Triple("ANY", stringResource(R.string.match_gender_all), "0🪙"),
-                    Triple("FEMALE", stringResource(R.string.match_gender_female), "+2🪙"),
-                    Triple("MALE", stringResource(R.string.match_gender_male), "+2🪙")
+                    Triple("ANY", stringResource(R.string.match_gender_all), null as String?),
+                    Triple("FEMALE", stringResource(R.string.match_gender_female), surcharge),
+                    Triple("MALE", stringResource(R.string.match_gender_male), surcharge)
                 )
                 genderOptions.forEach { (code, title, costStr) ->
                     val isSelected = selectedGender == code
@@ -510,12 +522,14 @@ fun CompactTransparentFilterBar(
                             )
                         },
                         trailingContent = {
-                            Text(
-                                text = costStr,
-                                fontSize = 11.sp,
-                                color = AyerGold,
-                                fontWeight = FontWeight.Bold
-                            )
+                            costStr?.let { label ->
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    color = AyerGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         },
                         isSelected = isSelected,
                         onClick = {
@@ -596,12 +610,17 @@ fun CompactTransparentFilterBar(
                             }
                         },
                         trailingContent = {
-                            Text(
-                                text = if (country.costExtra > 0) "+${country.costExtra}🪙" else "0🪙",
-                                fontSize = 11.sp,
-                                color = AyerGold,
-                                fontWeight = FontWeight.Bold
-                            )
+                            // The same published surcharge as the gender rows; the per-country literal
+                            // is gone (H158).
+                            val countrySurcharge = if (country.code == "ANY") null else filterSurcharge
+                            coinSurchargeLabel(countrySurcharge)?.let { label ->
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    color = AyerGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         },
                         isSelected = isPicked,
                         onClick = {
@@ -615,26 +634,30 @@ fun CompactTransparentFilterBar(
         }
 
         // 4. Total Match Cost Tag in same row
-        Surface(
-            modifier = Modifier
-                .height(36.dp)
-                .testTag("total_match_cost_badge"),
-            color = HuhTheme.colors.surfaceElevated,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.6f))
-        ) {
-            Box(
+        // The total, only when the server has published a price for it: an unknown price shows no
+        // badge rather than a zero or a dash (H158).
+        coinPriceLabel(matchCost)?.let { label ->
+            Surface(
                 modifier = Modifier
-                    .padding(horizontal = 9.dp)
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.Center
+                    .height(36.dp)
+                    .testTag("total_match_cost_badge"),
+                color = HuhTheme.colors.surfaceElevated,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.6f))
             ) {
-                Text(
-                    text = "$matchCost🪙",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AyerGold
-                )
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 9.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AyerGold
+                    )
+                }
             }
         }
     }
@@ -672,7 +695,9 @@ fun IdleMatchingView(
             onSelectGender = { viewModel.setGenderFilter(it) },
             selectedCountry = selectedCountry,
             onSelectCountry = { viewModel.setCountryFilter(it) },
-            matchCost = matchCost
+            matchCost = matchCost,
+            filterSurcharge = viewModel.matchFilterSurcharge(),
+            priceFor = { viewModel.matchCostFor(it) }
         )
 
         Spacer(modifier = Modifier.weight(1f))

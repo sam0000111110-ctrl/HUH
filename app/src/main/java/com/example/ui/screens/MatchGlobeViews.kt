@@ -153,6 +153,8 @@ fun SearchingReal3DGlobeView(
     selectedCountry: String,
     queueSize: Int = 1,
     waitSeconds: Int = 0,
+    // The server's price for this type, or null when it has published none (H158).
+    matchCost: Int? = null,
     onCancel: () -> Unit
 ) {
     val destinationCountry = remember(selectedCountry) {
@@ -254,8 +256,11 @@ fun SearchingReal3DGlobeView(
                         color = AyerPrimary.copy(alpha = 0.8f),
                         border = BorderStroke(1.dp, AyerCyan.copy(alpha = 0.5f))
                     ) {
+                        // The price comes from the server's table, and the label drops it entirely
+                        // when there is no published figure (H158).
+                        val priceSuffix = com.example.ui.coinPriceLabel(matchCost)?.let { " ($it)" }.orEmpty()
                         Text(
-                            text = "${selectedChatType.iconEmoji} ${selectedChatType.titleText().asString()} (${selectedChatType.cost}🪙)",
+                            text = "${selectedChatType.iconEmoji} ${selectedChatType.titleText().asString()}$priceSuffix",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,

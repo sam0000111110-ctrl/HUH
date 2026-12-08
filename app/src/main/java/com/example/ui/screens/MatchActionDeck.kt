@@ -137,6 +137,7 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerOutline
 import com.example.ui.theme.AyerPrimary
+import com.example.ui.coinPriceLabel
 import com.example.ui.theme.AyerSecondary
 import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.AyerSurfaceVariant
@@ -145,9 +146,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 @Composable
 fun MatchScreenBottomActionDeck(
-    matchCost: Int,
+    matchCost: Int?,
     // The voice card charges the VOICE price, not the selected type's, so it is told its own.
-    voiceMatchCost: Int,
+    voiceMatchCost: Int?,
     onStartMatch: () -> Unit,
     onVoiceMatch: () -> Unit,
     onVipMatch: () -> Unit,
@@ -241,21 +242,24 @@ fun MatchScreenBottomActionDeck(
                     }
 
                     // Gold Coins Badge
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.Black.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    // The price badge shows the server's figure or nothing at all (H158).
+                    coinPriceLabel(matchCost)?.let { label ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Black.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, AyerGold.copy(alpha = 0.7f))
                         ) {
-                            Text(
-                                text = "$matchCost 🪙",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AyerGold
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AyerGold
+                                )
+                            }
                         }
                     }
                 }
@@ -274,7 +278,8 @@ fun MatchScreenBottomActionDeck(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Mic,
                 title = stringResource(R.string.match_voice_only),
-                subtitle = stringResource(R.string.match_fast_1coin, voiceMatchCost),
+                subtitle = voiceMatchCost?.takeIf { it > 0 }
+                    ?.let { stringResource(R.string.match_fast_1coin, it) }.orEmpty(),
                 accentColor = AyerCyan,
                 onClick = onVoiceMatch
             )
@@ -286,7 +291,8 @@ fun MatchScreenBottomActionDeck(
                 title = stringResource(R.string.match_vip_radar),
                 // The VIP button runs the same priced match as the main one: it charges the
                 // selected type's price, so it shows that price instead of nothing.
-                subtitle = stringResource(R.string.match_priority, matchCost),
+                subtitle = matchCost?.takeIf { it > 0 }
+                    ?.let { stringResource(R.string.match_priority, it) }.orEmpty(),
                 accentColor = AyerGold,
                 onClick = onVipMatch
             )
