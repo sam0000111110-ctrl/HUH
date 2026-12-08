@@ -147,6 +147,13 @@ notification tray. Run them on a device that has had the app installed before, n
       the notice that stream checks have not started, and the sampler attaches by itself when the
       camera comes on, without restarting the stream.
 
+- [ ] 40. In a live room, send the same gift twice inside three seconds (the red rose, then the
+      red rose again). Correct: both sends play the sound and both draw their own confetti burst
+      and hero animation; the second send is not silent and does not reuse the first burst. This
+      is the only check that covers the overlay's per-send keying - the ids exist in the model and
+      a unit test cannot see whether Compose restarts the effect, so it has to be watched on a
+      device. If the second send is silent, the overlay is keying on the gift rather than the send.
+
 ---
 
 ## Recording results
