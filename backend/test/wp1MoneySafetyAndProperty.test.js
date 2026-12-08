@@ -826,6 +826,14 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         w.held_coins = Math.max(0, w.held_coins - rem); w.points_balance += rem;
         return { rowCount: 1, rows: [{ ...w }] };
       }
+      // releaseHold: row-first release, so the wallet update is the last step and it refuses a short hold.
+      if (q.includes('SET held_coins = held_coins - $1, points_balance = points_balance + $1, updated_at = NOW()')) {
+        const [rem, uid] = params;
+        const w = db.wallets.get(uid);
+        if (w.held_coins < rem) return { rowCount: 0, rows: [] };
+        w.held_coins -= rem; w.points_balance += rem;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
       if (q.startsWith('UPDATE ledger_holds SET released_coins = released_coins + $1')) {
         const [rem, holdId] = params;
         const h = db.holds.get(holdId);

@@ -575,6 +575,14 @@ function createStatefulPgHarness() {
       w.held_coins = Math.max(0, w.held_coins - rem); w.points_balance += rem;
       return { rowCount: 1, rows: [{ ...w }] };
     }
+    // releaseHold: row-first release, so the wallet update is the last step and it refuses a short hold.
+    if (q.includes('SET held_coins = held_coins - $1, points_balance = points_balance + $1, updated_at = NOW()')) {
+      const [rem, uid] = params;
+      const w = state.wallets.get(uid);
+      if (w.held_coins < rem) return { rowCount: 0, rows: [] };
+      w.held_coins -= rem; w.points_balance += rem;
+      return { rowCount: 1, rows: [{ ...w }] };
+    }
     if (q.includes('SET points_balance = points_balance - $1, total_points_spent = total_points_spent + $1')) {
       const [amt, uid] = params;
       const w = state.wallets.get(uid);

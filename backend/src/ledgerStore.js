@@ -1867,26 +1867,37 @@ export class MemoryLedgerStore {
       const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
       const { wallet } = this._ensureUserSync({ uid: hold.uid });
       const nowMs = this.now();
-      wallet.heldCoins = Math.max(0, wallet.heldCoins - remaining);
+      const relKey = String(idempotencyKey || `rel_${holdId}`);
+
+      // The ledger row goes in before the wallet moves, and a release key that was already spent
+      // leaves the wallet alone. The ledger is append-only: a release that credited the wallet with
+      // no row behind it could never be repaired. A hold short of its own release is corruption, not
+      // something to forgive with a clamp - captureHold throws for the same state.
+      if (wallet.heldCoins < remaining) {
+        throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
+      }
+      const entry = this._appendLedgerSync({
+        uid: hold.uid,
+        entryType: 'HOLD_RELEASE',
+        bucket: 'POINTS',
+        delta: remaining,
+        balanceAfter: wallet.pointsBalance + remaining,
+        idempotencyKey: relKey,
+        referenceId: holdId,
+        description: `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`,
+        metadata: { holdId, reason }
+      });
+      if (!entry) {
+        return { hold: { ...hold }, wallet: { ...wallet }, duplicate: true };
+      }
+
+      wallet.heldCoins -= remaining;
       wallet.pointsBalance += remaining;
       wallet.updatedAtMs = nowMs;
 
       hold.releasedCoins += remaining;
       hold.status = 'RELEASED';
       hold.settledAtMs = nowMs;
-
-      const relKey = String(idempotencyKey || `rel_${holdId}`);
-      this._appendLedgerSync({
-        uid: hold.uid,
-        entryType: 'HOLD_RELEASE',
-        bucket: 'POINTS',
-        delta: remaining,
-        balanceAfter: wallet.pointsBalance,
-        idempotencyKey: relKey,
-        referenceId: holdId,
-        description: `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`,
-        metadata: { holdId, reason }
-      });
 
       return { hold: { ...hold }, wallet: { ...wallet }, duplicate: false };
     });
@@ -5416,27 +5427,39 @@ export class PostgresLedgerStore {
       }
 
       const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
-      await this._ensureUserTx(c, { uid: hold.uid });
+      const { wallet: preWallet } = await this._ensureUserTx(c, { uid: hold.uid });
+      const relKey = String(idempotencyKey || `rel_${holdId}`);
+
+      // The ledger row goes in before the wallet moves. The ledger is append-only, so a release that
+      // credited the wallet with no row behind it could never be repaired, and ON CONFLICT DO
+      // NOTHING let exactly that happen on a key collision. A collision now leaves the wallet
+      // untouched and reports the duplicate; a hold short of its own release throws, as captureHold
+      // does for the same corruption, instead of clamping to zero.
+      const ins = await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+         VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (idempotency_key) DO NOTHING
+         RETURNING entry_uuid`,
+        [crypto.randomUUID(), hold.uid, remaining, preWallet.pointsBalance + remaining, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason })]
+      );
+      if (ins.rowCount === 0) {
+        const { wallet } = await this._ensureUserTx(c, { uid: hold.uid });
+        return { hold, wallet, duplicate: true };
+      }
+
       const upd = await c.query(
         `UPDATE wallet_accounts
-         SET held_coins = GREATEST(0, held_coins - $1),
+         SET held_coins = held_coins - $1,
              points_balance = points_balance + $1,
              updated_at = NOW()
-         WHERE uid = $2 RETURNING *`,
+         WHERE uid = $2 AND held_coins >= $1 RETURNING *`,
         [remaining, hold.uid]
       );
+      if (upd.rowCount === 0) throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
       const updatedWallet = this._mapWallet(upd.rows[0]);
       const hUpd = await c.query(
         `UPDATE ledger_holds SET released_coins = released_coins + $1, status = 'RELEASED', settled_at = NOW() WHERE hold_id = $2 RETURNING *`,
         [remaining, holdId]
-      );
-
-      const relKey = String(idempotencyKey || `rel_${holdId}`);
-      await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)
-         ON CONFLICT (idempotency_key) DO NOTHING`,
-        [crypto.randomUUID(), hold.uid, remaining, updatedWallet.pointsBalance, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason })]
       );
 
       return { hold: this._mapHold(hUpd.rows[0]), wallet: updatedWallet, duplicate: false };
