@@ -20,6 +20,33 @@ import {
 } from './paidMediaDelivery.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
 
+const GCS_API = 'https://storage.googleapis.com/storage/v1';
+
+/**
+ * Stops a delivered copy from resolving without deleting it.
+ *
+ * A delivered URL carries a download token, and anyone in the chat holds that URL. Deleting the
+ * object is what ends it, but a delete can fail (a transient Storage error, a missing bucket) and
+ * the refund has already paid the buyer by then. Clearing the token first means the copy the buyer
+ * was handed stops opening the moment the refund lands, whatever the delete then does.
+ */
+async function revokeObjectToken({ fetchImpl, accessToken, bucket, objectPath }) {
+  try {
+    const res = await fetchImpl(
+      `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metadata: { firebaseStorageDownloadTokens: '' } })
+      }
+    );
+    // 404 is the delete's business, not this call's: the object is gone, which is the goal.
+    return res.ok || res.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 /** The chat id both clients derive: the two uids, sorted, joined with an underscore. */
 export function privateChatIdFor(uidA, uidB) {
   const a = String(uidA || '').trim();
@@ -108,8 +135,16 @@ export async function revokeRefundedPaidMedia({
     }
   }
 
+  // Whatever an earlier call could not delete is still live and still signable: retry it here
+  // rather than leaving it to whoever notices.
+  const pending = Array.isArray(messageFields.unlockRevokePendingPaths)
+    ? messageFields.unlockRevokePendingPaths.map((value) => String(value || '').trim()).filter(Boolean)
+    : [];
+  for (const objectPath of pending) objectPaths.add(objectPath);
+
   const removedObjects = [];
   const failedObjects = [];
+  const revokedTokens = [];
   if (objectPaths.size > 0) {
     if (!bucket) {
       const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
@@ -117,6 +152,13 @@ export async function revokeRefundedPaidMedia({
     }
     if (bucket) {
       const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+      // The token goes before the delete: a copy that cannot be deleted must at least stop opening.
+      const tokens = await Promise.all(
+        [...objectPaths].map((objectPath) =>
+          revokeObjectToken({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok }))
+        )
+      );
+      for (const token of tokens) if (token.ok) revokedTokens.push(token.objectPath);
       const results = await Promise.all(
         [...objectPaths].map((objectPath) =>
           deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok }))
@@ -138,7 +180,7 @@ export async function revokeRefundedPaidMedia({
     try {
       await adminBridge.setDocument({
         path: `private_chats/${resolvedChatId}/messages/${message}`,
-        fields: { unlockRevoked: true },
+        fields: { unlockRevoked: true, unlockRevokePendingPaths: failedObjects },
         merge: true
       });
       flagWritten = true;
@@ -156,9 +198,80 @@ export async function revokeRefundedPaidMedia({
     sellerUid: seller || null,
     removedObjects,
     failedObjects,
+    revokedTokens,
     flagWritten
   };
   if (flagError) result.flagError = flagError;
   if (!messageRes || !messageRes.exists) result.reason = 'MESSAGE_NOT_FOUND';
   return result;
+}
+
+/**
+ * Retries the delivered copies a refund could not delete the first time.
+ *
+ * `revokeRefundedPaidMedia` records what it could not remove on the message, because the refund has
+ * already paid out by then and failing the whole call would not bring the bytes back. This is the
+ * second attempt: it deletes those paths, and only when every one of them is gone does it clear the
+ * record. A path that fails again stays recorded, so a later run picks it up instead of the copy
+ * quietly staying readable forever.
+ */
+export async function retryPendingPaidMediaRevocations({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  chatId,
+  messageId
+} = {}) {
+  const message = String(messageId || '').trim();
+  const chat = String(chatId || '').trim();
+  if (!message || !chat || message.includes('/') || chat.includes('/')) {
+    return { retried: 0, removedObjects: [], failedObjects: [], complete: false, reason: 'INVALID_ID' };
+  }
+  if (!adminBridge || typeof adminBridge.getDocument !== 'function') {
+    return { retried: 0, removedObjects: [], failedObjects: [], complete: false, reason: 'NO_BRIDGE' };
+  }
+  const messageRes = await adminBridge
+    .getDocument({ path: `private_chats/${chat}/messages/${message}` })
+    .catch(() => null);
+  const messageFields = messageRes && messageRes.exists ? messageRes.fields || {} : {};
+  const pending = Array.isArray(messageFields.unlockRevokePendingPaths)
+    ? messageFields.unlockRevokePendingPaths.map((value) => String(value || '').trim()).filter(Boolean)
+    : [];
+  if (pending.length === 0) {
+    return { retried: 0, removedObjects: [], failedObjects: [], complete: true, reason: 'NOTHING_PENDING' };
+  }
+  let bucket = '';
+  const protectedRes = await adminBridge
+    .getDocument({ path: `private_chats/${chat}/protected/${message}` })
+    .catch(() => null);
+  for (const value of [protectedRes?.fields?.mediaUri, messageFields.mediaUri]) {
+    const parsed = parseStorageDownloadUrl(value);
+    if (parsed && parsed.bucket) { bucket = parsed.bucket; break; }
+  }
+  if (!bucket) {
+    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+    bucket = projectId ? `${projectId}.appspot.com` : '';
+  }
+  if (!bucket) {
+    return { retried: pending.length, removedObjects: [], failedObjects: pending, complete: false, reason: 'NO_BUCKET' };
+  }
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const removedObjects = [];
+  const failedObjects = [];
+  for (const objectPath of pending) {
+    const tokenOk = await revokeObjectToken({ fetchImpl, accessToken, bucket, objectPath });
+    const ok = await deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath });
+    if (ok) removedObjects.push(objectPath);
+    else failedObjects.push(objectPath);
+  }
+  const complete = failedObjects.length === 0;
+  if (typeof adminBridge.setDocument === 'function') {
+    await adminBridge
+      .setDocument({
+        path: `private_chats/${chat}/messages/${message}`,
+        fields: { unlockRevokePendingPaths: complete ? [] : [...new Set(failedObjects)] },
+        merge: true
+      })
+      .catch(() => {});
+  }
+  return { retried: pending.length, removedObjects, failedObjects, complete };
 }
