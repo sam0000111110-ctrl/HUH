@@ -1207,6 +1207,11 @@ function createStatefulPgHarness() {
     if (q.includes('ADD COLUMN IF NOT EXISTS sub_agent_uid')) return { rowCount: 0, rows: [] };
     if (q.includes('idx_users_sub_agent_uid')) return { rowCount: 0, rows: [] };
 
+    // Migration 017 sets the daily free-coin cap default to 30 and rewrites a row still holding the
+    // old 25. The harness does not model economy_config rows, so the DDL and the rewrite are
+    // accepted rather than applied.
+    if (q.includes('daily_free_reward_cap_coins SET DEFAULT')) return { rowCount: 0, rows: [] };
+
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
