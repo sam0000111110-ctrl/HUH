@@ -2091,6 +2091,33 @@ export function createCallServer({
           return sendJson(res, 200, result);
         }
 
+        // The identity line under a ban (H48). An operator acts on a uid they typed, and a uid
+        // alone identifies nobody: without this, a suspension aimed at the wrong account looks
+        // exactly like the right one. Read-only, five fields, no email or phone.
+        //
+        // USER_STATUS and nothing wider. An agency manager holds AGENCY_ROLES_WRITE and would read
+        // a display name for any uid on the platform with it - the same scoped-authority-reads-
+        // everything shape #462 closed. A lookup for an agency's own agents is its own route, with
+        // its own ownership assertion, if it is ever wanted.
+        const adminAccountLookupMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
+        if (method === 'GET' && adminAccountLookupMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.USER_STATUS);
+          const lookupUid = decodeURIComponent(adminAccountLookupMatch[1]);
+          const account = await activeLedger.getAdminAccountSummary(lookupUid);
+          if (!account) {
+            throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+          }
+          // The trail the IBAN reveal leaves: who looked at which account, ids only, never the
+          // fields the lookup returned.
+          logger.warn('security_event', {
+            event: 'ADMIN_ACCOUNT_LOOKUP',
+            actorUid: user.uid,
+            targetUid: account.uid
+          });
+          res.setHeader('Cache-Control', 'no-store');
+          return sendJson(res, 200, { account });
+        }
+
         const roleMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/roles$/);
         if (method === 'POST' && roleMatch) {
           const body = await readJsonBody(req);
