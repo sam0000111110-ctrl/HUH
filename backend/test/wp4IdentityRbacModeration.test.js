@@ -772,6 +772,12 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
         u.age_verified = verified; u.age_verification_status = status;
         return { rowCount: 1, rows: [] };
       }
+      if (q.startsWith('SELECT status, submitted_at, reviewed_at FROM age_verifications')) {
+        const [uid] = params;
+        const row = db.ageVerifications.get(uid);
+        if (!row) return { rowCount: 0, rows: [] };
+        return { rowCount: 1, rows: [{ status: row.status, submitted_at: row.submitted_at, reviewed_at: row.reviewed_at }] };
+      }
       if (q.startsWith('INSERT INTO age_verifications')) {
         const [uid, display_name, email, dob, age_years, status, reviewer_uid, rejection_reason, accepted_terms_at, accepted_privacy_at, reviewed_at] = params;
         const row = { uid, display_name, email, dob, age_years, status, reviewer_uid, rejection_reason, accepted_terms_at, accepted_privacy_at, submitted_at: new Date().toISOString(), reviewed_at };

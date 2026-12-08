@@ -832,6 +832,12 @@ function createStatefulPgHarness() {
     }
 
     // Age verifications
+    if (q.startsWith('SELECT status, submitted_at, reviewed_at FROM age_verifications')) {
+      const [uid] = params;
+      const row = state.ageVerifications.get(uid);
+      if (!row) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [{ status: row.status, submitted_at: row.submitted_at, reviewed_at: row.reviewed_at }] };
+    }
     if (q.startsWith('INSERT INTO age_verifications')) {
       const [uid, display_name, email, dob, age_years, status, reviewer_uid, rejection_reason, accepted_terms_at, accepted_privacy_at, reviewed_at] = params;
       const row = {
@@ -1445,11 +1451,13 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   assert.equal(attributedC1.agentCodeOutcome, 'APPLIED');
   assert.equal((await store.ensureUser({ uid: 'host_c1' })).user.subAgentUid, recruitedC1.membership.uid);
 
-  // 3. Age verification submit + review writes REVIEW_AGE_VERIFICATION audit log
+  // 3. Age verification submit + review writes REVIEW_AGE_VERIFICATION audit log.
+  // A second account, because a verified account may no longer submit again: that would reset it to
+  // PENDING_REVIEW and wipe the approval the block above just made.
   await store.submitAgeVerification({
-    uid: 'host_c1',
-    displayName: 'مضيف العقد',
-    email: 'host@ayer.test',
+    uid: 'host_c1_bis',
+    displayName: 'مضيف العقد الثاني',
+    email: 'host2@ayer.test',
     dob: '1994-05-10',
     ageYears: 31,
     acceptedTermsAt: clockMs,
@@ -1458,11 +1466,11 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   const ageReviewed = await store.reviewAgeVerification({
     reviewerUid: 'admin_c1',
     reviewerAdminRole: 'SUPER_ADMIN',
-    targetUid: 'host_c1',
+    targetUid: 'host_c1_bis',
     decision: 'APPROVED'
   });
   assert.equal(ageReviewed.user.ageVerified, true);
-  const ageAudits = await store.getAuditLogs({ action: 'REVIEW_AGE_VERIFICATION', targetId: 'host_c1' });
+  const ageAudits = await store.getAuditLogs({ action: 'REVIEW_AGE_VERIFICATION', targetId: 'host_c1_bis' });
   assert.ok(ageAudits.length >= 1);
   assert.equal(ageAudits[0].details.decision, 'APPROVED');
 
