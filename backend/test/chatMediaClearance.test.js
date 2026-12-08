@@ -82,6 +82,7 @@ async function setup({ flag = null, provider = null } = {}) {
     PAID_MEDIA_ENABLED: 'true'
   };
   if (flag !== null) env.CHAT_MEDIA_MODERATION_ENABLED = flag;
+  const objects = new Map([[`paid_media/${CHAT}/seller/m1.jpg`, { generation: '1', md5Hash: 'md5-one', size: 100 }]]);
   const { server, getLedger } = createCallServer({
     env,
     tokenVerifier: async (t) => ({
@@ -93,6 +94,15 @@ async function setup({ flag = null, provider = null } = {}) {
       if (init && init.method === 'DELETE') {
         deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
         return new Response('', { status: 200 });
+      }
+      // Object metadata: the clearance is bound to the generation Google reports for the object, so
+      // the fake serves one, and a test can change it to stand for the seller overwriting the bytes.
+      const metaMatch = String(url).match(/\/storage\/v1\/b\/[^/]+\/o\/([^?]+)/);
+      if (metaMatch && (!init || !init.method || init.method === 'GET')) {
+        const objectPath = decodeURIComponent(metaMatch[1]);
+        const meta = objects.get(objectPath);
+        if (!meta) return new Response('not found', { status: 404 });
+        return new Response(JSON.stringify({ generation: meta.generation, md5Hash: meta.md5Hash, size: meta.size }), { status: 200 });
       }
       return new Response('', { status: 200 });
     },
@@ -116,7 +126,7 @@ async function setup({ flag = null, provider = null } = {}) {
   const unlock = () => post('/api/paid-media/unlock', 'u:buyerA', { chatId: CHAT, messageId: 'm1' });
   const balance = async (uid) => (await ledger.ensureUser({ uid })).wallet.pointsBalance;
   const close = () => new Promise((r) => server.close(r));
-  return { bridge, deleted, ledger, verify, unlock, balance, close };
+  return { bridge, deleted, ledger, verify, unlock, balance, close, objects };
 }
 
 test('with the flag off a purchase needs no clearance, and nothing is scored', async () => {
@@ -252,10 +262,21 @@ test('the buyer cannot clear someone else\'s upload', async () => {
   }
 });
 
+
+/** Serves the GCS object metadata the clearance binds to, at a generation the test can change. */
+function objectMetadataFetch(generation = '1') {
+  return async (url) => {
+    const m = String(url).match(/\/storage\/v1\/b\/[^/]+\/o\/([^?]+)/);
+    if (m) return new Response(JSON.stringify({ generation, md5Hash: 'md5-one', size: 100 }), { status: 200 });
+    return new Response('', { status: 200 });
+  };
+}
+
 test('an admin approval makes a queued image sellable', async () => {
   const bridge = fakeBridge({ docs: fixtures() });
   const res = await resolveChatMediaReview({
     adminBridge: bridge,
+    fetchImpl: objectMetadataFetch(),
     bucket: BUCKET,
     details: `clean;chat=${CHAT};message=m1;stage=UPLOAD`,
     decision: 'APPROVED',
@@ -265,6 +286,7 @@ test('an admin approval makes a queued image sellable', async () => {
   assert.equal(await isChatMediaCleared({ adminBridge: bridge, chatId: CHAT, messageId: 'm1' }), true);
   const written = bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
   assert.equal(written.verdict, 'ADMIN_APPROVED');
+  assert.equal(written.objectGeneration, '1', 'the approval names the bytes, or the unlock would refuse it');
   assert.equal(written.objectPath, `paid_media/${CHAT}/seller/m1.jpg`);
   assert.equal(written.sellerUid, 'seller');
 });
@@ -295,4 +317,25 @@ test('an admin confirmation takes a flagged image off sale', async () => {
   assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
   assert.equal(removed.length, 1);
   assert.match(removed[0], /^DELETE /);
+});
+
+test('an object overwritten after it was cleared cannot be bought', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'CLEAN', riskScore: 0.01, labels: [], details: 'ok' }) });
+  try {
+    const verified = await s.verify();
+    assert.equal(verified.status, 200, await verified.text());
+    const clearance = await s.bridge.getDocument({ path: `private_chats/${CHAT}/media_cleared/m1` });
+    assert.equal(clearance.fields.objectGeneration, '1', 'the clearance names the bytes it scored');
+
+    // The seller owns the path in storage.rules and replaces the object after the score.
+    s.objects.set(`paid_media/${CHAT}/seller/m1.jpg`, { generation: '2', md5Hash: 'md5-two', size: 100 });
+    const before = await s.balance('buyerA');
+    const res = await s.unlock();
+    const body = await res.json();
+    assert.equal(res.status, 409, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_CHANGED');
+    assert.equal(await s.balance('buyerA'), before, 'nothing is charged for bytes nobody scored');
+  } finally {
+    await s.close();
+  }
 });

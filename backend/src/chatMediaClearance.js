@@ -85,6 +85,9 @@ export async function resolveChatMediaReview({
   }
 
   if (typeof adminBridge.setDocument !== 'function') return { applied: false, reason: 'NO_WRITE', ...ids };
+  // The admin's approval has to name the bytes too, or the unlock refuses it for having no identity.
+  const identity = await objectIdentity({ adminBridge, fetchImpl, bucket, objectPath });
+  if (!identity) return { applied: false, reason: 'NO_IDENTITY', ...ids };
   await adminBridge.setDocument({
     path: clearancePath(ids.chatId, ids.messageId),
     fields: {
@@ -92,6 +95,9 @@ export async function resolveChatMediaReview({
       verdict: 'ADMIN_APPROVED',
       sellerUid: String(sellerUid || ''),
       objectPath,
+      objectGeneration: identity.generation,
+      objectMd5: identity.md5,
+      objectSize: identity.size,
       clearedAtMs: nowMs
     }
   });
@@ -109,6 +115,59 @@ export function clearancePath(chatId, messageId) {
  * Whether one paid image may be sold. Absent, unreadable, or anything but `cleared: true` is a no:
  * the caller refuses the purchase, and the buyer keeps their coins.
  */
+/**
+ * The identity of one stored object: what makes it the bytes that were scored.
+ *
+ * A clearance that names only a path vouches for whatever sits at that path now. The seller owns the
+ * path in storage.rules and can overwrite it after the score, so the clearance is bound to the
+ * generation (and the md5 Google reports for it) and the unlock compares the two.
+ */
+export async function objectIdentity({ adminBridge, fetchImpl = globalThis.fetch, bucket, objectPath }) {
+  const path = String(objectPath || '').trim();
+  const b = String(bucket || '').trim();
+  if (!path || !b || !adminBridge || typeof adminBridge.getAccessTokenForScope !== 'function') return null;
+  try {
+    const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+    const res = await fetchImpl(
+      `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(b)}/o/${encodeURIComponent(path)}?fields=generation,md5Hash,size`,
+      { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (!res.ok) return null;
+    const meta = await res.json();
+    const generation = String(meta.generation || '');
+    if (!generation) return null;
+    return { generation, md5: String(meta.md5Hash || ''), size: Number(meta.size) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the clearance for this message still describes the object that is there now.
+ *
+ * @returns {{cleared:boolean, reason?:string}} cleared false with reason NO_CLEARANCE, NO_IDENTITY or
+ *   MEDIA_CHANGED; the route turns MEDIA_CHANGED into its own refusal so the buyer is told why.
+ */
+export async function verifyChatMediaClearance({ adminBridge, fetchImpl = globalThis.fetch, chatId, messageId, bucket = '', objectPath = '' } = {}) {
+  if (!adminBridge || typeof adminBridge.getDocument !== 'function') return { cleared: false, reason: 'NO_CLEARANCE' };
+  let doc;
+  try {
+    doc = await adminBridge.getDocument({ path: clearancePath(chatId, messageId) });
+  } catch {
+    return { cleared: false, reason: 'NO_CLEARANCE' };
+  }
+  if (!doc?.exists || doc.fields?.cleared !== true) return { cleared: false, reason: 'NO_CLEARANCE' };
+  const clearedGeneration = String(doc.fields.objectGeneration || '');
+  // A clearance written before the identity existed cannot vouch for the bytes: fail closed.
+  if (!clearedGeneration) return { cleared: false, reason: 'NO_IDENTITY' };
+  const now = await objectIdentity({ adminBridge, fetchImpl, bucket, objectPath: objectPath || doc.fields.objectPath || '' });
+  if (!now) return { cleared: false, reason: 'MEDIA_GONE' };
+  if (now.generation !== clearedGeneration) return { cleared: false, reason: 'MEDIA_CHANGED' };
+  const clearedMd5 = String(doc.fields.objectMd5 || '');
+  if (clearedMd5 && now.md5 && clearedMd5 !== now.md5) return { cleared: false, reason: 'MEDIA_CHANGED' };
+  return { cleared: true };
+}
+
 export async function isChatMediaCleared({ adminBridge, chatId, messageId } = {}) {
   if (!adminBridge || typeof adminBridge.getDocument !== 'function') return false;
   try {
@@ -214,6 +273,12 @@ export async function verifyChatMediaUpload({
     };
   }
 
+  // The clearance has to name the bytes it vouches for, or a seller can overwrite the object after
+  // the score and sell whatever they like under a cleared path.
+  const identity = await objectIdentity({ adminBridge, fetchImpl, bucket, objectPath });
+  if (!identity) {
+    return { cleared: false, verdict, code: 'CHAT_MEDIA_IDENTITY_UNAVAILABLE', status: 503, sample, ...base, reason: 'NO_IDENTITY' };
+  }
   try {
     await adminBridge.setDocument({
       path: clearancePath(id, msg),
@@ -222,6 +287,9 @@ export async function verifyChatMediaUpload({
         verdict,
         sellerUid: String(sellerUid || fields.senderId || ''),
         objectPath,
+        objectGeneration: identity.generation,
+        objectMd5: identity.md5,
+        objectSize: identity.size,
         clearedAtMs: nowMs
       }
     });

@@ -2,10 +2,10 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath } from '../paidMediaDelivery.js';
+import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath, parseStorageDownloadUrl } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
-import { isChatMediaCleared } from '../chatMediaClearance.js';
+import { verifyChatMediaClearance } from '../chatMediaClearance.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
@@ -241,11 +241,31 @@ export function createWalletRoutes({
       }
       // Chat media moderation, when it is on, gates the purchase on the score the seller's upload
       // got. Flag off is the unlock route exactly as it was: no clearance document is consulted.
-      if (featureFlags.chatMediaModerationEnabled && !(await isChatMediaCleared({ adminBridge, chatId, messageId }))) {
-        return sendJson(res, 409, {
-          error: 'MEDIA_NOT_CLEARED',
-          message: 'المحتوى لا يزال تحت الفحص. جرّب بعد قليل، ولم يُخصم منك شيء.'
+      if (featureFlags.chatMediaModerationEnabled) {
+        // The clearance is checked against the object that is there now, not just against the path:
+        // a seller can overwrite the object after it was scored, and the buyer must not pay for bytes
+        // nobody looked at.
+        const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+        const clearance = await verifyChatMediaClearance({
+          adminBridge,
+          fetchImpl,
+          chatId,
+          messageId,
+          bucket: parseStorageDownloadUrl(mediaUri)?.bucket || (projectId ? `${projectId}.appspot.com` : ''),
+          objectPath: mediaStoragePath
         });
+        if (!clearance.cleared) {
+          if (clearance.reason === 'MEDIA_CHANGED') {
+            return sendJson(res, 409, {
+              error: 'MEDIA_CHANGED',
+              message: 'المحتوى اتغيّر بعد ما اتفحص. بلّغ عن الرسالة، ولم يُخصم منك شيء.'
+            });
+          }
+          return sendJson(res, 409, {
+            error: 'MEDIA_NOT_CLEARED',
+            message: 'المحتوى لا يزال تحت الفحص. جرّب بعد قليل، ولم يُخصم منك شيء.'
+          });
+        }
       }
 
       // A refunded purchase is finished. The refund returns the coins and marks the ledger row, but
