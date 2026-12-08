@@ -1569,17 +1569,25 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         streamRecoveryAttempts += 1
-        _uiNotice.value = msg(R.string.vm_stream_reconnecting)
         streamRecoveryJob?.cancel()
         streamRecoveryJob = viewModelScope.launch {
-            val creds = com.example.calls.StreamReconnectSource.fetch(streamId)
+            val result = com.example.calls.StreamReconnectSource.fetch(streamId)
+            // `streamTokenRefresh` off on the server: the route is not there, so a rejoin cannot
+            // work and the app behaves exactly as if `streamClientRecovery` were off. No notice,
+            // no error, and no attempt counted.
+            if (com.example.calls.StreamRecoveryFallback.staySilent(result)) {
+                streamRecoveryAttempts = 0
+                return@launch
+            }
+            val creds = result as? com.example.calls.StreamTokenResult.Token
             if (creds == null) {
                 _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
                 return@launch
             }
+            _uiNotice.value = msg(R.string.vm_stream_reconnecting)
             val rejoined = callLiveKitEngine.connect(
-                livekitUrl = creds.first,
-                token = creds.second,
+                livekitUrl = creds.livekitUrl,
+                token = creds.token,
                 enableVideo = isHost,
                 publishMedia = isHost,
                 endOnRemoteLeave = false,

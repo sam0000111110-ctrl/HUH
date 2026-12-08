@@ -52,6 +52,36 @@ private interface StreamBackendApi {
  * Used only when `streamClientRecovery` is on. Returns null on any failure and never throws: a
  * stream must not fail because a token could not be fetched.
  */
+/**
+ * What a token request produced.
+ *
+ * [RouteAbsent] is not a failure: it means the server has `streamTokenRefresh` off, so the route
+ * answers 404 and a rejoin cannot work on that server at all. Callers must treat it as "the rejoin
+ * is unavailable" and behave as if `streamClientRecovery` were off, rather than telling the user
+ * the room could not be reached.
+ */
+sealed class StreamTokenResult {
+  data class Token(val livekitUrl: String, val token: String) : StreamTokenResult()
+  object RouteAbsent : StreamTokenResult()
+  data class Unavailable(val reason: String) : StreamTokenResult()
+}
+
+/**
+ * The decision a caller makes on [StreamTokenResult], kept here so it is testable without a device.
+ *
+ * A rejoin needs two server flags, not one: `streamTokenRefresh` is what makes the token route
+ * exist. Turning `streamClientRecovery` on alone would otherwise turn a silent freeze into an
+ * error notice on every drop, which is worse than the freeze it replaces. With this fallback the
+ * order the two flags are switched on in stops mattering.
+ */
+object StreamRecoveryFallback {
+  /** Codes that mean the route itself is not there, which is `streamTokenRefresh` being off. */
+  fun routeAbsent(httpStatus: Int): Boolean = httpStatus == 404 || httpStatus == 405 || httpStatus == 501
+
+  /** True when the app must do nothing at all, exactly as if the client flag were off. */
+  fun staySilent(result: StreamTokenResult): Boolean = result is StreamTokenResult.RouteAbsent
+}
+
 object StreamReconnectSource {
   private const val TAG = "StreamReconnectSource"
 
@@ -77,24 +107,28 @@ object StreamReconnectSource {
     return built
   }
 
-  suspend fun fetch(streamId: String): Pair<String, String>? {
-    if (streamId.isBlank()) return null
+  suspend fun fetch(streamId: String): StreamTokenResult {
+    if (streamId.isBlank()) return StreamTokenResult.Unavailable("blank stream id")
     val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
     val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
-    if (!allowed) return null
+    if (!allowed) return StreamTokenResult.Unavailable("backend url not usable")
     return try {
       val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-      if (idToken.isNullOrBlank()) return null
+      if (idToken.isNullOrBlank()) return StreamTokenResult.Unavailable("no auth token")
       val response = api(baseUrl).getStreamToken("Bearer $idToken", streamId)
+      if (StreamRecoveryFallback.routeAbsent(response.code())) {
+        Log.i(TAG, "stream token route absent for $streamId: http-${response.code()}, streamTokenRefresh is off")
+        return StreamTokenResult.RouteAbsent
+      }
       val body = response.body()
       if (!response.isSuccessful || body == null) {
         Log.w(TAG, "stream token refused for $streamId: http-${response.code()}")
-        return null
+        return StreamTokenResult.Unavailable("http-${response.code()}")
       }
-      body.livekitUrl to body.token
+      StreamTokenResult.Token(body.livekitUrl, body.token)
     } catch (t: Throwable) {
       Log.w(TAG, "stream token failed for $streamId: ${t.message}")
-      null
+      StreamTokenResult.Unavailable(t.message ?: "threw")
     }
   }
 }

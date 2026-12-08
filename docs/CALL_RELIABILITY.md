@@ -54,6 +54,10 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `streamClientRecovery` | The app rejoins a live room whose connection dropped, on a fresh token, twice at most, and says so; if it cannot, the user is told instead of being left on the connecting screen. Off, the app does what it did before: no rejoin, no notice | set `false` |
 | `streamForeground` | The host's own broadcast runs in a foreground service, so the camera and the microphone are not stopped when the host leaves the app or the screen goes off. The notification's Stop action goes through the same path as the stop button in the app. Off, the app does what it did before: no service, no notification | set `false` |
 
+`streamClientRecovery` needs `streamTokenRefresh` on the same server, because that flag is what makes `POST /api/streams/:id/token` exist. If the route answers 404 the app treats the rejoin as unavailable and behaves exactly as it does with `streamClientRecovery` off: no notice, no error, no changed screen. That is why the two flags can be switched on in either order.
+
+Attempts are capped at two and reset only on a successful rejoin or when the room is closed. A long broadcast that drops three times ends on the connect-failed notice instead of trying for ever; that is the intended trade, and it is the reason the cap is two rather than unlimited.
+
 **Release order for `stateMachine`.** The flag turns on the client's heartbeat as well as the
 server's reaction to it. Turning the server side on before a client build ships that sends
 heartbeats would leave the server with no beats to judge, so every call would look silent and be
