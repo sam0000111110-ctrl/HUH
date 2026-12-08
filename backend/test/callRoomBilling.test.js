@@ -90,3 +90,32 @@ test('a call with no observation at all bills from acceptedAt, which is the deli
   const result = await srv.billActiveCallMinutes({ callId: call.callId });
   assert.equal(result.charged, 5);
 });
+
+test('a room the callee is in is billed even if the payer never heartbeats', async () => {
+  const { srv, eng, mk, bal } = setup();
+  mk('caller_silent'); mk('callee_seen');
+  const call = start(eng, 'caller_silent', 'callee_seen');
+  call.acceptedAt = eng.now() - 10 * MIN;
+  // Only the callee is ever seen, by the provider's own webhook. The payer's heartbeat is the app's
+  // own timer: a client that never posts it must not make the call free, or more evidence from the
+  // server would mean a smaller bill.
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_seen', atMs: call.acceptedAt, source: 'webhook' });
+
+  const before = bal('caller_silent');
+  const r = await srv.billActiveCallMinutes({ callId: call.callId });
+  assert.equal(r.charged, 10, 'ten minutes of talk in a room the callee was in');
+  assert.equal(before - bal('caller_silent'), 100);
+});
+
+test('a callee seen late starts the payer clock when the callee arrived', async () => {
+  const { srv, eng, mk, bal } = setup();
+  mk('caller_late'); mk('callee_late');
+  const call = start(eng, 'caller_late', 'callee_late');
+  call.acceptedAt = eng.now() - 10 * MIN;
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_late', atMs: call.acceptedAt + 3 * MIN, source: 'webhook' });
+
+  const before = bal('caller_late');
+  const r = await srv.billActiveCallMinutes({ callId: call.callId });
+  assert.equal(r.charged, 7, 'the three minutes before the callee appeared are not billed');
+  assert.equal(before - bal('caller_late'), 70);
+});
