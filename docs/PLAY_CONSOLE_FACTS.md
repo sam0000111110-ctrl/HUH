@@ -35,8 +35,8 @@ Both services are `exported="false"` and both declare `foregroundServiceType="mi
 
 | Service | When it runs | Notification | Line |
 |---|---|---|---|
-| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `AndroidManifest.xml:51`, `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
-| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `AndroidManifest.xml:55`, `app/src/main/java/com/example/calls/StreamForegroundService.kt:92` |
+| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `app/src/main/AndroidManifest.xml:51`, `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
+| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `app/src/main/AndroidManifest.xml:55`, `app/src/main/java/com/example/calls/StreamForegroundService.kt:92` |
 
 The earlier version of this file described one service. There are two.
 
@@ -50,7 +50,7 @@ The earlier version of this file described one service. There are two.
 
 ## SDKs in the release build
 
-Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:312`.
+Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:318`.
 
 ## Play Billing
 
@@ -60,7 +60,7 @@ Coins are consumable products bought through Play Billing. The server verifies e
 
 | Fact | Value | Where |
 |---|---|---|
-| In-app path | Profile, then Account preferences, then **Delete account and all data permanently**, then confirm, then sign in with Google again | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:822`, `app/src/main/res/values-en/strings.xml:841-847` |
+| In-app path | Profile, then Account preferences, then **Delete account and all data permanently**, then confirm, then sign in with Google again | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:824`, `app/src/main/res/values-en/strings.xml:841-847` |
 | Server route | `DELETE /api/account`: closes the account, disables sign-in, revokes sessions, deletes the user's content, anonymises the database row | `backend/src/server.js:1391` |
 | What it deletes | messages and their media, streams, calls, reports, unlocks, friends on both sides, private settings, blocks, badges, activity, the age declaration, unsold paid media | `backend/src/contentRetention.js:34`, `backend/src/accountDocuments.js:16`, `backend/src/friendCleanup.js:12`, `backend/src/paidMediaRetention.js` |
 | What it keeps | purchase and ledger records 5 years, call records 12 months, stream rows 12 months, moderation results 180 days, a stream chat under an open report, media a buyer paid for, backups 14 days | `backend/src/retentionPurge.js:47`, `deploy/backup.sh:21` |
