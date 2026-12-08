@@ -244,6 +244,18 @@ export function resolveModerationProvider({ env = process.env, fetchImpl = globa
   return new LocalHeuristicModerationProvider();
 }
 
+/**
+ * The extra facts a queue row carries, kept to ids and verdicts. This string is what an admin
+ * screen renders, so an image URL or a base64 payload in it would put the content in front of a
+ * human reviewer - the one thing the chat-media gate must not do.
+ */
+function safeContext(sampleContext) {
+  const raw = String(sampleContext || '').trim();
+  if (!raw) return '';
+  if (/https?:|data:|base64/i.test(raw)) return ';CONTEXT_REJECTED';
+  return `;${raw.slice(0, 200)}`;
+}
+
 export class ModerationService {
   constructor({
     env = process.env,
@@ -268,7 +280,10 @@ export class ModerationService {
     imageUrl = null,
     textContent = '',
     clientSignalHint = null,
-    allowTermination = false
+    allowTermination = false,
+    // Extra facts for the queue row: ids and verdicts the admin screen needs. Never an image, a URL
+    // or a payload, which is why anything that looks like one is dropped instead of shown.
+    sampleContext = null
   }) {
     if (!userUid) {
       throw new CallEngineError('MISSING_UID', 'معرف المستخدم مطلوب للفحص الآلي', 400);
@@ -356,7 +371,7 @@ export class ModerationService {
       labels: Array.isArray(result.labels) ? result.labels : [],
       estimatedCostUsd: billedCost,
       actionTaken,
-      details: `${String(result.details || '')}${textDowngraded ? ';CALLER_TEXT_NOT_SCORED' : ''}`.replace(/^;/, ''),
+      details: `${String(result.details || '')}${textDowngraded ? ';CALLER_TEXT_NOT_SCORED' : ''}${safeContext(sampleContext)}`.replace(/^;/, ''),
       dayKey,
       incrementUsage: !budgetExceeded && !fallbackReason
     });

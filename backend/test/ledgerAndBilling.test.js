@@ -447,7 +447,10 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       offlineWriteQueue: false,
       subscriptionsEnabled: false,
       // The admin live-host picker. Off until it is turned on, like everything above.
-      adminLiveHostPickerEnabled: false
+      adminLiveHostPickerEnabled: false,
+      // Chat image moderation. Off until the owner sets a budget: every scored image is a paid
+      // provider call.
+      chatMediaModerationEnabled: false
     });
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {

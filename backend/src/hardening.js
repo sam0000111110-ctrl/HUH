@@ -148,6 +148,12 @@ export function validateProductionEnv(env = process.env) {
   if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
     problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SECRET or OPENAI_API_KEY): image samples would all come back CLEAN. Set a key, or set MODERATION_PROVIDER=heuristic_local to accept keyword-only moderation');
   }
+  // The chat-media gate scores every image through that same provider. With it on and only the
+  // keyword fallback configured, every chat image comes back CLEAN and passes: a gate that cannot
+  // say no is worse than none, because the flag says the images are checked.
+  if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModerationKey) {
+    problems.push('CHAT_MEDIA_MODERATION_ENABLED is on with no image moderation provider key: every chat image would score CLEAN and pass. Configure GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SECRET or OPENAI_API_KEY, or turn the flag off');
+  }
   // Everything that must not be duplicated lives in process memory: rate limits, the
   // match queue and live call state. Two replicas would silently split them.
   const instances = Number(env.INSTANCE_COUNT || env.REPLICA_COUNT || 1);
