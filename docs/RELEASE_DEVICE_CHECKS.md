@@ -104,6 +104,14 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 39 | Stop from the notification | While broadcasting in the background, tap Stop in the notification | The broadcast ends for the viewers too, the notification disappears, and the app shows the same state as a stop from the app. This is the row that proves both stops are one path |
 | 40 | Flag off | Repeat 38 on a build talking to a server with the flag off | No notification is posted and nothing changes from today: the broadcast behaves exactly as it did before this change |
 
+## Host stops publishing (`CALL_RELIABILITY_STREAM_HEARTBEAT=true`, app build that sends beats)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 41 | Host's app loses the camera mid-broadcast | Host a stream with both flags on, then revoke the camera permission from settings while broadcasting | Within about 30 seconds the broadcast ends for the viewers, and when the host returns to the app it says the publish stopped with the lost-heartbeat reason instead of showing a live room that nobody can see |
+| 42 | Healthy broadcast | A ten-minute broadcast with both flags on and nothing touched | No stream ends, and the server log carries no `HOST_HEARTBEAT_LOST` line. This is the row that proves the window is not too short for a normal phone |
+| 43 | Flag off | Repeat 41 on a build talking to a server with `streamHeartbeat` off | Nothing changes from today: no beats are sent, no stream is ended by the sweeper, and the room behaves exactly as it did before this change |
+
 ## Report submission (H97)
 
 | # | Screen | Do | Expect |

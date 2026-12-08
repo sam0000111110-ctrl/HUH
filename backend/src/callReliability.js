@@ -68,7 +68,12 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   // The host's own broadcast in a foreground service, so the camera and the microphone are not
   // stopped when the host leaves the app or the screen goes off. Off: no service is started and
   // the host path does exactly what it did before.
-  streamForeground: false
+  streamForeground: false,
+  // A host who stops publishing while the room still looks live: their own screen keeps showing a
+  // broadcast that is not reaching anyone. On, the host's app says every few seconds that it is
+  // still publishing, and a stream whose host goes quiet past `grace.streamHostSilenceMs` is ended
+  // with a reason the app can show. Off: nothing beats and nothing is swept, which is today.
+  streamHeartbeat: false
 });
 
 /**
@@ -104,6 +109,10 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   // The same window as the call webhook grace, on purpose: a leave means the same thing in both
   // places, and two different defaults for it is how the two drift apart.
   streamHostGraceMs: [0, 30000],
+  // How long a host may go without a beat before the broadcast is treated as not publishing. 30 s is
+  // ten beats at the app's 3 s interval: enough for a stalled frame, short enough that a dead
+  // broadcast is not left looking live for minutes.
+  streamHostSilenceMs: [10000, 120000],
   localSampleMs: [1000, 30000],
   serverSampleMs: [2000, 60000],
   retentionDays: [1, 90],
@@ -158,7 +167,8 @@ export function defaultCallReliabilityConfig() {
       peerLeaveGraceMs: 5000,
       roomDisconnectGraceMs: 8000,
       webhookLeaveGraceMs: 10000,
-      streamHostGraceMs: 10000
+      streamHostGraceMs: 10000,
+      streamHostSilenceMs: 30000
     },
     telemetry: {
       localSampleMs: 2000,
@@ -243,7 +253,8 @@ export function resolveCallReliabilityConfig(env = process.env) {
       peerLeaveGraceMs: bounded('grace', 'peerLeaveGraceMs'),
       roomDisconnectGraceMs: bounded('grace', 'roomDisconnectGraceMs'),
       webhookLeaveGraceMs: bounded('grace', 'webhookLeaveGraceMs'),
-      streamHostGraceMs: bounded('grace', 'streamHostGraceMs')
+      streamHostGraceMs: bounded('grace', 'streamHostGraceMs'),
+      streamHostSilenceMs: bounded('grace', 'streamHostSilenceMs')
     },
     telemetry: {
       localSampleMs: bounded('telemetry', 'localSampleMs'),
