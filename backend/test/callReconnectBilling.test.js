@@ -45,7 +45,12 @@ test('a client that says RECONNECTING while its heartbeat keeps arriving is stil
   const { srv, eng, mk, bal } = setup();
   mk('caller_hb'); mk('callee_hb');
   const call = start(eng, 'caller_hb', 'callee_hb');
-  call.acceptedAt = eng.now() - 31 * MIN;
+  // 21 minutes, and a second of slack on the boundary. Both matter: the default call-duration cap is
+  // 30 minutes, so a 31-minute fixture charges 30 and the assertion reads as a reconnect bug when it
+  // is the cap doing its job; and the free window is measured in real milliseconds, so a fixture
+  // sitting exactly on the minute charges one less whenever the clock ticks between the heartbeat
+  // and the billing call. The claim, not the cap or the boundary, is what this test is about.
+  call.acceptedAt = eng.now() - 21 * MIN - 1000;
   // The server keeps seeing this participant: this is the state a forged claim looks like from the
   // outside, and it is indistinguishable from a healthy call.
   eng.noteServerObservation({ callId: call.callId, uid: 'caller_hb', atMs: call.acceptedAt, source: 'heartbeat' });
@@ -56,8 +61,8 @@ test('a client that says RECONNECTING while its heartbeat keeps arriving is stil
 
   const before = bal('caller_hb');
   const result = await srv.billActiveCallMinutes({ callId: call.callId });
-  assert.equal(result.charged, 31, '31 connected minutes are 31 charged minutes, whatever the state says');
-  assert.equal(before - bal('caller_hb'), 310);
+  assert.equal(result.charged, 21, '21 connected minutes are 21 charged minutes, whatever the state says');
+  assert.equal(before - bal('caller_hb'), 210);
 });
 
 test('a real drop is billed up to the last thing the server saw, never up to the claim', async () => {
