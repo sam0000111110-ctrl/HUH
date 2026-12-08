@@ -60,6 +60,7 @@ import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
+import { moderateChatMedia } from './chatMediaModeration.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 
 function secretsMatch(provided, expected) {
@@ -181,6 +182,9 @@ export function resolveFeatureFlags(env = process.env) {
     agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
     // The app keeps a failed write on disk and replays it later. Off by default.
     offlineWriteQueue: parseBoolFlag(env.OFFLINE_WRITE_QUEUE_ENABLED, false),
+    // Chat images are scored only when this is on: every scored image is a provider call the owner
+    // pays for, so the pipeline ships off until he sets a budget.
+    chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
@@ -2226,11 +2230,24 @@ export function createCallServer({
       // the chat and could not be taken back.
       if (method === 'POST' && pathname === '/api/chat/media-url') {
         const body = await readJsonBody(req);
+        // Flag off, no gate: the route answers exactly what it answered before this existed. Flag
+        // on, the image is scored on its object path before a URL is minted, and a blocked or
+        // unscored one is refused here with the code that says which.
+        const moderateMedia = featureFlags.chatMediaModerationEnabled
+          ? (params) => moderateChatMedia({
+            ...params,
+            modService,
+            ledger: activeLedger,
+            adminBridge,
+            fetchImpl
+          })
+          : null;
         const resolved = await resolveChatMediaUrl({
           adminBridge,
           uid: user.uid,
           chatId: body.chatId,
           messageId: body.messageId,
+          moderateMedia,
           ttlSeconds: CHAT_MEDIA_TTL_SECONDS
         });
         if (!resolved.ok) {
