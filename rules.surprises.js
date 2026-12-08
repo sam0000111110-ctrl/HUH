@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, orderBy, limitToLast, getDocs, where } = require("firebase/firestore");
+const { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, orderBy, limitToLast, getDocs, where, serverTimestamp } = require("firebase/firestore");
 const fs = require("node:fs");
 
 let env;
@@ -27,6 +27,12 @@ async function check(label, expect, fn) {
     await setDoc(doc(s, "users", ALICE), { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC" });
     await setDoc(doc(s, "users", BOB), { uid: BOB, displayName: "Bob", profileVisibility: "PUBLIC" });
     await setDoc(doc(s, "users", CAROL), { uid: CAROL, displayName: "Carol", profileVisibility: "PUBLIC" });
+    await setDoc(doc(s, "users", ALICE, "friends", BOB), {
+      friendUid: BOB, displayName: "Bob", status: "ACCEPTED", lastMessage: "تم قبول الصداقة الآن", updatedAt: new Date()
+    });
+    await setDoc(doc(s, "users", BOB, "friends", ALICE), {
+      friendUid: ALICE, displayName: "Alice", status: "ACCEPTED", lastMessage: "تم قبول الصداقة الآن", updatedAt: new Date()
+    });
     await setDoc(doc(s, "private_chats", [ALICE, BOB].sort().join("_"), "messages", "m1"), {
       senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB], text: "hi", timestamp: new Date(),
     });
@@ -85,8 +91,18 @@ async function check(label, expect, fn) {
     setDoc(doc(db(CAROL), "calls", "c1"), { callerId: CAROL, calleeId: BOB, callType: "AUDIO", roomName: "room_x", status: "DIALING" }));
   await check("callee's ring listener query (calleeId==me, status==DIALING)", true, () =>
     getDocs(query(collection(db(BOB), "calls"), where("calleeId", "==", BOB), where("status", "==", "DIALING"))));
-  await check("client writes the friend summary onto its own friends doc", false, () =>
+  // The preview line is the one field the owner writes: private messages go client to Firestore, so
+  // the server cannot fill it in and the row would say "friendship accepted" forever without this.
+  await check("owner updates the preview on their own friends doc (lastMessage + server timestamp)", true, () =>
+    updateDoc(doc(db(ALICE), "users", ALICE, "friends", BOB), { lastMessage: "hi", updatedAt: serverTimestamp() }));
+  await check("owner writes the preview with a timestamp it chose itself", false, () =>
     setDoc(doc(db(ALICE), "users", ALICE, "friends", BOB), { lastMessage: "hi", updatedAt: new Date() }, { merge: true }));
+  // A real change to status is refused. (Re-writing the value it already holds is a no-op, which
+  // diff().affectedKeys() reports as unchanged, and nothing can be forged that way.)
+  await check("owner flips status on their own friends doc", false, () =>
+    updateDoc(doc(db(ALICE), "users", ALICE, "friends", BOB), { status: "BLOCKED", lastMessage: "hi", updatedAt: serverTimestamp() }));
+  await check("owner writes the other party's friends copy", false, () =>
+    updateDoc(doc(db(ALICE), "users", BOB, "friends", ALICE), { lastMessage: "hi", updatedAt: serverTimestamp() }));
   await check("reporter updates their own report (escalationFailed)", false, () =>
     setDoc(doc(db(ALICE), "reports", "r1"), { reporterId: ALICE, status: "PENDING_REVIEW", reason: "x" }).then(() =>
       updateDoc(doc(db(ALICE), "reports", "r1"), { escalationFailed: true })));

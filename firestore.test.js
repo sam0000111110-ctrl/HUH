@@ -909,7 +909,10 @@ test("the paid-video band follows the published config and can only narrow (H152
   await assertFails(list("h152_inverted_700", 700));
 });
 
-test("A client cannot write a friends document in either direction", async () => {
+// The preview line is the one exception, and it is covered where a sentinel is cheap to write:
+// rules.surprises.js has the owner updating lastMessage with the server's timestamp (allowed), a
+// client-chosen timestamp (refused), a status flip (refused) and the other party's copy (refused).
+test("A client cannot write a friends document in either direction, beyond the preview line on its own copy", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
 
