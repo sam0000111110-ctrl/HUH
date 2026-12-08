@@ -1286,6 +1286,7 @@ function createStatefulPgHarness() {
     // Migration 022 lets a payout request clawed back by a refund hold a zero amount and keeps one
     // adjustment per refund on the row. The harness models payout rows as plain objects, so the DDL
     // is accepted rather than applied.
+    if (q.includes('payout_requests_one_active_per_uid')) return { rowCount: 0, rows: [] };
     if (q.includes('payout_requests_amount_coins_check') ||
         q.includes('payout_requests_usd_equivalent_cents_check') ||
         q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };

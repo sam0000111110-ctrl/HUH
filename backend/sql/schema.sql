@@ -211,6 +211,10 @@ CREATE TABLE IF NOT EXISTS payout_requests (
 );
 
 CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status, created_at DESC);
+
+-- One active request per host, enforced by the database rather than by the check in the store.
+CREATE UNIQUE INDEX IF NOT EXISTS payout_requests_one_active_per_uid
+  ON payout_requests (uid) WHERE status IN ('PENDING_REVIEW', 'APPROVED');
 -- Per-user payout history (migration 007).
 CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (uid, created_at DESC);
 
