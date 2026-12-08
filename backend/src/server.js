@@ -60,7 +60,7 @@ import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
-import { moderateChatMedia } from './chatMediaModeration.js';
+import { verifyChatMediaUpload } from './chatMediaClearance.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 
 function secretsMatch(provided, expected) {
@@ -2230,24 +2230,11 @@ export function createCallServer({
       // the chat and could not be taken back.
       if (method === 'POST' && pathname === '/api/chat/media-url') {
         const body = await readJsonBody(req);
-        // Flag off, no gate: the route answers exactly what it answered before this existed. Flag
-        // on, the image is scored on its object path before a URL is minted, and a blocked or
-        // unscored one is refused here with the code that says which.
-        const moderateMedia = featureFlags.chatMediaModerationEnabled
-          ? (params) => moderateChatMedia({
-            ...params,
-            modService,
-            ledger: activeLedger,
-            adminBridge,
-            fetchImpl
-          })
-          : null;
         const resolved = await resolveChatMediaUrl({
           adminBridge,
           uid: user.uid,
           chatId: body.chatId,
           messageId: body.messageId,
-          moderateMedia,
           ttlSeconds: CHAT_MEDIA_TTL_SECONDS
         });
         if (!resolved.ok) {
@@ -2267,6 +2254,55 @@ export function createCallServer({
           expiresAt: new Date(resolved.expiresAtMs).toISOString(),
           expiresInSeconds: resolved.ttlSeconds
         });
+      }
+
+      // A seller's paid upload is scored before it can be sold. The clearance document this writes
+      // is what POST /api/paid-media/unlock requires while chat media moderation is on; with the
+      // flag off nothing reads it, and the unlock path is exactly what it was before.
+      if (method === 'POST' && pathname === '/api/chat/media-verify') {
+        assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص صور المحادثة');
+        const body = await readJsonBody(req);
+        const chatId = String(body.chatId || '').trim();
+        const messageId = String(body.messageId || '').trim();
+        if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
+          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
+        }
+        const protectedRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
+        if (!protectedRes || !protectedRes.exists) {
+          return sendJson(res, 404, { error: 'MEDIA_NOT_FOUND', message: 'المحتوى المدفوع غير موجود' });
+        }
+        const protectedFields = protectedRes.fields || {};
+        const sellerUid = String(protectedFields.senderId || '');
+        // Only the seller may ask for their own upload to be scored, and only in their own chat.
+        const expectedChatId = [String(user.uid), String(protectedFields.recipientId || '')].sort().join('_');
+        if (!sellerUid || sellerUid !== String(user.uid) || chatId !== expectedChatId) {
+          return sendJson(res, 403, { error: 'NOT_THE_SELLER', message: 'هذا المحتوى ليس لك' });
+        }
+        const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
+        const signer = typeof adminBridge.getStorageSigner === 'function' ? adminBridge.getStorageSigner() : null;
+        const verdict = await verifyChatMediaUpload({
+          modService,
+          ledger: activeLedger,
+          adminBridge,
+          fetchImpl,
+          chatId,
+          messageId,
+          fields: protectedFields,
+          bucket,
+          signer,
+          sellerUid
+        });
+        if (!verdict.cleared) {
+          logger.warn('chat_media_upload_refused', {
+            uid: String(user.uid),
+            chatId,
+            messageId,
+            code: verdict.code || null,
+            verdict: verdict.verdict || null
+          });
+          return sendJson(res, verdict.status || 403, { error: verdict.code || 'CHAT_MEDIA_MODERATION_BLOCKED', verdict: verdict.verdict || null });
+        }
+        return sendJson(res, 200, { cleared: true, verdict: verdict.verdict });
       }
 
       const reconnMatch = pathname.match(/^\/api\/calls\/([^/]+)\/reconnect-token$/);

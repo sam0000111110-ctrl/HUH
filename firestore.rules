@@ -329,6 +329,14 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 
+    // Paid-media clearance: written only by the backend, after it has scored the seller's upload.
+    // No client may create, update or delete one, so a seller cannot clear their own image and a
+    // buyer cannot clear one they want unlocked.
+    match /private_chats/{chatId}/media_cleared/{messageId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Per-buyer paid-media reveal progress: the server writes it as stages are paid,
     // the buyer it belongs to may read it (to resume a partial reveal), nobody else.
     match /private_chats/{chatId}/unlocks/{unlockId} {

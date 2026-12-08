@@ -5,6 +5,7 @@ import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 import { paidMediaObjectExists, paidMediaDeliveryFailed } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
+import { isChatMediaCleared } from '../chatMediaClearance.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
@@ -238,6 +239,15 @@ export function createWalletRoutes({
       if (!mediaUri || !Number.isInteger(priceCoins) || priceCoins <= 0) {
         return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
       }
+      // Chat media moderation, when it is on, gates the purchase on the score the seller's upload
+      // got. Flag off is the unlock route exactly as it was: no clearance document is consulted.
+      if (featureFlags.chatMediaModerationEnabled && !(await isChatMediaCleared({ adminBridge, chatId, messageId }))) {
+        return sendJson(res, 409, {
+          error: 'MEDIA_NOT_CLEARED',
+          message: 'المحتوى لسه تحت الفحص. جرّب بعد لحظات، لم يُخصم منك شيء.'
+        });
+      }
+
       // Tiered reveal: when the seller uploaded staged renditions, the buyer pays in
       // PAID_MEDIA_STAGES steps and the backend delivers one sharper tier per step, so a
       // modified client can never hold more image than it paid for. Documents without

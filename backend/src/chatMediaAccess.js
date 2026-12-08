@@ -32,10 +32,6 @@ export async function resolveChatMediaUrl({
   uid,
   chatId,
   messageId,
-  // Optional moderation gate: called with the resolved object path, before any URL exists. The
-  // route passes it only when the chat-media moderation flag is on, so with the flag off this
-  // function behaves exactly as it did before the gate existed.
-  moderateMedia = null,
   ttlSeconds = CHAT_MEDIA_TTL_SECONDS,
   nowMs = Date.now()
 } = {}) {
@@ -111,29 +107,6 @@ export async function resolveChatMediaUrl({
   const signer = typeof adminBridge.getStorageSigner === 'function' ? adminBridge.getStorageSigner() : null;
   if (!signer || !bucket) {
     return refusal('CHAT_MEDIA_SIGNER_UNAVAILABLE', 503, { hasSigner: Boolean(signer), hasBucket: Boolean(bucket) });
-  }
-
-  // The gate runs on the object path and before signing, so a blocked image has no URL to hand
-  // back even for the moment it takes the caller to discard it.
-  if (typeof moderateMedia === 'function') {
-    const gate = await moderateMedia({
-      chatId: id,
-      messageId: msgId,
-      fields,
-      objectPath,
-      bucket,
-      signer,
-      requesterUid: caller,
-      nowMs
-    });
-    if (gate && gate.allow === false) {
-      return refusal(gate.code || 'CHAT_MEDIA_MODERATION_BLOCKED', gate.status || 403, {
-        chatId: id,
-        messageId: msgId,
-        verdict: gate.verdict || null,
-        reason: String(gate.reason || '')
-      });
-    }
   }
 
   try {

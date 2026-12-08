@@ -1000,3 +1000,38 @@ test("A user reads their own messages in one collection-group query, and nobody 
     throw new Error(`collection-group query returned ${JSON.stringify(ids)}, expected ["m2","m1"]`);
   }
 });
+
+test("the paid-media clearance document is written by the backend only", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { admin: true }).firestore();
+  const chat = (db) => db.collection("private_chats").doc(`${ALICE_UID}_${BOB_UID}`);
+  const clearance = (db) => chat(db).collection("media_cleared").doc("paid_1");
+  const document = {
+    cleared: true,
+    verdict: "CLEAN",
+    sellerUid: ALICE_UID,
+    objectPath: `paid_media/${ALICE_UID}/paid_1.jpg`,
+    clearedAtMs: Date.now(),
+  };
+
+  // The seller uploaded the image and owns the protected document; the buyer wants it unlocked.
+  // Neither of them may clear it, because the clearance is the server's word that it was scored.
+  await assertFails(clearance(aliceDb).set(document));
+  await assertFails(clearance(bobDb).set(document));
+
+  // The backend writes it with the admin SDK, which is outside these rules.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore()
+      .collection("private_chats").doc(`${ALICE_UID}_${BOB_UID}`)
+      .collection("media_cleared").doc("paid_1").set(document);
+  });
+
+  // Once it exists, neither party may change or remove it, and neither may read it.
+  await assertFails(clearance(aliceDb).update({ cleared: false }));
+  await assertFails(clearance(bobDb).update({ cleared: true }));
+  await assertFails(clearance(aliceDb).delete());
+  await assertFails(clearance(aliceDb).get());
+  await assertFails(clearance(bobDb).get());
+  await assertSucceeds(clearance(adminDb).get());
+});
