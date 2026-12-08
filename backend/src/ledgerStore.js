@@ -8121,7 +8121,12 @@ export class PostgresLedgerStore {
         [backToSubAgents, backToHost, taken + returned, uid]
       );
       // Same reason as the memory store: the wallet moved, so the ledger has to carry an entry, with
-      // its own keys so a minimum rejection is distinguishable from a reviewer's rejection.
+      // its own keys so a minimum rejection is distinguishable from a reviewer's rejection. The
+      // request row carries the uid, so a missing wallet here is a broken account, not a crash in
+      // the mapper: refuse it plainly, before anything is written.
+      if (wUpd.rowCount === 0) {
+        throw new CallEngineError('WALLET_NOT_FOUND', 'محفظة الحساب غير موجودة', 404);
+      }
       const wAfterMin = this._mapWallet(wUpd.rows[0]);
       if (backToSubAgents > 0) {
         await c.query(

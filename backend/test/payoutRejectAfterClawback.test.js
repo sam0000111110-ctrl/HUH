@@ -172,3 +172,37 @@ test('an auto-reject below the minimum writes the ledger row instead of a vanish
   const wallet = (await run.store.getWalletSummary('host_1')).wallet;
   assert.equal(wallet.reservedPayoutCoins, 0);
 });
+
+test('an auto-reject whose wallet UPDATE matches nothing refuses instead of crashing in the mapper', async () => {
+  const requestRow = {
+    id: 'r_min', uid: 'host_pg', amount_coins: 600, from_sub_agents_coins: 0, from_host_coins: 600,
+    usd_equivalent_cents: 600, status: 'PENDING_REVIEW', reviewer_uid: null, reviewer_note: null,
+    payment_reference: null, iban_masked: 'SA44****1234', iban_or_account: 'enc', display_name: 'host',
+    earliest_review_at: new Date(0).toISOString(), created_at: new Date(0).toISOString(), reviewed_at: null,
+    payout_method: 'BANK_TRANSFER', bank_account_holder: 'holder', bank_name: 'bank', refund_adjustments: []
+  };
+  const statements = [];
+  const client = {
+    release() {},
+    async query(q, params = []) {
+      const sql = String(q).trim();
+      statements.push(sql.split('\n')[0].trim());
+      if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
+      if (sql.startsWith('SELECT * FROM payout_requests WHERE uid = $1')) return { rowCount: 1, rows: [{ ...requestRow }] };
+      if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 600 }] };
+      if (sql.startsWith('UPDATE wallet_accounts')) return { rowCount: 0, rows: [] };
+      throw new Error(`unhandled SQL: ${sql}`);
+    }
+  };
+  const store = new PostgresLedgerStore({
+    pool: { query: (q, p) => client.query(q, p), connect: async () => client },
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'k'.repeat(32) }
+  });
+  await assert.rejects(
+    () => store._takeFromReservedPayoutTx(client, { uid: 'host_pg', shortfall: 150, messageId: 'm1', buyerUid: 'fan_1' }),
+    (err) => err.code === 'WALLET_NOT_FOUND' && err.statusCode === 404
+  );
+  // Nothing is written for a request whose restore could not land.
+  assert.equal(statements.some((s) => s.startsWith('INSERT INTO ledger_entries')), false);
+  assert.equal(statements.some((s) => s.startsWith('UPDATE payout_requests SET status=$1')), false);
+});
