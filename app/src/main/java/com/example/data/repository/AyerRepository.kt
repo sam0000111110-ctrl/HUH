@@ -36,6 +36,8 @@ import com.example.billing.PlayBillingManager
 import com.example.data.remote.EarningsAvailabilityDto
 import com.example.data.remote.toServerPricing
 import com.example.data.remote.AdminAgeVerificationItemDto
+import com.example.data.remote.FriendsApi
+import com.example.data.remote.FriendTargetRequestDto
 import com.example.data.remote.AdminUpdateRolesRequestDto
 import com.example.data.remote.AdminUserSummaryDto
 import com.example.data.remote.ApplyHostRequestDto
@@ -176,7 +178,8 @@ open class AyerRepository(
     private val notificationDao: NotificationDao,
     private val pendingWriteDao: PendingWriteDao? = null,
     private val callDao: CallDao? = null,
-    private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi()
+    private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(),
+    private val friendsApi: FriendsApi? = buildOptionalFriendsApi()
 ) {
     companion object {
         private fun buildOptionalPlatformApi(): BackendPlatformApi? {
@@ -184,6 +187,13 @@ open class AyerRepository(
             val isAllowedScheme = url.startsWith("https://") ||
                 (BuildConfig.DEBUG && url.startsWith("http://"))
             return if (isAllowedScheme) BackendPlatformApi.create(url) else null
+        }
+
+        private fun buildOptionalFriendsApi(): FriendsApi? {
+            val url = BuildConfig.CALL_BACKEND_URL.trim()
+            val isAllowedScheme = url.startsWith("https://") ||
+                (BuildConfig.DEBUG && url.startsWith("http://"))
+            return if (isAllowedScheme) FriendsApi.create(url) else null
         }
     }
 
@@ -1914,7 +1924,13 @@ open class AyerRepository(
     }
 
     suspend fun blockUser(blockedUid: String): Result<Set<String>> {
-        firestoreChatService.setUserBlocked(blockedUid, blocked = true)
+        // The client no longer writes the friend document: the rules refuse it. /api/friends/block
+        // marks both copies BLOCKED on the server, and the call below still writes the block itself.
+        val friends = friendsApi
+        val friendsBearer = getBearerHeader()
+        if (friends != null && friendsBearer != null) {
+            runCatching { friends.block(friendsBearer, FriendTargetRequestDto(blockedUid)) }
+        }
         val api = platformApi
         val bearer = getBearerHeader()
         if (api != null && bearer != null) {
@@ -1931,7 +1947,7 @@ open class AyerRepository(
     }
 
     suspend fun unblockUser(blockedUid: String): Result<Set<String>> {
-        firestoreChatService.setUserBlocked(blockedUid, blocked = false)
+        // The server deletes the block document (DELETE api/blocks below); nothing is written here.
         val api = platformApi
         val bearer = getBearerHeader()
         if (api != null && bearer != null) {
@@ -2333,28 +2349,43 @@ open class AyerRepository(
         hideLocationInMatch = hideLocationInMatch
     )
 
-    suspend fun sendFriendRequest(
-        targetUid: String,
-        targetName: String,
-        targetCountry: String,
-        myName: String,
-        myCountry: String
-    ): Result<Unit> = firestoreChatService.sendFriendRequest(
-        targetUid = targetUid,
-        targetName = targetName,
-        targetCountry = targetCountry,
-        myName = myName,
-        myCountry = myCountry
-    )
+    /**
+     * Sends the request through the server, which writes both friend documents from the profiles.
+     *
+     * The rules stopped accepting a client write to either copy, so the old Firestore path would have
+     * failed silently for every request. The names the caller used to pass are gone from the wire: the
+     * server reads them from the profile documents, and a name a client could type was the hole.
+     */
+    suspend fun sendFriendRequest(targetUid: String): Result<Unit> =
+        friendAction { api, bearer -> api.request(bearer, FriendTargetRequestDto(targetUid)) }
 
-    suspend fun acceptFriendRequest(
-        targetUid: String,
-        myName: String,
-        myCountry: String
-    ): Result<Unit> = firestoreChatService.acceptFriendRequest(targetUid, myName, myCountry)
+    /**
+     * The server writes both copies of the friend document now, reading the accepting side's name and
+     * country from the profile, so no name travels from here.
+     */
+    suspend fun acceptFriendRequest(targetUid: String): Result<Unit> =
+        friendAction { api, bearer -> api.accept(bearer, FriendTargetRequestDto(targetUid)) }
 
+    /** Declining a pending request and unfriending are the same two deletions, so one route covers both. */
     suspend fun rejectOrUnfriend(targetUid: String): Result<Unit> =
-        firestoreChatService.rejectOrUnfriend(targetUid)
+        friendAction { api, bearer -> api.remove(bearer, FriendTargetRequestDto(targetUid)) }
+
+    private suspend fun <T : com.example.data.remote.FriendActionResult> friendAction(
+        call: suspend (FriendsApi, String) -> retrofit2.Response<T>
+    ): Result<Unit> {
+        val api = friendsApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = call(api, bearer)
+            if (res.isSuccessful && res.body()?.ok == true) {
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تنفيذ طلب الصداقة" }))
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
 
     fun observePrivateChatMessages(
         myUid: String,
