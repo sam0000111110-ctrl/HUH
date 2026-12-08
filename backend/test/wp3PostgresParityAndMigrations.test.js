@@ -199,7 +199,9 @@ function createStatefulPgHarness() {
       q.includes('CREATE TABLE IF NOT EXISTS moderation_samples') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS chat_id') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id') ||
-      q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority')
+      q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority') ||
+      q.includes('ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source') ||
+      q.includes('ADD COLUMN IF NOT EXISTS revenue_micros')
     ) {
       if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
         state.triggers.add('trg_ledger_entries_immutable');
@@ -716,11 +718,11 @@ function createStatefulPgHarness() {
       return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
     }
     if (q.startsWith('INSERT INTO iap_transactions')) {
-      const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
+      const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
       if (state.iap.has(purchase_token)) return { rowCount: 0, rows: [] };
       const row = {
         purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros,
-        currency_code: 'USD', purchase_state, acknowledged, obfuscated_external_account_id,
+        currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id,
         is_voided: false, voided_at: null, voided_reason: null, verification_source, verified_at: new Date().toISOString()
       };
       state.iap.set(purchase_token, row);

@@ -534,6 +534,25 @@ function payoutTerms(config = {}) {
   };
 }
 
+/**
+ * What Google actually charged, when the receipt reports it. Google's ProductPurchase resource
+ * (androidpublisher v3, purchases.products.get) carries no price field at all, so in practice this
+ * is null and the row records the server catalog price instead, marked as such. Both halves resolve
+ * the amount here so a row never claims a charge nobody observed.
+ */
+export function resolveIapAmount({ priceUsd = 0, amountMicros = null, currencyCode = null }) {
+  const micros = Number(amountMicros);
+  const currency = typeof currencyCode === 'string' ? currencyCode.trim().toUpperCase() : '';
+  if (amountMicros != null && Number.isFinite(micros) && micros >= 0 && /^[A-Z]{3}$/.test(currency)) {
+    return { amountMicros: Math.round(micros), currencyCode: currency, amountSource: 'google_play' };
+  }
+  return {
+    amountMicros: Math.round(Number(priceUsd || 0) * 1_000_000),
+    currencyCode: 'USD',
+    amountSource: 'catalog_usd'
+  };
+}
+
 export class MemoryLedgerStore {
   constructor({
     nowProvider = () => Date.now(),
@@ -1547,7 +1566,9 @@ export class MemoryLedgerStore {
     purchaseState = 0,
     acknowledged = true,
     obfuscatedExternalAccountId = null,
-    verificationSource = 'google_play_androidpublisher_v3'
+    verificationSource = 'google_play_androidpublisher_v3',
+    amountMicros = null,
+    currencyCode = null
   }) {
     return this._withLock(() => {
       if (!purchaseToken) {
@@ -1576,6 +1597,7 @@ export class MemoryLedgerStore {
       assertAccountActive(user);
 
       const nowMs = this.now();
+      const charge = resolveIapAmount({ priceUsd, amountMicros, currencyCode });
       this.iapTokens.set(purchaseToken, {
         purchaseToken,
         orderId,
@@ -1583,8 +1605,9 @@ export class MemoryLedgerStore {
         packageId,
         productId,
         coinsCredited: coins,
-        amountMicros: Math.round(Number(priceUsd || 0) * 1_000_000),
-        currencyCode: 'USD',
+        amountMicros: charge.amountMicros,
+        currencyCode: charge.currencyCode,
+        amountSource: charge.amountSource,
         purchaseState,
         acknowledged,
         obfuscatedExternalAccountId,
@@ -5296,6 +5319,7 @@ export class PostgresLedgerStore {
         coinsCredited: Number(r.coins_credited),
         amountMicros: Number(r.amount_micros),
         currencyCode: r.currency_code,
+        amountSource: r.amount_source || 'catalog_usd',
         purchaseState: r.purchase_state,
         acknowledged: r.acknowledged,
         obfuscatedExternalAccountId: r.obfuscated_external_account_id,
@@ -5656,7 +5680,9 @@ export class PostgresLedgerStore {
     purchaseState = 0,
     acknowledged = true,
     obfuscatedExternalAccountId = null,
-    verificationSource = 'google_play_androidpublisher_v3'
+    verificationSource = 'google_play_androidpublisher_v3',
+    amountMicros = null,
+    currencyCode = null
   }) {
     return this._withTx(async (c) => {
       const coins = Number(coinsCredited);
@@ -5666,13 +5692,14 @@ export class PostgresLedgerStore {
       const { user, wallet } = await this._ensureUserTx(c, { uid, displayName, email });
       assertAccountActive(user);
 
+      const charge = resolveIapAmount({ priceUsd, amountMicros, currencyCode });
       const insTx = await c.query(
         `INSERT INTO iap_transactions
-          (purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, currency_code, purchase_state, acknowledged, obfuscated_external_account_id, verification_source)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'USD',$8,$9,$10,$11)
+          (purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id, verification_source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (purchase_token) DO NOTHING
          RETURNING *`,
-        [purchaseToken, orderId, uid, packageId, productId, coins, Math.round(Number(priceUsd) * 1_000_000), purchaseState, acknowledged, obfuscatedExternalAccountId, verificationSource]
+        [purchaseToken, orderId, uid, packageId, productId, coins, charge.amountMicros, charge.currencyCode, charge.amountSource, purchaseState, acknowledged, obfuscatedExternalAccountId, verificationSource]
       );
       if (insTx.rowCount === 0) {
         const existing = await c.query(`SELECT * FROM iap_transactions WHERE purchase_token = $1`, [purchaseToken]);

@@ -769,11 +769,11 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         return { rowCount: 1, rows: [{ ...u }] };
       }
       if (q.startsWith('INSERT INTO iap_transactions')) {
-        const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
+        const [purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros, currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id, verification_source] = params;
         if (db.iap.has(purchase_token)) return { rowCount: 0, rows: [] };
         const row = {
           purchase_token, order_id, uid, package_id, product_id, coins_credited, amount_micros,
-          currency_code: 'USD', purchase_state, acknowledged, obfuscated_external_account_id,
+          currency_code, amount_source, purchase_state, acknowledged, obfuscated_external_account_id,
           is_voided: false, verification_source
         };
         db.iap.set(purchase_token, row);

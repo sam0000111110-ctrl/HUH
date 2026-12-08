@@ -162,7 +162,11 @@ export async function verifyGooglePlayProductPurchase({
       purchaseState: verified.purchaseState ?? 0,
       acknowledged: verified.acknowledged ?? false,
       obfuscatedExternalAccountId: verified.obfuscatedExternalAccountId || null,
-      verificationSource: verified.verificationSource || 'custom_verifier'
+      verificationSource: verified.verificationSource || 'custom_verifier',
+      // Only what the receipt reports. purchases.products.get has no price field, so this stays null
+      // on a real Google verification and the ledger row is marked as the catalog price instead.
+      chargedAmountMicros: verified.priceAmountMicros != null ? Number(verified.priceAmountMicros) : null,
+      chargedCurrencyCode: verified.priceCurrencyCode || null
     };
   }
 
@@ -210,7 +214,9 @@ export async function verifyGooglePlayProductPurchase({
     purchaseState: purchase.purchaseState,
     acknowledged,
     obfuscatedExternalAccountId: purchase.obfuscatedExternalAccountId || null,
-    verificationSource: 'google_play_androidpublisher_v3'
+    verificationSource: 'google_play_androidpublisher_v3',
+    chargedAmountMicros: purchase.priceAmountMicros != null ? Number(purchase.priceAmountMicros) : null,
+    chargedCurrencyCode: purchase.priceCurrencyCode || null
   };
 }
 

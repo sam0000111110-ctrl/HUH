@@ -157,8 +157,12 @@ CREATE TABLE IF NOT EXISTS iap_transactions (
     package_id TEXT NOT NULL,
     product_id TEXT NOT NULL,
     coins_credited BIGINT NOT NULL CHECK (coins_credited > 0),
+    -- amount_micros is NOT revenue when amount_source is 'catalog_usd': it is our own USD price
+    -- list, not what Google charged. Anything that sums this column must filter on amount_source.
     amount_micros BIGINT NOT NULL DEFAULT 0,
     currency_code TEXT NOT NULL DEFAULT 'USD',
+    amount_source TEXT NOT NULL DEFAULT 'catalog_usd',
+    revenue_micros BIGINT GENERATED ALWAYS AS (CASE WHEN amount_source = 'google_play' THEN amount_micros ELSE 0 END) STORED,
     purchase_state INT NOT NULL,
     acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
     obfuscated_external_account_id TEXT,
