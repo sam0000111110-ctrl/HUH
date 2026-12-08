@@ -78,6 +78,14 @@ data class BackendWalletDto(
     val heldCoins: Int = 0,
     val hostEarningsCoins: Int = 0,
     val subAgentsEarningsCoins: Int = 0,
+    // Provenance: how much of each balance is free to use or to withdraw. Each one is a subset of
+    // the number above it (freeCoinsRemaining <= pointsBalance, and the same for the two earnings
+    // figures), and the server keeps them apart so a figure that cannot be withdrawn is never shown
+    // as if it could. All three are 0 until the server starts writing them, so this DTO can ship
+    // before anything fills them.
+    val freeCoinsRemaining: Int = 0,
+    val hostEarningsWithdrawableCoins: Int = 0,
+    val subAgentsEarningsWithdrawableCoins: Int = 0,
     val reservedPayoutCoins: Int = 0,
     val platformRevenueCoins: Int = 0,
     val totalAccumulatedPoints: Int = 0,

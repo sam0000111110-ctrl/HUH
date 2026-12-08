@@ -161,6 +161,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val userProfile: StateFlow<UserProfile?>
     /** Reserved for payout, from the same wallet response that sets the balance. */
     val reservedPayoutCoins: StateFlow<Int>
+    /** The withdrawable part of the balance, from the same wallet response. Nothing reads it yet. */
+    val freeCoinsRemaining: StateFlow<Int>
+    val hostEarningsWithdrawableCoins: StateFlow<Int>
+    val subAgentsEarningsWithdrawableCoins: StateFlow<Int>
     val transactions: StateFlow<List<PointTransaction>>
     val transactionCount: StateFlow<Int>
     val totalEarned: StateFlow<Long>
@@ -848,6 +852,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             UserProfile()
         )
         reservedPayoutCoins = repository.reservedPayoutCoins.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+        freeCoinsRemaining = repository.freeCoinsRemaining.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+        hostEarningsWithdrawableCoins = repository.hostEarningsWithdrawableCoins.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+        subAgentsEarningsWithdrawableCoins = repository.subAgentsEarningsWithdrawableCoins.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             0
