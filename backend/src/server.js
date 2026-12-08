@@ -12,7 +12,7 @@ import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission } from './authMiddleware.js';
-import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
+import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
 import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
@@ -1444,6 +1444,21 @@ export function createCallServer({
       // ==========================================================
       if (method === 'POST' && pathname === '/api/reports') {
         const body = await readJsonBody(req);
+        // The spam cap lives here and only here. In the store it also refused the emergency stream
+        // stop and the automated moderation block: a viewer who had filed twenty reports could not
+        // stop a broadcast, and a system report stopped being recorded. Urgent reports have no cap
+        // at all, because the sixth child-safety report is the one that must still be heard; they
+        // keep their own priority and triage, and the dedupe below still collapses a double tap.
+        const urgentReport = isChildSafetyReport({ reportType: body.reportType || 'USER_PROFILE', reason: body.reason });
+        const counts = urgentReport ? null : await activeLedger.countReporterReportsToday({ reporterUid: user.uid });
+        if (counts && counts.normal >= MODERATION_REPORTS_PER_DAY) {
+          throw new CallEngineError(
+            'REPORT_DAILY_CAP',
+            'تم بلوغ الحد الأقصى للبلاغات اليومية.',
+            429,
+            { nextAvailableAtMs: counts.dayStartMs + 24 * 60 * 60 * 1000 }
+          );
+        }
         const report = await activeLedger.createModerationReport({
           reportType: body.reportType || 'USER_PROFILE',
           targetUserId: body.targetUserId || null,
