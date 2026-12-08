@@ -16,6 +16,26 @@ const PAID_MEDIA_STAGES = 4;
 // such a key and turn the real charge into a "replay" that moves no coins.
 export const clientKey = (uid, key) => `c:${uid}:${String(key).trim()}`;
 
+// The app sends a sha256 of the device id: 64 hex characters. Every free-coin device cap is guarded
+// by this value, so a request without it used to skip the device ceiling entirely, and one client
+// could farm the daily bonus across accounts. Presence and a plausible shape are required, and
+// nothing here depends on what the id is made of or where the client got it.
+const DEVICE_ID_PATTERN = /^[0-9a-f]{16,128}$/i;
+
+/** The request's device id, or a 400 explaining what is missing. Sends the refusal itself. */
+function requireDeviceId(req, res, sendJson) {
+  const raw = String(req.headers['x-device-id'] || '').trim();
+  if (!raw) {
+    sendJson(res, 400, { error: 'DEVICE_ID_REQUIRED', message: 'كل طلب نقاط مجانية لازم يبعت معرّف الجهاز (x-device-id).' });
+    return null;
+  }
+  if (!DEVICE_ID_PATTERN.test(raw)) {
+    sendJson(res, 400, { error: 'DEVICE_ID_INVALID', message: 'معرّف الجهاز غير صالح.' });
+    return null;
+  }
+  return raw;
+}
+
 /**
  * Wallet, gift and paid-media routes.
  *
@@ -90,15 +110,17 @@ export function createWalletRoutes({
     },
 
     'POST /api/wallet/daily-bonus': async ({ req, res, user, activeLedger }) => {
-      const deviceId = req.headers['x-device-id'] || null;
+      const deviceId = requireDeviceId(req, res, sendJson);
+      if (!deviceId) return;
       const result = await activeLedger.claimDailyBonus({ uid: user.uid, deviceId });
       return sendJson(res, 200, result);
     },
 
     'POST /api/wallet/mission-reward': async ({ req, res, user, activeLedger }) => {
       assertFeatureEnabled(featureFlags.missionRewardsEnabled, 'MISSION_REWARDS_ENABLED', 'مكافآت المهام');
+      const deviceId = requireDeviceId(req, res, sendJson);
+      if (!deviceId) return;
       const body = await readJsonBody(req);
-      const deviceId = req.headers['x-device-id'] || body.deviceId || null;
       const result = await activeLedger.claimMissionReward({
         uid: user.uid,
         missionId: body.missionId,

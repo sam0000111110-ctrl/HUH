@@ -77,6 +77,8 @@ function startWp1Server({
   });
 }
 
+const DEVICE_A = 'aa8032dc2e676a60b983aec94f2d9d041e752a3e4769dd07a3a6d86fc17bb81c';
+
 async function api(baseUrl, method, path, token, body = null, extraHeaders = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
     method,
@@ -108,11 +110,11 @@ test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown,
   try {
     // 1. Unverifiable legacy missions & unverified activity claims are rejected
     for (const badId of ['mission_chat', 'mission_daily_login', 'daily_milestone']) {
-      const r = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: badId });
+      const r = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: badId }, { 'X-Device-Id': DEVICE_A });
       assert.equal(r.status, 400);
       assert.equal(r.json.error, 'INVALID_MISSION');
     }
-    const notVerified = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_stream' });
+    const notVerified = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_stream' }, { 'X-Device-Id': DEVICE_A });
     assert.equal(notVerified.status, 403);
     assert.equal(notVerified.json.error, 'MISSION_NOT_VERIFIED');
 
@@ -128,16 +130,16 @@ test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown,
     assert.equal(joinStream.status, 200);
 
     // 3. u1 claims daily bonus (10) on dev-A -> second account u2 on SAME dev-A blocked by device cooldown (429)
-    const bonusU1 = await api(srv.baseUrl, 'POST', '/api/wallet/daily-bonus', 'u:u1', {}, { 'X-Device-Id': 'device-A' });
+    const bonusU1 = await api(srv.baseUrl, 'POST', '/api/wallet/daily-bonus', 'u:u1', {}, { 'X-Device-Id': DEVICE_A });
     assert.equal(bonusU1.status, 200);
     assert.equal(bonusU1.json.creditedCoins, 10);
 
-    const bonusU2SameDev = await api(srv.baseUrl, 'POST', '/api/wallet/daily-bonus', 'u:u2', {}, { 'X-Device-Id': 'device-A' });
+    const bonusU2SameDev = await api(srv.baseUrl, 'POST', '/api/wallet/daily-bonus', 'u:u2', {}, { 'X-Device-Id': DEVICE_A });
     assert.equal(bonusU2SameDev.status, 429);
     assert.equal(bonusU2SameDev.json.error, 'DAILY_BONUS_DEVICE_COOLDOWN');
 
     // 4. u1 claims mission_stream (10) -> 20/25 daily free coins
-    const mStream = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_stream' }, { 'X-Device-Id': 'device-A' });
+    const mStream = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_stream' }, { 'X-Device-Id': DEVICE_A });
     assert.equal(mStream.status, 200);
     assert.equal(mStream.json.creditedCoins, 10);
 
@@ -148,14 +150,14 @@ test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown,
       idempotencyKey: 'a1_gift_1'
     });
     assert.equal(giftRes.status, 200);
-    const mGift = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_gifts' }, { 'X-Device-Id': 'device-A' });
+    const mGift = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_gifts' }, { 'X-Device-Id': DEVICE_A });
     assert.equal(mGift.status, 200);
     // The gift mission pays less than the rose that earns it, so it cannot fund itself.
     assert.equal(mGift.json.creditedCoins, 3);
 
     // 6. Even with MATCH_COMPLETED activity, u1 has hit the 25-coin daily free cap -> 429
     await srv.ledger.recordServerActivity({ uid: 'u1', activityType: 'MATCH_COMPLETED', count: 1 });
-    const overCap = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_matches' }, { 'X-Device-Id': 'device-A' });
+    const overCap = await api(srv.baseUrl, 'POST', '/api/wallet/mission-reward', 'u:u1', { missionId: 'mission_matches' }, { 'X-Device-Id': DEVICE_A });
     assert.equal(overCap.status, 429);
     assert.equal(overCap.json.error, 'DAILY_REWARD_CAP_REACHED');
 
