@@ -2362,7 +2362,13 @@ export class MemoryLedgerStore {
       }
 
       const membership = this.agencyMemberships.get(recipientUid);
-      const hasAgent = Boolean(membership?.parentAgentUid && this.users.has(membership.parentAgentUid));
+      // A deleted agent earns nothing. The membership row is the contract and stays as the record of
+      // who recruited whom, but paying commission into an account nobody can sign into is money that
+      // leaves the host's sale and reaches no one. The host's share is untouched: the agent's cut
+      // goes where it goes when there is no agent at all.
+      const parentUidForSplit = membership?.parentAgentUid || '';
+      const parentIsGone = Boolean(parentUidForSplit && this.users.get(parentUidForSplit)?.deletedAt);
+      const hasAgent = Boolean(parentUidForSplit && this.users.has(parentUidForSplit) && !parentIsGone);
       const agent = hasAgent ? this._ensureUserSync({ uid: membership.parentAgentUid }) : null;
 
       const split = computeRevenueSplit({
@@ -6293,7 +6299,13 @@ export class PostgresLedgerStore {
       const config = await this._getEconomyConfigTx(c);
       const agMemRes = await c.query(`SELECT parent_agent_uid, commission_percent FROM agency_memberships WHERE uid = $1`, [recipientUid]);
       const parentUid = agMemRes.rows[0]?.parent_agent_uid || null;
-      const agent = parentUid ? await this._ensureUserTx(c, { uid: parentUid }) : null;
+      // A deleted agent earns nothing: the same rule as the memory store. The membership row stays
+      // as the record of the contract; the host's share is untouched because a sale with no agent
+      // sends the agent's cut to the platform instead.
+      const parentGone = parentUid
+        ? (await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [parentUid])).rowCount > 0
+        : false;
+      const agent = parentUid && !parentGone ? await this._ensureUserTx(c, { uid: parentUid }) : null;
 
       const split = computeRevenueSplit({
         cost,
