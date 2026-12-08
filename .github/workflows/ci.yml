@@ -1,7 +1,8 @@
 # One CI for the repo. Every job here is a real check of this project (no stack sniffing):
 #   backend        - Node suite, npm audit, Docker build
 #   firestore-rules- rules tests on the emulator
-#   android        - unit tests, plus lint and the R8 build as diagnostics
+#   android        - unit tests and the Room schema gate
+#   android-static - lint, the R8 release build, and the release client-id check
 #   secret-scan    - gitleaks over the history
 #   hygiene        - merge-conflict markers and a change-impact summary
 #   gate           - "CI gate": one check to require, green only when the jobs above passed
@@ -16,19 +17,10 @@ on:
   # A merge queue, if this repo ever turns one on, runs the same checks on the merged result.
   merge_group:
 
-# Runner routing. GitHub-hosted (ubuntu-latest) is the safe default; the
-# self-hosted WSL runner is only used when repo variable
-# HUH_USE_LOCAL_RUNNER = 1 (Settings -> Secrets and variables -> Actions ->
-# Variables) AND the job cannot be triggered by outside code.
-#
-# This repo is public, and GitHub advises against self-hosted runners on public
-# repos: a fork PR can change workflow files and run arbitrary code on the
-# runner's host. So a job goes to the self-hosted runner only when ALL hold:
-#   - HUH_USE_LOCAL_RUNNER == '1'
-#   - it is not a manual "Run workflow" (always GitHub-hosted)
-#   - the actor is not dependabot (dependency PRs execute third-party code)
-#   - for pull_request events, the head repo is this repo (fork PRs never)
-# Anything else, including every fork PR, runs on GitHub-hosted runners.
+# Every job runs on GitHub-hosted runners. There is no self-hosted runner and no switch
+# to move jobs onto one: this repo is public, and GitHub advises against self-hosted
+# runners on public repos, because a fork PR can change workflow files and run
+# arbitrary code on the runner's host.
 permissions:
   contents: read
 concurrency:
@@ -36,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   backend:
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -51,11 +43,14 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
         working-directory: backend
       - name: Docker build
-        # No Docker socket inside the isolated self-hosted runner container.
-        if: github.runner_environment == 'github-hosted'
+        # Ungated on purpose. This step used to carry `if: github.runner_environment ==
+        # 'github-hosted'`, which is not a GitHub context (`runner.environment` is), so the
+        # expression was always empty and the step never ran: run 47956978226, job
+        # "backend", step 7 "Docker build" = skipped on ubuntu-latest. The image was never
+        # built by CI at all.
         run: docker build -t huh-backend:ci backend
   firestore-rules:
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -70,8 +65,13 @@ jobs:
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js"
+  # The Android build is two jobs so the two halves run at the same time instead of one after
+  # the other. Unit tests are the long pole (795s of a 1208s job in run 47956978226); lint and
+  # the R8 build took 105s and 276s after them in the same job, so nothing started on them until
+  # the tests were done. Both jobs run on a change to app/ or the Gradle files and skip
+  # themselves otherwise, and both restore the same Gradle cache.
   android:
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -163,6 +163,78 @@ jobs:
           if-no-files-found: warn
       # Both are enforced now. They are separate steps on purpose: when they ran as one
       # Gradle invocation, lint failing meant the R8 build never ran at all.
+      - name: Nothing to do
+        if: steps.app_changed.outputs.changed != 'true'
+        run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
+  android-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The change check below diffs against the base commit, so the history has to
+          # be here. This is a few seconds; compiling Compose is minutes.
+          fetch-depth: 0
+      - name: Decide whether Android sources changed
+        id: app_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if git cat-file -e "$base" 2>/dev/null && git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No Android sources changed; nothing for this job to verify."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v6
+        if: steps.app_changed.outputs.changed == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.app_changed.outputs.changed == 'true'
+        with:
+          gradle-version: 9.3.1
+          # Keep the Gradle home between runs and prune what the build no longer uses, so
+          # a warm cache stays a cache instead of growing into a download every time.
+          cache-cleanup: on-success
+      # The wrapper is committed (gradlew, gradlew.bat, gradle-wrapper.jar) so a clean clone builds
+      # without a local Gradle. This is the only step that proves the wrapper itself works: the
+      # script, the jar and the pinned distribution. The build steps below go through the same
+      # wrapper, so what passes here is what a developer runs locally.
+      - name: Gradle wrapper resolves its pinned distribution
+        if: steps.app_changed.outputs.changed == 'true'
+        run: ./gradlew --version
+      # The real Firebase config is a repository secret, never a file. Until the secret exists the
+      # job writes a placeholder with an obviously fake project, which is enough to compile and to
+      # run the unit tests (they never talk to Firebase).
+      - name: google-services.json (repository secret, else placeholder)
+        if: steps.app_changed.outputs.changed == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Wrote app/google-services.json from the repository secret."
+            exit 0
+          fi
+          echo "No GOOGLE_SERVICES_JSON secret; writing the CI placeholder."
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
       - name: Lint (enforced)
         if: steps.app_changed.outputs.changed == 'true'
         run: ./gradlew :app:lintDebug --no-daemon --build-cache
@@ -214,8 +286,9 @@ jobs:
       - name: Nothing to do
         if: steps.app_changed.outputs.changed != 'true'
         run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
+
   secret-scan:
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' || vars.HUH_USE_LOCAL_RUNNER != '1' || github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","linux","huh-ci"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -334,7 +407,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [backend, firestore-rules, android, secret-scan, hygiene, postgres-money]
+    needs: [backend, firestore-rules, android, android-static, secret-scan, hygiene, postgres-money]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
