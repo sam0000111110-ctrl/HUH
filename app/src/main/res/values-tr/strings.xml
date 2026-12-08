@@ -261,6 +261,7 @@
     <string name="pchat_image_preview">Görsel önizleme</string>
     <string name="pchat_coin_price">Jeton fiyatı</string>
     <string name="pchat_price_out_of_range">%1$d ile %2$d puan arasında bir fiyat girin</string>
+    <string name="pchat_video_duration_invalid">Video %1$d ile %2$d saniye arasında olmalı. Başka bir klip seçin.</string>
     <string name="pchat_image_process_failed">Seçilen görsel işlenemedi.</string>
     <string name="pchat_preparing">Hazırlanıyor...</string>
     <string name="pchat_send_now">Şimdi gönder</string>

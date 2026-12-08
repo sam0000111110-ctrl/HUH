@@ -261,6 +261,7 @@
     <string name="pchat_image_preview">Image preview</string>
     <string name="pchat_coin_price">Coin price</string>
     <string name="pchat_price_out_of_range">Enter a price between %1$d and %2$d points</string>
+    <string name="pchat_video_duration_invalid">The video must be between %1$d and %2$d seconds long. Choose another clip.</string>
     <string name="pchat_image_process_failed">Couldn\'t process the selected image.</string>
     <string name="pchat_preparing">Preparing...</string>
     <string name="pchat_send_now">Send now</string>
