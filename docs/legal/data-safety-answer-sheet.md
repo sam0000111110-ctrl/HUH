@@ -58,6 +58,6 @@ Location (no permission, `app/src/main/AndroidManifest.xml`; location SDK commen
 - **Target audience:** 18 and over only. Do not opt into child-directed or mixed audiences.
 - **Ads:** none.
 - **User-generated content:** yes. In-app report and block exist (`moderation_reports`, `user_blocks`), and moderators act on reports. The listing needs a moderation contact `[[SUPPORT EMAIL]]`.
-- **Permissions and why:** CAMERA and RECORD_AUDIO for calls and voice notes. FOREGROUND_SERVICE_MICROPHONE and FOREGROUND_SERVICE_CAMERA keep a call alive in the background. POST_NOTIFICATIONS for calls and messages. BLUETOOTH_CONNECT for headsets. USE_FULL_SCREEN_INTENT for incoming-call screens, which Play needs justified in the console as a calling app. `app/src/main/AndroidManifest.xml:5-16`
+- **Permissions and why:** CAMERA and RECORD_AUDIO for calls and voice notes. FOREGROUND_SERVICE_MICROPHONE and FOREGROUND_SERVICE_CAMERA keep a call alive in the background. POST_NOTIFICATIONS for calls and messages. USE_FULL_SCREEN_INTENT for incoming-call screens, which Play needs justified in the console as a calling app. `app/src/main/AndroidManifest.xml:5-16`
 - **Financial features:** coins and an optional subscription bought through Google Play billing. No withdrawals, no loans, no crypto.
 - **Gambling:** none. Coins buy features and gifts, not chance.

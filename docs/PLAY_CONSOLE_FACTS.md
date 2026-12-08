@@ -17,7 +17,7 @@ Read from `app/src/main/AndroidManifest.xml`, `app/build.gradle.kts` and the app
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Talk to the backend and Firebase | no |
 | `CAMERA` | Video calls and live streams. Optional hardware (`uses-feature camera required=false`) | no, runtime request |
 | `RECORD_AUDIO` | Voice and video calls, voice notes | no, runtime request |
-| `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH_CONNECT` | Route call audio, including to a headset | no |
+| `MODIFY_AUDIO_SETTINGS` | Route call audio | no |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA` | Keep an active call alive in the background. One service, `CallForegroundService`, type `microphone|camera`, started only for a live call and stopped when it ends | **yes**: foreground service types, with a short video of the in-call notification |
 | `WAKE_LOCK` | Hold the CPU during a call, only when the `osSurvival` flag is on | no |
 | `POST_NOTIFICATIONS` | Incoming call and message alerts | runtime request |

@@ -44,7 +44,6 @@ Not collected, do not declare: location (no location permission in the manifest)
 - `CAMERA`, `RECORD_AUDIO`: a video or voice call, and voice notes.
 - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA`: keep an active call alive when the app is in the background. Play requires the foreground service declaration to describe exactly this.
 - `POST_NOTIFICATIONS`: incoming call and message alerts.
-- `BLUETOOTH_CONNECT`: route call audio to a headset.
 - `WAKE_LOCK`, `VIBRATE`, `MODIFY_AUDIO_SETTINGS`, `INTERNET`, `ACCESS_NETWORK_STATE`: calls and networking.
 
 ## Other App content answers
