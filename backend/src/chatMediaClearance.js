@@ -16,6 +16,7 @@
 // the admin SDK, and `firestore.rules` refuses every client write to it.
 import { MODERATION_STATUS } from './moderationService.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
+import { cascadeConfirmedChatMediaViolation } from './chatMediaViolation.js';
 import { DEVSTORAGE_SCOPE, PAID_MEDIA_PREFIX, paidTierObjectPath } from './paidMediaDelivery.js';
 import { signStorageUrl } from './signedMediaUrl.js';
 
@@ -56,6 +57,8 @@ export async function resolveChatMediaReview({
   details = '',
   decision = '',
   sellerUid = '',
+  ledger = null,
+  actorUid = 'system',
   nowMs = Date.now()
 } = {}) {
   const ids = chatMediaIdsFromDetails(details);
@@ -71,6 +74,15 @@ export async function resolveChatMediaReview({
   const objectPath = String(protectedDoc?.fields?.mediaStoragePath || '').trim();
 
   if (norm === 'CONFIRMED') {
+    // With a ledger the confirmation is the whole event: takedown of the gated object and the
+    // delivered copies, the tombstone, and every buyer refunded. Without one (a caller that has no
+    // money in hand) it is only the removal, as before.
+    let cascade = null;
+    if (ledger) {
+      cascade = await cascadeConfirmedChatMediaViolation({
+        adminBridge, fetchImpl, ledger, chatId: ids.chatId, messageId: ids.messageId, actorUid
+      }).catch((err) => ({ removed: false, reason: 'CASCADE_FAILED', error: String(err?.message || err) }));
+    }
     const deleted = objectPath ? await removeUpload({ adminBridge, fetchImpl, bucket, objectPath }) : false;
     if (typeof adminBridge.setDocument === 'function') {
       await adminBridge
@@ -81,7 +93,7 @@ export async function resolveChatMediaReview({
     if (typeof adminBridge.deleteDocument === 'function') {
       await adminBridge.deleteDocument({ path: clearancePath(ids.chatId, ids.messageId) }).catch(() => {});
     }
-    return { applied: true, cleared: false, deleted, ...ids };
+    return { applied: true, cleared: false, deleted, ...(cascade ? { cascade } : {}), ...ids };
   }
 
   if (typeof adminBridge.setDocument !== 'function') return { applied: false, reason: 'NO_WRITE', ...ids };
