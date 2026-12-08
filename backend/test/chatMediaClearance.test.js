@@ -1,0 +1,298 @@
+// Chat media moderation, second shape: the seller's paid upload is scored before it can be sold.
+//
+// The first shape gated the media-url route, which only ever runs after a buyer has paid, so a
+// blocked verdict there would delete something someone was charged for. Here the gate is at upload:
+// no clearance document, no purchase. The flag off has to leave the unlock route exactly as it is,
+// which is the first test.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+import { resolveChatMediaReview, isChatMediaCleared } from '../src/chatMediaClearance.js';
+
+const CHAT = 'buyerA_seller';
+const BUCKET = 'bucket-1';
+const PRICE = 100;
+const paidUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2Fseller%2Fm1.jpg?alt=media`;
+
+function fakeBridge({ docs = {} } = {}) {
+  const store = new Map(Object.entries(docs));
+  return {
+    store,
+    async getDocument({ path }) {
+      return store.has(path)
+        ? { configured: true, exists: true, fields: { ...store.get(path) } }
+        : { configured: true, exists: false, fields: {} };
+    },
+    async setDocument({ path, fields = {}, merge = true } = {}) {
+      const existing = merge ? { ...(store.get(path) || {}) } : {};
+      store.set(path, { ...existing, ...fields });
+      return { configured: true, ok: true };
+    },
+    getProjectId: () => 'demo-proj',
+    getStorageBucket: () => BUCKET,
+    getStorageSigner: () => ({ clientEmail: 'signer@huh-test.iam.gserviceaccount.com', privateKey: PRIVATE_KEY }),
+    async getAccessTokenForScope() {
+      return 'storage-token';
+    }
+  };
+}
+
+import crypto from 'node:crypto';
+const PRIVATE_KEY = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+function fixtures() {
+  return {
+    [`private_chats/${CHAT}/protected/m1`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      mediaUri: paidUrl,
+      mediaStoragePath: 'paid_media/seller/m1.jpg',
+      mediaPriceCoins: PRICE
+    },
+    [`private_chats/${CHAT}/messages/m1`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      hasPaidMedia: true,
+      isUnlocked: false
+    }
+  };
+}
+
+function providerReturning(result, { calls = [], fail = false } = {}) {
+  return {
+    name: 'fake_image_provider',
+    estimatedCostPerSampleUsd: 0.0015,
+    async inspect({ imageUrl }) {
+      calls.push(imageUrl);
+      if (fail) throw new Error('provider unreachable');
+      return result;
+    }
+  };
+}
+
+async function setup({ flag = null, provider = null } = {}) {
+  const bridge = fakeBridge({ docs: fixtures() });
+  const deleted = [];
+  const env = {
+    LIVEKIT_URL: 'wss://t.local',
+    LIVEKIT_API_KEY: 'k',
+    LIVEKIT_API_SECRET: 's-12345678901234567890',
+    PAID_MEDIA_ENABLED: 'true'
+  };
+  if (flag !== null) env.CHAT_MEDIA_MODERATION_ENABLED = flag;
+  const { server, getLedger } = createCallServer({
+    env,
+    tokenVerifier: async (t) => ({
+      'u:buyerA': { uid: 'buyerA', name: 'B', email: 'b@huh.app', isAdmin: false },
+      'u:seller': { uid: 'seller', name: 'S', email: 's@huh.app', isAdmin: false }
+    }[t] || null),
+    firebaseAdminBridge: bridge,
+    fetchImpl: async (url, init) => {
+      if (init && init.method === 'DELETE') {
+        deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
+        return new Response('', { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    },
+    moderationProvider: provider,
+    paidMediaDeliverer: async () => ({ delivered: true, mediaUri: `${paidUrl}&copy=1` })
+  });
+  const ledger = await getLedger();
+  for (const uid of ['seller', 'buyerA']) {
+    await ledger.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1994-06-15', acceptedTermsAt: 10, acceptedPrivacyAt: 10 });
+    await ledger.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+  }
+  await ledger.creditPlayPurchase({ uid: 'buyerA', packageId: 'pkg', productId: 'ayer_coins_100', coinsCredited: 500, priceUsd: 1, purchaseToken: 'pt_buyerA' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, token, body) => fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body)
+  });
+  const verify = (token = 'u:seller') => post('/api/chat/media-verify', token, { chatId: CHAT, messageId: 'm1' });
+  const unlock = () => post('/api/paid-media/unlock', 'u:buyerA', { chatId: CHAT, messageId: 'm1' });
+  const balance = async (uid) => (await ledger.ensureUser({ uid })).wallet.pointsBalance;
+  const close = () => new Promise((r) => server.close(r));
+  return { bridge, deleted, ledger, verify, unlock, balance, close };
+}
+
+test('with the flag off a purchase needs no clearance, and nothing is scored', async () => {
+  const calls = [];
+  const s = await setup({ provider: providerReturning({ verdict: 'BLOCKED', riskScore: 0.99, labels: ['adult'], details: 'x' }, { calls }) });
+  try {
+    const before = await s.balance('buyerA');
+    const res = await s.unlock();
+    assert.equal(res.status, 200, await res.text());
+    assert.equal(await s.balance('buyerA'), before - PRICE);
+    assert.equal(calls.length, 0, 'the provider is never asked with the flag off');
+    assert.equal(s.bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
+    assert.equal(s.deleted.length, 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test('with the flag off the verify route is closed, so nothing can be scored by accident', async () => {
+  const s = await setup();
+  try {
+    const res = await s.verify();
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'FEATURE_DISABLED');
+  } finally {
+    await s.close();
+  }
+});
+
+test('with the flag on, an unscored image cannot be bought', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'CLEAN', riskScore: 0.05, labels: [], details: 'x' }) });
+  try {
+    const before = await s.balance('buyerA');
+    const res = await s.unlock();
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error, 'MEDIA_NOT_CLEARED');
+    assert.equal(await s.balance('buyerA'), before, 'nothing is charged for an image that was never scored');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a clean upload is cleared, and only then can it be bought', async () => {
+  const calls = [];
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'CLEAN', riskScore: 0.05, labels: [], details: 'FAKE_CLEAN' }, { calls }) });
+  try {
+    const verified = await s.verify();
+    assert.equal(verified.status, 200, await verified.text());
+    const clearance = s.bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
+    assert.equal(clearance.cleared, true);
+    assert.equal(clearance.verdict, 'CLEAN');
+    assert.equal(clearance.sellerUid, 'seller');
+    // The provider scored the gated object, through a URL of our own making.
+    assert.equal(calls.length, 1);
+    assert.match(decodeURIComponent(calls[0]), /paid_media\/seller\/m1\.jpg/);
+    assert.match(calls[0], /X-Goog-Signature/);
+    const before = await s.balance('buyerA');
+    const res = await s.unlock();
+    assert.equal(res.status, 200, await res.text());
+    assert.equal(await s.balance('buyerA'), before - PRICE);
+    const samples = await s.ledger.listModerationSamples('ALL');
+    assert.equal(samples.length, 1);
+    assert.equal(samples[0].sampleType, 'CHAT_MEDIA');
+    assert.match(samples[0].details, /chat=buyerA_seller;message=m1;stage=UPLOAD/);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a blocked upload is deleted, marked on the seller side, and never cleared', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'BLOCKED', riskScore: 0.98, labels: ['adult:VERY_LIKELY'], details: 'FAKE_BLOCKED' }) });
+  try {
+    const res = await s.verify();
+    assert.equal(res.status, 403);
+    const body = await res.json();
+    assert.equal(body.error, 'CHAT_MEDIA_MODERATION_BLOCKED');
+    assert.deepEqual(s.deleted, ['paid_media/seller/m1.jpg'], 'the bytes leave Storage');
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
+    assert.equal(s.bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false, 'no clearance for a blocked image');
+    const queue = await s.ledger.listModerationSamples('QUEUE');
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].status, 'BLOCKED');
+    assert.doesNotMatch(queue[0].details, /https?:|base64/i);
+    const before = await s.balance('buyerA');
+    assert.equal((await s.unlock()).status, 409, 'and it still cannot be bought');
+    assert.equal(await s.balance('buyerA'), before);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a flagged upload is cleared to sell and queued for a human', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'FLAGGED', riskScore: 0.6, labels: ['racy:POSSIBLE'], details: 'FAKE_FLAGGED' }) });
+  try {
+    const res = await s.verify();
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).verdict, 'FLAGGED');
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`).cleared, true);
+    const queue = await s.ledger.listModerationSamples('QUEUE');
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].status, 'FLAGGED');
+    assert.equal((await s.unlock()).status, 200);
+  } finally {
+    await s.close();
+  }
+});
+
+test('an upload the provider could not score is never cleared', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning(null, { fail: true }) });
+  try {
+    const res = await s.verify();
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'CHAT_MEDIA_MODERATION_UNAVAILABLE');
+    assert.equal(s.bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
+    assert.equal((await s.unlock()).status, 409);
+    const queue = await s.ledger.listModerationSamples('QUEUE');
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].status, 'PENDING_MANUAL_REVIEW');
+  } finally {
+    await s.close();
+  }
+});
+
+test('the buyer cannot clear someone else\'s upload', async () => {
+  const s = await setup({ flag: 'true', provider: providerReturning({ verdict: 'CLEAN', riskScore: 0.05, labels: [], details: 'x' }) });
+  try {
+    const res = await s.verify('u:buyerA');
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, 'NOT_THE_SELLER');
+    assert.equal(s.bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
+  } finally {
+    await s.close();
+  }
+});
+
+test('an admin approval makes a queued image sellable', async () => {
+  const bridge = fakeBridge({ docs: fixtures() });
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    bucket: BUCKET,
+    details: `clean;chat=${CHAT};message=m1;stage=UPLOAD`,
+    decision: 'APPROVED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.cleared, true);
+  assert.equal(await isChatMediaCleared({ adminBridge: bridge, chatId: CHAT, messageId: 'm1' }), true);
+  const written = bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
+  assert.equal(written.verdict, 'ADMIN_APPROVED');
+  assert.equal(written.objectPath, 'paid_media/seller/m1.jpg');
+  assert.equal(written.sellerUid, 'seller');
+});
+
+test('an admin confirmation takes a flagged image off sale', async () => {
+  const docs = fixtures();
+  docs[`private_chats/${CHAT}/media_cleared/m1`] = { cleared: true, verdict: 'FLAGGED' };
+  const bridge = fakeBridge({ docs });
+  const removed = [];
+  bridge.deleteDocument = async ({ path }) => {
+    bridge.store.delete(path);
+    return { ok: true };
+  };
+  const fetchImpl = async (url, opts = {}) => {
+    removed.push(`${opts.method || 'GET'} ${String(url).split('?')[0]}`);
+    return { ok: true, status: 204, text: async () => '', json: async () => ({}) };
+  };
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    fetchImpl,
+    bucket: BUCKET,
+    details: `chat=${CHAT};message=m1;stage=UPLOAD`,
+    decision: 'CONFIRMED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.cleared, false);
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
+  assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
+  assert.equal(removed.length, 1);
+  assert.match(removed[0], /^DELETE /);
+});
