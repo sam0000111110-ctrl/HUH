@@ -89,6 +89,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import com.example.R
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,6 +123,18 @@ internal const val MAX_PAID_MEDIA_PRICE_COINS = 1000
  * empty field sold the image at 50 coins and an overflowing one did the same, so the seller got a
  * price nobody typed (H31). A field that names no price now names no price.
  */
+/**
+ * The window a paid video may sit in, and the same numbers the picker label promises the seller.
+ * Nothing checked them before: the dialog accepted whatever clip the picker returned, so a buyer
+ * could pay for four seconds and receive a minute (H32).
+ */
+internal const val MIN_PAID_VIDEO_MS = 4_000L
+internal const val MAX_PAID_VIDEO_MS = 30_000L
+
+/** True only for a clip whose length is known and inside the promised window. */
+internal fun paidVideoDurationIsAcceptable(durationMs: Long?): Boolean =
+    durationMs != null && durationMs in MIN_PAID_VIDEO_MS..MAX_PAID_VIDEO_MS
+
 internal fun paidMediaPriceOrNull(input: String): Int? {
     val parsed = input.trim().toIntOrNull() ?: return null
     return if (parsed in 1..MAX_PAID_MEDIA_PRICE_COINS) parsed else null
@@ -134,10 +147,33 @@ fun SendPaidMediaDialog(
     videoEnabled: Boolean = false,
     onSendVideo: ((videoUri: android.net.Uri, priceCoins: Int) -> Unit)? = null
 ) {
+    val context = LocalContext.current
     var selectedVideoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var videoDurationError by remember { mutableStateOf(false) }
     val videoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri -> selectedVideoUri = uri }
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val durationMs = runCatching {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull()
+            } finally {
+                retriever.release()
+            }
+        }.getOrNull()
+        if (paidVideoDurationIsAcceptable(durationMs)) {
+            selectedVideoUri = uri
+            videoDurationError = false
+        } else {
+            // A clip whose length cannot be read is refused too: the promise is the window, and an
+            // unknown length cannot be inside it.
+            selectedVideoUri = null
+            videoDurationError = true
+        }
+    }
     var priceStr by remember { mutableStateOf("50") }
     var selectedMediaUri by remember { mutableStateOf<String?>(null) }
     var mediaError by remember { mutableStateOf<String?>(null) }
@@ -196,6 +232,19 @@ fun SendPaidMediaDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+
+                if (videoDurationError) {
+                    Text(
+                        text = stringResource(
+                            R.string.pchat_video_duration_invalid,
+                            MIN_PAID_VIDEO_MS / 1000,
+                            MAX_PAID_VIDEO_MS / 1000
+                        ),
+                        color = HuhTheme.colors.error,
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("pchat_video_duration_error")
+                    )
                 }
 
                 if (selectedMediaUri != null) {
