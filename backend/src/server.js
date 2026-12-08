@@ -1414,6 +1414,85 @@ export function createCallServer({
       // ==========================================================
       // Real Matchmaking Queue (Hold -> Capture / Release) & LiveKit Broadcast Rooms
       // ==========================================================
+      // Friend requests. The identity in the document is the profile's, never the sender's
+      // typing: the recipient's card shows that name as the person's real profile, so a request
+      // that carried a name the sender invented would be an impersonation path (H51). The only
+      // field this route reads from the body is the target.
+      if (method === 'POST' && pathname === '/api/friends/requests') {
+        const body = await readJsonBody(req);
+        await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        const targetUid = String(body.targetUid || '').trim();
+        if (!targetUid) {
+          throw new CallEngineError('MISSING_TARGET', 'معرّف المستخدم مطلوب', 400);
+        }
+        if (targetUid === user.uid) {
+          throw new CallEngineError('INVALID_FRIEND_TARGET', 'لا يمكن إرسال طلب صداقة لنفسك', 400);
+        }
+        const [myBlocks, theirBlocks] = await Promise.all([
+          activeLedger.getBlockedUsers(user.uid),
+          activeLedger.getBlockedUsers(targetUid)
+        ]);
+        if (myBlocks.includes(targetUid) || theirBlocks.includes(user.uid)) {
+          throw new CallEngineError('FRIEND_REQUEST_BLOCKED', 'لا يمكن إرسال طلب صداقة لهذا المستخدم', 403);
+        }
+        // Both identities come from the profile documents, which only their owners may write
+        // (firestore.rules, isSafeUserSelfCreate/isSafeUserSelfUpdate).
+        const profileIdentity = async (uid) => {
+          let fields = {};
+          try {
+            const doc = await adminBridge.getDocument({ path: `users/${uid}` });
+            if (doc?.exists) fields = doc.fields || {};
+          } catch {
+            fields = {};
+          }
+          return {
+            exists: Boolean(fields && Object.keys(fields).length > 0),
+            name: String(fields.displayName || '').trim().slice(0, 80),
+            country: String(fields.country || fields.countryCode || '').trim().slice(0, 80)
+          };
+        };
+        const [mine, theirs] = await Promise.all([profileIdentity(user.uid), profileIdentity(targetUid)]);
+        if (!theirs.exists) {
+          throw new CallEngineError('FRIEND_TARGET_NOT_FOUND', 'هذا المستخدم غير موجود', 404);
+        }
+        // Same shape and defaults the app wrote before this endpoint existed, so switching the
+        // client over changes only where the identity comes from.
+        const myName = mine.name || String(user.name || '').trim().slice(0, 80) || 'مستخدم HUH';
+        const myCountry = mine.country || 'العالم';
+        const theirName = theirs.name || 'مستخدم HUH';
+        const theirCountry = theirs.country || 'العالم';
+        const now = new Date();
+        await adminBridge.setDocument({
+          path: `users/${user.uid}/friends/${targetUid}`,
+          fields: {
+            name: theirName,
+            country: theirCountry,
+            status: 'PENDING_OUTGOING',
+            lastMessage: 'تم إرسال طلب الصداقة',
+            isOnline: true,
+            updatedAt: now
+          }
+        });
+        await adminBridge.setDocument({
+          path: `users/${targetUid}/friends/${user.uid}`,
+          fields: {
+            name: myName,
+            country: myCountry,
+            status: 'PENDING_INCOMING',
+            lastMessage: 'يرغب في إضافتك كصديق',
+            isOnline: true,
+            updatedAt: now
+          }
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          targetUid,
+          // What the request now says about the sender, so the app can show the truth rather
+          // than the dialog's guess.
+          sender: { name: myName, country: myCountry }
+        });
+      }
+
       if (method === 'POST' && pathname === '/api/match/join') {
         const body = await readJsonBody(req);
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
