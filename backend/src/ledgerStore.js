@@ -7160,6 +7160,11 @@ export class PostgresLedgerStore {
          WHERE uid = $4 RETURNING *`,
         [held, backToSubAgents, backToHost, uid]
       );
+      // The request row carries the uid, so the wallet exists; a missing one is a broken account, not
+      // a crash inside the mapper. Refuse it plainly instead.
+      if (wUpd.rowCount === 0) {
+        throw new CallEngineError('WALLET_NOT_FOUND', 'محفظة الحساب غير موجودة', 404);
+      }
       const wAfter = this._mapWallet(wUpd.rows[0]);
 
       if (backToSubAgents > 0) {

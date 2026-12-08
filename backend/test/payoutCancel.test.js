@@ -263,3 +263,26 @@ test('the cancel route has its own strict budget: the eleventh call in an hour i
     await new Promise((r) => server.close(r));
   }
 });
+
+test('a missing wallet is a plain refusal, not a crash in the mapper', async () => {
+  const client = {
+    release() {},
+    async query(q, params = []) {
+      const sql = String(q).trim();
+      if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
+      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) {
+        return { rowCount: 1, rows: [{ id: 'r1', uid: 'host_pg', amount_coins: 380, from_sub_agents_coins: 0, from_host_coins: 500, status: 'PENDING_REVIEW', earliest_review_at: new Date(0).toISOString() }] };
+      }
+      if (sql.startsWith('UPDATE wallet_accounts')) return { rowCount: 0, rows: [] };
+      throw new Error(`unhandled SQL: ${sql}`);
+    }
+  };
+  const store = new PostgresLedgerStore({
+    pool: { query: (q, p) => client.query(q, p), connect: async () => client },
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'k'.repeat(32) }
+  });
+  await assert.rejects(
+    () => store.cancelPayoutRequest({ uid: 'host_pg', requestId: 'r1' }),
+    (err) => err.code === 'WALLET_NOT_FOUND' && err.statusCode === 404
+  );
+});
