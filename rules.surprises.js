@@ -39,12 +39,18 @@ async function check(label, expect, fn) {
     getDoc(doc(db(CAROL), "private_chats", chatId, "messages", "m1")));
   await check("participant get their own message doc", true, () =>
     getDoc(doc(db(ALICE), "private_chats", chatId, "messages", "m1")));
-  // DENIED TODAY, ON PURPOSE. The app's thread listener asks for the chat's messages ordered by
-  // timestamp with no filter, and a rule cannot prove a whole unfiltered query is hers: the rule
-  // reads participantIds, so the query has to name it. The client switch to whereArrayContains is
-  // the fix; when it lands this expectation goes back to true and this line flags that.
-  await check("participant LISTEN query on own thread (orderBy timestamp, limitToLast) - what the app does", false, () =>
+  // The rule reads participantIds, so a query can only be proven against it if the query names that
+  // field. The unfiltered shape stays refused on purpose: it is the shape that shipped a thread
+  // nobody could open, and this row is what would catch a client that dropped the filter again.
+  await check("participant LISTEN query on own thread (orderBy timestamp, limitToLast, no filter) - the old shape", false, () =>
     getDocs(query(collection(db(ALICE), "private_chats", chatId, "messages"), orderBy("timestamp"), limitToLast(200))));
+  await check("participant LISTEN query on own thread (whereArrayContains participantIds, orderBy timestamp) - what the app does", true, () =>
+    getDocs(query(
+      collection(db(ALICE), "private_chats", chatId, "messages"),
+      where("participantIds", "array-contains", ALICE),
+      orderBy("timestamp"),
+      limitToLast(200)
+    )));
   // The pairing rule: the chat id has to be the two uids in the message, so a stranger cannot file
   // one into another pair's conversation.
   await check("stranger writes a message into ALICE_BOB chatId, listing themself + alice", false, () =>

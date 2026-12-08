@@ -803,8 +803,12 @@ class FirestoreChatService(private val context: Context) {
         val chatId = privateChatId(myUid, friendUid)
         val path = "private_chats/$chatId/messages"
         // Same bound as the match chat: only the newest window stays live.
+        // The rule proves the read from the document's own participantIds, and a rule can only be
+        // proven for a query that names the field it reads. Without this filter the whole thread is
+        // denied, not just the other person's messages.
         val reg = fs.collection("private_chats").document(chatId)
             .collection("messages")
+            .whereArrayContains("participantIds", authUid)
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .limitToLast(PRIVATE_CHAT_WINDOW)
             .addSnapshotListener { snapshot, error ->
