@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Zentrale Admin-Konsole</string>
     <string name="agency_admin_center_body">Dieses Panel erlaubt es dir als App-Team, die Agenturprovision auf Host- und Unteragenten-Einnahmen ohne App-Update festzulegen.</string>
     <string name="agency_commission_ratio">Festgelegte Agenturprovision:</string>
+    <string name="agency_payout_hold_label">Auszahlungssperre:</string>
+    <string name="agency_payout_hold_value">%1$d Stunden</string>
+    <string name="agency_payout_hold_unpublished">Vom Server nicht veröffentlicht</string>
     <string name="agency_commission_min" formatted="false">5 % (Minimum)</string>
     <string name="agency_commission_max" formatted="false">35% (mindestens 15 % für die Plattform)</string>
     <string name="agency_clips_title">4-Sekunden-Stream-Clips verwalten (hinter dem Globus)</string>

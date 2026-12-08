@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Konsol admin pusat</string>
     <string name="agency_admin_center_body">Panel ini memungkinkan Anda sebagai tim aplikasi mengatur komisi agensi atas pemasukan host dan sub-agen tanpa pembaruan aplikasi.</string>
     <string name="agency_commission_ratio">Tarif komisi agensi:</string>
+    <string name="agency_payout_hold_label">Tahanan pembayaran:</string>
+    <string name="agency_payout_hold_value">%1$d jam</string>
+    <string name="agency_payout_hold_unpublished">Tidak dikirim oleh server</string>
     <string name="agency_commission_min" formatted="false">5% (minimum)</string>
     <string name="agency_commission_max" formatted="false">35% (menyisakan ≥15% untuk platform)</string>
     <string name="agency_clips_title">Kelola klip siaran 4 detik (di balik globe)</string>

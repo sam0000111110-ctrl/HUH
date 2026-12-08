@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Центральная админ-консоль</string>
     <string name="agency_admin_center_body">Панель позволяет вам как команде приложения задавать комиссию агентства с доходов ведущих и субагентов без обновления приложения.</string>
     <string name="agency_commission_ratio">Ставка комиссии агентства:</string>
+    <string name="agency_payout_hold_label">Удержание выплаты:</string>
+    <string name="agency_payout_hold_value">%1$d ч</string>
+    <string name="agency_payout_hold_unpublished">Сервер не передал значение</string>
     <string name="agency_commission_min" formatted="false">5 % (минимум)</string>
     <string name="agency_commission_max" formatted="false">35% (не менее 15 % платформе)</string>
     <string name="agency_clips_title">Управление клипами 4 секунды (за глобусом)</string>

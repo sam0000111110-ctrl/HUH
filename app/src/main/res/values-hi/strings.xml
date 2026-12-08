@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">केंद्रीय एडमिन कंसोल</string>
     <string name="agency_admin_center_body">यह पैनल आपको ऐप टीम के रूप में होस्ट और सब-एजेंट कमाई पर एजेंसी कमीशन ऐप अपडेट के बिना तय करने देता है।</string>
     <string name="agency_commission_ratio">एजेंसी कमीशन दर:</string>
+    <string name="agency_payout_hold_label">भुगतान होल्ड:</string>
+    <string name="agency_payout_hold_value">%1$d घंटे</string>
+    <string name="agency_payout_hold_unpublished">सर्वर ने यह नहीं भेजा</string>
     <string name="agency_commission_min" formatted="false">5% (न्यूनतम)</string>
     <string name="agency_commission_max" formatted="false">35% (प्लेटफ़ॉर्म के लिए ≥15% छोड़कर)</string>
     <string name="agency_clips_title">4 सेकंड के स्ट्रीम क्लिप प्रबंधित करें (ग्लोब के पीछे)</string>

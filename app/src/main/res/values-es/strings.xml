@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Consola central de administración</string>
     <string name="agency_admin_center_body">Este panel te permite, como equipo de la app, fijar la comisión de agencia sobre las ganancias de anfitriones y subagentes sin actualizar la app.</string>
     <string name="agency_commission_ratio">Tasa de comisión de agencia:</string>
+    <string name="agency_payout_hold_label">Retención del pago:</string>
+    <string name="agency_payout_hold_value">%1$d horas</string>
+    <string name="agency_payout_hold_unpublished">El servidor no lo publica</string>
     <string name="agency_commission_min" formatted="false">5 % (mínimo)</string>
     <string name="agency_commission_max" formatted="false">35% (dejando ≥15% para la plataforma)</string>
     <string name="agency_clips_title">Gestionar los clips de 4 segundos (detrás del globo)</string>
