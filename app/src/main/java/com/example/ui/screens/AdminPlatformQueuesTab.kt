@@ -953,6 +953,7 @@ private fun BadgeLevelsEditorCard(
     var viewsInputs by remember(levels) {
         mutableStateOf(levels.associate { it.level to it.minTotalViews.toString() })
     }
+    var thresholdInputError by remember(levels) { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1016,12 +1017,21 @@ private fun BadgeLevelsEditorCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(
                     onClick = {
-                        val updated = levels.map { lvl ->
+                        // A cleared box is not a threshold of zero: zero makes the level attainable
+                        // by every account. Nothing is saved until every box holds a number.
+                        val hours = levels.map { badgeThresholdInput(hoursInputs[it.level]) }
+                        val views = levels.map { badgeThresholdInput(viewsInputs[it.level]) }
+                        if (hours.any { it == null } || views.any { it == null }) {
+                            thresholdInputError = true
+                            return@Button
+                        }
+                        val updated = levels.mapIndexed { i, lvl ->
                             lvl.copy(
-                                minBroadcastSeconds = ((hoursInputs[lvl.level] ?: "0").toLongOrNull() ?: 0L) * 3600L,
-                                minTotalViews = (viewsInputs[lvl.level] ?: "0").toLongOrNull() ?: 0L
+                                minBroadcastSeconds = hours[i]!! * 3600L,
+                                minTotalViews = views[i]!!
                             )
                         }
+                        thresholdInputError = false
                         onSave(updated)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
@@ -1032,6 +1042,15 @@ private fun BadgeLevelsEditorCard(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(stringResource(R.string.admq_save_badges), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                if (thresholdInputError) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.admq_badge_threshold_required),
+                        color = Color(0xFFFF5252),
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("badge_levels_threshold_error")
+                    )
                 }
             }
         }
@@ -1170,3 +1189,12 @@ private fun EmptyQueueCard(title: String, subtitle: String) {
         }
     }
 }
+
+/**
+ * H46. A cleared badge-threshold box used to be read as `0` - `(input ?: "0").toLongOrNull() ?: 0L` -
+ * so emptying one box and pressing save published a threshold of zero, which makes that level
+ * attainable by every account. An empty box now means "no value yet", and the editor refuses to
+ * save until every box holds a number. A zero the admin actually typed is still their decision.
+ */
+internal fun badgeThresholdInput(raw: String?): Long? =
+    raw?.trim()?.takeIf { it.isNotEmpty() }?.toLongOrNull()

@@ -618,6 +618,7 @@
     <string name="admq_hours">Hours</string>
     <string name="admq_views">Views</string>
     <string name="admq_save_badges">Save badge levels</string>
+    <string name="admq_badge_threshold_required">An empty threshold is not saved: fill every box with a number. An empty box is not a zero threshold.</string>
     <string name="admq_independent">Independent</string>
     <string name="admc_platform_admin">Platform admin</string>
     <string name="admc_header_sub">Platform management &amp; monitoring • %1$s</string>

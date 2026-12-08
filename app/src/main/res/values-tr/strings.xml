@@ -618,6 +618,7 @@
     <string name="admq_hours">Saat</string>
     <string name="admq_views">İzlenme</string>
     <string name="admq_save_badges">Rozet seviyelerini kaydet</string>
+    <string name="admq_badge_threshold_required">Boş eşik kaydedilmez: her kutuyu bir sayıyla doldurun. Boş kutu sıfır eşik değildir.</string>
     <string name="admq_independent">Bağımsız</string>
     <string name="admc_platform_admin">Platform yönetimi</string>
     <string name="admc_header_sub">Platform yönetimi ve izleme • %1$s</string>

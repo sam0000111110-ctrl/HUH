@@ -618,6 +618,7 @@
     <string name="admq_hours">Часы</string>
     <string name="admq_views">Просмотры</string>
     <string name="admq_save_badges">Сохранить уровни значков</string>
+    <string name="admq_badge_threshold_required">Пустой порог не сохраняется: заполните каждое поле числом. Пустое поле не означает нулевой порог.</string>
     <string name="admq_independent">Независимый</string>
     <string name="admc_platform_admin">Управление платформой</string>
     <string name="admc_header_sub">Управление и мониторинг платформы • %1$s</string>

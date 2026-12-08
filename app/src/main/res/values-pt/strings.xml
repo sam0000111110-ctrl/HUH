@@ -618,6 +618,7 @@
     <string name="admq_hours">Horas</string>
     <string name="admq_views">Visualizações</string>
     <string name="admq_save_badges">Salvar níveis de selo</string>
+    <string name="admq_badge_threshold_required">Um limite vazio não é salvo: preencha cada caixa com um número. Uma caixa vazia não é um limite zero.</string>
     <string name="admq_independent">Independente</string>
     <string name="admc_platform_admin">Administração da plataforma</string>
     <string name="admc_header_sub">Gestão e monitoramento da plataforma • %1$s</string>
