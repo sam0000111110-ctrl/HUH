@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Komentarmu disembunyikan karena memuat kata yang diblokir di siaran ini ⚠️</string>
     <string name="vm_stream_blocked_by_host">Host memblokir kamu dari siaran ini 🚫</string>
     <string name="vm_gift_send_failed">Hadiah tidak bisa dikirim. Coba lagi.</string>
+    <string name="vm_gift_blocked_no_name">Hadiah tidak dapat dikirim: nama akun Anda tidak dapat diverifikasi. Coba lagi.</string>
+    <string name="vm_gift_line_failed">Hadiah sampai ke host, tetapi barisnya tidak muncul di obrolan. Coba muat ulang.</string>
     <string name="vm_subscription_unavailable">Langganan bulanan tidak tersedia saat ini.</string>
     <string name="vm_billing_screen_inactive">Tidak bisa membuka Google Play Billing: layar tidak aktif.</string>
     <string name="vm_payouts_paused">Permintaan pencairan dijeda selama peninjauan.</string>

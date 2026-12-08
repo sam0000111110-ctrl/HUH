@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Seu comentário foi ocultado porque contém palavras bloqueadas nesta transmissão ⚠️</string>
     <string name="vm_stream_blocked_by_host">O anfitrião bloqueou você desta transmissão 🚫</string>
     <string name="vm_gift_send_failed">Não foi possível enviar o presente. Tente novamente.</string>
+    <string name="vm_gift_blocked_no_name">Não foi possível enviar o presente: não foi possível verificar o nome da sua conta. Tente novamente.</string>
+    <string name="vm_gift_line_failed">O presente chegou ao anfitrião, mas a linha não apareceu no chat. Tente atualizar.</string>
     <string name="vm_subscription_unavailable">A assinatura mensal não está disponível agora.</string>
     <string name="vm_billing_screen_inactive">Não foi possível abrir o Google Play Billing: a tela não está ativa.</string>
     <string name="vm_payouts_paused">As solicitações de saque estão pausadas durante a revisão.</string>

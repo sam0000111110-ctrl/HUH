@@ -595,6 +595,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     @androidx.annotation.VisibleForTesting
     internal var giftSendCall: (suspend (GiftItem) -> Boolean)? = null
 
+    /**
+     * Test seam: the name the gift line will post under, read from the buyer's own profile document.
+     * Null means the document carries no name, and then the gift is refused before any coins move.
+     */
+    internal var giftSenderNameCall: (suspend () -> String?)? = null
+
     fun buyProfileBoost() {
         val price = _boostPriceCoins.value
         viewModelScope.launch {
@@ -1918,6 +1924,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             if (!giftInFlight.tryEnter()) return@launch
+            // The gift line this posts is refused by the rules unless its sender name is the
+            // displayName on the buyer's own profile document. Read it before the spend: a gift
+            // whose line can never appear must not take the coins.
+            val senderName = giftSenderNameCall?.invoke() ?: repository.ownDisplayNameForPublish()
+            if (senderName == null) {
+                giftInFlight.exit()
+                _uiNotice.value = msg(R.string.vm_gift_blocked_no_name)
+                return@launch
+            }
             val success = try {
                 giftSendCall?.invoke(gift) ?: repository.sendGift(
                     gift = gift,
@@ -1933,13 +1948,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 playGiftEffect(gift)
                 // Everyone in the stream sees the gift as a chat line (the ledger
                 // already credited the host; the animation stays sender-side).
-                repository.sendStreamMessage(
+                val published = repository.sendStreamMessage(
                     streamId = stream.id,
-                    senderName = userProfile.value?.name ?: msg(R.string.vm_default_self_name),
+                    senderName = senderName,
                     text = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji),
                     isGift = true,
                     giftEmoji = gift.emoji
                 )
+                // The host already has the coins, so a line that did not publish is said out loud
+                // rather than logged and forgotten.
+                if (published.isFailure) {
+                    _uiNotice.value = msg(R.string.vm_gift_line_failed)
+                }
             } else {
                 _uiNotice.value = msg(R.string.vm_gift_send_failed)
             }

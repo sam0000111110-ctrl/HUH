@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Yorumun, bu yayında engellenen kelimeler içerdiği için gizlendi ⚠️</string>
     <string name="vm_stream_blocked_by_host">Yayıncı seni bu yayından engelledi 🚫</string>
     <string name="vm_gift_send_failed">Hediye gönderilemedi. Lütfen tekrar dene.</string>
+    <string name="vm_gift_blocked_no_name">Hediye gönderilemedi: hesap adınız doğrulanamadı. Tekrar deneyin.</string>
+    <string name="vm_gift_line_failed">Hediye yayıncıya ulaştı ancak satırı sohbette görünmedi. Yenilemeyi dene.</string>
     <string name="vm_subscription_unavailable">Aylık abonelik şu anda kullanılamıyor.</string>
     <string name="vm_billing_screen_inactive">Google Play Billing açılamadı: ekran etkin değil.</string>
     <string name="vm_payouts_paused">Ödeme talepleri inceleme sırasında duraklatıldı.</string>

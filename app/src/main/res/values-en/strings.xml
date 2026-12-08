@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Your comment was hidden because it contains words blocked in this stream ⚠️</string>
     <string name="vm_stream_blocked_by_host">The host blocked you from this stream 🚫</string>
     <string name="vm_gift_send_failed">The gift could not be sent. Please try again.</string>
+    <string name="vm_gift_blocked_no_name">The gift could not be sent: your account name could not be verified. Try again.</string>
+    <string name="vm_gift_line_failed">The gift reached the host, but its line did not appear in the chat. Try refreshing.</string>
     <string name="vm_subscription_unavailable">The monthly subscription is not available right now.</string>
     <string name="vm_billing_screen_inactive">Could not open Google Play Billing: the screen is not active.</string>
     <string name="vm_payouts_paused">Payout requests are paused while the review is under way.</string>

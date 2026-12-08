@@ -1329,6 +1329,13 @@ open class AyerRepository(
         return false
     }
 
+    /**
+     * The name the buyer's own profile document carries. It is the only name a stream line may be
+     * posted under, and null means the gift must not be charged: the line it pays for could never
+     * appear.
+     */
+    suspend fun ownDisplayNameForPublish(): String? = firestoreChatService.fetchOwnDisplayName()
+
     suspend fun adjustPoints(delta: Int) {
         if (delta >= 0) return // Zero unverified local point minting allowed
         val user = userDao.getUserProfileSync() ?: return

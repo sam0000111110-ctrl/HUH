@@ -1130,6 +1130,8 @@
     <string name="vm_comment_filtered">تم حجب التعليق لاحتوائه على كلمات محظورة في هذا البث ⚠️</string>
     <string name="vm_stream_blocked_by_host">تم حظرك من هذا البث من قِبل المضيف 🚫</string>
     <string name="vm_gift_send_failed">تعذر إرسال الهدية. يرجى المحاولة مجدداً.</string>
+    <string name="vm_gift_blocked_no_name">تعذر إرسال الهدية: لم نتمكن من التحقق من اسم حسابك. حاول مرة أخرى.</string>
+    <string name="vm_gift_line_failed">وصلت الهدية إلى المضيف، لكن سطرها لم يظهر في الدردشة. حاول التحديث.</string>
     <string name="vm_subscription_unavailable">الاشتراك الشهري غير متاح حالياً.</string>
     <string name="vm_billing_screen_inactive">تعذر فتح Google Play Billing: الشاشة غير نشطة.</string>
     <string name="vm_payouts_paused">طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة.</string>

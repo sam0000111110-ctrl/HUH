@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Dein Kommentar wurde ausgeblendet, weil er in diesem Stream gesperrte Wörter enthält ⚠️</string>
     <string name="vm_stream_blocked_by_host">Der Gastgeber hat dich aus diesem Stream gesperrt 🚫</string>
     <string name="vm_gift_send_failed">Das Geschenk konnte nicht gesendet werden. Bitte versuche es erneut.</string>
+    <string name="vm_gift_blocked_no_name">Das Geschenk konnte nicht gesendet werden: Dein Kontoname konnte nicht geprüft werden. Versuche es erneut.</string>
+    <string name="vm_gift_line_failed">Das Geschenk ist beim Host angekommen, aber seine Zeile erschien nicht im Chat. Versuche die Seite zu aktualisieren.</string>
     <string name="vm_subscription_unavailable">Das Monatsabo ist derzeit nicht verfügbar.</string>
     <string name="vm_billing_screen_inactive">Google Play Billing konnte nicht geöffnet werden: Der Bildschirm ist nicht aktiv.</string>
     <string name="vm_payouts_paused">Auszahlungsanfragen sind während der Prüfung pausiert.</string>
