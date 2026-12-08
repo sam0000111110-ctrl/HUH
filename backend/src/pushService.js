@@ -35,7 +35,11 @@ export function resolvePushConfig(env = process.env) {
     timeoutMs: parsePositiveInt(env.PUSH_TIMEOUT_MS, 5_000),
     callTtlSeconds: parsePositiveInt(env.PUSH_CALL_TTL_SECONDS, 60),
     chatTtlSeconds: parsePositiveInt(env.PUSH_CHAT_TTL_SECONDS, 3_600),
-    chatPerMinutePerSender: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE, 30)
+    chatPerMinutePerSender: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE, 30),
+    // A chat partner never needs more than a handful of notifications a minute, so the recipient has
+    // a cap of its own. Without it the only ceiling was 30 a minute per sender, and an attacker with
+    // several accounts could still bury one person.
+    chatPerMinutePerRecipient: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE_PER_RECIPIENT, 6)
   };
 }
 
@@ -84,6 +88,7 @@ export class PushService {
     this.timeoutMs = timeoutMs || this.config.timeoutMs;
     this._dedupe = new Map();
     this._chatWindows = new Map();
+    this._chatRecipientWindows = new Map();
     // One Firestore read per send is the expensive part of a push. A device token changes rarely,
     // so it is cached briefly; a dead token is cached too, for less time, so sends to a user with
     // no device stop costing a lookup. clearDeviceToken invalidates the entry immediately.
@@ -225,17 +230,30 @@ export class PushService {
     return false;
   }
 
-  _allowChatNotification(senderUid) {
-    const limit = this.config.chatPerMinutePerSender;
+  _allowChatNotification(senderUid, recipientUid = null) {
     const nowMs = this.now();
+    const senderLimit = this.config.chatPerMinutePerSender;
     const recent = (this._chatWindows.get(senderUid) || []).filter((ts) => nowMs - ts < CHAT_RATE_WINDOW_MS);
-    if (recent.length >= limit) {
+    if (recent.length >= senderLimit) {
       this._chatWindows.set(senderUid, recent);
-      return false;
+      return 'RATE_LIMITED';
+    }
+    // The recipient's own window: the cap is small, because a conversation does not need more, and
+    // it is counted before the sender's window is charged so a refused notification costs nothing.
+    if (recipientUid) {
+      const recipientLimit = this.config.chatPerMinutePerRecipient;
+      const toRecipient = (this._chatRecipientWindows.get(recipientUid) || [])
+        .filter((ts) => nowMs - ts < CHAT_RATE_WINDOW_MS);
+      if (toRecipient.length >= recipientLimit) {
+        this._chatRecipientWindows.set(recipientUid, toRecipient);
+        return 'RECIPIENT_RATE_LIMITED';
+      }
+      toRecipient.push(nowMs);
+      this._chatRecipientWindows.set(recipientUid, toRecipient);
     }
     recent.push(nowMs);
     this._chatWindows.set(senderUid, recent);
-    return true;
+    return null;
   }
 
   _isDeduped(dedupeKey, windowMs) {
@@ -390,9 +408,10 @@ export class PushService {
     const sender = String(senderUid || '').trim();
     const recipient = String(recipientUid || '').trim();
     if (!sender || !recipient || sender === recipient) return this._skip('INVALID_PARTICIPANTS');
-    if (!this._allowChatNotification(sender)) {
+    const limited = this._allowChatNotification(sender, recipient);
+    if (limited) {
       this.stats.rateLimited += 1;
-      return { sent: false, skipped: true, reason: 'RATE_LIMITED' };
+      return { sent: false, skipped: true, reason: limited };
     }
     const data = {
       sender_id: sender,
