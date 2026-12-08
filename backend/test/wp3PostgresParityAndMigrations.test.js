@@ -999,10 +999,10 @@ function createStatefulPgHarness() {
         [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description, metadata] = params;
         entry_type = 'WITHDRAWAL_RESERVE'; bucket = 'RESERVED_PAYOUT';
       } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS'")) {
-        [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;
+        [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description, metadata] = params;
         entry_type = 'WITHDRAWAL_REFUND'; bucket = 'AGENCY_EARNINGS';
       } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS'")) {
-        [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;
+        [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description, metadata] = params;
         entry_type = 'WITHDRAWAL_REFUND'; bucket = 'HOST_EARNINGS';
       } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL','RESERVED_PAYOUT'")) {
         [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;

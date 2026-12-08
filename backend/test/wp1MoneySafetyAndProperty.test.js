@@ -960,10 +960,10 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
           entry_type = 'WITHDRAWAL_RESERVE'; bucket = 'RESERVED_PAYOUT';
         } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS'")) {
           [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;
-          entry_type = 'WITHDRAWAL_REFUND'; bucket = 'AGENCY_EARNINGS'; metadata = '{}';
+          entry_type = 'WITHDRAWAL_REFUND'; bucket = 'AGENCY_EARNINGS'; metadata = params[7] || '{}';
         } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS'")) {
           [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;
-          entry_type = 'WITHDRAWAL_REFUND'; bucket = 'HOST_EARNINGS'; metadata = '{}';
+          entry_type = 'WITHDRAWAL_REFUND'; bucket = 'HOST_EARNINGS'; metadata = params[7] || '{}';
         } else if (q.includes("VALUES ($1,$2,'WITHDRAWAL','RESERVED_PAYOUT'")) {
           [entry_uuid, uid, delta, balance_after, idempotency_key, reference_id, description] = params;
           entry_type = 'WITHDRAWAL'; bucket = 'RESERVED_PAYOUT'; metadata = '{}';
