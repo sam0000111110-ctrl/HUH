@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Les demandes de vérification de date de naissance et de consentement légal apparaissent ici.</string>
     <string name="admq_age_line">Date de naissance : %1$s • Âge calculé : %2$d ans</string>
     <string name="admq_age_approve">Approuver 18+</string>
-    <string name="admq_age_mismatch">La date de naissance ne correspond pas</string>
     <string name="admq_reject">Rejeter</string>
     <string name="admq_wire_ref_label">Référence du virement (lors de l\'approbation comme payé)</string>
     <string name="admq_wire_ref_hint">Exemple : WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Compte / IBAN : %1$s (%2$s)</string>
     <string name="admq_paid">Virement effectué</string>
     <string name="admq_confirm_paid">Confirmer le paiement (PAID)</string>
-    <string name="admq_account_incomplete">Coordonnées du compte incomplètes</string>
     <string name="admq_reject_refund">Rejeter et rembourser</string>
     <string name="admq_reports_empty_title">Aucun signalement en attente</string>
     <string name="admq_reports_empty_body">Tous les signalements de contenu et de compte ont été examinés.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Les échantillons signalés ou arrêtés par le moteur d\'analyse ou l\'arrêt d\'urgence apparaissent ici.</string>
     <string name="admq_mod_user">Utilisateur : %1$s • Diffusion : %2$s</string>
     <string name="admq_mod_risk">Score de risque : %1$s • Étiquettes : %2$s</string>
-    <string name="admq_mod_confirm_close">Confirmer l\'infraction et fermer la diffusion</string>
     <string name="admq_mod_confirm">Confirmer l\'infraction</string>
-    <string name="admq_mod_ok_reviewed">Conforme après examen humain</string>
     <string name="admq_mod_ok">Conforme (approuver)</string>
     <string name="admq_hosts_empty_title">Aucune candidature d\'hôte en attente</string>
     <string name="admq_hosts_empty_body">Les demandes pour devenir hôte vérifié apparaissent ici pour approbation ou refus.</string>
     <string name="admq_host_line">UID : %1$s • Agence : %2$s</string>
     <string name="admq_host_approve">Approuver l\'hôte</string>
-    <string name="admq_host_terms_fail">Ne remplit pas les conditions de l\'agence</string>
     <string name="admq_account_status_title">Gérer l\'état du compte et fermer les sessions immédiatement</string>
     <string name="admq_account_status_body">Suspendre ou bannir un utilisateur met fin immédiatement aux diffusions, appels et files de matching, et révoque ses jetons.</string>
     <string name="admq_status_confirm_title">Confirmer le changement de statut du compte</string>

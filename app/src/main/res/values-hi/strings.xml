@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">जन्म तिथि और कानूनी सहमति सत्यापन अनुरोध यहाँ दिखते हैं।</string>
     <string name="admq_age_line">जन्म तिथि: %1$s • गणना की गई आयु: %2$d वर्ष</string>
     <string name="admq_age_approve">18+ स्वीकृत करें</string>
-    <string name="admq_age_mismatch">जन्म तिथि मेल नहीं खाती</string>
     <string name="admq_reject">अस्वीकार करें</string>
     <string name="admq_wire_ref_label">बैंक ट्रांसफ़र संदर्भ (भुगतान के रूप में स्वीकृत करते समय)</string>
     <string name="admq_wire_ref_hint">उदाहरण: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">खाता / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">बैंक ट्रांसफ़र हो गया</string>
     <string name="admq_confirm_paid">भुगतान की पुष्टि करें (PAID)</string>
-    <string name="admq_account_incomplete">खाता विवरण अधूरा है</string>
     <string name="admq_reject_refund">अस्वीकार और वापसी</string>
     <string name="admq_reports_empty_title">कोई लंबित रिपोर्ट नहीं</string>
     <string name="admq_reports_empty_body">सभी सामग्री और खाता रिपोर्ट की समीक्षा हो चुकी है।</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">स्कैनिंग इंजन या आपातकालीन स्टॉप द्वारा चिह्नित नमूने यहाँ दिखते हैं।</string>
     <string name="admq_mod_user">उपयोगकर्ता: %1$s • स्ट्रीम: %2$s</string>
     <string name="admq_mod_risk">जोखिम स्कोर: %1$s • लेबल: %2$s</string>
-    <string name="admq_mod_confirm_close">उल्लंघन की पुष्टि करें और स्ट्रीम बंद करें</string>
     <string name="admq_mod_confirm">उल्लंघन की पुष्टि करें</string>
-    <string name="admq_mod_ok_reviewed">मानव समीक्षा के बाद साफ़</string>
     <string name="admq_mod_ok">साफ़ (स्वीकृत)</string>
     <string name="admq_hosts_empty_title">कोई लंबित होस्ट आवेदन नहीं</string>
     <string name="admq_hosts_empty_body">सत्यापित स्ट्रीम होस्ट के रूप में जुड़ने के आवेदन यहाँ स्वीकृति या अस्वीकृति के लिए दिखते हैं।</string>
     <string name="admq_host_line">UID: %1$s • एजेंसी: %2$s</string>
     <string name="admq_host_approve">होस्ट स्वीकृत करें</string>
-    <string name="admq_host_terms_fail">एजेंसी शर्तें पूरी नहीं करता</string>
     <string name="admq_account_status_title">खाता स्थिति प्रबंधित करें और सत्र तुरंत समाप्त करें</string>
     <string name="admq_account_status_body">उपयोगकर्ता को निलंबित या प्रतिबंधित करने से स्ट्रीम, कॉल और सक्रिय मिलान कतारें तुरंत बंद हो जाती हैं और टोकन रद्द हो जाते हैं।</string>
     <string name="admq_status_confirm_title">खाता स्थिति परिवर्तन की पुष्टि करें</string>

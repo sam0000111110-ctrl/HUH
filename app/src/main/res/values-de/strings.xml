@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Prüfungen von Geburtsdatum und rechtlicher Zustimmung erscheinen hier.</string>
     <string name="admq_age_line">Geburtsdatum: %1$s • Berechnetes Alter: %2$d Jahre</string>
     <string name="admq_age_approve">18+ bestätigen</string>
-    <string name="admq_age_mismatch">Geburtsdatum stimmt nicht überein</string>
     <string name="admq_reject">Ablehnen</string>
     <string name="admq_wire_ref_label">Überweisungsreferenz (bei Freigabe als bezahlt)</string>
     <string name="admq_wire_ref_hint">Beispiel: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Konto / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Überweisung erfolgt</string>
     <string name="admq_confirm_paid">Auszahlung bestätigen (PAID)</string>
-    <string name="admq_account_incomplete">Kontodaten unvollständig</string>
     <string name="admq_reject_refund">Ablehnen &amp; erstatten</string>
     <string name="admq_reports_empty_title">Keine offenen Meldungen</string>
     <string name="admq_reports_empty_body">Alle Inhalts- und Kontomeldungen wurden geprüft.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Vom Scan-Motor oder Not-Aus markierte oder gestoppte Proben erscheinen hier.</string>
     <string name="admq_mod_user">Nutzer: %1$s • Stream: %2$s</string>
     <string name="admq_mod_risk">Risikowert: %1$s • Labels: %2$s</string>
-    <string name="admq_mod_confirm_close">Verstoß bestätigen &amp; Stream schließen</string>
     <string name="admq_mod_confirm">Verstoß bestätigen</string>
-    <string name="admq_mod_ok_reviewed">Nach menschlicher Prüfung unbedenklich</string>
     <string name="admq_mod_ok">Unbedenklich (bestätigen)</string>
     <string name="admq_hosts_empty_title">Keine offenen Host-Anträge</string>
     <string name="admq_hosts_empty_body">Anträge als verifizierter Stream-Host erscheinen hier zur Freigabe durch den Agenturmanager.</string>
     <string name="admq_host_line">UID: %1$s • Agentur: %2$s</string>
     <string name="admq_host_approve">Host bestätigen</string>
-    <string name="admq_host_terms_fail">Erfüllt Agenturbedingungen nicht</string>
     <string name="admq_account_status_title">Kontostatus verwalten und Sitzungen sofort beenden</string>
     <string name="admq_account_status_body">Sperren oder Bannen beendet sofort Streams, Anrufe und aktive Matching-Warteschlangen und entzieht Tokens.</string>
     <string name="admq_status_confirm_title">Kontostatusänderung bestätigen</string>

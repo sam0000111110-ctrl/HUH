@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Birth-date and legal-consent verification requests appear here for review.</string>
     <string name="admq_age_line">Birth date: %1$s • Calculated age: %2$d years</string>
     <string name="admq_age_approve">Approve 18+</string>
-    <string name="admq_age_mismatch">Birth date does not match</string>
     <string name="admq_reject">Reject</string>
     <string name="admq_wire_ref_label">Bank transfer reference (when approving as paid)</string>
     <string name="admq_wire_ref_hint">Example: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Account / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Bank transfer done</string>
     <string name="admq_confirm_paid">Confirm payout (PAID)</string>
-    <string name="admq_account_incomplete">Account details incomplete</string>
     <string name="admq_reject_refund">Reject &amp; refund</string>
     <string name="admq_reports_empty_title">No pending reports</string>
     <string name="admq_reports_empty_body">All content and account reports have been reviewed.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Samples flagged or auto-stopped by the scanning engine or emergency stop appear here.</string>
     <string name="admq_mod_user">User: %1$s • Stream: %2$s</string>
     <string name="admq_mod_risk">Risk score: %1$s • Labels: %2$s</string>
-    <string name="admq_mod_confirm_close">Confirm violation &amp; close stream</string>
     <string name="admq_mod_confirm">Confirm violation</string>
-    <string name="admq_mod_ok_reviewed">Clean after human review</string>
     <string name="admq_mod_ok">Clean (approve)</string>
     <string name="admq_hosts_empty_title">No pending host applications</string>
     <string name="admq_hosts_empty_body">Applications to join as a verified stream host appear here for the agency manager to approve or reject.</string>
     <string name="admq_host_line">UID: %1$s • Agency: %2$s</string>
     <string name="admq_host_approve">Approve host</string>
-    <string name="admq_host_terms_fail">Does not meet agency terms</string>
     <string name="admq_account_status_title">Manage account status and end sessions instantly</string>
     <string name="admq_account_status_body">Suspending or banning a user immediately ends streams, calls and active matching queues, and revokes their tokens.</string>
     <string name="admq_status_confirm_title">Confirm the account status change</string>

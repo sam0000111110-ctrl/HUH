@@ -549,7 +549,6 @@
     <string name="admq_age_empty_body">Solicitações de verificação de data de nascimento e consentimento legal aparecem aqui.</string>
     <string name="admq_age_line">Data de nascimento: %1$s • Idade calculada: %2$d anos</string>
     <string name="admq_age_approve">Aprovar 18+</string>
-    <string name="admq_age_mismatch">A data de nascimento não confere</string>
     <string name="admq_reject">Rejeitar</string>
     <string name="admq_wire_ref_label">Referência da transferência bancária (ao aprovar como pago)</string>
     <string name="admq_wire_ref_hint">Exemplo: WIRE-2026-991</string>
@@ -560,7 +559,6 @@
     <string name="admq_payout_account">Conta / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Transferência realizada</string>
     <string name="admq_confirm_paid">Confirmar pagamento (PAID)</string>
-    <string name="admq_account_incomplete">Dados da conta incompletos</string>
     <string name="admq_reject_refund">Rejeitar e reembolsar</string>
     <string name="admq_reports_empty_title">Nenhuma denúncia pendente</string>
     <string name="admq_reports_empty_body">Todas as denúncias de conteúdo e conta foram revisadas.</string>
@@ -571,15 +569,12 @@
     <string name="admq_mod_empty_body">Amostras sinalizadas ou interrompidas pelo mecanismo de varredura ou parada de emergência aparecem aqui.</string>
     <string name="admq_mod_user">Usuário: %1$s • Transmissão: %2$s</string>
     <string name="admq_mod_risk">Pontuação de risco: %1$s • Rótulos: %2$s</string>
-    <string name="admq_mod_confirm_close">Confirmar violação e encerrar transmissão</string>
     <string name="admq_mod_confirm">Confirmar violação</string>
-    <string name="admq_mod_ok_reviewed">Limpo após revisão humana</string>
     <string name="admq_mod_ok">Limpo (aprovar)</string>
     <string name="admq_hosts_empty_title">Nenhuma solicitação de anfitrião pendente</string>
     <string name="admq_hosts_empty_body">Solicitações para entrar como anfitrião verificado aparecem aqui para aprovação ou recusa.</string>
     <string name="admq_host_line">UID: %1$s • Agência: %2$s</string>
     <string name="admq_host_approve">Aprovar anfitrião</string>
-    <string name="admq_host_terms_fail">Não atende aos requisitos da agência</string>
     <string name="admq_account_status_title">Gerenciar status da conta e encerrar sessões na hora</string>
     <string name="admq_account_status_body">Suspender ou banir um usuário encerra na hora transmissões, chamadas e filas de pareamento, e revoga os tokens.</string>
     <string name="admq_status_confirm_title">Confirmar a alteração de estado da conta</string>
