@@ -27,7 +27,7 @@ Rules that apply to everything below:
 1. Staging prerequisites above.
 2. `APP_CHECK_MONEY_MODE` in monitor mode, watch App Check metrics, then enforce.
 3. Payments: Play billing and `PLAY_RECONCILE_ENABLED`, then check balances against Play.
-4. `PAID_MEDIA_ENABLED` for images, then `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`.
+4. `PAID_MEDIA_ENABLED` for images, then `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`. Off, an admin removal takes the content away and refunds nobody, so turn it on in the same change as images rather than after them.
 5. `PAID_VIDEO_ENABLED` with `PAID_VIDEO_MIN_PRICE_COINS` (Sam sets the number).
 6. `PAYOUTS_ENABLED` last of the money features, after KYC and tax decisions.
 7. Call-reliability flags one at a time, in the order in the calls section.
@@ -51,10 +51,10 @@ Each row: what CI already proves (L1), what must be checked by hand (L2) with pa
 
 ### Takedown and refund (`PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`)
 
-- L1: tests for seller-first refund, platform covers shortfall, 1 refund per buyer per 30 days.
+- L1: tests for seller-first refund, then the host's reserved payout when the earnings bucket is empty, platform covers only what neither can, 1 refund per buyer per 30 days.
 - L2: report a paid image as a buyer, remove it as admin. Pass: buyer is refunded the amount paid, seller balance reduced first, platform covers any shortfall, bubble shows the removal notice, a second removal for the same buyer inside 30 days does not refund again.
 - L3: enable after L2. Watch refund totals in the ledger.
-- Rollback: set `false`. Removal still works, refunds stop.
+- Rollback: set `false`. Removal still works and refunds stop, which leaves every buyer of that image charged for content that is gone; only do it if the refund path itself is the problem.
 
 ### Paid video (`PAID_VIDEO_ENABLED`, plus `PAID_VIDEO_MIN_PRICE_COINS`)
 
