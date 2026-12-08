@@ -6,7 +6,7 @@
 process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLedgerStore, MemoryLedgerStore, COINS_PER_USD } from '../src/ledgerStore.js';
+import { createLedgerStore, MemoryLedgerStore, COINS_PER_USD, MIN_PAYOUT_COINS } from '../src/ledgerStore.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -74,8 +74,13 @@ test('memory store: the payout floor and rate come from the economy config', asy
 
 test('postgres store: the payout floor and rate come from the economy config', { skip }, async () => {
   const store = await createLedgerStore(env);
-  const before = (await store.pool.query('SELECT min_payout_coins, coins_per_usd FROM economy_config WHERE id = 1')).rows[0] || {};
-  await store.pool.query('UPDATE economy_config SET min_payout_coins = 100, coins_per_usd = 500 WHERE id = 1');
+  const before = (await store.pool.query('SELECT min_payout_coins, coins_per_usd FROM economy_config WHERE id = 1')).rows[0] || null;
+  // A freshly migrated database has no economy_config row at all, and the store then runs on the
+  // defaults - so a plain UPDATE silently changed nothing and the store kept the constant floor.
+  await store.pool.query(
+    `INSERT INTO economy_config (id, min_payout_coins, coins_per_usd) VALUES (1, 100, 500)
+     ON CONFLICT (id) DO UPDATE SET min_payout_coins = 100, coins_per_usd = 500`
+  );
   try {
     const host = await hostWithEarnings(store, 400);
     const { request } = await store.createPayoutRequest({ uid: host, amountCoins: 200, ...BANK });
@@ -86,9 +91,13 @@ test('postgres store: the payout floor and rate come from the economy config', {
       'below the configured floor must be refused'
     );
   } finally {
-    await store.pool.query('UPDATE economy_config SET min_payout_coins = $1, coins_per_usd = $2 WHERE id = 1', [
-      Number(before.min_payout_coins ?? 500),
-      Number(before.coins_per_usd ?? COINS_PER_USD)
-    ]);
+    if (before) {
+      await store.pool.query('UPDATE economy_config SET min_payout_coins = $1, coins_per_usd = $2 WHERE id = 1', [
+        Number(before.min_payout_coins ?? MIN_PAYOUT_COINS),
+        Number(before.coins_per_usd ?? COINS_PER_USD)
+      ]);
+    } else {
+      await store.pool.query('DELETE FROM economy_config WHERE id = 1');
+    }
   }
 });
