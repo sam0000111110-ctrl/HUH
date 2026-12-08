@@ -277,14 +277,22 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     // refund. That wallet has to be an agency's sub-agent, because commission is paid to the
     // membership row's parent: admin_1 recruits it, and sub_host is attributed to it. Naming an
     // existing account as the sub-agent was the shortcut that is refused now.
-    await api(srv.baseUrl, 'POST', '/api/admin/users/sub_host/roles', 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
     await api(srv.baseUrl, 'POST', '/api/admin/users/admin_1/roles', 'u:admin_2', { isAgent: true, agentCommissionPercent: 20 });
     const recruitedOwner = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:admin_1', { subAgentName: 'Sub Owner', country: 'EG' });
     assert.equal(recruitedOwner.status, 201);
     const subOwner = recruitedOwner.json.membership.uid;
     await api(srv.baseUrl, 'POST', `/api/admin/users/${subOwner}/roles`, 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
-    const bound = await api(srv.baseUrl, 'POST', '/api/agency/hosts/sub_host/attribution', 'u:' + subOwner, { subAgentUid: subOwner });
-    assert.equal(bound.status, 200);
+
+    // The real flow, not the shortcut: sub_host applies for a host account with the sub-agent's own
+    // code, and the membership row that pays the agency is written from that code. Handing recruit a
+    // ready-made account was the shortcut that hid the missing row.
+    await approveAdult(srv.ledger, 'sub_host');
+    const subOwnerCode = srv.ledger.users.get(subOwner).referralCode;
+    const applied = await api(srv.baseUrl, 'POST', '/api/host/apply', 'u:sub_host', { agencyName: 'Sub Agency', agentCode: subOwnerCode });
+    assert.equal(applied.status, 200);
+    assert.equal(applied.json.agentCodeOutcome, 'APPLIED');
+    assert.equal(srv.ledger.agencyMemberships.get('sub_host').parentAgentUid, subOwner);
+    await api(srv.baseUrl, 'POST', '/api/admin/users/sub_host/roles', 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
 
     await srv.ledger.submitAgeVerification({
       uid: subOwner, displayName: 'Sub Owner', email: 'a1@e.com', dob: '1990-01-01', ageYears: 36, acceptedTermsAt: 1, acceptedPrivacyAt: 1
@@ -338,12 +346,14 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(dupActive.status, 409);
     assert.equal(dupActive.json.error, 'ACTIVE_PAYOUT_EXISTS');
 
-    // admin_1 cannot approve own payout -> 403 SELF_APPROVAL_FORBIDDEN
-    const selfApprove = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${createRes.json.request.id}/review`, 'u:' + subOwner, {
-      decision: 'APPROVED'
-    });
-    assert.equal(selfApprove.status, 403);
-    assert.equal(selfApprove.json.error, 'SELF_APPROVAL_FORBIDDEN');
+    // The requester cannot approve their own payout. The admin route refuses a caller without the
+    // payout permission before the store is reached (FORBIDDEN_ADMIN), so the rule itself is
+    // asserted where it lives, at the store.
+    await assert.rejects(
+      () => srv.ledger.reviewPayoutRequest({ reviewerUid: subOwner, requestId: createRes.json.request.id, decision: 'APPROVED' }),
+      (e) => e.code === 'SELF_APPROVAL_FORBIDDEN',
+      'the requester cannot approve their own payout'
+    );
 
     // admin_2 cannot approve before 24h hold expires -> 409 PAYOUT_HOLD_ACTIVE
     const holdBlocked = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${createRes.json.request.id}/review`, 'u:admin_2', {
