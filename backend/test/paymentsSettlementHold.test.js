@@ -117,6 +117,7 @@ test('payout: the memory store refuses a PAID decision with no bank reference', 
   clock.now += 49 * H;
   const { request } = await payout(store);
   clock.now += 25 * H; // past the review hold, so the reference check is what refuses
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'APPROVED' });
 
   for (const reference of [undefined, null, '', '   ']) {
     await assert.rejects(
@@ -126,7 +127,7 @@ test('payout: the memory store refuses a PAID decision with no bank reference', 
     );
   }
   const pending = Array.from(store.payoutRequests.values()).find((r) => r.id === request.id);
-  assert.equal(pending.status, 'PENDING_REVIEW', 'a refused payment leaves the request pending');
+  assert.equal(pending.status, 'APPROVED', 'a refused payment leaves the request approved, unpaid');
 
   const paid = await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'PAID', paymentReference: 'SA-REF-9' });
   assert.equal(paid.request.status, 'PAID', 'a real reference still pays it');
@@ -166,6 +167,7 @@ test('payout: the memory store refuses an approval inside the hold for the hold,
   assert.equal(pending.paymentReference ?? '', '', 'nothing was recorded as paid');
 
   clock.now += 25 * H;
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'APPROVED' });
   const paid = await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: request.id, decision: 'PAID', paymentReference: 'SA-REF-10' });
   assert.equal(paid.request.status, 'PAID', 'past the hold, a real reference pays it');
 });

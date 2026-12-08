@@ -363,6 +363,11 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     });
     assert.equal(res2.status, 201);
     srv.nowMsRef.value += 24 * 60 * 60 * 1000 + 5000;
+    const approveRes = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${res2.json.request.id}/review`, 'u:admin_2', {
+      decision: 'APPROVED'
+    });
+    assert.equal(approveRes.status, 200);
+    assert.equal(approveRes.json.request.status, 'APPROVED');
     const paidRes = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${res2.json.request.id}/review`, 'u:admin_2', {
       decision: 'PAID',
       paymentReference: 'WIRE-A6-001'
@@ -526,15 +531,26 @@ test('WP-1 Exit Gate Property Test: 200 randomized financial operations maintain
         // Admin reviews open payout (REJECTED or PAID)
         const idx = Math.floor(rand() * openPayoutIds.length);
         const reqId = openPayoutIds[idx];
-        const decision = rand() < 0.45 ? 'REJECTED' : 'PAID';
-        await store.reviewPayoutRequest({
-          reviewerUid: pick(admins),
-          requestId: reqId,
-          decision,
-          note: 'prop review',
-          paymentReference: decision === 'PAID' ? `REF-${step}` : null
-        });
-        openPayoutIds.splice(idx, 1);
+        // Paying is only reachable from an approved request, so the generator approves first. A hold
+        // or a self-review refusal just leaves the request open for a later step.
+        let approved = false;
+        try {
+          await store.reviewPayoutRequest({ reviewerUid: pick(admins), requestId: reqId, decision: 'APPROVED', note: 'prop approve' });
+          approved = true;
+        } catch (err) {
+          if (!['PAYOUT_HOLD_ACTIVE', 'SELF_APPROVAL_FORBIDDEN'].includes(err?.code)) throw err;
+        }
+        if (approved) {
+          const decision = rand() < 0.45 ? 'REJECTED' : 'PAID';
+          await store.reviewPayoutRequest({
+            reviewerUid: pick(admins),
+            requestId: reqId,
+            decision,
+            note: 'prop review',
+            paymentReference: decision === 'PAID' ? `REF-${step}` : null
+          });
+          openPayoutIds.splice(idx, 1);
+        }
       } else if (op === 8) {
         // Daily bonus or RTDN clawback
         const uid = pick(buyers);
