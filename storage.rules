@@ -25,7 +25,11 @@ service firebase.storage {
 
     match /private_chats/{chatId}/{uid}/{fileName} {
       allow read: if isChatParticipant(chatId);
-      allow create, update: if signedIn() &&
+      // The uid segment ties the write to the writer, but the chatId segment was free: any
+      // signed-in user could upload into a conversation they are not part of, and the two
+      // participants would find a file from a stranger in their chat. The writer has to be a
+      // participant of the chat the object is filed under.
+      allow create, update: if isChatParticipant(chatId) &&
         request.auth.uid == uid &&
         request.resource.size > 0 &&
         request.resource.size <= 5 * 1024 * 1024 &&
