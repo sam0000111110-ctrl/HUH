@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,5 +88,35 @@ class PayoutUsdRateTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(app.getString(R.string.agency_usd_equiv, "2.50")).assertIsDisplayed()
+    }
+
+    /**
+     * H27. The payouts tab used to fall back to the earnings buckets when the wallet summary
+     * carried no availability, and those buckets include the coins still inside the settlement
+     * hold, so the fallback showed a figure the payout route refuses. No availability is now no
+     * figure: the screen says it does not know instead of inventing one.
+     */
+    @Test
+    fun noAvailabilityShowsNoFigureAtAll() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val modal = mutableStateOf(false)
+        composeTestRule.setContent {
+            AyerTheme {
+                LazyColumn {
+                    agenciesPayoutsTab(
+                        featureFlags = FeatureFlagsDto(),
+                        myPayouts = emptyList(),
+                        showBankPayoutModalState = modal,
+                        withdrawableCoins = null,
+                        coinsPerUsd = 100
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payout_balance_unknown").assertIsDisplayed()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_withdrawable_unknown)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_coins_points, 0)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_usd_equiv, "0.00")).assertDoesNotExist()
     }
 }

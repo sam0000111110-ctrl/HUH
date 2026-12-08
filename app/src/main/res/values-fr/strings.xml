@@ -519,6 +519,7 @@
     <string name="agency_usd_equiv">≈ $%1$s (retrait minimum 500 points)</string>
     <string name="agency_withdrawable_line">Solde disponible : %1$d points (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Solde retirable : %1$d points</string>
+    <string name="agency_withdrawable_unknown">Le solde retirable n\'est pas disponible pour le moment</string>
     <string name="agency_payout_amount">%1$d points (≈ $%2$s)</string>
     <string name="agency_payment_reference">Référence du virement : %1$s</string>
     <string name="agency_reviewer_note">Note de l\'équipe : %1$s</string>

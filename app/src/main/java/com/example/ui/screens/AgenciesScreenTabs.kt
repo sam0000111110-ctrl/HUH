@@ -211,7 +211,7 @@ internal fun LazyListScope.agenciesNotificationsTab(notifications: List<AppNotif
     }
 }
 
-internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int, coinsPerUsd: Int?) {
+internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int?, coinsPerUsd: Int?) {
     // Cash Out & Payout Requests History
     item {
         Card(
@@ -223,26 +223,39 @@ internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myP
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(text = stringResource(R.string.agency_withdrawable_balance), fontSize = 12.sp, color = Color.LightGray)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.agency_coins_points, withdrawableCoins),
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = AyerGold
-                )
-                // No known rate means no dollar line: the coin figure above is the fact, and an
-                // invented rate would promise an amount the payout route will not pay.
-                com.example.util.usdForCoins(withdrawableCoins, coinsPerUsd)?.let { usdEquiv ->
+                if (withdrawableCoins == null) {
+                    // No availability from the server is no figure at all: the earnings buckets
+                    // include the coins still inside the settlement hold, so their sum is a number
+                    // the payout route refuses (H27). A wrong number is worse than none.
                     Text(
-                        text = stringResource(R.string.agency_usd_equiv, usdEquiv),
-                        fontSize = 12.sp,
+                        text = stringResource(R.string.agency_withdrawable_unknown),
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF00E676)
+                        color = Color.LightGray,
+                        modifier = Modifier.testTag("payout_balance_unknown")
                     )
+                } else {
+                    Text(
+                        text = stringResource(R.string.agency_coins_points, withdrawableCoins),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AyerGold
+                    )
+                    // No known rate means no dollar line: the coin figure above is the fact, and an
+                    // invented rate would promise an amount the payout route will not pay.
+                    com.example.util.usdForCoins(withdrawableCoins, coinsPerUsd)?.let { usdEquiv ->
+                        Text(
+                            text = stringResource(R.string.agency_usd_equiv, usdEquiv),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF00E676)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = { showBankPayoutModalState.value = true },
-                    enabled = featureFlags.payoutsEnabled,
+                    enabled = featureFlags.payoutsEnabled && withdrawableCoins != null,
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier

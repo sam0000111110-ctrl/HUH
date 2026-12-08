@@ -167,11 +167,11 @@ fun AgenciesScreen(
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
     // The server's availability when it sent one: it is the same number the payout endpoint refuses
-    // against, and it already excludes earnings still inside the settlement hold. The buckets are
-    // only the fallback for a server build that predates the field - they overstate by the hold.
+    // against, and it already excludes earnings still inside the settlement hold. There is no
+    // fallback to the earnings buckets: they include the held coins, so their sum is a figure the
+    // payout route refuses, and a wrong number is worse than no number (H27).
     val earningsAvailability by viewModel.earningsAvailability.collectAsStateWithLifecycle()
-    val withdrawableCoins = earningsAvailability?.availableEarningsCoins
-        ?: (userProfile.subAgentsEarningsCoins + userProfile.hostEarningsCoins)
+    val withdrawableCoins: Int? = earningsAvailability?.availableEarningsCoins
 
     LazyColumn(
         modifier = modifier
@@ -908,8 +908,9 @@ fun AgenciesScreen(
         )
     }
 
-    // Modal: Real Bank Payout Request
-    if (showBankPayoutModal) {
+    // Modal: Real Bank Payout Request. It only opens with a served availability: with no figure
+    // there is nothing to request against, and the dialog would have to invent one.
+    if (showBankPayoutModal && withdrawableCoins != null) {
         var amountInput by remember { mutableStateOf(if (withdrawableCoins >= 500) "500" else withdrawableCoins.toString()) }
         var payoutMethod by remember { mutableStateOf("BANK_TRANSFER") }
         var accountHolder by remember { mutableStateOf(userProfile.name) }
