@@ -121,6 +121,12 @@ jobs:
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js storage.test.js"
+      # rules3.test.js gets its own step: node --test runs test files concurrently, and this file
+      # creates documents that another file's clearFirestore() deletes mid-test. Same reason the
+      # reader's scripts below have their own step.
+      - name: Run the message-allowlist rules tests
+        run: |
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules3.test.js"
       # The reader's two scripts, behind a wrapper that turns a SURPRISE into a failure. Its own
       # step, not another file in the line above: it seeds and clears the emulator itself, so it must
       # not run beside a suite that is using the same instance.
