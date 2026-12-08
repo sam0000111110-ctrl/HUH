@@ -57,7 +57,9 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 ## 2. The database
 
-21 migrations, applied in filename order, each `NNN_description.sql`:
+`backend/migrations/` is the authoritative schema: a deploy applies those files in order, and nothing else. `backend/sql/schema.sql` is the parity reference - one file that describes the same database - and it is not what a deploy runs. The two must match: `backend/test/schemaDrift.test.js` fails when a table, column or index exists in one and not the other, so drift shows up in review instead of on a fresh database.
+
+Migrations, applied in filename order, each `NNN_description.sql`:
 
 ```
 001_initial_schema.sql
