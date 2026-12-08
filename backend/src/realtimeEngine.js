@@ -84,6 +84,18 @@ export class RealtimeBroadcastAndMatchEngine {
     // short queue and then gets a clear "busy" answer; the stream never starts and nothing is
     // charged. Calls behave differently on purpose - see docs/CAPACITY_LIMITS.md.
     this.streamAdmission = { enabled: false, maxConcurrentStreams: 0, queueTimeoutMs: 15_000 };
+    // What a host's leave from a live room means. Off by default, in which case a host leave ends
+    // the broadcast on the spot, exactly as it always has. On, the leave is recorded and the
+    // stream ends only if the host does not come back inside graceMs (see sweepPendingHostLeave).
+    this.streamHostGrace = { enabled: false, graceMs: 10_000 };
+  }
+
+  setStreamHostGrace({ enabled = false, graceMs = 10_000 } = {}) {
+    this.streamHostGrace = {
+      enabled: Boolean(enabled) && Number(graceMs) > 0,
+      graceMs: Math.max(0, Number(graceMs) || 0)
+    };
+    return this.streamHostGrace;
   }
 
   setStreamAdmission({ enabled = false, maxConcurrentStreams = 0, queueTimeoutMs = 15_000 } = {}) {
@@ -774,6 +786,7 @@ export class RealtimeBroadcastAndMatchEngine {
       stream.status = 'ENDED';
       stream.endedAtMs = this.now();
       stream.endReason = reason;
+      stream.hostPendingLeaveAtMs = null;
       await Promise.resolve(this.roomCloser(stream.roomName)).catch(() => {});
       if (this.sessionRecorder) {
         // Best effort: a failed stats write must never fail ending the broadcast.
@@ -799,6 +812,32 @@ export class RealtimeBroadcastAndMatchEngine {
     return null;
   }
 
+  /**
+   * Ends a broadcast whose host left and did not come back inside the grace window.
+   *
+   * Only does anything when `streamHostGrace` is on: with the flag off a host leave is acted on in
+   * `handleLiveKitWebhook` as it arrives, and this sweep returns nothing at all.
+   */
+  async sweepPendingHostLeave({ graceMs = null } = {}) {
+    if (!this.streamHostGrace.enabled) return [];
+    const grace = Math.max(0, Number(graceMs === null ? this.streamHostGrace.graceMs : graceMs) || 0);
+    const ended = [];
+    for (const stream of this.streams.values()) {
+      if (stream.status !== 'LIVE') continue;
+      const since = Number(stream.hostPendingLeaveAtMs);
+      if (!Number.isFinite(since) || since <= 0) continue;
+      if (this.now() - since < grace) continue;
+      const endedBroadcast = await this.endBroadcast({
+        streamId: stream.id,
+        actorUid: 'livekit_webhook',
+        systemOverride: true,
+        reason: 'WEBHOOK_HOST_LEFT'
+      });
+      ended.push(endedBroadcast.stream);
+    }
+    return ended;
+  }
+
   async handleLiveKitWebhook({ eventName, roomName, participantIdentity = null }) {
     if (!roomName) return false;
     // Check live broadcast rooms
@@ -810,10 +849,25 @@ export class RealtimeBroadcastAndMatchEngine {
         }
         if (eventName === 'participant_left' && participantIdentity) {
           if (participantIdentity === stream.hostUid) {
-            await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_HOST_LEFT' });
+            if (this.streamHostGrace.enabled) {
+              // Recorded, not acted on: a full reconnection makes the host leave and come back, so
+              // the sweeper ends the stream only if the host does not return in time. The clock
+              // starts at the first leave and is not restarted by a repeat of the same event.
+              const since = Number(stream.hostPendingLeaveAtMs);
+              if (!Number.isFinite(since) || since <= 0) {
+                stream.hostPendingLeaveAtMs = this.now();
+              }
+            } else {
+              await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_HOST_LEFT' });
+            }
           } else {
             stream.viewerUids.delete(participantIdentity);
           }
+          return true;
+        }
+        if (eventName === 'participant_joined' && participantIdentity === stream.hostUid && this.streamHostGrace.enabled) {
+          // The host is back inside the window: the leave no longer means anything.
+          stream.hostPendingLeaveAtMs = null;
           return true;
         }
       }
