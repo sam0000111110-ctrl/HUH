@@ -180,6 +180,23 @@ class WebRTCManagerTest {
     }
 
     @Test
+    fun switchCameraDoesNotClaimSuccessWhenThereIsNoNativeVideoSource() {
+        // H74: without a native video source there is no camera to switch. The old path flipped
+        // isFrontCamera, told the caller true and logged the new facing state, so the screen showed
+        // "switched to back camera" over a preview that never moved, and the user had no way to
+        // tell a real switch from a lie.
+        assertFalse("this test only means something without the native library", webRTCManager.isNativeInitialized)
+
+        val initialFront = webRTCManager.isFrontCamera
+        var callbackResult: Boolean? = null
+        val returned = webRTCManager.switchCamera { success -> callbackResult = success }
+
+        assertFalse("a switch that cannot happen must not report success", returned)
+        assertEquals("the callback must be told the same thing the return value says", false, callbackResult)
+        assertEquals("the facing state must not move when nothing switched", initialFront, webRTCManager.isFrontCamera)
+    }
+
+    @Test
     fun testTorchSynchronizationOnCameraSwitch() {
         // Torch on front camera must be disallowed
         assertTrue("Initially front camera is active", webRTCManager.isFrontCamera)
