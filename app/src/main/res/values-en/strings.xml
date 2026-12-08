@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Central admin console</string>
     <string name="agency_admin_center_body">This panel lets you, as the app team, set the agency commission on host and sub-agent earnings without shipping an app update.</string>
     <string name="agency_commission_ratio">Agency commission rate:</string>
+    <string name="agency_payout_hold_label">Payout hold:</string>
+    <string name="agency_payout_hold_value">%1$d hours</string>
+    <string name="agency_payout_hold_unpublished">Not published by the server</string>
     <string name="agency_commission_min" formatted="false">5% (minimum)</string>
     <string name="agency_commission_max" formatted="false">35% (leaving ≥15% for the platform)</string>
     <string name="agency_clips_title">Manage the 4-second stream clips (behind the globe)</string>

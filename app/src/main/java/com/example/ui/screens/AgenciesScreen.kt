@@ -745,6 +745,12 @@ fun AgenciesScreen(
                         Text(text = stringResource(R.string.agency_commission_max), fontSize = 10.sp, color = Color.Gray)
                     }
 
+                    // The payout review hold the server enforces. It is not editable here and it is
+                    // not a default: the screen never showed this value at all before, and the DTO's
+                    // old 24 was removed so nothing could display a remembered number as the
+                    // platform's setting.
+                    AdminPayoutHoldRow(adminEconomyConfig.payoutHoldHours)
+
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // Admin feature: Add/Manage 4-second stream previews
@@ -1187,4 +1193,32 @@ fun HostApplicationDialog(
         },
         containerColor = AyerSurfaceElevated
     )
+}
+
+/**
+ * The payout review hold the server enforces, as the admin screen shows it.
+ *
+ * `payoutHoldHours` is null when the server's economy config did not carry the value, and the row
+ * says so rather than showing 0 or a remembered number: the field used to default to 24 in the DTO,
+ * which let the screen present a number as the platform's setting before anything had been read.
+ * Extracted so the row can be tested without the screen around it.
+ */
+@Composable
+internal fun AdminPayoutHoldRow(payoutHoldHours: Int?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_payout_hold_row"),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = stringResource(R.string.agency_payout_hold_label), fontSize = 12.sp, color = Color.White)
+        Text(
+            text = payoutHoldHours?.let { stringResource(R.string.agency_payout_hold_value, it) }
+                ?: stringResource(R.string.agency_payout_hold_unpublished),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (payoutHoldHours != null) AyerGold else Color.Gray,
+            modifier = Modifier.testTag("admin_payout_hold_value")
+        )
+    }
 }

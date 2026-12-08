@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">Console d\'administration centrale</string>
     <string name="agency_admin_center_body">Ce panneau vous permet, en tant qu\'équipe de l\'application, de fixer la commission d\'agence sur les gains des hôtes et sous-agents sans mise à jour.</string>
     <string name="agency_commission_ratio">Taux de commission d\'agence :</string>
+    <string name="agency_payout_hold_label">Retenue du paiement :</string>
+    <string name="agency_payout_hold_value">%1$d heures</string>
+    <string name="agency_payout_hold_unpublished">Non publié par le serveur</string>
     <string name="agency_commission_min" formatted="false">5 % (minimum)</string>
     <string name="agency_commission_max" formatted="false">35% (en laissant ≥15 % à la plateforme)</string>
     <string name="agency_clips_title">Gérer les clips de 4 secondes (derrière le globe)</string>

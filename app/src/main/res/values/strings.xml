@@ -469,6 +469,9 @@
     <string name="agency_admin_center_title">لوحة تحكم الأدمن المركزية</string>
     <string name="agency_admin_center_body">تتيح لك هذه اللوحة (كإدارة التطبيق) التحكم في نسبة عمولة الوكلاء من أرباح المضيفين والوكلاء الفرعيين بدون تحديث التطبيق.</string>
     <string name="agency_commission_ratio">نسبة عمولة الوكيل المقررة:</string>
+    <string name="agency_payout_hold_label">فترة تعليق السحب:</string>
+    <string name="agency_payout_hold_value">%1$d ساعة</string>
+    <string name="agency_payout_hold_unpublished">غير منشورة من الخادم</string>
     <string name="agency_commission_min" formatted="false">5% (حد أدنى)</string>
     <string name="agency_commission_max" formatted="false">35% (مع بقاء ≥15% للمنصة)</string>
     <string name="agency_clips_title">إدارة مقاطع البث 4ث (خلف الكرة)</string>
