@@ -2082,7 +2082,9 @@ export function createCallServer({
         }
         const result = callEngine.initiateCall({
           callerId: user.uid, // strictly derived from verified auth token
-          callerName: body.callerName || user.name || user.uid,
+          // The callee's incoming-call screen and the push both render this name, so it comes from
+          // the caller's own record and never from the request body: no rule can police a push.
+          callerName: user.name || user.displayName || user.uid,
           calleeId: calleeUid,
           calleeName: body.calleeName || body.calleeId,
           callType: body.callType || 'AUDIO'
