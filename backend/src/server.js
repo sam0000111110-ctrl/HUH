@@ -1433,12 +1433,14 @@ export function createCallServer({
         // record, so the data is gone and the login is not; the response says that in words, and
         // the same state goes into the audit row so an admin sees it long after this call.
         const authState = authDeletionNotice(authDeletion);
-        if (contentCleanup && typeof activeLedger.recordAccountDeletionCleanup === 'function') {
+        // The row is written whether or not the content sweep succeeded: the one durable record of
+        // whether this account can still sign in must not depend on the sweep that ran beside it.
+        if (typeof activeLedger.recordAccountDeletionCleanup === 'function') {
           await Promise.resolve(
             activeLedger.recordAccountDeletionCleanup({
               uid: user.uid,
               details: {
-                ...contentCleanup,
+                ...(contentCleanup || {}),
                 friends: friendCleanup,
                 documents: accountDocuments,
                 profile: profileAnonymization,
