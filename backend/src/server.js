@@ -3057,22 +3057,27 @@ export function createCallServer({
           // approving it writes the clearance document the unlock route requires, and confirming
           // it removes the object and any clearance it had. Without this the row could be cleared
           // and the seller would still never be able to sell it.
+          let chatMediaReview = null;
           if (updatedSample && updatedSample.sampleType === 'CHAT_MEDIA') {
-            await resolveChatMediaReview({
+            chatMediaReview = await resolveChatMediaReview({
               adminBridge,
               fetchImpl,
               bucket: typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '',
               details: updatedSample.details || '',
               decision: body.decision,
-              sellerUid: updatedSample.userUid || ''
+              sellerUid: updatedSample.userUid || '',
+              // The confirmation is the whole event: takedown, tombstone and every buyer refunded.
+              ledger: activeLedger,
+              actorUid: user.uid
             }).catch((err) => {
               logger.warn('chat_media_review_resolve_failed', {
                 sampleId: updatedSample.id || null,
                 error: String(err?.message || err)
               });
+              return null;
             });
           }
-          return sendJson(res, 200, { sample: updatedSample });
+          return sendJson(res, 200, { sample: updatedSample, ...(chatMediaReview?.cascade ? { cascade: chatMediaReview.cascade } : {}) });
         }
 
         if (method === 'GET' && pathname === '/api/admin/streams/moderation') {
