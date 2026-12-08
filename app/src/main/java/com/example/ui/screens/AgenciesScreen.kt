@@ -81,7 +81,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.AdminRoleScopes
-import com.example.data.model.LiveStreamRoom
 import com.example.data.model.SubAgentItem
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
@@ -872,33 +871,23 @@ fun AgenciesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     )
+
+                    Text(
+                        text = stringResource(R.string.agency_add_stream_unsupported),
+                        color = AyerCyan,
+                        fontSize = 11.sp,
+                        modifier = Modifier.testTag("agency_add_stream_unsupported")
+                    )
                 }
             },
-            confirmButton = {
-                val errMin = stringResource(R.string.agency_err_min)
-                val errInsufficient = stringResource(R.string.agency_err_insufficient)
-                val errIncomplete = stringResource(R.string.agency_err_incomplete)
-                Button(
-                    onClick = {
-                        val host = hostNameInput.ifBlank { context.getString(R.string.agency_new_agent) }
-                        val newStream = LiveStreamRoom(
-                            id = "agency_admin_${System.currentTimeMillis()}",
-                            hostName = host,
-                            title = clipTitleInput,
-                            viewersCount = 0,
-                            isVip = true,
-                            agencyName = agencyNameInput,
-                            previewClipSeconds = 4,
-                            previewClipTitle = clipTitleInput
-                        )
-                        viewModel.addAgencyStreamFromAdmin(newStream)
-                        showAdminAddStreamModal = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AyerGold)
-                ) {
-                    Text(stringResource(R.string.agency_approve_add), color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-            },
+            // H30. This used to build a LiveStreamRoom on the device - `agency_admin_<millis>`,
+            // viewersCount 0, isVip true - and push it into the browse list. Nothing was created on
+            // the server: the card was not joinable, its viewer count and VIP flag were invented, and
+            // an operator could take it for a live broadcast. The console cannot create a stream
+            // until the server has an endpoint that starts one for a chosen host, so it says so
+            // instead of faking a row. The fields above stay because the endpoint's shape is settled
+            // enough to collect them; nothing is saved from here.
+            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showAdminAddStreamModal = false }) {
                     Text(stringResource(R.string.agency_cancel), color = Color.Gray)

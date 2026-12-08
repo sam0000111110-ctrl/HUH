@@ -491,6 +491,7 @@
     <string name="agency_clip_title">Заголовок клипа 4 секунды</string>
     <string name="agency_new_agent">Новый ведущий агентства</string>
     <string name="agency_approve_add">Одобрить и добавить в радар</string>
+    <string name="agency_add_stream_unsupported">Консоль администратора пока не может создать трансляцию: для этого нужен серверный эндпоинт, который запускает эфир для выбранного ведущего. Здесь ничего не создаётся, и поля выше не сохраняются.</string>
     <string name="agency_payout_dialog_title">Заявка на банковскую выплату</string>
     <string name="agency_amount_label">Сумма в баллах (минимум 500)</string>
     <string name="agency_bank_transfer">Банковский перевод</string>

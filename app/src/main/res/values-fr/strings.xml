@@ -491,6 +491,7 @@
     <string name="agency_clip_title">Titre du clip de 4 secondes</string>
     <string name="agency_new_agent">Nouvel hôte d\'agence</string>
     <string name="agency_approve_add">Approuver et ajouter au radar</string>
+    <string name="agency_add_stream_unsupported">La console d\'administration ne peut pas encore créer un direct : il faut un point de terminaison serveur qui démarre une diffusion pour l\'hôte choisi. Rien n\'est créé ici et les champs ci-dessus ne sont pas enregistrés.</string>
     <string name="agency_payout_dialog_title">Demande de virement bancaire</string>
     <string name="agency_amount_label">Montant en points (minimum 500)</string>
     <string name="agency_bank_transfer">Virement bancaire</string>

@@ -491,6 +491,7 @@
     <string name="agency_clip_title">Judul klip 4 detik</string>
     <string name="agency_new_agent">Host agensi baru</string>
     <string name="agency_approve_add">Setujui dan tambahkan ke radar</string>
+    <string name="agency_add_stream_unsupported">Konsol admin belum dapat membuat siaran: itu memerlukan endpoint server yang memulai siaran untuk host yang dipilih. Tidak ada yang dibuat di sini dan kolom di atas tidak disimpan.</string>
     <string name="agency_payout_dialog_title">Permintaan pencairan bank</string>
     <string name="agency_amount_label">Jumlah dalam poin (minimum 500)</string>
     <string name="agency_bank_transfer">Transfer bank</string>

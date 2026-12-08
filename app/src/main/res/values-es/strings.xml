@@ -491,6 +491,7 @@
     <string name="agency_clip_title">Título del clip de 4 segundos</string>
     <string name="agency_new_agent">Nuevo anfitrión de agencia</string>
     <string name="agency_approve_add">Aprobar y añadir al radar</string>
+    <string name="agency_add_stream_unsupported">La consola de administración todavía no puede crear un directo: hace falta un endpoint del servidor que inicie la emisión para el anfitrión elegido. Aquí no se crea ninguno y los campos de arriba no se guardan.</string>
     <string name="agency_payout_dialog_title">Solicitud de pago bancario</string>
     <string name="agency_amount_label">Importe en puntos (mínimo 500)</string>
     <string name="agency_bank_transfer">Transferencia bancaria</string>
