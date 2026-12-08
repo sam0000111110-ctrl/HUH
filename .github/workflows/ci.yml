@@ -49,6 +49,62 @@ jobs:
         # "backend", step 7 "Docker build" = skipped on ubuntu-latest. The image was never
         # built by CI at all.
         run: docker build -t huh-backend:ci backend
+      - name: Container starts and serves HTTP
+        # H143. `docker build` proves the image builds; it proves nothing about whether the image
+        # runs, and deploy/docker-compose.prod.yml builds ../backend again on the server, which is
+        # where a bad image would surface. This starts the image's real entrypoint under the real
+        # production config gate and asks it for a response.
+        #
+        # The values below are dummies, not secrets: they satisfy validateProductionEnv
+        # (backend/src/hardening.js:124-157) so the process gets past the gate and listens, and none
+        # of them reaches a real service. DATABASE_URL points at nothing on purpose, which is why the
+        # assertion is /live (it answers before the ledger is touched) and not /health (which awaits
+        # the ledger and would 500 without a database). The database path is covered by the
+        # postgres-money job, which runs the suite against a real PostgreSQL.
+        env:
+          LIVEKIT_URL: wss://livekit.ci.invalid
+          LIVEKIT_API_KEY: ci-dummy-key
+          LIVEKIT_API_SECRET: ci-dummy-secret
+          FIREBASE_PROJECT_ID: huh-ci-container
+          DATABASE_URL: postgres://huh:ci@127.0.0.1:5432/huh
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{"type":"service_account","project_id":"huh-ci-container"}'
+          MODERATION_PROVIDER: heuristic_local
+        run: |
+          set -euo pipefail
+          name=huh-backend-ci
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker run -d --name "$name" -p 8080:8080 \
+            -e PORT=8080 \
+            -e LIVEKIT_URL="$LIVEKIT_URL" \
+            -e LIVEKIT_API_KEY="$LIVEKIT_API_KEY" \
+            -e LIVEKIT_API_SECRET="$LIVEKIT_API_SECRET" \
+            -e FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e GOOGLE_PLAY_SERVICE_ACCOUNT_JSON="$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" \
+            -e MODERATION_PROVIDER="$MODERATION_PROVIDER" \
+            huh-backend:ci
+          # Hard ceiling on the poll: 30 tries of at most 2s, so a hang cannot eat the job.
+          for i in $(seq 1 30); do
+            if body=$(curl -fsS --max-time 2 http://127.0.0.1:8080/live 2>/dev/null); then
+              echo "attempt $i: $body"
+              echo "$body" | grep -qE '"status": *"alive"' || { echo "::error::/live answered without status alive"; exit 1; }
+              # A second answer after a pause: a process that answers once and then dies is not up.
+              sleep 2
+              curl -fsS --max-time 2 http://127.0.0.1:8080/live > /dev/null || { echo "::error::the container stopped answering /live"; exit 1; }
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the container did not answer /live within 30s"
+          docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' "$name" || true
+          docker logs "$name" 2>&1 | tail -50 || true
+          exit 1
+      - name: Remove the CI container
+        # Runs even when the step above failed or was cancelled, so a stuck container cannot hold
+        # the runner for the next job.
+        if: always()
+        run: docker rm -f huh-backend-ci >/dev/null 2>&1 || true
   firestore-rules:
     runs-on: ubuntu-latest
     timeout-minutes: 25
