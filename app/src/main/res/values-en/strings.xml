@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">Charged %1$d coins</string>
     <string name="match_filter_refund_reason">%1$d coins back: the gender filter could not apply because the other person did not declare a gender</string>
     <string name="vm_match_filter_refund">%1$d coins returned: the gender filter could not apply because the other person did not declare a gender</string>
+    <string name="stream_channel_name">Live broadcasts - HUH</string>
+    <string name="stream_channel_desc">Shows while you are broadcasting live</string>
+    <string name="stream_notif_title">You are live on HUH</string>
+    <string name="stream_notif_text">Tap to return to your broadcast</string>
+    <string name="stream_notif_stop">Stop broadcast</string>
 </resources>

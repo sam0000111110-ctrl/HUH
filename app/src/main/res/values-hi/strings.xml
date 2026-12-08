@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">%1$d कॉइन काटे गए</string>
     <string name="match_filter_refund_reason">%1$d कॉइन वापस: जेंडर फ़िल्टर लागू नहीं हो सका क्योंकि दूसरे व्यक्ति ने अपना जेंडर नहीं बताया</string>
     <string name="vm_match_filter_refund">%1$d कॉइन वापस किए गए: जेंडर फ़िल्टर लागू नहीं हो सका क्योंकि दूसरे व्यक्ति ने अपना जेंडर नहीं बताया</string>
+    <string name="stream_channel_name">लाइव ब्रॉडकास्ट - HUH</string>
+    <string name="stream_channel_desc">जब आप लाइव प्रसारण कर रहे हों तब दिखता है</string>
+    <string name="stream_notif_title">आप HUH पर लाइव हैं</string>
+    <string name="stream_notif_text">अपने प्रसारण पर लौटने के लिए टैप करें</string>
+    <string name="stream_notif_stop">प्रसारण रोकें</string>
 </resources>

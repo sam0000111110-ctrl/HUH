@@ -1668,4 +1668,9 @@
     <string name="match_charged_coins">%1$d moedas cobradas</string>
     <string name="match_filter_refund_reason">%1$d moedas devolvidas: o filtro de gênero não pôde ser aplicado porque a outra pessoa não declarou o gênero</string>
     <string name="vm_match_filter_refund">%1$d moedas devolvidas: o filtro de gênero não pôde ser aplicado porque a outra pessoa não declarou o gênero</string>
+    <string name="stream_channel_name">Transmissões ao vivo - HUH</string>
+    <string name="stream_channel_desc">Aparece enquanto você transmite ao vivo</string>
+    <string name="stream_notif_title">Você está ao vivo no HUH</string>
+    <string name="stream_notif_text">Toque para voltar à sua transmissão</string>
+    <string name="stream_notif_stop">Encerrar transmissão</string>
 </resources>
