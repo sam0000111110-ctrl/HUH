@@ -22,6 +22,9 @@ class WebRTCManagerTest {
     fun setup() {
         context = ApplicationProvider.getApplicationContext()
         webRTCManager = WebRTCManager(context)
+        // The unit-test JVM has no native WebRTC, so the switch tests exercise the simulated path.
+        // Production never sets this; see the test below for what happens when it is not set.
+        webRTCManager.mockCameraSwitchEnabled = true
     }
 
     @Test
@@ -177,6 +180,21 @@ class WebRTCManagerTest {
             webRTCManager.mockSwitchDelayMs = 0L
             executor.shutdown()
         }
+    }
+
+    @Test
+    fun testUninitialisedManagerReportsFailureInsteadOfASimulatedSwitch() {
+        org.junit.Assume.assumeFalse("native WebRTC is initialised here, so the mock branch is not on this path", webRTCManager.isNativeInitialized)
+        webRTCManager.mockCameraSwitchEnabled = false
+        val before = webRTCManager.isFrontCamera
+        var result: Boolean? = null
+
+        val returned = webRTCManager.switchCamera { result = it }
+
+        assertFalse("switchCamera must not claim a switch it did not perform", returned)
+        assertEquals("the callback must be told it failed", false, result)
+        assertEquals("camera facing must not move when nothing switched", before, webRTCManager.isFrontCamera)
+        assertFalse("the guard must be released after the failure", webRTCManager.isSwitching())
     }
 
     @Test
