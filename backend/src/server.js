@@ -313,6 +313,11 @@ export function createCallServer({
     const result = await adminBridge
       .syncUserClaims({ uid, ...payload })
       .catch((e) => ({ ok: false, error: String(e?.message || e) }));
+    // The claim alone cannot end a listener: rules are evaluated when one opens, so a banned user's
+    // open chat listener keeps receiving until the client reconnects. The rules compare this field on
+    // every snapshot instead, and it is written here because both status paths - the admin status
+    // route and the report decision - already come through this function.
+    await markAccessRevoked(uid, payload.status);
     if (!result || result.skipped || result.ok === false) {
       const reason = result?.reason || result?.error || 'unknown';
       logger.warn('claims_write_not_applied', { uid, reason });
@@ -329,6 +334,36 @@ export function createCallServer({
    * request: the badge is a display, and a missing claim degrades to no badge rather than to a
    * false one.
    */
+  /**
+   * The revocation mark the Firestore rules compare against a token's `auth_time`.
+   *
+   * Written with the Admin service account, which bypasses the rules, so it cannot be forged or
+   * cleared by the account it applies to. Clearing it on ACTIVE is the same call with the fields
+   * removed, so re-activation cannot leave a stale ban behind.
+   */
+  async function markAccessRevoked(uid, status) {
+    if (!adminBridge || !uid) return null;
+    const normalized = String(status || '').trim().toUpperCase();
+    try {
+      if (normalized === '' || normalized === 'ACTIVE') {
+        return await adminBridge.deleteDocumentFields({
+          path: `users/${uid}`,
+          fieldPaths: ['accessRevokedAtMs', 'accessRevokedReason']
+        });
+      }
+      return await adminBridge.setDocument({
+        path: `users/${uid}`,
+        fields: { accessRevokedAtMs: Date.now(), accessRevokedReason: normalized },
+        merge: true
+      });
+    } catch (err) {
+      // A failed mark must never fail the moderation action itself: the token claim and the token
+      // revocation above still apply, and the next status change writes the field again.
+      logger.warn('access_revocation_write_failed', { uid, reason: String(err?.message || err) });
+      return { ok: false, error: String(err?.message || err) };
+    }
+  }
+
   async function syncEntitlementClaims(uid, { subscription, badgeLevel } = {}) {
     if (!adminBridge || !uid) return null;
     try {
@@ -1474,6 +1509,10 @@ export function createCallServer({
         // points at, and the person leaves it: what names or shows a human goes, what records the
         // account's status, its role and the decisions taken about it stays.
         const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).catch(() => null);
+        // A deleted account is revoked the same way a banned one is: the mark stays on the profile
+        // document that survives, so a token it still holds is refused by the rules on its next
+        // snapshot rather than only when it expires.
+        await markAccessRevoked(user.uid, 'DELETED');
         // What the user wrote goes with them: chat messages, the media those messages point
         // at, and their stream, call, report and unlock documents. A stream chat still under
         // review stays until the report is closed, and the count is written to the audit log.

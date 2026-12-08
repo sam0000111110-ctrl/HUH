@@ -1,0 +1,81 @@
+// A ban has to reach a chat listener that is already open. The token claim cannot do it: rules are
+// evaluated when a listener opens, so the banned user keeps receiving until the client reconnects.
+// The rules compare `accessRevokedAtMs` on the user document with the token's own auth_time, and this
+// is the half that writes that field - with the Admin service account, so the account it applies to
+// cannot clear it, and through the same function both status paths already call.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+
+function startServer() {
+  const writes = [];
+  const clears = [];
+  const adminBridge = {
+    setDocument: async (args) => {
+      writes.push(args);
+      return { configured: true, ok: true };
+    },
+    deleteDocumentFields: async (args) => {
+      clears.push(args);
+      return { configured: true, ok: true };
+    },
+    syncUserClaims: async () => ({ configured: true, ok: true }),
+    disableAndRevokeUser: async () => ({ configured: true, ok: true })
+  };
+  const tokens = {
+    admin_tok: { uid: 'admin_1', name: 'Admin', email: 'a@huh.app', adminRole: 'SUPER_ADMIN' },
+    target_tok: { uid: 'target_1', name: 'Target', email: 't@huh.app' }
+  };
+  const { server } = createCallServer({
+    env: { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk', LIVEKIT_API_SECRET: 'lk-test' },
+    tokenVerifier: async (token) => tokens[token] || null,
+    firebaseAdminBridge: adminBridge
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve({
+      baseUrl: `http://127.0.0.1:${server.address().port}`,
+      writes,
+      clears,
+      close: () => new Promise((r) => server.close(r))
+    }));
+  });
+}
+
+const post = (baseUrl, path, body) => fetch(`${baseUrl}${path}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_tok' },
+  body: JSON.stringify(body)
+});
+
+test('a ban writes the revocation mark the Firestore rules read', async () => {
+  const srv = await startServer();
+  try {
+    const res = await post(srv.baseUrl, '/api/admin/users/target_1/status', { status: 'BANNED', reason: 'abuse' });
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json().catch(() => ({}))));
+
+    const mark = srv.writes.find((w) => w.path === 'users/target_1');
+    assert.ok(mark, 'the user document is written with the revocation mark');
+    assert.equal(typeof mark.fields.accessRevokedAtMs, 'number');
+    assert.equal(mark.fields.accessRevokedReason, 'BANNED');
+    assert.equal(mark.merge, true, 'a merge, so the rest of the profile survives');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a suspension writes it too, and re-activation clears it', async () => {
+  const srv = await startServer();
+  try {
+    await post(srv.baseUrl, '/api/admin/users/target_1/status', { status: 'SUSPENDED', reason: 'review' });
+    const suspended = srv.writes.find((w) => w.path === 'users/target_1');
+    assert.equal(suspended.fields.accessRevokedReason, 'SUSPENDED');
+
+    const res = await post(srv.baseUrl, '/api/admin/users/target_1/status', { status: 'ACTIVE' });
+    assert.equal(res.status, 200);
+    const cleared = srv.clears.find((c) => c.path === 'users/target_1');
+    assert.ok(cleared, 're-activation removes the mark so a stale ban cannot linger');
+    assert.deepEqual(cleared.fieldPaths, ['accessRevokedAtMs', 'accessRevokedReason']);
+  } finally {
+    await srv.close();
+  }
+});

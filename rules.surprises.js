@@ -150,6 +150,29 @@ async function check(label, expect, fn) {
       senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB, CAROL], text: "hi", timestamp: new Date()
     }));
 
+  // A ban has to reach a listener that is already open. The server writes accessRevokedAtMs on the
+  // user document; the rules compare it with the token's own auth_time, so a token minted before the
+  // revocation is refused on its next snapshot even inside an open query. The rules can refuse the
+  // read; closing the listener is the client's half.
+  const revokedAtMs = Date.now();
+  await seed(async (s) => {
+    await setDoc(doc(s, "users", ALICE), {
+      uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC", accessRevokedAtMs: revokedAtMs
+    }, { merge: true });
+  });
+  const staleAuthTime = Math.floor(revokedAtMs / 1000) - 60;
+  const freshAuthTime = Math.floor(revokedAtMs / 1000) + 60;
+  const threadQuery = (uid, claims) => query(
+    collection(env.authenticatedContext(uid, claims).firestore(), "private_chats", chatId, "messages"),
+    where("participantIds", "array-contains", uid),
+    orderBy("timestamp"),
+    limitToLast(200)
+  );
+  await check("a token minted before the ban reads the thread after it", false, () =>
+    getDocs(threadQuery(ALICE, { auth_time: staleAuthTime })));
+  await check("a token minted after the ban reads the thread", true, () =>
+    getDocs(threadQuery(ALICE, { auth_time: freshAuthTime })));
+
   const surprises = results.filter((r) => r.verdict === "SURPRISE");
   for (const r of results) console.log(`${r.verdict.padEnd(11)} ${r.label}  [expected ${r.expect}, got ${r.got}${r.err ? " | " + r.err : ""}]`);
   console.log(`\n${results.length} checks, ${surprises.length} surprises`);
