@@ -838,6 +838,24 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
       // only has to keep the query order the store expects.
       if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
       if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
+      // The commission split review reads the published floor inside its own transaction, so the
+      // harness answers with the row migration 002 creates as migrations 017 and 018 leave it.
+      if (q.startsWith('SELECT * FROM economy_config WHERE id = 1')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: 1,
+            host_commission_percent: 50,
+            agent_commission_percent: 20,
+            platform_commission_percent: 30,
+            min_platform_percent: 15,
+            coins_per_usd: 250,
+            min_payout_coins: 500,
+            payout_hold_hours: null,
+            daily_free_reward_cap_coins: 30
+          }]
+        };
+      }
       throw new Error(`Unhandled WP-4 PG SQL: ${q}`);
     },
     release() {}

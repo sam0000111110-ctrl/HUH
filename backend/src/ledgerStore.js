@@ -442,7 +442,24 @@ export function assertAdultVerified(user) {
   }
 }
 
-function validateCommissionPair(hostPct, agentPct) {
+/**
+ * The platform's floor, as a number the money path can use.
+ *
+ * `MIN_PLATFORM_PERCENT` is the floor in code and `economy_config.min_platform_percent` is the
+ * published one; the console computes its commission ceiling from the published column (H155). If
+ * the two disagree the console offers a split the server then refuses, which is a config the
+ * server does not enforce. Migration 019 puts a CHECK on the column, and this is the guard for a
+ * row written before that constraint existed: a value below the floor reads as the floor, so the
+ * number that is published is the number that is enforced.
+ */
+export function normalizeMinPlatformPercent(raw) {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < MIN_PLATFORM_PERCENT || n > 100) return MIN_PLATFORM_PERCENT;
+  return n;
+}
+
+function validateCommissionPair(hostPct, agentPct, minPlatformPercent = MIN_PLATFORM_PERCENT) {
+  const floor = normalizeMinPlatformPercent(minPlatformPercent);
   const h = Number(hostPct);
   const a = Number(agentPct);
   if (!Number.isInteger(h) || h < 10 || h > 75) {
@@ -451,10 +468,10 @@ function validateCommissionPair(hostPct, agentPct) {
   if (!Number.isInteger(a) || a < 5 || a > 50) {
     throw new CallEngineError('INVALID_COMMISSION', 'نسبة عمولة الوكيل يجب أن تكون بين 5% و 50%', 400);
   }
-  if (h + a > 100 - MIN_PLATFORM_PERCENT) {
+  if (h + a > 100 - floor) {
     throw new CallEngineError(
       'INVALID_COMMISSION_SPLIT',
-      `مجموع عمولة المضيف والوكيل (${h + a}%) يتجاوز الحد الأقصى المسموح (${100 - MIN_PLATFORM_PERCENT}%) لضمان حصة المنصة (${MIN_PLATFORM_PERCENT}% على الأقل).`,
+      `مجموع عمولة المضيف والوكيل (${h + a}%) يتجاوز الحد الأقصى المسموح (${100 - floor}%) لضمان حصة المنصة (${floor}% على الأقل).`,
       400
     );
   }
@@ -465,9 +482,10 @@ function validateCommissionPair(hostPct, agentPct) {
   };
 }
 
-function computeRevenueSplit({ cost, hostCommissionPercent, agentCommissionPercent, hasAgent }) {
+export function computeRevenueSplit({ cost, hostCommissionPercent, agentCommissionPercent, hasAgent, minPlatformPercent = MIN_PLATFORM_PERCENT }) {
+  const floor = normalizeMinPlatformPercent(minPlatformPercent);
   const safeHostPct = Math.max(10, Math.min(75, Number(hostCommissionPercent || 50)));
-  const maxAgentPct = Math.max(0, 100 - MIN_PLATFORM_PERCENT - safeHostPct);
+  const maxAgentPct = Math.max(0, 100 - floor - safeHostPct);
   const safeAgentPct = hasAgent ? Math.max(0, Math.min(maxAgentPct, Math.min(50, Number(agentCommissionPercent || 20)))) : 0;
 
   const hostShare = Math.floor((cost * safeHostPct) / 100);
@@ -991,7 +1009,7 @@ export class MemoryLedgerStore {
     return this._withLock(() => {
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : this.economyConfig.hostCommissionPercent;
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : this.economyConfig.agentCommissionPercent;
-      const split = validateCommissionPair(nextHost, nextAgent);
+      const split = validateCommissionPair(nextHost, nextAgent, this.economyConfig.minPlatformPercent);
       const holdHours = payoutHoldHours !== undefined ? normalizePayoutHoldHours(payoutHoldHours) : null;
       if (holdHours !== null) this.payoutHoldHoursOverride = holdHours;
       this.economyConfig = {
@@ -2153,7 +2171,8 @@ export class MemoryLedgerStore {
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || this.economyConfig.hostCommissionPercent,
         agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || this.economyConfig.agentCommissionPercent) : 0,
-        hasAgent
+        hasAgent,
+        minPlatformPercent: this.economyConfig.minPlatformPercent
       });
       // A paid image is a direct sale between two users, not a stream gift: the seller
       // receives the whole price and the platform takes no cut.
@@ -2737,7 +2756,7 @@ export class MemoryLedgerStore {
       }
       const { user } = this._ensureUserSync({ uid: targetUid });
       if (hostCommissionPercent !== null && hostCommissionPercent !== undefined) {
-        validateCommissionPair(hostCommissionPercent, user.agentCommissionPercent);
+        validateCommissionPair(hostCommissionPercent, user.agentCommissionPercent, this.economyConfig.minPlatformPercent);
         user.hostCommissionPercent = Number(hostCommissionPercent);
       }
       user.isHost = normalized === 'APPROVED';
@@ -2803,7 +2822,7 @@ export class MemoryLedgerStore {
       if (agentCommissionPercent !== undefined || hostCommissionPercent !== undefined) {
         const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
-        validateCommissionPair(nextHost, nextAgent);
+        validateCommissionPair(nextHost, nextAgent, this.economyConfig.minPlatformPercent);
         if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
         if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
       }
@@ -3700,7 +3719,9 @@ export class PostgresLedgerStore {
       hostCommissionPercent: Number(r.host_commission_percent ?? DEFAULT_ECONOMY_CONFIG.hostCommissionPercent),
       agentCommissionPercent: Number(r.agent_commission_percent ?? DEFAULT_ECONOMY_CONFIG.agentCommissionPercent),
       platformCommissionPercent: Number(r.platform_commission_percent ?? DEFAULT_ECONOMY_CONFIG.platformCommissionPercent),
-      minPlatformPercent: Number(r.min_platform_percent ?? MIN_PLATFORM_PERCENT),
+      // The published floor is the enforced one: a row below the code's floor (written before
+      // migration 019's CHECK, or by an edit that predates it) reads as the floor.
+      minPlatformPercent: normalizeMinPlatformPercent(r.min_platform_percent),
       coinsPerUsd: Number(r.coins_per_usd ?? COINS_PER_USD),
       minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
       // The settlement hold. `payout_hold_hours` is the operator's setting; a row that has never
@@ -4258,7 +4279,7 @@ export class PostgresLedgerStore {
         : current.payoutHoldHoursOverride;
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : current.hostCommissionPercent;
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : current.agentCommissionPercent;
-      const split = validateCommissionPair(nextHost, nextAgent);
+      const split = validateCommissionPair(nextHost, nextAgent, current.minPlatformPercent);
 
       // Every field this call does not edit is written back with the value that was already in
       // force. Leaving them out made the row take the column defaults instead, so saving the
@@ -5550,7 +5571,8 @@ export class PostgresLedgerStore {
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || config.hostCommissionPercent,
         agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || config.agentCommissionPercent) : 0,
-        hasAgent: Boolean(agent)
+        hasAgent: Boolean(agent),
+        minPlatformPercent: config.minPlatformPercent
       });
       // A paid image is a direct sale between two users, not a stream gift: the seller
       // receives the whole price and the platform takes no cut.
@@ -6116,7 +6138,8 @@ export class PostgresLedgerStore {
       }
       const { user } = await this._ensureUserTx(c, { uid: targetUid });
       if (hostCommissionPercent !== null && hostCommissionPercent !== undefined) {
-        validateCommissionPair(hostCommissionPercent, user.agentCommissionPercent);
+        const hostCommissionConfig = await this._getEconomyConfigTx(c);
+        validateCommissionPair(hostCommissionPercent, user.agentCommissionPercent, hostCommissionConfig.minPlatformPercent);
       }
       const nextIsHost = normalized === 'APPROVED';
       const res = await c.query(
@@ -6189,7 +6212,8 @@ export class PostgresLedgerStore {
       if (agentCommissionPercent !== undefined || hostCommissionPercent !== undefined) {
         const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
-        validateCommissionPair(nextHost, nextAgent);
+        const commissionConfig = await this._getEconomyConfigTx(c);
+        validateCommissionPair(nextHost, nextAgent, commissionConfig.minPlatformPercent);
       }
 
       let nextIsAdmin = null;

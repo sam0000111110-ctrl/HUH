@@ -1220,6 +1220,11 @@ function createStatefulPgHarness() {
     // Migration 018 drops the 24 default and the NOT NULL on economy_config.payout_hold_hours so a
     // row that never carried a chosen hold can say so. The harness does not model that column.
     if (q.includes('ALTER COLUMN payout_hold_hours DROP NOT NULL')) return { rowCount: 0, rows: [] };
+    // Migration 019 holds economy_config.min_platform_percent to the code's floor with a CHECK, and
+    // raises any row below it. The harness does not model column constraints, so the DDL is accepted
+    // rather than applied; that the constraint's floor equals MIN_PLATFORM_PERCENT is asserted in
+    // commissionFloorParity.test.js, which reads this migration file.
+    if (q.includes('economy_config_min_platform_percent_check')) return { rowCount: 0, rows: [] };
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }
