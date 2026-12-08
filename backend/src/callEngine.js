@@ -715,6 +715,18 @@ export class AuthoritativeCallEngine {
     };
   }
 
+  /** The call this account is already in, if any: the one accepted and not yet finished. */
+  _inProgressCallFor(uid, excludeCallId = null) {
+    const target = String(uid || '');
+    if (!target) return null;
+    for (const candidate of this.calls.values()) {
+      if (candidate.callId === excludeCallId) continue;
+      if (candidate.status !== CALL_STATUS.ACTIVE && candidate.status !== CALL_STATUS.RECONNECTING) continue;
+      if (String(candidate.callerId) === target || String(candidate.calleeId) === target) return candidate;
+    }
+    return null;
+  }
+
   /**
    * Callee accepts the call -> authoritative billing clock starts strictly NOW (acceptedAt).
    */
@@ -729,6 +741,20 @@ export class AuthoritativeCallEngine {
     }
     if (TERMINAL_STATUSES.has(call.status)) {
       throw new CallEngineError('CALL_ALREADY_ENDED', 'انتهت هذه المكالمة بالفعل', 409);
+    }
+
+    // One accepted call per participant. A person is in one room, so a second accept cannot make
+    // two rooms real - it only made two callers pay for one. The later accept is refused and its
+    // call keeps ringing until the ring timeout ends it as MISSED, which charges nothing: the room
+    // it was paying for was never occupied by two people.
+    const busy = this._inProgressCallFor(call.calleeId, call.callId) || this._inProgressCallFor(call.callerId, call.callId);
+    if (busy) {
+      throw new CallEngineError(
+        'CALL_ALREADY_IN_PROGRESS',
+        'أحد الطرفين في مكالمة أخرى',
+        409,
+        { callId: busy.callId }
+      );
     }
 
     if (call.status === CALL_STATUS.DIALING) {
