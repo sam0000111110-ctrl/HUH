@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">Die Live-Hosts konnten nicht geladen werden.</string>
     <string name="admin_live_hosts_retry">Erneut versuchen</string>
     <string name="admin_live_hosts_not_live">Diese Übertragung ist nicht mehr live.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">%1$d Punkt deiner Einnahmen stammt aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Er ist nur zum Ausgeben und nicht auszahlbar.</item>
+        <item quantity="two">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
+        <item quantity="few">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
+        <item quantity="many">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
+        <item quantity="other">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
+    </plurals>
 </resources>

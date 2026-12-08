@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -211,7 +212,7 @@ internal fun LazyListScope.agenciesNotificationsTab(notifications: List<AppNotif
     }
 }
 
-internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int?, coinsPerUsd: Int?) {
+internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int?, coinsPerUsd: Int?, nonWithdrawableEarningsCoins: Int) {
     // Cash Out & Payout Requests History
     item {
         Card(
@@ -249,6 +250,23 @@ internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myP
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF00E676)
+                        )
+                    }
+                    // Secondary and not actionable: the part of the earnings that can only be
+                    // spent. It comes from the same wallet response as the figure above, and it
+                    // renders only above zero, so a host never reads "0 not withdrawable" and
+                    // never sees a figure that contradicts the one it sits under.
+                    if (nonWithdrawableEarningsCoins > 0) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.up_nonwithdrawable_earnings,
+                                nonWithdrawableEarningsCoins,
+                                nonWithdrawableEarningsCoins
+                            ),
+                            fontSize = 11.sp,
+                            color = Color.LightGray,
+                            modifier = Modifier.testTag("payout_nonwithdrawable_line")
                         )
                     }
                 }

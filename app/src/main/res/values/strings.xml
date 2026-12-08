@@ -1680,4 +1680,11 @@
     <string name="admin_live_hosts_error">تعذر تحميل قائمة المذيعين المباشرين.</string>
     <string name="admin_live_hosts_retry">إعادة المحاولة</string>
     <string name="admin_live_hosts_not_live">هذا البث لم يعد مباشراً.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">من إجمالي أرباحك، نقطة واحدة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
+        <item quantity="two">من إجمالي أرباحك، نقطتان من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
+        <item quantity="few">من إجمالي أرباحك، %1$d نقاط من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
+        <item quantity="many">من إجمالي أرباحك، %1$d نقطة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
+        <item quantity="other">من إجمالي أرباحك، %1$d نقطة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
+    </plurals>
 </resources>

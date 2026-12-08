@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">No se pudieron cargar los anfitriones en directo.</string>
     <string name="admin_live_hosts_retry">Reintentar</string>
     <string name="admin_live_hosts_not_live">Esta transmisión ya no está en directo.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">%1$d punto de tus ganancias procede de regalos pagados con puntos gratuitos. Solo se puede gastar, no retirar.</item>
+        <item quantity="two">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
+        <item quantity="few">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
+        <item quantity="many">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
+        <item quantity="other">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
+    </plurals>
 </resources>

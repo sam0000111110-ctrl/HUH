@@ -59,7 +59,8 @@ class PayoutUsdRateTest {
                         myPayouts = emptyList(),
                         showBankPayoutModalState = modal,
                         withdrawableCoins = 250,
-                        coinsPerUsd = null
+                        coinsPerUsd = null,
+                        nonWithdrawableEarningsCoins = 0
                     )
                 }
             }
@@ -81,7 +82,8 @@ class PayoutUsdRateTest {
                         myPayouts = emptyList(),
                         showBankPayoutModalState = modal,
                         withdrawableCoins = 250,
-                        coinsPerUsd = 100
+                        coinsPerUsd = 100,
+                        nonWithdrawableEarningsCoins = 0
                     )
                 }
             }
@@ -108,7 +110,8 @@ class PayoutUsdRateTest {
                         myPayouts = emptyList(),
                         showBankPayoutModalState = modal,
                         withdrawableCoins = null,
-                        coinsPerUsd = 100
+                        coinsPerUsd = 100,
+                        nonWithdrawableEarningsCoins = 0
                     )
                 }
             }
@@ -118,5 +121,59 @@ class PayoutUsdRateTest {
         composeTestRule.onNodeWithText(app.getString(R.string.agency_withdrawable_unknown)).assertIsDisplayed()
         composeTestRule.onNodeWithText(app.getString(R.string.agency_coins_points, 0)).assertDoesNotExist()
         composeTestRule.onNodeWithText(app.getString(R.string.agency_usd_equiv, "0.00")).assertDoesNotExist()
+    }
+
+    /**
+     * The non-withdrawable line: it explains the figure above it, so it renders only when there is
+     * something to explain. A zero line would read as a state to act on, and a host with nothing of
+     * that kind must see no line at all rather than "0 not withdrawable".
+     */
+    @Test
+    fun theNonWithdrawableLineShowsAboveZero() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val modal = mutableStateOf(false)
+        composeTestRule.setContent {
+            AyerTheme {
+                LazyColumn {
+                    agenciesPayoutsTab(
+                        featureFlags = FeatureFlagsDto(),
+                        myPayouts = emptyList(),
+                        showBankPayoutModalState = modal,
+                        withdrawableCoins = 250,
+                        coinsPerUsd = 100,
+                        nonWithdrawableEarningsCoins = 300
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        val expected = app.resources.getQuantityString(R.plurals.up_nonwithdrawable_earnings, 300, 300)
+        composeTestRule.onNodeWithTag("payout_nonwithdrawable_line").assertIsDisplayed()
+        composeTestRule.onNodeWithText(expected).assertIsDisplayed()
+        // The actionable figure is untouched by the line under it.
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_coins_points, 250)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theNonWithdrawableLineIsAbsentAtZero() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val modal = mutableStateOf(false)
+        composeTestRule.setContent {
+            AyerTheme {
+                LazyColumn {
+                    agenciesPayoutsTab(
+                        featureFlags = FeatureFlagsDto(),
+                        myPayouts = emptyList(),
+                        showBankPayoutModalState = modal,
+                        withdrawableCoins = 250,
+                        coinsPerUsd = 100,
+                        nonWithdrawableEarningsCoins = 0
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payout_nonwithdrawable_line").assertDoesNotExist()
+        composeTestRule.onNodeWithText(app.getString(R.string.agency_coins_points, 250)).assertIsDisplayed()
     }
 }

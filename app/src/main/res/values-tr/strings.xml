@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">Canlı yayıncılar yüklenemedi.</string>
     <string name="admin_live_hosts_retry">Yeniden dene</string>
     <string name="admin_live_hosts_not_live">Bu yayın artık canlı değil.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
+        <item quantity="two">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
+        <item quantity="few">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
+        <item quantity="many">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
+        <item quantity="other">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
+    </plurals>
 </resources>

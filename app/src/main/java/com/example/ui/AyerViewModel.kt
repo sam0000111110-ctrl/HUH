@@ -165,6 +165,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val freeCoinsRemaining: StateFlow<Int>
     val hostEarningsWithdrawableCoins: StateFlow<Int>
     val subAgentsEarningsWithdrawableCoins: StateFlow<Int>
+    /** The part of the earnings that cannot be withdrawn, from the same wallet response. */
+    val nonWithdrawableEarningsCoins: StateFlow<Int>
     val transactions: StateFlow<List<PointTransaction>>
     val transactionCount: StateFlow<Int>
     val totalEarned: StateFlow<Long>
@@ -867,6 +869,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             0
         )
         subAgentsEarningsWithdrawableCoins = repository.subAgentsEarningsWithdrawableCoins.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+        nonWithdrawableEarningsCoins = repository.nonWithdrawableEarningsCoins.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             0

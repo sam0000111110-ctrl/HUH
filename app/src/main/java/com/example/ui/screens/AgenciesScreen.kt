@@ -182,6 +182,10 @@ fun AgenciesScreen(
     // payout route refuses, and a wrong number is worse than no number (H27).
     val earningsAvailability by viewModel.earningsAvailability.collectAsStateWithLifecycle()
     val withdrawableCoins: Int? = earningsAvailability?.availableEarningsCoins
+    // The part of the earnings that cannot be withdrawn, from the same wallet response as the
+    // balances it is derived from. It sits under the withdrawable figure and must never
+    // contradict it, so it is read from the wallet, not recomputed here from two sources.
+    val nonWithdrawableEarningsCoins by viewModel.nonWithdrawableEarningsCoins.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = modifier
@@ -553,7 +557,14 @@ fun AgenciesScreen(
         } else if (selectedTab == 1) {
             agenciesNotificationsTab(notifications, unreadNotificationCount, viewModel, onOpenNotificationCenter)
         } else {
-            agenciesPayoutsTab(featureFlags, myPayouts, showBankPayoutModalState, withdrawableCoins, viewModel.coinsPerUsd())
+            agenciesPayoutsTab(
+                featureFlags,
+                myPayouts,
+                showBankPayoutModalState,
+                withdrawableCoins,
+                viewModel.coinsPerUsd(),
+                nonWithdrawableEarningsCoins
+            )
         }
     }
 
