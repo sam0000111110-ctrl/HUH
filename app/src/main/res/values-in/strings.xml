@@ -616,6 +616,7 @@
     <string name="admq_hours">Jam</string>
     <string name="admq_views">Tayangan</string>
     <string name="admq_save_badges">Simpan level lencana</string>
+    <string name="admq_badge_threshold_required">Ambang kosong tidak disimpan: isi setiap kotak dengan angka. Kotak kosong bukan ambang nol.</string>
     <string name="admq_independent">Mandiri</string>
     <string name="admc_platform_admin">Admin platform</string>
     <string name="admc_header_sub">Manajemen &amp; pemantauan platform • %1$s</string>

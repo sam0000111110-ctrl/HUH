@@ -616,6 +616,7 @@
     <string name="admq_hours">ساعات</string>
     <string name="admq_views">مشاهدات</string>
     <string name="admq_save_badges">حفظ مستويات الشارات</string>
+    <string name="admq_badge_threshold_required">لا يُحفظ حد فارغ: املأ كل خانة برقم، فالخانة الفارغة ليست حداً صفرياً.</string>
     <string name="admq_independent">مستقل</string>
     <string name="admc_platform_admin">إدارة المنصة</string>
     <string name="admc_header_sub">إدارة ومراقبة المنصة • %1$s</string>

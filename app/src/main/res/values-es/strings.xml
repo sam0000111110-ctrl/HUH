@@ -616,6 +616,7 @@
     <string name="admq_hours">Horas</string>
     <string name="admq_views">Vistas</string>
     <string name="admq_save_badges">Guardar niveles de insignia</string>
+    <string name="admq_badge_threshold_required">Un umbral vacío no se guarda: rellena cada casilla con un número. Una casilla vacía no es un umbral cero.</string>
     <string name="admq_independent">Independiente</string>
     <string name="admc_platform_admin">Administración de la plataforma</string>
     <string name="admc_header_sub">Gestión y monitoreo de la plataforma • %1$s</string>

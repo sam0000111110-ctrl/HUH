@@ -616,6 +616,7 @@
     <string name="admq_hours">Stunden</string>
     <string name="admq_views">Aufrufe</string>
     <string name="admq_save_badges">Abzeichenstufen speichern</string>
+    <string name="admq_badge_threshold_required">Eine leere Schwelle wird nicht gespeichert: Fülle jedes Feld mit einer Zahl. Ein leeres Feld ist keine Schwelle von null.</string>
     <string name="admq_independent">Unabhängig</string>
     <string name="admc_platform_admin">Plattform-Admin</string>
     <string name="admc_header_sub">Plattformverwaltung &amp; -überwachung • %1$s</string>

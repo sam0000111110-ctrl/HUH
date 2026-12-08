@@ -616,6 +616,7 @@
     <string name="admq_hours">घंटे</string>
     <string name="admq_views">व्यू</string>
     <string name="admq_save_badges">बैज स्तर सहेजें</string>
+    <string name="admq_badge_threshold_required">खाली सीमा सहेजी नहीं जाती: हर बॉक्स में संख्या भरें। खाली बॉक्स शून्य सीमा नहीं है।</string>
     <string name="admq_independent">स्वतंत्र</string>
     <string name="admc_platform_admin">प्लेटफ़ॉर्म प्रशासन</string>
     <string name="admc_header_sub">प्लेटफ़ॉर्म प्रबंधन और निगरानी • %1$s</string>

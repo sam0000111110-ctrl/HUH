@@ -616,6 +616,7 @@
     <string name="admq_hours">Heures</string>
     <string name="admq_views">Vues</string>
     <string name="admq_save_badges">Enregistrer les niveaux de badge</string>
+    <string name="admq_badge_threshold_required">Un seuil vide n\'est pas enregistré : remplissez chaque case avec un nombre. Une case vide n\'est pas un seuil nul.</string>
     <string name="admq_independent">Indépendant</string>
     <string name="admc_platform_admin">Admin plateforme</string>
     <string name="admc_header_sub">Gestion et suivi de la plateforme • %1$s</string>
