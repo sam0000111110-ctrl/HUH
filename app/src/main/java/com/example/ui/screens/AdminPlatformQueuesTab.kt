@@ -358,49 +358,91 @@ fun AdminPlatformQueuesTab(
                                 Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.payoutMethod), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 if (req.status == "PENDING_REVIEW" || req.status == "APPROVED") {
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    val reference = paymentRefByRequest[req.id].orEmpty()
-                                    OutlinedTextField(
-                                        value = reference,
-                                        onValueChange = { paymentRefByRequest[req.id] = it },
-                                        label = { Text(stringResource(R.string.admq_wire_ref_label)) },
-                                        placeholder = { Text(stringResource(R.string.admq_wire_ref_hint)) },
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("payout_ref_${req.id}")
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        // Marking a withdrawal PAID needs the bank's own reference. This
-                                        // button used to invent "PAY-<timestamp>" when the field was
-                                        // empty, which stored a fabricated string as the only record
-                                        // that real money left the platform. It now refuses until the
-                                        // operator has pasted something real for this request.
-                                        Button(
-                                            onClick = {
-                                                onReviewPayout(
-                                                    req.id,
-                                                    "PAID",
-                                                    context.getString(R.string.admq_paid),
-                                                    reference.trim()
+                                    if (req.status == "PENDING_REVIEW") {
+                                        // Two steps, and the row has to show them. The server
+                                        // refuses PAID while a request is still PENDING_REVIEW
+                                        // (409 PAYOUT_NOT_APPROVED), so approving is the only way
+                                        // forward from here; a "mark paid" button would only ever
+                                        // fail.
+                                        Text(
+                                            text = stringResource(R.string.admq_approve_first),
+                                            color = HuhTheme.colors.textSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = { onReviewPayout(req.id, "APPROVED", null, null) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = AyerCyan),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("payout_approve_${req.id}")
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.admq_approve_payout),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
                                                 )
-                                                // The reference stays until the request leaves the
-                                                // pending list: clearing it here would throw away
-                                                // what the operator pasted if the server refused the
-                                                // submit, and the entry is keyed by request id so it
-                                                // can never be recorded against another one.
-                                            },
-                                            enabled = reference.isNotBlank(),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(stringResource(R.string.admq_confirm_paid), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    onReviewPayout(
+                                                        req.id,
+                                                        "REJECTED",
+                                                        AdminAuditDefaults.PAYOUT_ACCOUNT_INCOMPLETE,
+                                                        null
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(stringResource(R.string.admq_reject_refund), color = Color(0xFFFF5252), fontSize = 11.sp)
+                                            }
                                         }
-                                        OutlinedButton(
-                                            onClick = { onReviewPayout(req.id, "REJECTED", AdminAuditDefaults.PAYOUT_ACCOUNT_INCOMPLETE, null) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(stringResource(R.string.admq_reject_refund), color = Color(0xFFFF5252), fontSize = 11.sp)
+                                    } else {
+                                        val reference = paymentRefByRequest[req.id].orEmpty()
+                                        OutlinedTextField(
+                                            value = reference,
+                                            onValueChange = { paymentRefByRequest[req.id] = it },
+                                            label = { Text(stringResource(R.string.admq_wire_ref_label)) },
+                                            placeholder = { Text(stringResource(R.string.admq_wire_ref_hint)) },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("payout_ref_${req.id}")
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            // Marking a withdrawal PAID needs the bank's own reference. This
+                                            // button used to invent "PAY-<timestamp>" when the field was
+                                            // empty, which stored a fabricated string as the only record
+                                            // that real money left the platform. It now refuses until the
+                                            // operator has pasted something real for this request.
+                                            Button(
+                                                onClick = {
+                                                    onReviewPayout(
+                                                        req.id,
+                                                        "PAID",
+                                                        context.getString(R.string.admq_paid),
+                                                        reference.trim()
+                                                    )
+                                                    // The reference stays until the request leaves the
+                                                    // pending list: clearing it here would throw away
+                                                    // what the operator pasted if the server refused the
+                                                    // submit, and the entry is keyed by request id so it
+                                                    // can never be recorded against another one.
+                                                },
+                                                enabled = reference.isNotBlank(),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(stringResource(R.string.admq_confirm_paid), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { onReviewPayout(req.id, "REJECTED", AdminAuditDefaults.PAYOUT_ACCOUNT_INCOMPLETE, null) },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(stringResource(R.string.admq_reject_refund), color = Color(0xFFFF5252), fontSize = 11.sp)
+                                            }
                                         }
                                     }
                                 }

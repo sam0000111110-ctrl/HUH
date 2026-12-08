@@ -550,6 +550,8 @@
     <string name="admq_age_line">Geburtsdatum: %1$s • Berechnetes Alter: %2$d Jahre</string>
     <string name="admq_age_approve">18+ bestätigen</string>
     <string name="admq_reject">Ablehnen</string>
+    <string name="admq_approve_payout">Auszahlung genehmigen</string>
+    <string name="admq_approve_first">Schritt eins: den Antrag genehmigen. Als bezahlt markieren erscheint erst danach, weil der Server PAID ablehnt, solange der Antrag noch in Prüfung ist</string>
     <string name="admq_wire_ref_label">Überweisungsreferenz (bei Freigabe als bezahlt)</string>
     <string name="admq_wire_ref_hint">Beispiel: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Derzeit keine Auszahlungsanträge</string>

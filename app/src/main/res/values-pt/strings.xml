@@ -550,6 +550,8 @@
     <string name="admq_age_line">Data de nascimento: %1$s • Idade calculada: %2$d anos</string>
     <string name="admq_age_approve">Aprovar 18+</string>
     <string name="admq_reject">Rejeitar</string>
+    <string name="admq_approve_payout">Aprovar saque</string>
+    <string name="admq_approve_first">Primeiro passo: aprovar o pedido. Marcar como pago só aparece depois, porque o servidor recusa PAID enquanto o pedido está em análise</string>
     <string name="admq_wire_ref_label">Referência da transferência bancária (ao aprovar como pago)</string>
     <string name="admq_wire_ref_hint">Exemplo: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Nenhuma solicitação de saque no momento</string>

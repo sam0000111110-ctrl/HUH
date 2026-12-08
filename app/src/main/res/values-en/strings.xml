@@ -550,6 +550,8 @@
     <string name="admq_age_line">Birth date: %1$s • Calculated age: %2$d years</string>
     <string name="admq_age_approve">Approve 18+</string>
     <string name="admq_reject">Reject</string>
+    <string name="admq_approve_payout">Approve withdrawal</string>
+    <string name="admq_approve_first">Step one: approve the request. Marking it paid appears only after that, because the server refuses PAID while the request is still pending review</string>
     <string name="admq_wire_ref_label">Bank transfer reference (when approving as paid)</string>
     <string name="admq_wire_ref_hint">Example: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">No payout requests right now</string>

@@ -550,6 +550,8 @@
     <string name="admq_age_line">Tanggal lahir: %1$s • Usia terhitung: %2$d tahun</string>
     <string name="admq_age_approve">Setujui 18+</string>
     <string name="admq_reject">Tolak</string>
+    <string name="admq_approve_payout">Setujui penarikan</string>
+    <string name="admq_approve_first">Langkah pertama: setujui permintaan. Menandai sudah dibayar hanya muncul setelah itu, karena server menolak PAID selama permintaan masih ditinjau</string>
     <string name="admq_wire_ref_label">Referensi transfer bank (saat menyetujui sebagai dibayar)</string>
     <string name="admq_wire_ref_hint">Contoh: WIRE-2026-991</string>
     <string name="admq_payouts_empty_title">Tidak ada permintaan pencairan saat ini</string>
