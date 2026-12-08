@@ -52,6 +52,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `streamHostGrace` | A host who leaves a live room no longer ends the broadcast on the spot: the leave is recorded and the stream ends only if the host does not come back inside `streamHostGraceMs`. Off, the leave ends the stream as it arrives (`realtimeEngine.js` webhook branch) | set `false` |
 | `streamTokenRefresh` | `POST /api/streams/:id/token` hands a fresh LiveKit token to someone the stream already knows (the host, or a viewer it counts), for a broadcast that outlives the one hour a participant token lasts. Off, the path answers 404 and mints nothing | set `false` |
 | `streamClientRecovery` | The app rejoins a live room whose connection dropped, on a fresh token, twice at most, and says so; if it cannot, the user is told instead of being left on the connecting screen. Off, the app does what it did before: no rejoin, no notice | set `false` |
+| `streamForeground` | The host's own broadcast runs in a foreground service, so the camera and the microphone are not stopped when the host leaves the app or the screen goes off. The notification's Stop action goes through the same path as the stop button in the app. Off, the app does what it did before: no service, no notification | set `false` |
 
 **Release order for `stateMachine`.** The flag turns on the client's heartbeat as well as the
 server's reaction to it. Turning the server side on before a client build ships that sends

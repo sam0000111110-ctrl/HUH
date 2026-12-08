@@ -64,7 +64,11 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   // The app's side of the same problem: a live room whose connection dropped is rejoined with a
   // fresh token instead of leaving the viewer on the connecting screen and the host unaware. Off:
   // the app does exactly what it did before (no rejoin, no notice).
-  streamClientRecovery: false
+  streamClientRecovery: false,
+  // The host's own broadcast in a foreground service, so the camera and the microphone are not
+  // stopped when the host leaves the app or the screen goes off. Off: no service is started and
+  // the host path does exactly what it did before.
+  streamForeground: false
 });
 
 /**

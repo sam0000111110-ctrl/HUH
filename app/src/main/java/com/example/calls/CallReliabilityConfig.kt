@@ -43,7 +43,13 @@ data class CallReliabilityFlagsDto(
    * on the connecting screen. Absent from the server's payload resolves to false, which is the
    * shipped default: a field the server does not send must never throw here.
    */
-  val streamClientRecovery: Boolean = false
+  val streamClientRecovery: Boolean = false,
+  /**
+   * Keep the host's own broadcast in a foreground service, so the camera and the microphone are
+   * not stopped when the host leaves the app or the screen goes off. Absent from the server's
+   * payload resolves to false, which is the shipped default: the service is never started.
+   */
+  val streamForeground: Boolean = false
 )
 
 @Keep

@@ -16,6 +16,8 @@ import com.example.calls.CallAdminAlertEntity
 import com.example.calls.CallAudioFocusChange
 import com.example.calls.CallAudioRouter
 import com.example.calls.CallForegroundService
+import com.example.calls.StreamForegroundPolicy
+import com.example.calls.StreamForegroundService
 import com.example.calls.CallGovernanceConfigEntity
 import com.example.calls.CallGovernanceManager
 import com.example.calls.CallInitiationOutcome
@@ -1480,6 +1482,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             onDisconnected = { recoverStreamConnection(room.id, isHost = true) }
                         )
                         startStreamModerationSampling(room.id)
+                        // `streamForeground` off, which is how it ships: no service is started and
+                        // the host path is byte for byte what it was before this change.
+                        if (StreamForegroundPolicy.shouldRun(callReliabilityConfig())) {
+                            StreamForegroundService.onStopFromNotification = { closeLiveStream() }
+                            StreamForegroundService.start(getApplication(), room.id)
+                        }
                     }
                     refreshLiveStreams()
                     _uiNotice.value = msg(R.string.vm_stream_started)
@@ -1606,6 +1614,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _activeGiftEffect.value = null
         _activeBroadcastIsHost.value = false
         runCatching { callLiveKitEngine.disconnect() }
+        // No-op unless the service was started, so this costs the flag-off path nothing.
+        if (wasHost) StreamForegroundService.stop(getApplication())
         if (stream != null) {
             viewModelScope.launch {
                 if (wasHost) repository.endLiveBroadcast(stream.id)
