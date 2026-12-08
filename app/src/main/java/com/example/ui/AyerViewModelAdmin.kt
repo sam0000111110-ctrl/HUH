@@ -134,9 +134,18 @@ internal fun AyerViewModel.updateAgentCommissionFromAdmin(percent: Int) {
     }
     viewModelScope.launch {
         val res = repository.updateEconomyConfigAdmin(agentCommissionPercent = percent)
+        val updated = res.getOrNull()
+        if (updated != null) _adminEconomyConfig.value = updated
         _uiNotice.value = if (res.isSuccess) {
-            res.getOrNull()?.let { _adminEconomyConfig.value = it }
-            msg(R.string.vm_admin_commission_updated, percent, res.getOrNull()?.platformCommissionPercent ?: 30)
+            // The confirmation used to fall back to 30 for the platform share when the response did
+            // not carry one, so the admin was told a split the server never confirmed. No figure
+            // means no figure in the message, not a plausible one.
+            val platformShare = updated?.platformCommissionPercent
+            if (platformShare != null) {
+                msg(R.string.vm_admin_commission_updated, percent, platformShare)
+            } else {
+                msg(R.string.vm_admin_commission_updated_no_platform_rate, percent)
+            }
         } else {
             noticeFor(res.exceptionOrNull(), R.string.vm_commission_update_failed)
         }

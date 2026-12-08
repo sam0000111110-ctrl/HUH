@@ -1268,6 +1268,7 @@
     <string name="vm_call_quality_data_saver">Mode économie de données activé (360p) pour économiser la bande passante 📶</string>
     <string name="vm_call_quality_hd">Qualité maximale activée, vidéo Full HD (1080p) 💎</string>
     <string name="vm_admin_commission_updated">Commission globale des agences mise à jour à %1$s%% (part de la plateforme %2$s%%)</string>
+    <string name="vm_admin_commission_updated_no_platform_rate">Commission globale des agences mise à jour à %1$s%%</string>
     <string name="vm_admin_verification_updated">Statut de vérification (18+) changé en %1$s</string>
     <string name="vm_admin_payout_updated">Statut de la demande de retrait changé en %1$s</string>
     <string name="vm_admin_permissions_updated">Autorisations du compte %1$s mises à jour</string>
