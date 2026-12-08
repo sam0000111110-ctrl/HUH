@@ -133,7 +133,21 @@ data class WalletSummaryResponseDto(
     val profileShareUrl: String? = null,
     // What is actually withdrawable right now, computed by the server. Null on a server build that
     // predates it, and the screen then falls back to the earnings buckets it already has.
-    val earningsAvailability: EarningsAvailabilityDto? = null
+    val earningsAvailability: EarningsAvailabilityDto? = null,
+    /**
+     * The stage schedule a paid-media unlock publishes (H33): the four amounts the server charges,
+     * the price of the next tap, and how many stages are paid already.
+     *
+     * All three are nullable and default to null because only a tiered unlock response carries
+     * them. An item with no staged tiers, and the 409 that refuses a price the buyer did not see,
+     * publish none of them; `nextStagePriceCoins` is additionally null, by design, once all four
+     * stages are paid. Null means "the server published no schedule", and the screen then shows no
+     * price rather than computing one: the local `round(price * stage / 4)` formula is exactly the
+     * disagreement H33 removed.
+     */
+    val stagePrices: List<Int>? = null,
+    val nextStagePriceCoins: Int? = null,
+    val deliveredStage: Int? = null
 )
 
 @Keep
