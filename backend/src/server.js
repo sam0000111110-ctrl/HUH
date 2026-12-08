@@ -220,6 +220,7 @@ const MONEY_ROUTES = new Set([
   '/api/billing/verify-play-purchase',
   '/api/billing/verify-play-subscription',
   '/api/payouts/request',
+  '/api/payouts/cancel',
   '/api/paid-media/unlock',
   '/api/paid-media/refund',
   '/api/match/join'
@@ -1360,6 +1361,18 @@ export function createCallServer({
           ibanOrAccount: body.ibanOrAccount
         });
         return sendJson(res, 201, created);
+      }
+
+      if (method === 'POST' && pathname === '/api/payouts/cancel') {
+        assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
+        const body = await readJsonBody(req);
+        if (!body.requestId) {
+          throw new CallEngineError('MISSING_REQUEST_ID', 'معرّف طلب السحب مطلوب', 400);
+        }
+        // The host's own escape hatch. Only their own request, and only while it is still waiting or
+        // approved but unpaid; the ledger restores the reservation it holds.
+        const cancelled = await activeLedger.cancelPayoutRequest({ uid: user.uid, requestId: String(body.requestId) });
+        return sendJson(res, 200, cancelled);
       }
 
       if (method === 'GET' && pathname === '/api/payouts') {
