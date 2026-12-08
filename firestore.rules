@@ -281,6 +281,10 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         request.resource.data.senderId == request.auth.uid &&
         request.auth.uid in request.resource.data.participantIds &&
+        // Same pairing as the messages rule: the chat id is the two uids, so a stranger cannot
+        // file a paid payload into another pair's conversation.
+        (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
+         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId) &&
         request.resource.data.mediaUri is string &&
         request.resource.data.mediaUri.size() > 0 &&
         request.resource.data.mediaUri.size() < 900000 &&
