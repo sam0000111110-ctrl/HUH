@@ -143,6 +143,17 @@ fun AgenciesScreen(
     // agentCommissionPercent, a per-account field, so an admin could open the console on one number
     // and press save, overwriting a platform-wide setting with a figure that came from their profile.
     val adminEconomyConfig by viewModel.adminEconomyConfig.collectAsStateWithLifecycle()
+    // H38. The slider's range was the client constant 5..35, unrelated to the config it writes.
+    // The server validates the pair (backend/src/ledgerStore.js:445-470): the agent rate is 5..50,
+    // and host + agent may not exceed 100 - minPlatformPercent. 35 is only right while the host
+    // sits at 50, so the control offered values the server refuses and hid values it accepts.
+    val agentFloor = AGENT_COMMISSION_FLOOR
+    val agentCeiling = agentCommissionCeiling(
+        adminEconomyConfig.hostCommissionPercent,
+        adminEconomyConfig.minPlatformPercent
+    )
+    // Slider needs a non-empty range; a config that leaves no room keeps a single stop.
+    val sliderCeiling = maxOf(agentCeiling, agentFloor + 1)
     var adminCommissionSlider by remember { mutableFloatStateOf(adminEconomyConfig.agentCommissionPercent.toFloat()) }
 
     // The config arrives asynchronously: follow it whenever it is read or saved, so the slider is
@@ -726,10 +737,13 @@ fun AgenciesScreen(
                         )
                     }
                     Slider(
-                        value = adminCommissionSlider.coerceIn(5f, 35f),
+                        value = adminCommissionSlider.coerceIn(
+                            agentFloor.toFloat(),
+                            sliderCeiling.toFloat()
+                        ),
                         onValueChange = { adminCommissionSlider = it },
-                        valueRange = 5f..35f,
-                        steps = 5,
+                        valueRange = agentFloor.toFloat()..sliderCeiling.toFloat(),
+                        steps = (sliderCeiling - agentFloor - 1).coerceAtLeast(0),
                         colors = SliderDefaults.colors(
                             thumbColor = AyerGold,
                             activeTrackColor = AyerPrimary
@@ -740,8 +754,20 @@ fun AgenciesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = stringResource(R.string.agency_commission_min), fontSize = 10.sp, color = Color.Gray)
-                        Text(text = stringResource(R.string.agency_commission_max), fontSize = 10.sp, color = Color.Gray)
+                        Text(
+                            text = stringResource(R.string.agency_commission_min, agentFloor),
+                            fontSize = 10.sp,
+                            color = Color.Gray
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.agency_commission_max,
+                                agentCeiling,
+                                adminEconomyConfig.minPlatformPercent
+                            ),
+                            fontSize = 10.sp,
+                            color = Color.Gray
+                        )
                     }
 
                     // The payout review hold the server enforces. It is not editable here and it is
@@ -801,7 +827,9 @@ fun AgenciesScreen(
                 val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
-                        viewModel.updateAgentCommissionFromAdmin(adminCommissionSlider.toInt())
+                        viewModel.updateAgentCommissionFromAdmin(
+                            adminCommissionSlider.toInt().coerceIn(agentFloor, agentCeiling)
+                        )
                         showAdminCommissionModal = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
@@ -1211,4 +1239,20 @@ internal fun AdminPayoutHoldRow(payoutHoldHours: Int?) {
             modifier = Modifier.testTag("admin_payout_hold_value")
         )
     }
+}
+
+/**
+ * H38. The highest agent commission the server will accept for a given host rate.
+ *
+ * The server's own rule (backend/src/ledgerStore.js:445-470): the agent rate is an integer from 5
+ * to 50, and host + agent may not exceed `100 - minPlatformPercent`, which is what keeps the
+ * platform's own share. The console used to hardcode 5..35, so with a host above 50 it offered
+ * values the server refuses, and with a host below 50 it hid values the server accepts.
+ */
+internal const val AGENT_COMMISSION_FLOOR = 5
+internal const val AGENT_COMMISSION_CAP = 50
+
+internal fun agentCommissionCeiling(hostPercent: Int, minPlatformPercent: Int): Int {
+    val roomForTheAgent = 100 - minPlatformPercent - hostPercent
+    return roomForTheAgent.coerceIn(AGENT_COMMISSION_FLOOR, AGENT_COMMISSION_CAP)
 }

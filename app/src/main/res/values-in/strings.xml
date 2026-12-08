@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">Tahanan pembayaran:</string>
     <string name="agency_payout_hold_value">%1$d jam</string>
     <string name="agency_payout_hold_unpublished">Tidak dikirim oleh server</string>
-    <string name="agency_commission_min" formatted="false">5% (minimum)</string>
-    <string name="agency_commission_max" formatted="false">35% (menyisakan ≥15% untuk platform)</string>
+    <string name="agency_commission_min">%1$d%% (minimum)</string>
+    <string name="agency_commission_max">%1$d%% (menyisakan setidaknya %2$d%% untuk platform)</string>
     <string name="agency_clips_title">Kelola klip siaran 4 detik (di balik globe)</string>
     <string name="agency_clips_body">Admin dapat menambah atau menyetujui siaran agen dengan klip animasi 4 detik yang tampil di bilah radar pada layar utama.</string>
     <string name="agency_add_clip">+ Tambah siaran agensi 4 dtk ke bilah</string>

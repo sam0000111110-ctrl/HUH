@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">فترة تعليق السحب:</string>
     <string name="agency_payout_hold_value">%1$d ساعة</string>
     <string name="agency_payout_hold_unpublished">غير منشورة من الخادم</string>
-    <string name="agency_commission_min" formatted="false">5% (حد أدنى)</string>
-    <string name="agency_commission_max" formatted="false">35% (مع بقاء ≥15% للمنصة)</string>
+    <string name="agency_commission_min">%1$d%% (حد أدنى)</string>
+    <string name="agency_commission_max">%1$d%% (مع بقاء %2$d%% على الأقل للمنصة)</string>
     <string name="agency_clips_title">إدارة مقاطع البث 4ث (خلف الكرة)</string>
     <string name="agency_clips_body">يمكن للأدمن إضافة أو اعتماد بث وكيل مع مقطع متحرك 4 ثوانٍ يظهر في شريط الرادار بالصفحة الرئيسية.</string>
     <string name="agency_add_clip">+ إضافة بث وكالة 4ث للشريط المتحرك</string>

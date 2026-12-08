@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">Retención del pago:</string>
     <string name="agency_payout_hold_value">%1$d horas</string>
     <string name="agency_payout_hold_unpublished">El servidor no lo publica</string>
-    <string name="agency_commission_min" formatted="false">5 % (mínimo)</string>
-    <string name="agency_commission_max" formatted="false">35% (dejando ≥15% para la plataforma)</string>
+    <string name="agency_commission_min">%1$d %% (mínimo)</string>
+    <string name="agency_commission_max">%1$d%% (dejando al menos %2$d%% para la plataforma)</string>
     <string name="agency_clips_title">Gestionar los clips de 4 segundos (detrás del globo)</string>
     <string name="agency_clips_body">Un admin puede añadir o aprobar una transmisión de agente con un clip animado de 4 segundos que aparece en la franja del radar en la pantalla de inicio.</string>
     <string name="agency_add_clip">+ Añadir una transmisión de agencia de 4 s a la franja</string>

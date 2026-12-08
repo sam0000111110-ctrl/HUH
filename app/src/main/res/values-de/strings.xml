@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">Auszahlungssperre:</string>
     <string name="agency_payout_hold_value">%1$d Stunden</string>
     <string name="agency_payout_hold_unpublished">Vom Server nicht veröffentlicht</string>
-    <string name="agency_commission_min" formatted="false">5 % (Minimum)</string>
-    <string name="agency_commission_max" formatted="false">35% (mindestens 15 % für die Plattform)</string>
+    <string name="agency_commission_min">%1$d %% (Minimum)</string>
+    <string name="agency_commission_max">%1$d%% (mindestens %2$d %% für die Plattform)</string>
     <string name="agency_clips_title">4-Sekunden-Stream-Clips verwalten (hinter dem Globus)</string>
     <string name="agency_clips_body">Ein Admin kann einen Agentur-Stream mit einem 4-Sekunden-Clip hinzufügen oder freigeben, der im Radarstreifen des Startbildschirms erscheint.</string>
     <string name="agency_add_clip">+ 4-s-Agentur-Stream zum Streifen hinzufügen</string>

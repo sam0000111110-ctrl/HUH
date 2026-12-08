@@ -477,8 +477,8 @@
     <string name="agency_payout_hold_label">Ödeme bekletme:</string>
     <string name="agency_payout_hold_value">%1$d saat</string>
     <string name="agency_payout_hold_unpublished">Sunucu bu değeri göndermiyor</string>
-    <string name="agency_commission_min" formatted="false">%5 (en az)</string>
-    <string name="agency_commission_max" formatted="false">35% (platform için en az %15 kalacak şekilde)</string>
+    <string name="agency_commission_min">%1$d%% (en az)</string>
+    <string name="agency_commission_max">%1$d%% (platform için en az %2$d%% kalacak şekilde)</string>
     <string name="agency_clips_title">4 saniyelik yayın kliplerini yönet (kürenin arkasında)</string>
     <string name="agency_clips_body">Yönetici, ana ekrandaki radar şeridinde görünen 4 saniyelik hareketli klibi olan bir temsilci yayını ekleyebilir veya onaylayabilir.</string>
     <string name="agency_add_clip">+ Şeride 4 sn\'lik ajans yayını ekle</string>
