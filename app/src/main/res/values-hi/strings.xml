@@ -576,6 +576,15 @@
     <string name="admq_host_terms_fail">एजेंसी शर्तें पूरी नहीं करता</string>
     <string name="admq_account_status_title">खाता स्थिति प्रबंधित करें और सत्र तुरंत समाप्त करें</string>
     <string name="admq_account_status_body">उपयोगकर्ता को निलंबित या प्रतिबंधित करने से स्ट्रीम, कॉल और सक्रिय मिलान कतारें तुरंत बंद हो जाती हैं और टोकन रद्द हो जाते हैं।</string>
+    <string name="admq_status_confirm_title">खाता स्थिति परिवर्तन की पुष्टि करें</string>
+    <string name="admq_status_confirm_body">यह %1$s को खाते %2$s पर लागू करेगा। दर्ज कारण: %3$s</string>
+    <string name="admq_reason_required">परिवर्तन लागू करने से पहले कारण लिखें</string>
+    <string name="admq_cancel">रद्द करें</string>
+    <string name="admq_lookup_checking">खाता जाँचा जा रहा है…</string>
+    <string name="admq_lookup_not_found">इस आईडी वाला कोई खाता नहीं है</string>
+    <string name="admq_lookup_failed">खाता जाँचा नहीं जा सका</string>
+    <string name="admq_lookup_found">नाम: %1$s · स्थिति: %2$s · एजेंसी: %3$s</string>
+    <string name="admq_lookup_host">होस्ट</string>
     <string name="admq_uid_label">उपयोगकर्ता Firebase UID</string>
     <string name="admq_reason_label">कार्रवाई का कारण (ऑडिट लॉग में दर्ज)</string>
     <string name="admq_suspend">प्रशासनिक निलंबन</string>

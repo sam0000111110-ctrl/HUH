@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.remote.AdminAgeVerificationItemDto
+import com.example.data.remote.AdminUserSummaryDto
 import com.example.data.remote.AuditLogItemDto
 import com.example.data.remote.BackendUserDto
 import com.example.data.remote.AdminGiftDto
@@ -107,6 +110,8 @@ fun AdminPlatformQueuesTab(
     onAssignAdminRole: (uid: String, adminRole: String) -> Unit = { _, _ -> },
     onResolveReport: (reportId: String, status: String, actionTaken: String) -> Unit,
     onUpdateUserStatus: (uid: String, status: String, reason: String) -> Unit = { _, _, _ -> },
+    /** Who the account is, so the confirmation can name it. Null in tests and previews. */
+    onLookupUser: (suspend (String) -> Result<AdminUserSummaryDto?>)? = null,
     onReviewHostApplication: (uid: String, decision: String, hostCommissionPct: Int?, reason: String?) -> Unit = { _, _, _, _ -> },
     onReviewModerationSample: (sampleId: String, decision: String, note: String?) -> Unit = { _, _, _ -> },
     badgeUsers: List<BadgeUserDto> = emptyList(),
@@ -160,6 +165,35 @@ fun AdminPlatformQueuesTab(
     val paymentRefByRequest = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var statusTargetUid by remember { mutableStateOf("") }
     var statusReason by remember { mutableStateOf("") }
+    // H48. A status change used to fire on the first tap against whatever was in the UID box, with a
+    // canned sentence written into the audit log as the operator's reason when the reason box was
+    // empty. Now the tap opens a confirmation that names the account and the reason, and a blank
+    // reason blocks the action instead of being replaced.
+    var statusReasonMissing by remember { mutableStateOf(false) }
+    var pendingStatusChange by remember { mutableStateOf<StatusChange?>(null) }
+    var lookedUpUser by remember { mutableStateOf<AdminUserLookupState>(AdminUserLookupState.Checking) }
+    val lookupUid = pendingStatusChange?.uid
+    LaunchedEffect(lookupUid, onLookupUser) {
+        if (lookupUid == null || onLookupUser == null) return@LaunchedEffect
+        lookedUpUser = AdminUserLookupState.Checking
+        val res = onLookupUser.invoke(lookupUid)
+        val dto = res.getOrNull()
+        lookedUpUser = when {
+            !res.isSuccess -> AdminUserLookupState.Failed
+            dto == null -> AdminUserLookupState.NotFound
+            else -> AdminUserLookupState.Found(dto.displayName, dto.status, dto.isHost, dto.agencyName)
+        }
+    }
+    fun requestStatusChange(status: String) {
+        val uid = statusTargetUid.trim()
+        val reason = statusReason.trim()
+        if (uid.isBlank() || reason.isBlank()) {
+            statusReasonMissing = true
+            return
+        }
+        statusReasonMissing = false
+        pendingStatusChange = StatusChange(uid, status, reason)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -561,20 +595,26 @@ fun AdminPlatformQueuesTab(
                             )
                             OutlinedTextField(
                                 value = statusReason,
-                                onValueChange = { statusReason = it },
+                                onValueChange = { statusReason = it; if (it.isNotBlank()) statusReasonMissing = false },
                                 label = { Text(stringResource(R.string.admq_reason_label)) },
                                 singleLine = true,
+                                isError = statusReasonMissing,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("admin_status_reason_input")
                             )
+                            if (statusReasonMissing) {
+                                Text(
+                                    text = stringResource(R.string.admq_reason_required),
+                                    color = Color(0xFFFF5252),
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.testTag("admin_status_reason_required")
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    onClick = {
-                                        if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "SUSPENDED", statusReason.ifBlank { context.getString(R.string.admq_suspend) })
-                                        }
-                                    },
+                                    onClick = { requestStatusChange("SUSPENDED") },
+                                    enabled = statusTargetUid.isNotBlank(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9100)),
                                     modifier = Modifier
                                         .weight(1f)
@@ -583,11 +623,8 @@ fun AdminPlatformQueuesTab(
                                     Text(stringResource(R.string.admq_suspend_temp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                 }
                                 Button(
-                                    onClick = {
-                                        if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "BANNED", statusReason.ifBlank { context.getString(R.string.admq_ban_policy) })
-                                        }
-                                    },
+                                    onClick = { requestStatusChange("BANNED") },
+                                    enabled = statusTargetUid.isNotBlank(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                                     modifier = Modifier
                                         .weight(1f)
@@ -596,11 +633,8 @@ fun AdminPlatformQueuesTab(
                                     Text(stringResource(R.string.admq_ban), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(
-                                    onClick = {
-                                        if (statusTargetUid.isNotBlank()) {
-                                            onUpdateUserStatus(statusTargetUid, "ACTIVE", statusReason.ifBlank { context.getString(R.string.admq_reactivate) })
-                                        }
-                                    },
+                                    onClick = { requestStatusChange("ACTIVE") },
+                                    enabled = statusTargetUid.isNotBlank(),
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("admin_reactivate_user_button")
@@ -843,6 +877,68 @@ fun AdminPlatformQueuesTab(
             }
         }
     }
+
+    pendingStatusChange?.let { change ->
+        val actionLabel = when (change.status) {
+            "SUSPENDED" -> stringResource(R.string.admq_suspend_temp)
+            "BANNED" -> stringResource(R.string.admq_ban)
+            else -> stringResource(R.string.admq_activate)
+        }
+        AlertDialog(
+            onDismissRequest = { pendingStatusChange = null },
+            title = { Text(stringResource(R.string.admq_status_confirm_title), color = Color.White, fontSize = 16.sp) },
+            text = {
+                val found = lookedUpUser as? AdminUserLookupState.Found
+                val foundLine = found?.let { who ->
+                    val hostSuffix = if (who.isHost) " · " + stringResource(R.string.admq_lookup_host) else ""
+                    stringResource(
+                        R.string.admq_lookup_found,
+                        who.displayName.ifBlank { change.uid },
+                        who.status,
+                        who.agencyName?.takeIf { it.isNotBlank() } ?: "-"
+                    ) + hostSuffix
+                }
+                val lookupLine = foundLine ?: when (lookedUpUser) {
+                    AdminUserLookupState.NotFound -> stringResource(R.string.admq_lookup_not_found)
+                    AdminUserLookupState.Failed -> stringResource(R.string.admq_lookup_failed)
+                    else -> stringResource(R.string.admq_lookup_checking)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.admq_status_confirm_body, actionLabel, change.uid, change.reason),
+                        color = HuhTheme.colors.textSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("admin_status_confirm_body")
+                    )
+                    Text(
+                        text = lookupLine,
+                        color = if (lookedUpUser is AdminUserLookupState.NotFound) Color(0xFFFF5252) else AyerCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testTag("admin_status_lookup_line")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateUserStatus(change.uid, change.status, change.reason)
+                        pendingStatusChange = null
+                        statusTargetUid = ""
+                        statusReason = ""
+                    },
+                    modifier = Modifier.testTag("admin_status_confirm_button")
+                ) { Text(actionLabel, color = Color(0xFFFF5252), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingStatusChange = null },
+                    modifier = Modifier.testTag("admin_status_cancel_button")
+                ) { Text(stringResource(R.string.admq_cancel), color = Color.LightGray) }
+            },
+            containerColor = HuhTheme.colors.surfaceElevated
+        )
+    }
 }
 
 @Composable
@@ -1043,6 +1139,22 @@ private fun GiftCatalogEditorCard(
         }
     }
 }
+
+/** What the confirmation knows about the account behind the typed UID. */
+private sealed interface AdminUserLookupState {
+    object Checking : AdminUserLookupState
+    object NotFound : AdminUserLookupState
+    object Failed : AdminUserLookupState
+    data class Found(
+        val displayName: String,
+        val status: String,
+        val isHost: Boolean,
+        val agencyName: String?
+    ) : AdminUserLookupState
+}
+
+/** A status change waiting for the operator to confirm it, so nothing is applied on one tap. */
+private data class StatusChange(val uid: String, val status: String, val reason: String)
 
 @Composable
 private fun EmptyQueueCard(title: String, subtitle: String) {

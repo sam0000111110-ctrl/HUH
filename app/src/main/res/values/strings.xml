@@ -576,6 +576,15 @@
     <string name="admq_host_terms_fail">لم يستوفِ شروط الوكالة</string>
     <string name="admq_account_status_title">إدارة حالة الحساب وإنهاء الجلسات الفوري</string>
     <string name="admq_account_status_body">إيقاف أو حظر المستخدم ينهي البثوث والمكالمات وطوابير المطابقة النشطة فوراً ويسحب رموز دخوله.</string>
+    <string name="admq_status_confirm_title">تأكيد تغيير حالة الحساب</string>
+    <string name="admq_status_confirm_body">سيتم تطبيق %1$s على الحساب %2$s. السبب المسجّل: %3$s</string>
+    <string name="admq_reason_required">اكتب سبباً قبل تنفيذ التغيير</string>
+    <string name="admq_cancel">إلغاء</string>
+    <string name="admq_lookup_checking">جارٍ التحقق من الحساب…</string>
+    <string name="admq_lookup_not_found">لا يوجد حساب بهذا المعرّف</string>
+    <string name="admq_lookup_failed">تعذر التحقق من الحساب</string>
+    <string name="admq_lookup_found">الاسم: %1$s · الحالة: %2$s · الوكالة: %3$s</string>
+    <string name="admq_lookup_host">مضيف</string>
     <string name="admq_uid_label">Firebase UID للمستخدم</string>
     <string name="admq_reason_label">سبب الإجراء (يُوثَّق في سجل التدقيق)</string>
     <string name="admq_suspend">تعليق إداري</string>

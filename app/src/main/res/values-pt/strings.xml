@@ -576,6 +576,15 @@
     <string name="admq_host_terms_fail">Não atende aos requisitos da agência</string>
     <string name="admq_account_status_title">Gerenciar status da conta e encerrar sessões na hora</string>
     <string name="admq_account_status_body">Suspender ou banir um usuário encerra na hora transmissões, chamadas e filas de pareamento, e revoga os tokens.</string>
+    <string name="admq_status_confirm_title">Confirmar a alteração de estado da conta</string>
+    <string name="admq_status_confirm_body">Isto aplicará %1$s à conta %2$s. O motivo registado: %3$s</string>
+    <string name="admq_reason_required">Escreva um motivo antes de aplicar a alteração</string>
+    <string name="admq_cancel">Cancelar</string>
+    <string name="admq_lookup_checking">A verificar a conta…</string>
+    <string name="admq_lookup_not_found">Não existe nenhuma conta com este id</string>
+    <string name="admq_lookup_failed">Não foi possível verificar a conta</string>
+    <string name="admq_lookup_found">Nome: %1$s · Estado: %2$s · Agência: %3$s</string>
+    <string name="admq_lookup_host">anfitrião</string>
     <string name="admq_uid_label">UID do Firebase do usuário</string>
     <string name="admq_reason_label">Motivo da ação (registrado na auditoria)</string>
     <string name="admq_suspend">Suspensão administrativa</string>

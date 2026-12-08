@@ -367,6 +367,18 @@ internal fun AyerViewModel.updateUserStatusAdmin(targetUid: String, status: Stri
     }
 }
 
+/**
+ * H48: the account behind the UID an operator typed, so the confirmation can name it before a
+ * suspension or a ban is applied. Null body with a successful call means there is no such account.
+ */
+internal suspend fun AyerViewModel.lookupAdminUser(targetUid: String): Result<com.example.data.remote.AdminUserSummaryDto?> {
+    val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
+    if (!com.example.data.model.AdminRoleScopes.canManageUserStatus(role)) {
+        return Result.failure(IllegalStateException(msg(R.string.vm_role_no_block_accounts)))
+    }
+    return repository.getAdminUser(targetUid)
+}
+
 internal fun AyerViewModel.reviewHostApplicationAdmin(targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null) {
     val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
     if (!com.example.data.model.AdminRoleScopes.canManageHostApplications(role)) {

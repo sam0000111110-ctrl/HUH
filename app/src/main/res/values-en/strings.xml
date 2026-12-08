@@ -576,6 +576,15 @@
     <string name="admq_host_terms_fail">Does not meet agency terms</string>
     <string name="admq_account_status_title">Manage account status and end sessions instantly</string>
     <string name="admq_account_status_body">Suspending or banning a user immediately ends streams, calls and active matching queues, and revokes their tokens.</string>
+    <string name="admq_status_confirm_title">Confirm the account status change</string>
+    <string name="admq_status_confirm_body">This will apply %1$s to the account %2$s. The recorded reason: %3$s</string>
+    <string name="admq_reason_required">Type a reason before applying the change</string>
+    <string name="admq_cancel">Cancel</string>
+    <string name="admq_lookup_checking">Checking the account…</string>
+    <string name="admq_lookup_not_found">No account with this id</string>
+    <string name="admq_lookup_failed">The account could not be checked</string>
+    <string name="admq_lookup_found">Name: %1$s · Status: %2$s · Agency: %3$s</string>
+    <string name="admq_lookup_host">host</string>
     <string name="admq_uid_label">User Firebase UID</string>
     <string name="admq_reason_label">Reason for action (logged in the audit log)</string>
     <string name="admq_suspend">Admin suspension</string>

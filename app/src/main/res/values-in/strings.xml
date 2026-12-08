@@ -576,6 +576,15 @@
     <string name="admq_host_terms_fail">Tidak memenuhi syarat agensi</string>
     <string name="admq_account_status_title">Kelola status akun dan akhiri sesi seketika</string>
     <string name="admq_account_status_body">Menangguhkan atau memblokir pengguna langsung menghentikan siaran, panggilan, dan antrean pencocokan aktif, serta mencabut tokennya.</string>
+    <string name="admq_status_confirm_title">Konfirmasi perubahan status akun</string>
+    <string name="admq_status_confirm_body">Ini akan menerapkan %1$s pada akun %2$s. Alasan yang dicatat: %3$s</string>
+    <string name="admq_reason_required">Tulis alasan sebelum menerapkan perubahan</string>
+    <string name="admq_cancel">Batal</string>
+    <string name="admq_lookup_checking">Memeriksa akun…</string>
+    <string name="admq_lookup_not_found">Tidak ada akun dengan id ini</string>
+    <string name="admq_lookup_failed">Akun tidak dapat diperiksa</string>
+    <string name="admq_lookup_found">Nama: %1$s · Status: %2$s · Agensi: %3$s</string>
+    <string name="admq_lookup_host">host</string>
     <string name="admq_uid_label">UID Firebase pengguna</string>
     <string name="admq_reason_label">Alasan tindakan (tercatat di log audit)</string>
     <string name="admq_suspend">Penangguhan admin</string>
