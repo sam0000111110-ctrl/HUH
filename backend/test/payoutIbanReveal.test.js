@@ -44,6 +44,8 @@ async function seedPayoutRequest(ledger) {
   user.isHost = true;
   user.hostStatus = 'APPROVED';
   wallet.hostEarningsCoins = 5_000;
+  // The payout path reads the withdrawable subset now, so a seeded balance has to seed both.
+  wallet.hostEarningsWithdrawableCoins = 5_000;
   wallet.totalEarnedCoins = 5_000;
   const created = await ledger.createPayoutRequest({
     uid: 'host_1',

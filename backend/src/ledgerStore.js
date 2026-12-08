@@ -2375,12 +2375,23 @@ export class MemoryLedgerStore {
       const agentShare = allowMediaUnlock ? 0 : split.agentShare;
       const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
+      // Free-first: the sender pays from the free subset as far as it goes. The recipient's
+      // withdrawable share is proportional to the paid part of the payment, floored on the
+      // withdrawable side, so the two sides always sum to the share and rounding can never
+      // over-credit the money side. Platform revenue is never paid out, so it needs no split.
+      const fundedFreeCoins = Math.min(sender.wallet.freeCoinsRemaining || 0, cost);
+      const fundedPaidCoins = cost - fundedFreeCoins;
+      const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
+      const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
+
       const nowMs = this.now();
       sender.wallet.pointsBalance -= cost;
+      sender.wallet.freeCoinsRemaining -= fundedFreeCoins;
       sender.wallet.totalPointsSpent += cost;
       sender.wallet.updatedAtMs = nowMs;
 
       recipient.wallet.hostEarningsCoins += hostShare;
+      recipient.wallet.hostEarningsWithdrawableCoins += hostWithdrawable;
       recipient.wallet.updatedAtMs = nowMs;
 
       const spendEntry = this._appendLedgerSync({
@@ -2394,7 +2405,7 @@ export class MemoryLedgerStore {
         description: giftDiscountPercent > 0
           ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})`
           : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`,
-        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent }
+        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins }
       });
 
       this._appendLedgerSync({
@@ -2406,11 +2417,12 @@ export class MemoryLedgerStore {
         idempotencyKey: `${key}_rx`,
         referenceId: streamId || senderUid,
         description: `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`,
-        metadata: { senderUid, giftId: catalogGift.giftId, streamId }
+        metadata: { senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable }
       });
 
       if (agent && agentShare > 0) {
         agent.wallet.subAgentsEarningsCoins += agentShare;
+        agent.wallet.subAgentsEarningsWithdrawableCoins += agentWithdrawable;
         agent.wallet.updatedAtMs = nowMs;
         this._appendLedgerSync({
           uid: agent.user.uid,
@@ -2421,7 +2433,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `${key}_ag`,
           referenceId: recipientUid,
           description: `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`,
-          metadata: { hostUid: recipientUid, giftId: catalogGift.giftId }
+          metadata: { hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable }
         });
       }
 
@@ -2634,14 +2646,19 @@ export class MemoryLedgerStore {
   }
 
   _earningsAvailabilitySync(uid, wallet) {
-    const totalEarnings = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+    // Only the withdrawable part of each earnings bucket is money. The unsettled subtraction counts
+    // only the withdrawable part of a recent credit as well: subtracting a non-withdrawable credit
+    // from a withdrawable total would under-report what the host can actually take.
+    const totalEarnings = (wallet.hostEarningsWithdrawableCoins || 0) + (wallet.subAgentsEarningsWithdrawableCoins || 0);
     const holdMs = this._payoutHoldMs();
     let unsettledCoins = 0;
     if (holdMs > 0) {
       const cutoff = this.now() - holdMs;
       for (const e of this.ledger) {
         if (e.uid === uid && (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS') &&
-            e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) unsettledCoins += e.delta;
+            e.delta > 0 && e.entryType !== 'WITHDRAWAL_REFUND' && e.createdAtMs > cutoff) {
+          unsettledCoins += Number(e.metadata?.withdrawableCoins || 0);
+        }
       }
     }
     return {
@@ -2697,10 +2714,14 @@ export class MemoryLedgerStore {
         });
       }
 
+      // Draw only from the withdrawable subsets, and take the same amount out of the bucket so the
+      // two stay consistent. A rejection puts it back on the same side.
       let remaining = coins;
-      const fromSubAgents = Math.min(wallet.subAgentsEarningsCoins, remaining);
+      const fromSubAgents = Math.min(wallet.subAgentsEarningsWithdrawableCoins || 0, remaining);
+      wallet.subAgentsEarningsWithdrawableCoins -= fromSubAgents;
       wallet.subAgentsEarningsCoins -= fromSubAgents;
       remaining -= fromSubAgents;
+      wallet.hostEarningsWithdrawableCoins -= remaining;
       wallet.hostEarningsCoins -= remaining;
       wallet.reservedPayoutCoins += coins;
       const nowMs = this.now();
@@ -2743,7 +2764,8 @@ export class MemoryLedgerStore {
         balanceAfter: wallet.reservedPayoutCoins,
         idempotencyKey: `payout_req_${reqId}`,
         referenceId: reqId,
-        description: `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`
+        description: `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`,
+        metadata: { withdrawableCoins: coins }
       });
 
       this._auditSync({
@@ -2875,8 +2897,12 @@ export class MemoryLedgerStore {
 
       if (normalized === 'REJECTED') {
         wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - reqItem.amountCoins);
+        // The draw came out of the withdrawable subsets, so the restore goes back there: a rejection
+        // must not launder non-withdrawable earnings into a payable balance.
         wallet.subAgentsEarningsCoins += reqItem.fromSubAgentsCoins;
+        wallet.subAgentsEarningsWithdrawableCoins += reqItem.fromSubAgentsCoins;
         wallet.hostEarningsCoins += reqItem.fromHostCoins;
+        wallet.hostEarningsWithdrawableCoins += reqItem.fromHostCoins;
         wallet.updatedAtMs = nowMs;
 
         if (reqItem.fromSubAgentsCoins > 0) {
@@ -2888,7 +2914,8 @@ export class MemoryLedgerStore {
             balanceAfter: wallet.subAgentsEarningsCoins,
             idempotencyKey: `payout_refund_ag_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${reqItem.fromSubAgentsCoins} نقطة)`
+            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${reqItem.fromSubAgentsCoins} نقطة)`,
+            metadata: { withdrawableCoins: reqItem.fromSubAgentsCoins }
           });
         }
         if (reqItem.fromHostCoins > 0) {
@@ -2900,7 +2927,8 @@ export class MemoryLedgerStore {
             balanceAfter: wallet.hostEarningsCoins,
             idempotencyKey: `payout_refund_host_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${reqItem.fromHostCoins} نقطة)`
+            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${reqItem.fromHostCoins} نقطة)`,
+            metadata: { withdrawableCoins: reqItem.fromHostCoins }
           });
         }
       } else if (normalized === 'PAID') {
@@ -5124,14 +5152,17 @@ export class PostgresLedgerStore {
    * and the number the payout is refused against cannot drift apart.
    */
   async _earningsAvailabilityTx(c, uid, wallet) {
-    const earningsCoins = (wallet.hostEarningsCoins || 0) + (wallet.subAgentsEarningsCoins || 0);
+    // Only the withdrawable part of each earnings bucket is money, and only the withdrawable part of
+    // a recent credit can be unsettled: subtracting a non-withdrawable credit from a withdrawable
+    // total would under-report what the host can actually take.
+    const earningsCoins = (wallet.hostEarningsWithdrawableCoins || 0) + (wallet.subAgentsEarningsWithdrawableCoins || 0);
     const config = await this._getEconomyConfigTx(c);
     const holdMs = resolvePayoutHoldMs({ overrideHours: config.payoutHoldHoursOverride, env: this.env });
     let unsettledCoins = 0;
     if (holdMs > 0) {
       const cutoffIso = new Date(this.now() - holdMs).toISOString();
       const uRes = await c.query(
-        `SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries
+        `SELECT COALESCE(SUM(COALESCE(NULLIF(metadata->>'withdrawableCoins', '')::int, 0)), 0) AS unsettled FROM ledger_entries
          WHERE uid = $1 AND bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS') AND delta > 0
            AND entry_type <> 'WITHDRAWAL_REFUND' AND created_at > $2`,
         [uid, cutoffIso]
@@ -6002,35 +6033,42 @@ export class PostgresLedgerStore {
       const agentShare = allowMediaUnlock ? 0 : split.agentShare;
       const platformShare = allowMediaUnlock ? 0 : split.platformShare;
 
+      // Free-first, with the withdrawable share proportional to the paid part of the payment and
+      // floored on the withdrawable side so the two sides always sum to the share.
+      const fundedFreeCoins = Math.min(sender.wallet.freeCoinsRemaining || 0, cost);
+      const fundedPaidCoins = cost - fundedFreeCoins;
+      const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
+      const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
+
       const sUpd = await c.query(
-        `UPDATE wallet_accounts SET points_balance = points_balance - $1, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 RETURNING *`,
-        [cost, senderUid]
+        `UPDATE wallet_accounts SET points_balance = points_balance - $1, free_coins_remaining = free_coins_remaining - $3, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 AND free_coins_remaining >= $3 RETURNING *`,
+        [cost, senderUid, fundedFreeCoins]
       );
       const rUpd = await c.query(
-        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins + $1, updated_at = NOW() WHERE uid = $2 RETURNING *`,
-        [hostShare, recipientUid]
+        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins + $1, host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
+        [hostShare, recipientUid, hostWithdrawable]
       );
 
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent })]
+        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins })]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'GIFT_RECEIVE','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId })]
+        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable })]
       );
 
       if (agent && agentShare > 0) {
         const aUpd = await c.query(
-          `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, updated_at = NOW() WHERE uid = $2 RETURNING *`,
-          [agentShare, parentUid]
+          `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
+          [agentShare, parentUid, agentWithdrawable]
         );
         await c.query(
           `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
            VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), parentUid, agentShare, Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid, `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`, JSON.stringify({ hostUid: recipientUid, giftId: catalogGift.giftId })]
+          [crypto.randomUUID(), parentUid, agentShare, Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid, `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`, JSON.stringify({ hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable })]
         );
       }
 
@@ -6288,7 +6326,7 @@ export class PostgresLedgerStore {
         throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت فيه أولاً.', 409);
       }
 
-      const total = wallet.hostEarningsCoins + wallet.subAgentsEarningsCoins;
+      const total = (wallet.hostEarningsWithdrawableCoins || 0) + (wallet.subAgentsEarningsWithdrawableCoins || 0);
       const availability = await this._earningsAvailabilityTx(c, uid, wallet);
       const unsettled = availability.unsettledCoins;
       const avail = availability.availableEarningsCoins;
@@ -6299,13 +6337,17 @@ export class PostgresLedgerStore {
           { availableEarnings: avail, unsettledCoins: unsettled, settlementHoldHours: availability.settlementHoldHours, requested: coins });
       }
 
+      // Draw only from the withdrawable subsets, taking the same amount out of the bucket so the two
+      // stay consistent. A rejection puts it back on the same side.
       let rem = coins;
-      const fromSub = Math.min(wallet.subAgentsEarningsCoins, rem);
+      const fromSub = Math.min(wallet.subAgentsEarningsWithdrawableCoins || 0, rem);
       rem -= fromSub;
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET sub_agents_earnings_coins = sub_agents_earnings_coins - $1,
+             sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins - $1,
              host_earnings_coins = host_earnings_coins - $2,
+             host_earnings_withdrawable_coins = host_earnings_withdrawable_coins - $2,
              reserved_payout_coins = reserved_payout_coins + $3,
              updated_at = NOW()
          WHERE uid = $4 RETURNING *`,
@@ -6330,7 +6372,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'WITHDRAWAL_RESERVE','RESERVED_PAYOUT',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, coins, updatedWallet.reservedPayoutCoins, `payout_req_${reqId}`, reqId, `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`, JSON.stringify({ fromSubAgentsCoins: fromSub, fromHostCoins: rem })]
+        [crypto.randomUUID(), uid, coins, updatedWallet.reservedPayoutCoins, `payout_req_${reqId}`, reqId, `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`, JSON.stringify({ fromSubAgentsCoins: fromSub, fromHostCoins: rem, withdrawableCoins: coins })]
       );
 
       await c.query(
@@ -6478,7 +6520,9 @@ export class PostgresLedgerStore {
           `UPDATE wallet_accounts
            SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1),
                sub_agents_earnings_coins = sub_agents_earnings_coins + $2,
+               sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $2,
                host_earnings_coins = host_earnings_coins + $3,
+               host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $3,
                updated_at = NOW()
            WHERE uid = $4 RETURNING *`,
           [amountCoins, fromSub, fromHost, reqRow.uid]
@@ -6486,16 +6530,16 @@ export class PostgresLedgerStore {
         const wAfter = this._mapWallet(wUpd.rows[0]);
         if (fromSub > 0) {
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description)
-             VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7)`,
-            [crypto.randomUUID(), reqRow.uid, fromSub, wAfter.subAgentsEarningsCoins, `payout_refund_ag_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${fromSub} نقطة)`]
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+             VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+            [crypto.randomUUID(), reqRow.uid, fromSub, wAfter.subAgentsEarningsCoins, `payout_refund_ag_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${fromSub} نقطة)`, JSON.stringify({ withdrawableCoins: fromSub })]
           );
         }
         if (fromHost > 0) {
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description)
-             VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7)`,
-            [crypto.randomUUID(), reqRow.uid, fromHost, wAfter.hostEarningsCoins, `payout_refund_host_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${fromHost} نقطة)`]
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+             VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+            [crypto.randomUUID(), reqRow.uid, fromHost, wAfter.hostEarningsCoins, `payout_refund_host_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${fromHost} نقطة)`, JSON.stringify({ withdrawableCoins: fromHost })]
           );
         }
       } else if (norm === 'PAID') {
