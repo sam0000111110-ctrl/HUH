@@ -953,7 +953,15 @@ export class AuthoritativeCallEngine {
         if (!(this.honestConnected && call.status === CALL_STATUS.RECONNECTING)) continue;
       }
       if (call.finalized || call.acceptedAt == null) continue;
-      const elapsedMinutes = Math.floor(this._connectedMs(call, nowMs) / 60000);
+      // The cap lives here, in the meter, not only in the sweeper that ends the call. A charge and a
+      // cap that are computed in two places disagree the moment the sweep is late or failing: the
+      // meter billed 300 minutes on a call whose cap was 30 while the sweeper caught up.
+      const durationLimit = this.callDurationLimit();
+      const capMinutes = durationLimit.enabled ? Math.floor(durationLimit.ms / 60000) : Infinity;
+      const elapsedMinutes = Math.min(
+        Math.floor(this._connectedMs(call, nowMs) / 60000),
+        capMinutes
+      );
       const billed = Number(call.billedMinutes || 0);
       for (let minuteIndex = billed + 1; minuteIndex <= elapsedMinutes; minuteIndex += 1) {
         // Backstop sweeps skip minutes that are still inside their normal window: the
@@ -1088,6 +1096,9 @@ export class AuthoritativeCallEngine {
       startedAtIso: new Date(startTs).toISOString(),
       endedAtIso: new Date(endTs).toISOString(),
       connectedDurationSeconds: call.connectedDurationSeconds || 0,
+      // The minutes actually charged, next to the clamped duration. Without this the log said 1800s
+      // for a call that billed 60 minutes, and that gap is what made the budget understate.
+      billedMinutes: Number(call.billedMinutes || 0),
       disconnectedGapMs: call.disconnectedGapMs || 0,
       estimatedCost: call.estimatedCost || 0,
       currencyCode: call.currencyCode || this.config.currencyCode,
