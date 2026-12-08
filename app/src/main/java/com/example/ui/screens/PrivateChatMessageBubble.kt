@@ -109,6 +109,7 @@ import com.example.util.PaidMediaStageGate
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
 import com.example.util.isDeliveredPaidUri
+import com.example.util.showsRevokedPaidMedia
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 @Composable
@@ -245,7 +246,12 @@ fun ChatMessageBubble(
                     }
                 }
 
-                val mediaModel: Any? = MediaImageHelper.toCoilModel(message.mediaUri, message.mediaResId)
+                // A refunded unlock is revoked for the buyer: the uri is dropped here, before
+                // anything reaches the image loader, so a refresh or a restart cannot serve the
+                // pixels back out of the disk cache. The seller's own copy is untouched.
+                val paidRevoked = showsRevokedPaidMedia(isMe = isMe, unlockRevoked = message.unlockRevoked)
+                val mediaModel: Any? =
+                    if (paidRevoked) null else MediaImageHelper.toCoilModel(message.mediaUri, message.mediaResId)
                 // A paid image is withheld from the buyer until the server charges them:
                 // the message carries only the price, so the bubble must still render.
                 val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0
@@ -258,7 +264,27 @@ fun ChatMessageBubble(
                 val paidImageModel: Any? = mediaModel?.takeIf {
                     isMe || message.isUnlocked || isDeliveredPaidUri(message.mediaUri)
                 }
-                if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
+                if (paidRevoked) {
+                    // The unlock was revoked after a refund. One neutral placeholder, and no
+                    // unlock button and no refund button: there is nothing left to open and
+                    // nothing left to ask for.
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF2A2438)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_media_unlock_revoked),
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
                     Spacer(modifier = Modifier.height(6.dp))
                     PaidVideoBubble(
                         message = message,
@@ -410,7 +436,7 @@ fun ChatMessageBubble(
                         }
                     }
                 }
-                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && onReportMedia != null) {
+                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && !paidRevoked && onReportMedia != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "إبلاغ 🚩",
@@ -424,7 +450,7 @@ fun ChatMessageBubble(
                 // Only a buyer who paid can ask, and only for content they can still see:
                 // anything the platform removed is refunded without asking.
                 if (!isMe && message.mediaPriceCoins > 0 && message.isUnlocked &&
-                    !message.mediaRemovedByModeration && onRequestRefund != null
+                    !message.mediaRemovedByModeration && !paidRevoked && onRequestRefund != null
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(

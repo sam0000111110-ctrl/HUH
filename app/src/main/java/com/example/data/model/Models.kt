@@ -434,6 +434,10 @@ data class PrivateChatMessage(
     val unlockProgress: Float = 0f, // 0.0 to 1.0 scratch progress
     // Moderation removed this paid image; the bubble shows a removal notice instead.
     val mediaRemovedByModeration: Boolean = false,
+    // The server revoked this buyer's unlock after a refund. Additive only: the seller renders
+    // from the same document, so mediaUri, mediaResId, isUnlocked and hasPaidMedia stay as they
+    // are and this flag is what hides the media from the buyer.
+    val unlockRevoked: Boolean = false,
     val isVoiceMessage: Boolean = false,
     val voiceDurationSeconds: Int = 5,
     val voiceFilePath: String? = null,

@@ -21,3 +21,17 @@ internal fun isDeliveredPaidUri(uri: String?): Boolean {
     // nothing after it is not something the delivery step wrote.
     return segments.last().isNotEmpty() && segments.dropLast(1).any { it == DELIVERED_PAID_SEGMENT }
 }
+
+/**
+ * A refunded unlock is revoked for the buyer only. The message document is shared with the seller,
+ * whose own copy renders from the same fields, so the rule is scoped by `isMe` and never by
+ * clearing the uri on the document. A revoked buyer is handed no uri at all: the bytes must never
+ * reach the image loader, or a refresh or a restart would serve them back out of the disk cache
+ * even though the bubble is meant to show a placeholder.
+ */
+internal fun showsRevokedPaidMedia(isMe: Boolean, unlockRevoked: Boolean): Boolean =
+    !isMe && unlockRevoked
+
+/** The uri the bubble may load: none at all for a buyer whose unlock was revoked. */
+internal fun buyerPaidMediaUri(isMe: Boolean, unlockRevoked: Boolean, mediaUri: String?): String? =
+    if (showsRevokedPaidMedia(isMe, unlockRevoked)) null else mediaUri
