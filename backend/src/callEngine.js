@@ -48,6 +48,58 @@ export const DEFAULT_GOVERNANCE_CONFIG = Object.freeze({
   blockedUserIds: []
 });
 
+/**
+ * What `maxCallDurationMinutes: 0` means.
+ *
+ * The owner decided on 2026-12-08 that 0 means no cap: an operator who sets 0 gets an uncapped
+ * call length, and that is the reading used by default. The other reading - 0 falls back to the
+ * 30-minute default cap - stays reachable with CALL_DURATION_ZERO_MEANS=default, so this can be
+ * turned back by configuration rather than by reverting the change.
+ */
+export const CALL_DURATION_ZERO_MEANS_UNLIMITED = 'unlimited';
+export const CALL_DURATION_ZERO_MEANS_DEFAULT_CAP = 'default';
+
+/**
+ * How long an uncapped call's participant token may live. This is a token lifetime, not a call
+ * cap: before this, an uncapped call got the 120-second floor of the capped formula and the
+ * token expired two minutes in, which is a cap of two minutes dressed as "no cap".
+ */
+export const UNCAPPED_TOKEN_TTL_SECONDS = 6 * 60 * 60;
+
+export function callDurationZeroMeans(env = process.env) {
+  const raw = String(env?.CALL_DURATION_ZERO_MEANS || '').trim().toLowerCase();
+  return raw === CALL_DURATION_ZERO_MEANS_DEFAULT_CAP
+    ? CALL_DURATION_ZERO_MEANS_DEFAULT_CAP
+    : CALL_DURATION_ZERO_MEANS_UNLIMITED;
+}
+
+/**
+ * One resolution of the duration cap, so the charge, the sweep, the token and the number the app
+ * shows can never disagree about whether a cap exists. `enabled: false` means no cap at all.
+ */
+export function resolveCallDurationLimit(
+  minutes,
+  {
+    zeroMeans = callDurationZeroMeans(),
+    defaultMinutes = DEFAULT_GOVERNANCE_CONFIG.maxCallDurationMinutes
+  } = {}
+) {
+  const raw = Number(minutes);
+  if (raw === 0 && zeroMeans !== CALL_DURATION_ZERO_MEANS_DEFAULT_CAP) {
+    return { enabled: false, minutes: 0, ms: null };
+  }
+  const asked = raw === 0 ? Number(defaultMinutes) : raw;
+  // A negative or unparseable setting is not "unlimited": it falls back to the default cap,
+  // because a bad number must never be the thing that removes the bound.
+  const usable = Number.isFinite(asked) && asked > 0 ? asked : Number(defaultMinutes);
+  const enabled = Number.isFinite(usable) && usable > 0;
+  return {
+    enabled,
+    minutes: enabled ? usable : 0,
+    ms: enabled ? usable * 60 * 1000 : null
+  };
+}
+
 export class CallEngineError extends Error {
   constructor(code, message, statusCode = 400, details = {}) {
     super(message);
@@ -74,7 +126,8 @@ export class AuthoritativeCallEngine {
     roomCloser = async () => ({ ok: true }),
     nowProvider = () => Date.now(),
     coinsPerMinute = 5,
-    initialState = null
+    initialState = null,
+    zeroDurationMeans = null
   } = {}) {
     this.livekitUrl = livekitUrl;
     this.apiKey = apiKey;
@@ -84,6 +137,13 @@ export class AuthoritativeCallEngine {
     this.coinsPerMinute = Number.isFinite(Number(coinsPerMinute)) ? Math.max(0, Math.trunc(Number(coinsPerMinute))) : 5;
     this.roomCloser = roomCloser;
     this.now = nowProvider;
+    // What `maxCallDurationMinutes: 0` means for this engine. An explicit value wins, so tests
+    // and a future admin setting can pin it; otherwise it comes from CALL_DURATION_ZERO_MEANS.
+    this.zeroDurationMeans = zeroDurationMeans === CALL_DURATION_ZERO_MEANS_DEFAULT_CAP
+      ? CALL_DURATION_ZERO_MEANS_DEFAULT_CAP
+      : zeroDurationMeans === CALL_DURATION_ZERO_MEANS_UNLIMITED
+        ? CALL_DURATION_ZERO_MEANS_UNLIMITED
+        : callDurationZeroMeans();
 
     this.config = {
       ...DEFAULT_GOVERNANCE_CONFIG,
@@ -246,6 +306,28 @@ export class AuthoritativeCallEngine {
     }
     this.config = next;
     return this.getConfig();
+  }
+
+  /**
+   * The one place the call duration cap is resolved. `enabled: false` means no cap at all, which
+   * is what `maxCallDurationMinutes: 0` means unless CALL_DURATION_ZERO_MEANS=default.
+   */
+  callDurationLimit() {
+    return resolveCallDurationLimit(this.config.maxCallDurationMinutes, {
+      zeroMeans: this.zeroDurationMeans
+    });
+  }
+
+  /** Participant token lifetime. An uncapped call gets a ceiling, never the 120-second floor. */
+  _tokenTtlSeconds() {
+    const limit = this.callDurationLimit();
+    return limit.enabled ? Math.max(120, limit.minutes * 60 + 60) : UNCAPPED_TOKEN_TTL_SECONDS;
+  }
+
+  /** What the room's duration limit is: 0 means no limit, which is how the app already reads it. */
+  _maxDurationSeconds() {
+    const limit = this.callDurationLimit();
+    return limit.enabled ? Math.round(limit.minutes * 60) : 0;
   }
 
   _checkAndRecordRateLimit(userId, nowMs) {
@@ -573,7 +655,7 @@ export class AuthoritativeCallEngine {
       identity: callerId,
       name: callerName || callerId,
       roomName,
-      ttlSeconds: Math.max(120, this.config.maxCallDurationMinutes * 60 + 60),
+      ttlSeconds: this._tokenTtlSeconds(),
       canPublishSources,
       metadata: { callId, role: 'caller', callType: effectiveCallType },
       nowSec: Math.floor(nowMs / 1000)
@@ -613,7 +695,7 @@ export class AuthoritativeCallEngine {
       livekitUrl: this.livekitUrl,
       token,
       expiresAtMs,
-      maxDurationSeconds: this.config.maxCallDurationMinutes * 60
+      maxDurationSeconds: this._maxDurationSeconds()
     };
   }
 
@@ -648,7 +730,7 @@ export class AuthoritativeCallEngine {
       identity: call.calleeId,
       name: call.calleeName,
       roomName: call.roomName,
-      ttlSeconds: Math.max(120, this.config.maxCallDurationMinutes * 60 + 60),
+      ttlSeconds: this._tokenTtlSeconds(),
       canPublishSources,
       metadata: { callId, role: 'callee', callType: call.callType },
       nowSec: Math.floor(nowMs / 1000)
@@ -660,7 +742,7 @@ export class AuthoritativeCallEngine {
       livekitUrl: this.livekitUrl,
       token,
       expiresAtMs,
-      maxDurationSeconds: this.config.maxCallDurationMinutes * 60
+      maxDurationSeconds: this._maxDurationSeconds()
     };
   }
 
@@ -833,9 +915,9 @@ export class AuthoritativeCallEngine {
       call.failureReason = reason;
     } else {
       const rawConnectedMs = Math.max(0, nowMs - call.acceptedAt - call.disconnectedGapMs);
-      const maxAllowedMs = this.config.maxCallDurationMinutes * 60 * 1000;
-      const boundedMs = this.config.maxCallDurationMinutes > 0
-        ? Math.min(rawConnectedMs, maxAllowedMs)
+      const durationLimit = this.callDurationLimit();
+      const boundedMs = durationLimit.enabled
+        ? Math.min(rawConnectedMs, durationLimit.ms)
         : rawConnectedMs;
       const durationSec = Math.floor(boundedMs / 1000);
       call.connectedDurationSeconds = durationSec;
@@ -974,6 +1056,7 @@ export class AuthoritativeCallEngine {
    */
   async sweepStaleCalls({ dialingTimeoutMs = 45_000, peerLeaveGraceMs = 0 } = {}) {
     const nowMs = this.now();
+    const durationLimit = this.callDurationLimit();
     const closed = [];
     for (const call of this.calls.values()) {
       if (TERMINAL_STATUSES.has(call.status)) continue;
@@ -999,9 +1082,9 @@ export class AuthoritativeCallEngine {
           systemOverride: true
         });
         closed.push(res.call);
-      } else if (call.acceptedAt && this.config.maxCallDurationMinutes > 0) {
+      } else if (call.acceptedAt && durationLimit.enabled) {
         const elapsedMs = nowMs - call.acceptedAt - call.disconnectedGapMs;
-        if (elapsedMs >= this.config.maxCallDurationMinutes * 60 * 1000) {
+        if (elapsedMs >= durationLimit.ms) {
           const res = await this.endCall({
             callId: call.callId,
             actorId: 'system',
