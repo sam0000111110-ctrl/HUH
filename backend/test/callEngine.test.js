@@ -83,6 +83,9 @@ test('Server-authoritative timer starts strictly on accept, excludes RECONNECTIN
   clock.advanceSeconds(15);
   const acceptRes = engine.acceptCall({ callId: initRes.call.callId, calleeId: 'user_b' });
   assert.equal(acceptRes.call.status, CALL_STATUS.ACTIVE);
+  // Both joined: the meter starts when the room is real, which is the second participant appearing.
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_a', atMs: clock.now(), source: 'heartbeat' });
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_b', atMs: clock.now(), source: 'heartbeat' });
 
   // Talk 60s
   clock.advanceSeconds(60);
