@@ -24,6 +24,7 @@ import { ModerationService, MODERATION_STATUS } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
+import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
@@ -175,7 +176,10 @@ export function resolveFeatureFlags(env = process.env) {
     offlineWriteQueue: parseBoolFlag(env.OFFLINE_WRITE_QUEUE_ENABLED, false),
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
-    subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false)
+    subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
+    // Off until Sam turns it on: the admin picker that lists the hosts who are live now, with
+    // their viewer counts, so an admin can choose one and open that broadcast.
+    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false)
   };
 }
 
@@ -220,6 +224,7 @@ export function createCallServer({
   playBillingConsumer = null,
   playBillingSubscriptionVerifier = null,
   firebaseAdminBridge = null,
+  realtimeEngine: realtimeEngineOverride = null,
   moderationService = null,
   pushService = null,
   moderationProvider = null,
@@ -261,7 +266,7 @@ export function createCallServer({
     roomCloser: (roomName) => roomClient.deleteRoom(roomName)
   });
 
-  const realtimeEngine = new RealtimeBroadcastAndMatchEngine({
+  const realtimeEngine = realtimeEngineOverride || new RealtimeBroadcastAndMatchEngine({
     livekitUrl,
     apiKey,
     apiSecret,
@@ -2123,6 +2128,16 @@ export function createCallServer({
       if (pathname.startsWith('/api/admin/')) {
         if (!effectiveUser.isAdmin || effectiveUser.adminRole === 'NONE') {
           return sendJson(res, 403, { error: 'FORBIDDEN_ADMIN', message: 'صلاحية الإدارة مطلوبة' });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/live-hosts') {
+          // The picker shows who is live and how many are watching, so it takes the stream-action
+          // permission rather than the bare admin gate: an agency manager is a customer-side
+          // role and has no business reading platform-wide viewership.
+          assertFeatureEnabled(featureFlags.adminLiveHostPickerEnabled, 'ADMIN_LIVE_HOST_PICKER_ENABLED', 'اختيار مضيف مباشر');
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
+          const limit = adminLiveHostsLimit(parsedUrl.searchParams.get('limit'));
+          return sendJson(res, 200, listAdminLiveHosts(realtimeEngine, { limit }));
         }
 
         if (method === 'GET' && pathname === '/api/admin/call-telemetry/summary') {

@@ -429,7 +429,9 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       agenciesEnabled: false,
       // The app keeps a failed write on disk and replays it later. Off until it is turned on.
       offlineWriteQueue: false,
-      subscriptionsEnabled: false
+      subscriptionsEnabled: false,
+      // The admin live-host picker. Off until it is turned on, like everything above.
+      adminLiveHostPickerEnabled: false
     });
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {
