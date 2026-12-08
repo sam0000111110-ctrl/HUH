@@ -55,6 +55,29 @@ export function privateChatIdFor(uidA, uidB) {
   return [a, b].sort().join('_');
 }
 
+/**
+ * Whether a path is one of this message's own delivered copies.
+ *
+ * The pending list and the legacy URL are both written by the client, and the sweep deletes what
+ * they name. A chat-scoped test is not enough: naming another message in the same chat passes it and
+ * deletes that message's copy. The path has to name this message, under this chat and this seller.
+ */
+function messageBoundPath(objectPath, { chatId, sellerUid, messageId } = {}) {
+  const path = String(objectPath || '').trim();
+  const chat = String(chatId || '').trim();
+  const message = String(messageId || '').trim();
+  if (!path || !chat || !message) return false;
+  const prefixes = [`${DELIVERED_MEDIA_PREFIX}${chat}/`];
+  const seller = String(sellerUid || '').trim();
+  if (seller) prefixes.push(`${CHAT_MEDIA_PREFIX}${chat}/${seller}/`);
+  const prefix = prefixes.find((candidate) => path.startsWith(candidate));
+  if (!prefix) return false;
+  const file = path.slice(prefix.length);
+  if (!file || file.includes('/') || !file.startsWith(message)) return false;
+  const suffix = file.slice(message.length);
+  return suffix === '' || /^[._-][^/]*$/.test(suffix);
+}
+
 /** The object's extension, from whichever path names it. */
 function extensionOf(...paths) {
   for (const path of paths) {
@@ -132,18 +155,23 @@ export async function revokeRefundedPaidMedia({
     if (objectPath.startsWith(PAID_MEDIA_PREFIX)) continue;
     // A client-written URL, so it has to name a copy inside this chat: a bare prefix test let it
     // name another chat's delivered copy and have the refund's cleanup delete that instead.
-    const inThisChat =
-      objectPath.startsWith(`${DELIVERED_MEDIA_PREFIX}${resolvedChatId}/`) ||
-      (seller && objectPath.startsWith(`${CHAT_MEDIA_PREFIX}${resolvedChatId}/${seller}/`));
-    if (inThisChat) objectPaths.add(objectPath);
+    if (messageBoundPath(objectPath, { chatId: resolvedChatId, sellerUid: seller, messageId: message })) {
+      objectPaths.add(objectPath);
+    }
   }
 
   // Whatever an earlier call could not delete is still live and still signable: retry it here
-  // rather than leaving it to whoever notices.
+  // rather than leaving it to whoever notices. It is client-written, so only the entries that are
+  // this message's own copies are retried.
   const pending = Array.isArray(messageFields.unlockRevokePendingPaths)
     ? messageFields.unlockRevokePendingPaths.map((value) => String(value || '').trim()).filter(Boolean)
     : [];
-  for (const objectPath of pending) objectPaths.add(objectPath);
+  const derivedPaths = new Set(objectPaths);
+  for (const objectPath of pending) {
+    if (derivedPaths.has(objectPath) || messageBoundPath(objectPath, { chatId: resolvedChatId, sellerUid: seller, messageId: message })) {
+      objectPaths.add(objectPath);
+    }
+  }
 
   const removedObjects = [];
   const failedObjects = [];
@@ -236,8 +264,11 @@ export async function retryPendingPaidMediaRevocations({
     .getDocument({ path: `private_chats/${chat}/messages/${message}` })
     .catch(() => null);
   const messageFields = messageRes && messageRes.exists ? messageRes.fields || {} : {};
+  const sellerOfMessage = String(messageFields.senderId || '').trim();
   const pending = Array.isArray(messageFields.unlockRevokePendingPaths)
-    ? messageFields.unlockRevokePendingPaths.map((value) => String(value || '').trim()).filter(Boolean)
+    ? messageFields.unlockRevokePendingPaths
+        .map((value) => String(value || '').trim())
+        .filter((path) => messageBoundPath(path, { chatId: chat, sellerUid: sellerOfMessage, messageId: message }))
     : [];
   if (pending.length === 0) {
     return { retried: 0, removedObjects: [], failedObjects: [], complete: true, reason: 'NOTHING_PENDING' };

@@ -3070,14 +3070,22 @@ export function createCallServer({
               ledger: activeLedger,
               actorUid: user.uid
             }).catch((err) => {
+              const message = String(err?.message || err);
               logger.warn('chat_media_review_resolve_failed', {
                 sampleId: updatedSample.id || null,
-                error: String(err?.message || err)
+                error: message
               });
-              return null;
+              // The decision was recorded but the removal did not happen. Answering 200 with only a
+              // warning in the log let an admin confirm a violation, see success, and leave the
+              // image live; the body now says the review did not apply.
+              return { applied: false, reason: 'RESOLVE_FAILED', error: message };
             });
           }
-          return sendJson(res, 200, { sample: updatedSample, ...(chatMediaReview?.cascade ? { cascade: chatMediaReview.cascade } : {}) });
+          return sendJson(res, 200, {
+            sample: updatedSample,
+            ...(chatMediaReview?.cascade ? { cascade: chatMediaReview.cascade } : {}),
+            ...(chatMediaReview ? { chatMediaReview } : {})
+          });
         }
 
         if (method === 'GET' && pathname === '/api/admin/streams/moderation') {
