@@ -109,7 +109,6 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -687,16 +686,16 @@ fun ProfileCompletionCard(
     onCompleteFieldClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var score = 0
-    if (userProfile.avatarCustomUri != null || userProfile.avatarResId != 0) score += 15
-    if (userProfile.name.isNotBlank() && userProfile.name != stringResource(R.string.up_new_user)) score += 15
-    if (userProfile.bio.isNotBlank()) score += 20
-    if (userProfile.country.isNotBlank()) score += 15
-    if (userProfile.phoneNumber.isNotBlank()) score += 15
-    if (userProfile.email.isNotBlank()) score += 10
-    if (userProfile.ageVerified) score += 10
-
-    val progressFraction = (score.toFloat() / 100f).coerceIn(0f, 1f)
+    // There is no percentage any more. The weights behind it (avatar 15, name 15, bio 20, country
+    // 15, phone 15, email 10, age 10) existed nowhere but in this composable, a bundled placeholder
+    // avatar counted as a real photo, and "has a real name" compared against the localized default,
+    // so the number was an invented metric presented as a fact (H52). What the card keeps is the
+    // part that is true: which fields are still empty.
+    val missingBio = userProfile.bio.isBlank()
+    val missingCountry = userProfile.country.isBlank()
+    val missingPhone = userProfile.phoneNumber.isBlank()
+    val missingEmail = userProfile.email.isBlank()
+    val hasSuggestions = missingBio || missingCountry || missingPhone || missingEmail
 
     Card(
         modifier = modifier
@@ -734,63 +733,22 @@ fun ProfileCompletionCard(
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = stringResource(R.string.up_completion_rate),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HuhTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = if (score >= 80) stringResource(R.string.up_profile_great) else stringResource(R.string.up_profile_improve),
-                            fontSize = 11.sp,
-                            color = HuhTheme.colors.textSecondary
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (score >= 80) Color(0xFF10B981).copy(alpha = 0.15f) else HuhTheme.colors.gold.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, if (score >= 80) Color(0xFF10B981) else HuhTheme.colors.gold)
-                ) {
                     Text(
-                        text = stringResource(R.string.up_score_complete, score),
-                        fontSize = 12.sp,
+                        text = appCopy(R.string.up_improve_suggestions, AppCopyKeys.PROFILE_COMPLETION_TIPS),
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (score >= 80) Color(0xFF10B981) else HuhTheme.colors.gold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = HuhTheme.colors.textPrimary
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            LinearProgressIndicator(
-                progress = { progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .testTag("profile_completion_progress"),
-                color = if (score >= 80) Color(0xFF10B981) else HuhTheme.colors.primary,
-                trackColor = HuhTheme.colors.surfaceVariant
-            )
-
-            if (score < 100) {
+            if (hasSuggestions) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = appCopy(R.string.up_improve_suggestions, AppCopyKeys.PROFILE_COMPLETION_TIPS),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HuhTheme.colors.textSecondary,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
 
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (userProfile.bio.isBlank()) {
+                    if (missingBio) {
                         item {
                             SuggestionChipPill(
                                 label = stringResource(R.string.up_tip_bio),
@@ -799,7 +757,7 @@ fun ProfileCompletionCard(
                             )
                         }
                     }
-                    if (userProfile.country.isBlank()) {
+                    if (missingCountry) {
                         item {
                             SuggestionChipPill(
                                 label = stringResource(R.string.up_tip_country),
@@ -808,7 +766,7 @@ fun ProfileCompletionCard(
                             )
                         }
                     }
-                    if (userProfile.phoneNumber.isBlank()) {
+                    if (missingPhone) {
                         item {
                             SuggestionChipPill(
                                 label = stringResource(R.string.up_tip_phone),
@@ -817,7 +775,7 @@ fun ProfileCompletionCard(
                             )
                         }
                     }
-                    if (userProfile.email.isBlank()) {
+                    if (missingEmail) {
                         item {
                             SuggestionChipPill(
                                 label = stringResource(R.string.up_tip_email),
