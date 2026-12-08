@@ -134,6 +134,12 @@ jobs:
       - name: Run the client payload probe
         run: |
           npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node probe-client.js"
+      # Every query the app runs, checked against the index file, with no emulator. The emulator builds
+      # indexes on demand, so a missing composite index passes every test in this job and answers
+      # FAILED_PRECONDITION in production; the private chat thread shipped that way once. query-indexes.js
+      # carries the list of query shapes and the source line for each one.
+      - name: Check the client's queries against firestore.indexes.json
+        run: node query-indexes.js
   # The Android build is two jobs so the two halves run at the same time instead of one after
   # the other. Unit tests are the long pole (795s of a 1208s job in run 47956978226); lint and
   # the R8 build took 105s and 276s after them in the same job, so nothing started on them until
