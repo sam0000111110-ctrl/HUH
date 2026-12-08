@@ -2503,16 +2503,23 @@ export class MemoryLedgerStore {
 
       // Record server-side gift activity for A1 missions and for the account rank, plus the
       // public gift event the feed and the recipient's profile read.
-      this._recordActivitySync({ uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
-      this._recordActivitySync({ uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
-      this._recordGiftEventSync({
-        senderUid,
-        recipientUid,
-        giftId: catalogGift.giftId,
-        giftName: authoritativeGiftName,
-        coinsCost: cost,
-        streamId
-      });
+      //
+      // A private paid-content unlock is not a gift. It is a purchase, and it already has its own
+      // ledger rows, so recording it here published the buyer and the seller by name in the public
+      // feed and on the seller's profile, and pushed both of them up the rank ladder - the seller on
+      // giftsReceived - on money that was never a gift.
+      if (!allowMediaUnlock) {
+        this._recordActivitySync({ uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
+        this._recordActivitySync({ uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
+        this._recordGiftEventSync({
+          senderUid,
+          recipientUid,
+          giftId: catalogGift.giftId,
+          giftName: authoritativeGiftName,
+          coinsCost: cost,
+          streamId
+        });
+      }
 
       return {
         senderWallet: { ...sender.wallet },
@@ -6630,23 +6637,27 @@ export class PostgresLedgerStore {
         });
       }
 
-      await this._recordActivityTx(c, { uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
-      await this._recordActivityTx(c, { uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
-      await c.query(
-        `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          `gift_evt_${crypto.randomUUID()}`,
-          senderUid,
-          sender.user.displayName || '',
-          recipientUid,
-          recipient.user.displayName || '',
-          catalogGift.giftId,
-          authoritativeGiftName,
-          cost,
-          streamId
-        ]
-      );
+      // A private paid-content unlock is a purchase, not a gift: no activity and no gift event, for
+      // the same reason as the memory store. The purchase keeps its own ledger rows.
+      if (!allowMediaUnlock) {
+        await this._recordActivityTx(c, { uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
+        await this._recordActivityTx(c, { uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
+        await c.query(
+          `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            `gift_evt_${crypto.randomUUID()}`,
+            senderUid,
+            sender.user.displayName || '',
+            recipientUid,
+            recipient.user.displayName || '',
+            catalogGift.giftId,
+            authoritativeGiftName,
+            cost,
+            streamId
+          ]
+        );
+      }
 
       return {
         senderWallet: this._mapWallet(sUpd.rows[0]),
