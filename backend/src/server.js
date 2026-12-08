@@ -2546,9 +2546,24 @@ export function createCallServer({
             });
           }
         } else {
-          const recent = await adminBridge
-            .queryRecentChatMessages({ chatId, senderUid: user.uid, limit: 1 })
-            .catch(() => null);
+          // A failed lookup is not an empty chat. Firestore answers FAILED_PRECONDITION when the
+          // composite index this query needs is missing, and folding that into "not found" made a
+          // missing index look like "this sender has no message": every old build lost its
+          // notifications silently and the log said nothing.
+          let recent = null;
+          try {
+            recent = await adminBridge.queryRecentChatMessages({ chatId, senderUid: user.uid, limit: 1 });
+          } catch (err) {
+            logger.error('chat_notify_message_lookup_failed', {
+              uid: user.uid,
+              chatId,
+              reason: String(err?.message || err).slice(0, 300)
+            });
+            return sendJson(res, 503, {
+              error: 'CHAT_LOOKUP_UNAVAILABLE',
+              message: 'تعذر التحقق من الرسالة الآن، حاول مرة أخرى'
+            });
+          }
           const candidate = recent && Array.isArray(recent.documents) ? recent.documents[0] : null;
           if (!candidate) {
             return sendJson(res, 404, {

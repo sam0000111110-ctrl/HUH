@@ -279,7 +279,7 @@ function recordingPushService() {
   };
 }
 
-async function startServer({ pushService = recordingPushService(), nowMsRef = { value: 1_760_000_000_000 }, documents = {} } = {}) {
+async function startServer({ pushService = recordingPushService(), nowMsRef = { value: 1_760_000_000_000 }, documents = {}, lookupError = null } = {}) {
   const ledger = new MemoryLedgerStore({ nowProvider: () => nowMsRef.value });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -304,6 +304,7 @@ async function startServer({ pushService = recordingPushService(), nowMsRef = { 
       ? { configured: true, exists: true, fields: documents[path] }
       : { configured: true, exists: false, fields: {} }),
     queryRecentChatMessages: async ({ chatId, senderUid, limit = 1 }) => {
+      if (lookupError) throw lookupError;
       const prefix = `private_chats/${chatId}/messages/`;
       const rows = Object.entries(documents)
         .filter(([path, fields]) => path.startsWith(prefix) && String(fields.senderId || '') === String(senderUid))
@@ -585,4 +586,36 @@ test('an old message cannot be replayed as a stream of notifications', async () 
   } finally {
     await srv.close();
   }
+});
+
+test('a lookup that fails is an error, not an empty chat', async () => {
+  // Firestore answers FAILED_PRECONDITION when the composite index the query needs is missing. The
+  // route used to fold that into 404 MESSAGE_NOT_FOUND, which reads as "this sender has no message":
+  // every old build lost its notifications and the log said nothing.
+  const missingIndex = Object.assign(new Error('9 FAILED_PRECONDITION: The query requires an index'), { code: 9 });
+  const srv = await startServer({ lookupError: missingIndex });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', text: 'hi'
+    });
+    assert.equal(res.status, 503);
+    assert.equal(res.json.error, 'CHAT_LOOKUP_UNAVAILABLE');
+    assert.equal(srv.pushService.calls.chat.length, 0, 'nothing was pushed');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the composite index the fallback query needs is declared', async () => {
+  const { readFileSync } = await import('node:fs');
+  const indexes = JSON.parse(readFileSync(new URL('../../firestore.indexes.json', import.meta.url), 'utf8'));
+  const match = (indexes.indexes || []).find((entry) =>
+    entry.collectionGroup === 'messages' &&
+    entry.queryScope === 'COLLECTION' &&
+    Array.isArray(entry.fields) &&
+    entry.fields.length === 2 &&
+    entry.fields[0].fieldPath === 'senderId' && entry.fields[0].order === 'ASCENDING' &&
+    entry.fields[1].fieldPath === 'timestamp' && entry.fields[1].order === 'DESCENDING'
+  );
+  assert.ok(match, 'messages: senderId ASC + timestamp DESC must be declared, or the fallback query fails in production');
 });
