@@ -328,8 +328,11 @@ test('Completion logger records start/end times and participants in JSON store a
     assert.ok(logEntry.endedAt >= logEntry.startedAt);
     assert.ok(logEntry.startedAtIso.endsWith('Z'));
     assert.ok(logEntry.endedAtIso.endsWith('Z'));
+    // The caller's name comes from their own record now, not from the request body: the body in this
+    // test still says سامر and the log must not. The dev harness carries no name on that record, so
+    // it falls back to the uid, which is what proves the body was ignored.
     assert.deepEqual(logEntry.participants, [
-      { userId: 'user_caller', name: 'سامر', role: 'caller' },
+      { userId: 'user_caller', name: 'user_caller', role: 'caller' },
       { userId: 'user_callee', name: 'سارة', role: 'callee' }
     ]);
 

@@ -18,9 +18,10 @@ service cloud.firestore {
 
     // A stream chat message carries the sender's display name, which every viewer renders. It has
     // to be the name on the sender's own profile document, so nobody can post under someone else's
-    // name. A sender with no profile document yet keeps the old behaviour until they have one.
+    // name, and a sender with no profile document has no name to post under. The escape that let a
+    // missing document through was the hole: delete your profile, then post as anyone.
     function streamSenderNameIsOwn(uid, name) {
-      return !exists(/databases/$(database)/documents/users/$(uid)) ||
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
         name == get(/databases/$(database)/documents/users/$(uid)).data.displayName;
     }
 
@@ -171,7 +172,11 @@ service cloud.firestore {
       );
       allow create: if isOwner(userId) && isSafeUserSelfCreate(request.resource.data, userId);
       allow update: if isAdmin() || (isOwner(userId) && isSafeUserSelfUpdate());
-      allow delete: if isOwner(userId) || isAdmin();
+      // Deleting the document is how an account used to disappear, and it took the profile with it
+      // while the calls, messages and memberships stayed. The server anonymises in place through the
+      // Admin SDK, which bypasses these rules; an admin-only delete here would reopen the hole for
+      // that uid, because an admin deleting it leaves the same orphans behind.
+      allow delete: if false;
 
       match /private_settings/{docId} {
         allow read, write: if isOwner(userId) || isAdmin();
@@ -318,10 +323,22 @@ service cloud.firestore {
         request.auth.uid == resource.data.calleeId ||
         isAdmin()
       );
+      // A call carries a callerName that the callee's incoming-call screen renders, so it has to be
+      // the name on the caller's own profile document, and the caller has to have one: a missing
+      // profile refuses the call. That is safe because deletion anonymises the document in place
+      // rather than removing it, and sign-in creates it.
+      //
+      // Blocks are refused in both directions, the same way the server enforces them. Each list
+      // belongs to its owner and only its owner may read it; these are the rules' own reads, so
+      // neither check widens who can see a block list.
       allow create: if isAuthenticated() &&
         request.resource.data.callerId == request.auth.uid &&
         request.resource.data.calleeId is string &&
         request.resource.data.calleeId != request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId)) &&
+        !exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId)/blocks/$(request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocks/$(request.resource.data.calleeId)) &&
+        request.resource.data.callerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName &&
         request.resource.data.callType in ['AUDIO', 'VIDEO'];
       allow update: if isAuthenticated() && (
         request.auth.uid == resource.data.callerId ||

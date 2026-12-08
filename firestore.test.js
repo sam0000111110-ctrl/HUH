@@ -12,6 +12,16 @@ const ALICE_UID = "alice_123";
 const BOB_UID = "bob_456";
 const ADMIN_UID = "admin_001";
 
+// The calls rule and the stream-chat name rule both read the writer's own profile document, so a
+// test that exercises either has to seed one. displayName is what the call or the message must carry.
+async function seedProfiles(byUid) {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    for (const [uid, displayName] of Object.entries(byUid)) {
+      await ctx.firestore().collection("users").doc(uid).set({ uid, displayName });
+    }
+  });
+}
+
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
 ).split(":");
@@ -204,6 +214,7 @@ test("Cross-user isolation on private_settings, blocks, and age_verifications", 
 });
 
 test("Call signaling and private chats restrict access strictly to participants", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
@@ -289,6 +300,97 @@ test("A message cannot be filed into a chat the sender is not part of", async ()
   if (seen.data().text !== "hello Alice") throw new Error("Alice cannot read the message Eve sent her");
 });
 
+test("A person who blocked the caller does not get rung", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob", eve_789: "Eve" });
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_789").firestore();
+
+  // Bob blocked Eve. The block list belongs to Bob: Eve cannot read it, and the rule reads it with
+  // the rules' own privileges rather than by widening who may see a block list.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(BOB_UID).collection("blocks").doc("eve_789").set({
+      blockedUid: "eve_789",
+      createdAt: Date.now(),
+    });
+  });
+
+  await assertFails(
+    eveDb.collection("calls").doc("call_blocked").set({
+      callerId: "eve_789",
+      callerName: "Eve",
+      calleeId: BOB_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+  // Everyone else still rings him, and Eve still rings people who have not blocked her.
+  await assertSucceeds(
+    aliceDb.collection("calls").doc("call_ok").set({
+      callerId: ALICE_UID,
+      callerName: "Alice",
+      calleeId: BOB_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+  await assertSucceeds(
+    eveDb.collection("calls").doc("call_ok2").set({
+      callerId: "eve_789",
+      callerName: "Eve",
+      calleeId: ALICE_UID,
+      callType: "AUDIO",
+      status: "DIALING",
+      updatedAt: Date.now(),
+    })
+  );
+});
+
+test("a call needs a real callee, a real profile, an honest name, and no block either way", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const call = (id, over = {}) => aliceDb.collection("calls").doc(id).set({
+    callerId: ALICE_UID,
+    callerName: "Alice",
+    calleeId: BOB_UID,
+    callType: "AUDIO",
+    status: "DIALING",
+    updatedAt: Date.now(),
+    ...over,
+  });
+
+  // Nobody has a profile document yet: the caller cannot prove a name, so the call is refused.
+  await assertFails(call("c_no_profile"));
+
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
+  await assertSucceeds(call("c_ok"));
+  // A caller who has a profile cannot ring a callee who does not.
+  await assertFails(call("c_no_callee", { calleeId: "ghost_uid" }));
+  // The name on the call has to be the name on the caller's own profile.
+  await assertFails(call("c_wrong_name", { callerName: "Bob" }));
+
+  // A block in either direction refuses the call.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(BOB_UID).collection("blocks").doc(ALICE_UID).set({ blockedUid: ALICE_UID });
+  });
+  await assertFails(call("c_blocked_by_callee"));
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(BOB_UID).collection("blocks").doc(ALICE_UID).delete();
+    await ctx.firestore().collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).set({ blockedUid: BOB_UID });
+  });
+  await assertFails(call("c_caller_blocked_callee"));
+});
+
+test("a users document cannot be deleted, by its owner or by an admin", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice" });
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { admin: true }).firestore();
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).delete());
+  await assertFails(adminDb.collection("users").doc(ALICE_UID).delete());
+});
+
 test("Moderation reports enforce reporter identity and admin-only resolution", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
@@ -349,6 +451,7 @@ test("Private chat media fields are immutable and only recipientId can unlock me
 });
 
 test("Matches and streams enforce participant and host ownership boundaries", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob", eve_789: "Eve" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
@@ -409,6 +512,7 @@ test("Matches and streams enforce participant and host ownership boundaries", as
 
 
 test("A host block stops the blocked viewer from posting to the live chat", async () => {
+  await seedProfiles({ blocked_viewer_1: "Troll", host_block_1: "Host" });
   const BLOCKED_UID = "blocked_viewer_1";
   const HOST_UID = "host_block_1";
   const hostDb = testEnv.authenticatedContext(HOST_UID, { email: `${HOST_UID}@huh.app` }).firestore();
@@ -669,11 +773,13 @@ test("stream chat: a message cannot be posted under another user's name", async 
   await assertSucceeds(msgs.doc("m1").set(msg(ALICE_UID, "Alice")));
   // Someone else's name is refused.
   await assertFails(msgs.doc("m2").set(msg(ALICE_UID, "Mallory")));
-  // A user with no profile document yet is not locked out of chat.
-  await assertSucceeds(bmsgs.doc("m3").set(msg(BOB_UID, "Whatever")));
+  // A user with no profile document has no name to post under: the escape that let a missing
+  // document through is the hole, because deleting the profile then posting as anyone is one step.
+  await assertFails(bmsgs.doc("m3").set(msg(BOB_UID, "Whatever")));
 });
 
 test("A live chat message cannot carry a VIP sticker label, but ordinary bracketed text posts", async () => {
+  await seedProfiles({ [BOB_UID]: "Bob", [ALICE_UID]: "Alice" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   // The stream row is written by the backend, so the test seeds it where a client cannot.
@@ -717,6 +823,7 @@ test("A live chat message cannot carry a VIP sticker label, but ordinary bracket
 });
 
 test("A message may only carry the entitlement and level its sender's token claims allow", async () => {
+  await seedProfiles({ [BOB_UID]: "Bob", [ALICE_UID]: "Alice" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const plainDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const vipDb = testEnv.authenticatedContext(BOB_UID, { vipActive: true, broadcastLevel: 3 }).firestore();
