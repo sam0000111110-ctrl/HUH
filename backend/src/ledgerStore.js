@@ -2929,36 +2929,44 @@ export class MemoryLedgerStore {
         wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - reqItem.amountCoins);
         // The draw came out of the withdrawable subsets, so the restore goes back there: a rejection
         // must not launder non-withdrawable earnings into a payable balance.
-        wallet.subAgentsEarningsCoins += reqItem.fromSubAgentsCoins;
-        wallet.subAgentsEarningsWithdrawableCoins += reqItem.fromSubAgentsCoins;
-        wallet.hostEarningsCoins += reqItem.fromHostCoins;
-        wallet.hostEarningsWithdrawableCoins += reqItem.fromHostCoins;
+        //
+        // What comes back is what the request still holds, not the split it was created with: a
+        // refund clawback shrinks amountCoins and leaves fromSubAgentsCoins/fromHostCoins at their
+        // original figures, so restoring the original split hands the host back the coins the
+        // platform already paid a buyer. Sub-agents first, the order creation draws in.
+        const held = Number(reqItem.amountCoins) || 0;
+        const backToSubAgents = Math.min(Number(reqItem.fromSubAgentsCoins) || 0, held);
+        const backToHost = held - backToSubAgents;
+        wallet.subAgentsEarningsCoins += backToSubAgents;
+        wallet.subAgentsEarningsWithdrawableCoins += backToSubAgents;
+        wallet.hostEarningsCoins += backToHost;
+        wallet.hostEarningsWithdrawableCoins += backToHost;
         wallet.updatedAtMs = nowMs;
 
-        if (reqItem.fromSubAgentsCoins > 0) {
+        if (backToSubAgents > 0) {
           this._appendLedgerSync({
             uid: reqItem.uid,
             entryType: 'WITHDRAWAL_REFUND',
             bucket: 'AGENCY_EARNINGS',
-            delta: reqItem.fromSubAgentsCoins,
+            delta: backToSubAgents,
             balanceAfter: wallet.subAgentsEarningsCoins,
             idempotencyKey: `payout_refund_ag_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${reqItem.fromSubAgentsCoins} نقطة)`,
-            metadata: { withdrawableCoins: reqItem.fromSubAgentsCoins }
+            description: `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${backToSubAgents} نقطة)`,
+            metadata: { withdrawableCoins: backToSubAgents }
           });
         }
-        if (reqItem.fromHostCoins > 0) {
+        if (backToHost > 0) {
           this._appendLedgerSync({
             uid: reqItem.uid,
             entryType: 'WITHDRAWAL_REFUND',
             bucket: 'HOST_EARNINGS',
-            delta: reqItem.fromHostCoins,
+            delta: backToHost,
             balanceAfter: wallet.hostEarningsCoins,
             idempotencyKey: `payout_refund_host_${requestId}`,
             referenceId: requestId,
-            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${reqItem.fromHostCoins} نقطة)`,
-            metadata: { withdrawableCoins: reqItem.fromHostCoins }
+            description: `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${backToHost} نقطة)`,
+            metadata: { withdrawableCoins: backToHost }
           });
         }
       } else if (normalized === 'PAID') {
@@ -3791,6 +3799,35 @@ export class MemoryLedgerStore {
       wallet.hostEarningsCoins = (wallet.hostEarningsCoins || 0) + backToHost;
       wallet.hostEarningsWithdrawableCoins = (wallet.hostEarningsWithdrawableCoins || 0) + backToHost;
       wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - returned);
+      // The wallet moved, so the ledger has to say so: a reconciliation that reads only the ledger
+      // saw the reservation disappear with no entry behind it. Its own keys, so a minimum rejection
+      // can be told apart from a reviewer's rejection and from a host's cancel.
+      if (backToSubAgents > 0) {
+        this._appendLedgerSync({
+          uid,
+          entryType: 'WITHDRAWAL_REFUND',
+          bucket: 'AGENCY_EARNINGS',
+          delta: backToSubAgents,
+          balanceAfter: wallet.subAgentsEarningsCoins,
+          idempotencyKey: `payout_minreject_ag_${request.id}`,
+          referenceId: request.id,
+          description: `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح الوكالة (+${backToSubAgents} نقطة)`,
+          metadata: { withdrawableCoins: backToSubAgents }
+        });
+      }
+      if (backToHost > 0) {
+        this._appendLedgerSync({
+          uid,
+          entryType: 'WITHDRAWAL_REFUND',
+          bucket: 'HOST_EARNINGS',
+          delta: backToHost,
+          balanceAfter: wallet.hostEarningsCoins,
+          idempotencyKey: `payout_minreject_host_${request.id}`,
+          referenceId: request.id,
+          description: `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح المضيف (+${backToHost} نقطة)`,
+          metadata: { withdrawableCoins: backToHost }
+        });
+      }
       request.amountCoins = 0;
       request.status = 'REJECTED';
       request.reviewerUid = actorUid;
@@ -6920,10 +6957,11 @@ export class PostgresLedgerStore {
       }
 
       const amountCoins = Number(reqRow.amount_coins);
-      const fromSub = Number(reqRow.from_sub_agents_coins || 0);
-      const fromHost = reqRow.from_host_coins !== undefined && reqRow.from_host_coins !== null
-        ? Number(reqRow.from_host_coins)
-        : Math.max(0, amountCoins - fromSub);
+      // Capped at what the request still holds, sub-agents first: a refund clawback shrinks
+      // amount_coins and leaves the original split on the row, so the original split would hand the
+      // host back coins the platform already paid a buyer.
+      const fromSub = Math.min(Number(reqRow.from_sub_agents_coins || 0), amountCoins);
+      const fromHost = amountCoins - fromSub;
 
       if (norm === 'REJECTED') {
         const wUpd = await c.query(
@@ -7907,7 +7945,7 @@ export class PostgresLedgerStore {
       newStatus = 'REJECTED';
       const backToSubAgents = Math.min(Number(request.from_sub_agents_coins) || 0, returned);
       const backToHost = returned - backToSubAgents;
-      await c.query(
+      const wUpd = await c.query(
         `UPDATE wallet_accounts
          SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1,
              sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $1,
@@ -7915,9 +7953,26 @@ export class PostgresLedgerStore {
              host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $2,
              reserved_payout_coins = GREATEST(0, reserved_payout_coins - $3),
              updated_at = NOW()
-         WHERE uid = $4`,
+         WHERE uid = $4 RETURNING *`,
         [backToSubAgents, backToHost, taken + returned, uid]
       );
+      // Same reason as the memory store: the wallet moved, so the ledger has to carry an entry, with
+      // its own keys so a minimum rejection is distinguishable from a reviewer's rejection.
+      const wAfterMin = this._mapWallet(wUpd.rows[0]);
+      if (backToSubAgents > 0) {
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+          [crypto.randomUUID(), uid, backToSubAgents, wAfterMin.subAgentsEarningsCoins, `payout_minreject_ag_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents })]
+        );
+      }
+      if (backToHost > 0) {
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+          [crypto.randomUUID(), uid, backToHost, wAfterMin.hostEarningsCoins, `payout_minreject_host_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost })]
+        );
+      }
     } else {
       await c.query(
         `UPDATE wallet_accounts SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), updated_at = NOW() WHERE uid = $2`,
