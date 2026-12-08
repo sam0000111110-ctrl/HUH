@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Deine Interaktion mit dem Protokoll wurde erfasst</string>
     <string name="up_like">Gefällt mir</string>
     <string name="up_new_highlight">Highlight oder neue Aktivität posten</string>
+    <string name="up_tag_live">#Live</string>
+    <string name="up_tag_global_chat">#GlobalChat</string>
+    <string name="up_tag_highlight">#Highlight</string>
+    <string name="up_tag_agency_achievement">#AgenturErfolg</string>
+    <string name="up_tag_vip_gifts">#VIPGeschenke</string>
+    <string name="up_highlight_unavailable">Das Veröffentlichen von Highlights ist noch nicht verfügbar: Es gibt noch keinen Speicherort, also wird nichts veröffentlicht.</string>
     <string name="up_highlight_title_label">Titel der Aktivität oder des Highlights</string>
     <string name="up_highlight_title_hint">Beispiel: Lustiger Abend mit Freunden</string>
     <string name="up_details_label">Details und Beschreibung</string>

@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Ваше взаимодействие с журналом записано</string>
     <string name="up_like">Нравится</string>
     <string name="up_new_highlight">Опубликовать избранное или активность</string>
+    <string name="up_tag_live">#ПрямойЭфир</string>
+    <string name="up_tag_global_chat">#МировойЧат</string>
+    <string name="up_tag_highlight">#Хайлайт</string>
+    <string name="up_tag_agency_achievement">#ДостижениеАгентства</string>
+    <string name="up_tag_vip_gifts">#VIPПодарки</string>
+    <string name="up_highlight_unavailable">Публикация хайлайта пока недоступна: сохранять его некуда, поэтому ничего не публикуется.</string>
     <string name="up_highlight_title_label">Название активности или избранного</string>
     <string name="up_highlight_title_hint">Пример: Весёлый вечер с друзьями</string>
     <string name="up_details_label">Детали и описание</string>

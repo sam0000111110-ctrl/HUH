@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Interaksi Anda dengan log tercatat</string>
     <string name="up_like">Suka</string>
     <string name="up_new_highlight">Posting sorotan atau aktivitas baru</string>
+    <string name="up_tag_live">#Live</string>
+    <string name="up_tag_global_chat">#ObrolanGlobal</string>
+    <string name="up_tag_highlight">#Sorotan</string>
+    <string name="up_tag_agency_achievement">#PencapaianAgensi</string>
+    <string name="up_tag_vip_gifts">#HadiahVIP</string>
+    <string name="up_highlight_unavailable">Menerbitkan sorotan belum tersedia: belum ada tempat menyimpannya, jadi tidak ada yang diterbitkan.</string>
     <string name="up_highlight_title_label">Judul aktivitas atau sorotan</string>
     <string name="up_highlight_title_hint">Contoh: Malam seru bersama teman</string>
     <string name="up_details_label">Detail dan deskripsi</string>

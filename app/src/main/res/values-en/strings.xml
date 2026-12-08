@@ -903,6 +903,12 @@
     <string name="up_activity_logged">Your interaction with the log was recorded</string>
     <string name="up_like">Like</string>
     <string name="up_new_highlight">Post a highlight or new activity</string>
+    <string name="up_tag_live">#Live</string>
+    <string name="up_tag_global_chat">#GlobalChat</string>
+    <string name="up_tag_highlight">#Highlight</string>
+    <string name="up_tag_agency_achievement">#AgencyAchievement</string>
+    <string name="up_tag_vip_gifts">#VIPGifts</string>
+    <string name="up_highlight_unavailable">Publishing a highlight is not available yet: there is nowhere to save it, so nothing is published.</string>
     <string name="up_highlight_title_label">Activity or highlight title</string>
     <string name="up_highlight_title_hint">Example: Fun night with friends</string>
     <string name="up_details_label">Details and description</string>

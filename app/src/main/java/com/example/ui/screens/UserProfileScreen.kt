@@ -1383,12 +1383,9 @@ fun UserProfileScreen(
 
     // Create New Highlight Dialog
     if (showNewHighlightDialog) {
+        // H153: no onSave. The dialog used to report "published" for text nothing stored.
         CreateNewHighlightDialog(
-            onDismiss = { showNewHighlightDialog = false },
-            onSave = { title, desc, tag ->
-                Toast.makeText(context, context.getString(R.string.up_highlight_published), Toast.LENGTH_SHORT).show()
-                showNewHighlightDialog = false
-            }
+            onDismiss = { showNewHighlightDialog = false }
         )
     }
 }

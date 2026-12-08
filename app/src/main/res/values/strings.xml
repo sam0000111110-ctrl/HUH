@@ -903,6 +903,12 @@
     <string name="up_activity_logged">تم تسجيل تفاعلك مع السجل</string>
     <string name="up_like">إعجاب</string>
     <string name="up_new_highlight">نشر هايلايت أو نشاط جديد</string>
+    <string name="up_tag_live">#بث_مباشر</string>
+    <string name="up_tag_global_chat">#تواصل_عالمي</string>
+    <string name="up_tag_highlight">#هايلايت</string>
+    <string name="up_tag_agency_achievement">#إنجاز_الوكالة</string>
+    <string name="up_tag_vip_gifts">#هدايا_VIP</string>
+    <string name="up_highlight_unavailable">نشر الهايلايت غير متاح بعد: لا يوجد مكان تُحفظ فيه الهايلايت حتى الآن، فلن يُنشر شيء.</string>
     <string name="up_highlight_title_label">عنوان النشاط أو الهايلايت</string>
     <string name="up_highlight_title_hint">مثال: سهرة ممتعة مع الأصدقاء</string>
     <string name="up_details_label">التفاصيل والوصف</string>

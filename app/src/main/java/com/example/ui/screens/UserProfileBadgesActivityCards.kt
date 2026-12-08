@@ -867,8 +867,7 @@ fun RecentActivityRowItem(
  */
 @Composable
 fun CreateNewHighlightDialog(
-    onDismiss: () -> Unit,
-    onSave: (title: String, description: String, tag: String) -> Unit
+    onDismiss: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -930,11 +929,22 @@ fun CreateNewHighlightDialog(
                     color = HuhTheme.colors.textSecondary
                 )
 
+                // H153: there is no highlight store, so this dialog can only collect text. It used
+                // to hand the text to a caller that showed "published" and wrote nothing.
+                Text(
+                    text = stringResource(R.string.up_highlight_unavailable),
+                    fontSize = 11.sp,
+                    color = HuhTheme.colors.textSecondary,
+                    modifier = Modifier.testTag("highlight_publish_unavailable")
+                )
+
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(tags) { tag ->
                         val isSelected = tag == selectedTag
+                        // H131: the chip shows the tag's name, not its stored id.
+                        val labelRes = highlightTagLabelRes(tag)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = if (isSelected) HuhTheme.colors.primary.copy(alpha = 0.18f) else HuhTheme.colors.surfaceVariant,
@@ -947,7 +957,7 @@ fun CreateNewHighlightDialog(
                                 .clickable { selectedTag = tag }
                         ) {
                             Text(
-                                text = tag,
+                                text = labelRes?.let { stringResource(it) } ?: tag,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.textSecondary,
@@ -958,20 +968,9 @@ fun CreateNewHighlightDialog(
                 }
             }
         },
+        // No confirm action: the control stays visible and explains itself rather than being
+        // hidden, so the console's state is discoverable by whoever picks this up next (H153).
         confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isNotBlank()) {
-                        onSave(title, description, selectedTag)
-                    }
-                },
-                enabled = title.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.primary)
-            ) {
-                Text(stringResource(R.string.up_publish), color = Color.White)
-            }
-        },
-        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.up_cancel), color = HuhTheme.colors.textSecondary)
             }
