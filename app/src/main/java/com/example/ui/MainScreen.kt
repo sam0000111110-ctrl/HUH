@@ -132,6 +132,9 @@ fun MainScreen(viewModel: AyerViewModel) {
     var showCallAdminDashboard by remember { mutableStateOf(false) }
     var selectedChatFriend by remember { mutableStateOf<com.example.data.model.FriendItem?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    // H50: the submitted query is kept, not thrown away. The top bar used to clear it on submit and
+    // switch to the Live tab, which showed every room: pressing enter on a host's name did nothing.
+    var submittedSearchQuery by remember { mutableStateOf<String?>(null) }
 
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
@@ -308,12 +311,17 @@ fun MainScreen(viewModel: AyerViewModel) {
                     onNavigateToProfile = { currentScreen = AyerScreen.Profile },
                     onOpenFriends = { showFriendsDialog = true },
                     searchQuery = searchQuery,
-                    onQueryChange = { searchQuery = it },
+                    onQueryChange = { text ->
+                        searchQuery = text
+                        if (text.isBlank()) submittedSearchQuery = null
+                    },
                     onSearchSubmitted = { queryText ->
                         if (queryText.isNotBlank()) {
+                            submittedSearchQuery = queryText.trim()
                             currentScreen = AyerScreen.Live
+                        } else {
+                            submittedSearchQuery = null
                         }
-                        searchQuery = ""
                     }
                 )
             }
@@ -496,7 +504,12 @@ fun MainScreen(viewModel: AyerViewModel) {
                             selectedStream = selectedStream,
                             streamMessages = streamMessages,
                             activeGift = activeGift,
-                            onNavigateToStore = { currentScreen = AyerScreen.Wallet }
+                            onNavigateToStore = { currentScreen = AyerScreen.Wallet },
+                            searchQuery = submittedSearchQuery,
+                            onClearSearch = {
+                                submittedSearchQuery = null
+                                searchQuery = ""
+                            }
                         )
                     }
                     is AyerScreen.Wallet -> {

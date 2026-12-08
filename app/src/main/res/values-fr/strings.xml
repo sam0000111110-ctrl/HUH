@@ -329,6 +329,9 @@
     <string name="live_refresh">Actualiser</string>
     <string name="live_empty_section">Aucune diffusion active dans cette section pour le moment</string>
     <string name="live_empty_section_hint">Essayez une autre section ou affichez toutes les diffusions</string>
+    <string name="live_search_results_for">Résultats de recherche pour %1$s</string>
+    <string name="live_search_no_results">Aucun stream ne correspond à %1$s</string>
+    <string name="live_search_clear">Effacer la recherche</string>
     <string name="live_show_all">Afficher toutes les diffusions</string>
     <string name="live_permissions_title">Autorisations de diffusion 🎥🎙️</string>
     <string name="live_permissions_body">Votre diffusion a besoin de l\'accès à la caméra et au micro pour envoyer une vidéo et un son de qualité à vos spectateurs.</string>

@@ -329,6 +329,9 @@
     <string name="live_refresh">Segarkan</string>
     <string name="live_empty_section">Belum ada siaran aktif di bagian ini</string>
     <string name="live_empty_section_hint">Coba bagian lain atau tampilkan semua siaran</string>
+    <string name="live_search_results_for">Hasil pencarian untuk %1$s</string>
+    <string name="live_search_no_results">Tidak ada stream yang cocok dengan %1$s</string>
+    <string name="live_search_clear">Hapus pencarian</string>
     <string name="live_show_all">Tampilkan semua siaran</string>
     <string name="live_permissions_title">Izin siaran langsung 🎥🎙️</string>
     <string name="live_permissions_body">Siaran langsung Anda perlu izin kamera dan mikrofon untuk mengirim video dan suara berkualitas ke penonton.</string>

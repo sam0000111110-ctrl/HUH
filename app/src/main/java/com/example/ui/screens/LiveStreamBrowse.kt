@@ -137,6 +137,9 @@ fun LiveStreamBrowseList(
     userBalance: Int,
     onSelectStream: (LiveStreamRoom) -> Unit,
     onNavigateToStore: () -> Unit,
+    /** The query the top-bar search submitted, or null when nobody searched. */
+    searchQuery: String? = null,
+    onClearSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -189,8 +192,11 @@ fun LiveStreamBrowseList(
     val allStreams by viewModel.liveStreams.collectAsStateWithLifecycle()
     val liveStreamsLoading by viewModel.isBroadcastLoading.collectAsStateWithLifecycle()
     val liveStreamsLoadFailed by viewModel.liveStreamsLoadFailed.collectAsStateWithLifecycle()
-    val filteredStreams = remember(allStreams, selectedCategoryId) {
-        allStreams.filter { room -> StreamCategoryMatcher.matches(room.category, selectedCategoryId) }
+    val filteredStreams = remember(allStreams, selectedCategoryId, searchQuery) {
+        allStreams.filter { room ->
+            StreamCategoryMatcher.matches(room.category, selectedCategoryId) &&
+                matchesSearchQuery(room, searchQuery)
+        }
     }
 
     LaunchedEffect(selectedCategoryId) {
@@ -278,6 +284,37 @@ fun LiveStreamBrowseList(
                 allStreams = allStreams,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (!searchQuery.isNullOrBlank()) {
+                // H50: the search used to be thrown away on submit, so the list it switched to
+                // showed every room. The query is now a filter, and it says so, with a way out.
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("live_search_banner"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.live_search_results_for, searchQuery.trim()),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AyerCyan,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = onClearSearch,
+                        modifier = Modifier.testTag("live_search_clear")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.live_search_clear),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -377,7 +414,11 @@ fun LiveStreamBrowseList(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = stringResource(R.string.live_empty_section),
+                        text = if (!searchQuery.isNullOrBlank()) {
+                            stringResource(R.string.live_search_no_results, searchQuery.trim())
+                        } else {
+                            stringResource(R.string.live_empty_section)
+                        },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -604,4 +645,18 @@ fun StreamCard(
         showDetails = true,
         onShareClick = onShareClick
     )
+}
+
+/**
+ * H50. The top-bar search submitted, switched to the Live tab and cleared itself: the query was
+ * never passed to the stream list, so pressing enter on a host's name showed every room. A room
+ * matches when the query appears in the host's name, the room title or the agency name, ignoring
+ * case; a blank query matches everything, which is the no-search state.
+ */
+internal fun matchesSearchQuery(room: LiveStreamRoom, query: String?): Boolean {
+    val needle = query?.trim().orEmpty()
+    if (needle.isEmpty()) return true
+    return room.hostName.contains(needle, ignoreCase = true) ||
+        room.title.contains(needle, ignoreCase = true) ||
+        room.agencyName?.contains(needle, ignoreCase = true) == true
 }

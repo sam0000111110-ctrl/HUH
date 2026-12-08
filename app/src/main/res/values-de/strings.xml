@@ -329,6 +329,9 @@
     <string name="live_refresh">Aktualisieren</string>
     <string name="live_empty_section">In diesem Bereich sind gerade keine Streams aktiv</string>
     <string name="live_empty_section_hint">Schau in einen anderen Bereich oder zeige alle Streams</string>
+    <string name="live_search_results_for">Suchergebnisse für %1$s</string>
+    <string name="live_search_no_results">Keine Streams passen zu %1$s</string>
+    <string name="live_search_clear">Suche löschen</string>
     <string name="live_show_all">Alle Streams anzeigen</string>
     <string name="live_permissions_title">Berechtigungen für Live-Streams 🎥🎙️</string>
     <string name="live_permissions_body">Dein Live-Stream braucht Kamera- und Mikrofonzugriff, um deinen Zuschauern hochwertiges Video und Ton zu senden.</string>
