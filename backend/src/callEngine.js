@@ -368,6 +368,14 @@ export class AuthoritativeCallEngine {
     this.rateLimits.set(userId, recent);
   }
 
+  /** What a call is costing so far, using the same rate the end-of-call estimate uses. */
+  _estimatedCostFor(call, minutes) {
+    const rate = call.callType === CALL_TYPES.VIDEO
+      ? this.config.videoCostPerParticipantMinute
+      : this.config.audioCostPerParticipantMinute;
+    return Number(((Number(minutes) || 0) * 2 * rate).toFixed(4));
+  }
+
   _computeUsageStats(nowMs) {
     const todayKey = getDayKey(nowMs);
     const monthKey = getMonthKey(nowMs);
@@ -389,14 +397,19 @@ export class AuthoritativeCallEngine {
       const refTs = call.acceptedAt || call.initiatedAt;
       const cDay = getDayKey(refTs);
       const cMonth = getMonthKey(refTs);
-      const durMin = (call.connectedDurationSeconds || 0) / 60;
+      const live = call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING;
+      // A call in progress counts while it runs, not only when it ends. Summing the finished
+      // duration meant a live call read as nothing against the daily limit and the monthly budget
+      // it was spending, so both governors were blind exactly where the money was going.
+      const durMin = live ? this._connectedMs(call, nowMs) / 60000 : (call.connectedDurationSeconds || 0) / 60;
+      const callCost = live ? this._estimatedCostFor(call, durMin) : (call.estimatedCost || 0);
 
-      if (call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING) {
+      if (live) {
         activeCallsCount++;
       }
 
       if (cMonth === monthKey) {
-        monthlyCost += call.estimatedCost || 0;
+        monthlyCost += callCost;
         monthlyTotalMinutes += durMin;
         if (call.callType === CALL_TYPES.VIDEO) {
           monthlyVideoMinutes += durMin;
@@ -404,7 +417,7 @@ export class AuthoritativeCallEngine {
         for (const [uid, uname] of [[call.callerId, call.callerName], [call.calleeId, call.calleeName]]) {
           const prev = userMonthlyStats.get(uid) || { userId: uid, userName: uname, totalMinutes: 0, estimatedCost: 0, callCount: 0 };
           prev.totalMinutes += durMin;
-          prev.estimatedCost += (call.estimatedCost || 0) / 2;
+          prev.estimatedCost += callCost / 2;
           if (call.status === CALL_STATUS.ENDED || call.status === CALL_STATUS.ACTIVE) {
             prev.callCount += 1;
           }
@@ -413,7 +426,7 @@ export class AuthoritativeCallEngine {
       }
 
       if (cDay === todayKey) {
-        dailyCost += call.estimatedCost || 0;
+        dailyCost += callCost;
         todayTotalMinutes += durMin;
         for (const uid of [call.callerId, call.calleeId]) {
           userDailyMinutes.set(uid, (userDailyMinutes.get(uid) || 0) + durMin);
