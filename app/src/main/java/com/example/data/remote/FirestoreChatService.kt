@@ -592,29 +592,21 @@ class FirestoreChatService(private val context: Context) {
     }
 
     /**
-     * Records on the report itself that the backend escalation never landed, so a child-safety
-     * report that reached the queue but not the urgent path is visible in the console without a
-     * device log and survives the app being closed.
+     * Records that the backend escalation never landed, so a child-safety report that reached the
+     * queue but not the urgent path leaves a trace.
      *
-     * Only these three fields are written. The rules let the reporter change nothing else on the
-     * document, so the queue's own status stays untouchable by the person who filed the report.
+     * This used to write three fields onto the report document, and never landed: `firestore.rules`
+     * allows `update` on `reports/{reportId}` to admins only, so the reporter's write was denied and
+     * the failure was swallowed by `runCatching`. The comment that used to sit here claimed the
+     * rules let the reporter change those fields, which is how the denial stayed invisible.
+     *
+     * A server route would not help: the case this records is a transport failure reaching the
+     * server, so the server never saw the report and cannot record that it did not. The trace is the
+     * device log line the caller writes next to this call; this function keeps the gap named in one
+     * place instead of pretending to store it.
      */
-    suspend fun markReportEscalationFailed(reportId: String, atMs: Long, code: String) {
-        val fs = firestore ?: return
-        runCatching {
-            fs.collection("reports")
-                .document(reportId)
-                .update(
-                    mapOf(
-                        "escalationFailed" to true,
-                        "escalationFailedAt" to com.google.firebase.Timestamp(java.util.Date(atMs)),
-                        "escalationErrorCode" to code.take(64)
-                    )
-                )
-                .await()
-        }.onFailure { e ->
-            Log.w("FirestoreChatService", "escalation gap not recorded on report $reportId: ${e.message}")
-        }
+    fun markReportEscalationFailed(reportId: String, atMs: Long, code: String) {
+        Log.w("FirestoreChatService", "report $reportId was never escalated (at $atMs): $code")
     }
 
     // ==========================================================
@@ -1005,22 +997,11 @@ class FirestoreChatService(private val context: Context) {
                 "private message $chatId/${message.id}",
             )
 
-            val summaryUpdate = hashMapOf<String, Any>(
-                "lastMessage" to summaryPreview.take(120),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            runCatching {
-                awaitAckOrQueue(
-                    fs.collection("users").document(authUid).collection("friends").document(friendUid)
-                        .set(summaryUpdate, SetOptions.merge()),
-                    "chat summary for $authUid",
-                )
-                awaitAckOrQueue(
-                    fs.collection("users").document(friendUid).collection("friends").document(authUid)
-                        .set(summaryUpdate, SetOptions.merge()),
-                    "chat summary for $friendUid",
-                )
-            }
+            // No friends-summary write here. `users/{uid}/friends/{friendId}` is server-owned now
+            // (`firestore.rules` allows `write` on it to admins only), so a client merge of
+            // lastMessage and updatedAt was denied every time and only ever failed silently. If a
+            // preview is wanted it belongs where the server writes both friends documents, in the
+            // same write that creates the friendship, not in a second client write.
             Result.success(message.copy(senderId = authUid))
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
