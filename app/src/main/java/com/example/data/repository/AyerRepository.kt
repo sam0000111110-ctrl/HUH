@@ -1307,7 +1307,19 @@ open class AyerRepository(
     suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
         firestoreChatService.paidMediaUnlockProgress(friendId, messageId)
 
-    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null, expectedPriceCoins: Int? = null): Result<Unit> {
+    /**
+     * H33. The numbers the server actually charged, taken from the unlock response instead of being
+     * recomputed here. All three are nullable because the server omits them on purpose: a message
+     * with no staged tiers publishes no schedule, the 409 that refuses an unseen price carries
+     * none, and `nextStagePriceCoins` is null once all four stages are paid.
+     */
+    data class PaidMediaStageContract(
+        val stagePrices: List<Int>? = null,
+        val nextStagePriceCoins: Int? = null,
+        val deliveredStage: Int? = null
+    )
+
+    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null, expectedPriceCoins: Int? = null): Result<PaidMediaStageContract> {
         if (!_featureFlags.value.paidMediaEnabled) {
             return Result.failure(AyerError(R.string.err_paid_content_paused))
         }
@@ -1327,7 +1339,13 @@ open class AyerRepository(
             if (res.isSuccessful && body != null) {
                 _featureFlags.value = body.featureFlags
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
-                Result.success(Unit)
+                Result.success(
+                    PaidMediaStageContract(
+                        stagePrices = body.stagePrices,
+                        nextStagePriceCoins = body.nextStagePriceCoins,
+                        deliveredStage = body.deliveredStage
+                    )
+                )
             } else {
                 val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_paid_content_payment_failed) }
                 Result.failure(spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) })

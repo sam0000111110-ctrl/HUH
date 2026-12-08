@@ -124,6 +124,8 @@ fun ChatMessageBubble(
     // that the buyer never paid for (H35).
     onUnlock: (Int?, (Boolean) -> Unit) -> Unit,
     loadUnlockProgress: (suspend () -> Float?)? = null,
+    /** H33: the server's published stage schedule for this message, when it has one. */
+    paidMediaStageContract: com.example.data.repository.AyerRepository.PaidMediaStageContract? = null,
     onReportMedia: (() -> Unit)? = null,
     // A buyer asking for their coins back; the server decides and sends the sentence.
     onRequestRefund: (() -> Unit)? = null
@@ -263,7 +265,9 @@ fun ChatMessageBubble(
                         isMe = isMe,
                         paidMediaEnabled = paidMediaEnabled,
                         onUnlock = { stage -> onUnlock(stage) { } },
-                        loadUnlockProgress = loadUnlockProgress
+                        loadUnlockProgress = loadUnlockProgress,
+                        nextStagePriceCoins = paidMediaStageContract?.nextStagePriceCoins,
+                        deliveredStage = paidMediaStageContract?.deliveredStage
                     )
                 } else if (message.mediaRemovedByModeration) {
                     // Moderation took this image down; nobody sees a dead image.
