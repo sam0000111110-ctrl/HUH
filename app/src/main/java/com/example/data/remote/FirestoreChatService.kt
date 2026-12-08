@@ -10,6 +10,7 @@ import com.example.data.model.FirestoreUserDoc
 import com.example.data.model.LiveStreamReport
 import com.example.data.model.UserProfileReport
 import com.example.util.FirestoreClients
+import com.example.util.isDeliveredPaidUri
 import com.example.util.OperationType
 import com.example.util.awaitAckOrQueue
 import com.example.util.handleFirestoreError
@@ -948,16 +949,16 @@ class FirestoreChatService(private val context: Context) {
                             textColorHex = doc.getString("textColorHex") ?: "#FFFFFF",
                             bgColorHex = doc.getString("bgColorHex") ?: "#1E1B2E",
                             mediaResId = doc.getLong("mediaResId")?.toInt(),
-                            mediaUri = if (doc.getBoolean("hasPaidMedia") == true && doc.getBoolean("isUnlocked") != true &&
-                                doc.getString("mediaUri")?.contains("delivered_paid") != true
-                            ) {
-                                // Locked and nothing delivered yet. A delivered_paid URL is
-                                // written only by the server after a stage was charged, so
-                                // a partly paid reveal (image tier or video stage) shows.
-                                null
-                            } else {
-                                doc.getString("mediaUri")
-                            },
+                            // Locked and nothing delivered yet means no uri at all. A
+                            // delivered_paid path segment is written only by the server after a
+                            // stage was charged, so a partly paid reveal (image tier or video
+                            // stage) still shows. See revealedMediaUri for why the segment and
+                            // not a substring.
+                            mediaUri = revealedMediaUri(
+                                hasPaidMedia = doc.getBoolean("hasPaidMedia") == true,
+                                isUnlocked = doc.getBoolean("isUnlocked") == true,
+                                mediaUri = doc.getString("mediaUri")
+                            ),
                             mediaPriceCoins = (doc.getLong("mediaPriceCoins") ?: 0L).toInt(),
                             mediaKind = doc.getString("mediaKind"),
                             isUnlocked = doc.getBoolean("isUnlocked") ?: false,
@@ -1262,3 +1263,17 @@ class FirestoreChatService(private val context: Context) {
  */
 internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
     if (claims?.get("vipActive") == true) true else null
+
+/**
+ * The media uri the client may hold for one private-chat message document (H34).
+ *
+ * A locked paid message is handed no uri at all unless the server already delivered one after a
+ * charge, which it marks by writing `delivered_paid` as a path segment. This is a reveal gate in
+ * the client's read path, not the access boundary - the Firestore rule and the server's
+ * post-charge write are that - but it is the last check between a locked message and a playable
+ * uri. It used to be `contains("delivered_paid")`, which a query string, a fragment or a longer
+ * segment satisfied, so a uri carrying those characters anywhere was handed over while the
+ * message was still locked.
+ */
+internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String? =
+    if (hasPaidMedia && !isUnlocked && !isDeliveredPaidUri(mediaUri)) null else mediaUri
