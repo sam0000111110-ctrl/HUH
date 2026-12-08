@@ -2711,6 +2711,22 @@ export class MemoryLedgerStore {
       }
 
       const { user } = this._ensureUserSync({ uid: targetUid });
+      // A commission, a host approval and an agency name are terms of a contract with one agency.
+      // The permission says an agency manager may do agency bookkeeping; it says nothing about
+      // whose book, so the book is compared here. The permission was not the control.
+      const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
+        || typeof isHost === 'boolean' || agencyName !== undefined;
+      if (isOwnershipSensitive && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+        const reviewer = this._ensureUserSync({ uid: reviewerUid }).user;
+        if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
+          throw new CallEngineError(
+            'FORBIDDEN_AGENCY_SCOPE',
+            'لا يمكن تعديل شروط وكالة أخرى: الحساب المستهدف ليس داخل وكالتك.',
+            403,
+            { reviewerAgencyId: reviewer.agencyId || null, targetAgencyId: user.agencyId || null }
+          );
+        }
+      }
       if (agentCommissionPercent !== undefined || hostCommissionPercent !== undefined) {
         const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
@@ -6042,6 +6058,21 @@ export class PostgresLedgerStore {
       }
 
       const { user } = await this._ensureUserTx(c, { uid: targetUid });
+      // Same rule as the memory store: the target has to be inside the reviewer's own agency before
+      // its contract terms - a commission, a host approval, an agency name - can be written.
+      const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
+        || typeof isHost === 'boolean' || agencyName !== undefined;
+      if (isOwnershipSensitive && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+        const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
+        if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
+          throw new CallEngineError(
+            'FORBIDDEN_AGENCY_SCOPE',
+            'لا يمكن تعديل شروط وكالة أخرى: الحساب المستهدف ليس داخل وكالتك.',
+            403,
+            { reviewerAgencyId: reviewer.agencyId || null, targetAgencyId: user.agencyId || null }
+          );
+        }
+      }
       if (agentCommissionPercent !== undefined || hostCommissionPercent !== undefined) {
         const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;

@@ -22,7 +22,7 @@ async function setup() {
   await approve(store, 'agent1');
   await approve(store, 'host1');
   await approve(store, 'fan1');
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'agent1', isAgent: true, agentCommissionPercent: 20 });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'agent1', isAgent: true, agentCommissionPercent: 20 });
   await store.creditPlayPurchase({ uid: 'fan1', packageId: 'pkg_big', productId: 'ayer_coins_100', coinsCredited: 5000, priceUsd: 20, purchaseToken: 'pt_attr_1' });
   const recruited = await store.recruitSubAgent({ agentUid: 'agent1', subAgentName: 'sub one', country: 'EG' });
   const subAgentUid = recruited.membership.uid;
@@ -134,7 +134,7 @@ test('the Postgres store applies the same rate change and writes the same audit 
   const owner = `pg_owner_${process.pid}_${Date.now().toString(36)}`;
   const outsider = `${owner}_out`;
   await store.ensureUser({ uid: owner, displayName: owner });
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: owner, isAgent: true, agentCommissionPercent: 20 });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: owner, isAgent: true, agentCommissionPercent: 20 });
   await store.ensureUser({ uid: outsider, displayName: outsider });
   const recruited = await store.recruitSubAgent({ agentUid: owner, subAgentName: 'pg sub', country: 'EG' });
   const subUid = recruited.membership.uid;

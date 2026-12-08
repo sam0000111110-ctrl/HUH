@@ -135,7 +135,7 @@ test('admin refund route: off by default (503), on for moderators only', async (
 test('ledger conservation still holds after refunds, including platform-absorbed ones', async () => {
   const { reconcileLedgerSnapshot } = await import('../src/reconcileLedger.js');
   const { store, fund, unlock, w } = await setup();
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', targetUid: 'seller', isHost: true, hostCommissionPercent: 50 });
+  await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'seller', isHost: true, hostCommissionPercent: 50 });
   await fund('buyerA', 2000); await fund('buyerB', 2000);
   await unlock('buyerA', 'm1', 300);
   await unlock('buyerB', 'm2', 500); // seller now has 800

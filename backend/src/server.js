@@ -1966,6 +1966,11 @@ export function createCallServer({
         }
 
         if (method === 'GET' && pathname === '/api/admin/call-telemetry/summary') {
+          // The outer /api/admin/ gate only asks "is any kind of admin". Call quality is
+          // operational data, so it takes the permission the rest of the call surface takes -
+          // without it an agency manager, who is a customer-side role, could read platform-wide
+          // telemetry that no other route gives them.
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CALLS_READ);
           const url = new URL(req.url, 'http://localhost');
           const hours = Number(url.searchParams.get('hours') || 24);
           return sendJson(res, 200, callTelemetry.summary({ hours }));
@@ -2086,7 +2091,14 @@ export function createCallServer({
         const roleMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/roles$/);
         if (method === 'POST' && roleMatch) {
           const body = await readJsonBody(req);
-          const isEditingAdminPrivilege = body.isAdmin !== undefined || body.adminRole !== undefined;
+          // A host's rate is the platform's term with that host, and nobody re-prices their own
+          // contract. An agent's rate is the agency's bookkeeping - the role matrix gives
+          // AGENCY_MANAGER that much, and an agency has to be able to price its own agents - so
+          // only the host rate and a self-edit take the higher permission.
+          const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent !== undefined;
+          const editingOwnRate = isEditingCommission && String(roleMatch[1]) === String(effectiveUser.uid);
+          const isEditingAdminPrivilege = body.isAdmin !== undefined || body.adminRole !== undefined
+            || body.hostCommissionPercent !== undefined || editingOwnRate;
           assertAdminPermission(
             effectiveUser,
             isEditingAdminPrivilege ? ADMIN_PERMISSIONS.ADMIN_ROLES_WRITE : ADMIN_PERMISSIONS.AGENCY_ROLES_WRITE

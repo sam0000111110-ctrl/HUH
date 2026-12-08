@@ -445,11 +445,28 @@ test('WP-4 B3: 4-Role RBAC matrix (SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN,
     assert.equal(appApprove.json.user.isHost, true);
     assert.equal(appApprove.json.user.hostCommissionPercent, 55);
 
-    const mgrAgencyAssign = await api(srv.baseUrl, 'POST', '/api/admin/users/agent_mgr_test/roles', 'u:agency_mgr', {
+    // The old matrix asserted 200 here: an agency manager pricing an agent that belongs to no
+    // agency of theirs. A commission rate is a money term of another agency's contract, and the
+    // role matrix gives AGENCY_MANAGER no money capability, so the cross-agency case is refused
+    // now - the permission alone was never the control.
+    const mgrCrossAgency = await api(srv.baseUrl, 'POST', '/api/admin/users/agent_mgr_test/roles', 'u:agency_mgr', {
       isAgent: true,
       agentCommissionPercent: 22
     });
-    assert.equal(mgrAgencyAssign.status, 200);
+    assert.equal(mgrCrossAgency.status, 403);
+    assert.equal(mgrCrossAgency.json.error, 'FORBIDDEN_AGENCY_SCOPE');
+
+    // And the legitimate flow still stands: the same call on an agent inside the reviewer's own
+    // agency is allowed. The membership is seeded directly because no route moves a user between
+    // agencies, which is itself the reason the check has to read it.
+    srv.ledger._ensureUserSync({ uid: 'agency_mgr' }).user.agencyId = 'ag_agency_mgr';
+    srv.ledger._ensureUserSync({ uid: 'own_agent_1' }).user.agencyId = 'ag_agency_mgr';
+    const mgrOwnAgent = await api(srv.baseUrl, 'POST', '/api/admin/users/own_agent_1/roles', 'u:agency_mgr', {
+      isAgent: true,
+      agentCommissionPercent: 22
+    });
+    assert.equal(mgrOwnAgent.status, 200);
+    assert.equal(mgrOwnAgent.json.user.agentCommissionPercent, 22);
 
     const mgrEscalate = await api(srv.baseUrl, 'POST', '/api/admin/users/agency_mgr/roles', 'u:agency_mgr', {
       isAdmin: true,
