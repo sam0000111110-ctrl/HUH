@@ -370,6 +370,39 @@ jobs:
             exit 1
           fi
           echo "No conflict markers."
+      - name: Paid-media marker is a path segment, not a substring (H34)
+        run: |
+          set -euo pipefail
+          # The paid-media gate has exactly one home: app/src/main/java/com/example/util/PaidMediaGate.kt.
+          # Every other caller asks it. A caller that tests the marker itself -
+          # `uri.contains("delivered_paid")`, `uri.endsWith(...)`, `uri.startsWith(...)` - is the
+          # defect #495 and #498 fixed: a marker sitting in a query string, a fragment or a longer
+          # path segment satisfied it, and a locked message was handed a playable uri. Comments that
+          # quote the old pattern are fine as long as the quote starts the line.
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          allowed = pathlib.Path('app/src/main/java/com/example/util/PaidMediaGate.kt')
+          marker = 'delivered_paid'
+          substring_test = re.compile(r'(contains|endsWith|startsWith)\(')
+          offenders = []
+          for path in sorted(pathlib.Path('app/src/main').rglob('*.kt')):
+              if path == allowed:
+                  continue
+              for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+                  stripped = line.strip()
+                  if stripped.startswith('//') or stripped.startswith('*') or stripped.startswith('/*'):
+                      continue
+                  if marker in line and substring_test.search(line):
+                      offenders.append(f'{path}:{number}: {stripped}')
+          if offenders:
+              print('::error::The paid-media marker is tested as a substring outside ' + str(allowed) + '.')
+              print('\n'.join(offenders))
+              sys.exit(1)
+          print('No substring test of the paid-media marker outside ' + str(allowed) + '.')
+          PY
       - name: Change impact
         if: github.event_name == 'pull_request'
         env:
