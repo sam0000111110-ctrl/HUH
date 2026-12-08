@@ -267,3 +267,76 @@ test('a mid-reveal deletion stops further charges but keeps what was paid', asyn
     await srv.close();
   }
 });
+
+test('every unlock response publishes the stage schedule the server charges (H33)', async () => {
+  const srv = await startTestServer();
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+
+    // Before paying anything, a rejected out-of-order tap still carries the schedule, so the
+    // button can name the price of the next stage without computing it.
+    const skip = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 3 });
+    assert.equal(skip.status, 409);
+    assert.deepEqual(skip.json.stagePrices, [25, 50, 75, 100]);
+    assert.equal(skip.json.nextStagePriceCoins, 25, 'nothing is paid yet, so stage 1 is next');
+    assert.equal(skip.json.deliveredStage, 0);
+
+    for (let k = 1; k <= 4; k++) {
+      const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: k });
+      assert.equal(res.status, 200, `stage ${k}: ${JSON.stringify(res.json)}`);
+      assert.deepEqual(res.json.stagePrices, [25, 50, 75, 100], 'the whole schedule is on every response');
+      assert.equal(res.json.deliveredStage, k, 'how far this buyer has got');
+      assert.equal(
+        res.json.nextStagePriceCoins,
+        k < 4 ? [25, 50, 75, 100][k] : null,
+        `stage ${k}: the next tap costs the next published price`
+      );
+      // Everything the client reads today keeps its old value and type.
+      assert.equal(res.json.priceCoins, 100);
+      assert.equal(res.json.chargedStages, k);
+      assert.equal(res.json.chargedTotal, [25, 50, 75, 100][k - 1]);
+      assert.equal(res.json.unlocked, k === 4);
+      assert.equal(typeof res.json.wallet, 'object', 'the wallet summary is still spread into the body');
+
+      const msgWrite = srv.documents.filter((d) => d.path.includes('/messages/')).at(-1);
+      assert.equal(msgWrite.fields.deliveredStage, k, 'the message carries the stage the buyer reached');
+      assert.equal(msgWrite.fields.isUnlocked, k === 4);
+
+      // A replay of a paid stage reports the same schedule and the same position, free.
+      const replay = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: k });
+      assert.equal(replay.status, 200);
+      assert.equal(replay.json.duplicate, true);
+      assert.deepEqual(replay.json.stagePrices, [25, 50, 75, 100]);
+      assert.equal(replay.json.deliveredStage, k);
+      assert.equal(replay.json.stage, k);
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the published prices are the server’s own integer arithmetic, not the client’s float', async () => {
+  // 33 is the audit's own example: a quarter of it is not an integer at any stage.
+  const srv = await startTestServer({ protectedDocs: tieredDoc(33) });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    const first = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 1 });
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.json.stagePrices, [8, 17, 25, 33], 'the schedule adds up to the price exactly');
+    assert.equal(first.json.nextStagePriceCoins, 17);
+
+    // Paying the rest lands on exactly the published numbers and leaves the buyer at the price.
+    for (let k = 2; k <= 4; k++) {
+      const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: k });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.chargedTotal, [8, 17, 25, 33][k - 1]);
+    }
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 500 - 33, 'the buyer paid exactly the published total');
+    assert.equal((await ledger.getWalletSummary('uidSeller1', 1)).wallet.hostEarningsCoins, 33);
+  } finally {
+    await srv.close();
+  }
+});

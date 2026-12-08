@@ -273,6 +273,16 @@ export function createWalletRoutes({
 
       if (tierPaths.length > 0) {
         const stageTarget = (stage) => Math.round((lockedPriceCoins * stage) / PAID_MEDIA_STAGES);
+        // The schedule the server actually charges, published so the buyer's button says the price
+        // the ledger will take (H33). The client used to compute `Math.round(price * s / 4f)` in
+        // float and assert it matched the server; nothing made the two agree, and a disagreement
+        // is a charge the buyer did not agree to. Same integer arithmetic as the charge below.
+        const stagePrices = Array.from({ length: PAID_MEDIA_STAGES }, (_, i) => stageTarget(i + 1));
+        const priceView = (stagesPaid) => ({
+          stagePrices,
+          nextStagePriceCoins: stagesPaid < PAID_MEDIA_STAGES ? stagePrices[stagesPaid] : null,
+          deliveredStage: stagesPaid
+        });
         let chargedStages = Number(progress?.chargedStages || 0);
         if (requestedStage > 0 && (!Number.isInteger(requestedStage) || requestedStage > PAID_MEDIA_STAGES)) {
           return sendJson(res, 400, { error: 'INVALID_STAGE', message: 'مرحلة الفتح غير صالحة' });
@@ -287,7 +297,8 @@ export function createWalletRoutes({
             chargedStages,
             chargedTotal: Number(progress?.chargedTotal || 0),
             priceCoins: lockedPriceCoins,
-            unlocked: chargedStages >= PAID_MEDIA_STAGES
+            unlocked: chargedStages >= PAID_MEDIA_STAGES,
+            ...priceView(chargedStages)
           });
         }
         if (requestedStage > 0 && requestedStage !== chargedStages + 1) {
@@ -295,7 +306,8 @@ export function createWalletRoutes({
             error: 'STAGE_SEQUENCE',
             message: 'افتح المراحل بالترتيب',
             chargedStages,
-            priceCoins: lockedPriceCoins
+            priceCoins: lockedPriceCoins,
+            ...priceView(chargedStages)
           });
         }
         // A stage-less request on a tiered image completes every remaining stage (the
@@ -350,7 +362,7 @@ export function createWalletRoutes({
           chargedStages = nextStage;
           await adminBridge.setDocument({
             path: `private_chats/${chatId}/messages/${messageId}`,
-            fields: { mediaUri: delivery.mediaUri, isUnlocked: isFinalStage }
+            fields: { mediaUri: delivery.mediaUri, isUnlocked: isFinalStage, deliveredStage: chargedStages }
           });
           await adminBridge.setDocument({
             path: unlockDocPath,
@@ -373,7 +385,8 @@ export function createWalletRoutes({
           chargedStages,
           chargedTotal: stageTarget(chargedStages),
           priceCoins: lockedPriceCoins,
-          unlocked: chargedStages >= PAID_MEDIA_STAGES
+          unlocked: chargedStages >= PAID_MEDIA_STAGES,
+          ...priceView(chargedStages)
         });
       }
 
