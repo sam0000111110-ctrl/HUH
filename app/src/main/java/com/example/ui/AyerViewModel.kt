@@ -831,9 +831,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 if (session != null && session.callId != event.callId) return@collect
                 val outOfCoins = event.reason.equals("OUT_OF_COINS", ignoreCase = true)
                 if (outOfCoins) {
+                    // 0 means "no figure": the prompt then shows the balance without inventing a
+                    // price per minute (H158).
                     promptInsufficientCoins(
                         msg(R.string.vm_call_ended_low_balance),
-                        callCoinsPerMinute()
+                        callCoinsPerMinute() ?: 0
                     )
                 }
                 if (session != null) {
@@ -1143,27 +1145,29 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * The price of one match. The server prices and charges it; this only displays it, so it
      * asks the server's table first and falls back to the bundled constants when offline.
      */
-    fun calculateMatchCost(): Int = matchCostFor(_selectedChatType.value)
+    fun calculateMatchCost(): Int? = matchCostFor(_selectedChatType.value)
 
     /**
      * The price of one match of [chatType] with the filters that are on right now. The deck prices
      * three different buttons and two of them do not use the selected type, so the price has to be
      * askable per type - a card that shows a hardcoded number is a price the server never charges.
      */
-    fun matchCostFor(chatType: MatchChatType): Int {
+    fun matchCostFor(chatType: MatchChatType): Int? {
         val hasGender = _selectedGenderFilter.value != "ANY"
         val hasCountry = _selectedCountryFilter.value != "ANY"
-        _serverPricing.value
-            ?.matchCost(chatType.code, hasGender, hasCountry)
-            ?.let { return it }
-        var cost = chatType.cost
-        if (hasGender) cost += 2
-        if (hasCountry) cost += 2
-        return cost
+        // Only the server's table. There is no bundled fallback and no literal surcharge: a number
+        // this app worked out is a price the server will not charge (H158).
+        return _serverPricing.value?.matchCost(chatType.code, hasGender, hasCountry)
     }
 
-    /** Coins per started call minute, as the server bills it. */
-    fun callCoinsPerMinute(): Int = _serverPricing.value?.callCoinsPerMinute ?: 5
+    /**
+     * What one filter adds, as the server publishes it, or null when it publishes none. The screen
+     * shows the surcharge beside a filter only when there is a published figure (H158).
+     */
+    fun matchFilterSurcharge(): Int? = _serverPricing.value?.matchFilterSurcharge?.takeIf { it > 0 }
+
+    /** Coins per started call minute as the server bills it, or null when it has published none. */
+    fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
 
     /**
      * Coins per US dollar, as the server prices payouts (`coinsPerUsd` in `GET /api/pricing`).
@@ -1195,7 +1199,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun startRandomMatch() {
         val cost = calculateMatchCost()
         val currentBalance = userProfile.value?.pointsBalance ?: 0
-        if (currentBalance < cost) {
+        // The pre-check runs only against a price the server published. With no published price
+        // there is nothing honest to compare the balance to, and the server refuses a short one.
+        if (cost != null && currentBalance < cost) {
             promptInsufficientCoins(msg(R.string.vm_match_insufficient_coins, cost), cost)
             return
         }
@@ -2490,7 +2496,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 if (!callLowBalanceWarned && current.isOutgoing) {
                     val perMinute = callCoinsPerMinute()
                     val liveBalance = userProfile.value?.pointsBalance ?: 0
-                    if (perMinute > 0 && liveBalance < perMinute * 2) {
+                    if (perMinute != null && perMinute > 0 && liveBalance < perMinute * 2) {
                         callLowBalanceWarned = true
                         _uiNotice.value =
                             msg(R.string.vm_call_low_balance_warning)

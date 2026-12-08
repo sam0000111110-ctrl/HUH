@@ -290,17 +290,21 @@ fun MinimalCallOverlay(
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Surface(
-                                color = AyerGold.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.call_cost_per_minute, callSession.pointsCostPerMinute),
-                                    color = AyerGold,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                            // Only when the server published a per-minute price: an unknown price
+                            // shows no badge rather than a zero (H158).
+                            callSession.pointsCostPerMinute?.takeIf { it > 0 }?.let { perMinute ->
+                                Surface(
+                                    color = AyerGold.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.call_cost_per_minute, perMinute),
+                                        color = AyerGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }

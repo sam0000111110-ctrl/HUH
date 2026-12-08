@@ -39,6 +39,16 @@ data class MatchCharge(
     val refundedLineCoins: Int? get() = refundedCoins?.takeIf { it > 0 }
 }
 
+/**
+ * The coin text for a figure the server published, or null when it published none. Null and zero
+ * both produce no text: a screen that cannot know a price says nothing rather than a dash, a zero or
+ * a plausible default (H158).
+ */
+fun coinPriceLabel(coins: Int?): String? = coins?.takeIf { it > 0 }?.let { "$it🪙" }
+
+/** The "+N" form for a published surcharge, or null when there is none to show (H158). */
+fun coinSurchargeLabel(coins: Int?): String? = coins?.takeIf { it > 0 }?.let { "+$it🪙" }
+
 // A voice note is stored inside the chat document, so it needs a hard ceiling:
 // five minutes and roughly half a megabyte of base64.
 internal const val MAX_VOICE_NOTE_SECONDS = 300

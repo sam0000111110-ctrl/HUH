@@ -303,12 +303,13 @@ data class MatchCandidate(
 enum class MatchChatType(
     val code: String,
     val title: String,
-    val iconEmoji: String,
-    val cost: Int
+    val iconEmoji: String
 ) {
-    VIDEO("VIDEO", "فيديو", "🎥", 3),
-    VOICE("VOICE", "صوت", "🎙️", 2),
-    TEXT("TEXT", "كتابة", "💬", 1);
+    // No price here on purpose: the server prices a match and the app shows its figure. A bundled
+    // number was a second opinion that could disagree with the charge (H158).
+    VIDEO("VIDEO", "فيديو", "🎥"),
+    VOICE("VOICE", "صوت", "🎙️"),
+    TEXT("TEXT", "كتابة", "💬");
 
     companion object {
         fun fromCode(code: String): MatchChatType =
@@ -366,7 +367,8 @@ data class ActiveCallSession(
     val isVideo: Boolean = true,
     val isOutgoing: Boolean = true,
     val callState: com.example.calls.CallLifecycleState = com.example.calls.CallLifecycleState.DIALING,
-    val pointsCostPerMinute: Int = 5,
+    /** Coins per started minute as the server published them, or null when it published none (H158). */
+    val pointsCostPerMinute: Int? = null,
     val durationSeconds: Int = 0,
     val isMuted: Boolean = false,
     val isCameraEnabled: Boolean = true,
