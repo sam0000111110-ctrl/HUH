@@ -759,3 +759,46 @@ test("the paid-video band follows the published config and can only narrow (H152
   await assertSucceeds(list("h152_inverted_300", 300));
   await assertFails(list("h152_inverted_700", 700));
 });
+
+test("A client cannot write a friends document in either direction", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  // Alice writing her own copy, then Alice writing Bob's copy as ACCEPTED: the forged-friendship
+  // path the rule used to allow.
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).set({
+      name: "typed",
+      country: "typed",
+      status: "PENDING_OUTGOING",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(BOB_UID).collection("friends").doc(ALICE_UID).set({
+      name: "typed",
+      country: "typed",
+      status: "ACCEPTED",
+    })
+  );
+
+  // A server-written copy is readable by its owner and still not writable by any client.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).set({
+      name: "from the server",
+      country: "from the server",
+      status: "ACCEPTED",
+    });
+  });
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).get()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).update({ status: "PENDING_INCOMING" })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).delete()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).delete()
+  );
+});
