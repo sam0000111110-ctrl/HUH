@@ -21,7 +21,7 @@ Firebase project huh-2026                                  Backend (Node 20, one
   firestore.rules (349 lines), storage.rules (58)             server.js 2.4k, ledgerStore.js 5.9k, callEngine 1.0k, ...
   chat, signaling, profiles                                    PostgreSQL (11 migrations): ledger, calls, paid media, ranks, subs
                                                                LiveKit (SFU + TURN), Google Play API + RTDN
-Ops: deploy/ (Caddy, prod compose, backup.sh), scripts/, runner/, .github/workflows (ci.yml, call-reliability.yml)
+Ops: deploy/ (Caddy, prod compose, backup.sh), scripts/, .github/workflows (ci.yml, call-reliability.yml)
 Web: web/ (privacy, delete-account, index)     Store: store/google-play/     Docs: docs/
 ```
 
