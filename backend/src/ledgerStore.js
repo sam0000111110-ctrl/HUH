@@ -3780,7 +3780,9 @@ export class MemoryLedgerStore {
     };
   }
 
-  _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
+  _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED' }) {
+    // A caller that forgets the cause gets the capped buyer path, never the takedown one: an
+    // uncapped refund is the expensive mistake, and the sweep that means TAKEDOWN passes it.
     const key = `media_refund_${messageId}_${buyerUid}`;
     if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
     if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
@@ -7746,7 +7748,7 @@ export class PostgresLedgerStore {
     return { taken, request: { ...request, amount_coins: newAmount, status: newStatus }, rejected, returned, previousAmount };
   }
 
-  async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
+  async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
     if (dup.rowCount > 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
