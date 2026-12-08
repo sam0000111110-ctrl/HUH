@@ -1356,6 +1356,9 @@ export function createCallServer({
           textContent: body.textContent || '',
           clientSignalHint: body.clientSignalHint || null
         });
+        // The server counts the frames that actually arrive, so a room whose host never publishes
+        // one shows up here as unsampled instead of only on the device (H63).
+        if (body.streamId) realtimeEngine.noteModerationSample(body.streamId);
         let streamEnded = false;
         if (sampleResult.shouldTerminateStream && body.streamId) {
           const targetStream = realtimeEngine.getStream(body.streamId);
@@ -2499,6 +2502,11 @@ export function createCallServer({
           return sendJson(res, 200, { sample: updatedSample });
         }
 
+        if (method === 'GET' && pathname === '/api/admin/streams/moderation') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
+          return sendJson(res, 200, { streams: realtimeEngine.getModerationWatchSnapshot() });
+        }
+
         const adminStreamEndMatch = pathname.match(/^\/api\/admin\/streams\/([^/]+)\/end$/);
         if (method === 'POST' && adminStreamEndMatch) {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
@@ -2859,6 +2867,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }, 15_000);
   sweepTimer.unref();
+
+  // A live room whose host device never publishes a frame is running with nothing checking it, and
+  // only the server can see that, because the device simply goes quiet (H63). The sampler waits for
+  // the camera and retries; this watches the silence from the side that owns the room, so an
+  // unmoderated broadcast becomes a counter and an error line instead of an invisible state.
+  const moderationWatchIntervalMs = Math.max(15_000, Number(env.STREAM_MODERATION_WATCH_INTERVAL_MS || 30_000));
+  const moderationGraceMs = Math.max(30_000, Number(env.STREAM_MODERATION_GRACE_MS || 180_000));
+  const moderationWatchTimer = setInterval(() => {
+    try {
+      for (const row of realtimeEngine.sweepUnsampledStreams({ graceMs: moderationGraceMs })) {
+        metrics.inc('stream_moderation_unsampled_total');
+        console.error(
+          `[ayer-calls-backend] stream ${row.streamId} (host ${row.hostUid}) has been live `
+          + `${Math.round(row.unsampledForMs / 1000)}s with no moderation sample and `
+          + `${row.sampleCount} sample(s) so far: it is live and unchecked`
+        );
+      }
+    } catch (err) {
+      console.error(`[ayer-calls-backend] moderation watch failed: ${err?.message || err}`);
+    }
+  }, moderationWatchIntervalMs);
+  moderationWatchTimer.unref();
 
   // Play refunds must not depend on an RTDN arriving: ask Google directly for purchases
   // voided in the last few days and apply the same clawback the webhook applies.

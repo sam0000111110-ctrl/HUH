@@ -489,6 +489,12 @@ export class RealtimeBroadcastAndMatchEngine {
       diamondsReceived: 0,
       status: 'LIVE',
       startedAtMs: this.now(),
+      // Moderation coverage of this room (H63): the host's device is the only thing that can send
+      // a frame, so the server counts what actually arrives instead of trusting that sampling
+      // started. `moderationDegraded` is set by sweepUnsampledStreams and cleared by a sample.
+      moderationSampleCount: 0,
+      lastModerationSampleAtMs: null,
+      moderationDegraded: false,
       viewerUids: new Set([hostUid]),
       totalJoins: 0,
       peakViewers: 0,
@@ -594,6 +600,86 @@ export class RealtimeBroadcastAndMatchEngine {
   getStream(streamId) {
     const stream = this.streams.get(streamId);
     return stream && stream.status === 'LIVE' ? stream : null;
+  }
+
+  /**
+   * Records that a moderation sample reached the server for this stream (H63).
+   *
+   * The sampler runs on the host's device, so the server is the only party that can say whether a
+   * live room is actually being checked: it either received a frame or it did not. A room that
+   * never sends one runs unmoderated while every screen implies it is covered, and nothing told
+   * anyone. This is the fact the watch below reads.
+   */
+  noteModerationSample(streamId) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') return false;
+    stream.moderationSampleCount = (stream.moderationSampleCount || 0) + 1;
+    stream.lastModerationSampleAtMs = this.now();
+    // Sampling resumed: the room is checked again, so a later silence is a new episode.
+    stream.moderationDegraded = false;
+    return true;
+  }
+
+  /**
+   * Finds live rooms that have gone [graceMs] without a moderation sample (H63).
+   *
+   * Returns only the rooms that just crossed the line, so a caller logs and counts each one once
+   * instead of on every tick. It reports and does not end the room: ending a host's broadcast on a
+   * sampling failure is a product decision, and a false positive would cut off a paying audience.
+   * What it does do is make the silence visible where an operator and an alert can see it, which
+   * is the part that was missing - the room stayed up with nothing checking it and no one knew.
+   */
+  sweepUnsampledStreams({ graceMs = 180_000 } = {}) {
+    const now = this.now();
+    const grace = Math.max(0, Number(graceMs) || 0);
+    const degraded = [];
+    for (const stream of this.streams.values()) {
+      if (stream.status !== 'LIVE') continue;
+      const last = Number.isFinite(stream.lastModerationSampleAtMs)
+        ? stream.lastModerationSampleAtMs
+        : stream.startedAtMs;
+      if (!Number.isFinite(last) || now - last < grace) continue;
+      if (stream.moderationDegraded) continue;
+      stream.moderationDegraded = true;
+      degraded.push({
+        streamId: stream.id,
+        hostUid: stream.hostUid,
+        startedAtMs: stream.startedAtMs,
+        lastSampleAtMs: Number.isFinite(stream.lastModerationSampleAtMs)
+          ? stream.lastModerationSampleAtMs
+          : null,
+        unsampledForMs: now - last,
+        sampleCount: stream.moderationSampleCount || 0
+      });
+    }
+    return degraded;
+  }
+
+  /**
+   * What an operator needs to see about moderation coverage on the live rooms (H63).
+   *
+   * Sorted worst first, because the useful question is which room has gone longest unchecked.
+   */
+  getModerationWatchSnapshot() {
+    const now = this.now();
+    const rows = [];
+    for (const stream of this.streams.values()) {
+      if (stream.status !== 'LIVE') continue;
+      const last = Number.isFinite(stream.lastModerationSampleAtMs)
+        ? stream.lastModerationSampleAtMs
+        : null;
+      rows.push({
+        streamId: stream.id,
+        hostUid: stream.hostUid,
+        startedAtMs: stream.startedAtMs,
+        lastSampleAtMs: last,
+        sampleCount: stream.moderationSampleCount || 0,
+        sampled: last !== null,
+        degraded: stream.moderationDegraded === true,
+        msSinceLastSample: now - (last ?? stream.startedAtMs)
+      });
+    }
+    return rows.sort((a, b) => b.msSinceLastSample - a.msSinceLastSample);
   }
 
   joinBroadcast({ streamId, viewerUid, viewerName, blockedUids = [] }) {
