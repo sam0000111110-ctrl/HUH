@@ -1,45 +1,75 @@
-# Play Console facts settled from the code
+# Play Console facts, read from the code
 
-Read from `app/src/main/AndroidManifest.xml`, `app/build.gradle.kts` and the app sources on main. Account-side answers (the form itself, Pub/Sub, products) are in `docs/RELEASE_CHECKLIST.md`.
+Status: **draft for the owner.** Read from `app/src/main/AndroidManifest.xml`, `app/build.gradle.kts` and the app sources on `main` at `a78350e`. The console answers that depend on these facts are in `legal/content-rating-and-declarations.md` and `legal/data-safety-answer-sheet.md`. Account-side items (the form itself, products, the API access) are in `RELEASE_CHECKLIST.md`.
 
-## App identity and API levels
+## App identity
+
 | Fact | Value | Where |
 |---|---|---|
-| Package | `com.aistudio.ayer.live` | `app/build.gradle.kts` `applicationId` |
-| Target API | 36 | `build.gradle.kts:50` |
-| Compile API | 36.1 | `build.gradle.kts:45` |
-| Minimum API | 24 (Android 7.0) | `build.gradle.kts:49` |
-| Version | `1.0.0` code `10000` | `build.gradle.kts` |
+| Package | `com.aistudio.ayer.live` | `app/build.gradle.kts:103` |
+| Target API | 36 | `app/build.gradle.kts:105` |
+| Compile API | 36, minor 1 | `app/build.gradle.kts:100` |
+| Minimum API | 24 (Android 7.0) | `app/build.gradle.kts:104` |
+| Version name | 1.0.0 | `app/build.gradle.kts:92-95` |
+| Version code | 1000000, derived as major × 1,000,000 + minor × 1,000 + patch | `app/build.gradle.kts:96` |
 
-## Permissions and the reason for each
-| Permission | Why | Declaration needed |
+## Permissions and why each exists
+
+| Permission | Why | Console declaration |
 |---|---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Talk to the backend and Firebase | no |
-| `CAMERA` | Video calls and live streams. Optional hardware (`uses-feature camera required=false`) | no, runtime request |
-| `RECORD_AUDIO` | Voice and video calls, voice notes | no, runtime request |
-| `MODIFY_AUDIO_SETTINGS` | Route call audio | no |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA` | Keep an active call alive in the background. One service, `CallForegroundService`, type `microphone|camera`, started only for a live call and stopped when it ends | **yes**: foreground service types, with a short video of the in-call notification |
-| `WAKE_LOCK` | Hold the CPU during a call, only when the `osSurvival` flag is on | no |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Talk to our server and Firebase | none |
+| `CAMERA` | Video calls and live streams. Declared optional hardware: `uses-feature camera required="false"` | runtime request only |
+| `RECORD_AUDIO` | Calls and voice notes | runtime request only |
+| `MODIFY_AUDIO_SETTINGS` | Route call audio to the earpiece, speaker or headset | none |
+| `WAKE_LOCK` | Hold the CPU during a call, and only while that option is on | none |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA` | Keep a call, and a live broadcast, running when the app is not in front. Two services, both typed microphone and camera | **yes**: one declaration per service, see `legal/content-rating-and-declarations.md` section 3 |
 | `POST_NOTIFICATIONS` | Incoming call and message alerts | runtime request |
-| `USE_FULL_SCREEN_INTENT` | Show the incoming call on a locked screen. Play grants it to calling and alarm apps only | **yes**: full-screen intent declaration, core use "calling" |
-| `VIBRATE` | Ring and alerts | no |
+| `USE_FULL_SCREEN_INTENT` | Ring an incoming call on a locked screen. Play grants this to calling apps that declare it | **yes**: the full-screen intent core functionality declaration, "calling" |
+| `VIBRATE` | Ring and alerts | none |
 
-No location, contacts, SMS, call log, phone state, storage, calendar or health permission is declared.
+No location, contacts, SMS, call log, phone state, storage, calendar, health or Bluetooth permission is declared. `BLUETOOTH_CONNECT` was removed in #568 and is not in the manifest.
 
-## Foreground service
-`CallForegroundService` in the manifest: `exported="false"`, `foregroundServiceType="microphone|camera"`. At runtime the camera type is added only for video calls (`CallForegroundService.kt`, `ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA`). It carries a hang-up action and a tap-to-return action.
+## Foreground services
+
+Both services are `exported="false"` and both declare `foregroundServiceType="microphone|camera"`.
+
+| Service | When it runs | Notification | Line |
+|---|---|---|---|
+| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `AndroidManifest.xml:51`, `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
+| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `AndroidManifest.xml:55`, `app/src/main/java/com/example/calls/StreamForegroundService.kt:92` |
+
+The earlier version of this file described one service. There are two.
 
 ## Exported components
-Only `MainActivity` (launcher) is exported. The receiver for declining a call and both services are not (`AndroidManifest.xml`).
+
+`MainActivity` (launcher) is the only exported component. The incoming-call action receiver, both foreground services and the messaging service are not exported.
 
 ## Backup
-`allowBackup="false"`, with `backup_rules.xml` and `data_extraction_rules.xml` present.
 
-## Declared SDKs (from `app/build.gradle.kts:206-263`)
-Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK. No analytics SDK other than Crashlytics. The location SDK line is commented out (`build.gradle.kts:261`).
+`allowBackup="false"`, with `backup_rules.xml` and `data_extraction_rules.xml` present. The app does not back itself up to the cloud.
+
+## SDKs in the release build
+
+Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:312`.
 
 ## Play Billing
-Coins are consumable in-app products bought through Play Billing (`PlayBillingManager.kt`). The server checks every receipt with Google and credits from its own catalog. An optional monthly subscription exists and is off until created in the console. There are no withdrawals.
+
+Coins are consumable products bought through Play Billing. The server verifies every purchase with Google and credits from its own catalog, never from the client. A monthly subscription exists in the code and ships off until the product is created in the console. There are no withdrawals.
+
+## Account deletion
+
+| Fact | Value | Where |
+|---|---|---|
+| In-app path | Profile, then Account preferences, then **Delete account and all data permanently**, then confirm, then sign in with Google again | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:822`, `app/src/main/res/values-en/strings.xml:841-847` |
+| Server route | `DELETE /api/account`: closes the account, disables sign-in, revokes sessions, deletes the user's content, anonymises the database row | `backend/src/server.js:1391` |
+| What it deletes | messages and their media, streams, calls, reports, unlocks, friends on both sides, private settings, blocks, badges, activity, the age declaration, unsold paid media | `backend/src/contentRetention.js:34`, `backend/src/accountDocuments.js:16`, `backend/src/friendCleanup.js:12`, `backend/src/paidMediaRetention.js` |
+| What it keeps | purchase and ledger records 5 years, call records 12 months, stream rows 12 months, moderation results 180 days, a stream chat under an open report, media a buyer paid for, backups 14 days | `backend/src/retentionPurge.js:47`, `deploy/backup.sh:21` |
+| Deletion URL for the console | `[[DOMAIN]]` plus the page in `legal/account-deletion-page.md` | not hosted yet: there is no domain |
+
+## Feature switches at submission time
+
+All of these default to off and are set in the deployment environment (`backend/src/server.js:172`): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`, `MISSION_REWARDS_ENABLED`, `SUBSCRIPTIONS_ENABLED`, `OFFLINE_WRITE_QUEUE_ENABLED`, `ADMIN_LIVE_HOST_PICKER_ENABLED`. The Data safety answers assume they stay off; `legal/data-safety-answer-sheet.md` section 4 says what changes if one is turned on.
 
 ## Audience, ads and content
-18+ only, no ads, user-generated content with report and block, live video, in-app purchases. See `docs/legal/data-safety-answer-sheet.md` section 5.
+
+18 and over only, no ads, user-generated content with report and block, live video, in-app purchases. See `legal/content-rating-and-declarations.md`.
