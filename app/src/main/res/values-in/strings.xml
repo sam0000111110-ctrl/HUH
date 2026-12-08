@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">Tidak ada siaran langsung saat ini</string>
     <string name="admin_live_hosts_error">Tidak dapat memuat host yang sedang live.</string>
     <string name="admin_live_hosts_retry">Coba lagi</string>
+    <string name="admin_live_hosts_not_live">Siaran ini sudah tidak live.</string>
 </resources>

@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">अभी कोई लाइव ब्रॉडकास्ट नहीं</string>
     <string name="admin_live_hosts_error">लाइव मेज़बान लोड नहीं हो सके।</string>
     <string name="admin_live_hosts_retry">फिर कोशिश करें</string>
+    <string name="admin_live_hosts_not_live">यह प्रसारण अब लाइव नहीं है।</string>
 </resources>

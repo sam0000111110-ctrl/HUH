@@ -101,6 +101,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.ui.screens.toLiveHostItem
 
 
 /**
@@ -182,6 +183,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val notifications: StateFlow<List<AppNotification>>
     val unreadNotificationCount: StateFlow<Int>
     val featureFlags: StateFlow<com.example.data.remote.FeatureFlagsDto>
+    /** The admin live-hosts picker. Hidden until the flag is on and a load has run. */
+    private val _liveHostsState = MutableStateFlow<com.example.ui.screens.LiveHostsUiState>(
+        com.example.ui.screens.LiveHostsUiState.Hidden
+    )
+    val liveHostsState: StateFlow<com.example.ui.screens.LiveHostsUiState> = _liveHostsState.asStateFlow()
     val engagementState: StateFlow<UserEngagementState>
     val dailyMissions: StateFlow<List<DailyMissionItem>>
     val flaggedStreamIds: StateFlow<Set<String>>
@@ -1479,6 +1485,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
+    }
+
+    /**
+     * Opens a broadcast from the admin picker by its stream id.
+     *
+     * The row carries an id; the room object comes from the live list the app already holds, so a
+     * stream that has ended since the list was drawn is not opened as an empty room.
+     */
+    fun openLiveStreamById(streamId: String) {
+        val room = liveStreams.value.firstOrNull { it.id == streamId }
+        if (room == null) {
+            _uiNotice.value = msg(R.string.admin_live_hosts_not_live)
+            return
+        }
+        openLiveStream(room)
     }
 
     fun openLiveStream(stream: LiveStreamRoom) {
@@ -3320,6 +3341,27 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 noticeFor(res.exceptionOrNull(), R.string.vm_friend_request_send_failed)
             }
+        }
+    }
+
+    /**
+     * Loads the hosts who are live now, in the order the server sent them.
+     *
+     * A failed load becomes [com.example.ui.screens.LiveHostsUiState.Failed] and the screen says so;
+     * it never becomes an empty list, which would read as "nobody is live".
+     */
+    fun loadAdminLiveHosts(limit: Int = 50) {
+        _liveHostsState.value = com.example.ui.screens.LiveHostsUiState.Loading
+        viewModelScope.launch {
+            val res = repository.fetchAdminLiveHosts(limit)
+            _liveHostsState.value = res.fold(
+                onSuccess = { hosts ->
+                    com.example.ui.screens.LiveHostsUiState.Ready(
+                        hosts.map { it.toLiveHostItem() }
+                    )
+                },
+                onFailure = { com.example.ui.screens.LiveHostsUiState.Failed }
+            )
         }
     }
 

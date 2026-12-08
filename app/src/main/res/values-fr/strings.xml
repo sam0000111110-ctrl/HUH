@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">Aucune diffusion en direct pour le moment</string>
     <string name="admin_live_hosts_error">Impossible de charger les hôtes en direct.</string>
     <string name="admin_live_hosts_retry">Réessayer</string>
+    <string name="admin_live_hosts_not_live">Cette diffusion n\'est plus en direct.</string>
 </resources>

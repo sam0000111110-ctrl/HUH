@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">No hay transmisiones en directo ahora</string>
     <string name="admin_live_hosts_error">No se pudieron cargar los anfitriones en directo.</string>
     <string name="admin_live_hosts_retry">Reintentar</string>
+    <string name="admin_live_hosts_not_live">Esta transmisión ya no está en directo.</string>
 </resources>

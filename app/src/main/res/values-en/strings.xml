@@ -1676,4 +1676,5 @@
     <string name="admin_live_hosts_empty">No live broadcast right now</string>
     <string name="admin_live_hosts_error">Could not load the live hosts.</string>
     <string name="admin_live_hosts_retry">Try again</string>
+    <string name="admin_live_hosts_not_live">This broadcast is no longer live.</string>
 </resources>

@@ -1677,4 +1677,5 @@
     <string name="admin_live_hosts_empty">لا يوجد بث مباشر الآن</string>
     <string name="admin_live_hosts_error">تعذر تحميل قائمة المذيعين المباشرين.</string>
     <string name="admin_live_hosts_retry">إعادة المحاولة</string>
+    <string name="admin_live_hosts_not_live">هذا البث لم يعد مباشراً.</string>
 </resources>
