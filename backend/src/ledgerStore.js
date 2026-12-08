@@ -3015,6 +3015,13 @@ export class MemoryLedgerStore {
         throw new CallEngineError('INVALID_NAME', 'اسم الوكيل الفرعي مطلوب', 400);
       }
       const targetUid = subAgentUid || `sub_${crypto.randomUUID().slice(0, 10)}`;
+      // A sub-agent is an identity this agency creates. Naming an existing account would adopt that
+      // person - the membership carries the parent agent and the commission split - so a uid that
+      // already belongs to somebody is refused instead of overwritten. Attaching an existing host
+      // to an agency is assignHostToSubAgent's job, and that route checks who owns the agency.
+      if (subAgentUid && (this.users.has(String(targetUid)) || this.agencyMemberships.has(String(targetUid)))) {
+        throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
+      }
       const membership = {
         id: targetUid,
         uid: targetUid,
@@ -6507,18 +6514,35 @@ export class PostgresLedgerStore {
         [agencyId, agentUid, `وكالة ${user.displayName}`, user.country || '', user.agentCommissionPercent || 20]
       );
       const targetUid = subAgentUid || `sub_${crypto.randomUUID().slice(0, 10)}`;
-      await c.query(
+      // A sub-agent is an identity this agency creates. Naming an existing account would adopt that
+      // person: the old INSERT ... ON CONFLICT DO UPDATE renamed their profile, and the membership
+      // upsert moved them under this agency. Both are refused now, and the INSERTs below cannot
+      // update an existing row even if two requests race past this check.
+      if (subAgentUid) {
+        const existingUser = await c.query(`SELECT 1 FROM users WHERE uid = $1`, [targetUid]);
+        const existingMembership = await c.query(`SELECT 1 FROM agency_memberships WHERE uid = $1`, [targetUid]);
+        if (existingUser.rowCount > 0 || existingMembership.rowCount > 0) {
+          throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
+        }
+      }
+      const insertedUser = await c.query(
         `INSERT INTO users (uid, display_name, country, referral_code)
          VALUES ($1,$2,$3,$4)
-         ON CONFLICT (uid) DO UPDATE SET display_name=EXCLUDED.display_name, country=EXCLUDED.country`,
+         ON CONFLICT (uid) DO NOTHING`,
         [targetUid, String(subAgentName).trim(), String(country || '').trim(), generateReferralCode(targetUid)]
       );
-      await c.query(
+      if (!insertedUser.rowCount) {
+        throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
+      }
+      const insertedMembership = await c.query(
         `INSERT INTO agency_memberships (uid, agency_id, role, parent_agent_uid, commission_percent)
          VALUES ($1,$2,'SUB_AGENT',$3,$4)
-         ON CONFLICT (uid) DO UPDATE SET agency_id=EXCLUDED.agency_id, parent_agent_uid=EXCLUDED.parent_agent_uid`,
+         ON CONFLICT (uid) DO NOTHING`,
         [targetUid, agencyId, agentUid, user.agentCommissionPercent || 20]
       );
+      if (!insertedMembership.rowCount) {
+        throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
+      }
       const countRes = await c.query(`SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1`, [agentUid]);
       return {
         membership: {
