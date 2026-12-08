@@ -89,19 +89,6 @@ data class ReconnectTokenResponseDto(
     val expiresAtMs: Long
 )
 
-/**
- * A fresh token for a live room this device is already in. `POST /api/streams/{id}/token` answers
- * 404 while `streamTokenRefresh` is off on the server, so a caller must treat anything but 200 as
- * "no token" rather than as a failure of the stream.
- */
-@JsonClass(generateAdapter = true)
-data class StreamTokenResponseDto(
-    val livekitUrl: String,
-    val token: String,
-    val expiresAtMs: Long = 0,
-    val role: String = ""
-)
-
 @JsonClass(generateAdapter = true)
 data class ConnectionStateRequestDto(
     val state: String
@@ -202,12 +189,6 @@ interface CallBackendApi {
         @Header("Authorization") bearerToken: String,
         @Path("callId") callId: String
     ): Response<ReconnectTokenResponseDto>
-
-    @POST("api/streams/{streamId}/token")
-    suspend fun getStreamToken(
-        @Header("Authorization") bearerToken: String,
-        @Path("streamId") streamId: String
-    ): Response<StreamTokenResponseDto>
 
     @POST("api/calls/{callId}/end")
     suspend fun endCall(
