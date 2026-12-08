@@ -1425,32 +1425,48 @@ export function createCallServer({
       // ==========================================================
       if (method === 'POST' && pathname === '/api/moderation/samples') {
         const body = await readJsonBody(req, 262_144);
+        // The sampler reports on a broadcast it is in. A caller that names any other stream could
+        // have a sample filed against a host it is not watching, and a BLOCKED sample ends that
+        // host's broadcast, so the stream has to be one the caller hosts or is a counted viewer of.
+        const sampleStream = body.streamId ? realtimeEngine.getStream(String(body.streamId)) : null;
+        if (body.streamId && !sampleStream) {
+          return sendJson(res, 404, { error: 'STREAM_NOT_FOUND', message: 'البث المطلوب غير موجود' });
+        }
+        const callerIsHost = Boolean(sampleStream && sampleStream.hostUid === user.uid);
+        const callerIsViewer = Boolean(
+          sampleStream && sampleStream.viewerUids instanceof Set && sampleStream.viewerUids.has(user.uid)
+        );
+        if (sampleStream && !callerIsHost && !callerIsViewer) {
+          return sendJson(res, 403, { error: 'NOT_IN_STREAM', message: 'لا يمكنك إرسال عينة لبث لا تشارك فيه' });
+        }
         const sampleResult = await modService.evaluateAndRecordSample({
           ledger: activeLedger,
           userUid: user.uid,
-          streamId: body.streamId || null,
+          streamId: sampleStream ? sampleStream.id : null,
           sampleType: body.sampleType || 'STREAM_FRAME',
           imageBase64: body.imageBase64 || null,
           imageUrl: body.imageUrl || null,
           textContent: body.textContent || '',
-          clientSignalHint: body.clientSignalHint || null
+          clientSignalHint: body.clientSignalHint || null,
+          // Only the host's own sampler can end the broadcast on a verdict. A viewer's sample is
+          // recorded and reviewed by a person, never acted on automatically.
+          allowTermination: callerIsHost
         });
         // The server counts the frames that actually arrive, so a room whose host never publishes
         // one shows up here as unsampled instead of only on the device (H63).
-        if (body.streamId) realtimeEngine.noteModerationSample(body.streamId);
+        if (sampleStream) realtimeEngine.noteModerationSample(sampleStream.id);
         let streamEnded = false;
-        if (sampleResult.shouldTerminateStream && body.streamId) {
-          const targetStream = realtimeEngine.getStream(body.streamId);
+        if (sampleResult.shouldTerminateStream && sampleStream) {
           await activeLedger.createModerationReport({
             reportType: 'AUTO_MODERATION_BLOCK',
-            targetUserId: targetStream?.hostUid || user.uid,
-            streamId: body.streamId,
+            targetUserId: sampleStream.hostUid || user.uid,
+            streamId: sampleStream.id,
             reporterUid: 'system_moderation',
             reason: `رصد آلي لمخالفة (${(sampleResult.sample.labels || []).join(', ') || 'CONTENT_VIOLATION'})`,
             details: `sampleId=${sampleResult.sample.id}; provider=${sampleResult.sample.provider}`
           }).catch(() => {});
           await realtimeEngine.endBroadcast({
-            streamId: body.streamId,
+            streamId: sampleStream.id,
             actorUid: 'system_moderation',
             systemOverride: true,
             reason: 'AUTOMATED_MODERATION_BLOCKED'
