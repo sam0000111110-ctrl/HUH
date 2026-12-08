@@ -3531,6 +3531,14 @@ export class MemoryLedgerStore {
     });
   }
 
+  /** Whether either side blocked the other. Read-only: the media route asks this before signing. */
+  async hasBlockBetween({ a, b }) {
+    const first = String(a || '');
+    const second = String(b || '');
+    if (!first || !second || first === second) return false;
+    return this._withLock(() => Boolean(this.blocks.get(first)?.has(second) || this.blocks.get(second)?.has(first)));
+  }
+
   async unblockUser({ blockerUid, blockedUid }) {
     return this._withLock(() => {
       this.blocks.get(blockerUid)?.delete(blockedUid);
@@ -7535,6 +7543,18 @@ export class PostgresLedgerStore {
   async blockUser({ blockerUid, blockedUid }) {
     await this.pool.query(`INSERT INTO user_blocks (blocker_uid, blocked_uid) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [blockerUid, blockedUid]);
     return { blockedUsers: await this.getBlockedUsers(blockerUid) };
+  }
+
+  /** The same read on the Postgres side: one row in user_blocks, either direction. */
+  async hasBlockBetween({ a, b }) {
+    const first = String(a || '');
+    const second = String(b || '');
+    if (!first || !second || first === second) return false;
+    const res = await this.pool.query(
+      `SELECT 1 FROM user_blocks WHERE (blocker_uid = $1 AND blocked_uid = $2) OR (blocker_uid = $2 AND blocked_uid = $1) LIMIT 1`,
+      [first, second]
+    );
+    return res.rowCount > 0;
   }
 
   async unblockUser({ blockerUid, blockedUid }) {

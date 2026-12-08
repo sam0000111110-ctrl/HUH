@@ -34,7 +34,8 @@ export async function resolveChatMediaUrl({
   chatId,
   messageId,
   ttlSeconds = CHAT_MEDIA_TTL_SECONDS,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  isBlocked = null
 } = {}) {
   const caller = String(uid || '').trim();
   const id = String(chatId || '').trim();
@@ -82,6 +83,20 @@ export async function resolveChatMediaUrl({
     return refusal('CHAT_MEDIA_NOT_A_PARTICIPANT', 403, { chatId: id, uid: caller });
   }
 
+  // A block has to reach the media too. The chat id and its participant list do not change when
+  // somebody blocks the other, so without this the blocked person kept minting fresh signed URLs
+  // for every image in the conversation by calling this route again.
+  const other = participants.find((p) => p !== caller) || '';
+  if (typeof isBlocked === 'function' && other) {
+    let blocked;
+    try {
+      blocked = Boolean(await isBlocked(caller, other));
+    } catch (err) {
+      return refusal('CHAT_MEDIA_BLOCK_LOOKUP_FAILED', 503, { error: String(err?.message || err) });
+    }
+    if (blocked) return refusal('CHAT_MEDIA_BLOCKED', 403, { chatId: id, uid: caller });
+  }
+
   let messageDoc;
   try {
     messageDoc = await adminBridge.getDocument({ path: `private_chats/${id}/messages/${msgId}` });
@@ -93,6 +108,12 @@ export async function resolveChatMediaUrl({
   }
 
   const fields = messageDoc.fields || {};
+  // An admin takedown writes mediaRemovedByModeration on the message document and the delivery
+  // path already refuses to hand out bytes for it, but this route kept signing them, so a taken
+  // down image stayed fetchable by any participant for as long as they asked again.
+  if (fields.mediaRemovedByModeration === true || fields.deleted === true) {
+    return refusal('CHAT_MEDIA_REMOVED', 410, { chatId: id, messageId: msgId });
+  }
   const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   const storedPath = String(fields.mediaStoragePath || '').trim();
   // New messages keep the object path. Old ones only have a download URL, and its object path

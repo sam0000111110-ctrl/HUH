@@ -2235,7 +2235,9 @@ export function createCallServer({
           uid: user.uid,
           chatId: body.chatId,
           messageId: body.messageId,
-          ttlSeconds: CHAT_MEDIA_TTL_SECONDS
+          ttlSeconds: CHAT_MEDIA_TTL_SECONDS,
+          // The block relationship is the app's own, read from the ledger the block routes write.
+          isBlocked: (a, b) => activeLedger.hasBlockBetween({ a, b })
         });
         if (!resolved.ok) {
           // Loud on purpose: every refusal here is either an attack or a broken client, and
