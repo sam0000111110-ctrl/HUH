@@ -1287,6 +1287,7 @@ function createStatefulPgHarness() {
     // adjustment per refund on the row. The harness models payout rows as plain objects, so the DDL
     // is accepted rather than applied.
     if (q.includes('payout_requests_amount_coins_check') ||
+        q.includes('payout_requests_usd_equivalent_cents_check') ||
         q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };
     // The payout review re-reads the wallet's debt and asks whether another PAID request already
     // claims the same bank reference. The harness keeps neither, so the answers are zero and none.

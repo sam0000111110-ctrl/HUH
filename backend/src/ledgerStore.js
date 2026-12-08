@@ -791,7 +791,8 @@ export class MemoryLedgerStore {
       reviewerNote: reqItem.reviewerNote,
       paymentReference: reqItem.paymentReference,
       createdAtMs: reqItem.createdAtMs,
-      reviewedAtMs: reqItem.reviewedAtMs
+      reviewedAtMs: reqItem.reviewedAtMs,
+      refundAdjustments: Array.isArray(reqItem.refundAdjustments) ? reqItem.refundAdjustments : []
     };
   }
 
@@ -3690,9 +3691,13 @@ export class MemoryLedgerStore {
     const previousStatus = request.status;
     const approvedByUid = previousStatus === 'APPROVED' ? (request.reviewerUid || null) : null;
 
+    const terms = payoutTerms(this.economyConfig);
     request.amountCoins = previousAmount - taken;
+    // The bank transfer is computed from usdEquivalentCents, so it has to shrink with the amount:
+    // left at the original figure, an admin pays out for coins the request no longer holds.
+    request.usdEquivalentCents = Math.floor((request.amountCoins * 100) / terms.coinsPerUsd);
     wallet.reservedPayoutCoins = reserved - taken;
-    const minCoins = payoutTerms(this.economyConfig).minPayoutCoins;
+    const minCoins = terms.minPayoutCoins;
     let rejected = false;
     let returned = 0;
     if (request.amountCoins < minCoins) {
@@ -4462,7 +4467,8 @@ export class PostgresLedgerStore {
       reviewerNote: r.reviewer_note || null,
       paymentReference: r.payment_reference || null,
       createdAtMs: r.created_at ? new Date(r.created_at).getTime() : this.now(),
-      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null
+      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null,
+      refundAdjustments: Array.isArray(r.refund_adjustments) ? r.refund_adjustments : []
     };
   }
 
@@ -7374,7 +7380,8 @@ export class PostgresLedgerStore {
       reviewerUid: r.reviewer_uid || null,
       details: r.details || '',
       createdAtMs: r.created_at ? new Date(r.created_at).getTime() : this.now(),
-      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null
+      reviewedAtMs: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null,
+      refundAdjustments: Array.isArray(r.refund_adjustments) ? r.refund_adjustments : []
     };
   }
 
@@ -7677,7 +7684,7 @@ export class PostgresLedgerStore {
     if (!(shortfall > 0)) return empty;
     const res = await c.query(
       `SELECT * FROM payout_requests WHERE uid = $1 AND status IN ('PENDING_REVIEW','APPROVED')
-       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+       ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
       [uid]
     );
     if (res.rowCount === 0) return empty;
@@ -7690,10 +7697,13 @@ export class PostgresLedgerStore {
     const previousStatus = request.status;
     const approvedByUid = previousStatus === 'APPROVED' ? (request.reviewer_uid || null) : null;
     const reduced = previousAmount - taken;
-    const minCoins = payoutTerms(this.economyConfig).minPayoutCoins;
+    const terms = payoutTerms(this.economyConfig);
+    const minCoins = terms.minPayoutCoins;
     const rejected = reduced < minCoins;
     const returned = rejected ? reduced : 0;
     const newAmount = rejected ? 0 : reduced;
+    // The bank transfer is computed from usd_equivalent_cents, so it shrinks with the amount.
+    const newUsdCents = Math.floor((newAmount * 100) / terms.coinsPerUsd);
     let newStatus = previousStatus;
     if (rejected) {
       newStatus = 'REJECTED';
@@ -7725,6 +7735,7 @@ export class PostgresLedgerStore {
     await c.query(
       `UPDATE payout_requests
        SET amount_coins = $1,
+           usd_equivalent_cents = $9,
            status = $2,
            reviewer_uid = $3,
            reviewer_note = $4,
@@ -7737,7 +7748,7 @@ export class PostgresLedgerStore {
         rejected ? 'REFUND_CLAWBACK_BELOW_MINIMUM' : null,
         rejected ? new Date(this.now()).toISOString() : (backToReview ? null : request.reviewed_at),
         backToReview ? new Date(this.now()).toISOString() : request.earliest_review_at,
-        JSON.stringify([adjustment]), request.id]
+        JSON.stringify([adjustment]), request.id, newUsdCents]
     );
     await c.query(
       `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_REQUEST_REFUND_CLAWBACK',$2,$3)`,
