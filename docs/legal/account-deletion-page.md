@@ -25,7 +25,7 @@ Write to `[[PRIVACY EMAIL]]` from the address on your Google account, with the s
 
 ## What we delete
 
-- Your profile: the name, photo, bio, country and phone number are removed from it. What is left is an empty account that shows as deleted, so that reports and records which point at it still make sense.
+- Your profile: the name, photo, bio, country, phone number, email address and date of birth are removed from it. What is left is an account that shows as deleted, so that reports and records which point at it still make sense. It holds nothing that names or shows a person: only the account's status, its role, and the decisions taken about it.
 - Your 18+ declaration, your blocks, your friends list on both sides, and your notification token.
 - The messages you sent, and the chat images and voice notes they point at. In a one-to-one chat the other person's copy of those messages goes too.
 - Streams you hosted, calls you started, reports you filed, unlocks you bought, and paid images or videos you were selling that nobody bought.
@@ -42,10 +42,11 @@ Your sign-in record is deleted, and any session still open stops working. Nothin
 | The result of a moderation check | Safety | 180 days, longer while a report about it is open |
 | A stream chat that is under an open report | It is evidence | Until the report closes |
 | Paid images another person already bought | It is their purchase | Stays with the buyer |
+| The emptied account record itself, which our reports, moderation records and payout rows point at | So those records still resolve | No fixed period. It holds the account's status, its role and the decisions taken about it, and no name, photo, contact details or date of birth |
 | A record that a device failed the 18+ check | So the same device cannot try again | `[[OWNER DECISION: the software sets no period. Decide one.]]` |
 | Backups of our database | Recovery | Up to 14 days |
 
-The backup is the only place a deleted record can still exist, and only until those 14 days pass.
+Apart from the emptied account record, the backup is the only place a deleted record can still exist, and only until those 14 days pass.
 
 Other people who matched with you see an account named "deleted account". We do not use what we keep for anything else.
 

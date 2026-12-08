@@ -49,4 +49,4 @@ The pages are published exactly as written, with no "coming soon" or "not enforc
 
 ## What this pass did not verify
 
-What Google, LiveKit and the moderation provider do with data after they receive it, and any behaviour on a real device or host. Those are marked as open questions rather than answered.
+What Google, LiveKit and the moderation provider do with data after they receive it, and any behaviour on a real device or host. Those are marked as open questions rather than answered. The Data safety Shared column is left **Conditional** for the moderation provider for that reason: whether a transfer counts as sharing depends on the recipient's role, the code supports three providers, and which one production runs is a deployment fact. LiveKit's role is settled by its own addendum.

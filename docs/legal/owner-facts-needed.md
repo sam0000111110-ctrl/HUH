@@ -31,7 +31,8 @@ Everything in this list is a business or legal fact. The code cannot produce it,
 | `[[OWNER: have your lawyer set the exact content rules...]]` | The adult-content line | nothing prevents adult content in private chat; stream frames are checked, chat images are not |
 | `[[OWNER DECISION]]` in the content rating, sexual content row | Whether the app allows sexual content | same as above, and this answer decides the rating |
 | `[[OWNER: keep the subscription sentence only once the subscription exists]]` | Keep or drop the VIP paragraph | subscription ships off and has no Play product yet |
-| `[[OWNER: decide whether the Firebase sign-in record should also be erased]]` | Erase the sign-in record on deletion, or keep disabling it | disabled and sessions revoked; the record stays |
+| `[[OWNER: decide whether the Firebase sign-in record should also be erased]]` | **Decided 8 Dec 2026: erase it.** The change to the deletion route is in flight; nothing is published until it is on `main` | disabled and sessions revoked; the record stays until the change lands |
+| Not a `[[ ]]` marker: the words **No fixed period** in the kept tables | Accept that the emptied account record is kept with no end date, or set a period and purge it | the record stays as the thing reports, moderation records and payout rows point at, holding the account's status, its role and the decisions taken about it, and nothing that names a person |
 | `[[OWNER: if the switch stays off for the build you upload...]]` | Declare the stream foreground service even though it never starts | the service starts only when the server switch is on |
 | `[[OWNER: add the transfer wording / the specific rights]]` | International transfers, and the rights your law gives people | the policy describes what the app does and leaves the legal wording open |
 
@@ -39,12 +40,13 @@ Everything in this list is a business or legal fact. The code cannot produce it,
 
 | Marker | What to find out | Why it changes an answer |
 |---|---|---|
-| `[[MODERATION PROVIDER NAME, or "none, the built-in check only"]]` | Which provider you will pay for, and whether it keeps or reuses frames | decides Shared yes or no for Videos in the Data safety form |
+| ~~Which Gemini provider the Firebase project uses~~ | Settled by the code: `AiTranslationService.kt:79` selects the Gemini Developer API backend, so Google's 55-day abuse-monitoring retention applies and the privacy policy now says so | nothing left to supply |
 | `[[HOSTING PROVIDER AND REGION]]` | Where the database runs | the policy must name it, and the transfer wording depends on the region |
 | Firebase AI Logic retention | Whether Google keeps the text sent for translation | decides whether translated text is Ephemeral |
 | Firestore and Storage backup retention | The project's backup and point-in-time-recovery setting | the 14-day figure covers the database dump only |
 
-## Two operational gates
+## Three operational gates
 
 1. **An off-box copy of the database dump.** The 14-day backup claim is only true if `deploy/backup.sh` runs and its dump is copied off the host (`HUH_BACKUP_OFFBOX_CMD`). Without the off-box copy the claim in the policy is wrong for the case that matters.
 2. **A person who answers `[[PRIVACY EMAIL]]`.** The deletion page promises an answer. Nobody answers it today.
+3. **A moderation provider key in production.** The privacy policy names it as `[[MODERATION PROVIDER NAME, or "none, the built-in check only"]]`, and the Data safety sheet cannot be finished before the key is set. The code implements three providers (Google Cloud Vision SafeSearch, Sightengine, OpenAI) and falls back to a keyword-only local check that sends nothing off the device (`backend/src/moderationService.js:228`, warning at `backend/src/hardening.js:149`). If production ends up with no key, the fallback runs, no frame leaves the device, and the Videos row's **Collected** answer is wrong as well as its Shared cell. Whoever fills the sheet last has to see this before the form is submitted.
