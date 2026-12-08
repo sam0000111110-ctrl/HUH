@@ -46,8 +46,10 @@ export async function cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl = 
             objectPaths.add(clean);
           }
         }
+        // The same shape check as the declared paths: a prefix test alone let a client-written
+        // mediaUri name another chat's paid object and have the deletion sweep remove it.
         const legacy = parseStorageDownloadUrl(doc.fields.mediaUri);
-        if (legacy && legacy.objectPath.startsWith(PAID_MEDIA_PREFIX)) {
+        if (legacy && paidTierObjectPath({ chatId: chatOfDoc, senderUid: senderOfDoc, messageId: messageOfDoc, objectPath: legacy.objectPath })) {
           objectPaths.add(legacy.objectPath);
         }
         if (objectPaths.size > 0) {
