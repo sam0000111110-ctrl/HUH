@@ -706,6 +706,64 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
     chat(bobDb).collection("messages").doc("paid_1").update({ translatedText: "hi" })
   );
 
+  // A seller may delete their own message, so the create rule has to refuse the state a
+  // delete-then-recreate would produce: the same id, revived as unlocked and unrevoked.
+  const paidCreate = (overrides = {}) => ({
+    senderId: ALICE_UID,
+    recipientId: BOB_UID,
+    participantIds: [ALICE_UID, BOB_UID],
+    text: "paid image",
+    timestamp: Date.now(),
+    hasPaidMedia: true,
+    mediaPriceCoins: 50,
+    isUnlocked: false,
+    ...overrides
+  });
+  await assertFails(
+    chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ isUnlocked: true }))
+  );
+  await assertFails(
+    chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ unlockRevoked: false }))
+  );
+  await assertFails(
+    chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ deleted: true }))
+  );
+  await assertFails(
+    chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate({ deliveredStage: 3 }))
+  );
+  // A paid listing created with no price can never be charged for, so it is not creatable.
+  const { mediaPriceCoins: _omitted, ...noPrice } = paidCreate();
+  await assertFails(chat(aliceDb).collection("messages").doc("paid_3").set(noPrice));
+  await assertSucceeds(chat(aliceDb).collection("messages").doc("paid_3").set(paidCreate()));
+
+  // The protected document's mediaUri is only accepted in the form the server acts on: a Firebase
+  // download URL has to name this seller's own object for this message. Another chat's object is
+  // refused here rather than stored and deleted by the takedown later.
+  const protectedDoc = (mediaUri) => ({
+    senderId: ALICE_UID,
+    recipientId: BOB_UID,
+    participantIds: [ALICE_UID, BOB_UID],
+    mediaUri,
+    mediaPriceCoins: 50,
+    createdAt: Date.now()
+  });
+  const otherChatObject = `https://firebasestorage.googleapis.com/v0/b/demo-no-project.appspot.com/o/${encodeURIComponent(
+    `paid_media/other_chat/other_user/theirPaidImage.jpg`
+  )}?alt=media`;
+  await assertFails(
+    chat(aliceDb).collection("protected").doc("paid_4").set(protectedDoc(otherChatObject))
+  );
+  const ownObject = `https://firebasestorage.googleapis.com/v0/b/demo-no-project.appspot.com/o/${encodeURIComponent(
+    `paid_media/alice_123_bob_456/${ALICE_UID}/paid_4.jpg`
+  )}?alt=media`;
+  await assertSucceeds(
+    chat(aliceDb).collection("protected").doc("paid_4").set(protectedDoc(ownObject))
+  );
+  // A value that names no Storage object is left alone: nothing can be deleted by it.
+  await assertSucceeds(
+    chat(aliceDb).collection("protected").doc("paid_5").set(protectedDoc("data:image/jpeg;base64,AAAA"))
+  );
+
   // The sender cannot price an image above the server cap.
   await assertFails(
     chat(aliceDb).collection("protected").doc("paid_2").set({
