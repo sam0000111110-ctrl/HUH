@@ -575,6 +575,46 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
   );
 });
 
+test("a paid video cannot be listed at a price no unlock would accept (H31)", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
+
+  // paidVideo.js enforces 50..600 when the buyer unlocks a video (routes/wallet.js reads the
+  // price off this document). A listing outside that range can never be sold: the seller sets
+  // the price, the buyer taps, and the charge is refused with VIDEO_PRICE_TOO_LOW or
+  // VIDEO_PRICE_TOO_HIGH. It must not be creatable in the first place.
+  const video = (priceCoins) => ({
+    senderId: ALICE_UID,
+    recipientId: BOB_UID,
+    participantIds: [ALICE_UID, BOB_UID],
+    mediaUri: "https://storage.example/paid_media/clip.mp4",
+    mediaStoragePath: "paid_media/clip.mp4",
+    mediaKind: "video",
+    mediaDurationMs: 12000,
+    mediaPriceCoins: priceCoins,
+    createdAt: Date.now(),
+  });
+
+  await assertFails(chat(aliceDb).collection("protected").doc("vid_low").set(video(10)));
+  await assertFails(chat(aliceDb).collection("protected").doc("vid_high").set(video(700)));
+
+  // The bounds themselves are sellable, so they are allowed.
+  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_min").set(video(50)));
+  await assertSucceeds(chat(aliceDb).collection("protected").doc("vid_max").set(video(600)));
+
+  // An image keeps the chat-media bounds: a 20-coin image is a valid listing and stays one.
+  await assertSucceeds(
+    chat(aliceDb).collection("protected").doc("img_20").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      mediaUri: "data:image/jpeg;base64,AAAA",
+      mediaPriceCoins: 20,
+      createdAt: Date.now(),
+    })
+  );
+});
+
 test("stream chat: a message cannot be posted under another user's name", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
