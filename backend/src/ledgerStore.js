@@ -3201,12 +3201,24 @@ export class MemoryLedgerStore {
     const rawRate = membership.commissionPercent ?? membership.commission_percent;
     // A membership with no rate has no commission figure. 0 is a number somebody could act on.
     const rate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
+    // What the agent was actually credited, not what the rate would have paid on this month's
+    // revenue: the rate can change mid-month, a sale can be refunded, and a commission is skipped
+    // when the agent's account is gone. A dashboard that multiplied the current rate by the month's
+    // revenue showed an agent a number the ledger never paid them.
+    let credited = 0;
+    let creditedCount = 0;
+    for (const e of this.ledger) {
+      if (e.uid !== membership.uid || e.entryType !== 'AGENT_COMMISSION') continue;
+      if (e.createdAtMs < monthStartMs) continue;
+      credited += Number(e.delta) || 0;
+      creditedCount += 1;
+    }
     return {
       ...membership,
       commissionPercent: rate,
       hostsCount: attributed.length,
       monthlyRevenueCoins: revenue,
-      agentCommissionEarned: rate === null || !Number.isFinite(rate) ? null : Math.floor((revenue * rate) / 100)
+      agentCommissionEarned: creditedCount > 0 ? credited : null
     };
   }
 
@@ -3276,10 +3288,11 @@ export class MemoryLedgerStore {
   /**
    * Set the commission rate on a sub-agent's membership.
    *
-   * The rate is what turns attributed host earnings into the sub-agent's figure, and it is read at
-   * read time, so changing it re-prices the current month's commission. That is the rule: the rate
-   * on the membership is the rate that applies. Every change writes an audit row with both ends,
-   * because that row is what settles a dispute about what someone was owed.
+   * The rate applies to sales made from now on: each gift split credits the sub-agent's commission
+   * at the rate in force when it was paid, and the dashboard reports what those entries credited
+   * rather than re-applying today's rate to the month. A rate change therefore does not rewrite a
+   * month that has already been paid out. Every change writes an audit row with both ends, because
+   * that row is what settles a dispute about what someone was owed.
    *
    * Only the owner of the agency the sub-agent belongs to, or a platform admin, may change it.
    */
@@ -7115,9 +7128,21 @@ export class PostgresLedgerStore {
              AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            GROUP BY a.sub_agent_uid
          )
+         month_commission AS (
+           SELECT l.uid AS sub_agent_uid, COALESCE(SUM(l.delta), 0)::bigint AS credited,
+                  COUNT(*)::int AS entries
+           FROM ledger_entries l
+           WHERE l.entry_type = 'AGENT_COMMISSION' AND l.uid = ANY($1::text[])
+             AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+           GROUP BY l.uid
+         )
          SELECT a.sub_agent_uid, COUNT(DISTINCT a.uid)::int AS hosts_count,
-                COALESCE(MAX(m.revenue), 0)::bigint AS revenue
-         FROM attributed a LEFT JOIN month_revenue m ON m.sub_agent_uid = a.sub_agent_uid
+                COALESCE(MAX(m.revenue), 0)::bigint AS revenue,
+                COALESCE(MAX(k.credited), 0)::bigint AS credited,
+                COALESCE(MAX(k.entries), 0)::int AS commission_entries
+         FROM attributed a
+         LEFT JOIN month_revenue m ON m.sub_agent_uid = a.sub_agent_uid
+         LEFT JOIN month_commission k ON k.sub_agent_uid = a.sub_agent_uid
          GROUP BY a.sub_agent_uid`,
         [subs.rows.map((r) => r.uid)]
       );
@@ -7163,7 +7188,7 @@ export class PostgresLedgerStore {
             commissionPercent: rate,
             hostsCount: Number(f.hosts_count || 0),
             monthlyRevenueCoins: revenue,
-            agentCommissionEarned: rate === null ? null : Math.floor((revenue * rate) / 100),
+            agentCommissionEarned: Number(f.commission_entries || 0) > 0 ? Number(f.credited || 0) : null,
             status: 'نشط'
           };
         }),

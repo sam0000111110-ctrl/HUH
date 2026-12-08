@@ -13,6 +13,12 @@ async function approve(store, uid) {
   await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
 }
 
+/** What the ledger actually credited one agent: the AGENT_COMMISSION rows it holds. */
+function creditedFor(store, uid, sinceMs = 0) {
+  const rows = store.ledger.filter((e) => e.uid === uid && e.entryType === 'AGENT_COMMISSION' && e.createdAtMs >= sinceMs);
+  return rows.length === 0 ? null : rows.reduce((total, e) => total + (Number(e.delta) || 0), 0);
+}
+
 async function setup() {
   const clock = { now: 1_750_000_000_000 };
   const store = new MemoryLedgerStore({
@@ -50,7 +56,7 @@ test('a host who applies with a sub-agent code is attributed, and the figures fo
   const hostEarnings = (await store.getWalletSummary('host1')).wallet.hostEarningsCoins;
   assert.equal(card.hostsCount, 1);
   assert.equal(card.monthlyRevenueCoins, hostEarnings, 'revenue is the attributed host earnings for the month');
-  assert.equal(card.agentCommissionEarned, Math.floor((hostEarnings * 20) / 100), 'commission uses the membership rate');
+  assert.equal(card.agentCommissionEarned, creditedFor(store, subAgentUid), 'the commission figure is what the ledger credited the sub-agent');
 });
 
 test('an unknown code attributes nobody and the figures stay null', async () => {
@@ -83,11 +89,12 @@ test('only the agency owner or an admin can reassign a host, and the move is aud
   if (audit) assert.equal(audit.targetId, 'host1');
 });
 
-test('a rate change re-prices the current month and is audited, and only the owner or an admin can make it', async () => {
+test('a rate change applies to later sales and is audited, and only the owner or an admin can make it', async () => {
   const { store, subAgentCode, subAgentUid } = await setup();
   await store.applyForHost({ uid: 'host1', agencyName: 'agency one', agentCode: subAgentCode });
   for (let i = 0; i < 6; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `r_${i}` });
   const revenue = (await store.getAgencyDashboard('agent1')).subAgents[0].monthlyRevenueCoins;
+  const creditedBefore = creditedFor(store, subAgentUid);
 
   await assert.rejects(
     () => store.setSubAgentCommission({ actorUid: 'host1', subAgentUid, commissionPercent: 90 }),
@@ -108,7 +115,7 @@ test('a rate change re-prices the current month and is audited, and only the own
   const card = (await store.getAgencyDashboard('agent1')).subAgents[0];
   assert.equal(card.commissionPercent, 35);
   assert.equal(card.monthlyRevenueCoins, revenue, 'the revenue itself does not move with the rate');
-  assert.equal(card.agentCommissionEarned, Math.floor((revenue * 35) / 100), 'the same month is re-priced at the new rate');
+  assert.equal(card.agentCommissionEarned, creditedBefore, 'a month the ledger has already paid out is not re-priced by a later rate');
 
   const audit = store.auditLogs.find((a) => a.action === 'SUB_AGENT_COMMISSION_CHANGED');
   assert.ok(audit, 'the change writes an audit row');
@@ -164,7 +171,8 @@ test('the month window is real: last month\'s earnings do not count, and a refun
   const lifetime = (await store.getWalletSummary('host1')).wallet.hostEarningsCoins;
   assert.ok(card.monthlyRevenueCoins > 0);
   assert.ok(card.monthlyRevenueCoins < lifetime, 'only this month counts, not the lifetime balance');
-  assert.equal(card.agentCommissionEarned, Math.floor((card.monthlyRevenueCoins * 20) / 100));
+  const monthStart = Date.UTC(new Date(clock.now).getUTCFullYear(), new Date(clock.now).getUTCMonth(), 1);
+  assert.equal(card.agentCommissionEarned, creditedFor(store, subAgentUid, monthStart), 'only this month\'s credited commission counts');
 
   // A refunded withdrawal credits the bucket again with a positive entry. That is money already
   // counted this month, so the month total must not move.
@@ -175,7 +183,7 @@ test('the month window is real: last month\'s earnings do not count, and a refun
   });
   const after = (await store.getAgencyDashboard('agent1')).subAgents[0];
   assert.equal(after.monthlyRevenueCoins, before, 'a refund is not new revenue');
-  assert.equal(after.agentCommissionEarned, Math.floor((before * 20) / 100), 'and it earns no commission');
+  assert.equal(after.agentCommissionEarned, creditedFor(store, subAgentUid, monthStart), 'and it earns no commission');
 });
 
 test('a re-application does not move an attribution that already exists', async () => {
@@ -205,7 +213,7 @@ test('a rate change on a membership that never had a rate records from null, not
   assert.equal(audit.details.to, 25);
 });
 
-test('a membership with no rate reports no commission figure, not zero', async () => {
+test('a membership with no rate still reports what the ledger credited it', async () => {
   const { store, subAgentCode, subAgentUid } = await setup();
   await store.applyForHost({ uid: 'host1', agencyName: 'agency one', agentCode: subAgentCode });
   for (let i = 0; i < 4; i++) await store.sendGiftAtomic({ senderUid: 'fan1', recipientUid: 'host1', giftId: 'gift_rocket', idempotencyKey: `n_${i}` });
@@ -213,7 +221,7 @@ test('a membership with no rate reports no commission figure, not zero', async (
   const card = (await store.getAgencyDashboard('agent1')).subAgents[0];
   assert.ok(card.monthlyRevenueCoins > 0);
   assert.equal(card.commissionPercent, null);
-  assert.equal(card.agentCommissionEarned, null, 'no rate means no figure');
+  assert.equal(card.agentCommissionEarned, creditedFor(store, subAgentUid), 'the split credited a commission, so the card shows it');
 });
 
 test('the code outcome says what actually happened to the attribution', async () => {
