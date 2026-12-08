@@ -930,6 +930,9 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       // only has to keep the query order the store expects.
       if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
       if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
+      // H137: the gift path now asks whether either side blocked the other, before anything moves.
+      // The shim keeps no block rows, so the answer is "nobody blocked anybody".
+      if (q.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}

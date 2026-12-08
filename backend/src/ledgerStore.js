@@ -380,6 +380,24 @@ export function assertAccountActive(user) {
   }
 }
 
+/**
+ * A gift moves money to the recipient, so the recipient has to be able to hold it.
+ *
+ * The existence check that stops a gift to a ghost account only asked for `deleted_at IS NULL`,
+ * which a banned or suspended account passes - it went on collecting host earnings while it could
+ * not spend or withdraw them. A block is the same kind of fact: it was stored by blockUser and the
+ * money path never asked. Both are refused here, before anything moves.
+ */
+export function assertGiftRecipientEligible({ recipient, blocked = false }) {
+  const status = String(recipient?.status || '').toUpperCase();
+  if (status === 'BANNED' || status === 'SUSPENDED') {
+    throw new CallEngineError('RECIPIENT_NOT_ACTIVE', 'لا يمكن إرسال الهدية لهذا الحساب لأنه موقوف أو محظور', 403, { status });
+  }
+  if (blocked) {
+    throw new CallEngineError('GIFT_BLOCKED', 'لا يمكن إرسال الهدية لهذا المستخدم', 403);
+  }
+}
+
 export function assertAdultVerified(user) {
   assertAccountActive(user);
   if (user.underageLocked) {
@@ -2034,6 +2052,10 @@ export class MemoryLedgerStore {
         throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
       }
       const recipient = this._ensureUserSync({ uid: recipientUid });
+      assertGiftRecipientEligible({
+        recipient: recipient.user,
+        blocked: Boolean(this.blocks.get(recipientUid)?.has(senderUid) || this.blocks.get(senderUid)?.has(recipientUid))
+      });
 
       if (sender.wallet.pointsBalance < cost) {
         throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ لإرسال هذه الهدية', 402);
@@ -5361,6 +5383,13 @@ export class PostgresLedgerStore {
         }
       }
       const recipient = await this._ensureUserTx(c, { uid: recipientUid });
+      const blockRes = await c.query(
+        `SELECT 1 FROM user_blocks
+          WHERE (blocker_uid = $1 AND blocked_uid = $2) OR (blocker_uid = $2 AND blocked_uid = $1)
+          LIMIT 1`,
+        [recipientUid, senderUid]
+      );
+      assertGiftRecipientEligible({ recipient: recipient.user, blocked: blockRes.rowCount > 0 });
       if (sender.wallet.pointsBalance < cost) {
         throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ لإرسال هذه الهدية', 402);
       }
