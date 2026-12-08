@@ -676,6 +676,10 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         const cnt = db.subAgents.filter((s) => s.parent_agent_uid === params[0]).length;
         return { rowCount: 1, rows: [{ cnt }] };
       }
+      if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL')) {
+        // The agent in this harness is a live account, so the split pays its commission.
+        return { rowCount: 0, rows: [] };
+      }
       if (q.startsWith('SELECT parent_agent_uid') && q.includes('FROM agency_memberships WHERE uid = $1')) {
         const found = db.subAgents.find((s) => s.uid === params[0]);
         return {
