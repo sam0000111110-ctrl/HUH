@@ -372,3 +372,22 @@ CREATE TABLE IF NOT EXISTS broadcast_sessions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_broadcast_sessions_host ON broadcast_sessions(host_uid);
+
+-- Buyer refund requests for paid media: the queue an admin works through. `status` is free text
+-- rather than a CHECK list, because the set grows (PENDING, APPROVED, REJECTED, FAILED, CANCELLED)
+-- and a constraint that pins it turns a new outcome into a failed migration at deploy time.
+CREATE TABLE IF NOT EXISTS media_refund_requests (
+    id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL,
+    buyer_uid TEXT NOT NULL,
+    seller_uid TEXT,
+    coins INTEGER NOT NULL,
+    paid_at TIMESTAMPTZ,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    note TEXT NOT NULL DEFAULT '',
+    reviewer_uid TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    decided_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_media_refund_requests_status ON media_refund_requests (status, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_media_refund_requests_pending ON media_refund_requests (message_id, buyer_uid) WHERE status = 'PENDING';

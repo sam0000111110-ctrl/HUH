@@ -3796,6 +3796,11 @@ export class MemoryLedgerStore {
     const key = `media_refund_${messageId}_${buyerUid}`;
     if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
     if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    // Coins paid back to a deleted account are coins nobody can spend: the wallet belongs to a
+    // person who is gone, and crediting it would leave the ledger owing money to a row that no
+    // longer answers. The refund is refused instead of paid into it.
+    const buyer = this.users.get(String(buyerUid || ''));
+    if (buyer && buyer.deletedAt) return { ok: false, reason: 'BUYER_DELETED' };
     const nowMs = this.now();
     const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
     // The cap stops a buyer farming refunds; it does not apply to content the platform removed,
@@ -4028,7 +4033,9 @@ export class MemoryLedgerStore {
             ? this._existingMediaRefundSync({ buyerUid: request.buyerUid, messageId: request.messageId })
             : null;
           if (!existing) {
-            request.status = 'FAILED';
+            // A buyer who deleted their account cannot be paid back into it, and the request must
+            // not sit in the queue forever: it closes as cancelled with the reason on it.
+            request.status = out.reason === 'BUYER_DELETED' ? 'CANCELLED' : 'FAILED';
             request.note = String(note || out.reason);
             request.decidedAtMs = this.now();
             request.reviewerUid = reviewerUid;
@@ -7769,6 +7776,10 @@ export class PostgresLedgerStore {
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
     if (dup.rowCount > 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
     if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    // Coins paid back to a deleted account are coins nobody can spend, so the refund is refused
+    // rather than credited into a wallet whose owner is gone.
+    const buyerRow = await c.query(`SELECT deleted_at FROM users WHERE uid = $1`, [buyerUid]);
+    if (buyerRow.rowCount > 0 && buyerRow.rows[0].deleted_at) return { ok: false, reason: 'BUYER_DELETED' };
     // Same rule as the memory half: the cap is about buyer-initiated refunds, not about content the
     // platform removed.
     if (cause !== 'TAKEDOWN') {
@@ -8024,7 +8035,9 @@ export class PostgresLedgerStore {
           if (existing) {
             refund = existing;
           } else {
-            status = 'FAILED';
+            // A buyer who deleted their account cannot be paid back into it, and the request must
+            // not sit in the queue: it closes as cancelled with the reason on it.
+            status = out.reason === 'BUYER_DELETED' ? 'CANCELLED' : 'FAILED';
             storedNote = String(note || out.reason);
           }
         } else {
