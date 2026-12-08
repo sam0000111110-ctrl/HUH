@@ -62,6 +62,7 @@ docker run --rm \
   -e GRADLE_USER_HOME=/gradle-cache \
   -e STORE_PASSWORD \
   -e KEY_PASSWORD \
+  -e RELEASE_SIGNING_REQUIRED=1 \
   "$IMAGE" bash -lc 'cd /work && gradle :app:bundleRelease :app:assembleRelease --no-daemon'
 unset STORE_PASSWORD KEY_PASSWORD
 
@@ -72,20 +73,28 @@ cp app/build/outputs/bundle/release/app-release.aab "$OUT/"
 cp app/build/outputs/apk/release/app-release.apk "$OUT/"
 
 echo "==> Verifying signatures..."
-docker run --rm \
+# The verification must be able to fail the script. It used to pipe apksigner into head, so the
+# pipeline's status was head's and a "DOES NOT VERIFY" line was followed by "Signed release
+# artifacts:" and a zero exit. apksigner now runs unpiped and its status is the step's status.
+if ! docker run --rm \
   -v "$OUT:/out:ro" \
   "$IMAGE" bash -lc '
-    APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
-    if [ -n "$APKSIGNER" ]; then
-      "$APKSIGNER" verify --print-certs /out/app-release.apk | head -3
-      "$APKSIGNER" verify --print-certs /out/app-release.aab | head -3
-    else
-      echo "(apksigner not found in image, skipping verification)"
+    set -euo pipefail
+    APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
+    if [ -z "$APKSIGNER" ]; then
+      echo "ERROR: apksigner not found in the image; refusing to call an unverified build signed." >&2
+      exit 1
     fi
-  '
+    "$APKSIGNER" verify --print-certs /out/app-release.apk
+    "$APKSIGNER" verify --print-certs /out/app-release.aab
+  '; then
+  echo "ERROR: signature verification failed. The artifacts in $OUT are NOT signed release builds." >&2
+  prune_new_dangling "$DANGLING_BEFORE"
+  exit 1
+fi
 
 prune_new_dangling "$DANGLING_BEFORE"
 
-echo "Signed release artifacts:"
+echo "Signed release artifacts (apksigner verified both):"
 echo "  $OUT/app-release.aab"
 echo "  $OUT/app-release.apk"
