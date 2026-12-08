@@ -93,11 +93,22 @@ export class RealtimeBroadcastAndMatchEngine {
     // Whether an existing participant of a live room may be handed a fresh token (see
     // refreshStreamToken). Off by default: the endpoint answers 404 and mints nothing.
     this.streamTokenRefresh = { enabled: false };
+    // Whether the host's app must keep saying it is still publishing, and how long a silence may
+    // last before the broadcast is ended (see sweepSilentHosts). Off by default.
+    this.streamHeartbeat = { enabled: false, silenceMs: 30_000 };
   }
 
   setStreamTokenRefresh({ enabled = false } = {}) {
     this.streamTokenRefresh = { enabled: Boolean(enabled) };
     return this.streamTokenRefresh;
+  }
+
+  setStreamHeartbeat({ enabled = false, silenceMs = 30_000 } = {}) {
+    this.streamHeartbeat = {
+      enabled: Boolean(enabled) && Number(silenceMs) > 0,
+      silenceMs: Math.max(0, Number(silenceMs) || 0)
+    };
+    return this.streamHeartbeat;
   }
 
   setStreamHostGrace({ enabled = false, graceMs = 10_000 } = {}) {
@@ -551,7 +562,10 @@ export class RealtimeBroadcastAndMatchEngine {
       viewerUids: new Set([hostUid]),
       totalJoins: 0,
       peakViewers: 0,
-      blockedViewerUids: new Set()
+      blockedViewerUids: new Set(),
+      // Stamped at the start, not on the first beat: with the flag on, an app that cannot beat at
+      // all is exactly the case this exists for, so the window starts when the room does.
+      hostLastBeatAtMs: this.streamHeartbeat.enabled ? this.now() : null
     };
     this.streams.set(id, stream);
 
@@ -797,6 +811,7 @@ export class RealtimeBroadcastAndMatchEngine {
       stream.endedAtMs = this.now();
       stream.endReason = reason;
       stream.hostPendingLeaveAtMs = null;
+      stream.hostLastBeatAtMs = null;
       await Promise.resolve(this.roomCloser(stream.roomName)).catch(() => {});
       if (this.sessionRecorder) {
         // Best effort: a failed stats write must never fail ending the broadcast.
@@ -828,6 +843,49 @@ export class RealtimeBroadcastAndMatchEngine {
    * Only does anything when `streamHostGrace` is on: with the flag off a host leave is acted on in
    * `handleLiveKitWebhook` as it arrives, and this sweep returns nothing at all.
    */
+  /**
+   * Records that the host's app is still publishing.
+   *
+   * Only the host counts: a viewer's beat must never keep a broadcast nobody is publishing alive.
+   * Returns a status rather than a boolean, because the app needs to be told when the stream it is
+   * still showing has already been ended, and why.
+   */
+  noteStreamHeartbeat({ streamId, uid }) {
+    if (!this.streamHeartbeat.enabled) return { status: 'off' };
+    const stream = this.streams.get(streamId);
+    if (!stream) return { status: 'not_found' };
+    if (stream.hostUid !== uid) return { status: 'not_host' };
+    if (stream.status !== 'LIVE') return { status: 'ended', reason: stream.endReason || 'ENDED' };
+    stream.hostLastBeatAtMs = this.now();
+    return { status: 'ok' };
+  }
+
+  /**
+   * Ends broadcasts whose host stopped saying it is still publishing.
+   *
+   * Only does anything when `streamHeartbeat` is on: with the flag off nothing beats and nothing is
+   * swept. Returns the ended streams so the caller can tell each host what happened to them.
+   */
+  async sweepSilentHosts({ silenceMs = null } = {}) {
+    if (!this.streamHeartbeat.enabled) return [];
+    const window = Math.max(0, Number(silenceMs === null ? this.streamHeartbeat.silenceMs : silenceMs) || 0);
+    const ended = [];
+    for (const stream of this.streams.values()) {
+      if (stream.status !== 'LIVE') continue;
+      const last = Number(stream.hostLastBeatAtMs);
+      if (!Number.isFinite(last) || last <= 0) continue;
+      if (this.now() - last < window) continue;
+      const endedBroadcast = await this.endBroadcast({
+        streamId: stream.id,
+        actorUid: 'stream_heartbeat',
+        systemOverride: true,
+        reason: 'HOST_HEARTBEAT_LOST'
+      });
+      ended.push(endedBroadcast.stream);
+    }
+    return ended;
+  }
+
   async sweepPendingHostLeave({ graceMs = null } = {}) {
     if (!this.streamHostGrace.enabled) return [];
     const grace = Math.max(0, Number(graceMs === null ? this.streamHostGrace.graceMs : graceMs) || 0);

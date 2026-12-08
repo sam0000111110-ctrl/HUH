@@ -475,6 +475,13 @@ export function createCallServer({
   realtimeEngine.setStreamTokenRefresh({
     enabled: callReliabilityConfig.flags.streamTokenRefresh
   });
+  // A host who stops publishing while the room still looks live. Off by default: nothing beats and
+  // nothing is swept. The silence window is resolved in callReliability.js with bounds, so a bad
+  // value cannot end a healthy broadcast a second after it starts.
+  realtimeEngine.setStreamHeartbeat({
+    enabled: callReliabilityConfig.flags.streamHeartbeat,
+    silenceMs: callReliabilityConfig.grace.streamHostSilenceMs
+  });
 
   // One outgoing call per account at a time, whatever the admission cap says.
   callEngine.setOutgoingLimit({
@@ -1753,6 +1760,32 @@ export function createCallServer({
         return sendJson(res, 200, refreshed);
       }
 
+      // The host's app saying it is still publishing. A room that looks live while the host
+      // publishes nothing is the failure this exists for. Off by default: the path does not exist,
+      // and with it off the app never sends a beat.
+      const streamHeartbeatMatch = pathname.match(/^\/api\/streams\/([^/]+)\/heartbeat$/);
+      if (method === 'POST' && streamHeartbeatMatch) {
+        if (!callReliabilityConfig.flags.streamHeartbeat) {
+          return sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        }
+        const noted = realtimeEngine.noteStreamHeartbeat({
+          streamId: decodeURIComponent(streamHeartbeatMatch[1]),
+          uid: user.uid
+        });
+        if (noted.status === 'not_found') {
+          throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود', 404);
+        }
+        if (noted.status === 'not_host') {
+          throw new CallEngineError('NOT_HOSTING', 'مش إنت اللي بتبث في الغرفة دي', 403);
+        }
+        if (noted.status === 'ended') {
+          // The host's own screen is the one place a dead broadcast stays invisible: it still shows
+          // the room. Answer with the reason so the app can say the publish stopped and why.
+          return sendJson(res, 410, { error: 'STREAM_ENDED', reason: noted.reason });
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
       const streamLeaveMatch = pathname.match(/^\/api\/streams\/([^/]+)\/leave$/);
       if (method === 'POST' && streamLeaveMatch) {
         return sendJson(res, 200, await realtimeEngine.leaveBroadcast({
@@ -2963,6 +2996,10 @@ export function createCallServer({
     // A broadcast whose host left and did not come back inside the grace window. Nothing to do
     // when `streamHostGrace` is off: the webhook already ended it as the leave arrived.
     const endedStreams = await realtimeEngine.sweepPendingHostLeave();
+    // A host who stopped saying it is still publishing. Nothing to do when the flag is off, and
+    // nothing is pushed here: the host is told on its next beat (410 with the reason), which is the
+    // moment the app can show it, instead of adding a push type nothing sends yet.
+    const silentHosts = await realtimeEngine.sweepSilentHosts();
     await sweepCallState();
     // Per-call timers charge each minute; the sweep only catches minutes a timer missed.
     billingScheduler.sync();
@@ -2970,7 +3007,7 @@ export function createCallServer({
     const endedBilling = await billEndedCallMinutes();
     return {
       closedCalls: closed.map((c) => c.callId),
-      closedStreams: endedStreams.map((s) => s.id),
+      closedStreams: [...endedStreams.map((s) => s.id), ...silentHosts.map((s) => s.id)],
       chargedMinutes: Number(activeBilling?.charged || 0) + Number(endedBilling?.charged || 0)
     };
   }
