@@ -1128,6 +1128,8 @@
     <string name="vm_comment_filtered">Votre commentaire a été masqué car il contient des mots bloqués dans ce direct ⚠️</string>
     <string name="vm_stream_blocked_by_host">L\'hôte vous a bloqué de ce direct 🚫</string>
     <string name="vm_gift_send_failed">Le cadeau n\'a pas pu être envoyé. Veuillez réessayer.</string>
+    <string name="vm_gift_blocked_no_name">Le cadeau n\'a pas pu être envoyé : le nom de ton compte n\'a pas pu être vérifié. Réessaie.</string>
+    <string name="vm_gift_line_failed">Le cadeau est arrivé à l\'hôte, mais sa ligne n\'est pas apparue dans le chat. Essaie de rafraîchir.</string>
     <string name="vm_subscription_unavailable">L\'abonnement mensuel n\'est pas disponible pour le moment.</string>
     <string name="vm_billing_screen_inactive">Impossible d\'ouvrir Google Play Billing : l\'écran n\'est pas actif.</string>
     <string name="vm_payouts_paused">Les demandes de retrait sont suspendues pendant la vérification.</string>

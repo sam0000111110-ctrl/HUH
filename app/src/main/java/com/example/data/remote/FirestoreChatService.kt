@@ -403,6 +403,21 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
+    /**
+     * The displayName on the signed-in user's own users document, or null when it carries none.
+     *
+     * A stream line is refused by the rules unless its sender name is exactly that value, so the
+     * name has to be read from the document rather than taken from a local copy: a stale or missing
+     * local name posts nothing, and for a gift that means coins spent for a line nobody sees.
+     */
+    suspend fun fetchOwnDisplayName(uid: String = currentUid() ?: ""): String? {
+        val fs = firestore ?: return null
+        if (uid.isBlank()) return null
+        return runCatching {
+            publishableSenderName(fs.collection("users").document(uid).get().await().getString("displayName"))
+        }.getOrNull()
+    }
+
     /** Posts one live comment as the signed-in user. */
     suspend fun sendStreamMessage(
         streamId: String,
@@ -1165,3 +1180,10 @@ internal fun friendsPreviewLine(message: com.example.data.model.PrivateChatMessa
     }
     return line.take(FRIENDS_PREVIEW_MAX)
 }
+/**
+ * The only sender name a stream line may carry: the displayName on the poster's own users document.
+ * Null when there is nothing to post under, which is the caller's cue not to post - or, for a gift,
+ * not to spend.
+ */
+internal fun publishableSenderName(documentDisplayName: String?): String? =
+    documentDisplayName?.trim()?.takeIf { it.isNotEmpty() }
