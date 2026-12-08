@@ -82,14 +82,14 @@ Account data and content are kept while your account exists. The periods below a
 | Purchase, gift and ledger records | 5 years after your last transaction | `retentionPurge.js` `moneyRetentionYears` |
 | Call records | 12 months after the call | `callRecordMonths` |
 | Record of a finished stream | 12 months after it ends. Your total hours and views stay as totals | `streamRecordMonths`, `broadcaster_stats` |
-| Moderation frames' results | 180 days, longer while a report about them is open | `moderationEvidenceDays`. The image itself is not stored, only labels, score, provider and action taken |
+| Moderation frames' results | 180 days, longer while a report about them is open | `moderationEvidenceDays`. The image itself is not stored, only labels, score, provider and action taken (the `moderation_samples` table has no image column: `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25-40`) |
 | A deleted account's database row | 30 days after deletion, if nothing else needs it | `softDeletedUserGraceDays` |
 | Database backup | Up to 14 days after deletion | `[[CONFIRM: project backup setting, not in the repo]]` |
 
 ## 8. Deleting your account
 Profile tab, then "Delete account", then confirm. You will be asked to sign in with Google again first, so a half-finished deletion cannot happen. [evidence: `UserProfileSettingsCards.kt:571`, `AccountDeletionReauth.kt`]
 
-Deleted: your profile and sign-in, age declaration, blocks, friends list, push token, the messages you sent and the chat images and voice notes they point at, streams you hosted, calls you started, reports you filed, paid images nobody bought. [evidence: `DELETE /api/account` in `server.js:1097`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md`]
+Deleted: your profile and sign-in, age declaration, blocks, friends list, push token, the messages you sent and the chat images and voice notes they point at, streams you hosted, calls you started, reports you filed, paid images nobody bought. [evidence: `DELETE /api/account` in `server.js:1353`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md`]
 
 Kept: purchase, gift and ledger records (5 years), call and stream records (12 months), moderation records, paid images a buyer already bought (the buyer's purchase), and a stream chat that is under an open report until the report closes. The other person in a match still sees an account called "deleted account". [evidence: `docs/account-deletion.md` section 4]
 

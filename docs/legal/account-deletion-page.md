@@ -28,7 +28,7 @@ Email `[[PRIVACY EMAIL]]` from the email address linked to your Google sign-in. 
 - Streams you hosted, calls you started, reports you filed, and paid images you unlocked.
 - Paid images and videos you were selling that nobody bought.
 
-[evidence: `DELETE /api/account` in `server.js:1097`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md` section 4]
+[evidence: `DELETE /api/account` in `server.js:1353`, `contentRetention.js`, `paidMediaRetention.js`, `docs/account-deletion.md` section 4]
 
 ### What we keep, and for how long
 | Kept | Why | For how long | Evidence |
@@ -43,6 +43,9 @@ Email `[[PRIVACY EMAIL]]` from the email address linked to your Google sign-in. 
 | Database backups | Recovery | Up to 14 days | `[[CONFIRM in the cloud project, not in the repo]]` |
 
 Other users who matched with you see an account named "deleted account". We do not use kept records for anything else.
+
+> **Read this before publishing:** these periods are what `backend/src/retentionPurge.js:46-56` defines, and that job ships switched off (`enabled: false`, `dryRun: true`). Until it is enabled in the deployment, the periods describe what the code defines, not what the running service does. Either enable the purge or publish the page with this sentence kept in.
+
 
 ### If the deletion fails
 You see an error in the app. Try again, or email `[[PRIVACY EMAIL]]`.
