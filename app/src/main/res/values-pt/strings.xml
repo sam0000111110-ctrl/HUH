@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">Já existe uma chamada ativa</string>
     <string name="vm_call_audio_only_due_to_video_limits">Mudou para chamada só de voz para respeitar seu limite de vídeo ⚙️</string>
     <string name="vm_call_media_service_unavailable">A chamada não pôde começar: o serviço de mídia não está configurado no servidor.</string>
+    <string name="vm_call_invite_unavailable">Não foi possível iniciar a chamada. Tente novamente.</string>
     <string name="vm_call_finish_current_first">Você já tem uma chamada ativa. Encerre a chamada atual primeiro.</string>
     <string name="vm_call_peer_left">A outra pessoa saiu da chamada e a conexão foi encerrada.</string>
     <string name="vm_call_max_duration_ended">A chamada terminou automaticamente ao atingir a duração máxima por chamada.</string>

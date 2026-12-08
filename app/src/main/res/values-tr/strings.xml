@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">Zaten etkin bir arama var</string>
     <string name="vm_call_audio_only_due_to_video_limits">Video kullanım sınırında kalmak için yalnızca sesli aramaya geçildi ⚙️</string>
     <string name="vm_call_media_service_unavailable">Arama başlatılamadı: medya hizmeti sunucuda yapılandırılmamış.</string>
+    <string name="vm_call_invite_unavailable">Arama başlatılamadı. Tekrar dene.</string>
     <string name="vm_call_finish_current_first">Zaten etkin bir aramanız var. Önce mevcut aramayı bitirin.</string>
     <string name="vm_call_peer_left">Karşı taraf aramadan ayrıldı, bağlantı kapatıldı.</string>
     <string name="vm_call_max_duration_ended">Tek arama için azami süreye ulaşıldığından arama otomatik sona erdi.</string>
