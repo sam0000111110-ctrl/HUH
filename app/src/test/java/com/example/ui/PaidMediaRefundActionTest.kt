@@ -73,6 +73,28 @@ class PaidMediaRefundActionTest {
     }
 
     @Test
+    fun `a buyer whose delivery failed after the charge can still ask for a refund`() {
+        var tapped = 0
+        composeRule.setContent {
+            AyerTheme {
+                ChatMessageBubble(
+                    message = paidMessage(unlocked = false),
+                    currentUserUid = "buyer_uid",
+                    onUnlock = { _, _ -> },
+                    onRequestRefund = { tapped++ },
+                    buyerCharged = true
+                )
+            }
+        }
+        val label = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.pchat_request_refund)
+        composeRule.onNodeWithText(label).assertIsDisplayed()
+        composeRule.onNodeWithText(label).performClick()
+        composeRule.waitForIdle()
+        assertTrue(tapped == 1)
+    }
+
+    @Test
     fun `the seller never sees a refund action on their own paid media`() {
         composeRule.setContent {
             AyerTheme {

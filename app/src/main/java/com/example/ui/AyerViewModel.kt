@@ -601,6 +601,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     internal var giftSenderNameCall: (suspend () -> String?)? = null
 
+    /** Test seam for the paid-media unlock call. Null uses the repository. */
+    @androidx.annotation.VisibleForTesting
+    internal var unlockCall: (suspend (String, String, Int?, Int) -> Result<AyerRepository.PaidMediaStageContract>)? = null
+
+    /** Test seam for the authoritative wallet refresh. Null uses the repository. */
+    @androidx.annotation.VisibleForTesting
+    internal var walletRefreshCall: (suspend () -> Unit)? = null
+
+    /**
+     * Test seam for the paid-media flag. The server publishes it, so a unit test has no way to turn
+     * it on; null keeps the published value.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var paidMediaEnabledForTesting: Boolean? = null
+
     fun buyProfileBoost() {
         val price = _boostPriceCoins.value
         viewModelScope.launch {
@@ -3986,6 +4001,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * Unlocks one reveal stage (1..4) of a tiered paid image, or the whole image when
      * [stage] is null. The server charges only that stage's share of the locked price.
      */
+    /**
+     * Message ids the server charged for and then failed to deliver a copy of. The buyer's coins
+     * are gone and the message is still locked, so the refund stays reachable for these.
+     */
+    private val _paidMediaChargedMessages = MutableStateFlow<Set<String>>(emptySet())
+    val paidMediaChargedMessages = _paidMediaChargedMessages.asStateFlow()
+
     fun unlockMediaMessage(
         friendId: String,
         messageId: String,
@@ -3995,7 +4017,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         // is not marked as taken (H35). Null when the caller does not need the answer.
         onResult: ((Boolean) -> Unit)? = null
     ) {
-        if (!featureFlags.value.paidMediaEnabled) {
+        if (!(paidMediaEnabledForTesting ?: featureFlags.value.paidMediaEnabled)) {
             _uiNotice.value = msg(R.string.vm_paid_content_paused)
             onResult?.invoke(false)
             return
@@ -4009,7 +4031,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val servedNextStage = _paidMediaStageContracts.value[messageId]?.nextStagePriceCoins
         val stageCost: Int? = if (stage != null) servedNextStage else price
         val currentProfile = userProfile.value
-        if (stageCost != null && (currentProfile == null || currentProfile.pointsBalance < stageCost)) {
+        if (stageCost != null && stageCost > 0 && (currentProfile == null || currentProfile.pointsBalance < stageCost)) {
             promptInsufficientCoins(
                 msg(R.string.vm_unlock_insufficient_points, stageCost),
                 stageCost
@@ -4021,7 +4043,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // The server charges first and then writes isUnlocked + the image onto the
             // message; the live listener brings both back. Nothing is unlocked locally.
-            val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage, price)
+            val unlockRes = unlockCall?.invoke(friendId, messageId, stage, price)
+                ?: repository.unlockPaidMedia(friendId, messageId, stage, price)
             onResult?.invoke(unlockRes.isSuccess)
             unlockRes.getOrNull()?.let { contract ->
                 // The server's own schedule for the next tap, kept for the bubble.
@@ -4034,7 +4057,19 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     msg(R.string.vm_unlock_success)
                 }
             } else {
-                showSpendFailure(unlockRes.exceptionOrNull(), R.string.vm_content_unlock_payment_failed, stageCost ?: price)
+                val failure = unlockRes.exceptionOrNull()
+                if (failure is AyerRepository.PaidMediaChargeWithoutDelivery &&
+                    (failure.chargedStages > 0 || failure.chargedTotal > 0)
+                ) {
+                    // Coins moved and the picture did not arrive. Keep the refund reachable for
+                    // this message, and put the server's own balance back on screen: the wallet
+                    // summary is only applied on a 2xx, so the figure would otherwise stay at the
+                    // pre-charge number.
+                    _paidMediaChargedMessages.value = _paidMediaChargedMessages.value + messageId
+                    val refresh = walletRefreshCall
+                    if (refresh != null) refresh() else repository.refreshWalletFromBackend()
+                }
+                showSpendFailure(failure, R.string.vm_content_unlock_payment_failed, stageCost ?: price)
             }
         }
     }

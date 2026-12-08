@@ -129,7 +129,10 @@ fun ChatMessageBubble(
     paidMediaStageContract: com.example.data.repository.AyerRepository.PaidMediaStageContract? = null,
     onReportMedia: (() -> Unit)? = null,
     // A buyer asking for their coins back; the server decides and sends the sentence.
-    onRequestRefund: (() -> Unit)? = null
+    onRequestRefund: (() -> Unit)? = null,
+    // True when the server charged this buyer and then failed to deliver the copy: the message is
+    // still locked, so isUnlocked alone would hide the refund from the only person who needs it.
+    buyerCharged: Boolean = false
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -449,7 +452,7 @@ fun ChatMessageBubble(
                 }
                 // Only a buyer who paid can ask, and only for content they can still see:
                 // anything the platform removed is refunded without asking.
-                if (!isMe && message.mediaPriceCoins > 0 && message.isUnlocked &&
+                if (!isMe && message.mediaPriceCoins > 0 && (message.isUnlocked || buyerCharged) &&
                     !message.mediaRemovedByModeration && !paidRevoked && onRequestRefund != null
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
