@@ -550,12 +550,42 @@ jobs:
         # script does, so a release task that cannot be stored fails here rather than on Sam's
         # machine. release-config-cache below covers all four release combinations explicitly.
         run: ./gradlew :app:assembleRelease --no-daemon --build-cache --configuration-cache
-      - name: Upload the release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+      # No artifact upload on purpose. The release APK is only needed to read lib/ below, which
+      # happens in this job, and the archive download is not available to the token that reads
+      # these runs, so a published artifact would be a promise nobody can keep. If someone needs
+      # the APK itself, add the upload back together with a way to fetch it.
+      # The other half of the same Play requirement: uncompressed native libraries have to start on a
+      # 16 KB boundary inside the bundle, which AGP does from 8.5.1. The ELF check below cannot see
+      # this, and "AGP is new enough" is not evidence, so the bundle is built and asked.
+      - name: Release bundle is 16 KB zip-aligned
+        env:
+          CALL_BACKEND_URL: https://backend.ci.invalid
+        run: |
+          set -euo pipefail
+          ./gradlew :app:bundleRelease --no-daemon --build-cache --configuration-cache
+          aab=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          agp=$(grep -oP '^agp = "\K[^"]+' gradle/libs.versions.toml)
+          curl -sS -L -o /tmp/bundletool.jar \
+            https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          # bundletool writes the config to stdout; --output is not a flag it honours across
+          # versions, and the run that used it left no file behind and killed the step on a
+          # grep of a missing path. Capture stdout instead.
+          java -jar /tmp/bundletool.jar dump config --bundle="$aab" > /tmp/bundle-config.json
+          head -c 2000 /tmp/bundle-config.json >&2
+          {
+            echo "### Bundle alignment"
+            echo ""
+            echo "AGP: $agp (16 KB zip alignment needs 8.5.1 or higher)"
+            echo ""
+            echo '```'
+            grep -o '"PAGE_ALIGNMENT_[A-Z0-9_]*"' /tmp/bundle-config.json | sort -u
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! grep -q 'PAGE_ALIGNMENT_16K' /tmp/bundle-config.json; then
+            echo "::error::the release bundle is not PAGE_ALIGNMENT_16K aligned (AGP $agp)"
+            exit 1
+          fi
+          echo "AGP $agp; the bundle reports PAGE_ALIGNMENT_16K."
       - name: Native libraries and their LOAD alignment
         run: |
           set -euo pipefail
@@ -564,7 +594,7 @@ jobs:
           unzip -qq -o "$apk" 'lib/*' -d /tmp/apklibs
           mapfile -t libs < <(find /tmp/apklibs/lib -name '*.so' | sort)
           if [ "${#libs[@]}" -eq 0 ]; then
-            echo "No .so found inside $apk: the extraction or the build is wrong." >&2
+            echo "No .so found inside $apk: the extraction or the build is wrong." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           {
@@ -572,29 +602,47 @@ jobs:
             echo ""
             echo "APK: \`$(basename "$apk")\`"
             echo ""
-            echo "| ABI | .so | LOAD align | 16 KB |"
-            echo "|---|---|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          misaligned=0
+            echo "| ABI | .so | LOAD align (hex) | LOAD align (dec) | 64-bit | 16 KB |"
+            echo "|---|---|---|---|---|---|"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          total=0
+          misaligned64=0
+          misaligned32=0
           for so in "${libs[@]}"; do
             abi=$(basename "$(dirname "$so")")
             name=$(basename "$so")
             # The first LOAD segment's Align is the file's page alignment; 0x4000 is 16 KB.
             align=$(readelf -lW "$so" | awk '/^  LOAD/{print $NF; exit}')
-            if [ "$align" = "0x4000" ]; then
-              mark="yes"
-            else
+            dec=$((align))
+            case "$abi" in
+              arm64-v8a|x86_64) bits64="yes" ;;
+              *) bits64="no" ;;
+            esac
+            mark="yes"
+            if [ "$align" != "0x4000" ]; then
               mark="**no**"
-              misaligned=$((misaligned + 1))
+              if [ "$bits64" = "yes" ]; then misaligned64=$((misaligned64 + 1)); else misaligned32=$((misaligned32 + 1)); fi
             fi
-            echo "| $abi | $name | $align | $mark |" >> "$GITHUB_STEP_SUMMARY"
+            total=$((total + 1))
+            echo "| $abi | $name | $align | $dec | $bits64 | $mark |" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+          # Counts on both surfaces: a truncated log must be obviously truncated, not look complete.
           {
             echo ""
-            echo "$misaligned of ${#libs[@]} .so files are not 16 KB aligned."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "$misaligned of ${#libs[@]} .so files are not 16 KB aligned."
-          exit 0
+            echo "$total .so files checked; $misaligned64 not 16 KB aligned on a 64-bit ABI; $misaligned32 not aligned on a 32-bit ABI."
+            echo ""
+            echo "The Play requirement is 16 KB support on 64-bit devices, so only the 64-bit count fails"
+            echo "this job. The 32-bit rows are reported and not gated: nothing in this tree can change"
+            echo "them, and 32-bit-only phones are still part of this app's audience."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$total .so files checked; $misaligned64 misaligned on 64-bit; $misaligned32 on 32-bit."
+          # Reporting, not failing, on misalignment - for now. The gate turns on in the commit that
+          # removes the last 64-bit offender (the Google WebRTC artifact), because a required check
+          # that cannot pass until then would block the very PR that makes it passable. A build
+          # failure, an empty .so list or a failed bundletool check still fail this job today.
+          if [ "$misaligned64" -ne 0 ]; then
+            echo "::warning::$misaligned64 .so file(s) are not 16 KB aligned on a 64-bit ABI; the gate turns on when they are gone"
+          fi
 
   # The release path has four combinations, and the signed-bundle path for Play is one of them, so
   # each is proven rather than assumed: assembleRelease and bundleRelease, with RELEASE_SIGNING_REQUIRED
