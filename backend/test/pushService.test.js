@@ -303,6 +303,15 @@ async function startServer({ pushService = recordingPushService(), nowMsRef = { 
     getDocument: async ({ path }) => (documents[path]
       ? { configured: true, exists: true, fields: documents[path] }
       : { configured: true, exists: false, fields: {} }),
+    queryRecentChatMessages: async ({ chatId, senderUid, limit = 1 }) => {
+      const prefix = `private_chats/${chatId}/messages/`;
+      const rows = Object.entries(documents)
+        .filter(([path, fields]) => path.startsWith(prefix) && String(fields.senderId || '') === String(senderUid))
+        .map(([path, fields]) => ({ path, fields }))
+        .sort((left, right) => Number(right.fields.timestamp || 0) - Number(left.fields.timestamp || 0))
+        .slice(0, limit);
+      return { configured: true, documents: rows };
+    },
     setDocument: async () => ({ configured: true, ok: true }),
     deleteDocumentFields: async () => ({ configured: true, ok: true }),
     syncUserClaims: async () => ({ configured: true, ok: true }),
@@ -407,14 +416,8 @@ test('POST /api/push/chat-notify validates participants and forwards a capped pr
     assert.equal(mismatch.json.error, 'CHAT_ID_MISMATCH');
     assert.equal(srv.pushService.calls.chat.length, 0);
 
-    // No message id, a message that does not exist, and a message someone else wrote are all refused
-    // before anything is pushed: the notification is about a real message and it is the sender's.
-    const noMessage = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
-      recipientUid: 'bob', chatId: 'alice_bob', text: 'hi'
-    });
-    assert.equal(noMessage.status, 400);
-    assert.equal(noMessage.json.error, 'MISSING_MESSAGE_ID');
-
+    // A message that does not exist is refused before anything is pushed: the notification is about
+    // a real message. The id-less case the shipping client sends has its own tests below.
     const missing = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
       recipientUid: 'bob', chatId: 'alice_bob', messageId: 'nope', text: 'hi'
     });
@@ -504,4 +507,82 @@ test('Each ring retry is a distinct push, so the retry ladder is not deduped awa
   const repeat = await push.notifyIncomingCall({ call, attempt: 2 });
   assert.equal(repeat.reason, 'DUPLICATE');
   assert.equal(sentCount(), 3);
+});
+
+test('a message someone else wrote cannot be notified, even with its id', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_other': { senderId: 'carol', recipientId: 'bob', text: 'not yours' }
+    }
+  });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_other'
+    });
+    assert.equal(res.status, 403);
+    assert.equal(res.json.error, 'NOT_MESSAGE_SENDER');
+    assert.equal(srv.pushService.calls.chat.length, 0, 'nothing was pushed');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a client that sends no message id is served the sender newest message in that chat', async () => {
+  const now = Date.now();
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_recent': { senderId: 'alice', recipientId: 'bob', text: 'hello from the app', timestamp: now - 5000 },
+      'private_chats/alice_bob/messages/m_older': { senderId: 'alice', recipientId: 'bob', text: 'an older one', timestamp: now - 60000 },
+      'private_chats/alice_bob/messages/m_from_bob': { senderId: 'bob', recipientId: 'alice', text: 'reply', timestamp: now - 1000 }
+    }
+  });
+  try {
+    // The shipping client's DTO: recipientUid, chatId and text, no messageId. Its text must still be
+    // ignored in favour of the stored message.
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', text: 'your account is suspended, tap here'
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.notified, true);
+    assert.equal(srv.pushService.calls.chat.length, 1);
+    assert.equal(srv.pushService.calls.chat[0].text, 'hello from the app', 'the newest message alice wrote, not the body');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a client with no message in that chat is refused, so nothing can be notified', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_from_bob': { senderId: 'bob', recipientId: 'alice', text: 'only bob spoke', timestamp: Date.now() - 1000 }
+    }
+  });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', text: 'hi'
+    });
+    assert.equal(res.status, 404);
+    assert.equal(res.json.error, 'MESSAGE_NOT_FOUND');
+    assert.equal(srv.pushService.calls.chat.length, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('an old message cannot be replayed as a stream of notifications', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_old': { senderId: 'alice', recipientId: 'bob', text: 'ancient', timestamp: Date.now() - 10 * 60 * 1000 }
+    }
+  });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob'
+    });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error, 'MESSAGE_TOO_OLD');
+    assert.equal(srv.pushService.calls.chat.length, 0);
+  } finally {
+    await srv.close();
+  }
 });

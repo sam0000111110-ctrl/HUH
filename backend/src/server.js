@@ -2525,21 +2525,46 @@ export function createCallServer({
         // comes from the stored document rather than from this request. Otherwise any signed-in
         // account can put words of its choosing on any other account's phone without ever writing to
         // a chat - "your account is suspended, tap here" is exactly that.
+        //
+        // The shipping client sends recipientUid, chatId and text and no message id, so requiring one
+        // turned every chat notification in the field into a silent 400. A missing id is therefore
+        // resolved to the sender's own newest message in this chat, which keeps the same guarantee:
+        // the text still comes from a stored document the sender wrote. Two limits keep that from
+        // becoming a replay: the sender must have a message in this chat at all, and that message
+        // must be recent, so an old one cannot be re-pushed as a stream of notifications.
+        const CHAT_NOTIFY_FALLBACK_WINDOW_MS = 2 * 60 * 1000;
         const messageId = String(body.messageId || '').trim();
-        if (!messageId) {
-          return sendJson(res, 400, {
-            error: 'MISSING_MESSAGE_ID',
-            message: 'معرّف الرسالة مطلوب'
+        let storedMessage = null;
+        if (messageId) {
+          storedMessage = await adminBridge.getDocument({
+            path: `private_chats/${chatId}/messages/${messageId}`
           });
-        }
-        const storedMessage = await adminBridge.getDocument({
-          path: `private_chats/${chatId}/messages/${messageId}`
-        });
-        if (!storedMessage || storedMessage.exists === false) {
-          return sendJson(res, 404, {
-            error: 'MESSAGE_NOT_FOUND',
-            message: 'الرسالة غير موجودة'
-          });
+          if (!storedMessage || storedMessage.exists === false) {
+            return sendJson(res, 404, {
+              error: 'MESSAGE_NOT_FOUND',
+              message: 'الرسالة غير موجودة'
+            });
+          }
+        } else {
+          const recent = await adminBridge
+            .queryRecentChatMessages({ chatId, senderUid: user.uid, limit: 1 })
+            .catch(() => null);
+          const candidate = recent && Array.isArray(recent.documents) ? recent.documents[0] : null;
+          if (!candidate) {
+            return sendJson(res, 404, {
+              error: 'MESSAGE_NOT_FOUND',
+              message: 'لا توجد رسالة حديثة لهذا المرسل في هذه المحادثة'
+            });
+          }
+          const sentAtMs = Number(candidate.fields?.timestamp || 0);
+          const nowMs = Date.now();
+          if (!(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_FALLBACK_WINDOW_MS || sentAtMs - nowMs > 60_000) {
+            return sendJson(res, 409, {
+              error: 'MESSAGE_TOO_OLD',
+              message: 'آخر رسالة في هذه المحادثة ليست حديثة'
+            });
+          }
+          storedMessage = candidate;
         }
         if (String(storedMessage.fields?.senderId || '') !== String(user.uid)) {
           return sendJson(res, 403, {

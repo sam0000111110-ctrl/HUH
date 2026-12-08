@@ -392,6 +392,60 @@ export class FirebaseAdminBridge {
     return { configured: true, paths };
   }
 
+  /**
+   * The newest messages one sender wrote in one chat, newest first.
+   *
+   * The chat-notify route used to require a message id, which the shipping client does not send. This
+   * is how that route finds the document a legacy client means: the sender's own latest message in
+   * that chat, so the notification still describes a stored message and never the request body.
+   */
+  async queryRecentChatMessages({ chatId, senderUid, limit = 1 } = {}) {
+    const cleanChat = String(chatId || '').replace(/^\/+|\/+$/g, '');
+    const uid = String(senderUid || '');
+    if (!cleanChat || !uid) throw new Error('chatId and senderUid are required');
+    const take = Math.min(20, Math.max(1, Number(limit) || 1));
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:queryRecentChatMessages', { chatId: cleanChat, senderUid: uid, limit: take });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, documents: [] };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanChat}:runQuery`;
+    const res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'messages' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'senderId' },
+              op: 'EQUAL',
+              value: { stringValue: uid }
+            }
+          },
+          orderBy: [{ field: { fieldPath: 'timestamp' }, direction: 'DESCENDING' }],
+          limit: take
+        }
+      })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore query failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const rows = await res.json().catch(() => []);
+    const marker = '/documents/';
+    const documents = (Array.isArray(rows) ? rows : [])
+      .map((r) => r?.document)
+      .filter(Boolean)
+      .map((doc) => {
+        const name = String(doc?.name || '');
+        const path = name.includes(marker) ? name.slice(name.indexOf(marker) + marker.length) : name;
+        return { path, fields: fromFirestoreFields(doc?.fields || {}) };
+      });
+    return { configured: true, documents };
+  }
+
   /** Deletes one Firestore document (Admin bypasses rules). */
   async deleteDocument({ path } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
