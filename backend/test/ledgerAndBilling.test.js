@@ -885,7 +885,7 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
         if (!db.wallets.has(uid)) {
           db.wallets.set(uid, {
             uid, points_balance: 0, debt_coins: 0, held_coins: 0, host_earnings_coins: 0,
-            sub_agents_earnings_coins: 0, reserved_payout_coins: 0, platform_revenue_coins: 0,
+            sub_agents_earnings_coins: 0, reserved_payout_coins: 0, platform_revenue_coins: 0, free_coins_remaining: 0, host_earnings_withdrawable_coins: 0, sub_agents_earnings_withdrawable_coins: 0,
             total_accumulated_points: 0, total_points_spent: 0, last_daily_claim_ms: 0
           });
         }
@@ -1013,6 +1013,15 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
       // only has to keep the query order the store expects.
       if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
       if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
+      if (q.includes('free_coins_remaining = free_coins_remaining - $3') && q.includes('total_points_spent = total_points_spent + $1')) {
+        const [spendAmt, uid, freeSpent] = params;
+        const w = db.wallets.get(uid);
+        if (w.points_balance < spendAmt) return { rowCount: 0, rows: [] };
+        w.points_balance -= spendAmt;
+        w.free_coins_remaining = (w.free_coins_remaining || 0) - freeSpent;
+        w.total_points_spent += spendAmt;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
       throw new Error(`Unhandled mock PG SQL: ${q}`);
     },
     release() {}

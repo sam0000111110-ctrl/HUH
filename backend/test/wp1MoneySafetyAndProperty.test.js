@@ -1000,6 +1000,54 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       // claims the same bank reference. The shim keeps neither, so the answers are zero and none.
       if (q.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };
       if (q.includes("FROM payout_requests WHERE status = 'PAID' AND payment_reference")) return { rowCount: 0, rows: [] };
+            // Provenance subsets (021): free-first debits, free restores on the side a hold took from, and free
+      // mints. Explicit per statement shape, so a statement that forgets the free column fails here.
+      if (q.includes('free_coins_remaining = free_coins_remaining - $3') && q.includes('held_coins = held_coins + $1')) {
+        const [amount, uid, freeHeld] = params;
+        const w = db.wallets.get(uid);
+        w.points_balance -= amount; w.free_coins_remaining -= freeHeld; w.held_coins += amount;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('free_coins_remaining = free_coins_remaining + $5')) {
+        const [remaining, toRelease, toCapture, uid, freeOfReleased] = params;
+        const w = db.wallets.get(uid);
+        w.held_coins -= remaining; w.points_balance += toRelease; w.total_points_spent += toCapture;
+        w.free_coins_remaining += freeOfReleased;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('held_coins = held_coins - $1') && q.includes('free_coins_remaining = free_coins_remaining + $3')) {
+        const [remaining, uid, freeRestored] = params;
+        const w = db.wallets.get(uid);
+        w.held_coins -= remaining; w.points_balance += remaining; w.free_coins_remaining += freeRestored;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('free_coins_remaining = free_coins_remaining - $3') && q.includes('total_points_spent = total_points_spent + $1')) {
+        const [amount, uid, freeSpent] = params;
+        const w = db.wallets.get(uid);
+        if (w.points_balance < amount) return { rowCount: 0, rows: [] };
+        w.points_balance -= amount; w.free_coins_remaining -= freeSpent; w.total_points_spent += amount;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('free_coins_remaining = free_coins_remaining + $1') && q.includes('last_daily_claim_ms')) {
+        const [amount, nowMs, uid] = params;
+        const w = db.wallets.get(uid);
+        w.points_balance += amount; w.free_coins_remaining += amount;
+        w.total_accumulated_points += amount; w.last_daily_claim_ms = nowMs;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('free_coins_remaining = free_coins_remaining + $1') && q.includes('total_accumulated_points = total_accumulated_points + $1') && !q.includes('last_daily_claim_ms')) {
+        const [amount, uid] = params;
+        const w = db.wallets.get(uid);
+        w.points_balance += amount; w.free_coins_remaining += amount; w.total_accumulated_points += amount;
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
+      if (q.includes('free_coins_remaining = free_coins_remaining + $1') && q.includes('GREATEST(0, total_points_spent')) {
+        const [amount, uid] = params;
+        const w = db.wallets.get(uid);
+        w.points_balance += amount; w.free_coins_remaining += amount;
+        w.total_points_spent = Math.max(0, w.total_points_spent - amount);
+        return { rowCount: 1, rows: [{ ...w }] };
+      }
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}
