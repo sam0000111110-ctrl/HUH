@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">Impossible de charger les hôtes en direct.</string>
     <string name="admin_live_hosts_retry">Réessayer</string>
     <string name="admin_live_hosts_not_live">Cette diffusion n\'est plus en direct.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">%1$d point de tes gains provient de cadeaux payés avec des points gratuits. Utilisable seulement, non retirable.</item>
+        <item quantity="two">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
+        <item quantity="few">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
+        <item quantity="many">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
+        <item quantity="other">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
+    </plurals>
 </resources>

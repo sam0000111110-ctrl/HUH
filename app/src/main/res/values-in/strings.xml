@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">Tidak dapat memuat host yang sedang live.</string>
     <string name="admin_live_hosts_retry">Coba lagi</string>
     <string name="admin_live_hosts_not_live">Siaran ini sudah tidak live.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
+        <item quantity="two">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
+        <item quantity="few">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
+        <item quantity="many">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
+        <item quantity="other">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
+    </plurals>
 </resources>

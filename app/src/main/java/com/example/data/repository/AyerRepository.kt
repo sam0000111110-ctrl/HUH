@@ -225,6 +225,16 @@ open class AyerRepository(
     val hostEarningsWithdrawableCoins: StateFlow<Int> = _hostEarningsWithdrawableCoins.asStateFlow()
     private val _subAgentsEarningsWithdrawableCoins = MutableStateFlow(0)
     val subAgentsEarningsWithdrawableCoins: StateFlow<Int> = _subAgentsEarningsWithdrawableCoins.asStateFlow()
+
+    /**
+     * The part of the earnings that cannot be withdrawn: each bucket minus the part of it the
+     * server says is withdrawable, added together. Computed here rather than on the screen so the
+     * figure and the balance above it come from one wallet response and cannot disagree, and
+     * clamped at zero so a response that says more is withdrawable than earned shows nothing
+     * rather than a negative line.
+     */
+    private val _nonWithdrawableEarningsCoins = MutableStateFlow(0)
+    val nonWithdrawableEarningsCoins: StateFlow<Int> = _nonWithdrawableEarningsCoins.asStateFlow()
     /** The newest page of transactions. The history screen is bounded; see [transactionCount]. */
     val transactions: Flow<List<PointTransaction>> = transactionDao.getRecentTransactions()
 
@@ -506,6 +516,12 @@ open class AyerRepository(
         _freeCoinsRemaining.value = wallet.freeCoinsRemaining
         _hostEarningsWithdrawableCoins.value = wallet.hostEarningsWithdrawableCoins
         _subAgentsEarningsWithdrawableCoins.value = wallet.subAgentsEarningsWithdrawableCoins
+        _nonWithdrawableEarningsCoins.value = nonWithdrawableEarningsTotal(
+            hostEarningsCoins = wallet.hostEarningsCoins,
+            hostEarningsWithdrawableCoins = wallet.hostEarningsWithdrawableCoins,
+            subAgentsEarningsCoins = wallet.subAgentsEarningsCoins,
+            subAgentsEarningsWithdrawableCoins = wallet.subAgentsEarningsWithdrawableCoins
+        )
         if (ledgerEntries != null) {
             transactionDao.clearAll()
             ledgerEntries.forEach { entry ->
@@ -2520,3 +2536,20 @@ open class AyerRepository(
     suspend fun clearOwnPrivateChatMessages(friendUid: String) =
         firestoreChatService.clearOwnPrivateChatMessages(friendUid)
 }
+
+/**
+ * The part of the earnings that cannot be withdrawn: each bucket minus the part of it the server
+ * says is withdrawable, added together.
+ *
+ * Each difference is clamped at zero on its own, so a response that says more is withdrawable than
+ * was earned in one bucket cannot cancel out a real non-withdrawable amount in the other, and the
+ * result is never negative. Pure and separate from the response mapping so the arithmetic can be
+ * tested without a database.
+ */
+internal fun nonWithdrawableEarningsTotal(
+    hostEarningsCoins: Int,
+    hostEarningsWithdrawableCoins: Int,
+    subAgentsEarningsCoins: Int,
+    subAgentsEarningsWithdrawableCoins: Int
+): Int = (hostEarningsCoins - hostEarningsWithdrawableCoins).coerceAtLeast(0) +
+    (subAgentsEarningsCoins - subAgentsEarningsWithdrawableCoins).coerceAtLeast(0)

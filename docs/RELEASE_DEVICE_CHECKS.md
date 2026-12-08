@@ -146,6 +146,8 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 |---|---|---|---|
 | 53 | Profile, rename then a wallet refresh | Rename the profile (Profile, edit, save), then open the profile so the wallet stats refresh, then post in a live stream chat and start a call to a second phone | The new name is still there after the refresh, the stream message is accepted instead of refused by the rules, and the call carries the new name so the other phone shows it. Before the fix the refresh put the old name back into the local row and both posts carried a name the users document did not hold |
 
+| 54 | Earnings screen, the non-withdrawable line | As a host whose earnings include gifts paid with free coins, open the earnings screen with payouts enabled. Then, as a host with none of that kind, open the same screen | With a non-zero figure, one secondary grey line sits under the withdrawable balance and reads من إجمالي أرباحك، X نقطة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب. The withdrawable number above it is unchanged and stays the only actionable figure. With none of that kind the line is absent, never shown as zero. Both figures come from the same wallet response, so the line can never describe more than the earnings it is drawn from |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.

@@ -1679,4 +1679,11 @@
     <string name="admin_live_hosts_error">Could not load the live hosts.</string>
     <string name="admin_live_hosts_retry">Try again</string>
     <string name="admin_live_hosts_not_live">This broadcast is no longer live.</string>
+    <plurals name="up_nonwithdrawable_earnings">
+        <item quantity="one">%1$d point of your earnings comes from gifts paid with free coins. It can be spent in the app but not withdrawn.</item>
+        <item quantity="two">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
+        <item quantity="few">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
+        <item quantity="many">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
+        <item quantity="other">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
+    </plurals>
 </resources>
