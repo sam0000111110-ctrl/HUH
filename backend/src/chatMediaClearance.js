@@ -85,6 +85,9 @@ export async function resolveChatMediaReview({
   }
 
   if (typeof adminBridge.setDocument !== 'function') return { applied: false, reason: 'NO_WRITE', ...ids };
+  // The admin's approval has to name the bytes too, or the unlock refuses it for having no identity.
+  const identity = await objectIdentity({ adminBridge, fetchImpl, bucket, objectPath });
+  if (!identity) return { applied: false, reason: 'NO_IDENTITY', ...ids };
   await adminBridge.setDocument({
     path: clearancePath(ids.chatId, ids.messageId),
     fields: {
@@ -92,6 +95,9 @@ export async function resolveChatMediaReview({
       verdict: 'ADMIN_APPROVED',
       sellerUid: String(sellerUid || ''),
       objectPath,
+      objectGeneration: identity.generation,
+      objectMd5: identity.md5,
+      objectSize: identity.size,
       clearedAtMs: nowMs
     }
   });

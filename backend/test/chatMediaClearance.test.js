@@ -262,10 +262,21 @@ test('the buyer cannot clear someone else\'s upload', async () => {
   }
 });
 
+
+/** Serves the GCS object metadata the clearance binds to, at a generation the test can change. */
+function objectMetadataFetch(generation = '1') {
+  return async (url) => {
+    const m = String(url).match(/\/storage\/v1\/b\/[^/]+\/o\/([^?]+)/);
+    if (m) return new Response(JSON.stringify({ generation, md5Hash: 'md5-one', size: 100 }), { status: 200 });
+    return new Response('', { status: 200 });
+  };
+}
+
 test('an admin approval makes a queued image sellable', async () => {
   const bridge = fakeBridge({ docs: fixtures() });
   const res = await resolveChatMediaReview({
     adminBridge: bridge,
+    fetchImpl: objectMetadataFetch(),
     bucket: BUCKET,
     details: `clean;chat=${CHAT};message=m1;stage=UPLOAD`,
     decision: 'APPROVED',
@@ -275,6 +286,7 @@ test('an admin approval makes a queued image sellable', async () => {
   assert.equal(await isChatMediaCleared({ adminBridge: bridge, chatId: CHAT, messageId: 'm1' }), true);
   const written = bridge.store.get(`private_chats/${CHAT}/media_cleared/m1`);
   assert.equal(written.verdict, 'ADMIN_APPROVED');
+  assert.equal(written.objectGeneration, '1', 'the approval names the bytes, or the unlock would refuse it');
   assert.equal(written.objectPath, `paid_media/${CHAT}/seller/m1.jpg`);
   assert.equal(written.sellerUid, 'seller');
 });
