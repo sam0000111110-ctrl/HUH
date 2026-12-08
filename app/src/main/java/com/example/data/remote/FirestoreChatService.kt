@@ -746,36 +746,6 @@ class FirestoreChatService(private val context: Context) {
         awaitClose { reg.remove() }
     }
 
-    suspend fun setUserBlocked(targetUid: String, blocked: Boolean): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
-        if (targetUid.isBlank() || targetUid == authUid) return Result.success(Unit)
-        return try {
-            val blockRef = fs.collection("users").document(authUid).collection("blocks").document(targetUid)
-            val friendRef = fs.collection("users").document(authUid).collection("friends").document(targetUid)
-            if (blocked) {
-                blockRef.set(hashMapOf("blockedAt" to FieldValue.serverTimestamp())).await()
-                val existingFriend = runCatching { friendRef.get().await() }.getOrNull()
-                if (existingFriend?.exists() == true) {
-                    friendRef.set(
-                        hashMapOf<String, Any>(
-                            "status" to "BLOCKED",
-                            "lastMessage" to "تم حظر المستخدم",
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        ),
-                        SetOptions.merge()
-                    ).await()
-                }
-            } else {
-                blockRef.delete().await()
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "users/$authUid/blocks/$targetUid")
-            Result.failure(e)
-        }
-    }
-
     fun observeFriends(
         uid: String,
         onSnapshot: () -> Unit = {},
@@ -820,92 +790,6 @@ class FirestoreChatService(private val context: Context) {
                 trySend(items)
             }
         awaitClose { reg.remove() }
-    }
-
-    suspend fun sendFriendRequest(
-        targetUid: String,
-        targetName: String,
-        targetCountry: String,
-        myName: String,
-        myCountry: String
-    ): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
-        if (targetUid.isBlank() || targetUid == authUid) {
-            return Result.failure(AyerError(R.string.err_invalid_friend_id))
-        }
-        return try {
-            val outgoing = hashMapOf<String, Any>(
-                "name" to targetName.ifBlank { "مستخدم HUH" }.take(80),
-                "country" to targetCountry.ifBlank { "العالم" }.take(80),
-                "status" to "PENDING_OUTGOING",
-                "lastMessage" to "تم إرسال طلب الصداقة",
-                "isOnline" to true,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            val incoming = hashMapOf<String, Any>(
-                "name" to myName.ifBlank { "مستخدم HUH" }.take(80),
-                "country" to myCountry.ifBlank { "العالم" }.take(80),
-                "status" to "PENDING_INCOMING",
-                "lastMessage" to "يرغب في إضافتك كصديق",
-                "isOnline" to true,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            fs.collection("users").document(authUid).collection("friends").document(targetUid)
-                .set(outgoing, SetOptions.merge()).await()
-            fs.collection("users").document(targetUid).collection("friends").document(authUid)
-                .set(incoming, SetOptions.merge()).await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "users/$authUid/friends/$targetUid")
-            Result.failure(e)
-        }
-    }
-
-    suspend fun acceptFriendRequest(
-        targetUid: String,
-        myName: String,
-        myCountry: String
-    ): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
-        return try {
-            val mine = hashMapOf<String, Any>(
-                "status" to "ACCEPTED",
-                "lastMessage" to "تم قبول الصداقة الآن",
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            val theirs = hashMapOf<String, Any>(
-                "name" to myName.ifBlank { "مستخدم HUH" }.take(80),
-                "country" to myCountry.ifBlank { "العالم" }.take(80),
-                "status" to "ACCEPTED",
-                "lastMessage" to "تم قبول الصداقة الآن",
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            fs.collection("users").document(authUid).collection("friends").document(targetUid)
-                .set(mine, SetOptions.merge()).await()
-            fs.collection("users").document(targetUid).collection("friends").document(authUid)
-                .set(theirs, SetOptions.merge()).await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "users/$authUid/friends/$targetUid")
-            Result.failure(e)
-        }
-    }
-
-    suspend fun rejectOrUnfriend(targetUid: String): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
-        return try {
-            fs.collection("users").document(authUid).collection("friends").document(targetUid).delete().await()
-            runCatching {
-                fs.collection("users").document(targetUid).collection("friends").document(authUid).delete().await()
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, "users/$authUid/friends/$targetUid")
-            Result.failure(e)
-        }
     }
 
     fun privateChatId(uid1: String, uid2: String): String =

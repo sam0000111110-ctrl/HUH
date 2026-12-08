@@ -3380,22 +3380,19 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         sendFriendRequest(targetUid = "", name = name, country = country)
     }
 
+    /**
+     * [name] and [country] are no longer sent anywhere: the server reads both identities from the
+     * profile documents, which only their owners may write. The parameters stay for now because the
+     * dialog still collects them, and removing a field a user types is a visible change of its own.
+     */
     fun sendFriendRequest(targetUid: String, name: String, country: String) {
         val myUid = currentUserUid()
         if (targetUid.isBlank() || myUid.isBlank()) {
             _uiNotice.value = msg(R.string.vm_friend_request_invalid_user)
             return
         }
-        val myName = userProfile.value?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
-        val myCountry = userProfile.value?.country?.ifBlank { msg(R.string.vm_default_country) } ?: msg(R.string.vm_default_country)
         viewModelScope.launch {
-            val res = repository.sendFriendRequest(
-                targetUid = targetUid,
-                targetName = name,
-                targetCountry = country,
-                myName = myName,
-                myCountry = myCountry
-            )
+            val res = repository.sendFriendRequest(targetUid = targetUid)
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_friend_request_sent, name)
             } else {
@@ -3405,10 +3402,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun acceptFriendRequest(friendId: String) {
-        val myName = userProfile.value?.name?.ifBlank { msg(R.string.vm_default_user_name) } ?: msg(R.string.vm_default_user_name)
-        val myCountry = userProfile.value?.country?.ifBlank { msg(R.string.vm_default_country) } ?: msg(R.string.vm_default_country)
         viewModelScope.launch {
-            val res = repository.acceptFriendRequest(friendId, myName, myCountry)
+            // The server reads the accepting side's name and country from the profile, so nothing
+            // the client could type travels with the acceptance.
+            val res = repository.acceptFriendRequest(friendId)
             if (res.isSuccess) {
                 _rawFriendsList.value = _rawFriendsList.value.map {
                     if (it.id == friendId) it.copy(status = FriendshipStatus.ACCEPTED, lastMessage = msg(R.string.vm_friendship_accepted_now)) else it
