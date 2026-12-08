@@ -13,16 +13,18 @@ import org.junit.Test
  * without a database: this test fails while a bridge is there. The same hazard sits on the row id
  * beside the amount, so every method that moves coins is checked for both.
  *
- * The five coin movers are unused today; they belong to the agency and commission feature that is
+ * The coin movers here are unused today; they belong to the agency and commission feature that is
  * queued behind the first two requests, so they are future code, not dead code. What they must not
- * do is carry a default on anything that identifies a row or an amount.
+ * do is carry a default on anything that identifies a row or an amount. `withdrawHostCoins` used to
+ * sit in this list and has been deleted: it subtracted from the local Room mirror only, nothing
+ * called it, and a client-side deduction from an earnings balance is the class of write the server
+ * now owns.
  */
 class UserDaoMoneyDefaultsTest {
 
     private val moneyMutators = listOf(
         "addSubAgentWithBonus",
         "addCommissionEarnings",
-        "withdrawHostCoins",
         "adjustPoints",
         "claimDailyPoints",
         // Sets the commission percentage rather than moving coins, but it writes a money field to

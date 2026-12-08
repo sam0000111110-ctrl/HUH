@@ -31,9 +31,6 @@ interface UserDao {
     @Query("UPDATE users SET hostStatus = :status, isHost = :isHost WHERE id = :id")
     suspend fun updateHostStatus(status: String, isHost: Boolean, id: Long = 1L)
 
-    @Query("UPDATE users SET hostEarningsCoins = hostEarningsCoins - :coins WHERE id = :id")
-    suspend fun withdrawHostCoins(coins: Int, id: Long)
-
     @Query("UPDATE users SET isAgent = :isAgent WHERE id = :id")
     suspend fun updateAgentStatus(isAgent: Boolean, id: Long = 1L)
 
