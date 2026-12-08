@@ -55,7 +55,7 @@ import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
-import { revokeRefundedPaidMedia } from './paidMediaRefundRevoke.js';
+import { revokeRefundedPaidMedia, privateChatIdFor } from './paidMediaRefundRevoke.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
@@ -2827,12 +2827,86 @@ export function createCallServer({
           if (!requestId) {
             return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف الطلب مطلوب' });
           }
+          // Why the refund is paid decides whether the content goes too, so the admin has to say
+          // which one it is: no default, because a default eventually lands on the wrong one at the
+          // worst moment. A policy violation always removes; a goodwill refund never does.
+          const refundType = String(body.refundType || '').trim().toUpperCase();
+          const approve = body.approve === true;
+          if (refundType !== 'GOODWILL' && refundType !== 'POLICY_VIOLATION') {
+            return sendJson(res, 400, {
+              error: 'INVALID_REQUEST',
+              message: 'حدّد نوع الاسترداد: GOODWILL أو POLICY_VIOLATION'
+            });
+          }
+          if (refundType === 'POLICY_VIOLATION' && !approve) {
+            return sendJson(res, 400, {
+              error: 'INVALID_REQUEST',
+              message: 'المخالفة تُزال: لا يمكن رفض الاسترداد وإبقاء المحتوى'
+            });
+          }
+          let removal = null;
+          let sweep = null;
+          if (refundType === 'POLICY_VIOLATION') {
+            const pending = await activeLedger.getPaidMediaRefundRequest({ requestId });
+            if (!pending) {
+              return sendJson(res, 404, { error: 'REFUND_REQUEST_NOT_FOUND', message: 'طلب الاسترداد غير موجود' });
+            }
+            // Remove first, and fail closed. A refund that paid out while the seller's copy stayed
+            // live is the exact state this branch exists to prevent, so a failed removal leaves both
+            // the money and the content where they were and the admin retries.
+            removal = await takedownPaidMedia({
+              adminBridge,
+              fetchImpl,
+              chatId: privateChatIdFor(pending.buyerUid, pending.sellerUid),
+              messageId: pending.messageId
+            }).catch((err) => {
+              if (err && err.code === 'MEDIA_NOT_FOUND') return { alreadyRemoved: true };
+              throw err;
+            });
+            // Everyone who paid for this image loses access with the takedown, so everyone is paid
+            // back here instead of from a lever someone has to remember. This is the same ledger
+            // call the refund-buyers endpoint makes, idempotent per buyer, so a retried decision
+            // cannot pay anyone twice.
+            try {
+              const swept = await activeLedger.refundTakenDownPaidMedia({
+                messageId: pending.messageId,
+                sellerUid: pending.sellerUid || null,
+                actorUid: user.uid
+              });
+              sweep = {
+                refundedBuyers: swept.refunds.length,
+                refundedCoins: swept.refunds.reduce((total, row) => total + (Number(row.refundedCoins) || 0), 0),
+                remainingBuyers: swept.skipped.length,
+                skipped: swept.skipped
+              };
+            } catch (err) {
+              // The content is gone and the sweep did not finish. Fail closed and say so: the
+              // takedown and the sweep are both idempotent, so the retry finishes the job.
+              console.error('[ayer-calls-backend] refund sweep failed after takedown', err?.code || err?.message);
+              return sendJson(res, 502, {
+                error: 'REFUND_SWEEP_FAILED',
+                message: 'أُزيل المحتوى ولم يكتمل استرداد المشترين. أعد المحاولة.',
+                removal,
+                remainingBuyers: null
+              });
+            }
+          }
           const result = await activeLedger.decidePaidMediaRefund({
             requestId,
             reviewerUid: user.uid,
-            approve: body.approve === true,
-            note: String(body.note || '')
+            approve,
+            note: String(body.note || ''),
+            auditDetails: {
+              refundType,
+              removed: Boolean(removal && !removal.alreadyRemoved),
+              alreadyRemoved: Boolean(removal && removal.alreadyRemoved),
+              sweptBuyers: sweep ? sweep.refundedBuyers : 0,
+              sweptCoins: sweep ? sweep.refundedCoins : 0,
+              remainingBuyers: sweep ? sweep.remainingBuyers : 0
+            }
           });
+          if (removal) result.removal = removal;
+          if (sweep) result.sweep = sweep;
           if (result && result.refund && result.request && result.request.messageId) {
             // An approved refund pays the buyer back; the delivered copies go with it. This path is
             // a refund decision, not a removal: content taken down for a policy reason goes through

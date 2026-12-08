@@ -3650,6 +3650,32 @@ export class MemoryLedgerStore {
     return { freePart, paidPart };
   }
 
+  /**
+   * The refund the ledger already holds for this buyer and this message, or null.
+   *
+   * Only the record decides that a buyer was paid. A policy removal sweeps every buyer before the
+   * request for one of them is decided, so the decision has to be able to read "already refunded"
+   * as done - and only when the entry really is a refund of this message to this buyer.
+   */
+  _existingMediaRefundSync({ buyerUid, messageId }) {
+    const key = `media_refund_${messageId}_${buyerUid}`;
+    const entry = this.ledger.find((e) => e.idempotencyKey === key
+      && e.uid === buyerUid
+      && REFUND_ENTRY_TYPES.has(e.entryType)
+      && e.referenceId === messageId);
+    if (!entry) return null;
+    const metadata = entry.metadata || {};
+    return {
+      buyerUid,
+      sellerUid: metadata.sellerUid || null,
+      refundedCoins: Math.abs(Number(entry.delta) || 0),
+      recoveredFromSeller: Number(metadata.recoveredFromSeller) || 0,
+      absorbedByPlatform: Number(metadata.absorbedByPlatform) || 0,
+      referenceId: entry.referenceId,
+      alreadyRefunded: true
+    };
+  }
+
   _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
@@ -3802,6 +3828,14 @@ export class MemoryLedgerStore {
     });
   }
 
+  /** One queued refund request, or null. Read before a decision that has to act on the content. */
+  async getPaidMediaRefundRequest({ requestId } = {}) {
+    const id = String(requestId || '').trim();
+    if (!id) return null;
+    const request = this.paidMediaRefundRequests.get(id);
+    return request ? { ...request } : null;
+  }
+
   /** The queue an admin works through: buyer refund requests, newest first. */
   async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
     const rows = Array.from(this.paidMediaRefundRequests.values())
@@ -3813,7 +3847,7 @@ export class MemoryLedgerStore {
   }
 
   /** Approve or reject one queued buyer refund. Approving pays exactly what the buyer paid. */
-  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '' }) {
+  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '', auditDetails = null }) {
     return this._withLock(() => {
       const request = this.paidMediaRefundRequests.get(requestId);
       if (!request) throw new CallEngineError('REFUND_REQUEST_NOT_FOUND', 'طلب الاسترداد غير موجود', 404);
@@ -3825,18 +3859,35 @@ export class MemoryLedgerStore {
           messageId: request.messageId, actorUid: reviewerUid, cause: 'BUYER_APPROVED'
         });
         if (!out.ok) {
-          request.status = 'FAILED';
-          request.note = String(note || out.reason);
-          request.decidedAtMs = this.now();
-          request.reviewerUid = reviewerUid;
-          return { request: { ...request }, reason: out.reason };
+          // Already refunded is not a failure when the ledger holds that refund: a policy removal
+          // sweeps every buyer first, so the buyer whose request this is was paid by the sweep.
+          const existing = out.reason === 'ALREADY_REFUNDED'
+            ? this._existingMediaRefundSync({ buyerUid: request.buyerUid, messageId: request.messageId })
+            : null;
+          if (!existing) {
+            request.status = 'FAILED';
+            request.note = String(note || out.reason);
+            request.decidedAtMs = this.now();
+            request.reviewerUid = reviewerUid;
+            return { request: { ...request }, reason: out.reason };
+          }
+          refund = existing;
+        } else {
+          refund = out.refund;
         }
-        refund = out.refund;
       }
       request.status = approve ? 'APPROVED' : 'REJECTED';
       request.note = String(note || '');
       request.decidedAtMs = this.now();
       request.reviewerUid = reviewerUid;
+      if (auditDetails) {
+        this._auditSync({
+          actorUid: reviewerUid,
+          action: 'PAID_MEDIA_REFUND_DECISION',
+          targetId: request.buyerUid,
+          details: { requestId, messageId: request.messageId, approve: Boolean(approve), ...auditDetails }
+        });
+      }
       return { request: { ...request }, refund };
     });
   }
@@ -7434,6 +7485,29 @@ export class PostgresLedgerStore {
   }
 
   /** Postgres twin of `_refundOneBuyerSync`: one purchase, one buyer, paid once, whoever asks. */
+  /** The refund the ledger already holds for this buyer and this message, or null. */
+  async _existingMediaRefundTx(c, { buyerUid, messageId }) {
+    const key = `media_refund_${messageId}_${buyerUid}`;
+    const res = await c.query(
+      `SELECT entry_type, delta, reference_id, metadata FROM ledger_entries
+       WHERE idempotency_key = $1 AND uid = $2 AND reference_id = $3 LIMIT 1`,
+      [key, buyerUid, messageId]
+    );
+    if (res.rowCount === 0) return null;
+    const row = res.rows[0];
+    if (!REFUND_ENTRY_TYPES.has(row.entry_type)) return null;
+    const metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : (row.metadata || {});
+    return {
+      buyerUid,
+      sellerUid: metadata.sellerUid || null,
+      refundedCoins: Math.abs(Number(row.delta) || 0),
+      recoveredFromSeller: Number(metadata.recoveredFromSeller) || 0,
+      absorbedByPlatform: Number(metadata.absorbedByPlatform) || 0,
+      referenceId: row.reference_id,
+      alreadyRefunded: true
+    };
+  }
+
   async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
@@ -7609,6 +7683,15 @@ export class PostgresLedgerStore {
     };
   }
 
+  async getPaidMediaRefundRequest({ requestId } = {}) {
+    const id = String(requestId || '').trim();
+    if (!id) return null;
+    return this._withTx(async (c) => {
+      const res = await c.query(`SELECT * FROM media_refund_requests WHERE id = $1`, [id]);
+      return res.rowCount === 0 ? null : this._mapMediaRefundRequest(res.rows[0]);
+    });
+  }
+
   async listPaidMediaRefundRequests(status = 'PENDING', { limit = ADMIN_PAGE_DEFAULT } = {}) {
     // The limit has to be a bound parameter, not a number pasted into the text: sending it as a
     // second parameter to a statement with one placeholder makes Postgres refuse the whole query
@@ -7623,7 +7706,7 @@ export class PostgresLedgerStore {
     return { rows: res.rows.map((r) => this._mapMediaRefundRequest(r)), status };
   }
 
-  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '' }) {
+  async decidePaidMediaRefund({ requestId, reviewerUid, approve = false, note = '', auditDetails = null }) {
     return this._withTx(async (c) => {
       const res = await c.query(`SELECT * FROM media_refund_requests WHERE id = $1 FOR UPDATE`, [requestId]);
       if (res.rowCount === 0) throw new CallEngineError('REFUND_REQUEST_NOT_FOUND', 'طلب الاسترداد غير موجود', 404);
@@ -7642,8 +7725,17 @@ export class PostgresLedgerStore {
           cause: 'BUYER_APPROVED'
         });
         if (!out.ok) {
-          status = 'FAILED';
-          storedNote = String(note || out.reason);
+          // Already refunded is not a failure when the ledger holds that refund: a policy removal
+          // sweeps every buyer first, so the buyer whose request this is was paid by the sweep.
+          const existing = out.reason === 'ALREADY_REFUNDED'
+            ? await this._existingMediaRefundTx(c, { buyerUid: request.buyer_uid, messageId: request.message_id })
+            : null;
+          if (existing) {
+            refund = existing;
+          } else {
+            status = 'FAILED';
+            storedNote = String(note || out.reason);
+          }
         } else {
           refund = out.refund;
         }
@@ -7652,6 +7744,13 @@ export class PostgresLedgerStore {
         `UPDATE media_refund_requests SET status = $1, note = $2, reviewer_uid = $3, decided_at = NOW() WHERE id = $4 RETURNING *`,
         [status, storedNote, reviewerUid, requestId]
       );
+      if (auditDetails) {
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+          [reviewerUid, 'PAID_MEDIA_REFUND_DECISION', request.buyer_uid,
+            JSON.stringify({ requestId, messageId: request.message_id, approve: Boolean(approve), ...auditDetails })]
+        );
+      }
       // Same shape the queue returns, so the caller reads one contract whichever store answered.
       return { request: this._mapMediaRefundRequest(upd.rows[0]), refund };
     });
