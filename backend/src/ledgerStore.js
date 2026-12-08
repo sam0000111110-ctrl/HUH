@@ -938,6 +938,34 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Lifetime coins this account paid for: Google Play coin packs that were not voided, plus paid
+   * subscription periods that were not clawed back.
+   *
+   * A tier means money spent, and totalAccumulatedPoints is not that. Every free grant - the daily
+   * bonus, a mission reward, the first-purchase bonus - adds to it, and free coins are spent first,
+   * so an account that never bought a coin could reach a paying tier on daily bonuses alone and then
+   * take the tier's gift discount off the host's and the platform's share of every gift it sent.
+   */
+  _purchasedCoinsSync(uid) {
+    let total = 0;
+    for (const tx of this.iapTokens.values()) {
+      if (tx.uid !== uid || tx.isVoided) continue;
+      total += Number(tx.coinsCredited) || 0;
+    }
+    const clawedBack = new Set();
+    for (const e of this.ledger) {
+      if (e.uid !== uid) continue;
+      const key = String(e.idempotencyKey || '');
+      if (key.startsWith('sub_clawback_')) clawedBack.add(key.slice('sub_clawback_'.length));
+    }
+    for (const [grantKey, grant] of this.subscriptionGrants) {
+      if (grant.uid !== uid || clawedBack.has(grantKey)) continue;
+      total += Number(grant.coinsCredited) || 0;
+    }
+    return total;
+  }
+
   _rankInputsFor(uid) {
     const { wallet } = this._ensureUserSync({ uid });
     const counts = { GIFT_SENT: 0, GIFT_RECEIVED: 0, MATCH_COMPLETED: 0, STREAM_WATCHED: 0 };
@@ -947,7 +975,7 @@ export class MemoryLedgerStore {
       if (counts[type] !== undefined) counts[type] += Number(value) || 0;
     }
     return {
-      purchasedCoins: wallet.totalAccumulatedPoints || 0,
+      purchasedCoins: this._purchasedCoinsSync(uid),
       spentCoins: wallet.totalPointsSpent || 0,
       giftsSent: counts.GIFT_SENT,
       giftsReceived: counts.GIFT_RECEIVED,
@@ -4958,6 +4986,20 @@ export class PostgresLedgerStore {
   }
 
   async _rankInputsTx(c, uid) {
+    // purchasedCoins is money spent, not total_accumulated_points: that counter also carries every
+    // free grant, so reading it let a never-paying account reach a paying tier and take the discount
+    // off the host's and the platform's share. See _purchasedCoinsSync for the same rule in memory.
+    const paidRes = await c.query(
+      `SELECT
+         COALESCE((SELECT SUM(coins_credited) FROM iap_transactions
+                    WHERE uid = $1 AND NOT is_voided), 0)::bigint AS packs,
+         COALESCE((SELECT SUM(g.coins_credited) FROM subscription_grants g
+                    WHERE g.uid = $1
+                      AND NOT EXISTS (SELECT 1 FROM ledger_entries e
+                                       WHERE e.uid = $1
+                                         AND e.idempotency_key = 'sub_clawback_' || g.grant_key)), 0)::bigint AS grants`,
+      [uid]
+    );
     const walletRes = await c.query(
       `SELECT total_accumulated_points, total_points_spent FROM wallet_accounts WHERE uid = $1`,
       [uid]
@@ -4972,7 +5014,7 @@ export class PostgresLedgerStore {
       if (counts[row.activity_type] !== undefined) counts[row.activity_type] = Number(row.total);
     }
     return {
-      purchasedCoins: Number(walletRes.rows[0]?.total_accumulated_points || 0),
+      purchasedCoins: Number(paidRes.rows[0]?.packs || 0) + Number(paidRes.rows[0]?.grants || 0),
       spentCoins: Number(walletRes.rows[0]?.total_points_spent || 0),
       giftsSent: counts.GIFT_SENT,
       giftsReceived: counts.GIFT_RECEIVED,
@@ -5021,14 +5063,22 @@ export class PostgresLedgerStore {
       const res = await c.query(
         `WITH totals AS (
            SELECT w.uid,
-                  GREATEST(COALESCE(w.total_accumulated_points, 0), 0)::bigint AS purchased,
+                  GREATEST(
+                    COALESCE((SELECT SUM(t2.coins_credited) FROM iap_transactions t2
+                               WHERE t2.uid = w.uid AND NOT t2.is_voided), 0)
+                    + COALESCE((SELECT SUM(g2.coins_credited) FROM subscription_grants g2
+                                 WHERE g2.uid = w.uid
+                                   AND NOT EXISTS (SELECT 1 FROM ledger_entries e2
+                                                    WHERE e2.uid = w.uid
+                                                      AND e2.idempotency_key = 'sub_clawback_' || g2.grant_key)), 0)
+                  , 0)::bigint AS purchased,
                   GREATEST(COALESCE(w.total_points_spent, 0), 0)::bigint AS spent,
                   COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_SENT' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_sent,
                   COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_RECEIVED' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_received,
                   COALESCE(SUM(CASE WHEN d.activity_type = 'MATCH_COMPLETED' THEN d.activity_count ELSE 0 END), 0)::bigint AS calls_completed
              FROM wallet_accounts w
              LEFT JOIN daily_activity_counters d ON d.uid = w.uid
-            GROUP BY w.uid, w.total_accumulated_points, w.total_points_spent
+            GROUP BY w.uid, w.total_points_spent
          ), scored AS (
            SELECT t.uid,
                   LEAST($6::bigint,
