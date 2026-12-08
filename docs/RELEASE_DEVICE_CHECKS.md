@@ -120,6 +120,17 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 |---|---|---|---|
 | 31 | Live room, report dialog | Open a live room, tap report, choose a reason, then tap submit twice within one frame - two fingers on the button, or a fast double tap. Repeat once with the network throttled so the submission stays in flight | One submission: one spinner, one "sent" state, and exactly one report in the moderation queue for that room, reason and reporter. Two submissions is the failure. Covers the #380 ordering fix (`LiveStreamReportDialog.kt`, `isSubmitting` set before `scope.launch`). CI cannot reproduce this: the compose test harness runs the click's coroutine inline on the main thread, so the window between the tap and the coroutine starting does not exist there |
 
+## Call controls and rendering after the LiveKit renderer port
+
+These four follow the renderer port that removed the Google WebRTC (`org.webrtc`) renderer from the call screen. CI can prove the code compiles and the unit tests pass; none of it can prove a camera, a microphone or a torch behaves on a phone.
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 46 | Video call, microphone button | Start a video call to a second phone, mute from this side, speak, then unmute and speak again | The other side hears nothing while muted and hears you within a second of unmuting. The button's own state matches what the other side hears: muted means silent, not "icon changed" |
+| 47 | Video call, switch camera | On a phone with both cameras, tap the switch control three times, waiting for the preview to settle between taps | The preview flips each time and the other side sees the same camera the preview shows. Three taps leave the front camera selected, not a stuck or blank frame |
+| 48 | Video call, torch, during the call | During an active video call, in both directions (you calling, and you answering), with the back camera selected: turn the torch on, then off, then turn it on again and switch to the front camera while it is lit. Then end the call with the torch on | The torch lights and goes out on the back camera during the call, switching to the front camera turns it off rather than leaving it lit or leaving the button stuck on, and ending the call leaves it off. Toggling it before joining a call does not test this: the camera is only held by the LiveKit capturer once the call is live, which is when a torch request can fail with CAMERA_IN_USE |
+| 49 | Video call, both directions | A video call in each direction, one on Wi-Fi and one on mobile data, watching the full-screen remote view and the small local view for 60 seconds each | Both views show live video, the local view is mirrored as before, and neither view is a blank or frozen frame. This is the check that the LiveKit renderer really replaced the old one on the shipped path, not just in a build that compiles |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.

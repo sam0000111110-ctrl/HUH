@@ -101,8 +101,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.webrtc.EglBase
-import org.webrtc.VideoTrack
 
 
 /**
@@ -457,15 +455,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             }
             return _webRTCManager
         }
-
-    val eglBaseContext: EglBase.Context?
-        get() = try { webRTCManager?.getEglBaseContext() } catch (e: Throwable) { null }
-
-    private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
-    val localVideoTrack: StateFlow<VideoTrack?> = _localVideoTrack.asStateFlow()
-
-    private val _remoteVideoTrack = MutableStateFlow<VideoTrack?>(null)
-    val remoteVideoTrack: StateFlow<VideoTrack?> = _remoteVideoTrack.asStateFlow()
 
     // Active in-app heads-up notification alert for influencers
     internal val _activeInAppNotification = MutableStateFlow<AppNotification?>(null)
@@ -2174,7 +2163,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             val rtc = webRTCManager
             if (rtc != null) {
                 rtc.initLocalMedia(enableVideo = isVideo, enableAudio = true, isFrontFacing = true)
-                _localVideoTrack.value = rtc.localVideoTrack
             }
         } catch (e: Throwable) {
             android.util.Log.e("AyerViewModel", "WebRTC initLocalMedia skipped: ${e.message}")
@@ -2340,7 +2328,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         val rtc = webRTCManager
                         if (rtc != null) {
                             rtc.initLocalMedia(enableVideo = effectiveIsVideo, enableAudio = true, isFrontFacing = true)
-                            _localVideoTrack.value = rtc.localVideoTrack
                         }
                     } catch (_: Throwable) {}
 
@@ -2904,8 +2891,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         try {
             callLiveKitEngine.disconnect()
         } catch (_: Throwable) {}
-        _localVideoTrack.value = null
-        _remoteVideoTrack.value = null
     }
 
     fun endCallSession(targetStatus: CallLifecycleState? = null, reason: String? = null) {

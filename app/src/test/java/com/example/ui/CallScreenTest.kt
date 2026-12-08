@@ -56,9 +56,6 @@ class CallScreenTest {
 
         composeTestRule.setContent {
             CallScreen(
-                localVideoTrack = null,
-                remoteVideoTrack = null,
-                eglContext = null,
                 participantName = "سارة أحمد",
                 participantInfo = "مصر • 5 🪙/د",
                 callDurationSeconds = 125,

@@ -99,97 +99,8 @@ import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.HuhTheme
 import com.example.util.openAppSettings
 import io.livekit.android.renderer.TextureViewRenderer
-import org.webrtc.EglBase
-import org.webrtc.RendererCommon
-import org.webrtc.SurfaceViewRenderer
-import org.webrtc.VideoTrack
 
 private const val TAG = "CallScreen"
-
-/**
- * WebRTCVideoRenderer is an AndroidView Composable that hosts a WebRTC [SurfaceViewRenderer].
- * Manages the hardware EGL context initialization, track sinking/unsinking, mirroring,
- * and lifecycle release without leaking resources.
- */
-@Composable
-fun WebRTCVideoRenderer(
-    videoTrack: VideoTrack?,
-    eglContext: EglBase.Context?,
-    modifier: Modifier = Modifier,
-    isMirror: Boolean = false,
-    scalingType: RendererCommon.ScalingType = RendererCommon.ScalingType.SCALE_ASPECT_FILL
-) {
-    val currentTrack = rememberUpdatedState(videoTrack)
-    val currentEglContext = rememberUpdatedState(eglContext)
-    var surfaceRenderer by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
-
-    AndroidView(
-        factory = { ctx ->
-            SurfaceViewRenderer(ctx).apply {
-                try {
-                    val contextToUse = currentEglContext.value
-                    if (contextToUse != null) {
-                        init(contextToUse, null)
-                        setEnableHardwareScaler(true)
-                        setScalingType(scalingType)
-                        setMirror(isMirror)
-                    }
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Failed to initialize SurfaceViewRenderer: ${e.message}")
-                }
-                surfaceRenderer = this
-                try {
-                    currentTrack.value?.addSink(this)
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Failed to add initial sink: ${e.message}")
-                }
-            }
-        },
-        update = { renderer ->
-            try {
-                renderer.setMirror(isMirror)
-                renderer.setScalingType(scalingType)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to update SurfaceViewRenderer: ${e.message}")
-            }
-        },
-        onRelease = { renderer ->
-            try {
-                currentTrack.value?.removeSink(renderer)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to remove sink on release: ${e.message}")
-            }
-            try {
-                renderer.release()
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to release SurfaceViewRenderer: ${e.message}")
-            }
-            surfaceRenderer = null
-        },
-        modifier = modifier
-    )
-
-    // Dynamically manage track sink attachment when track or renderer changes
-    DisposableEffect(videoTrack, surfaceRenderer) {
-        val renderer = surfaceRenderer
-        if (renderer != null && videoTrack != null) {
-            try {
-                videoTrack.addSink(renderer)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to rebind video track sink: ${e.message}")
-            }
-        }
-        onDispose {
-            if (renderer != null && videoTrack != null) {
-                try {
-                    videoTrack.removeSink(renderer)
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Failed to unbind video track sink: ${e.message}")
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun LiveKitVideoRenderer(
@@ -254,9 +165,6 @@ fun LiveKitVideoRenderer(
  */
 @Composable
 fun CallScreen(
-    localVideoTrack: VideoTrack? = null,
-    remoteVideoTrack: VideoTrack? = null,
-    eglContext: EglBase.Context? = null,
     livekitLocalVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     livekitRemoteVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     livekitEngine: CallLiveKitEngine? = null,
@@ -348,16 +256,6 @@ fun CallScreen(
                 videoTrack = livekitRemoteVideoTrack,
                 engine = livekitEngine,
                 isMirror = false,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("remote_video_renderer")
-            )
-        } else if (remoteVideoTrack != null) {
-            WebRTCVideoRenderer(
-                videoTrack = remoteVideoTrack,
-                eglContext = eglContext,
-                isMirror = false,
-                scalingType = RendererCommon.ScalingType.SCALE_ASPECT_FILL,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("remote_video_renderer")
@@ -531,16 +429,6 @@ fun CallScreen(
                     videoTrack = livekitLocalVideoTrack,
                     engine = livekitEngine,
                     isMirror = isFrontCamera,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("local_video_renderer")
-                )
-            } else if (isCameraEnabled && localVideoTrack != null) {
-                WebRTCVideoRenderer(
-                    videoTrack = localVideoTrack,
-                    eglContext = eglContext,
-                    isMirror = isFrontCamera,
-                    scalingType = RendererCommon.ScalingType.SCALE_ASPECT_FILL,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("local_video_renderer")
@@ -1054,11 +942,8 @@ fun CallScreen(
 ) {
     val context = LocalContext.current
     val callSession by viewModel.activeCallSession.collectAsStateWithLifecycle()
-    val localTrack by viewModel.localVideoTrack.collectAsStateWithLifecycle()
-    val remoteTrack by viewModel.remoteVideoTrack.collectAsStateWithLifecycle()
     val livekitLocalTrack by viewModel.livekitLocalVideoTrack.collectAsStateWithLifecycle()
     val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
-    val eglContext = viewModel.eglBaseContext
     val isCameraSwitchInProgress by viewModel.isCameraSwitchInProgress.collectAsStateWithLifecycle()
 
     var permissionWarning by remember { mutableStateOf<String?>(null) }
@@ -1135,9 +1020,6 @@ fun CallScreen(
     if (session != null) {
         val isSwitching = session.isSwitchingCamera || session.isCameraSwitchInProgress || isCameraSwitchInProgress
         CallScreen(
-            localVideoTrack = localTrack,
-            remoteVideoTrack = remoteTrack,
-            eglContext = eglContext,
             livekitLocalVideoTrack = livekitLocalTrack,
             livekitRemoteVideoTrack = livekitRemoteTrack,
             livekitEngine = viewModel.callLiveKitEngine,
