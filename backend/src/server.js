@@ -344,8 +344,13 @@ export function createCallServer({
   async function markAccessRevoked(uid, status) {
     if (!adminBridge || !uid) return null;
     const normalized = String(status || '').trim().toUpperCase();
+    // No status is not a reactivation. The age-verification review and the admin role edit both
+    // write claims without one, and treating that as "clear the mark" deleted the revocation the
+    // rules compare against - which is the exact case the mark exists for: a token minted before the
+    // ban, whose claim still says active, reading again until it expires.
+    if (normalized === '') return null;
     try {
-      if (normalized === '' || normalized === 'ACTIVE') {
+      if (normalized === 'ACTIVE') {
         return await adminBridge.deleteDocumentFields({
           path: `users/${uid}`,
           fieldPaths: ['accessRevokedAtMs', 'accessRevokedReason']
