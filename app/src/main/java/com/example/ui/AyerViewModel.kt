@@ -42,6 +42,7 @@ import com.example.data.model.FirestoreRandomChatMessage
 import com.example.data.model.FriendItem
 import com.example.data.model.FriendshipStatus
 import com.example.data.model.GiftItem
+import com.example.data.model.GiftSendId
 import com.example.data.model.LeaderboardScope
 import com.example.data.model.LeaderboardTimeframe
 import com.example.data.model.LiveStreamReport
@@ -543,6 +544,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _activeGiftEffect = MutableStateFlow<GiftItem?>(null)
     val activeGiftEffect = _activeGiftEffect.asStateFlow()
+
+    /**
+     * Plays one gift, and clears it only if it is still the gift on screen (H98).
+     *
+     * Each send gets its own [GiftItem.sendId], because the overlay keys the sound and the confetti
+     * on identity: with a constant id a second gift inside three seconds was silent and got no
+     * burst, and the first send's timer cleared the second one early.
+     */
+    private fun playGiftEffect(gift: GiftItem) {
+        val sendId = GiftSendId.next()
+        _activeGiftEffect.value = gift.copy(sendId = sendId)
+        viewModelScope.launch {
+            delay(3000)
+            if (_activeGiftEffect.value?.sendId == sendId) {
+                _activeGiftEffect.value = null
+            }
+        }
+    }
 
     // The gift catalog is the server's (admin-priced); the bundled list is the offline fallback.
     // It starts empty because `repository` is only built in `init`; `getGifts()` falls back to
@@ -1593,17 +1612,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 if (newestGift != null && newestGift.id != lastGiftMessageId) {
                     lastGiftMessageId = newestGift.id
                     if (!firstEmission) {
-                        _activeGiftEffect.value = GiftItem(
-                            id = "remote_gift",
-                            name = newestGift.senderName,
-                            pointsCost = 0,
-                            emoji = newestGift.giftEmoji ?: "🎁",
-                            soundEffectDesc = ""
+                        playGiftEffect(
+                            GiftItem(
+                                id = "remote_gift",
+                                name = newestGift.senderName,
+                                pointsCost = 0,
+                                emoji = newestGift.giftEmoji ?: "🎁",
+                                soundEffectDesc = ""
+                            )
                         )
-                        viewModelScope.launch {
-                            delay(3000)
-                            _activeGiftEffect.value = null
-                        }
                     }
                 }
                 firstEmission = false
@@ -1733,7 +1750,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (success) {
                 _selectedLiveStream.value = stream.copy(diamondsReceived = stream.diamondsReceived + gift.pointsCost)
-                _activeGiftEffect.value = gift
+                playGiftEffect(gift)
                 // Everyone in the stream sees the gift as a chat line (the ledger
                 // already credited the host; the animation stays sender-side).
                 repository.sendStreamMessage(
@@ -1743,8 +1760,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     isGift = true,
                     giftEmoji = gift.emoji
                 )
-                delay(3000)
-                _activeGiftEffect.value = null
             } else {
                 _uiNotice.value = msg(R.string.vm_gift_send_failed)
             }
