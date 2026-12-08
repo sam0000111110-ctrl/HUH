@@ -559,8 +559,6 @@ fun RecentActivityFeedCard(
                 title = tx.description,
                 subtitle = context.getString(R.string.up_tx_amount_line, tx.amount),
                 timestamp = dateFormatter.format(Date(tx.timestamp)),
-                viewsCount = 0,
-                likesCount = 0,
                 pointsEarned = if (tx.amount > 0) tx.amount else null,
                 tag = tag,
                 isHighlight = tx.type == "AGENT_COMMISSION" || tx.type == "GIFT_RECEIVE",
@@ -697,7 +695,7 @@ fun RecentActivityRowItem(
     modifier: Modifier = Modifier
 ) {
     var liked by remember { mutableStateOf(false) }
-    var likesCount by remember { mutableIntStateOf(activity.likesCount) }
+    var likesCount by remember { mutableIntStateOf(activity.likesCount ?: 0) }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -779,21 +777,26 @@ fun RecentActivityRowItem(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Visibility,
-                            contentDescription = null,
-                            tint = HuhTheme.colors.textTertiary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "${activity.viewsCount}",
-                            fontSize = 11.sp,
-                            color = HuhTheme.colors.textTertiary
-                        )
+                    // H55: an item with no view count shows no view count. A zero here was a claim.
+                    val views = activity.viewsCount
+                    if (views != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("activity_item_${activity.id}_views")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Visibility,
+                                contentDescription = null,
+                                tint = HuhTheme.colors.textTertiary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "$views",
+                                fontSize = 11.sp,
+                                color = HuhTheme.colors.textTertiary
+                            )
+                        }
                     }
 
                     if (activity.pointsEarned != null) {
@@ -817,12 +820,17 @@ fun RecentActivityRowItem(
                     }
                 }
 
-                // Like interactive button
+                // Like button, only for an item that carries a like count. On a point transaction
+                // there is nothing on the server to like, and the old button incremented a number
+                // that lived and died with this composable (H55).
+                val likes = activity.likesCount
+                if (likes != null) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = if (liked) Color(0xFFFF2A85).copy(alpha = 0.15f) else Color.Transparent,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
+                        .testTag("activity_item_${activity.id}_likes")
                         .clickable {
                             liked = !liked
                             likesCount += if (liked) 1 else -1
@@ -847,6 +855,7 @@ fun RecentActivityRowItem(
                             color = if (liked) Color(0xFFFF2A85) else HuhTheme.colors.textTertiary
                         )
                     }
+                }
                 }
             }
         }
