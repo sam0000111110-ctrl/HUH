@@ -6884,6 +6884,13 @@ export class PostgresLedgerStore {
 
     const preCheck = await this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid, displayName, email });
+      // The check below is read-then-write, so two submissions at the same instant could both find
+      // no pending row and both write, and the second would silently overwrite the first. The users
+      // upsert above already locks this account's row for the rest of the transaction, which
+      // serializes the two; this lock says so out loud, so the guarantee does not rest on a reader
+      // noticing that an ON CONFLICT DO UPDATE takes a row lock. ageVerificationConcurrency.test.js
+      // fires two submissions at once against a real database to hold it to that.
+      await c.query(`SELECT 1 FROM users WHERE uid = $1 FOR UPDATE`, [uid]);
       assertAccountActive(user);
       let deviceLocked = false;
       if (deviceHash) {

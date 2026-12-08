@@ -1058,6 +1058,7 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
       // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
       // only has to keep the query order the store expects.
       if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };
+      if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 FOR UPDATE')) return { rowCount: 1, rows: [{ locked: 1 }] };
       if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
       if (q.includes('free_coins_remaining = free_coins_remaining - $3') && q.includes('total_points_spent = total_points_spent + $1')) {
         const [spendAmt, uid, freeSpent] = params;
