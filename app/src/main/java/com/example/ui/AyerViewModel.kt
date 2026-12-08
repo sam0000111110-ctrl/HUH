@@ -2268,9 +2268,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         callId = outcome.callId,
                         roomName = outcome.roomName,
                         callerId = callerId,
-                        callerName = callerName,
                         calleeId = candidate.id,
-                        callType = outcome.effectiveCallType
+                        callType = outcome.effectiveCallType,
+                        onUnavailable = {
+                            // Nothing reached the callee, so nothing is ringing on their side.
+                            // Ending the session here is the difference between a call that failed
+                            // and a phone that rings for a minute into a call that never existed.
+                            endCallSession(CallLifecycleState.FAILED, "INVITE_NOT_PUBLISHED")
+                            _uiNotice.value = msg(R.string.vm_call_invite_unavailable)
+                        }
                     )
 
                     observeRemoteCallSignaling(outcome.callId)

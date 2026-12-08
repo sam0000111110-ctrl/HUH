@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">Un appel est déjà en cours</string>
     <string name="vm_call_audio_only_due_to_video_limits">Passage en appel audio seul pour respecter ta limite d\'usage vidéo ⚙️</string>
     <string name="vm_call_media_service_unavailable">L\'appel n\'a pas pu démarrer : le service multimédia n\'est pas configuré sur le serveur.</string>
+    <string name="vm_call_invite_unavailable">L\'appel n\'a pas pu être lancé. Réessaie.</string>
     <string name="vm_call_finish_current_first">Tu as déjà un appel en cours. Termine d\'abord l\'appel actuel.</string>
     <string name="vm_call_peer_left">L\'autre personne a quitté l\'appel, la connexion a été fermée.</string>
     <string name="vm_call_max_duration_ended">L\'appel s\'est terminé automatiquement, la durée maximale d\'un appel étant atteinte.</string>

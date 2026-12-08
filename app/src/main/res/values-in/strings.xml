@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">Sudah ada panggilan aktif</string>
     <string name="vm_call_audio_only_due_to_video_limits">Beralih ke panggilan suara saja agar tetap dalam batas penggunaan video ⚙️</string>
     <string name="vm_call_media_service_unavailable">Panggilan tidak bisa dimulai: layanan media belum dikonfigurasi di server.</string>
+    <string name="vm_call_invite_unavailable">Panggilan tidak dapat dimulai. Coba lagi.</string>
     <string name="vm_call_finish_current_first">Anda sudah punya panggilan aktif. Akhiri panggilan saat ini dulu.</string>
     <string name="vm_call_peer_left">Orang lain keluar dari panggilan, koneksi ditutup.</string>
     <string name="vm_call_max_duration_ended">Panggilan berakhir otomatis karena mencapai durasi maksimum satu panggilan.</string>

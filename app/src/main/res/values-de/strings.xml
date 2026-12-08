@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">Es läuft bereits ein aktives Gespräch</string>
     <string name="vm_call_audio_only_due_to_video_limits">Auf einen reinen Sprachanruf umgestellt, um dein Video-Limit einzuhalten ⚙️</string>
     <string name="vm_call_media_service_unavailable">Der Anruf konnte nicht starten: Der Mediendienst ist auf dem Server nicht eingerichtet.</string>
+    <string name="vm_call_invite_unavailable">Der Anruf konnte nicht gestartet werden. Versuche es erneut.</string>
     <string name="vm_call_finish_current_first">Du hast bereits ein aktives Gespräch. Beende zuerst den laufenden Anruf.</string>
     <string name="vm_call_peer_left">Die andere Person hat das Gespräch verlassen, die Verbindung wurde beendet.</string>
     <string name="vm_call_max_duration_ended">Der Anruf wurde automatisch beendet, weil die maximale Länge eines Anrufs erreicht war.</string>

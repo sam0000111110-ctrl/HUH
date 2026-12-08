@@ -1212,6 +1212,7 @@
     <string name="vm_call_already_active">पहले से एक सक्रिय कॉल है</string>
     <string name="vm_call_audio_only_due_to_video_limits">वीडियो उपयोग सीमा के भीतर रहने के लिए केवल-आवाज़ कॉल पर स्विच किया गया ⚙️</string>
     <string name="vm_call_media_service_unavailable">कॉल शुरू नहीं हो सकी: सर्वर पर मीडिया सेवा कॉन्फ़िगर नहीं है।</string>
+    <string name="vm_call_invite_unavailable">कॉल शुरू नहीं हो सकी। फिर से कोशिश करें।</string>
     <string name="vm_call_finish_current_first">आपके पास पहले से सक्रिय कॉल है। पहले मौजूदा कॉल समाप्त करें।</string>
     <string name="vm_call_peer_left">दूसरा व्यक्ति कॉल से चला गया, कनेक्शन बंद कर दिया गया।</string>
     <string name="vm_call_max_duration_ended">एक कॉल की अधिकतम अवधि पूरी होने पर कॉल अपने आप समाप्त हो गई।</string>

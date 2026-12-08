@@ -38,31 +38,54 @@ class FirestoreCallSignalingService(private val context: Context) {
         callId: String,
         roomName: String,
         callerId: String,
-        callerName: String,
         calleeId: String,
-        callType: CallType
+        callType: CallType,
+        onUnavailable: () -> Unit = {}
     ) {
-        val fs = firestore ?: return
-        val authUid = currentUid() ?: return
-        if (calleeId.isBlank() || calleeId == authUid) return
+        val fs = firestore ?: return onUnavailable()
+        val authUid = currentUid() ?: return onUnavailable()
+        if (calleeId.isBlank() || calleeId == authUid) return onUnavailable()
 
         val path = "calls/$callId"
-        try {
-            val payload = hashMapOf(
-                "callId" to callId,
-                "roomName" to roomName,
-                "callerId" to authUid,
-                "callerName" to callerName,
-                "calleeId" to calleeId,
-                "callType" to callType.name,
-                "status" to CallLifecycleState.DIALING.name,
-                "updatedAt" to System.currentTimeMillis()
-            )
-            fs.collection("calls").document(callId).set(payload, SetOptions.merge())
-                .addOnFailureListener { handleFirestoreError(it, OperationType.CREATE, path) }
-        } catch (e: Throwable) {
-            handleFirestoreError(e, OperationType.CREATE, path)
-        }
+        // `firestore.rules` pins callerName to the caller's own users document, because that name is
+        // what the callee's incoming-call screen renders. The name used to come from the local
+        // profile copy, which is a Room row: blank before the first sync and stale after a name
+        // change, so the invitation became a denied write that only logged while the caller's phone
+        // rang into nothing. Read the document the rule compares against, and if it carries no name,
+        // say so instead of publishing a call that cannot land.
+        fs.collection("users").document(callerId).get()
+            .addOnFailureListener { e ->
+                handleFirestoreError(e, OperationType.GET, "users/$callerId")
+                onUnavailable()
+            }
+            .addOnSuccessListener { doc ->
+                val callerName = inviteCallerName(doc.getString("displayName"))
+                if (callerName == null) {
+                    Log.w("CallSignaling", "users/$callerId has no displayName; not publishing $callId")
+                    onUnavailable()
+                    return@addOnSuccessListener
+                }
+                val payload = hashMapOf(
+                    "callId" to callId,
+                    "roomName" to roomName,
+                    "callerId" to authUid,
+                    "callerName" to callerName,
+                    "calleeId" to calleeId,
+                    "callType" to callType.name,
+                    "status" to CallLifecycleState.DIALING.name,
+                    "updatedAt" to System.currentTimeMillis()
+                )
+                try {
+                    fs.collection("calls").document(callId).set(payload, SetOptions.merge())
+                        .addOnFailureListener { e ->
+                            handleFirestoreError(e, OperationType.CREATE, path)
+                            onUnavailable()
+                        }
+                } catch (e: Throwable) {
+                    handleFirestoreError(e, OperationType.CREATE, path)
+                    onUnavailable()
+                }
+            }
     }
 
     fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {
@@ -163,3 +186,11 @@ class FirestoreCallSignalingService(private val context: Context) {
         awaitClose { reg.remove() }
     }
 }
+
+/**
+ * The name an invitation may carry: the displayName on the caller's own users document, or null when
+ * there is none to send. The rules refuse a call whose callerName does not equal that document's
+ * value, so a blank name is not a degraded invitation, it is a refused one.
+ */
+internal fun inviteCallerName(documentDisplayName: String?): String? =
+    documentDisplayName?.trim()?.takeIf { it.isNotBlank() }

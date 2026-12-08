@@ -1214,6 +1214,7 @@
     <string name="vm_call_already_active">يوجد اتصال نشط بالفعل</string>
     <string name="vm_call_audio_only_due_to_video_limits">تم التحويل إلى مكالمة صوتية فقط وفق حدود استهلاك الفيديو ⚙️</string>
     <string name="vm_call_media_service_unavailable">تعذر بدء المكالمة: خدمة الوسائط غير مهيأة على الخادم.</string>
+    <string name="vm_call_invite_unavailable">تعذر بدء المكالمة. حاول مرة أخرى.</string>
     <string name="vm_call_finish_current_first">يوجد اتصال نشط حالياً — أنهِ المكالمة الحالية أولاً.</string>
     <string name="vm_call_peer_left">غادر الطرف الآخر المكالمة — تم إغلاق الاتصال.</string>
     <string name="vm_call_max_duration_ended">تم إنهاء المكالمة تلقائياً للوصول إلى الحد الأقصى لمدة المكالمة الواحدة.</string>
