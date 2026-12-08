@@ -3460,7 +3460,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 bgColorHex = bgColor,
                 timestamp = System.currentTimeMillis()
             )
-            val res = repository.sendPrivateMessage(friendId, newMsg, text)
+            val res = repository.sendPrivateMessage(friendId, newMsg)
             if (res.isFailure) {
                 _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_message_send_failed)
             }
@@ -3582,9 +3582,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             localBitmap?.recycle()
             val res = repository.sendPrivateMessage(
                 friendId,
-                newMsg,
-                msg(R.string.vm_private_image_locked, newMsg.mediaPriceCoins)
-            )
+                newMsg)
             val finalUri = newMsg.mediaUri
             if (res.isSuccess && !finalUri.isNullOrBlank()) {
                 sentPaidMediaCache[newMsg.id] = finalUri
@@ -3666,9 +3664,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val res = repository.sendPrivateMessage(
                     friendId,
-                    newMsg,
-                    msg(R.string.vm_private_video_locked, newMsg.mediaPriceCoins)
-                )
+                    newMsg)
                 // A refused write here is the rules' price window saying no. Reporting it as a
                 // failed send hides the one thing the seller can fix (H31).
                 val sendError = res.exceptionOrNull()
@@ -3725,7 +3721,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 pendingMsg
             }
-            val res = repository.sendPrivateMessage(friendId, newMsg, msg(R.string.vm_voice_note_label_short, durationSec))
+            val res = repository.sendPrivateMessage(friendId, newMsg)
             _uiNotice.value = if (res.isSuccess) {
                 msg(R.string.vm_voice_note_sent_ok)
             } else {
@@ -3819,7 +3815,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         currentMap[friendId] = currentList + msg
         _privateChatMessages.value = currentMap
         viewModelScope.launch {
-            repository.sendPrivateMessage(friendId, msg, statusSummary)
+            repository.sendPrivateMessage(friendId, msg)
         }
     }
 

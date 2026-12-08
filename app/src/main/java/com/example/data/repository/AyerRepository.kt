@@ -2429,10 +2429,9 @@ open class AyerRepository(
 
     suspend fun sendPrivateMessage(
         friendUid: String,
-        message: com.example.data.model.PrivateChatMessage,
-        summaryPreview: String
+        message: com.example.data.model.PrivateChatMessage
     ): Result<com.example.data.model.PrivateChatMessage> {
-        val result = firestoreChatService.sendPrivateMessage(friendUid, message, summaryPreview)
+        val result = firestoreChatService.sendPrivateMessage(friendUid, message)
         if (result.isSuccess) {
             notifyPartnerOfNewMessage(friendUid, message)
         }

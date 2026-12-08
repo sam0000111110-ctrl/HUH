@@ -923,8 +923,7 @@ class FirestoreChatService(private val context: Context) {
 
     suspend fun sendPrivateMessage(
         friendUid: String,
-        message: com.example.data.model.PrivateChatMessage,
-        summaryPreview: String
+        message: com.example.data.model.PrivateChatMessage
     ): Result<com.example.data.model.PrivateChatMessage> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid() ?: return Result.failure(AyerError(R.string.err_auth_required_plain))
