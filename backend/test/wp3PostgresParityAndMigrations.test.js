@@ -1266,6 +1266,9 @@ function createStatefulPgHarness() {
     if (q.includes('daily_free_reward_cap_coins SET DEFAULT')) return { rowCount: 0, rows: [] };
 
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
+    // D5: the payout review reads the requester's account state before deciding. These harnesses
+    // model no deleted accounts, so the answer here is "not deleted".
+    if (q.startsWith('SELECT deleted_at FROM users WHERE uid = $1')) return { rowCount: 1, rows: [{ deleted_at: null }] };
 
     // H137: the gift path asks whether either side blocked the other, before anything moves. This
     // harness keeps no block rows, so the answer is "nobody blocked anybody".
