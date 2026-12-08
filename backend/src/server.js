@@ -25,6 +25,7 @@ import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
 import { adminLiveHostsLimit, listAdminLiveHosts } from './adminLiveHosts.js';
+import { isPlainUid } from './friendRequests.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
@@ -1423,12 +1424,34 @@ export function createCallServer({
       // typing: the recipient's card shows that name as the person's real profile, so a request
       // that carried a name the sender invented would be an impersonation path (H51). The only
       // field this route reads from the body is the target.
+      // Both identities in a friendship come from the profile documents, which only their owners
+      // may write. Shared by the request route and the accept/block/remove routes below.
+      const friendProfileIdentity = async (uid) => {
+        let fields = {};
+        try {
+          const doc = await adminBridge.getDocument({ path: `users/${uid}` });
+          if (doc?.exists) fields = doc.fields || {};
+        } catch {
+          fields = {};
+        }
+        return {
+          exists: Boolean(fields && Object.keys(fields).length > 0),
+          name: String(fields.displayName || '').trim().slice(0, 80),
+          country: String(fields.country || fields.countryCode || '').trim().slice(0, 80)
+        };
+      };
+
       if (method === 'POST' && pathname === '/api/friends/requests') {
         const body = await readJsonBody(req);
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
         const targetUid = String(body.targetUid || '').trim();
         if (!targetUid) {
           throw new CallEngineError('MISSING_TARGET', 'معرّف المستخدم مطلوب', 400);
+        }
+        // The Admin SDK does not escape a path segment, so the target must be a plain uid before
+        // it decides where the second write lands.
+        if (!isPlainUid(targetUid)) {
+          throw new CallEngineError('INVALID_FRIEND_TARGET', 'معرّف المستخدم غير صالح', 400);
         }
         if (targetUid === user.uid) {
           throw new CallEngineError('INVALID_FRIEND_TARGET', 'لا يمكن إرسال طلب صداقة لنفسك', 400);
@@ -1440,23 +1463,21 @@ export function createCallServer({
         if (myBlocks.includes(targetUid) || theirBlocks.includes(user.uid)) {
           throw new CallEngineError('FRIEND_REQUEST_BLOCKED', 'لا يمكن إرسال طلب صداقة لهذا المستخدم', 403);
         }
-        // Both identities come from the profile documents, which only their owners may write
-        // (firestore.rules, isSafeUserSelfCreate/isSafeUserSelfUpdate).
-        const profileIdentity = async (uid) => {
-          let fields = {};
-          try {
-            const doc = await adminBridge.getDocument({ path: `users/${uid}` });
-            if (doc?.exists) fields = doc.fields || {};
-          } catch {
-            fields = {};
-          }
-          return {
-            exists: Boolean(fields && Object.keys(fields).length > 0),
-            name: String(fields.displayName || '').trim().slice(0, 80),
-            country: String(fields.country || fields.countryCode || '').trim().slice(0, 80)
-          };
-        };
-        const [mine, theirs] = await Promise.all([profileIdentity(user.uid), profileIdentity(targetUid)]);
+        const existingOutgoing = await adminBridge.getDocument({ path: `users/${user.uid}/friends/${targetUid}` });
+        const existingStatus = existingOutgoing?.exists ? String(existingOutgoing.fields?.status || '') : '';
+        const [mine, theirs] = await Promise.all([friendProfileIdentity(user.uid), friendProfileIdentity(targetUid)]);
+        // A repeat request must not walk an accepted friendship back to pending: the write below
+        // merges status, so without this the second tap would undo the acceptance.
+        if (existingStatus === 'ACCEPTED') {
+          const myCountryAccepted = mine.country || 'العالم';
+          return sendJson(res, 200, {
+            ok: true,
+            targetUid,
+            duplicate: true,
+            status: 'ACCEPTED',
+            sender: { name: mine.name || String(user.name || '').trim().slice(0, 80) || 'مستخدم HUH', country: myCountryAccepted }
+          });
+        }
         if (!theirs.exists) {
           throw new CallEngineError('FRIEND_TARGET_NOT_FOUND', 'هذا المستخدم غير موجود', 404);
         }
@@ -1496,6 +1517,91 @@ export function createCallServer({
           // than the dialog's guess.
           sender: { name: myName, country: myCountry }
         });
+      }
+
+      // The rules no longer let a client write a friends document in either direction, so accept,
+      // block and remove live here: the actor is the token, the target is the body, and both copies
+      // are written from the profile documents. Declining a pending request and unfriending are the
+      // same action on both copies, which is why they share one route.
+      if (method === 'POST' && (
+        pathname === '/api/friends/accept' ||
+        pathname === '/api/friends/block' ||
+        pathname === '/api/friends/remove'
+      )) {
+        const body = await readJsonBody(req);
+        const targetUid = String(body.targetUid || '').trim();
+        if (!isPlainUid(targetUid)) {
+          throw new CallEngineError('INVALID_FRIEND_TARGET', 'معرّف المستخدم غير صالح', 400);
+        }
+        if (targetUid === user.uid) {
+          throw new CallEngineError('INVALID_FRIEND_TARGET', 'لا يمكن تنفيذ هذا الإجراء على حسابك', 400);
+        }
+        await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        const [myBlocks, theirBlocks] = await Promise.all([
+          activeLedger.getBlockedUsers(user.uid),
+          activeLedger.getBlockedUsers(targetUid)
+        ]);
+        const blocked = myBlocks.includes(targetUid) || theirBlocks.includes(user.uid);
+        const now = new Date();
+        const myDoc = await adminBridge.getDocument({ path: `users/${user.uid}/friends/${targetUid}` });
+        const theirDoc = await adminBridge.getDocument({ path: `users/${targetUid}/friends/${user.uid}` });
+        const myStatus = myDoc?.exists ? String(myDoc.fields?.status || '') : null;
+        const theirStatus = theirDoc?.exists ? String(theirDoc.fields?.status || '') : null;
+
+        if (pathname === '/api/friends/accept') {
+          // Checked again here, not only when the request was sent: a block placed while the
+          // request was pending has to stop the acceptance.
+          if (blocked) {
+            throw new CallEngineError('FRIEND_REQUEST_BLOCKED', 'لا يمكن قبول طلب صداقة لهذا المستخدم', 403);
+          }
+          if (myStatus !== 'PENDING_INCOMING' || theirStatus !== 'PENDING_OUTGOING') {
+            throw new CallEngineError('FRIEND_REQUEST_NOT_FOUND', 'لا يوجد طلب صداقة معلّق من هذا المستخدم', 409);
+          }
+          const mine = await friendProfileIdentity(user.uid);
+          await adminBridge.setDocument({
+            path: `users/${user.uid}/friends/${targetUid}`,
+            fields: { status: 'ACCEPTED', lastMessage: 'تم قبول الصداقة الآن', updatedAt: now }
+          });
+          await adminBridge.setDocument({
+            path: `users/${targetUid}/friends/${user.uid}`,
+            fields: {
+              name: mine.name || String(user.name || '').trim().slice(0, 80) || 'مستخدم HUH',
+              country: mine.country || 'العالم',
+              status: 'ACCEPTED',
+              lastMessage: 'تم قبول الصداقة الآن',
+              updatedAt: now
+            }
+          });
+          return sendJson(res, 200, { ok: true, targetUid, status: 'ACCEPTED' });
+        }
+
+        if (pathname === '/api/friends/block') {
+          await adminBridge.setDocument({
+            path: `users/${user.uid}/blocks/${targetUid}`,
+            fields: { blockedAt: now }
+          });
+          const writes = [];
+          if (myStatus) {
+            writes.push(adminBridge.setDocument({
+              path: `users/${user.uid}/friends/${targetUid}`,
+              fields: { status: 'BLOCKED', lastMessage: 'تم حظر المستخدم', updatedAt: now }
+            }));
+          }
+          if (theirStatus) {
+            writes.push(adminBridge.setDocument({
+              path: `users/${targetUid}/friends/${user.uid}`,
+              fields: { status: 'BLOCKED', lastMessage: 'تم حظر المستخدم', updatedAt: now }
+            }));
+          }
+          await Promise.all(writes);
+          return sendJson(res, 200, { ok: true, targetUid, status: 'BLOCKED' });
+        }
+
+        await Promise.all([
+          myStatus ? adminBridge.deleteDocument({ path: `users/${user.uid}/friends/${targetUid}` }) : Promise.resolve(),
+          theirStatus ? adminBridge.deleteDocument({ path: `users/${targetUid}/friends/${user.uid}` }) : Promise.resolve()
+        ]);
+        return sendJson(res, 200, { ok: true, targetUid, removed: true });
       }
 
       if (method === 'POST' && pathname === '/api/match/join') {

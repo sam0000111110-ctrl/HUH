@@ -176,12 +176,13 @@ service cloud.firestore {
       }
 
       match /friends/{friendId} {
+        // Read-only for clients. Every friends document is written by the server now, in both
+        // directions, from the profile documents: a client that writes the other party's copy can
+        // put a name it typed in it, or write it as ACCEPTED and forge the friendship. The Admin
+        // SDK bypasses these rules, which is why the endpoints are enough.
         allow list: if isOwner(userId) || isAdmin();
         allow get: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isAdmin();
-        allow create: if isAuthenticated() && (
-          isOwner(userId) || request.auth.uid == friendId
-        ) && request.resource.data.status in ['PENDING_INCOMING', 'PENDING_OUTGOING', 'ACCEPTED', 'BLOCKED'];
-        allow update, delete: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isAdmin();
+        allow write: if isAdmin();
       }
     }
 
