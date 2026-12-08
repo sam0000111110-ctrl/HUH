@@ -1,4 +1,4 @@
-# HUH — CI محلي + Self-Hosted Runner (WSL)
+# HUH — CI محلي (WSL)
 
 كل الأوامر دي بتتنفذ في نافذة *WSL* بس. الريبو بيعيش جوه WSL نفسه في `~/HUH`
 (أسرع بكتير في البناء من /mnt/c وبيريح قرص C). سحبة نضيفة أول مرة:
@@ -24,85 +24,15 @@ cd ~ && git clone https://github.com/sam0000111110-ctrl/HUH.git HUH && cd HUH
 و npm في volumes مسمّاة (huh-ci-gradle, huh-ci-npm)، حدود 4 أنوية و 8GB رام،
 ومفيش أي تثبيت على الويندوز أو WSL نفسه.
 
-## 2) الـ Self-Hosted Runner (وظايف GitHub تشتغل على جهازك)
+## 2) ليه مفيش self-hosted runner
 
-### خطوة مرة واحدة على موقع GitHub (مش ترمينال)
-1. اعمل Fine-grained PAT: صورتك ← Settings ← Developer settings ← Personal
-   access tokens ← Fine-grained tokens ← Generate new token
-   - Repository access: Only select repositories ← sam0000111110-ctrl/HUH
-   - Permissions ← Repository permissions ← Administration: Read and write
-2. فعّل حماية الـ PRs الخارجية: صفحة الريبو ← Settings ← Actions ← General ←
-   "Fork pull request workflows from outside collaborators" ← اختار
-   "Require approval for all external contributors" ← Save
+CI كله على GitHub-hosted (`ubuntu-latest`) ومفيش أي متغير يشغّل الوظايف على الجهاز. السبب إن
+الريبو عام: جيت هوب بينصح بعدم تشغيل self-hosted runners على ريبوهات عامة، لأن أي حد يعمل fork
+ويبعت PR يقدر يعدّل ملفات الـ workflow ويشغّل كود على جهازك.
 
-### أوامر WSL (بالترتيب)
-```bash
-cd ~/HUH && git pull origin main
-cp runner/.env.example runner/.env
-nano runner/.env        # الصق التوكن مكان paste_your_token_here واحفظ (Ctrl+O ثم Enter ثم Ctrl+X)
-docker compose -f runner/docker-compose.runner.yml up -d --build
-docker logs -f huh-ci-runner   # استنى سطر "Listening for Jobs" ثم اخرج بـ Ctrl+C
-```
-
-بعدها: صفحة الريبو ← Settings ← Secrets and variables ← Actions ← Variables ←
-عدّل `HUH_USE_LOCAL_RUNNER` وخليه `1`. من اللحظة دي كل CI بيشتغل على جهازك
-لما يكون الجهاز والكونتينر شغالين، وأي manual "Run workflow" بيفضل على
-جيت هوب.
-
-### إيقاف الـ runner
-```bash
-docker compose -f runner/docker-compose.runner.yml down
-```
-
-## ملاحظات
-- الـ runner ephemeral: كل job بيشتغل في كونتينر جديد نظيف وبيتمسح تسجيله بعدها.
-- لو الجهاز مقفول، وظايف GitHub بتستنى في الطابور لحد ما الجهاز والـ runner يرجعوا (~٢٤ ساعة).
-- الكونتينر مفيهوش وصول للهوست: مفيش mounts لأي فولدر من جهازك، مفيش docker socket، capabilities متشالة، وحدود للمعالج والرام.
-- خطوة "Docker build" في job الباكند بتتخطى على الـ runner المحلي (مفيش docker جوه الكونتينر عمدًا) وبتفضل شغالة على جيت هوب — ومحليًا بتنفذها `./scripts/ci-local.sh` على Docker بتاع WSL.
-- الـ runner بيعيش جنب الباكند المحلي وقاعدة البيانات (huh-local-backend و huh-local-db) من غير تعارض: مشروع compose مختلف (huh-ci)، شبكة منفصلة (huh-ci-net)، ومفيش أي بورتات مشتركة.
-- توقيع الـ release يفضل محلي زي ما هو (keystore read-only mount، الباسورد يتكتب وقت البناء) — منفصل عن الـ runner ده.
-
-## تحذير أمني: الريبو عام (public)
-
-جيت هوب بينصح بعدم تشغيل self-hosted runners على ريبوهات عامة: أي حد يعمل fork
-ويبعت PR يقدر يعدّل ملفات الـ workflow ويشغّل كود على جهازك. عشان كده في
-حمايتين متطبقين:
-
-**1) توجيه الوظايف في `.github/workflows/ci.yml`**
-الوظيفة تروح للـ runner المحلي بس لو **كل** الشروط دي متحققة:
-
-- المتغير `HUH_USE_LOCAL_RUNNER` قيمته `1`
-- مش manual "Run workflow"
-- اللي شغّلها مش `dependabot[bot]` (PRs التبعيات بتنفّذ كود من بره)
-- لو الحدث PR: الفرع جاي من نفس الريبو (head repo == this repo)، يعني مفيش fork
-
-أي حالة تانية — وأي PR من fork — بتشتغل على GitHub-hosted (`ubuntu-latest`).
-
-**2) إعدادات الريبو**
-Settings ← Actions ← General ← "Fork pull request workflows from outside
-collaborators" ← "Require approval for all external contributors". وصلاحية
-توكن الـ workflow على `read` بس، ومفيش صلاحية approve للـ PRs من التوكن.
-
-لو الريبو رجع private في يوم، الشرط الرابع (head repo) بيفضل مفيد كحماية زيادة.
-
-## 3) ترتيب التشغيل (Windows PowerShell + WSL) والرجوع لـ GitHub تلقائيا
-
-التوكن بتعمله انت بنفسك وبتكتبه في الملف على جهازك بس. ما تبعتوش في أي شات ولا تحطه في الريبو.
-- Fine-grained PAT على ريبو `sam0000111110-ctrl/HUH` فقط (مش اللي فيه مشروع تاني، ومش inconnect)، صلاحية Administration: Read and write، مدة انتهاء 30 يوم.
-- لو أي توكن اتبعت في شات، اعتبره اتسرب: امسحه من GitHub واعمل واحد جديد.
-
-1. PowerShell: `wsl` (يفتح WSL)
-2. WSL: `cd ~/HUH && git pull origin main`
-3. WSL: `cp runner/.env.example runner/.env && nano runner/.env` (الصق التوكن، احفظ)
-4. WSL: `docker compose -f runner/docker-compose.runner.yml up -d --build` ثم `docker logs -f huh-ci-runner` لحد "Listening for Jobs"
-5. على GitHub: Settings، Actions، General، "Fork pull request workflows from outside collaborators" = Require approval for all external contributors
-6. على GitHub: Settings، Secrets and variables، Actions، Variables: `HUH_USE_LOCAL_RUNNER` = `1`
-
-للرجوع لـ GitHub فورا: غيّر `HUH_USE_LOCAL_RUNNER` لـ `0` (وبعدها `docker compose -f runner/docker-compose.runner.yml down` لو عايز توقف الكونتينر).
-
-لو الجهاز اتقفل والمتغير `1`: الـ workflow اسمه `CI fallback` بيشتغل على GitHub كل 10 دقايق، ولو لقى job مستني الـ runner أكتر من 10 دقايق بيلغي الـ run ويشغّل نفس الـ CI على GitHub، فـ "CI gate" بيطلع نتيجته على نفس الـ commit. ده اتكتب لكن لسه ما اتجربش فعليا.
-
-العزل: الكونتينر مالوش أي mount (لا oozox ولا classify-app ولا keystore ولا docker socket)، الـ PRs من fork وDependabot وأي تشغيل يدوي بتروح GitHub دايما.
+اللي بيشتغل على جهازك هو `./scripts/ci-local.sh` (القسم 1)، وده أمر انت بتشغله بنفسك قبل ما
+تبعت، مش وظيفة GitHub. الفحوص اللي بتحكم على الـ PR هي بس اللي في `ci.yml` و
+`call-reliability.yml`.
 
 ## قبل ما تقرا "no checks yet" على إنه "مستني"
 
