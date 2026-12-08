@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import com.example.NotificationNav
 import com.example.R
 
 /**
@@ -132,7 +133,7 @@ class StreamForegroundService : Service() {
     private fun buildNotification(): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TO", "active_stream")
+            putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_ACTIVE_STREAM)
         }
         val openPending = PendingIntent.getActivity(
             this,

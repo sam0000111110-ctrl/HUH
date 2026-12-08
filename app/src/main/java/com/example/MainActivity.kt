@@ -49,8 +49,67 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AyerPrimary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val TOKEN_REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000L
+
+/**
+ * Where a notification tap asked the app to open.
+ *
+ * The notifications have written a target into the launcher intent for a long time and nothing
+ * ever read it, so every tap - a chat message, a mission reminder, an admin call notice, a
+ * running call or stream - opened the app on whatever screen it was last left on, or on the
+ * first tab after a cold start. The activity reads the target in [MainActivity.onCreate] and
+ * [MainActivity.onNewIntent] and leaves it here; the screen tree applies it once it is up.
+ *
+ * The activity is exported - it is the launcher - so any app on the device can start it with a
+ * target of its choosing. That is why the targets are a closed set, why the chat target carries
+ * only a partner id that still has to match a friend already in the list, and why the admin
+ * target is only honoured for an agent account. A stranger can ask for a screen; it cannot ask
+ * for data or for another account's conversation.
+ */
+object NotificationNav {
+    const val EXTRA_NAVIGATE_TO = "EXTRA_NAVIGATE_TO"
+    const val EXTRA_CHAT_PARTNER_ID = "EXTRA_CHAT_PARTNER_ID"
+
+    const val TARGET_CHAT = "chat"
+    const val TARGET_MISSIONS = "missions"
+    const val TARGET_INCOMING_CALL = "incoming_call"
+    const val TARGET_CALL_ADMIN = "call_admin"
+    const val TARGET_ACTIVE_CALL = "active_call"
+    const val TARGET_ACTIVE_STREAM = "active_stream"
+
+    private val knownTargets = setOf(
+        TARGET_CHAT,
+        TARGET_MISSIONS,
+        TARGET_INCOMING_CALL,
+        TARGET_CALL_ADMIN,
+        TARGET_ACTIVE_CALL,
+        TARGET_ACTIVE_STREAM
+    )
+
+    data class Request(val target: String, val chatPartnerId: String?)
+
+    private val _request = MutableStateFlow<Request?>(null)
+    val request: StateFlow<Request?> = _request.asStateFlow()
+
+    /** Reads the target out of an intent. Unknown or blank targets are ignored, not stored. */
+    fun requestFrom(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_NAVIGATE_TO)?.trim().orEmpty()
+        if (target !in knownTargets) return
+        val partnerId = intent?.getStringExtra(EXTRA_CHAT_PARTNER_ID)?.trim()?.takeIf { it.isNotEmpty() }
+        _request.value = Request(target = target, chatPartnerId = partnerId)
+    }
+
+    /** Reads and clears the pending request, so one tap is never applied twice. */
+    fun consume(): Request? {
+        val pending = _request.value
+        if (pending != null) _request.value = null
+        return pending
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var lastForcedTokenRefreshMs = 0L
@@ -59,6 +118,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
         handleCallIntent(intent)
+        // Only on a fresh start: a recreated activity gets the same intent back and would
+        // navigate a second time for a tap the user already made.
+        if (savedInstanceState == null) NotificationNav.requestFrom(intent)
         enableEdgeToEdge()
 
         val preferencesStore = AppPreferencesStore(applicationContext)
@@ -111,6 +173,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleCallIntent(intent)
+        NotificationNav.requestFrom(intent)
     }
 
     /**
