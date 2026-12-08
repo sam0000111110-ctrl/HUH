@@ -664,7 +664,24 @@ export function createCallServer({
       // everyone rather than only to the two people involved.
       if (method === 'GET' && pathname === '/api/gifts') {
         res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
-        return sendJson(res, 200, { gifts: await (await getLedger()).getGiftCatalog() });
+        const giftsLedger = await getLedger();
+        // The caller's own price, not the list price: the app used to recompute the rank
+        // discount with its own copy of the arithmetic, so it could show a number the ledger
+        // would not charge. Both now come from giftPriceForUser.
+        //
+        // This route is served before the handler authenticates, and it stays public: a caller
+        // with no valid token gets the list prices rather than a 401.
+        let giftViewer = null;
+        try {
+          giftViewer = await authenticateRequest(req, env, tokenVerifier);
+        } catch {
+          giftViewer = null;
+        }
+        const giftDiscountPercent = giftViewer ? await giftsLedger.getGiftDiscountPercent(giftViewer.uid) : 0;
+        return sendJson(res, 200, {
+          gifts: await giftsLedger.getGiftCatalog({ discountPercent: giftDiscountPercent }),
+          giftDiscountPercent
+        });
       }
 
       if (method === 'GET' && pathname === '/api/gifts/feed') {

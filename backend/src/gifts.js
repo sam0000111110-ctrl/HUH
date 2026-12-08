@@ -74,6 +74,21 @@ export function normalizeGiftCatalog(entries) {
 }
 
 /**
+ * The price this user actually pays for a gift: the list price less their rank discount.
+ *
+ * One function, because two places need the same number - the ledger charges it and the gift
+ * list publishes it. The app used to recompute the discount with its own copy of this
+ * arithmetic, so a change to the rule could show one price and charge another.
+ */
+export function giftPriceForUser({ listCoinsCost, discountPercent = 0 }) {
+  const list = Number(listCoinsCost);
+  if (!Number.isFinite(list) || list <= 0) return 0;
+  const percent = Math.max(0, Math.min(100, Math.floor(Number(discountPercent) || 0)));
+  if (percent === 0) return list;
+  return Math.max(GIFT_LIMITS.minCoinsCost, list - Math.floor((list * percent) / 100));
+}
+
+/**
  * Price a gift from the live catalog. This is the only place a gift price is decided, so
  * the ledger and the admin panel can never disagree about what a gift costs.
  */
