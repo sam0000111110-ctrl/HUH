@@ -457,8 +457,20 @@ test("Matches and streams enforce participant and host ownership boundaries", as
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
   const now = new Date(Date.now() - 1000);
 
-  await assertSucceeds(
-    aliceDb.collection("matches").doc("match_1").set({
+  // A match is server-owned now: the queue writes it with the Admin SDK, so it is seeded the way the
+  // server writes it, and a client create is refused. This test used to assert the client create
+  // succeeded; that pinned behaviour is changed on purpose, because the app never creates a match -
+  // it only opens one by an id the server gave it.
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("matches").doc("match_1").set({
+      participantIds: [ALICE_UID, BOB_UID],
+      chatType: "VIDEO",
+      status: "ACTIVE",
+      createdAt: now,
+    });
+  });
+  await assertFails(
+    aliceDb.collection("matches").doc("match_2").set({
       participantIds: [ALICE_UID, BOB_UID],
       chatType: "VIDEO",
       status: "ACTIVE",

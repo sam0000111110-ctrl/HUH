@@ -37,6 +37,7 @@ async function check(label, expect, fn) {
       senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB], text: "hi", timestamp: new Date(),
     });
     await setDoc(doc(s, "streams", "s1"), { hostId: ALICE, title: "Live", status: "LIVE" });
+    await setDoc(doc(s, "users", ALICE, "activity", "a1"), { kind: "ONLINE", at: new Date() });
   });
 
   const chatId = [ALICE, BOB].sort().join("_");
@@ -132,6 +133,21 @@ async function check(label, expect, fn) {
   await check("after deleting it, carol posts a stream message under alice's name", false, () =>
     setDoc(doc(db(CAROL), "streams", "s1", "messages", "sm2"), {
       senderId: CAROL, senderName: "Alice", originalText: "I am alice", timestamp: new Date(),
+    }));
+
+  // Badges are public on purpose; activity is not. Nothing writes it yet, so this row is what keeps
+  // the day something does from turning it into a public presence feed by accident.
+  await check("stranger reads another user's activity", false, () =>
+    getDoc(doc(db(CAROL), "users", ALICE, "activity", "a1")));
+  await check("owner reads their own activity", true, () =>
+    getDoc(doc(db(ALICE), "users", ALICE, "activity", "a1")));
+
+  // participantIds is the read authorization for every message and the sender writes it, so its
+  // shape is pinned to the sender and the recipient. This row is the one that matters: a sender who
+  // adds a third party to their own message hands that party the whole chat.
+  await check("sender adds a third party to their own message", false, () =>
+    setDoc(doc(db(ALICE), "private_chats", chatId, "messages", "m_third"), {
+      senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB, CAROL], text: "hi", timestamp: new Date()
     }));
 
   const surprises = results.filter((r) => r.verdict === "SURPRISE");
