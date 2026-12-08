@@ -119,6 +119,13 @@ val SupportedSocialMediaPlatforms = listOf(
 )
 
 /**
+ * The link the share sheet is allowed to hand out: the server's own, trimmed, or nothing at all.
+ * A blank or missing link is not replaced with anything - a made-up address is worse than no share.
+ */
+internal fun streamShareLink(shareUrl: String?): String? =
+    shareUrl?.trim()?.takeIf { it.isNotBlank() && it.startsWith("https://") }
+
+/**
  * Social Sharing Bottom Sheet for Live Streams.
  * Allows instant direct sharing to social media apps, copying the stream link,
  * and standard Android Sharesheet fallback.
@@ -133,8 +140,9 @@ fun LiveStreamShareSheet(
     val coroutineScope = rememberCoroutineScope()
     var isCopied by remember { mutableStateOf(false) }
 
-    val streamShareUrl = "https://ayer.app/live/${stream.id}"
-    val shareMessageText = stringResource(R.string.share_message, stream.hostName, stream.title, streamShareUrl)
+    // Only a link the server issued. This used to be assembled here from a hardcoded domain and
+    // an unencoded stream id, so every share handed out an address nothing had verified.
+    val streamShareUrl = streamShareLink(stream.shareUrl)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -242,6 +250,23 @@ fun LiveStreamShareSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            val shareUrl = streamShareUrl
+            if (shareUrl == null) {
+                // No server link: say so, and offer nothing that would spread a made-up address.
+                Text(
+                    text = stringResource(R.string.share_link_unavailable),
+                    fontSize = 12.sp,
+                    color = Color(0xFF94A3B8),
+                    modifier = Modifier.testTag("share_link_unavailable")
+                )
+            } else {
+            val shareMessageText = stringResource(
+                R.string.share_message,
+                stream.hostName,
+                stream.title,
+                shareUrl
+            )
+
             // Social Media Platforms Horizontal List
             Text(
                 text = stringResource(R.string.share_direct_apps),
@@ -265,7 +290,7 @@ fun LiveStreamShareSheet(
                                     context = context,
                                     platform = platform,
                                     textToShare = shareMessageText,
-                                    streamUrl = streamShareUrl
+                                    streamUrl = shareUrl
                                 )
                                 onDismiss()
                             }
@@ -311,7 +336,7 @@ fun LiveStreamShareSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .clickable {
-                        copyStreamLink(context, streamShareUrl)
+                        copyStreamLink(context, shareUrl)
                         isCopied = true
                         coroutineScope.launch {
                             delay(2500)
@@ -345,7 +370,7 @@ fun LiveStreamShareSheet(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = streamShareUrl,
+                            text = shareUrl,
                             fontSize = 12.sp,
                             color = if (isCopied) Color(0xFF00E676) else Color(0xFFE2E8F0),
                             maxLines = 1,
@@ -405,6 +430,8 @@ fun LiveStreamShareSheet(
                         fontWeight = FontWeight.Medium
                     )
                 }
+            }
+
             }
 
             Spacer(modifier = Modifier.height(24.dp))

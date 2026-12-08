@@ -1538,8 +1538,6 @@
     <!-- No server link for this profile: the QR code and the share action are not offered. -->
     <string name="profile_link_unavailable">आपकी प्रोफ़ाइल के लिए अभी कोई लिंक उपलब्ध नहीं है।</string>
     <string name="profile_share_text">🌟 HUH प्रोफ़ाइल | डेटिंग और लाइव स्ट्रीमिंग\n━━━━━━━━━━━━━━━━━━━━\n👤 नाम: %1$s\n🎖️ स्तर: Lv.%2$d (%3$s)\n👑 रैंक: %4$s\n📍 देश: %5$s\n💎 पॉइंट बैलेंस: %6$d पॉइंट\n🔥 दैनिक सिलसिला: लगातार %7$d दिन\n🌐 आमंत्रण कोड: %8$s\n\nलाइव स्ट्रीमिंग और चैट के लिए HUH से जुड़ें:\n%9$s</string>
-
-    <string name="profile_share_text_no_rank">🌟 HUH प्रोफ़ाइल | डेटिंग और लाइव स्ट्रीमिंग\n━━━━━━━━━━━━━━━━━━━━\n👤 नाम: %1$s\n🎖️ स्तर: Lv.%2$d (%3$s)\n📍 देश: %4$s\n💎 पॉइंट बैलेंस: %5$d पॉइंट\n🔥 दैनिक सिलसिला: लगातार %6$d दिन\n🌐 आमंत्रण कोड: %7$s\n\nलाइव स्ट्रीमिंग और चैट के लिए HUH से जुड़ें:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play इस डिवाइस पर अभी उपलब्ध नहीं है। आधिकारिक सत्यापन के बिना पॉइंट नहीं भरे जा सकते।</string>
     <string name="err_play_price_loading">Google Play से पैक (%1$s) की कीमतें लोड हो रही हैं। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="err_play_payment_sheet_failed">भुगतान विंडो नहीं खुल सकी (%1$s)</string>
@@ -1601,6 +1599,8 @@
     <string name="vm_gifts_saved">उपहार की कीमतें सहेजी गईं ✅</string>
     <string name="vm_gifts_save_failed">उपहार सहेजे नहीं जा सके</string>
     <string name="vm_gifts_super_admin_only">केवल सुपर एडमिन उपहार बदल सकता है</string>
+    <string name="share_link_unavailable">इस स्ट्रीम के लिए अभी कोई लिंक उपलब्ध नहीं है।</string>
+    <string name="profile_share_text_no_rank">🌟 HUH प्रोफ़ाइल | डेटिंग और लाइव स्ट्रीमिंग\n━━━━━━━━━━━━━━━━━━━━\n👤 नाम: %1$s\n🎖️ स्तर: Lv.%2$d (%3$s)\n📍 देश: %4$s\n💎 पॉइंट बैलेंस: %5$d पॉइंट\n🔥 दैनिक सिलसिला: लगातार %6$d दिन\n🌐 आमंत्रण कोड: %7$s\n\nलाइव स्ट्रीमिंग और चैट के लिए HUH से जुड़ें:\n%8$s</string>
     <string name="report_submit_failed">रिपोर्ट नहीं भेजी गई। अपना कनेक्शन जाँचें और फिर से प्रयास करें।</string>
     <string name="vm_translate_skipped_empty">अनुवाद करने के लिए कुछ नहीं है।</string>
     <string name="vm_translate_failed_offline">अनुवाद सेवा तक नहीं पहुंचा जा सका।</string>

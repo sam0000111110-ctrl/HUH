@@ -1538,8 +1538,6 @@
     <!-- No server link for this profile: the QR code and the share action are not offered. -->
     <string name="profile_link_unavailable">Todavía no hay un enlace disponible para tu perfil.</string>
     <string name="profile_share_text">🌟 Perfil de HUH | Citas y transmisión en vivo\n━━━━━━━━━━━━━━━━━━━━\n👤 Nombre: %1$s\n🎖️ Nivel: Lv.%2$d (%3$s)\n👑 Rango: %4$s\n📍 País: %5$s\n💎 Saldo de puntos: %6$d puntos\n🔥 Racha diaria: %7$d días seguidos\n🌐 Código de invitación: %8$s\n\nÚnete a HUH para transmisiones en vivo y chats:\n%9$s</string>
-
-    <string name="profile_share_text_no_rank">🌟 Perfil de HUH | Citas y transmisión en vivo\n━━━━━━━━━━━━━━━━━━━━\n👤 Nombre: %1$s\n🎖️ Nivel: Lv.%2$d (%3$s)\n📍 País: %4$s\n💎 Saldo de puntos: %5$d puntos\n🔥 Racha diaria: %6$d días seguidos\n🌐 Código de invitación: %7$s\n\nÚnete a HUH para transmisiones en vivo y chats:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play no está disponible en este dispositivo ahora mismo. No se pueden recargar puntos sin verificación oficial.</string>
     <string name="err_play_price_loading">Cargando los precios del paquete (%1$s) desde Google Play. Inténtalo en un momento.</string>
     <string name="err_play_payment_sheet_failed">No se pudo abrir la ventana de pago (%1$s)</string>
@@ -1601,6 +1599,8 @@
     <string name="vm_gifts_saved">Precios de regalos guardados ✅</string>
     <string name="vm_gifts_save_failed">No se pudieron guardar los regalos</string>
     <string name="vm_gifts_super_admin_only">Solo un superadministrador puede editar regalos</string>
+    <string name="share_link_unavailable">Todavía no hay un enlace disponible para este directo.</string>
+    <string name="profile_share_text_no_rank">🌟 Perfil de HUH | Citas y transmisión en vivo\n━━━━━━━━━━━━━━━━━━━━\n👤 Nombre: %1$s\n🎖️ Nivel: Lv.%2$d (%3$s)\n📍 País: %4$s\n💎 Saldo de puntos: %5$d puntos\n🔥 Racha diaria: %6$d días seguidos\n🌐 Código de invitación: %7$s\n\nÚnete a HUH para transmisiones en vivo y chats:\n%8$s</string>
     <string name="report_submit_failed">El informe no se envió. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="vm_translate_skipped_empty">No hay nada que traducir.</string>
     <string name="vm_translate_failed_offline">No se pudo contactar con el servicio de traducción.</string>

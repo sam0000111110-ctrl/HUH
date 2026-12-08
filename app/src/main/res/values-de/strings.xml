@@ -1538,8 +1538,6 @@
     <!-- No server link for this profile: the QR code and the share action are not offered. -->
     <string name="profile_link_unavailable">Für dein Profil ist noch kein Link verfügbar.</string>
     <string name="profile_share_text">🌟 HUH-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n👑 Rang: %4$s\n📍 Land: %5$s\n💎 Punktestand: %6$d Punkte\n🔥 Tages-Serie: %7$d Tage in Folge\n🌐 Einladungscode: %8$s\n\nKomm zu HUH für Live-Streams und Chats:\n%9$s</string>
-
-    <string name="profile_share_text_no_rank">🌟 HUH-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n📍 Land: %4$s\n💎 Punktestand: %5$d Punkte\n🔥 Tages-Serie: %6$d Tage in Folge\n🌐 Einladungscode: %7$s\n\nKomm zu HUH für Live-Streams und Chats:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play ist auf diesem Gerät gerade nicht verfügbar. Punkte können ohne offizielle Prüfung nicht aufgeladen werden.</string>
     <string name="err_play_price_loading">Die Preise für das Paket (%1$s) werden von Google Play geladen. Versuch es gleich noch einmal.</string>
     <string name="err_play_payment_sheet_failed">Das Zahlungsfenster konnte nicht geöffnet werden (%1$s)</string>
@@ -1601,6 +1599,8 @@
     <string name="vm_gifts_saved">Geschenkpreise gespeichert ✅</string>
     <string name="vm_gifts_save_failed">Geschenke konnten nicht gespeichert werden</string>
     <string name="vm_gifts_super_admin_only">Nur ein Super-Admin kann Geschenke bearbeiten</string>
+    <string name="share_link_unavailable">Für diesen Stream ist noch kein Link verfügbar.</string>
+    <string name="profile_share_text_no_rank">🌟 HUH-Profil | Dating und Live-Streaming\n━━━━━━━━━━━━━━━━━━━━\n👤 Name: %1$s\n🎖️ Level: Lv.%2$d (%3$s)\n📍 Land: %4$s\n💎 Punktestand: %5$d Punkte\n🔥 Tages-Serie: %6$d Tage in Folge\n🌐 Einladungscode: %7$s\n\nKomm zu HUH für Live-Streams und Chats:\n%8$s</string>
     <string name="report_submit_failed">Der Bericht wurde nicht gesendet. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="vm_translate_skipped_empty">Es gibt nichts zu übersetzen.</string>
     <string name="vm_translate_failed_offline">Der Übersetzungsdienst war nicht erreichbar.</string>

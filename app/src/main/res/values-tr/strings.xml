@@ -1538,8 +1538,6 @@
     <!-- No server link for this profile: the QR code and the share action are not offered. -->
     <string name="profile_link_unavailable">Profiliniz için henüz bir bağlantı yok.</string>
     <string name="profile_share_text">🌟 HUH profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n👑 Rütbe: %4$s\n📍 Ülke: %5$s\n💎 Puan bakiyesi: %6$d puan\n🔥 Günlük seri: %7$d gün üst üste\n🌐 Davet kodu: %8$s\n\nCanlı yayın ve sohbet için HUH\'e katıl:\n%9$s</string>
-
-    <string name="profile_share_text_no_rank">🌟 HUH profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n📍 Ülke: %4$s\n💎 Puan bakiyesi: %5$d puan\n🔥 Günlük seri: %6$d gün üst üste\n🌐 Davet kodu: %7$s\n\nCanlı yayın ve sohbet için HUH\'e katıl:\n%8$s</string>
     <string name="err_play_store_unavailable_coins">Google Play şu anda bu cihazda kullanılamıyor. Resmi doğrulama olmadan puan yüklenemez.</string>
     <string name="err_play_price_loading">Paket (%1$s) fiyatları Google Play\'den yükleniyor. Birazdan tekrar dene.</string>
     <string name="err_play_payment_sheet_failed">Ödeme penceresi açılamadı (%1$s)</string>
@@ -1601,6 +1599,8 @@
     <string name="vm_gifts_saved">Hediye fiyatları kaydedildi ✅</string>
     <string name="vm_gifts_save_failed">Hediyeler kaydedilemedi</string>
     <string name="vm_gifts_super_admin_only">Hediyeleri yalnızca süper yönetici düzenleyebilir</string>
+    <string name="share_link_unavailable">Bu yayın için henüz bir bağlantı yok.</string>
+    <string name="profile_share_text_no_rank">🌟 HUH profili | Tanışma ve canlı yayın\n━━━━━━━━━━━━━━━━━━━━\n👤 Ad: %1$s\n🎖️ Seviye: Lv.%2$d (%3$s)\n📍 Ülke: %4$s\n💎 Puan bakiyesi: %5$d puan\n🔥 Günlük seri: %6$d gün üst üste\n🌐 Davet kodu: %7$s\n\nCanlı yayın ve sohbet için HUH\'e katıl:\n%8$s</string>
     <string name="report_submit_failed">Bildirim gönderilemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="vm_translate_skipped_empty">Çevrilecek bir şey yok.</string>
     <string name="vm_translate_failed_offline">Çeviri hizmetine ulaşılamadı.</string>
