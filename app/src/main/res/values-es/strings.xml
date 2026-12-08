@@ -1266,6 +1266,7 @@
     <string name="vm_friend_request_send_failed">No se pudo enviar la solicitud de amistad</string>
     <string name="vm_image_send_failed">No se pudo enviar la imagen.</string>
     <string name="vm_video_send_failed">No se pudo enviar el vídeo.</string>
+    <string name="vm_video_price_refused">Un vídeo de pago debe costar entre %1$d y %2$d monedas. Cambia el precio y envía otra vez.</string>
     <string name="vm_voice_note_send_failed">No se pudo enviar la nota de voz.</string>
     <string name="vm_call_status_verifying_policy">Comprobando la política y preparando la conexión...</string>
     <string name="vm_call_status_ringing">Llamando a %1$s...</string>

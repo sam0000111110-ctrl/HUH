@@ -29,7 +29,46 @@ internal const val MAX_VOICE_NOTE_BASE64_CHARS = 700_000
 internal const val MAX_MATCH_POLL_FAILURES = 5
 
 /** Mirrors `MAX_PAID_MEDIA_COINS` on the server: the most a seller can charge for one image. */
+internal const val MIN_PAID_MEDIA_PRICE_COINS = 1
+
+/** The chat-media ceiling: `firestore.rules` refuses a chat write outside 1..1000. */
 internal const val MAX_PAID_MEDIA_PRICE_COINS = 1000
+
+/**
+ * H31. A paid video has its own window, and it is not the chat-media window. The listing rule in
+ * `firestore.rules` carries 50..600 as literals copied from the backend's own bounds
+ * (`backend/src/paidVideo.js:45` and `:31`, overridable with PAID_VIDEO_MIN_PRICE_COINS and
+ * PAID_VIDEO_MAX_PRICE_COINS), and the unlock enforces the same bounds at `routes/wallet.js:267`.
+ * A price outside them lists a video nobody can unlock, so the seller is told here instead.
+ */
+internal const val MIN_PAID_VIDEO_PRICE_COINS = 50
+internal const val MAX_PAID_VIDEO_PRICE_COINS = 600
+
+/** The window a price must sit in, for the media being sold. One place, both callers. */
+internal fun paidMediaPriceBounds(isVideo: Boolean): IntRange =
+    if (isVideo) MIN_PAID_VIDEO_PRICE_COINS..MAX_PAID_VIDEO_PRICE_COINS
+    else MIN_PAID_MEDIA_PRICE_COINS..MAX_PAID_MEDIA_PRICE_COINS
+
+/**
+ * H31. A write refused by the rules reads as PERMISSION_DENIED, which is the same shape as "you
+ * may not write here at all". The paid-media write is the one place where the rule encodes a price
+ * window, so a refusal there is reported as a price problem rather than as a failed send.
+ */
+internal fun isFirestorePermissionDenied(error: Throwable?): Boolean {
+    var current: Throwable? = error
+    var hops = 0
+    while (current != null && hops < 8) {
+        val message = current.message.orEmpty()
+        if (message.contains("PERMISSION_DENIED", ignoreCase = true) ||
+            message.contains("Missing or insufficient permissions", ignoreCase = true)
+        ) {
+            return true
+        }
+        current = current.cause
+        hops++
+    }
+    return false
+}
 
 /**
  * How many creators one leaderboard read asks for. The server clamps it again, so a modified

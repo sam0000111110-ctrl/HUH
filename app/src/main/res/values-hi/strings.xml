@@ -1266,6 +1266,7 @@
     <string name="vm_friend_request_send_failed">मित्र अनुरोध नहीं भेजा जा सका</string>
     <string name="vm_image_send_failed">तस्वीर नहीं भेजी जा सकी।</string>
     <string name="vm_video_send_failed">वीडियो नहीं भेजा जा सका।</string>
+    <string name="vm_video_price_refused">पेड वीडियो की कीमत %1$d से %2$d सिक्कों के बीच होनी चाहिए। कीमत बदलकर फिर भेजें।</string>
     <string name="vm_voice_note_send_failed">वॉइस नोट नहीं भेजा जा सका।</string>
     <string name="vm_call_status_verifying_policy">नीति जाँची जा रही है और कनेक्शन तैयार हो रहा है...</string>
     <string name="vm_call_status_ringing">%1$s के पास रिंग हो रही है...</string>

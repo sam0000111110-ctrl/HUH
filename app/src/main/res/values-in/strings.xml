@@ -1266,6 +1266,7 @@
     <string name="vm_friend_request_send_failed">Permintaan pertemanan tidak bisa dikirim</string>
     <string name="vm_image_send_failed">Gambar tidak bisa dikirim.</string>
     <string name="vm_video_send_failed">Video tidak bisa dikirim.</string>
+    <string name="vm_video_price_refused">Harga video berbayar harus antara %1$d dan %2$d koin. Ubah harga lalu kirim lagi.</string>
     <string name="vm_voice_note_send_failed">Pesan suara tidak bisa dikirim.</string>
     <string name="vm_call_status_verifying_policy">Memeriksa kebijakan dan menyiapkan koneksi...</string>
     <string name="vm_call_status_ringing">Berdering di %1$s...</string>

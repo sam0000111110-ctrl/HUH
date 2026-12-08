@@ -3481,9 +3481,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _uiNotice.value = msg(R.string.vm_video_too_large)
                     return@launch
                 }
+                // H31: a video is priced by the video's own window (50..600), not the chat-media
+                // one. A price outside it listed a clip whose every unlock the server refuses.
+                val videoPriceBounds = paidMediaPriceBounds(isVideo = true)
                 val pendingMsg = PrivateChatMessage(
                     senderId = myUid.ifBlank { "me" },
-                    mediaPriceCoins = priceCoins.coerceIn(1, MAX_PAID_MEDIA_PRICE_COINS),
+                    mediaPriceCoins = priceCoins.coerceIn(videoPriceBounds.first, videoPriceBounds.last),
                     isUnlocked = false,
                     unlockProgress = 0f,
                     mediaKind = "video",
@@ -3516,10 +3519,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     newMsg,
                     msg(R.string.vm_private_video_locked, newMsg.mediaPriceCoins)
                 )
-                _uiNotice.value = if (res.isSuccess) {
-                    msg(R.string.vm_private_video_sent, newMsg.mediaPriceCoins)
-                } else {
-                    noticeFor(res.exceptionOrNull(), R.string.vm_video_send_failed)
+                // A refused write here is the rules' price window saying no. Reporting it as a
+                // failed send hides the one thing the seller can fix (H31).
+                val sendError = res.exceptionOrNull()
+                _uiNotice.value = when {
+                    res.isSuccess -> msg(R.string.vm_private_video_sent, newMsg.mediaPriceCoins)
+                    isFirestorePermissionDenied(sendError) -> msg(
+                        R.string.vm_video_price_refused,
+                        MIN_PAID_VIDEO_PRICE_COINS,
+                        MAX_PAID_VIDEO_PRICE_COINS
+                    )
+                    else -> noticeFor(sendError, R.string.vm_video_send_failed)
                 }
             } finally {
                 outDir.deleteRecursively()
