@@ -144,6 +144,30 @@ export function createAppCheckVerifier({
   };
 }
 
+/**
+ * One line for a production boot with App Check not enforcing.
+ *
+ * The app refuses to send without a token, so it looks protected from the client side, but the
+ * server does not verify that token unless the mode says enforce. The device cap, the free-coin
+ * ceilings and push registration all rest on a claim nothing checks. This does not change the
+ * default: enforcing before Play Integrity is registered in Play Console would refuse every money
+ * route at launch, and that registration is Sam's step. It makes the state impossible to miss
+ * instead of quiet.
+ */
+export function appCheckBootWarning({ mode, nodeEnv = '' } = {}) {
+  const resolved = mode || APP_CHECK_MODES.OFF;
+  if (String(nodeEnv || '').toLowerCase() !== 'production') return null;
+  if (resolved === APP_CHECK_MODES.ENFORCE) return null;
+  return JSON.stringify({
+    level: 'warn',
+    msg: 'app_check_not_enforcing',
+    mode: resolved,
+    advisory: ['device cap', 'free-coin ceilings', 'push registration'],
+    detail: 'The app sends an App Check token and the server does not verify it, so these limits rest on a claim nothing checks.',
+    howToEnable: 'Register Play Integrity in Play Console, then set APP_CHECK_MODE=enforce. Money routes can ramp first with APP_CHECK_MONEY_MODE=enforce.'
+  });
+}
+
 /** Paths that cannot carry an App Check token because a provider calls them. */
 export function isAppCheckExemptPath(pathname) {
   return (

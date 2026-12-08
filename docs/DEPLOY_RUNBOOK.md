@@ -53,7 +53,9 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 ### 1d. Flags that stay off until you turn them on
 
-`PAYOUTS_ENABLED`, `MISSION_REWARDS_ENABLED`, `PAID_MEDIA_ENABLED`, `AGENCIES_ENABLED` are all `false` in `.env.example` and every flag is off unless the environment turns it on. `APP_CHECK_MODE=off` belongs here too. The admin live-hosts picker is off in the same way: while its flag is off the route answers 503 and the app hides the entry point.
+`PAYOUTS_ENABLED`, `MISSION_REWARDS_ENABLED`, `PAID_MEDIA_ENABLED`, `AGENCIES_ENABLED` are all `false` in `.env.example` and every flag is off unless the environment turns it on. `APP_CHECK_MODE=off` belongs here too.
+
+**Turning App Check on is a deploy step, not a default.** While `APP_CHECK_MODE` is `off` or `shadow`, the app still sends an App Check token and still refuses to send without one, but the server does not verify it, so three limits are advisory rather than enforced: the per-device cap, the free-coin ceilings, and push registration. A production boot says so: the journal carries one `app_check_not_enforcing` warning naming those three and the current mode, and the boot summary line reads `App Check: off (advisory: ...)` or `shadow`. To enforce it: register the app with Play Integrity in Play Console (`docs/PLAY_INTEGRITY.md`), ship a build that carries the token, then set `APP_CHECK_MODE=enforce` - or ramp money routes first with `APP_CHECK_MONEY_MODE=enforce`. Setting `enforce` before the Play registration exists refuses every money route at launch, which is why it is not the default. The admin live-hosts picker is off in the same way: while its flag is off the route answers 503 and the app hides the entry point.
 
 ## 2. The database
 

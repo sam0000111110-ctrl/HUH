@@ -50,7 +50,7 @@ import {
 import { createAccountGate } from './accountGate.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createPubsubOidcVerifier, resolveRtdnAuthMode, bearerToken, RTDN_AUTH_MODES } from './pubsubOidc.js';
-import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, APP_CHECK_MODES } from './appCheck.js';
+import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, appCheckBootWarning, APP_CHECK_MODES } from './appCheck.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
@@ -609,6 +609,18 @@ export function createCallServer({
   const metrics = createMetrics();
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
+  // Said out loud at boot, once, because "App Check is off" is invisible otherwise and the limits it
+  // is supposed to back look enforced. The default is not touched here: enforcing before Play
+  // Integrity is registered in Play Console refuses every money route at launch.
+  const appCheckWarning = appCheckBootWarning({ mode: appCheck.mode, nodeEnv: env.NODE_ENV });
+  if (appCheckWarning) console.warn(appCheckWarning);
+  // The mode in the boot summary as well, so an operator reading the journal sees the state whether
+  // or not the warning above was the interesting line that day.
+  console.log(`[ayer-calls-backend] App Check: ${appCheck.mode}` + (
+    appCheck.mode === APP_CHECK_MODES.ENFORCE
+      ? ''
+      : ' (advisory: set APP_CHECK_MODE=enforce once Play Integrity is registered in Play Console)'
+  ));
   const pubsubOidc = createPubsubOidcVerifier({ env, fetchImpl });
   const moneyAppCheckMode = resolveAppCheckMode({ APP_CHECK_MODE: env.APP_CHECK_MONEY_MODE });
   const server = http.createServer(async (req, res) => {
