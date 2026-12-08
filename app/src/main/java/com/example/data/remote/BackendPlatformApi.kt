@@ -58,7 +58,13 @@ data class BackendUserDto(
 @Keep
 @JsonClass(generateAdapter = true)
 data class EarningsAvailabilityDto(
-    val availableEarningsCoins: Int = 0,
+    /**
+     * Null when the payload did not carry the figure. A default of 0 here is a claim the account
+     * can withdraw nothing, which is not the same fact as the server not saying: the payout screen
+     * has a separate unknown state and every use of it is null-checked
+     * (ui/screens/AgenciesScreen.kt:173), so the missing figure reaches it as missing.
+     */
+    val availableEarningsCoins: Int? = null,
     val unsettledCoins: Int = 0,
     val settlementHoldHours: Int = 0
 )
