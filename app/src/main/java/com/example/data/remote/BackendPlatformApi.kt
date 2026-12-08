@@ -797,6 +797,14 @@ data class LiveStreamDto(
      * server never sent was shown to viewers under a Saudi flag.
      */
     val hostCountryCode: String? = null,
+    /**
+     * The room's public link, built by the server from its configured public address.
+     *
+     * Null when none is configured. The client must never assemble this itself: the app used to
+     * build `https://ayer.app/live/<id>` from a domain this product does not own, so every link
+     * it shared was dead.
+     */
+    val shareUrl: String? = null,
     val title: String = "",
     val category: String = "",
     val agencyName: String? = null,

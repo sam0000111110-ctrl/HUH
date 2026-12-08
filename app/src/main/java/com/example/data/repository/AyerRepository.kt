@@ -2110,6 +2110,9 @@ open class AyerRepository(
             agencyName = agencyName,
             isAgencyStream = isAgencyStream,
             startedAt = trustedStreamStartMillis(startedAtMs, startedAtEstimated),
+            // A blank link is no link: an empty share target would render a share action that
+            // sends nothing.
+            shareUrl = shareUrl?.trim()?.takeIf { it.isNotBlank() },
             hostUid = hostUid,
             roomName = roomName,
             // H95: the server's own liveness travels with the room; the card draws the pill only

@@ -192,6 +192,11 @@ data class LiveStreamRoom(
     // twelve minutes", so a room with no start time still showed a timer that began twelve minutes
     // ago - a duration the app invented and displayed as the broadcast's age.
     val startedAt: Long? = null,
+    /**
+     * The room's public link as the server built it, or null when it configured none. Null means
+     * no share action: the app does not know the operator's domain and must not invent one.
+     */
+    val shareUrl: String? = null,
     val hostUid: String = "",
     val roomName: String = "",
     /**
