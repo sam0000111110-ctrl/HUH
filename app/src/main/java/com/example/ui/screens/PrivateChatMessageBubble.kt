@@ -108,6 +108,7 @@ import com.example.ui.theme.HuhTheme
 import com.example.util.PaidMediaStageGate
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
+import com.example.util.isDeliveredPaidUri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 @Composable
@@ -253,7 +254,7 @@ fun ChatMessageBubble(
                 // (delivered_paid/, one tier per paid stage) is rendered now; with nothing
                 // delivered there is no model at all, so there is nothing to hide.
                 val paidImageModel: Any? = mediaModel?.takeIf {
-                    isMe || message.isUnlocked || message.mediaUri?.contains("delivered_paid") == true
+                    isMe || message.isUnlocked || isDeliveredPaidUri(message.mediaUri)
                 }
                 if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
                     Spacer(modifier = Modifier.height(6.dp))

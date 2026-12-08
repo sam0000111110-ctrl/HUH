@@ -34,6 +34,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.example.data.model.PrivateChatMessage
+import com.example.util.isDeliveredPaidUri
 
 /** Price of one stage, same rounding as the server and the image reveal. */
 internal fun videoStageCost(price: Int, stage: Int): Int {
@@ -73,7 +74,7 @@ fun PaidVideoBubble(
             .background(Color(0xFF2A2438))
             .padding(8.dp)
     ) {
-        val playable = !isMe && !message.mediaUri.isNullOrBlank() && message.mediaUri!!.contains("delivered_paid")
+        val playable = !isMe && isDeliveredPaidUri(message.mediaUri)
         if (playable) {
             VideoPlayer(url = message.mediaUri!!)
         } else {
