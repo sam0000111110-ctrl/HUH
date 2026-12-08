@@ -3654,13 +3654,6 @@ export class MemoryLedgerStore {
   }
 
   /**
-   * The refund the ledger already holds for this buyer and this message, or null.
-   *
-   * Only the record decides that a buyer was paid. A policy removal sweeps every buyer before the
-   * request for one of them is decided, so the decision has to be able to read "already refunded"
-   * as done - and only when the entry really is a refund of this message to this buyer.
-   */
-  /**
    * The refund the ledger holds for this buyer and this message, or null.
    *
    * Public because the unlock route has to ask before it charges: a refunded purchase is finished,
@@ -3668,6 +3661,104 @@ export class MemoryLedgerStore {
    */
   async mediaRefundFor({ buyerUid, messageId } = {}) {
     return this._withLock(() => this._existingMediaRefundSync({ buyerUid, messageId }));
+  }
+
+  /**
+   * Takes part of a refund out of the host's reserved payout instead of the platform.
+   *
+   * A payout request moves the coins out of the earnings buckets into reservedPayoutCoins, so a
+   * refund that lands after the request finds an empty bucket and the platform absorbs while the
+   * host is paid in full. A reservation is not money in hand: it can pay a refund. What is taken
+   * leaves the reservation for the buyer; if the request drops below the payout minimum it is
+   * rejected and its remainder goes back to the earnings it was drawn from, which is the one thing
+   * that is restored. The request records every adjustment so a reconciliation can see why an
+   * approved amount is smaller than it was, and who approved the original.
+   */
+  _takeFromReservedPayoutSync({ uid, shortfall, messageId, buyerUid, cause, actorUid = 'system' }) {
+    const empty = { taken: 0, request: null, rejected: false, returned: 0, previousAmount: 0 };
+    if (!(shortfall > 0)) return empty;
+    const request = Array.from(this.payoutRequests.values())
+      .find((r) => r.uid === uid && (r.status === 'PENDING_REVIEW' || r.status === 'APPROVED'));
+    if (!request) return empty;
+    const wallet = this._ensureUserSync({ uid }).wallet;
+    const previousAmount = Number(request.amountCoins) || 0;
+    const reserved = Math.max(0, Number(wallet.reservedPayoutCoins) || 0);
+    const taken = Math.min(shortfall, previousAmount, reserved);
+    if (taken <= 0) return empty;
+    // Read before the status is touched: once an approved request goes back to review, who approved
+    // the original amount is no longer on the row, and the audit row has to name them.
+    const previousStatus = request.status;
+    const approvedByUid = previousStatus === 'APPROVED' ? (request.reviewerUid || null) : null;
+
+    request.amountCoins = previousAmount - taken;
+    wallet.reservedPayoutCoins = reserved - taken;
+    const minCoins = payoutTerms(this.economyConfig).minPayoutCoins;
+    let rejected = false;
+    let returned = 0;
+    if (request.amountCoins < minCoins) {
+      // Below the minimum it can no longer be paid, so the remainder goes back where it came from
+      // rather than sitting in a request that cannot be approved. No replacement request is created:
+      // the host files again when they are above the minimum, and the reason stays visible.
+      rejected = true;
+      returned = request.amountCoins;
+      const backToSubAgents = Math.min(Number(request.fromSubAgentsCoins) || 0, returned);
+      wallet.subAgentsEarningsCoins = (wallet.subAgentsEarningsCoins || 0) + backToSubAgents;
+      wallet.subAgentsEarningsWithdrawableCoins = (wallet.subAgentsEarningsWithdrawableCoins || 0) + backToSubAgents;
+      const backToHost = returned - backToSubAgents;
+      wallet.hostEarningsCoins = (wallet.hostEarningsCoins || 0) + backToHost;
+      wallet.hostEarningsWithdrawableCoins = (wallet.hostEarningsWithdrawableCoins || 0) + backToHost;
+      wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - returned);
+      request.amountCoins = 0;
+      request.status = 'REJECTED';
+      request.reviewerUid = actorUid;
+      request.reviewerNote = 'REFUND_CLAWBACK_BELOW_MINIMUM';
+      request.reviewedAtMs = this.now();
+    } else if (request.status === 'APPROVED') {
+      // An approved amount that shrank goes back to review: it is no longer the amount an admin
+      // approved, so it must not be paid out on the old approval.
+      request.status = 'PENDING_REVIEW';
+      request.earliestReviewAtMs = this.now();
+      request.reviewerUid = null;
+      request.reviewedAtMs = null;
+    }
+    request.refundAdjustments = [
+      ...(Array.isArray(request.refundAdjustments) ? request.refundAdjustments : []),
+      {
+        messageId,
+        buyerUid,
+        cause,
+        amountRemoved: taken,
+        previousAmount,
+        newAmount: request.amountCoins,
+        rejected,
+        returnedToEarnings: returned,
+        previousStatus,
+        approvedByUid,
+        atMs: this.now()
+      }
+    ];
+    wallet.updatedAtMs = this.now();
+    // The adjustment on the request is for the host's screen; this row is for reconciliation, so a
+    // legitimate shrink can be told apart from someone editing an approved amount by hand.
+    this._auditSync({
+      actorUid,
+      action: 'PAYOUT_REQUEST_REFUND_CLAWBACK',
+      targetId: request.id,
+      details: {
+        uid,
+        messageId,
+        buyerUid,
+        cause,
+        amountRemoved: taken,
+        previousAmount,
+        newAmount: request.amountCoins,
+        rejected,
+        returnedToEarnings: returned,
+        previousStatus,
+        approvedByUid
+      }
+    });
+    return { taken, request, rejected, returned, previousAmount };
   }
 
   _existingMediaRefundSync({ buyerUid, messageId }) {
@@ -3709,7 +3800,21 @@ export class MemoryLedgerStore {
     const fromNonWithdrawable = Math.min(provenance.freePart, nonWithdrawable);
     // Never convert: a free-funded refund does not reach into earnings that are cash. Whatever the
     // matching side cannot cover, the platform absorbs.
-    const fromWithdrawable = Math.min(provenance.paidPart, sellerState.wallet.hostEarningsWithdrawableCoins || 0);
+    const fromWithdrawableEarnings = Math.min(provenance.paidPart, sellerState.wallet.hostEarningsWithdrawableCoins || 0);
+    // What the withdrawable side cannot cover because the host already reserved it for a payout is
+    // taken out of that reservation: a reservation is not money in hand, and leaving it alone makes
+    // the platform absorb a refund while the host is paid in full.
+    const reservation = provenance.paidPart > fromWithdrawableEarnings
+      ? this._takeFromReservedPayoutSync({
+        uid: seller,
+        shortfall: provenance.paidPart - fromWithdrawableEarnings,
+        messageId,
+        buyerUid,
+        cause,
+        actorUid
+      })
+      : { taken: 0, request: null, rejected: false, returned: 0, previousAmount: 0 };
+    const fromWithdrawable = fromWithdrawableEarnings + reservation.taken;
     const recovered = fromNonWithdrawable + fromWithdrawable;
     const absorbed = paid - recovered;
     const buyerState = this._ensureUserSync({ uid: buyerUid });
@@ -3734,12 +3839,20 @@ export class MemoryLedgerStore {
       metadata: {
         messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
         freePart: provenance.freePart, paidPart: provenance.paidPart,
-        recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+        // recoveredFromWithdrawable is only the part that left the withdrawable bucket, because the
+        // reconciliation replays the withdrawable balance from it; the reservation part is its own field.
+        recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+        recoveredFromReservation: reservation.taken,
+        payoutRequestId: reservation.request?.id || null,
+        payoutRequestStatusAfter: reservation.request?.status || null
       }
     });
     if (recovered > 0) {
-      sellerState.wallet.hostEarningsCoins -= recovered;
-      sellerState.wallet.hostEarningsWithdrawableCoins = Math.max(0, (sellerState.wallet.hostEarningsWithdrawableCoins || 0) - fromWithdrawable);
+      // Only what came out of the earnings buckets is deducted here. The reservation part was already
+      // taken out of reservedPayoutCoins by the helper, and deducting it twice would eat into what the
+      // helper just returned to earnings.
+      sellerState.wallet.hostEarningsCoins -= (fromNonWithdrawable + fromWithdrawableEarnings);
+      sellerState.wallet.hostEarningsWithdrawableCoins = Math.max(0, (sellerState.wallet.hostEarningsWithdrawableCoins || 0) - fromWithdrawableEarnings);
       sellerState.wallet.updatedAtMs = nowMs;
       this._appendLedgerSync({
         uid: seller, entryType: 'MEDIA_TAKEDOWN_CLAWBACK', bucket: 'HOST_EARNINGS', delta: -recovered,
@@ -3747,7 +3860,10 @@ export class MemoryLedgerStore {
         description: `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
         metadata: {
           messageId, buyerUid, cause, freePart: provenance.freePart, paidPart: provenance.paidPart,
-          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+          recoveredFromReservation: reservation.taken,
+          payoutRequestId: reservation.request?.id || null,
+          payoutRequestStatusAfter: reservation.request?.status || null
         }
       });
     }
@@ -3769,7 +3885,21 @@ export class MemoryLedgerStore {
       targetId: buyerUid,
       details: { messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
     });
-    return { ok: true, refund: { buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+    return {
+      ok: true,
+      refund: {
+        buyerUid,
+        sellerUid: seller,
+        refundedCoins: paid,
+        recoveredFromSeller: recovered,
+        absorbedByPlatform: absorbed,
+        // Only present when a payout request was involved, so the shape stays the same for every
+        // refund that never touched a reservation.
+        ...(reservation.request
+          ? { recoveredFromReservation: reservation.taken, payoutRequestId: reservation.request.id }
+          : {})
+      }
+    };
   }
 
   /** What one buyer actually paid for one paid-media message, from the ledger itself. */
@@ -7537,6 +7667,85 @@ export class PostgresLedgerStore {
     };
   }
 
+  /**
+   * Postgres twin of `_takeFromReservedPayoutSync`: a refund that lands after the earnings were
+   * reserved reaches the reserved payout instead of being absorbed by the platform. The request row is
+   * locked first, so two refunds landing together cannot both spend the same reserved coins.
+   */
+  async _takeFromReservedPayoutTx(c, { uid, shortfall, messageId, buyerUid, cause, actorUid = 'system' }) {
+    const empty = { taken: 0, request: null, rejected: false, returned: 0, previousAmount: 0 };
+    if (!(shortfall > 0)) return empty;
+    const res = await c.query(
+      `SELECT * FROM payout_requests WHERE uid = $1 AND status IN ('PENDING_REVIEW','APPROVED')
+       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+      [uid]
+    );
+    if (res.rowCount === 0) return empty;
+    const request = res.rows[0];
+    const previousAmount = Number(request.amount_coins) || 0;
+    const wRes = await c.query(`SELECT reserved_payout_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [uid]);
+    const reserved = Math.max(0, Number(wRes.rows[0]?.reserved_payout_coins || 0));
+    const taken = Math.min(shortfall, previousAmount, reserved);
+    if (taken <= 0) return empty;
+    const previousStatus = request.status;
+    const approvedByUid = previousStatus === 'APPROVED' ? (request.reviewer_uid || null) : null;
+    const reduced = previousAmount - taken;
+    const minCoins = payoutTerms(this.economyConfig).minPayoutCoins;
+    const rejected = reduced < minCoins;
+    const returned = rejected ? reduced : 0;
+    const newAmount = rejected ? 0 : reduced;
+    let newStatus = previousStatus;
+    if (rejected) {
+      newStatus = 'REJECTED';
+      const backToSubAgents = Math.min(Number(request.from_sub_agents_coins) || 0, returned);
+      const backToHost = returned - backToSubAgents;
+      await c.query(
+        `UPDATE wallet_accounts
+         SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1,
+             sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $1,
+             host_earnings_coins = host_earnings_coins + $2,
+             host_earnings_withdrawable_coins = host_earnings_withdrawable_coins + $2,
+             reserved_payout_coins = GREATEST(0, reserved_payout_coins - $3),
+             updated_at = NOW()
+         WHERE uid = $4`,
+        [backToSubAgents, backToHost, taken + returned, uid]
+      );
+    } else {
+      await c.query(
+        `UPDATE wallet_accounts SET reserved_payout_coins = GREATEST(0, reserved_payout_coins - $1), updated_at = NOW() WHERE uid = $2`,
+        [taken, uid]
+      );
+      if (previousStatus === 'APPROVED') newStatus = 'PENDING_REVIEW';
+    }
+    const backToReview = previousStatus === 'APPROVED' && newStatus === 'PENDING_REVIEW';
+    const adjustment = {
+      messageId, buyerUid, cause, amountRemoved: taken, previousAmount, newAmount,
+      rejected, returnedToEarnings: returned, previousStatus, approvedByUid, atMs: this.now()
+    };
+    await c.query(
+      `UPDATE payout_requests
+       SET amount_coins = $1,
+           status = $2,
+           reviewer_uid = $3,
+           reviewer_note = $4,
+           reviewed_at = $5,
+           earliest_review_at = $6,
+           refund_adjustments = refund_adjustments || $7::jsonb
+       WHERE id = $8`,
+      [newAmount, newStatus,
+        rejected ? actorUid : null,
+        rejected ? 'REFUND_CLAWBACK_BELOW_MINIMUM' : null,
+        rejected ? new Date(this.now()).toISOString() : (backToReview ? null : request.reviewed_at),
+        backToReview ? new Date(this.now()).toISOString() : request.earliest_review_at,
+        JSON.stringify([adjustment]), request.id]
+    );
+    await c.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_REQUEST_REFUND_CLAWBACK',$2,$3)`,
+      [actorUid, request.id, JSON.stringify({ uid, ...adjustment })]
+    );
+    return { taken, request: { ...request, amount_coins: newAmount, status: newStatus }, rejected, returned, previousAmount };
+  }
+
   async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
@@ -7565,7 +7774,19 @@ export class PostgresLedgerStore {
     const sellerWithdrawable = Math.max(0, Number(sellerRow.rows[0]?.host_earnings_withdrawable_coins || 0));
     const fromNonWithdrawable = Math.min(provenance.freePart, Math.max(0, sellerEarnings - sellerWithdrawable));
     // Never convert: a free-funded refund does not reach into earnings that are cash.
-    const fromWithdrawable = Math.min(provenance.paidPart, sellerWithdrawable);
+    const fromWithdrawableEarnings = Math.min(provenance.paidPart, sellerWithdrawable);
+    const reservation = provenance.paidPart > fromWithdrawableEarnings
+      ? await this._takeFromReservedPayoutTx(c, {
+        uid: seller,
+        shortfall: provenance.paidPart - fromWithdrawableEarnings,
+        messageId,
+        buyerUid,
+        cause,
+        actorUid
+      })
+      : { taken: 0, request: null, rejected: false, returned: 0, previousAmount: 0 };
+    const fromWithdrawable = fromWithdrawableEarnings + reservation.taken;
+    const fromEarningsBuckets = fromNonWithdrawable + fromWithdrawableEarnings;
     const recovered = fromNonWithdrawable + fromWithdrawable;
     const absorbed = paid - recovered;
     const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
@@ -7593,7 +7814,9 @@ export class PostgresLedgerStore {
         JSON.stringify({
           messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
           freePart: provenance.freePart, paidPart: provenance.paidPart,
-          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+          recoveredFromReservation: reservation.taken,
+          payoutRequestId: reservation.request?.id || null
         })]
     );
     if (recovered > 0) {
@@ -7603,7 +7826,7 @@ export class PostgresLedgerStore {
              host_earnings_withdrawable_coins = GREATEST(0, host_earnings_withdrawable_coins - $2),
              updated_at = NOW()
          WHERE uid = $3 RETURNING host_earnings_coins`,
-        [recovered, fromWithdrawable, seller]
+        [fromEarningsBuckets, fromWithdrawableEarnings, seller]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
@@ -7612,7 +7835,10 @@ export class PostgresLedgerStore {
           `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
           JSON.stringify({
             messageId, buyerUid, cause, freePart: provenance.freePart, paidPart: provenance.paidPart,
-            recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+            recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
+            recoveredFromReservation: reservation.taken,
+            payoutRequestId: reservation.request?.id || null,
+            payoutRequestStatusAfter: reservation.request?.status || null
           })]
       );
     }
@@ -7634,7 +7860,15 @@ export class PostgresLedgerStore {
       [actorUid, cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND', buyerUid,
         JSON.stringify({ messageId, sellerUid: seller, refunded: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
     );
-    return { ok: true, refund: { buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed } };
+    return {
+      ok: true,
+      refund: {
+        buyerUid, sellerUid: seller, refundedCoins: paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed,
+        ...(reservation.request
+          ? { recoveredFromReservation: reservation.taken, payoutRequestId: reservation.request.id }
+          : {})
+      }
+    };
   }
 
   async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {

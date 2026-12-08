@@ -1283,6 +1283,11 @@ function createStatefulPgHarness() {
     // refusal itself is covered on the memory store in payoutReviewHardening.test.js and against
     // real Postgres in auditAdversarialMoney.test.js.
     if (q.includes('payout_requests_payment_reference_paid_uniq')) return { rowCount: 0, rows: [] };
+    // Migration 022 lets a payout request clawed back by a refund hold a zero amount and keeps one
+    // adjustment per refund on the row. The harness models payout rows as plain objects, so the DDL
+    // is accepted rather than applied.
+    if (q.includes('payout_requests_amount_coins_check') ||
+        q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };
     // The payout review re-reads the wallet's debt and asks whether another PAID request already
     // claims the same bank reference. The harness keeps neither, so the answers are zero and none.
     if (q.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };

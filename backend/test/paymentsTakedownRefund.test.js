@@ -145,8 +145,11 @@ test('ledger conservation still holds after refunds, including platform-absorbed
   await store.createPayoutRequest({ uid: 'seller', amountCoins: 600, bankAccountHolder: 'S', bankName: 'B', ibanOrAccount: 'EG380019000500000000263180002' });
   assert.equal((await w('seller')).hostEarningsCoins, 200);
   const r = await store.refundTakenDownPaidMedia({ messageId: 'm1', sellerUid: 'seller' });
-  assert.equal(r.refunds[0].recoveredFromSeller, 200);
-  assert.equal(r.refunds[0].absorbedByPlatform, 100);
+  // The clawback reaches the reserved payout as well: 200 was still in the earnings bucket and the
+  // remaining 100 comes out of the 600 the seller had asked for, so the platform absorbs nothing.
+  assert.equal(r.refunds[0].recoveredFromSeller, 300);
+  assert.equal(r.refunds[0].absorbedByPlatform, 0);
+  assert.equal(r.refunds[0].recoveredFromReservation, 100);
   const recon = reconcileLedgerSnapshot(await store.exportReconciliationSnapshot());
   assert.equal(recon.ok, true, JSON.stringify(recon.discrepancies));
 });

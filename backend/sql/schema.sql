@@ -191,7 +191,7 @@ CREATE TABLE IF NOT EXISTS agency_memberships (
 CREATE TABLE IF NOT EXISTS payout_requests (
     id TEXT PRIMARY KEY,
     uid TEXT NOT NULL REFERENCES users(uid) ON DELETE RESTRICT,
-    amount_coins BIGINT NOT NULL CHECK (amount_coins > 0),
+    amount_coins BIGINT NOT NULL CHECK (amount_coins >= 0),
     usd_equivalent_cents BIGINT NOT NULL CHECK (usd_equivalent_cents > 0),
     payout_method TEXT NOT NULL,
     bank_account_holder TEXT NOT NULL,
@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     from_sub_agents_coins BIGINT NOT NULL DEFAULT 0 CHECK (from_sub_agents_coins >= 0),
     from_host_coins BIGINT NOT NULL DEFAULT 0 CHECK (from_host_coins >= 0),
     earliest_review_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
+    refund_adjustments JSONB NOT NULL DEFAULT '[]'::jsonb,
     status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
     reviewer_uid TEXT,
     reviewer_note TEXT,
