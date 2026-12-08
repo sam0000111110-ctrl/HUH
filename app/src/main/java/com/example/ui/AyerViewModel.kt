@@ -1724,11 +1724,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * What a gift costs this account after its rank discount. The percent comes from the server
      * and the server charges the same arithmetic, so the price shown and the price charged match.
      */
-    fun giftPriceFor(gift: GiftItem): Int {
-        val percent = (_myRank.value?.giftDiscountPercent ?: 0).coerceIn(0, 100)
-        if (percent <= 0) return gift.pointsCost
-        return maxOf(1, gift.pointsCost - (gift.pointsCost * percent) / 100)
-    }
+    /**
+     * What this user is charged for the gift, as the server published it, or null when it did not
+     * say. The app used to apply the rank percent itself; a second formula is a price that can
+     * disagree with the charge (H158).
+     */
+    fun giftPriceFor(gift: GiftItem): Int? = gift.userCoinsCost?.takeIf { it > 0 }
 
     /** The gift's name in the device language, falling back to the server's own text. */
     internal fun giftDisplayName(gift: GiftItem): String =
@@ -1738,7 +1739,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val stream = _selectedLiveStream.value ?: return
         val balance = userProfile.value?.pointsBalance ?: 0
         val price = giftPriceFor(gift)
-        if (balance < price) {
+        // No published price: nothing honest to compare, and the server refuses a short balance.
+        if (price != null && balance < price) {
             promptInsufficientCoins(
                 msg(R.string.vm_gift_insufficient_balance, balance, giftDisplayName(gift), price),
                 price

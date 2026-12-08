@@ -1176,24 +1176,24 @@ fun LiveRoomViewer(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
-                                val discountedPrice = if (giftDiscountPercent > 0) {
-                                    maxOf(1, gift.pointsCost - (gift.pointsCost * giftDiscountPercent) / 100)
-                                } else {
-                                    gift.pointsCost
-                                }
-                                Text(
-                                    text = "$discountedPrice 🪙",
-                                    fontSize = 12.sp,
-                                    color = AyerGold,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (discountedPrice < gift.pointsCost) {
+                                // The server's own price for this user, not a second formula that
+                                // happens to agree with the ledger today (H158). No published price
+                                // means no figure at all.
+                                gift.userCoinsCost?.takeIf { it > 0 }?.let { price ->
                                     Text(
-                                        text = "${gift.pointsCost}",
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.45f),
-                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                        text = "$price🪙",
+                                        fontSize = 12.sp,
+                                        color = AyerGold,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                    if (price < gift.pointsCost) {
+                                        Text(
+                                            text = "${gift.pointsCost}",
+                                            fontSize = 10.sp,
+                                            color = Color.White.copy(alpha = 0.45f),
+                                            textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                        )
+                                    }
                                 }
                             }
                         }
