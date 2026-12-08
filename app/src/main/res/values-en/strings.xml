@@ -1608,7 +1608,6 @@
     <string name="tx_tag_generic">#ActivityLog</string>
     <string name="err_account_delete_unavailable">Account deletion is unavailable: this build is not connected to the server. Contact support.</string>
     <string name="err_account_delete_reauth">Sign in again, then retry deleting your account.</string>
-    <string name="err_account_delete_profile_failed">Your profile data could not be removed, so the sign-in account was left in place. Try again.</string>
     <string name="err_account_delete_auth_failed">Your data was deleted, but the sign-in account could not be removed. Try again to finish.</string>
     <string name="perm_open_settings">Open settings</string>
     <string name="live_load_failed">Could not load the live streams. Check your connection and try again.</string>

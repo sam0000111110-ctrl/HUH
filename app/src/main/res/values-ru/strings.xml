@@ -1608,7 +1608,6 @@
     <string name="tx_tag_generic">#История</string>
     <string name="err_account_delete_unavailable">Удаление аккаунта недоступно: эта сборка не подключена к серверу. Обратитесь в поддержку.</string>
     <string name="err_account_delete_reauth">Войдите снова, затем повторите удаление аккаунта.</string>
-    <string name="err_account_delete_profile_failed">Не удалось удалить данные профиля, поэтому аккаунт входа остался. Повторите попытку.</string>
     <string name="err_account_delete_auth_failed">Ваши данные удалены, но аккаунт входа удалить не удалось. Повторите попытку.</string>
     <string name="perm_open_settings">Открыть настройки</string>
     <string name="live_load_failed">Не удалось загрузить прямые трансляции. Проверьте подключение и повторите попытку.</string>

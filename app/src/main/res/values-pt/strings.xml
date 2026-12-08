@@ -1608,7 +1608,6 @@
     <string name="tx_tag_generic">#Historico</string>
     <string name="err_account_delete_unavailable">Não é possível eliminar a conta: esta versão não está ligada ao servidor. Contacta o suporte.</string>
     <string name="err_account_delete_reauth">Inicia sessão novamente e tenta eliminar a conta outra vez.</string>
-    <string name="err_account_delete_profile_failed">Não foi possível remover os dados do teu perfil, por isso a conta de acesso ficou. Tenta novamente.</string>
     <string name="err_account_delete_auth_failed">Os teus dados foram eliminados, mas a conta de acesso não pôde ser removida. Tenta novamente para concluir.</string>
     <string name="perm_open_settings">Abrir configurações</string>
     <string name="live_load_failed">Não foi possível carregar as transmissões em direto. Verifica a ligação e tenta novamente.</string>

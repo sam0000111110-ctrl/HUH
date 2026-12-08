@@ -1612,7 +1612,6 @@
     <string name="tx_tag_generic">#سجل_العمليات</string>
     <string name="err_account_delete_unavailable">تعذر حذف الحساب: هذا الإصدار غير متصل بالخادم. تواصل مع الدعم.</string>
     <string name="err_account_delete_reauth">سجّل الدخول من جديد ثم أعد المحاولة لحذف الحساب نهائياً.</string>
-    <string name="err_account_delete_profile_failed">تعذّر حذف بيانات ملفك، ولم يُحذف حساب الدخول بعد. أعد المحاولة.</string>
     <string name="err_account_delete_auth_failed">حُذفت بياناتك، لكن تعذّر حذف حساب الدخول. أعد المحاولة لإكمال الحذف.</string>
     <string name="perm_open_settings">فتح الإعدادات</string>
     <string name="live_load_failed">تعذّر تحميل البثوث المباشرة. تحقّق من اتصالك ثم حاول مرة أخرى.</string>
