@@ -393,8 +393,10 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isAuthenticated() &&
         isOwner(userId) &&
+        // A user document that never carried the field made this read throw, which fails the rule:
+        // the applicant was refused for a field nobody had written yet. Absent means not locked.
         !(exists(/databases/$(database)/documents/users/$(userId)) &&
-          get(/databases/$(database)/documents/users/$(userId)).data.underageLocked == true) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('underageLocked', false) == true) &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'PENDING_REVIEW' &&
         request.resource.data.dob is string &&
@@ -423,13 +425,10 @@ service cloud.firestore {
     // Payout Requests
     match /payout_requests/{requestId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.status == 'PENDING_ADMIN_REVIEW' &&
-        request.resource.data.coinsRequested is int &&
-        request.resource.data.coinsRequested > 0 &&
-        request.resource.data.createdAt is timestamp &&
-        request.resource.data.createdAt <= request.time;
+      // A payout request is created by the server, which is where the reserve, the hold, the
+      // minimum and the IBAN encryption live. A client-written row is a claim about money with none
+      // of those behind it.
+      allow create: if false;
       allow update, delete: if isAdmin();
     }
 
