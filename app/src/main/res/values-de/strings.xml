@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
         <item quantity="other">%1$d Punkte deiner Einnahmen stammen aus Geschenken, die mit kostenlosen Punkten bezahlt wurden. Sie sind nur zum Ausgeben und nicht auszahlbar.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Bild konnte nicht geladen werden. Erneut versuchen</string>
+    <string name="pchat_media_retry">Erneut versuchen</string>
 </resources>

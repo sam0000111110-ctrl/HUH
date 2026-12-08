@@ -74,6 +74,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -346,12 +347,61 @@ fun ChatMessageBubble(
                             }
                         }
                         if (message.isUnlocked || isMe) {
-                            AsyncImage(
-                                model = mediaModel,
-                                contentDescription = if (isMe) stringResource(R.string.pchat_image_sent) else stringResource(R.string.pchat_image_revealed),
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
+                            // A delivered link can still fail: expired signature, dead network, an
+                            // object that is gone. The buyer paid for these pixels, so a failure
+                            // says so and offers a retry instead of leaving an empty box.
+                            var mediaLoadFinished by remember(message.id) { mutableStateOf(false) }
+                            var mediaLoadFailed by remember(message.id) { mutableStateOf(false) }
+                            var mediaReloadKey by remember(message.id) { mutableIntStateOf(0) }
+                            val deliveryState = paidMediaDeliveryState(
+                                hasModel = mediaModel != null,
+                                loadFinished = mediaLoadFinished,
+                                loadFailed = mediaLoadFailed
                             )
+                            if (deliveryState == PaidMediaDeliveryState.FAILED) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF2A2438))
+                                        .testTag("pchat_paid_image_failed"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = stringResource(R.string.pchat_media_load_failed),
+                                            color = Color.White,
+                                            fontSize = 12.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Button(onClick = {
+                                            mediaLoadFinished = false
+                                            mediaLoadFailed = false
+                                            mediaReloadKey += 1
+                                        }) {
+                                            Text(stringResource(R.string.pchat_media_retry))
+                                        }
+                                    }
+                                }
+                            } else {
+                                // A new key gives the loader a fresh request; a failed load is not
+                                // cached, so the retry actually refetches.
+                                key(mediaReloadKey) {
+                                    AsyncImage(
+                                        model = mediaModel,
+                                        contentDescription = if (isMe) stringResource(R.string.pchat_image_sent) else stringResource(R.string.pchat_image_revealed),
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop,
+                                        onSuccess = {
+                                            mediaLoadFinished = true
+                                            mediaLoadFailed = false
+                                        },
+                                        onError = {
+                                            mediaLoadFinished = true
+                                            mediaLoadFailed = true
+                                        }
+                                    )
+                                }
+                            }
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 if (paidImageModel != null) {

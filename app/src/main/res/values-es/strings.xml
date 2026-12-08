@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
         <item quantity="other">%1$d puntos de tus ganancias proceden de regalos pagados con puntos gratuitos. Solo se pueden gastar, no retirar.</item>
     </plurals>
+    <string name="pchat_media_load_failed">No se pudo cargar la imagen. Inténtalo de nuevo</string>
+    <string name="pchat_media_retry">Reintentar</string>
 </resources>

@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
         <item quantity="other">%1$d points of your earnings come from gifts paid with free coins. They can be spent in the app but not withdrawn.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Could not load the image. Try again</string>
+    <string name="pchat_media_retry">Retry</string>
 </resources>

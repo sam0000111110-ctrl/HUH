@@ -1690,4 +1690,6 @@
         <item quantity="many">आपकी कमाई के %1$d पॉइंट मुफ़्त पॉइंट से भुगतान किए गए गिफ़्ट से हैं। ये केवल खर्च करने योग्य हैं, निकाले नहीं जा सकते।</item>
         <item quantity="other">आपकी कमाई के %1$d पॉइंट मुफ़्त पॉइंट से भुगतान किए गए गिफ़्ट से हैं। ये केवल खर्च करने योग्य हैं, निकाले नहीं जा सकते।</item>
     </plurals>
+    <string name="pchat_media_load_failed">छवि लोड नहीं हो सकी। फिर कोशिश करें</string>
+    <string name="pchat_media_retry">फिर कोशिश करें</string>
 </resources>

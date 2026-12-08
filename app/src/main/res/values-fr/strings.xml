@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
         <item quantity="other">%1$d points de tes gains proviennent de cadeaux payés avec des points gratuits. Utilisables seulement, non retirables.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Impossible de charger cette image. Réessayez</string>
+    <string name="pchat_media_retry">Réessayer</string>
 </resources>
