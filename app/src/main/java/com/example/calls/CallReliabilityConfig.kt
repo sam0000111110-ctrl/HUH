@@ -37,7 +37,13 @@ data class CallReliabilityFlagsDto(
   val degradationLadder: Boolean = false,
   val causeAttribution: Boolean = false,
   val audioPriority: Boolean = false,
-  val dataSaver: Boolean = false
+  val dataSaver: Boolean = false,
+  /**
+   * Rejoin a live room whose connection dropped, with a fresh token, instead of leaving the viewer
+   * on the connecting screen. Absent from the server's payload resolves to false, which is the
+   * shipped default: a field the server does not send must never throw here.
+   */
+  val streamClientRecovery: Boolean = false
 )
 
 @Keep

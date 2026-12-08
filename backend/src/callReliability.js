@@ -60,7 +60,11 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   // A fresh LiveKit token for someone already in a live room. Tokens live one hour; a broadcast
   // does not, and a participant whose connection dropped can only come back with a token that has
   // not expired. Off: the endpoint does not exist and answers 404, as today.
-  streamTokenRefresh: false
+  streamTokenRefresh: false,
+  // The app's side of the same problem: a live room whose connection dropped is rejoined with a
+  // fresh token instead of leaving the viewer on the connecting screen and the host unaware. Off:
+  // the app does exactly what it did before (no rejoin, no notice).
+  streamClientRecovery: false
 });
 
 /**

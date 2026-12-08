@@ -51,6 +51,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
 | `streamHostGrace` | A host who leaves a live room no longer ends the broadcast on the spot: the leave is recorded and the stream ends only if the host does not come back inside `streamHostGraceMs`. Off, the leave ends the stream as it arrives (`realtimeEngine.js` webhook branch) | set `false` |
 | `streamTokenRefresh` | `POST /api/streams/:id/token` hands a fresh LiveKit token to someone the stream already knows (the host, or a viewer it counts), for a broadcast that outlives the one hour a participant token lasts. Off, the path answers 404 and mints nothing | set `false` |
+| `streamClientRecovery` | The app rejoins a live room whose connection dropped, on a fresh token, twice at most, and says so; if it cannot, the user is told instead of being left on the connecting screen. Off, the app does what it did before: no rejoin, no notice | set `false` |
 
 **Release order for `stateMachine`.** The flag turns on the client's heartbeat as well as the
 server's reaction to it. Turning the server side on before a client build ships that sends
@@ -120,9 +121,11 @@ drops after that hour can never come back with the token the client holds. With 
 the stream already knows: the host, or a viewer still counted in `viewerUids`. Anyone else gets
 403 and no token. With the flag off the path answers 404 and the engine mints nothing.
 
-Both are server-side only. Nothing in the app calls the refresh endpoint yet: the client half needs
-a flag field in `CallReliabilityConfig.kt` and the reconnect work that uses it, which is the next
-PR.
+`streamClientRecovery` is the app's half. When a live room this device was in goes away, the app
+asks for a fresh token (`StreamReconnectSource` → `POST /api/streams/:id/token`) and rejoins, twice
+at most, telling the user it is reconnecting and telling them again whether it worked. The host is
+covered as well as the viewer: before this, a host whose own publish stopped was never told. Off,
+none of it runs and the app behaves exactly as it did.
 
 ## Stable rollout and control group
 
