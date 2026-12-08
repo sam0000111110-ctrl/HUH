@@ -102,7 +102,9 @@ fun LiveGiftAnimationOverlay(
     val context = LocalContext.current
     val soundPlayer = remember { GiftSoundPlayer(context) }
     val soundName = activeGift?.let { com.example.data.repository.GiftCatalogMapper.soundResourceName(it) }
-    LaunchedEffect(soundName) {
+    // Keyed on the send, not on the sound: two gifts of the same kind arriving inside the effect
+    // window have the same sound name, so keying on the name left the second one silent.
+    LaunchedEffect(activeGift?.sendId) {
         if (soundName != null) soundPlayer.play(soundName)
     }
     DisposableEffect(Unit) {
@@ -133,7 +135,8 @@ fun LiveGiftAnimationOverlay(
  */
 @Composable
 private fun FloatingGiftTrails(gift: GiftItem) {
-    val items = remember(gift.id) {
+    // Per send, not per catalog id: a second gift of the same kind has to draw its own burst.
+    val items = remember(gift.sendId) {
         val count = when (gift.id) {
             "gift_rocket", "gift_car" -> 14
             "gift_crown", "gift_diamond" -> 12
@@ -246,7 +249,7 @@ private fun CenterGiftHeroStage(
     )
 
     // Particle explosion state
-    val particles = remember(gift.id) {
+    val particles = remember(gift.sendId) {
         val emojis = listOf(gift.emoji, "✨", "💎", "⭐", "🔥", "🎉")
         List(16) { index ->
             val angle = (index * (360f / 16f)) * (Math.PI.toFloat() / 180f)
@@ -420,7 +423,7 @@ private fun CenterGiftHeroStage(
 private fun GiftShockwaveCanvas(gift: GiftItem) {
     val ringProgress = remember { Animatable(0f) }
 
-    LaunchedEffect(gift.id) {
+    LaunchedEffect(gift.sendId) {
         ringProgress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing)
