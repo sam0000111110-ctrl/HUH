@@ -2353,7 +2353,15 @@ export class MemoryLedgerStore {
         return { senderWallet: { ...wallet }, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
-      if (!allowMediaUnlock && (!this.users.has(recipientUid) || this.users.get(recipientUid).deletedAt)) {
+      // A paid-media unlock is the one charge whose recipient may have no ledger row yet (a seller
+      // who has never been paid), so a missing row is not refused there. A *deleted* seller is a
+      // different thing: buying from one takes the buyer's coins into an account nobody can sign
+      // into, so that is refused before the charge.
+      if (allowMediaUnlock) {
+        if (this.users.has(recipientUid) && this.users.get(recipientUid).deletedAt) {
+          throw new CallEngineError('SELLER_ACCOUNT_DELETED', 'لا يمكن شراء محتوى من حساب محذوف', 409);
+        }
+      } else if (!this.users.has(recipientUid) || this.users.get(recipientUid).deletedAt) {
         throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
       }
       const recipient = this._ensureUserSync({ uid: recipientUid });
@@ -6288,9 +6296,14 @@ export class PostgresLedgerStore {
 
       // A gift to a uid that does not exist used to create a user row, which parked coins on a
       // ghost account and let a suspended or blocked recipient keep earning. A paid-media unlock is
-      // the exception: its recipient is the seller of the media, so the charge is not refused when
-      // that row is missing (a deleted seller), which is the behaviour the paid-media tests pin.
-      if (!allowMediaUnlock) {
+      // the exception: its recipient is the seller of the media, and a seller who has never been
+      // paid has no row yet. A deleted seller is still refused there, before the charge.
+      if (allowMediaUnlock) {
+        const deletedSeller = await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [recipientUid]);
+        if (deletedSeller.rowCount > 0) {
+          throw new CallEngineError('SELLER_ACCOUNT_DELETED', 'لا يمكن شراء محتوى من حساب محذوف', 409);
+        }
+      } else {
         const recipientRow = await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL`, [recipientUid]);
         if (recipientRow.rowCount === 0) {
           throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
