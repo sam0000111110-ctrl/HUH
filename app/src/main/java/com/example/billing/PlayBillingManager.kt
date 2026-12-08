@@ -13,6 +13,7 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryProductDetailsResult
 import com.android.billingclient.api.QueryPurchasesParams
 import com.example.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,18 +135,38 @@ class PlayBillingManager(
             .setProductList(productList)
             .build()
 
-        client.queryProductDetailsAsync(params) { result, detailsList ->
+        client.queryProductDetailsAsync(params) { result, productDetailsResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 val priceMap = mutableMapOf<String, String>()
-                detailsList.forEach { details ->
+                // Billing 8.0.0 hands back the products it fetched and, separately, the ones it
+                // could not, each with its own status. Before 8.0.0 an unfetched product was
+                // simply absent, so a missing price and a broken product looked the same.
+                productDetailsResult.productDetailsList.forEach { details ->
                     productDetailsById[details.productId] = details
                     details.oneTimePurchaseOfferDetails?.formattedPrice?.let { price ->
                         priceMap[details.productId] = price
                     }
                 }
+                logUnfetchedProducts("in-app", productDetailsResult)
                 _formattedPrices.value = priceMap
             }
         }
+    }
+
+    /**
+     * Logs the products Play could not fetch. It is a log, not a user-facing error: the catalogue
+     * is what the store shows, and a product that is not configured or not offered to this account
+     * is a store-side problem the app cannot fix. It has to be visible somewhere, because an empty
+     * price is otherwise indistinguishable from a product the user cannot buy.
+     */
+    private fun logUnfetchedProducts(kind: String, productDetailsResult: QueryProductDetailsResult) {
+        val unfetched = productDetailsResult.unfetchedProductList
+        if (unfetched.isEmpty()) return
+        Log.w(
+            TAG,
+            "Play Billing could not fetch ${unfetched.size} $kind product(s): " +
+                unfetched.joinToString { "${it.productId}=${it.statusCode}" }
+        )
     }
 
     fun queryUnconsumedPurchases() {
@@ -232,15 +253,16 @@ class PlayBillingManager(
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(productList)
             .build()
-        client.queryProductDetailsAsync(params) { result, detailsList ->
+        client.queryProductDetailsAsync(params) { result, productDetailsResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 val priceMap = mutableMapOf<String, String>()
-                detailsList.forEach { details ->
+                productDetailsResult.productDetailsList.forEach { details ->
                     subscriptionDetailsById[details.productId] = details
                     val offer = details.subscriptionOfferDetails?.firstOrNull()
                     val price = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
                     if (price != null) priceMap[details.productId] = price
                 }
+                logUnfetchedProducts("subscription", productDetailsResult)
                 _subscriptionPrices.value = priceMap
             }
         }
