@@ -933,6 +933,12 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       // H137: the gift path now asks whether either side blocked the other, before anything moves.
       // The shim keeps no block rows, so the answer is "nobody blocked anybody".
       if (q.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
+      // H138: the settlement hold now comes from the config row, so the availability query runs even
+      // where the env setting disabled the hold. The shim keeps no earnings history, so nothing is
+      // unsettled.
+      if (q.startsWith('SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries')) {
+        return { rowCount: 1, rows: [{ unsettled: 0 }] };
+      }
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}

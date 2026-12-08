@@ -2227,7 +2227,10 @@ export function createCallServer({
           const updatedConfig = await activeLedger.updateEconomyConfig({
             reviewerUid: user.uid,
             hostCommissionPercent: body.hostCommissionPercent,
-            agentCommissionPercent: body.agentCommissionPercent
+            agentCommissionPercent: body.agentCommissionPercent,
+            // The settlement hold: the number this route publishes is the one the payout path
+            // applies, so an operator can change it without a redeploy (H138).
+            payoutHoldHours: body.payoutHoldHours
           });
           return sendJson(res, 200, updatedConfig);
         }
