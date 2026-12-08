@@ -1089,33 +1089,6 @@ class FirestoreChatService(private val context: Context) {
         }
     }
 
-    suspend fun deleteCurrentUserAccountData(uid: String): Result<Unit> {
-        // A missing Firestore handle used to return success, which let the deletion report
-        // that the profile was gone when nothing had been touched.
-        val fs = firestore ?: return Result.failure(AyerError(R.string.err_account_delete_profile_failed))
-        val authUid = currentUid()
-        if (uid.isBlank() || authUid != uid) {
-            return Result.failure(AyerError(R.string.err_auth_delete_user_data))
-        }
-        return try {
-            val userRef = fs.collection("users").document(uid)
-            val subcollections = listOf("private_settings", "blocks", "friends", "badges", "activity")
-            for (sub in subcollections) {
-                val snap = runCatching { userRef.collection(sub).get().await() }.getOrNull()
-                if (snap != null) {
-                    for (doc in snap.documents) {
-                        runCatching { doc.reference.delete().await() }
-                    }
-                }
-            }
-            runCatching { fs.collection("age_verifications").document(uid).delete().await() }
-            userRef.delete().await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, "users/$uid")
-            Result.failure(e)
-        }
-    }
 }
 
 /**

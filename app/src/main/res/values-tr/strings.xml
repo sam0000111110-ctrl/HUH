@@ -1608,7 +1608,6 @@
     <string name="tx_tag_generic">#Gecmis</string>
     <string name="err_account_delete_unavailable">Hesap silme kullanılamıyor: bu sürüm sunucuya bağlı değil. Destek ile iletişime geç.</string>
     <string name="err_account_delete_reauth">Tekrar giriş yap, sonra hesabını silmeyi yeniden dene.</string>
-    <string name="err_account_delete_profile_failed">Profil verilerin silinemedi, bu yüzden giriş hesabı kaldı. Tekrar dene.</string>
     <string name="err_account_delete_auth_failed">Verilerin silindi, ama giriş hesabı kaldırılamadı. Tamamlamak için tekrar dene.</string>
     <string name="perm_open_settings">Ayarları aç</string>
     <string name="live_load_failed">Canlı yayınlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>

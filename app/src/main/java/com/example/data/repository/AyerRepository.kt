@@ -2011,10 +2011,6 @@ open class AyerRepository(
         }
         val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
         if (currentUser != null) {
-            val profile = firestoreChatService.deleteCurrentUserAccountData(currentUser.uid)
-            if (profile.isFailure) {
-                return Result.failure(AyerError(R.string.err_account_delete_profile_failed))
-            }
             try {
                 currentUser.delete().await()
             } catch (_: FirebaseAuthRecentLoginRequiredException) {
