@@ -821,9 +821,17 @@ export function createCallServer({
           if (env.NODE_ENV === 'production' && !secret) {
             return sendJson(res, 503, { error: 'RTDN_NOT_CONFIGURED', message: 'رمز أمان RTDN غير مهيأ على خادم الإنتاج' });
           }
-          // Header only: a secret in the query string lands in proxy logs, browser
-          // history and referrers, so the query fallback is gone.
-          if (secret && !secretsMatch(req.headers['x-rtdn-secret'], secret)) {
+          // No secret configured: accepting an unsigned RTDN is now an explicit choice. The old
+          // gate was `NODE_ENV !== 'production'`, which is a string comparison, not a guard, on a
+          // route that voids purchases and creates debt. Default off, so a deployment that forgot
+          // the secret refuses the notification instead of acting on it.
+          if (!secret) {
+            if (!parseBoolFlag(env.ALLOW_UNAUTHENTICATED_RTDN, false)) {
+              return sendJson(res, 503, { error: 'RTDN_NOT_CONFIGURED', message: 'رمز أمان RTDN غير مهيأ على الخادم' });
+            }
+          } else if (!secretsMatch(req.headers['x-rtdn-secret'], secret)) {
+            // Header only: a secret in the query string lands in proxy logs, browser history and
+            // referrers, so the query fallback is gone.
             return sendJson(res, 401, { error: 'UNAUTHORIZED_RTDN', message: 'رمز أمان RTDN غير صالح' });
           }
         } else {

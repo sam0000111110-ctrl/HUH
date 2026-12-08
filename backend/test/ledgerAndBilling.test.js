@@ -25,6 +25,9 @@ function startTestServer({
     LIVEKIT_API_SECRET: 'lk_secret_12345678901234567890',
     ANDROID_PACKAGE_NAME: 'com.aistudio.ayer.live',
     ADMIN_UIDS: 'admin_1',
+    // These suites drive the RTDN handler itself and post unsigned notifications on purpose;
+    // the signature gate has its own test in rtdnOidc.test.js.
+    ALLOW_UNAUTHENTICATED_RTDN: 'true',
     ...(enableAllFeatures
       ? {
           PAYOUTS_ENABLED: 'true',

@@ -93,3 +93,28 @@ test('route: either mode accepts a token or the secret', async () => {
     assert.equal(await post(s.base, { 'x-rtdn-secret': 'wrong' }), 401);
   } finally { await s.close(); }
 });
+
+test('route: an unsigned RTDN needs an explicit flag, and production refuses without a secret', async () => {
+  // No secret and no flag: the old gate was `NODE_ENV !== 'production'`, which meant any deployment
+  // that was not spelled exactly 'production' accepted an unsigned notification that can void a
+  // purchase and create debt.
+  const closed = await boot({ PLAY_RTDN_SECRET: '' });
+  try {
+    assert.equal(await post(closed.base, {}), 503);
+  } finally { await closed.close(); }
+
+  // The flag is the only way to accept one, and it is off unless somebody says so.
+  const open = await boot({ PLAY_RTDN_SECRET: '', ALLOW_UNAUTHENTICATED_RTDN: 'true' });
+  try {
+    assert.equal(await post(open.base, {}), 200);
+  } finally { await open.close(); }
+
+  // Production keeps refusing with no secret whatever the flag says.
+  const prod = await boot({
+    PLAY_RTDN_SECRET: '', NODE_ENV: 'production', ALLOW_UNAUTHENTICATED_RTDN: 'true',
+    BANK_ENCRYPTION_KEY: 'k'.repeat(32)
+  });
+  try {
+    assert.equal(await post(prod.base, {}), 503);
+  } finally { await prod.close(); }
+});
