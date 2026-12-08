@@ -56,7 +56,11 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   // leave followed by a join. On: the leave is recorded and the stream ends only if the host does
   // not come back inside `grace.streamHostGraceMs`. Off: the leave ends the broadcast on the spot,
   // which is today's behaviour.
-  streamHostGrace: false
+  streamHostGrace: false,
+  // A fresh LiveKit token for someone already in a live room. Tokens live one hour; a broadcast
+  // does not, and a participant whose connection dropped can only come back with a token that has
+  // not expired. Off: the endpoint does not exist and answers 404, as today.
+  streamTokenRefresh: false
 });
 
 /**

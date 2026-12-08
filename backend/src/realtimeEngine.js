@@ -88,6 +88,14 @@ export class RealtimeBroadcastAndMatchEngine {
     // the broadcast on the spot, exactly as it always has. On, the leave is recorded and the
     // stream ends only if the host does not come back inside graceMs (see sweepPendingHostLeave).
     this.streamHostGrace = { enabled: false, graceMs: 10_000 };
+    // Whether an existing participant of a live room may be handed a fresh token (see
+    // refreshStreamToken). Off by default: the endpoint answers 404 and mints nothing.
+    this.streamTokenRefresh = { enabled: false };
+  }
+
+  setStreamTokenRefresh({ enabled = false } = {}) {
+    this.streamTokenRefresh = { enabled: Boolean(enabled) };
+    return this.streamTokenRefresh;
   }
 
   setStreamHostGrace({ enabled = false, graceMs = 10_000 } = {}) {
@@ -836,6 +844,42 @@ export class RealtimeBroadcastAndMatchEngine {
       ended.push(endedBroadcast.stream);
     }
     return ended;
+  }
+
+  /**
+   * A fresh token for someone who is already in a live room.
+   *
+   * A participant token expires after an hour (`_mintToken`), and a broadcast has no maximum
+   * duration: a host or viewer whose connection drops after that hour cannot rejoin with the token
+   * they hold. This mints another one for the same identity and room, and only for someone the
+   * stream already knows: the host, or a viewer still counted in `viewerUids`. Everyone else gets
+   * null, so the caller answers 403 and no token is minted.
+   *
+   * Off unless `streamTokenRefresh` is on: with the flag off this returns null for every caller and
+   * the route that uses it does not exist.
+   */
+  refreshStreamToken({ streamId, uid }) {
+    if (!this.streamTokenRefresh.enabled) return null;
+    const stream = this.streams.get(streamId);
+    if (!stream || stream.status !== 'LIVE' || !uid) return null;
+    const isHost = stream.hostUid === uid;
+    if (!isHost && !(stream.viewerUids instanceof Set && stream.viewerUids.has(uid))) return null;
+    const tokenObj = this._mintToken({
+      identity: uid,
+      name: isHost ? stream.hostName : 'مشاهد HUH',
+      roomName: stream.roomName,
+      canPublish: isHost,
+      canSubscribe: true,
+      canPublishData: true,
+      metadata: { streamId: stream.id, role: isHost ? 'HOST' : 'VIEWER' }
+    });
+    return {
+      stream: this._serializeStream(stream),
+      livekitUrl: this.livekitUrl,
+      token: tokenObj.token,
+      expiresAtMs: tokenObj.expiresAtMs,
+      role: isHost ? 'PUBLISHER' : 'SUBSCRIBER'
+    };
   }
 
   async handleLiveKitWebhook({ eventName, roomName, participantIdentity = null }) {
