@@ -1627,11 +1627,14 @@ export class MemoryLedgerStore {
         description: debtSettled > 0
           ? `شحن Google Play (+${coins} نقطة، سُدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})`
           : `شحن Google Play (+${coins} نقطة)`,
-        metadata: { packageId, productId, verificationSource, debtSettled }
+        metadata: { packageId, productId, verificationSource, debtSettled, paidCoins: coinsToCredit }
       });
 
       if (firstPurchaseBonusCoins > 0) {
+        // The first-purchase bonus is a reward, not coins the user paid for, so it is free: only paid
+        // coins may turn into cash, and leaving it unmarked made it a third category nobody owned.
         wallet.pointsBalance += firstPurchaseBonusCoins;
+        wallet.freeCoinsRemaining += firstPurchaseBonusCoins;
         wallet.totalAccumulatedPoints += firstPurchaseBonusCoins;
         this._appendLedgerSync({
           uid,
@@ -1642,7 +1645,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `iap_bonus_${purchaseToken}`,
           referenceId: orderId || purchaseToken,
           description: `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
-          metadata: { purchaseToken, orderId, packageId, percent: this.firstPurchaseBonusPercent }
+          metadata: { purchaseToken, orderId, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins }
         });
       }
 
@@ -1694,7 +1697,11 @@ export class MemoryLedgerStore {
       }
 
       const nowMs = this.now();
+      // Free coins are spent first, and the hold remembers how much of it came from free coins so a
+      // release can put it back on the free side even if a purchase happened in between.
+      const freeHeld = Math.min(wallet.freeCoinsRemaining || 0, holdAmount);
       wallet.pointsBalance -= holdAmount;
+      wallet.freeCoinsRemaining -= freeHeld;
       wallet.heldCoins += holdAmount;
       wallet.updatedAtMs = nowMs;
 
@@ -1707,6 +1714,7 @@ export class MemoryLedgerStore {
         amountCoins: holdAmount,
         capturedCoins: 0,
         releasedCoins: 0,
+        freeCoinsHeld: freeHeld,
         status: 'ACTIVE',
         idempotencyKey: key,
         createdAtMs: nowMs,
@@ -1766,8 +1774,14 @@ export class MemoryLedgerStore {
       }
 
       const nowMs = this.now();
+      // The captured coins are spent, so their free part leaves the hold without coming back; the
+      // released part returns to the wallet on the side it was taken from.
+      const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
+      const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
+      hold.freeCoinsHeld = (hold.freeCoinsHeld || 0) - freeOfCaptured - freeOfReleased;
       wallet.heldCoins -= remaining;
       wallet.pointsBalance += toRelease;
+      wallet.freeCoinsRemaining += freeOfReleased;
       wallet.totalPointsSpent += toCapture;
       wallet.updatedAtMs = nowMs;
 
@@ -1836,6 +1850,8 @@ export class MemoryLedgerStore {
       }
       const { wallet } = this._ensureUserSync({ uid });
       wallet.pointsBalance += safeAmount;
+      // A match capture is debited free-first, so its refund comes back on the free side.
+      wallet.freeCoinsRemaining += safeAmount;
       wallet.totalPointsSpent = Math.max(0, wallet.totalPointsSpent - safeAmount);
       wallet.updatedAtMs = this.now();
       // _appendLedgerSync registers the key itself; registering it here would make
@@ -1930,8 +1946,13 @@ export class MemoryLedgerStore {
         return { hold: { ...hold }, wallet: { ...wallet }, duplicate: true };
       }
 
+      // Restore on the side the hold took from: a hold taken while free coins covered it goes back to
+      // free even if a purchase landed while it was held.
+      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
+      hold.freeCoinsHeld = (hold.freeCoinsHeld || 0) - freeRestored;
       wallet.heldCoins -= remaining;
       wallet.pointsBalance += remaining;
+      wallet.freeCoinsRemaining += freeRestored;
       wallet.updatedAtMs = nowMs;
 
       hold.releasedCoins += remaining;
@@ -1975,7 +1996,10 @@ export class MemoryLedgerStore {
         });
       }
 
+      // Free coins are spent first: the free subset pays as much as it can and the rest is paid coins.
+      const freeSpent = Math.min(wallet.freeCoinsRemaining || 0, spendAmount);
       wallet.pointsBalance -= spendAmount;
+      wallet.freeCoinsRemaining -= freeSpent;
       wallet.totalPointsSpent += spendAmount;
       wallet.updatedAtMs = this.now();
 
@@ -1989,7 +2013,7 @@ export class MemoryLedgerStore {
         idempotencyKey: key,
         referenceId,
         description: safeDescription,
-        metadata
+        metadata: { ...metadata, freeCoins: freeSpent, paidCoins: spendAmount - freeSpent }
       });
 
       this._creditPlatformRevenueSync({
@@ -2035,6 +2059,7 @@ export class MemoryLedgerStore {
       }
 
       wallet.pointsBalance += DAILY_BONUS_COINS;
+      wallet.freeCoinsRemaining += DAILY_BONUS_COINS;
       wallet.totalAccumulatedPoints += DAILY_BONUS_COINS;
       wallet.lastDailyClaimMs = nowMs;
       wallet.updatedAtMs = nowMs;
@@ -2056,7 +2081,7 @@ export class MemoryLedgerStore {
         balanceAfter: wallet.pointsBalance,
         idempotencyKey: `daily_${uid}_${dayKey}_${nowMs}`,
         description: `مكافأة الدخول اليومي (+${DAILY_BONUS_COINS} نقطة)`,
-        metadata: { dayKey }
+        metadata: { dayKey, freeCoins: DAILY_BONUS_COINS }
       });
 
       return { wallet: { ...wallet }, entry, creditedCoins: DAILY_BONUS_COINS };
@@ -2112,6 +2137,7 @@ export class MemoryLedgerStore {
       this.userDailyFreeCoins.set(`${uid}:${dayKey}`, userFreeToday + rewardCoins);
 
       wallet.pointsBalance += rewardCoins;
+      wallet.freeCoinsRemaining += rewardCoins;
       wallet.totalAccumulatedPoints += rewardCoins;
       wallet.updatedAtMs = nowMs;
 
@@ -2124,7 +2150,7 @@ export class MemoryLedgerStore {
         idempotencyKey,
         referenceId: cleanId,
         description: `مكافأة مهمة يومية موثقة (${cleanId}) (+${rewardCoins} نقطة)`,
-        metadata: { dayKey, missionId: cleanId }
+        metadata: { dayKey, missionId: cleanId, freeCoins: rewardCoins }
       });
 
       return { wallet: { ...wallet }, entry, creditedCoins: rewardCoins };
@@ -4097,6 +4123,7 @@ export class PostgresLedgerStore {
       purpose: r.purpose,
       referenceId: r.reference_id || null,
       amountCoins: Number(r.amount_coins),
+      freeCoinsHeld: Number(r.free_coins_held || 0),
       capturedCoins: Number(r.captured_coins || 0),
       releasedCoins: Number(r.released_coins || 0),
       status: r.status,
@@ -4130,6 +4157,7 @@ export class PostgresLedgerStore {
       uid: r.uid,
       displayName: r.display_name || '',
       amountCoins: Number(r.amount_coins),
+      freeCoinsHeld: Number(r.free_coins_held || 0),
       usdEquivalentCents: Number(r.usd_equivalent_cents),
       payoutMethod: r.payout_method,
       bankAccountHolder: r.bank_account_holder,
@@ -4960,7 +4988,7 @@ export class PostgresLedgerStore {
           `sub_grant_${grantKey}`,
           orderId || purchaseToken,
           `نقاط العضوية الشهرية (+${coins} نقطة)`,
-          JSON.stringify({ planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until })
+          JSON.stringify({ planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until, paidCoins: coins })
         ]
       );
       await c.query(
@@ -5234,13 +5262,14 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'PURCHASE','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, coinsToCredit, updatedWallet.pointsBalance, `iap_${purchaseToken}`, orderId || purchaseToken, debtSettled > 0 ? `شحن Google Play (+${coins} نقطة، سدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})` : `شحن Google Play (+${coins} نقطة)`, JSON.stringify({ packageId, productId, verificationSource, debtSettled })]
+        [crypto.randomUUID(), uid, coinsToCredit, updatedWallet.pointsBalance, `iap_${purchaseToken}`, orderId || purchaseToken, debtSettled > 0 ? `شحن Google Play (+${coins} نقطة، سدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})` : `شحن Google Play (+${coins} نقطة)`, JSON.stringify({ packageId, productId, verificationSource, debtSettled, paidCoins: coinsToCredit })]
       );
 
       if (firstPurchaseBonusCoins > 0) {
         const bonusUpd = await c.query(
           `UPDATE wallet_accounts
            SET points_balance = points_balance + $1,
+               free_coins_remaining = free_coins_remaining + $1,
                total_accumulated_points = total_accumulated_points + $1,
                updated_at = NOW()
            WHERE uid = $2
@@ -5259,7 +5288,7 @@ export class PostgresLedgerStore {
             `iap_bonus_${purchaseToken}`,
             orderId || purchaseToken,
             `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
-            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent })
+            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins })
           ]
         );
       }
@@ -5303,14 +5332,18 @@ export class PostgresLedgerStore {
         });
       }
 
+      // Free coins are spent first, and the hold records how much of it was free so a release can
+      // put it back on that side even if a purchase lands while it is held.
+      const freeHeld = Math.min(wallet.freeCoinsRemaining || 0, holdAmount);
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance - $1,
+             free_coins_remaining = free_coins_remaining - $3,
              held_coins = held_coins + $1,
              updated_at = NOW()
-         WHERE uid = $2 AND points_balance >= $1
+         WHERE uid = $2 AND points_balance >= $1 AND free_coins_remaining >= $3
          RETURNING *`,
-        [holdAmount, uid]
+        [holdAmount, uid, freeHeld]
       );
       if (upd.rowCount === 0) {
         throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ', 402);
@@ -5318,9 +5351,9 @@ export class PostgresLedgerStore {
       const updatedWallet = this._mapWallet(upd.rows[0]);
       const holdId = `hold_${crypto.randomUUID()}`;
       const ins = await c.query(
-        `INSERT INTO ledger_holds (hold_id, uid, purpose, reference_id, amount_coins, idempotency_key)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-        [holdId, uid, String(purpose || 'MATCH_HOLD'), referenceId, holdAmount, key]
+        `INSERT INTO ledger_holds (hold_id, uid, purpose, reference_id, amount_coins, idempotency_key, free_coins_held)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [holdId, uid, String(purpose || 'MATCH_HOLD'), referenceId, holdAmount, key, freeHeld]
       );
 
       await c.query(
@@ -5364,15 +5397,20 @@ export class PostgresLedgerStore {
       const toRelease = remaining - toCapture;
 
       await this._ensureUserTx(c, { uid: hold.uid });
+      // The captured coins are spent, so their free part leaves the hold without coming back; the
+      // released part returns to the wallet on the side it was taken from.
+      const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
+      const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET held_coins = held_coins - $1,
              points_balance = points_balance + $2,
              total_points_spent = total_points_spent + $3,
+             free_coins_remaining = free_coins_remaining + $5,
              updated_at = NOW()
          WHERE uid = $4 AND held_coins >= $1
          RETURNING *`,
-        [remaining, toRelease, toCapture, hold.uid]
+        [remaining, toRelease, toCapture, hold.uid, freeOfReleased]
       );
       if (upd.rowCount === 0) throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
       const updatedWallet = this._mapWallet(upd.rows[0]);
@@ -5381,10 +5419,11 @@ export class PostgresLedgerStore {
         `UPDATE ledger_holds
          SET captured_coins = captured_coins + $1,
              released_coins = released_coins + $2,
+             free_coins_held = GREATEST(0, free_coins_held - $4),
              status = 'CAPTURED',
              settled_at = NOW()
          WHERE hold_id = $3 RETURNING *`,
-        [toCapture, toRelease, holdId]
+        [toCapture, toRelease, holdId, freeOfCaptured + freeOfReleased]
       );
 
       if (toRelease > 0) {
@@ -5433,7 +5472,7 @@ export class PostgresLedgerStore {
         return { wallet, duplicate: true };
       }
       const upd = await c.query(
-        `UPDATE wallet_accounts SET points_balance = points_balance + $1, total_points_spent = GREATEST(0, total_points_spent - $1), updated_at = NOW() WHERE uid = $2 RETURNING *`,
+        `UPDATE wallet_accounts SET points_balance = points_balance + $1, free_coins_remaining = free_coins_remaining + $1, total_points_spent = GREATEST(0, total_points_spent - $1), updated_at = NOW() WHERE uid = $2 RETURNING *`,
         [safeAmount, uid]
       );
       await c.query(
@@ -5522,19 +5561,21 @@ export class PostgresLedgerStore {
         return { hold, wallet, duplicate: true };
       }
 
+      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET held_coins = held_coins - $1,
              points_balance = points_balance + $1,
+             free_coins_remaining = free_coins_remaining + $3,
              updated_at = NOW()
          WHERE uid = $2 AND held_coins >= $1 RETURNING *`,
-        [remaining, hold.uid]
+        [remaining, hold.uid, freeRestored]
       );
       if (upd.rowCount === 0) throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
       const updatedWallet = this._mapWallet(upd.rows[0]);
       const hUpd = await c.query(
-        `UPDATE ledger_holds SET released_coins = released_coins + $1, status = 'RELEASED', settled_at = NOW() WHERE hold_id = $2 RETURNING *`,
-        [remaining, holdId]
+        `UPDATE ledger_holds SET released_coins = released_coins + $1, free_coins_held = GREATEST(0, free_coins_held - $3), status = 'RELEASED', settled_at = NOW() WHERE hold_id = $2 RETURNING *`,
+        [remaining, holdId, freeRestored]
       );
 
       return { hold: this._mapHold(hUpd.rows[0]), wallet: updatedWallet, duplicate: false };
@@ -5572,21 +5613,23 @@ export class PostgresLedgerStore {
         throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ لإتمام العملية', 402);
       }
 
+      const freeSpent = Math.min(wallet.freeCoinsRemaining || 0, spendAmount);
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance - $1,
+             free_coins_remaining = free_coins_remaining - $3,
              total_points_spent = total_points_spent + $1,
              updated_at = NOW()
-         WHERE uid = $2 AND points_balance >= $1
+         WHERE uid = $2 AND points_balance >= $1 AND free_coins_remaining >= $3
          RETURNING *`,
-        [spendAmount, uid]
+        [spendAmount, uid, freeSpent]
       );
       const updatedWallet = this._mapWallet(upd.rows[0]);
       const safeDescription = sanitizeSpendDescription(entryType, description);
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
-        [crypto.randomUUID(), uid, entryType, -spendAmount, updatedWallet.pointsBalance, key, referenceId, safeDescription, JSON.stringify(metadata)]
+        [crypto.randomUUID(), uid, entryType, -spendAmount, updatedWallet.pointsBalance, key, referenceId, safeDescription, JSON.stringify({ ...metadata, freeCoins: freeSpent, paidCoins: spendAmount - freeSpent })]
       );
 
       await this._creditPlatformRevenueTx(c, {
@@ -5649,6 +5692,7 @@ export class PostgresLedgerStore {
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance + $1,
+             free_coins_remaining = free_coins_remaining + $1,
              total_accumulated_points = total_accumulated_points + $1,
              last_daily_claim_ms = $2,
              updated_at = NOW()
@@ -5672,7 +5716,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, description, metadata)
          VALUES ($1,$2,'DAILY_FREE','POINTS',$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), uid, DAILY_BONUS_COINS, updatedWallet.pointsBalance, `daily_${uid}_${dayKey}_${nowMs}`, `مكافأة الدخول اليومي (+${DAILY_BONUS_COINS} نقطة)`, JSON.stringify({ dayKey })]
+        [crypto.randomUUID(), uid, DAILY_BONUS_COINS, updatedWallet.pointsBalance, `daily_${uid}_${dayKey}_${nowMs}`, `مكافأة الدخول اليومي (+${DAILY_BONUS_COINS} نقطة)`, JSON.stringify({ dayKey, freeCoins: DAILY_BONUS_COINS })]
       );
       return { wallet: updatedWallet, creditedCoins: DAILY_BONUS_COINS };
     });
@@ -5750,6 +5794,7 @@ export class PostgresLedgerStore {
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance + $1,
+             free_coins_remaining = free_coins_remaining + $1,
              total_accumulated_points = total_accumulated_points + $1,
              updated_at = NOW()
          WHERE uid = $2 RETURNING *`,
@@ -5759,7 +5804,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'MISSION_REWARD','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, rewardCoins, updatedWallet.pointsBalance, idempotencyKey, cleanId, `مكافأة مهمة يومية موثقة (${cleanId}) (+${rewardCoins} نقطة)`, JSON.stringify({ dayKey, missionId: cleanId })]
+        [crypto.randomUUID(), uid, rewardCoins, updatedWallet.pointsBalance, idempotencyKey, cleanId, `مكافأة مهمة يومية موثقة (${cleanId}) (+${rewardCoins} نقطة)`, JSON.stringify({ dayKey, missionId: cleanId, freeCoins: rewardCoins })]
       );
       return { wallet: updatedWallet, creditedCoins: rewardCoins };
     });
