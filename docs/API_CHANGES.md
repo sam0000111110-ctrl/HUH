@@ -64,7 +64,7 @@
    - **جديد `GET /api/admin/economy/config` و`PUT /api/admin/economy/config` (أدمن فقط):** إدارة نسب العمولة العالمية للمضيف والوكيل بحيث `hostCommissionPercent ∈ [10, 75]` و`agentCommissionPercent ∈ [5, 50]` و`host + agent <= 85` (بقاء `platform >= 15%`).
    - تقسيم الهدية يوزع `100%` من التكلفة بدقة عددية صحيحة (`host + agent + platform === costCoins`) وتُسجَّل حصة المنصة وإنفاق النقاط في حساب الخزينة `__platform__` (`platformRevenueCoins`) لتحقيق حفظ الكتلة في الدفتر.
 3. **نظام المهام والمكافآت المجانية المحصّن (A1)**
-   - **محدث `POST /api/wallet/daily-bonus` و`POST /api/wallet/mission-reward`:** يدعمان ترويسة `X-Device-Id` (مُشفَّرة بـ SHA-256) لمنع التعدد اليومي من نفس الجهاز، ويفرضان سقفاً يومياً قدره `25` عملة مجانية (`DAILY_FREE_REWARD_CAP_COINS`).
+   - **محدث `POST /api/wallet/daily-bonus` و`POST /api/wallet/mission-reward`:** يدعمان ترويسة `X-Device-Id` (مُشفَّرة بـ SHA-256) لمنع التعدد اليومي من نفس الجهاز، ويفرضان سقفاً يومياً قدره `30` عملة مجانية (`DAILY_FREE_REWARD_CAP_COINS`).
    - تقتصر المهام على المهام الموثقة من الخادم فقط (`mission_stream` بعد الانضمام لبث عبر `POST /api/streams/:id/join`، `mission_matches` بعد إتمام مطابقة، `mission_gifts` بعد إرسال هدية) وتُرفض المهام غير الموثقة (`mission_chat`, `mission_daily_login`, `daily_milestone`) بـ `400 INVALID_MISSION` أو `403 MISSION_NOT_VERIFIED`.
 4. **نظام السحب المالي وتشفير الحسابات البنكية (A3 & A6)**
    - **تعديل سعر الصرف المرجعي:** `250 coins = $1.00` (`usdEquivalentCents = floor(amountCoins * 100 / 250)`؛ مثلاً `500 coins = $2.00`).
