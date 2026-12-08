@@ -349,6 +349,17 @@ function hashDeviceId(deviceId) {
   return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
+// The daily bonus has a per-device ceiling. A missing device id used to skip that ceiling, which made
+// "no header" the cheapest way around it. Fail closed instead: no device id, no bonus. Both stores go
+// through here so the rule cannot drift between them.
+function requireDeviceHash(deviceId) {
+  const deviceHash = hashDeviceId(deviceId);
+  if (!deviceHash) {
+    throw new CallEngineError('DEVICE_ID_REQUIRED', 'معرّف الجهاز مطلوب لاستلام المكافأة اليومية.', 400);
+  }
+  return deviceHash;
+}
+
 export function normalizeDigits(input) {
   return String(input || '').replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 0x06F0));
 }
@@ -2115,7 +2126,7 @@ export class MemoryLedgerStore {
       }
 
       const dayKey = new Date(nowMs).toISOString().slice(0, 10);
-      const deviceHash = hashDeviceId(deviceId);
+      const deviceHash = requireDeviceHash(deviceId);
       if (deviceHash) {
         const devRec = this.deviceDailyClaims.get(`${deviceHash}:${dayKey}`) || { lastDailyClaimMs: 0, freeCoinsClaimed: 0 };
         if (devRec.lastDailyClaimMs > 0 && nowMs - devRec.lastDailyClaimMs < DAILY_CLAIM_COOLDOWN_MS) {
@@ -6310,7 +6321,7 @@ export class PostgresLedgerStore {
 
       const config = await this._getEconomyConfigTx(c);
       const dayKey = new Date(nowMs).toISOString().slice(0, 10);
-      const deviceHash = hashDeviceId(deviceId);
+      const deviceHash = requireDeviceHash(deviceId);
 
       if (deviceHash) {
         const dRes = await c.query(

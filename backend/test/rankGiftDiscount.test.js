@@ -42,7 +42,7 @@ test('the discount is 2% per tier above the first, capped at 10%', () => {
 test('a first-tier account pays the list price', async () => {
   const ledger = await freshLedger();
   await approveAdult(ledger, 'bronze_1');
-  await ledger.claimDailyBonus({ uid: 'bronze_1' });
+  await ledger.claimDailyBonus({ uid: 'bronze_1', deviceId: 'dev_bronze_1' });
   const rank = await ledger.getUserRank('bronze_1');
   assert.equal(rank.tier, 'BRONZE');
   assert.equal(rank.giftDiscountPercent, 0);
