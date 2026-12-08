@@ -74,6 +74,24 @@ class WebRTCManager(private val context: Context) {
     @Volatile
     var mockSwitchDelayMs: Long = 0L
 
+    /**
+     * Test seam: lets a host-side test switch a camera that does not exist.
+     *
+     * The mock branch of [switchCamera] used to run whenever the native video source was not
+     * active, so a device whose native library failed to load was told that every switch succeeded
+     * (H74). Production refuses those switches now. The concurrency-guard and torch tests set this
+     * so they still have a switch to observe.
+     *
+     * It cannot be reached from a shipped build: [switchCamera] reads it only behind
+     * `BuildConfig.DEBUG`, which is the constant `false` in the release variant, so the whole branch
+     * is unreachable there and R8 removes it with the rest of the dead code. It is `internal` so no
+     * other module can see it, and it is marked as test-only for lint. Nothing outside the tests
+     * sets it - see the note in the H74 PR.
+     */
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    @Volatile
+    internal var mockCameraSwitchEnabled: Boolean = false
+
     fun isSwitching(): Boolean = isSwitchingCamera.get()
 
     private var currentCaptureWidth: Int = 720
@@ -508,9 +526,10 @@ class WebRTCManager(private val context: Context) {
      *    internal camera worker thread without tearing down OpenGL ES surfaces, disposing the capturer,
      *    or recreating the VideoSource / VideoTrack / PeerConnection sender.
      *
-     * 3. Fallback Mechanism:
-     *    If the active capturer does not implement [CameraVideoCapturer] or in mock/unit-test environments,
-     *    a controlled capturer cycle is provided with graceful failure handling.
+     * 3. No Camera To Switch:
+     *    When the native video source is not active there is no camera to switch, so the call
+     *    reports failure instead of flipping state and claiming success (H74). A host-side test can
+     *    opt into a mock switch with [mockCameraSwitchEnabled].
      *
      * 4. Torch/Flash Synchronization:
      *    Front-facing cameras do not possess physical flashlight LEDs. When switching to the front
@@ -524,27 +543,39 @@ class WebRTCManager(private val context: Context) {
             return false
         }
 
-        // 2. Extinguish torch immediately when leaving rear camera
-        if (isTorchOn) {
-            setTorch(false)
-        }
-
-        // Mock / Host unit test environment fallback (when native WebRTC is not initialized)
+        // 2. No native video source means there is no camera to switch (H74). This branch used to
+        //    flip isFrontCamera, log the new facing state and return true, so a device whose native
+        //    library failed to load was told "switched to back camera" over a preview that never
+        //    moved. The caller shows a retry notice on false, which is the truth. The torch is left
+        //    where it is: a refused switch should not extinguish it on the way to doing nothing.
         if (!isNativeInitialized || peerConnectionFactory == null || videoSource == null) {
             return try {
-                if (mockSwitchDelayMs > 0) {
-                    Thread.sleep(mockSwitchDelayMs)
+                if (mockCameraSwitchEnabled && com.example.BuildConfig.DEBUG) {
+                    // Test seam. `BuildConfig.DEBUG` is the constant false in the release variant,
+                    // so a shipped build cannot take this branch even if the field were set.
+                    if (mockSwitchDelayMs > 0) {
+                        Thread.sleep(mockSwitchDelayMs)
+                    }
+                    isFrontCamera = !isFrontCamera
+                    if (isFrontCamera) {
+                        setTorch(false)
+                    }
+                    Log.d(TAG, "mock camera switch (test seam): front=$isFrontCamera")
+                    onResult?.invoke(true)
+                    true
+                } else {
+                    Log.w(TAG, "switchCamera refused: native video source is not active, so there is no camera to switch")
+                    onResult?.invoke(false)
+                    false
                 }
-                isFrontCamera = !isFrontCamera
-                if (isFrontCamera) {
-                    setTorch(false)
-                }
-                Log.w(TAG, "WebRTC native video source not active; toggled camera state to front=$isFrontCamera")
-                onResult?.invoke(true)
-                true
             } finally {
                 isSwitchingCamera.set(false)
             }
+        }
+
+        // 3. Extinguish torch immediately when leaving rear camera
+        if (isTorchOn) {
+            setTorch(false)
         }
 
         val cameraCapturer = videoCapturer as? CameraVideoCapturer
