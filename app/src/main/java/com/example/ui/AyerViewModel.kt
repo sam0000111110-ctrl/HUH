@@ -1471,7 +1471,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             onReconnected = { _uiNotice.value = msg(R.string.vm_stream_reconnected) },
                             onRemoteParticipantLeft = {},
                             onConnectionQualityWeak = {},
-                            onDisconnected = {}
+                            onDisconnected = { recoverStreamConnection(room.id, isHost = true) }
                         )
                         startStreamModerationSampling(room.id)
                     }
@@ -1512,17 +1512,74 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         enableVideo = isPub,
                         publishMedia = isPub,
                         endOnRemoteLeave = false,
-                        onReconnecting = {},
-                        onReconnected = {},
+                        onReconnecting = {
+                            if (streamClientRecoveryEnabled()) _uiNotice.value = msg(R.string.vm_stream_reconnecting)
+                        },
+                        onReconnected = {
+                            if (streamClientRecoveryEnabled()) _uiNotice.value = msg(R.string.vm_stream_reconnected)
+                        },
                         onRemoteParticipantLeft = {},
                         onConnectionQualityWeak = {},
-                        onDisconnected = {}
+                        onDisconnected = { recoverStreamConnection(updatedRoom.id, isHost = isPub) }
                     )
                     // Reopening your own live stream used to publish with no sampler attached.
                     if (isPub) startStreamModerationSampling(updatedRoom.id)
                 }
             }.onFailure { err ->
                 _uiNotice.value = noticeFor(err, R.string.vm_stream_room_connect_failed)
+            }
+        }
+    }
+
+    // How many times a dropped live room is rejoined before the app stops trying. Two covers the
+    // common case (one blip, one rejoin) without a loop the user cannot see.
+    private val maxStreamRecoveryAttempts = 2
+    private var streamRecoveryAttempts = 0
+    private var streamRecoveryJob: Job? = null
+
+    private fun streamClientRecoveryEnabled(): Boolean =
+        callReliabilityConfig().flags.streamClientRecovery
+
+    /**
+     * A live room this device was in went away.
+     *
+     * With `streamClientRecovery` off this returns immediately, which is exactly what the app did
+     * before: a viewer was left on the "connecting" screen for ever and a host was never told their
+     * own publish had stopped. With it on, the room is rejoined on a fresh token from the server,
+     * and if that cannot be had the user is told instead of being left on a frozen frame.
+     */
+    private fun recoverStreamConnection(streamId: String, isHost: Boolean) {
+        if (!streamClientRecoveryEnabled() || streamId.isBlank()) return
+        if (streamRecoveryAttempts >= maxStreamRecoveryAttempts) {
+            _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+            return
+        }
+        streamRecoveryAttempts += 1
+        _uiNotice.value = msg(R.string.vm_stream_reconnecting)
+        streamRecoveryJob?.cancel()
+        streamRecoveryJob = viewModelScope.launch {
+            val creds = com.example.calls.StreamReconnectSource.fetch(streamId)
+            if (creds == null) {
+                _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+                return@launch
+            }
+            val rejoined = callLiveKitEngine.connect(
+                livekitUrl = creds.first,
+                token = creds.second,
+                enableVideo = isHost,
+                publishMedia = isHost,
+                endOnRemoteLeave = false,
+                onReconnecting = { _uiNotice.value = msg(R.string.vm_stream_reconnecting) },
+                onReconnected = { _uiNotice.value = msg(R.string.vm_stream_reconnected) },
+                onRemoteParticipantLeft = {},
+                onConnectionQualityWeak = {},
+                onDisconnected = { recoverStreamConnection(streamId, isHost) }
+            )
+            if (rejoined) {
+                streamRecoveryAttempts = 0
+                _uiNotice.value = msg(R.string.vm_stream_reconnected)
+            } else {
+                _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
             }
         }
     }
@@ -1535,6 +1592,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         streamChatJob = null
         streamBlockJob?.cancel()
         streamBlockJob = null
+        streamRecoveryJob?.cancel()
+        streamRecoveryJob = null
+        streamRecoveryAttempts = 0
         _activeStreamViewers.value = emptyList()
         _selectedLiveStream.value = null
         _activeGiftEffect.value = null

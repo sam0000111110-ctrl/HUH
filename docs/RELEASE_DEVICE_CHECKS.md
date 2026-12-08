@@ -88,7 +88,16 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 33 | Same, network never returns | Leave airplane mode on past the ladder's stages | The call ends with `RECOVERY_EXHAUSTED` and the other side sees it end. It does not sit on "reconnecting" for ever, which is what happened before this change |
 | 34 | Same, with the flag off | Repeat 32 on a build talking to a server with the flag off | Behaviour is exactly what it was before: the SDK's own reconnect either works or the call ends. This is the row that proves the flag is a switch |
 
+## Live stream rejoin (`CALL_RELIABILITY_STREAM_CLIENT_RECOVERY=true`, `CALL_RELIABILITY_STREAM_TOKEN_REFRESH=true`)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 35 | Viewer, network blip | Watch a live room. On the viewer's phone turn airplane mode on for about 20 seconds, then off | The room comes back on its own: a "reconnecting" notice, then the restored notice, and the video resumes. The backend log shows `POST /api/streams/<id>/token` |
+| 36 | Viewer, network never returns | Leave airplane mode on | After two attempts the app says the room could not be reached (`vm_stream_room_connect_failed`) instead of sitting on the connecting screen for ever |
+| 37 | Host, own publish drops | Host a stream, then drop the host's network for about 20 seconds | The host's own screen says it is reconnecting and then that it is back, and the viewers keep the room. With the flags off, none of the notices appear and the room behaves as it does today |
+
 ## Report submission (H97)
+
 | # | Screen | Do | Expect |
 |---|---|---|---|
 | 31 | Live room, report dialog | Open a live room, tap report, choose a reason, then tap submit twice within one frame - two fingers on the button, or a fast double tap. Repeat once with the network throttled so the submission stays in flight | One submission: one spinner, one "sent" state, and exactly one report in the moderation queue for that room, reason and reporter. Two submissions is the failure. Covers the #380 ordering fix (`LiveStreamReportDialog.kt`, `isSubmitting` set before `scope.launch`). CI cannot reproduce this: the compose test harness runs the click's coroutine inline on the main thread, so the window between the tap and the coroutine starting does not exist there |
