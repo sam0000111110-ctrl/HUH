@@ -230,8 +230,35 @@ export class AuthoritativeCallEngine {
       const key = String(uid);
       const previous = Number((call.observedAtByUid || {})[key] || 0);
       call.observedAtByUid = { ...(call.observedAtByUid || {}), [key]: Math.max(previous, observedAt) };
+      // The first sighting of each participant, kept separately: the meter starts when the room is
+      // real, which is when both of them have been seen in it.
+      if (!Number((call.firstObservedAtByUid || {})[key] || 0)) {
+        call.firstObservedAtByUid = { ...(call.firstObservedAtByUid || {}), [key]: observedAt };
+      }
     }
     return { ...call };
+  }
+
+  /**
+   * When the meter starts. A call is not billable because a callee tapped accept: it is billable
+   * because two people were in a room. So the clock starts at the first moment the server has seen
+   * both participants, and a callee who accepts and never joins costs the caller nothing.
+   *
+   * Two fallbacks, both in the direction of billing rather than gifting, so a restart or a missed
+   * webhook can overcharge by minutes but can never hand out a free call: no observation at all
+   * bills from `acceptedAt`, and the lenient clock bills from `acceptedAt` always.
+   */
+  _billableStartMs(call) {
+    const acceptedAt = Number(call.acceptedAt || 0);
+    if (!this.honestConnected) return acceptedAt;
+    const byUid = call.firstObservedAtByUid || {};
+    const callerFirst = Number(byUid[String(call.callerId)] || 0);
+    const calleeFirst = Number(byUid[String(call.calleeId)] || 0);
+    if (callerFirst > 0 && calleeFirst > 0) return Math.max(acceptedAt, callerFirst, calleeFirst);
+    // Nobody has been seen: no evidence either way, so bill as before rather than give the call away.
+    if (!callerFirst && !calleeFirst) return acceptedAt;
+    // Exactly one side has been seen: the other never joined, and an empty room is not a call.
+    return null;
   }
 
   /**
@@ -771,6 +798,7 @@ export class AuthoritativeCallEngine {
       lastServerObservationAt: null,
       lastServerObservationSource: null,
       observedAtByUid: {},
+      firstObservedAtByUid: {},
       connectedDurationSeconds: 0,
       billedMinutes: 0,
       estimatedCost: 0,
@@ -923,6 +951,9 @@ export class AuthoritativeCallEngine {
    */
   _connectedMs(call, nowMs) {
     if (!call || call.acceptedAt == null) return 0;
+    const startMs = this._billableStartMs(call);
+    if (startMs == null) return 0;
+    const fromMs = Math.max(Number(call.acceptedAt || 0), startMs);
     let gap = Number(call.disconnectedGapMs || 0);
     if (call.reconnectingStartedAt != null) {
       gap += this.honestConnected
@@ -933,7 +964,7 @@ export class AuthoritativeCallEngine {
         // Lenient: the client's claim is the clock. Harnesses and local work only.
         : Math.max(0, nowMs - call.reconnectingStartedAt);
     }
-    return Math.max(0, nowMs - call.acceptedAt - gap);
+    return Math.max(0, nowMs - fromMs - gap);
   }
 
   /**
@@ -1039,7 +1070,12 @@ export class AuthoritativeCallEngine {
       call.status = finalStatus || (String(actorId) === call.calleeId ? CALL_STATUS.REJECTED : CALL_STATUS.MISSED);
       call.failureReason = reason;
     } else {
-      const rawConnectedMs = Math.max(0, nowMs - call.acceptedAt - call.disconnectedGapMs);
+      // The recorded duration follows the same start the meter uses, so the log cannot claim talk
+      // in a room that was never occupied by two people.
+      const billableStartMs = this._billableStartMs(call);
+      const rawConnectedMs = billableStartMs == null
+        ? 0
+        : Math.max(0, nowMs - Math.max(call.acceptedAt, billableStartMs) - call.disconnectedGapMs);
       const durationLimit = this.callDurationLimit();
       const boundedMs = durationLimit.enabled
         ? Math.min(rawConnectedMs, durationLimit.ms)

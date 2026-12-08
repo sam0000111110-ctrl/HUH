@@ -48,7 +48,10 @@ test('a client that says RECONNECTING while its heartbeat keeps arriving is stil
   call.acceptedAt = eng.now() - 31 * MIN;
   // The server keeps seeing this participant: this is the state a forged claim looks like from the
   // outside, and it is indistinguishable from a healthy call.
+  eng.noteServerObservation({ callId: call.callId, uid: 'caller_hb', atMs: call.acceptedAt, source: 'heartbeat' });
   eng.noteServerObservation({ callId: call.callId, uid: 'caller_hb', atMs: eng.now(), source: 'heartbeat' });
+  // Both were in the room from the start: the meter starts when the room is real.
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_hb', atMs: call.acceptedAt, source: 'heartbeat' });
   eng.reportConnectionState({ callId: call.callId, actorId: 'caller_hb', state: 'RECONNECTING' });
 
   const before = bal('caller_hb');
@@ -64,7 +67,10 @@ test('a real drop is billed up to the last thing the server saw, never up to the
   call.acceptedAt = eng.now() - 10 * MIN;
   // Last evidence of presence was seven minutes in; the claim comes three minutes later, so the
   // three unobserved minutes are the only free ones.
-  eng.noteServerObservation({ callId: call.callId, uid: 'caller_drop', atMs: call.acceptedAt + 7 * MIN, source: 'heartbeat' });
+    eng.noteServerObservation({ callId: call.callId, uid: 'caller_drop', atMs: call.acceptedAt, source: 'heartbeat' });
+eng.noteServerObservation({ callId: call.callId, uid: 'caller_drop', atMs: call.acceptedAt + 7 * MIN, source: 'heartbeat' });
+  // Both were in the room from the start: the meter starts when the room is real.
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_drop', atMs: call.acceptedAt, source: 'heartbeat' });
   eng.reportConnectionState({ callId: call.callId, actorId: 'caller_drop', state: 'RECONNECTING' });
 
   const result = await srv.billActiveCallMinutes({ callId: call.callId });
@@ -76,7 +82,10 @@ test('the reconnecting state expires on its own, with the state machine flag off
   mk('caller_zombie'); mk('callee_zombie');
   const call = start(eng, 'caller_zombie', 'callee_zombie');
   call.acceptedAt = eng.now() - 20 * MIN;
-  eng.noteServerObservation({ callId: call.callId, uid: 'caller_zombie', atMs: call.acceptedAt + 2 * MIN, source: 'heartbeat' });
+    eng.noteServerObservation({ callId: call.callId, uid: 'caller_zombie', atMs: call.acceptedAt, source: 'heartbeat' });
+eng.noteServerObservation({ callId: call.callId, uid: 'caller_zombie', atMs: call.acceptedAt + 2 * MIN, source: 'heartbeat' });
+  // Both were in the room from the start: the meter starts when the room is real.
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_zombie', atMs: call.acceptedAt, source: 'heartbeat' });
   eng.reportConnectionState({ callId: call.callId, actorId: 'caller_zombie', state: 'RECONNECTING' });
   assert.equal(eng.calls.get(call.callId).status, 'RECONNECTING');
   // The claim came in five minutes ago and nothing has been observed since.
@@ -99,7 +108,10 @@ test('a reconnect gap cannot hold a call open past the duration cap', async () =
   mk('caller_cap'); mk('callee_cap');
   const call = start(eng, 'caller_cap', 'callee_cap');
   call.acceptedAt = eng.now() - 6 * 60 * MIN; // six hours
-  eng.noteServerObservation({ callId: call.callId, uid: 'caller_cap', atMs: eng.now() - 1000, source: 'heartbeat' });
+    eng.noteServerObservation({ callId: call.callId, uid: 'caller_cap', atMs: call.acceptedAt, source: 'heartbeat' });
+eng.noteServerObservation({ callId: call.callId, uid: 'caller_cap', atMs: eng.now() - 1000, source: 'heartbeat' });
+  // Both were in the room from the start: the meter starts when the room is real.
+  eng.noteServerObservation({ callId: call.callId, uid: 'callee_cap', atMs: call.acceptedAt, source: 'heartbeat' });
   eng.reportConnectionState({ callId: call.callId, actorId: 'caller_cap', state: 'RECONNECTING' });
 
   const swept = await eng.sweepStaleCalls();
