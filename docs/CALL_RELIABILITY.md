@@ -49,6 +49,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched off, and comes back when the link does (`CallLiveKitEngine.kt:136`) | a real switch; still needs the device row below |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
 | `admissionControl` | A NEW call is refused with `SERVER_OVERLOAD` (503, retry in 15 s) once `CALL_MAX_CONCURRENT_CALLS` calls are in progress. Calls already running are never touched. With the cap unset (0) nothing is refused | set `false` |
+| `streamHostGrace` | A host who leaves a live room no longer ends the broadcast on the spot: the leave is recorded and the stream ends only if the host does not come back inside `streamHostGraceMs`. Off, the leave ends the stream as it arrives (`realtimeEngine.js` webhook branch) | set `false` |
 
 **Release order for `stateMachine`.** The flag turns on the client's heartbeat as well as the
 server's reaction to it. Turning the server side on before a client build ships that sends
@@ -94,6 +95,22 @@ bounds:
 | `notificationTimeoutMs` | 45000 | 5000..120000 |
 | `maxConcurrentCalls` (`CALL_MAX_CONCURRENT_CALLS`) | 0 = no limit | 0..100000 |
 | `maxOutgoingPerUser` (`CALL_MAX_OUTGOING_PER_USER`) | 1 | 1..5 |
+| `streamHostGraceMs` (`CALL_STREAM_HOST_GRACE_MS`) | 10000 | 0..30000 |
+
+## Live streams
+
+The live-stream path shares the media engine with calls (`CallLiveKitEngine`) but not yet the rest of
+the stack: it has no heartbeat, no telemetry and no client-side recovery, so everything below the
+first row is still missing and listed in the stream section of the findings index.
+
+One thing is wired: `streamHostGrace`. Without it, a LiveKit `participant_left` for the host ends
+the broadcast immediately, so a host whose connection drops long enough for LiveKit to declare them
+gone loses the stream and every viewer with it. With the flag on, the leave is recorded
+(`hostPendingLeaveAtMs`), a `participant_joined` for the same host clears it, and the 15-second
+sweeper pass ends the stream only if the window expired. The window is `streamHostGraceMs`,
+resolved here next to `webhookLeaveGraceMs` and defaulting to the same 10 s, so the two cannot
+drift apart. A `room_finished` event still ends the stream at once: a closed room is proof, not a
+suspicion.
 
 ## Stable rollout and control group
 

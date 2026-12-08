@@ -51,7 +51,12 @@ export const CALL_RELIABILITY_FLAGS = Object.freeze({
   audioPriority: false,
   dataSaver: false,
   // Refuse NEW calls when the server is at CALL_MAX_CONCURRENT_CALLS. Calls in progress are never touched.
-  admissionControl: false
+  admissionControl: false,
+  // A host who leaves a live broadcast is not necessarily gone: a full reconnection looks like a
+  // leave followed by a join. On: the leave is recorded and the stream ends only if the host does
+  // not come back inside `grace.streamHostGraceMs`. Off: the leave ends the broadcast on the spot,
+  // which is today's behaviour.
+  streamHostGrace: false
 });
 
 /**
@@ -84,6 +89,9 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   peerLeaveGraceMs: [0, 15000],
   roomDisconnectGraceMs: [0, 20000],
   webhookLeaveGraceMs: [0, 30000],
+  // The same window as the call webhook grace, on purpose: a leave means the same thing in both
+  // places, and two different defaults for it is how the two drift apart.
+  streamHostGraceMs: [0, 30000],
   localSampleMs: [1000, 30000],
   serverSampleMs: [2000, 60000],
   retentionDays: [1, 90],
@@ -137,7 +145,8 @@ export function defaultCallReliabilityConfig() {
     grace: {
       peerLeaveGraceMs: 5000,
       roomDisconnectGraceMs: 8000,
-      webhookLeaveGraceMs: 10000
+      webhookLeaveGraceMs: 10000,
+      streamHostGraceMs: 10000
     },
     telemetry: {
       localSampleMs: 2000,
@@ -221,7 +230,8 @@ export function resolveCallReliabilityConfig(env = process.env) {
     grace: {
       peerLeaveGraceMs: bounded('grace', 'peerLeaveGraceMs'),
       roomDisconnectGraceMs: bounded('grace', 'roomDisconnectGraceMs'),
-      webhookLeaveGraceMs: bounded('grace', 'webhookLeaveGraceMs')
+      webhookLeaveGraceMs: bounded('grace', 'webhookLeaveGraceMs'),
+      streamHostGraceMs: bounded('grace', 'streamHostGraceMs')
     },
     telemetry: {
       localSampleMs: bounded('telemetry', 'localSampleMs'),

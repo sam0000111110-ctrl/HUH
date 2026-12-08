@@ -457,6 +457,13 @@ export function createCallServer({
     maxConcurrentStreams: Number(env.MAX_CONCURRENT_STREAMS || 0),
     queueTimeoutMs: Number(env.STREAM_QUEUE_TIMEOUT_MS || 15_000)
   });
+  // A host's leave is not proof the broadcast is over: a reconnection looks like a leave and then a
+  // join. Off by default. The window is resolved in callReliability.js next to the call webhook's
+  // own grace, so the two cannot drift apart.
+  realtimeEngine.setStreamHostGrace({
+    enabled: callReliabilityConfig.flags.streamHostGrace,
+    graceMs: callReliabilityConfig.grace.streamHostGraceMs
+  });
 
   // One outgoing call per account at a time, whatever the admission cap says.
   callEngine.setOutgoingLimit({
@@ -2788,6 +2795,9 @@ export function createCallServer({
     if (closed.length > 0) {
       await persistCallMutation({ calls: closed });
     }
+    // A broadcast whose host left and did not come back inside the grace window. Nothing to do
+    // when `streamHostGrace` is off: the webhook already ended it as the leave arrived.
+    const endedStreams = await realtimeEngine.sweepPendingHostLeave();
     await sweepCallState();
     // Per-call timers charge each minute; the sweep only catches minutes a timer missed.
     billingScheduler.sync();
@@ -2795,6 +2805,7 @@ export function createCallServer({
     const endedBilling = await billEndedCallMinutes();
     return {
       closedCalls: closed.map((c) => c.callId),
+      closedStreams: endedStreams.map((s) => s.id),
       chargedMinutes: Number(activeBilling?.charged || 0) + Number(endedBilling?.charged || 0)
     };
   }
