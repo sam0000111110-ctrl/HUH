@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">आप HUH पर लाइव हैं</string>
     <string name="stream_notif_text">अपने प्रसारण पर लौटने के लिए टैप करें</string>
     <string name="stream_notif_stop">प्रसारण रोकें</string>
+    <string name="admin_live_hosts_title">अभी लाइव मेज़बान</string>
+    <string name="admin_live_hosts_viewers">%1$d दर्शक</string>
+    <string name="admin_live_hosts_open">ब्रॉडकास्ट खोलें</string>
+    <string name="admin_live_hosts_empty">अभी कोई लाइव ब्रॉडकास्ट नहीं</string>
+    <string name="admin_live_hosts_error">लाइव मेज़बान लोड नहीं हो सके।</string>
+    <string name="admin_live_hosts_retry">फिर कोशिश करें</string>
 </resources>

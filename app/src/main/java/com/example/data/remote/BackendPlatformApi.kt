@@ -105,7 +105,10 @@ data class FeatureFlagsDto(
     val paidVideoEnabled: Boolean = false,
     val agenciesEnabled: Boolean = false,
     // Keep a failed write on the device and replay it later. Off by default.
-    val offlineWriteQueue: Boolean = false
+    val offlineWriteQueue: Boolean = false,
+    // The admin live-hosts picker. Off by default; when it is off the route answers 503 and the
+    // app hides the entry point instead of showing a list that cannot load.
+    val adminLiveHostPickerEnabled: Boolean = false
 )
 
 /**
@@ -907,6 +910,39 @@ data class StreamSessionResponseDto(
     val role: String = "SUBSCRIBER"
 )
 
+/**
+ * One host who is live right now, as `GET /api/admin/live-hosts` returns it.
+ *
+ * `startedAtEstimated` true means the server stamped the start time instead of measuring it, so the
+ * row must not draw an elapsed timer.
+ */
+@Keep
+@JsonClass(generateAdapter = true)
+data class AdminLiveHostDto(
+    val uid: String = "",
+    val name: String = "",
+    val country: String = "",
+    val countryCode: String = "",
+    // Nullable on purpose: the server sends null for streamId on routes that are not this one, and
+    // the DTO null-parity test fails a non-null field whose name can arrive null. A live host always
+    // carries one, so the row only becomes tappable when it is there.
+    val streamId: String? = null,
+    val roomName: String = "",
+    val title: String = "",
+    val category: String = "",
+    val viewersCount: Int = 0,
+    val startedAt: String = "",
+    val startedAtMs: Long = 0L,
+    val startedAtEstimated: Boolean = false
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AdminLiveHostsResponseDto(
+    val count: Int = 0,
+    val hosts: List<AdminLiveHostDto> = emptyList()
+)
+
 interface BackendPlatformApi {
     @GET("api/config/flags")
     suspend fun getFeatureFlags(): Response<FeatureFlagsDto>
@@ -1183,6 +1219,14 @@ suspend fun setSubAgentCommission(
         @Path("uid") uid: String,
         @Body body: ReviewAgeRequestDto
     ): Response<ReviewAgeResponseDto>
+
+
+    /** Live hosts, most-watched first as the server sorts them. Behind ADMIN_LIVE_HOST_PICKER_ENABLED. */
+    @GET("api/admin/live-hosts")
+    suspend fun listAdminLiveHosts(
+        @Header("Authorization") bearerToken: String,
+        @Query("limit") limit: Int = 50
+    ): Response<AdminLiveHostsResponseDto>
 
     @GET("api/admin/payouts")
     suspend fun listAdminPayouts(

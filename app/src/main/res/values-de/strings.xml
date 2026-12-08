@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">Du bist live auf HUH</string>
     <string name="stream_notif_text">Tippen, um zu deiner Übertragung zurückzukehren</string>
     <string name="stream_notif_stop">Übertragung beenden</string>
+    <string name="admin_live_hosts_title">Jetzt live</string>
+    <string name="admin_live_hosts_viewers">%1$d Zuschauer</string>
+    <string name="admin_live_hosts_open">Übertragung öffnen</string>
+    <string name="admin_live_hosts_empty">Gerade keine Live-Übertragung</string>
+    <string name="admin_live_hosts_error">Die Live-Hosts konnten nicht geladen werden.</string>
+    <string name="admin_live_hosts_retry">Erneut versuchen</string>
 </resources>

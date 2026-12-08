@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">HUH üzerinde canlı yayındasınız</string>
     <string name="stream_notif_text">Yayınınıza dönmek için dokunun</string>
     <string name="stream_notif_stop">Yayını durdur</string>
+    <string name="admin_live_hosts_title">Şu anda canlı</string>
+    <string name="admin_live_hosts_viewers">%1$d izleyici</string>
+    <string name="admin_live_hosts_open">Yayını aç</string>
+    <string name="admin_live_hosts_empty">Şu anda canlı yayın yok</string>
+    <string name="admin_live_hosts_error">Canlı yayıncılar yüklenemedi.</string>
+    <string name="admin_live_hosts_retry">Yeniden dene</string>
 </resources>

@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">Вы в прямом эфире на HUH</string>
     <string name="stream_notif_text">Нажмите, чтобы вернуться к трансляции</string>
     <string name="stream_notif_stop">Остановить трансляцию</string>
+    <string name="admin_live_hosts_title">Сейчас в эфире</string>
+    <string name="admin_live_hosts_viewers">%1$d зрителей</string>
+    <string name="admin_live_hosts_open">Открыть трансляцию</string>
+    <string name="admin_live_hosts_empty">Сейчас нет прямых трансляций</string>
+    <string name="admin_live_hosts_error">Не удалось загрузить список хостов в эфире.</string>
+    <string name="admin_live_hosts_retry">Повторить</string>
 </resources>

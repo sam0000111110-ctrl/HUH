@@ -1670,4 +1670,10 @@
     <string name="stream_notif_title">Você está ao vivo no HUH</string>
     <string name="stream_notif_text">Toque para voltar à sua transmissão</string>
     <string name="stream_notif_stop">Encerrar transmissão</string>
+    <string name="admin_live_hosts_title">Ao vivo agora</string>
+    <string name="admin_live_hosts_viewers">%1$d espectadores</string>
+    <string name="admin_live_hosts_open">Abrir transmissão</string>
+    <string name="admin_live_hosts_empty">Nenhuma transmissão ao vivo agora</string>
+    <string name="admin_live_hosts_error">Não foi possível carregar os anfitriões ao vivo.</string>
+    <string name="admin_live_hosts_retry">Tentar novamente</string>
 </resources>
