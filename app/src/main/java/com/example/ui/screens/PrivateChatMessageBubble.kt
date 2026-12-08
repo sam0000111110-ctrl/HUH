@@ -105,6 +105,7 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import com.example.util.PaidMediaStageGate
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
 import kotlinx.coroutines.delay
@@ -117,8 +118,10 @@ fun ChatMessageBubble(
     onToggleVoicePlay: () -> Unit = {},
     onTranslate: (String) -> Unit = {},
     paidMediaEnabled: Boolean = false,
-    // stage 1..4 unlocks one paid slice; null unlocks everything still locked
-    onUnlock: (Int?) -> Unit,
+    // stage 1..4 unlocks one paid slice; null unlocks everything still locked. The callback
+    // reports whether the charge actually succeeded, so the gesture never marks a slice as taken
+    // that the buyer never paid for (H35).
+    onUnlock: (Int?, (Boolean) -> Unit) -> Unit,
     loadUnlockProgress: (suspend () -> Float?)? = null,
     onReportMedia: (() -> Unit)? = null,
     // A buyer asking for their coins back; the server decides and sends the sentence.
@@ -258,7 +261,7 @@ fun ChatMessageBubble(
                         message = message,
                         isMe = isMe,
                         paidMediaEnabled = paidMediaEnabled,
-                        onUnlock = { stage -> onUnlock(stage) },
+                        onUnlock = { stage -> onUnlock(stage) { } },
                         loadUnlockProgress = loadUnlockProgress
                     )
                 } else if (message.mediaRemovedByModeration) {
@@ -291,14 +294,16 @@ fun ChatMessageBubble(
                         // the wipe charges that slice of the price and the server delivers
                         // a sharper tier. A partial reveal stays paid for and resumes.
                         var scratchProgress by remember { mutableStateOf(0f) }
-                        var lastRequestedStage by remember { mutableStateOf(0) }
+                        // Only a confirmed charge moves this forward: marking the stage on the
+                        // gesture is what left a failed unlock unretryable (H35).
+                        val stageGate = remember { PaidMediaStageGate() }
                         if (!message.isUnlocked && !isMe) {
                             LaunchedEffect(message.id) {
                                 if (loadUnlockProgress != null) {
                                     loadUnlockProgress()?.let { paid ->
                                         if (paid > scratchProgress) {
                                             scratchProgress = paid
-                                            lastRequestedStage = (paid * 4).toInt()
+                                            stageGate.confirmPaidStage((paid * 4).toInt())
                                         }
                                     }
                                 }
@@ -337,13 +342,26 @@ fun ChatMessageBubble(
                                         .background(Color.Black.copy(alpha = 0.65f * (1f - scratchProgress * 0.75f)))
                                         .pointerInput(paidMediaEnabled) {
                                             if (paidMediaEnabled) {
-                                                detectDragGestures { change, _ ->
+                                                detectDragGestures(
+                                                    onDragEnd = { stageGate.release() },
+                                                    onDragCancel = { stageGate.release() }
+                                                ) { change, _ ->
                                                     change.consume()
                                                     scratchProgress = (scratchProgress + 0.05f).coerceAtMost(1f)
-                                                    val stage = (scratchProgress * 4).toInt().coerceIn(1, 4)
-                                                    if (scratchProgress >= stage * 0.25f && stage > lastRequestedStage && !message.isUnlocked) {
-                                                        lastRequestedStage = stage
-                                                        onUnlock(stage)
+                                                    val wanted = (scratchProgress * 4).toInt().coerceIn(1, 4)
+                                                    if (scratchProgress >= wanted * 0.25f && !message.isUnlocked) {
+                                                        val stage = stageGate.nextRequestableStage(wanted)
+                                                        if (stageGate.shouldRequest(stage)) {
+                                                            onUnlock(stage) { succeeded ->
+                                                                stageGate.settle(stage, succeeded)
+                                                                if (!succeeded) {
+                                                                    // Not paid for: pull the reveal back to what was, so the wipe
+                                                                    // cannot keep opening an unpaid quarter and the next gesture
+                                                                    // retries that stage.
+                                                                    scratchProgress = stageGate.revealedFraction()
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -369,7 +387,7 @@ fun ChatMessageBubble(
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Button(
-                                            onClick = { onUnlock(null) },
+                                            onClick = { onUnlock(null) { } },
                                             enabled = paidMediaEnabled,
                                             colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
                                             shape = RoundedCornerShape(12.dp)

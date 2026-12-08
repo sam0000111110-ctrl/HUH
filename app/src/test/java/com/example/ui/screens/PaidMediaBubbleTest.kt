@@ -47,7 +47,7 @@ class PaidMediaBubbleTest {
                     message = msg,
                     currentUserUid = "buyer_uid",
                     paidMediaEnabled = true,
-                    onUnlock = {}
+                    onUnlock = { _, _ -> }
                 )
             }
         }

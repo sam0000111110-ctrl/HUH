@@ -3772,9 +3772,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * Unlocks one reveal stage (1..4) of a tiered paid image, or the whole image when
      * [stage] is null. The server charges only that stage's share of the locked price.
      */
-    fun unlockMediaMessage(friendId: String, messageId: String, price: Int, stage: Int? = null) {
+    fun unlockMediaMessage(
+        friendId: String,
+        messageId: String,
+        price: Int,
+        stage: Int? = null,
+        // Tells the bubble whether the charge actually landed, so a slice the buyer never paid for
+        // is not marked as taken (H35). Null when the caller does not need the answer.
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         if (!featureFlags.value.paidMediaEnabled) {
             _uiNotice.value = msg(R.string.vm_paid_content_paused)
+            onResult?.invoke(false)
             return
         }
         // Staged reveal charges only this stage's slice of the price; a full unlock needs
@@ -3791,6 +3800,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 msg(R.string.vm_unlock_insufficient_points, stageCost),
                 stageCost
             )
+            onResult?.invoke(false)
             return
         }
 
@@ -3798,6 +3808,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // The server charges first and then writes isUnlocked + the image onto the
             // message; the live listener brings both back. Nothing is unlocked locally.
             val unlockRes = repository.unlockPaidMedia(friendId, messageId, stage, price)
+            onResult?.invoke(unlockRes.isSuccess)
             if (unlockRes.isSuccess) {
                 _uiNotice.value = if (stage != null && stage < 4) {
                     msg(R.string.vm_unlock_points_deducted_continue, stageCost)

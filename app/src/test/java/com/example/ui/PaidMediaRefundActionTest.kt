@@ -42,7 +42,7 @@ class PaidMediaRefundActionTest {
                 ChatMessageBubble(
                     message = paidMessage(unlocked = true),
                     currentUserUid = "buyer_uid",
-                    onUnlock = {},
+                    onUnlock = { _, _ -> },
                     onRequestRefund = { tapped++ }
                 )
             }
@@ -62,7 +62,7 @@ class PaidMediaRefundActionTest {
                 ChatMessageBubble(
                     message = paidMessage(unlocked = false),
                     currentUserUid = "buyer_uid",
-                    onUnlock = {},
+                    onUnlock = { _, _ -> },
                     onRequestRefund = {}
                 )
             }
@@ -79,7 +79,7 @@ class PaidMediaRefundActionTest {
                 ChatMessageBubble(
                     message = paidMessage(unlocked = true),
                     currentUserUid = "seller_uid",
-                    onUnlock = {},
+                    onUnlock = { _, _ -> },
                     onRequestRefund = {}
                 )
             }
