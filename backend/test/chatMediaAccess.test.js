@@ -190,3 +190,61 @@ test('the delivered copy of this chat and message is signable', async () => {
   assert.equal(res.objectPath, `delivered_paid/${CHAT_ID}/msg1.jpg`);
   assert.equal(verify(res.url, res.objectPath), true);
 });
+
+test('a block between the two participants stops the media opening', async () => {
+  const bridge = fakeBridge({ message: { mediaStoragePath: 'private_chats/uidA_uidB/uidA/msg1.jpg' } });
+
+  const blocked = await resolveChatMediaUrl({
+    adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW,
+    isBlocked: async () => true
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'CHAT_MEDIA_BLOCKED');
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.url, undefined, 'nothing is signed for a blocked pair');
+
+  // The same request with no block still signs, so the refusal is the block and not the fixture.
+  const open = await resolveChatMediaUrl({
+    adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW,
+    isBlocked: async () => false
+  });
+  assert.equal(open.ok, true, JSON.stringify(open));
+
+  // A failed block lookup refuses rather than guessing that nobody is blocked.
+  const failed = await resolveChatMediaUrl({
+    adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW,
+    isBlocked: async () => { throw new Error('ledger down'); }
+  });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.code, 'CHAT_MEDIA_BLOCK_LOOKUP_FAILED');
+});
+
+test('an image an admin took down is not signed any more', async () => {
+  for (const fields of [
+    { mediaStoragePath: 'private_chats/uidA_uidB/uidA/msg1.jpg', mediaRemovedByModeration: true },
+    { mediaStoragePath: 'private_chats/uidA_uidB/uidA/msg1.jpg', deleted: true }
+  ]) {
+    const bridge = fakeBridge({ message: fields });
+    const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+    assert.equal(res.ok, false, JSON.stringify(res));
+    assert.equal(res.code, 'CHAT_MEDIA_REMOVED');
+    assert.equal(res.status, 410);
+  }
+});
+
+test('a legacy mediaUri naming another bucket is never signed against ours', async () => {
+  const foreign = 'https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/'
+    + encodeURIComponent('private_chats/uidA_uidB/uidA/msg1.jpg') + '?alt=media&token=abc';
+  const bridge = fakeBridge({ message: { mediaUri: foreign } });
+  const res = await resolveChatMediaUrl({ adminBridge: bridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'CHAT_MEDIA_NOT_SIGNABLE');
+  assert.equal(res.url, undefined);
+
+  // The same URL against our own bucket does resolve, so the bucket is what refused it.
+  const ours = 'https://firebasestorage.googleapis.com/v0/b/' + BUCKET + '/o/'
+    + encodeURIComponent('private_chats/uidA_uidB/uidA/msg1.jpg') + '?alt=media&token=abc';
+  const okBridge = fakeBridge({ message: { mediaUri: ours } });
+  const ok = await resolveChatMediaUrl({ adminBridge: okBridge, uid: 'uidB', chatId: CHAT_ID, messageId: 'msg1', nowMs: NOW });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+});
