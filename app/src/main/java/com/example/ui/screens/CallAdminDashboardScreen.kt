@@ -950,6 +950,12 @@ private fun CallBudgetControlsTab(
                         NumericSettingField(stringResource(R.string.admc_daily_user_limit), dailyUserMinText, { dailyUserMinText = it }, Modifier.weight(1f))
                     }
 
+                    Text(
+                        stringResource(R.string.admc_max_call_minutes_hint),
+                        color = HuhTheme.colors.textSecondary,
+                        fontSize = 10.sp
+                    )
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericSettingField(stringResource(R.string.admc_daily_video_user), dailyUserVideoText, { dailyUserVideoText = it }, Modifier.weight(1f))
                         NumericSettingField(stringResource(R.string.admc_monthly_video_total), monthlyVideoText, { monthlyVideoText = it }, Modifier.weight(1f))

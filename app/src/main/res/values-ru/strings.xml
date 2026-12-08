@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">При включении переводит все звонки в экономный аудиорежим</string>
     <string name="admc_limits_title">Лимиты использования и безопасности</string>
     <string name="admc_max_call_minutes">Макс. длительность звонка (мин)</string>
+    <string name="admc_max_call_minutes_hint">Введите 0, чтобы снять ограничение длительности звонка.</string>
     <string name="admc_daily_user_limit">Дневной лимит на пользователя (мин)</string>
     <string name="admc_daily_video_user">Дневное видео на пользователя (мин)</string>
     <string name="admc_monthly_video_total">Месячное видео всего (мин)</string>
@@ -1119,6 +1120,7 @@
     <string name="vm_stream_reconnected">Соединение стрима восстановлено</string>
     <string name="vm_stream_started">Ваш прямой эфир начался! 🔴</string>
     <string name="vm_stream_stopped_policy">Стрим остановлен автоматически после нарушения правил контента.</string>
+    <string name="vm_stream_publish_stopped">Трансляция остановилась: приложение перестало отправлять данные. Нажмите, чтобы вернуться.</string>
     <string name="vm_chat_blocked_by_host">Ведущий запретил вам комментировать в этом стриме 🚫</string>
     <string name="vm_comment_filtered">Ваш комментарий скрыт: в нём есть слова, запрещённые в этом стриме ⚠️</string>
     <string name="vm_stream_blocked_by_host">Ведущий заблокировал вам доступ к этому стриму 🚫</string>

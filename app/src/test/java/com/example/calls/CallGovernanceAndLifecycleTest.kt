@@ -72,6 +72,22 @@ class CallGovernanceAndLifecycleTest {
     }
 
     @Test
+    fun `zero max call duration saves as zero and leaves the call uncapped`() = runBlocking {
+        // The admin screen writes 0 to mean "no cap". The save path used to clamp it to 1, so the
+        // setting could not be turned off from the app at all.
+        val base = db.callDao().getGovernanceConfigSync() ?: CallGovernanceConfigEntity()
+        manager.updateGovernanceConfig(base.copy(maxCallDurationMinutes = 0))
+        assertEquals(0, db.callDao().getGovernanceConfigSync()!!.maxCallDurationMinutes)
+
+        val ready = manager.initiateCall("u1", "سامر", "u2", "سارة", CallType.AUDIO) as CallInitiationOutcome.Ready
+        assertEquals(0, ready.maxDurationSeconds)
+        assertNotNull(manager.markCallAccepted(ready.callId, "u2"))
+        fakeMonoClockMs += 45 * 60_000L
+        val ended = manager.finalizeCall(ready.callId, "u2")!!
+        assertEquals(45 * 60, ended.connectedDurationSeconds)
+    }
+
+    @Test
     fun `1_on_1 audio and video call lifecycles calculate exact connected cost and duration`() = runBlocking {
         // 1. Audio call: ring for 25s (NOT billed), connect for 120s -> 4 participant mins * 0.02 = 0.08
         val audioInit = manager.initiateCall("u1", "سامر", "u2", "سارة", CallType.AUDIO)

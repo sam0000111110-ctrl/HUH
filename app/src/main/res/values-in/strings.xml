@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">Saat aktif, semua panggilan beralih ke audio hemat</string>
     <string name="admc_limits_title">Batas pemakaian dan keamanan</string>
     <string name="admc_max_call_minutes">Durasi maks panggilan (mnt)</string>
+    <string name="admc_max_call_minutes_hint">Masukkan 0 untuk menghapus batas durasi panggilan.</string>
     <string name="admc_daily_user_limit">Batas harian per pengguna (mnt)</string>
     <string name="admc_daily_video_user">Video harian per pengguna (mnt)</string>
     <string name="admc_monthly_video_total">Video bulanan keseluruhan (mnt)</string>
@@ -1119,6 +1120,7 @@
     <string name="vm_stream_reconnected">Koneksi siaran dipulihkan</string>
     <string name="vm_stream_started">Siaran langsungmu dimulai! 🔴</string>
     <string name="vm_stream_stopped_policy">Siaran dihentikan otomatis setelah pelanggaran kebijakan konten.</string>
+    <string name="vm_stream_publish_stopped">Siaran berhenti karena aplikasi berhenti mengirim. Ketuk untuk kembali.</string>
     <string name="vm_chat_blocked_by_host">Host memblokir kamu dari berkomentar di siaran ini 🚫</string>
     <string name="vm_comment_filtered">Komentarmu disembunyikan karena memuat kata yang diblokir di siaran ini ⚠️</string>
     <string name="vm_stream_blocked_by_host">Host memblokir kamu dari siaran ini 🚫</string>

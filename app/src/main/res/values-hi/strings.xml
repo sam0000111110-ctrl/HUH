@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">सक्षम होने पर सभी कॉल को किफ़ायती ऑडियो में बदलता है</string>
     <string name="admc_limits_title">उपयोग और सुरक्षा सीमाएँ</string>
     <string name="admc_max_call_minutes">अधिकतम कॉल अवधि (मिन)</string>
+    <string name="admc_max_call_minutes_hint">अधिकतम कॉल अवधि हटाने के लिए 0 दर्ज करें।</string>
     <string name="admc_daily_user_limit">प्रति उपयोगकर्ता दैनिक सीमा (मिन)</string>
     <string name="admc_daily_video_user">प्रति उपयोगकर्ता दैनिक वीडियो (मिन)</string>
     <string name="admc_monthly_video_total">मासिक कुल वीडियो (मिन)</string>
@@ -1119,6 +1120,7 @@
     <string name="vm_stream_reconnected">स्ट्रीम कनेक्शन बहाल हो गया</string>
     <string name="vm_stream_started">आपकी लाइव स्ट्रीम शुरू हो गई! 🔴</string>
     <string name="vm_stream_stopped_policy">सामग्री नीति उल्लंघन मिलने पर स्ट्रीम अपने आप रोक दी गई।</string>
+    <string name="vm_stream_publish_stopped">ऐप ने भेजना बंद कर दिया, इसलिए ब्रॉडकास्ट रुक गया। वापस जाने के लिए टैप करें।</string>
     <string name="vm_chat_blocked_by_host">मेज़बान ने इस स्ट्रीम में आपको टिप्पणी करने से रोक दिया है 🚫</string>
     <string name="vm_comment_filtered">आपकी टिप्पणी छिपा दी गई क्योंकि इसमें इस स्ट्रीम में प्रतिबंधित शब्द हैं ⚠️</string>
     <string name="vm_stream_blocked_by_host">मेज़बान ने आपको इस स्ट्रीम से ब्लॉक कर दिया है 🚫</string>

@@ -675,6 +675,7 @@
     <string name="admc_audio_only_hint">Ativado, converte todas as chamadas em áudio econômico</string>
     <string name="admc_limits_title">Limites de uso e segurança</string>
     <string name="admc_max_call_minutes">Duração máx. da chamada (min)</string>
+    <string name="admc_max_call_minutes_hint">Digite 0 para remover a duração máxima da chamada.</string>
     <string name="admc_daily_user_limit">Limite diário por usuário (min)</string>
     <string name="admc_daily_video_user">Vídeo diário por usuário (min)</string>
     <string name="admc_monthly_video_total">Vídeo mensal total (min)</string>
@@ -1119,6 +1120,7 @@
     <string name="vm_stream_reconnected">Conexão da transmissão restabelecida</string>
     <string name="vm_stream_started">Sua transmissão ao vivo começou! 🔴</string>
     <string name="vm_stream_stopped_policy">A transmissão foi encerrada automaticamente após uma violação das regras de conteúdo.</string>
+    <string name="vm_stream_publish_stopped">A transmissão parou porque o app parou de enviar. Toque para voltar.</string>
     <string name="vm_chat_blocked_by_host">O anfitrião bloqueou seus comentários nesta transmissão 🚫</string>
     <string name="vm_comment_filtered">Seu comentário foi ocultado porque contém palavras bloqueadas nesta transmissão ⚠️</string>
     <string name="vm_stream_blocked_by_host">O anfitrião bloqueou você desta transmissão 🚫</string>
