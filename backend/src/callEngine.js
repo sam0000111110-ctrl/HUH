@@ -269,9 +269,10 @@ export class AuthoritativeCallEngine {
   _reconnectGapEnd(call, nowMs) {
     const observed = Number(call.lastServerObservationAt || 0);
     if (observed > 0) return Math.min(nowMs, observed);
-    // No observation at all: fall back to the claim itself, which is the lenient clock. A call that
-    // never produced a heartbeat is a harness call, not a production one.
-    return Math.min(nowMs, Number(call.reconnectingStartedAt || 0));
+    // No observation at all is not evidence of anything, so it buys no free time: a caller that
+    // claims RECONNECTING at the moment it is accepted and never beats would otherwise be free end
+    // to end. With no evidence the clock stops now, which bills the window instead of gifting it.
+    return nowMs;
   }
 
   /**
@@ -1274,13 +1275,17 @@ export class AuthoritativeCallEngine {
           Number(call.lastServerObservationAt || 0)
         );
         if (nowMs - lastEvidenceAt >= reconnectExpiryMs) {
+          // A call the server never once observed a participant on ends with its own reason, so the
+          // call log and the daily governor both see it. A free call that leaves no record is the same
+          // hole in a different shape.
+          const neverObserved = !(Number(call.lastServerObservationAt || 0) > 0);
           const res = await this.endCall({
             callId: call.callId,
             actorId: 'system',
             finalStatus: CALL_STATUS.ENDED,
-            reason: 'RECONNECT_EXPIRED',
+            reason: neverObserved ? 'NEVER_JOINED' : 'RECONNECT_EXPIRED',
             systemOverride: true,
-            endedAtMs: this.honestConnected ? this._reconnectEndAt(call, nowMs) : nowMs
+            endedAtMs: this.honestConnected && !neverObserved ? this._reconnectEndAt(call, nowMs) : nowMs
           });
           closed.push(res.call);
           continue;

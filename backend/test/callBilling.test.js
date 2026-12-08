@@ -88,6 +88,9 @@ test('reconnect gaps are excluded from billable time', () => {
   const callId = startAcceptedCall(engine, clock);
 
   clock.advanceSeconds(30);
+  // The server saw the caller right up to the drop: a gap with no observation at all is not free
+  // any more, so a fixture about the gap has to give the server something to measure from.
+  engine.noteServerObservation({ callId, uid: 'caller_1', atMs: clock.now(), source: 'heartbeat' });
   engine.reportConnectionState({ callId, actorId: 'caller_1', state: 'RECONNECTING' });
   clock.advanceSeconds(120);
   engine.reportConnectionState({ callId, actorId: 'caller_1', state: 'CONNECTED' });

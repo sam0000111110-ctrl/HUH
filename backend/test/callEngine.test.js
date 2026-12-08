@@ -86,7 +86,9 @@ test('Server-authoritative timer starts strictly on accept, excludes RECONNECTIN
 
   // Talk 60s
   clock.advanceSeconds(60);
-  // Drop network for 20s (excluded!)
+  // Drop network for 20s (excluded!) - the server saw the caller at the drop, which is what the
+  // exclusion is measured from. A claim with no observation behind it buys nothing.
+  engine.noteServerObservation({ callId: initRes.call.callId, uid: 'user_a', atMs: clock.now(), source: 'heartbeat' });
   engine.reportConnectionState({ callId: initRes.call.callId, actorId: 'user_a', state: 'RECONNECTING' });
   clock.advanceSeconds(20);
   engine.reportConnectionState({ callId: initRes.call.callId, actorId: 'user_a', state: 'CONNECTED' });
