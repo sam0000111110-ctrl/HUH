@@ -11,23 +11,75 @@ plugins {
   alias(libs.plugins.firebase.crashlytics)
 }
 
+// The repo-root .env, as a plain value the configuration cache can store. Nothing below reads
+// project state from inside a task action: that is what made assembleRelease unstorable.
+val dotEnvFile = layout.projectDirectory.file(".env")
+
 val callBackendUrl: String = run {
   val envProps = Properties().apply {
-    val envFile = rootProject.file(".env")
+    val envFile = dotEnvFile.asFile
     if (envFile.exists()) envFile.inputStream().use { load(it) }
   }
   (System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: "").replace("\"", "\\\"")
 }
 
-// A shippable build must talk to the real backend over TLS. Debug builds and CI's R8 check are unaffected.
-tasks.configureEach {
-  if (name == "bundleRelease" || name == "assembleRelease") {
-    doFirst {
-      require(callBackendUrl.startsWith("https://")) {
+// The release keystore, resolved once here so both the signing config and the release check below
+// see the same answer, and so the check never reaches back into the android extension from a task.
+val releaseSigning: Pair<File, Map<String, String>>? = run {
+  val props = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+  }
+  fun cfg(prop: String, env: String): String? =
+    props.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+  val ksPath = cfg("storeFile", "KEYSTORE_PATH")
+  val storePass = cfg("storePassword", "STORE_PASSWORD")
+  if (ksPath != null && storePass != null) {
+    val ks = rootProject.file(ksPath)
+    if (ks.exists()) {
+      ks to mapOf(
+        "storePassword" to storePass,
+        "keyAlias" to (cfg("keyAlias", "KEYSTORE_ALIAS") ?: "huh"),
+        "keyPassword" to (cfg("keyPassword", "KEY_PASSWORD") ?: storePass)
+      )
+    } else null
+  } else null
+}
+
+// The release checks, as their own task rather than a doFirst on the release tasks.
+//
+// Two things have to hold for a shippable build: it must talk to the real backend over TLS, and,
+// when the release script asks for a signed artifact (RELEASE_SIGNING_REQUIRED=1), there must
+// actually be a keystore. Debug builds and CI's R8 check are unaffected: neither depends on this.
+//
+// It used to be a `doFirst { require(...) }` installed from `tasks.configureEach`, which captured
+// the Kotlin script object and made `assembleRelease` impossible to store in the configuration
+// cache ("cannot serialize Gradle script object references"). The values are captured as plain
+// File/String here, and the environment is read inside the action, so the task is storable.
+val checkReleaseConfig = tasks.register("checkReleaseConfig") {
+  val envFile = dotEnvFile
+  val keystore = releaseSigning?.first
+  doLast {
+    val envProps = Properties()
+    val f = envFile.asFile
+    if (f.exists()) f.inputStream().use { envProps.load(it) }
+    val url = System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: ""
+    if (!url.startsWith("https://")) {
+      throw GradleException(
         "Set CALL_BACKEND_URL to your https:// backend (env var or .env) before building a release."
-      }
+      )
+    }
+    if (System.getenv("RELEASE_SIGNING_REQUIRED") == "1" && (keystore == null || !keystore.exists())) {
+      throw GradleException(
+        "A signed release was requested but no release keystore is configured. " +
+          "Put keystore.properties at the repo root, or set KEYSTORE_PATH and STORE_PASSWORD."
+      )
     }
   }
+}
+
+tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
+  dependsOn(checkReleaseConfig)
 }
 
 // One place decides the app version. versionName is major.minor.patch and versionCode is derived
@@ -64,21 +116,13 @@ android {
     // or env vars KEYSTORE_PATH, KEYSTORE_ALIAS, STORE_PASSWORD, KEY_PASSWORD. If any is missing,
     // the release build is left unsigned (CI does this).
     create("release") {
-      val props = Properties().apply {
-        val f = rootProject.file("keystore.properties")
-        if (f.exists()) f.inputStream().use { load(it) }
-      }
-      fun cfg(prop: String, env: String): String? =
-        props.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
-      val ksPath = cfg("storeFile", "KEYSTORE_PATH")
-      val ksAlias = cfg("keyAlias", "KEYSTORE_ALIAS") ?: "huh"
-      val storePass = cfg("storePassword", "STORE_PASSWORD")
-      val keyPass = cfg("keyPassword", "KEY_PASSWORD") ?: storePass
-      if (ksPath != null && storePass != null && file(ksPath).exists()) {
-        storeFile = file(ksPath)
-        storePassword = storePass
-        keyAlias = ksAlias
-        keyPassword = keyPass
+      // Resolved once above, so the signing config and checkReleaseConfig cannot disagree about
+      // whether a keystore exists.
+      releaseSigning?.let { (ks, values) ->
+        storeFile = ks
+        storePassword = values.getValue("storePassword")
+        keyAlias = values.getValue("keyAlias")
+        keyPassword = values.getValue("keyPassword")
       }
     }
   }
@@ -97,21 +141,10 @@ android {
   }
 }
 
-// A release bundle with no keystore is unsigned and Play refuses it. CI builds unsigned on purpose,
-// so the check is opt-in: the release script sets RELEASE_SIGNING_REQUIRED=1 and a missing keystore
-// then fails the build instead of leaving an artifact that looks finished.
-gradle.taskGraph.whenReady {
-  val required = providers.environmentVariable("RELEASE_SIGNING_REQUIRED").orNull == "1"
-  if (required && allTasks.any { it.name == "bundleRelease" || it.name == "assembleRelease" }) {
-    val ks = android.signingConfigs.getByName("release").storeFile
-    if (ks == null) {
-      throw org.gradle.api.GradleException(
-        "A signed release was requested but no release keystore is configured. " +
-          "Put keystore.properties at the repo root, or set KEYSTORE_PATH and STORE_PASSWORD."
-      )
-    }
-  }
-}
+// The "a signed release was requested but there is no keystore" check lives in checkReleaseConfig
+// above, which runs before assembleRelease and bundleRelease. It used to be a
+// gradle.taskGraph.whenReady block here; a task graph hook cannot be stored in the configuration
+// cache either, so both release checks are one ordinary task now.
 
 android {
   lint {
