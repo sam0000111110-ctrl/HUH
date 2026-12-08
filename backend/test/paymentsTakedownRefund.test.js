@@ -91,20 +91,21 @@ test('idempotent: running the refund twice pays once', async () => {
   assert.equal((await w('buyerA')).pointsBalance, 500);
 });
 
-test('one refund per buyer per 30 days, then allowed again', async () => {
+// The cap belongs to the buyer's own refunds. A takedown is not the buyer's move, so it is exempt:
+// see paidMediaTakedownCap.test.js for that side. This is the cap itself, on the path that has one.
+test('the monthly cap holds for buyer-initiated refunds', async () => {
   const { store, clock, fund, unlock, w } = await setup();
   await fund('buyerA', 1000);
   await unlock('buyerA', 'm1', 100);
   await unlock('buyerA', 'm2', 100);
-  await unlock('buyerA', 'm3', 100);
-  assert.equal((await store.refundTakenDownPaidMedia({ messageId: 'm1', sellerUid: 'seller' })).refunds.length, 1);
+  const first = await store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true });
+  assert.equal(first.status, 'REFUNDED');
+  assert.equal((await w('buyerA')).pointsBalance, 1000 - 200 + 100);
   clock.now += 10 * DAY;
-  const second = await store.refundTakenDownPaidMedia({ messageId: 'm2', sellerUid: 'seller' });
-  assert.equal(second.refunds.length, 0);
-  assert.equal(second.skipped[0].reason, 'MONTHLY_LIMIT');
-  assert.equal((await w('buyerA')).pointsBalance, 1000 - 300 + 100);
-  clock.now += 21 * DAY;
-  assert.equal((await store.refundTakenDownPaidMedia({ messageId: 'm2', sellerUid: 'seller' })).refunds.length, 1);
+  const second = await store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm2', deliveryFailed: true });
+  assert.equal(second.status, 'REFUSED');
+  assert.equal(second.reason, 'MONTHLY_LIMIT');
+  assert.equal((await w('buyerA')).pointsBalance, 1000 - 200 + 100, 'a refused refund moves nothing');
 });
 
 test('a wrong seller uid refunds nothing', async () => {

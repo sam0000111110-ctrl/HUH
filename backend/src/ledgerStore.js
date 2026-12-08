@@ -3610,7 +3610,10 @@ export class MemoryLedgerStore {
         if (out.ok) refunds.push(out.refund);
         else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
-      return { messageId, refunds, skipped };
+      // What the sweep could not pay is money the platform still owes a buyer, so it is named as
+      // owed rather than left as a skipped row somebody has to notice.
+      const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
+      return { messageId, refunds, skipped, owed: skipped, owedCoins };
     });
   }
 
@@ -3692,7 +3695,10 @@ export class MemoryLedgerStore {
     if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
     const nowMs = this.now();
     const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
-    if (this.ledger.some((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff)) {
+    // The cap stops a buyer farming refunds; it does not apply to content the platform removed,
+    // because that refund is not the buyer's move and leaving it capped charges them for something
+    // that no longer exists.
+    if (cause !== 'TAKEDOWN' && this.ledger.some((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff)) {
       return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
     const sellerState = this._ensureUserSync({ uid: seller });
@@ -7462,7 +7468,10 @@ export class PostgresLedgerStore {
         if (out.ok) refunds.push(out.refund);
         else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
-      return { messageId, refunds, skipped };
+      // What the sweep could not pay is money the platform still owes a buyer, so it is named as
+      // owed rather than left as a skipped row somebody has to notice.
+      const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
+      return { messageId, refunds, skipped, owed: skipped, owedCoins };
     });
   }
 
@@ -7533,11 +7542,15 @@ export class PostgresLedgerStore {
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
     if (dup.rowCount > 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
     if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
-    const recent = await c.query(
-      `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2 LIMIT 1`,
-      [buyerUid, new Date(this.now() - this.refundPolicy.monthDays * 86_400_000).toISOString()]
-    );
-    if (recent.rowCount > 0) return { ok: false, reason: 'MONTHLY_LIMIT' };
+    // Same rule as the memory half: the cap is about buyer-initiated refunds, not about content the
+    // platform removed.
+    if (cause !== 'TAKEDOWN') {
+      const recent = await c.query(
+        `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2 LIMIT 1`,
+        [buyerUid, new Date(this.now() - this.refundPolicy.monthDays * 86_400_000).toISOString()]
+      );
+      if (recent.rowCount > 0) return { ok: false, reason: 'MONTHLY_LIMIT' };
+    }
 
     await this._ensureUserTx(c, { uid: seller });
     await this._ensureUserTx(c, { uid: buyerUid });
