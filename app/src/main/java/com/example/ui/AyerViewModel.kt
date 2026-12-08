@@ -77,7 +77,6 @@ import com.example.util.PushRegistrationCleanup
 import com.example.util.StreamModerationSampler
 import com.example.util.authStateFlow
 import com.example.calls.CallTorchController
-import com.example.webrtc.WebRTCManager
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -445,20 +444,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The call torch, on Android's camera service; independent of any WebRTC implementation. */
     private val callTorchController by lazy { CallTorchController(getApplication()) }
-
-    // WebRTC Streaming Engine State
-    private var _webRTCManager: WebRTCManager? = null
-    val webRTCManager: WebRTCManager?
-        get() {
-            if (_webRTCManager == null) {
-                try {
-                    _webRTCManager = WebRTCManager(getApplication())
-                } catch (e: Throwable) {
-                    android.util.Log.e("AyerViewModel", "WebRTCManager init skipped in mock/test environment", e)
-                }
-            }
-            return _webRTCManager
-        }
 
     // Active in-app heads-up notification alert for influencers
     internal val _activeInAppNotification = MutableStateFlow<AppNotification?>(null)

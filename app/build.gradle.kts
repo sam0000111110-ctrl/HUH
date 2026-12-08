@@ -109,6 +109,13 @@ android {
     buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Four ABIs, no more. livekit-android ships these four; JNA used to add mips and mips64
+    // folders through the Google WebRTC artifact, and an ABI the app cannot support is dead weight
+    // in every bundle. Play reads this as the set of devices the app claims.
+    ndk {
+      abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    }
   }
 
   signingConfigs {
@@ -296,7 +303,6 @@ dependencies {
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
-  implementation(libs.webrtc)
   implementation(libs.livekit.android)
   implementation(libs.media3.common)
   implementation(libs.media3.transformer)
