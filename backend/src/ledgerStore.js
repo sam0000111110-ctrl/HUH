@@ -7127,7 +7127,7 @@ export class PostgresLedgerStore {
              AND l.entry_type <> 'WITHDRAWAL_REFUND'
              AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            GROUP BY a.sub_agent_uid
-         )
+         ),
          month_commission AS (
            SELECT l.uid AS sub_agent_uid, COALESCE(SUM(l.delta), 0)::bigint AS credited,
                   COUNT(*)::int AS entries
