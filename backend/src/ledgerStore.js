@@ -1736,7 +1736,9 @@ export class MemoryLedgerStore {
         idempotencyKey: `hold_res_${key}`,
         referenceId: holdId,
         description: `حجز مؤقت (${purpose}) (-${holdAmount} نقطة)`,
-        metadata: { holdId, purpose, referenceId }
+        // freeCoins is what the hold took out of the free pool, so the reconcile replay can put it
+        // back on the right side without trusting the hold's current state.
+        metadata: { holdId, purpose, referenceId, freeCoins: freeHeld }
       });
 
       return { hold: { ...hold }, wallet: { ...wallet }, duplicate: false };
@@ -1805,7 +1807,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `${capKey}_rel`,
           referenceId: holdId,
           description: `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`,
-          metadata: { holdId }
+          metadata: { holdId, freeCoins: freeOfReleased }
         });
       }
 
@@ -1819,7 +1821,7 @@ export class MemoryLedgerStore {
           idempotencyKey: `${capKey}_cap`,
           referenceId: hold.referenceId || holdId,
           description: description || `تأكيد خصم محجوز (${toCapture} نقطة)`,
-          metadata: { holdId, purpose: hold.purpose }
+          metadata: { holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }
         });
 
         if (creditPlatformRevenue) {
@@ -1869,7 +1871,7 @@ export class MemoryLedgerStore {
         idempotencyKey: key,
         referenceId: matchId,
         description: description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
-        metadata: { matchId, reason }
+        metadata: { matchId, reason, freeCoins: safeAmount }
       });
       // platform_revenue_coins cannot go below zero, so the reversal is clamped to what the treasury
       // holds and the rest is minted as absorbed - the shape a paid-media refund already uses. The
@@ -1935,6 +1937,8 @@ export class MemoryLedgerStore {
       if (wallet.heldCoins < remaining) {
         throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
       }
+      // Computed before the row goes in so the row can record which side comes back.
+      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
       const entry = this._appendLedgerSync({
         uid: hold.uid,
         entryType: 'HOLD_RELEASE',
@@ -1944,7 +1948,7 @@ export class MemoryLedgerStore {
         idempotencyKey: relKey,
         referenceId: holdId,
         description: `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`,
-        metadata: { holdId, reason }
+        metadata: { holdId, reason, freeCoins: freeRestored }
       });
       if (!entry) {
         return { hold: { ...hold }, wallet: { ...wallet }, duplicate: true };
@@ -1952,7 +1956,6 @@ export class MemoryLedgerStore {
 
       // Restore on the side the hold took from: a hold taken while free coins covered it goes back to
       // free even if a purchase landed while it was held.
-      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
       hold.freeCoinsHeld = (hold.freeCoinsHeld || 0) - freeRestored;
       wallet.heldCoins -= remaining;
       wallet.pointsBalance += remaining;
@@ -5455,7 +5458,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'HOLD_RESERVE','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, -holdAmount, updatedWallet.pointsBalance, `hold_res_${key}`, holdId, `حجز مؤقت (${purpose}) (-${holdAmount} نقطة)`, JSON.stringify({ holdId, purpose, referenceId })]
+        [crypto.randomUUID(), uid, -holdAmount, updatedWallet.pointsBalance, `hold_res_${key}`, holdId, `حجز مؤقت (${purpose}) (-${holdAmount} نقطة)`, JSON.stringify({ holdId, purpose, referenceId, freeCoins: freeHeld })]
       );
 
       return { hold: this._mapHold(ins.rows[0]), wallet: updatedWallet, duplicate: false };
@@ -5526,14 +5529,14 @@ export class PostgresLedgerStore {
         await c.query(
           `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
            VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId })]
+          [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId, freeCoins: freeOfReleased })]
         );
       }
       if (toCapture > 0) {
         await c.query(
           `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
            VALUES ($1,$2,$3,'HELD_POINTS',$4,$5,$6,$7,$8,$9)`,
-          [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose })]
+          [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose, freeCoins: freeOfCaptured })]
         );
         if (creditPlatformRevenue) {
           await this._creditPlatformRevenueTx(c, {
@@ -5582,7 +5585,7 @@ export class PostgresLedgerStore {
           key,
           matchId,
           description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
-          JSON.stringify({ matchId, reason })
+          JSON.stringify({ matchId, reason, freeCoins: safeAmount })
         ]
       );
       // Clamp the reversal to what the treasury actually holds; wallet_accounts.platform_revenue_coins
@@ -5637,6 +5640,8 @@ export class PostgresLedgerStore {
       }
 
       const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
+      // Computed before the row goes in so the row can record which side comes back.
+      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
       const { wallet: preWallet } = await this._ensureUserTx(c, { uid: hold.uid });
       const relKey = String(idempotencyKey || `rel_${holdId}`);
 
@@ -5650,14 +5655,13 @@ export class PostgresLedgerStore {
          VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)
          ON CONFLICT (idempotency_key) DO NOTHING
          RETURNING entry_uuid`,
-        [crypto.randomUUID(), hold.uid, remaining, preWallet.pointsBalance + remaining, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason })]
+        [crypto.randomUUID(), hold.uid, remaining, preWallet.pointsBalance + remaining, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason, freeCoins: freeRestored })]
       );
       if (ins.rowCount === 0) {
         const { wallet } = await this._ensureUserTx(c, { uid: hold.uid });
         return { hold, wallet, duplicate: true };
       }
 
-      const freeRestored = Math.min(hold.freeCoinsHeld || 0, remaining);
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET held_coins = held_coins - $1,
@@ -7760,7 +7764,10 @@ export class PostgresLedgerStore {
           entryType: e.entry_type,
           bucket: e.bucket,
           delta: Number(e.delta),
-          balanceAfter: Number(e.balance_after)
+          balanceAfter: Number(e.balance_after),
+          // The provenance replays read the metadata of each row; without it a Postgres snapshot
+          // could never agree with its own wallets.
+          metadata: e.metadata ?? null
         })),
         holds: hRes.rows.map((h) => this._mapHold(h)),
         payoutRequests: pRes.rows.map((p) => this._mapPayoutRequest(p))
