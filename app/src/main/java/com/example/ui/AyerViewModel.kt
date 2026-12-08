@@ -3524,7 +3524,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val sendError = res.exceptionOrNull()
                 _uiNotice.value = when {
                     res.isSuccess -> msg(R.string.vm_private_video_sent, newMsg.mediaPriceCoins)
-                    isFirestorePermissionDenied(sendError) -> msg(
+                    isPriceWindowRefusal(sendError, priceCoins, videoPriceBounds) -> msg(
                         R.string.vm_video_price_refused,
                         MIN_PAID_VIDEO_PRICE_COINS,
                         MAX_PAID_VIDEO_PRICE_COINS
