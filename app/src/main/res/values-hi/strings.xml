@@ -491,6 +491,7 @@
     <string name="agency_clip_title">4 सेकंड क्लिप का शीर्षक</string>
     <string name="agency_new_agent">नया एजेंसी होस्ट</string>
     <string name="agency_approve_add">स्वीकृत करें और रडार में जोड़ें</string>
+    <string name="agency_add_stream_unsupported">एडमिन कंसोल अभी स्ट्रीम नहीं बना सकता: इसके लिए सर्वर पर एक एंडपॉइंट चाहिए जो चुने गए होस्ट के नाम से प्रसारण शुरू करे। यहाँ कुछ भी नहीं बनता और ऊपर के फ़ील्ड सहेजे नहीं जाते।</string>
     <string name="agency_payout_dialog_title">बैंक भुगतान अनुरोध</string>
     <string name="agency_amount_label">पॉइंट में राशि (न्यूनतम 500)</string>
     <string name="agency_bank_transfer">बैंक ट्रांसफ़र</string>

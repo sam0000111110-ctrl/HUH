@@ -491,6 +491,7 @@
     <string name="agency_clip_title">Titel des 4-Sekunden-Clips</string>
     <string name="agency_new_agent">Neuer Agentur-Host</string>
     <string name="agency_approve_add">Freigeben und ins Radar aufnehmen</string>
+    <string name="agency_add_stream_unsupported">Die Admin-Konsole kann noch keinen Stream erstellen: Dafür braucht es einen Server-Endpunkt, der einen Broadcast für den gewählten Host startet. Hier wird keiner erstellt, und die Felder oben werden nicht gespeichert.</string>
     <string name="agency_payout_dialog_title">Bankauszahlung beantragen</string>
     <string name="agency_amount_label">Betrag in Punkten (mindestens 500)</string>
     <string name="agency_bank_transfer">Banküberweisung</string>

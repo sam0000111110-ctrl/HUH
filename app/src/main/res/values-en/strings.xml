@@ -491,6 +491,7 @@
     <string name="agency_clip_title">4-second clip title</string>
     <string name="agency_new_agent">New agency host</string>
     <string name="agency_approve_add">Approve and add to the radar</string>
+    <string name="agency_add_stream_unsupported">The admin console cannot create a stream yet: that needs a server endpoint which starts a broadcast for the chosen host. Nothing here creates one, and the fields above are not saved.</string>
     <string name="agency_payout_dialog_title">Bank payout request</string>
     <string name="agency_amount_label">Amount in points (minimum 500)</string>
     <string name="agency_bank_transfer">Bank transfer</string>

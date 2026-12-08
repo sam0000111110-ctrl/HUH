@@ -491,6 +491,7 @@
     <string name="agency_clip_title">4 saniyelik klip başlığı</string>
     <string name="agency_new_agent">Yeni ajans sunucusu</string>
     <string name="agency_approve_add">Onayla ve radara ekle</string>
+    <string name="agency_add_stream_unsupported">Yönetici konsolu henüz yayın oluşturamıyor: bunun için seçilen yayıncı adına yayını başlatan bir sunucu uç noktası gerekiyor. Burada hiçbir şey oluşturulmuyor ve yukarıdaki alanlar kaydedilmiyor.</string>
     <string name="agency_payout_dialog_title">Banka ödeme talebi</string>
     <string name="agency_amount_label">Puan cinsinden tutar (en az 500)</string>
     <string name="agency_bank_transfer">Banka havalesi</string>
