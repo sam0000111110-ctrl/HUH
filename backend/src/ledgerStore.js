@@ -669,6 +669,11 @@ export class MemoryLedgerStore {
         heldCoins: 0,
         hostEarningsCoins: 0,
         subAgentsEarningsCoins: 0,
+        // Provenance subsets (migration 021): free-sourced points, and the withdrawable part of each
+        // earnings bucket. They stay 0 until step 1b writes them.
+        freeCoinsRemaining: 0,
+        hostEarningsWithdrawableCoins: 0,
+        subAgentsEarningsWithdrawableCoins: 0,
         reservedPayoutCoins: 0,
         platformRevenueCoins: 0,
         totalAccumulatedPoints: 0,
@@ -4062,6 +4067,11 @@ export class PostgresLedgerStore {
       heldCoins: Number(r.held_coins || 0),
       hostEarningsCoins: Number(r.host_earnings_coins),
       subAgentsEarningsCoins: Number(r.sub_agents_earnings_coins),
+      // Provenance subsets (migration 021). The part of each balance that came from free coins, and
+      // the part of each earnings bucket a payout may draw. Zero until step 1b starts writing them.
+      freeCoinsRemaining: Number(r.free_coins_remaining || 0),
+      hostEarningsWithdrawableCoins: Number(r.host_earnings_withdrawable_coins || 0),
+      subAgentsEarningsWithdrawableCoins: Number(r.sub_agents_earnings_withdrawable_coins || 0),
       reservedPayoutCoins: Number(r.reserved_payout_coins),
       platformRevenueCoins: Number(r.platform_revenue_coins || 0),
       totalAccumulatedPoints: Number(r.total_accumulated_points),
