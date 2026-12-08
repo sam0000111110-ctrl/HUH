@@ -1106,6 +1106,16 @@ export function createCallServer({
         const existingTx = await activeLedger.getIapTransaction(body.purchaseToken);
         if (existingTx) {
           if (existingTx.uid === user.uid) {
+            // A refunded purchase had its coins clawed back, so "already credited" tells the buyer
+            // the opposite of what happened. The token stays recorded, so it can never be claimed
+            // again; the app gets a refusal it can show instead of a wallet that did not change.
+            if (existingTx.isVoided) {
+              throw new CallEngineError(
+                'PURCHASE_VOIDED',
+                'تم استرداد هذه العملية وخصم نقاطها، ولا يمكن إضافتها مرة أخرى',
+                409
+              );
+            }
             if (!existingTx.acknowledged) {
               const ackRetry = await acknowledgeAndConsumeGooglePlayPurchase({
                 packageName: body.packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live',
