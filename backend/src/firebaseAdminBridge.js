@@ -569,4 +569,47 @@ export class FirebaseAdminBridge {
     }
     return this._callAccountsUpdate(payload);
   }
+
+  /**
+   * Deletes the Auth record itself, which is what makes a deletion final: a disabled record still
+   * owns the address and the phone number, so the person cannot sign up again with them, and a
+   * token minted before the disable keeps working until it expires. Deleting the record invalidates
+   * every token and frees the identifiers.
+   */
+  async deleteUser({ uid } = {}) {
+    const localId = String(uid || '').trim();
+    if (!localId) return { configured: false, skipped: true, deleted: false };
+    return this._callAccountsDelete({ localId });
+  }
+
+  async _callAccountsDelete(payload) {
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('accounts:delete', payload);
+    }
+    const sa = this._resolveServiceAccount();
+    const projectId = this._resolveProjectId(sa);
+    if (!sa || !projectId) {
+      return { configured: false, skipped: true, deleted: false };
+    }
+    const token = await this._getAccessToken(sa);
+    const endpoint = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts:delete`;
+    const res = await this.fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // The record being gone already is the state this call exists to produce: a retried
+      // deletion has to read as done, not as a failure.
+      if (res.status === 404 || /USER_NOT_FOUND|EMAIL_NOT_FOUND|LOCAL_ID_NOT_FOUND/.test(text)) {
+        return { configured: true, ok: true, deleted: false, alreadyDeleted: true };
+      }
+      throw new Error(`Firebase Identity Toolkit delete failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    return { configured: true, ok: true, deleted: true };
+  }
 }

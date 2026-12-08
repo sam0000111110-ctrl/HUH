@@ -29,6 +29,7 @@ import { isPlainUid } from './friendRequests.js';
 import { deleteFriendsForDeletedUser } from './friendCleanup.js';
 import { deleteAccountScopedDocuments } from './accountDocuments.js';
 import { anonymizeProfileForDeletedUser } from './profileAnonymize.js';
+import { deleteAuthUserForDeletedAccount } from './accountAuthDeletion.js';
 import { applyRtdnSubscriptionStart } from './subscriptionRtdn.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
@@ -1391,7 +1392,12 @@ export function createCallServer({
       if (method === 'DELETE' && pathname === '/api/account') {
         await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
         const deletedRes = await activeLedger.deleteUserAccount({ uid: user.uid });
-        await adminBridge.disableAndRevokeUser({ uid: user.uid, disabled: true, revokeTokens: true }).catch(() => {});
+        // The Auth record itself is deleted, not just disabled: a disabled record keeps the address
+        // and the phone number, so signing up again collides with an account the person left, and a
+        // token minted before the disable keeps working until it expires. A failure here falls back
+        // to that disable-and-revoke and never fails the request, and every cleanup below runs
+        // whether or not it worked.
+        const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(() => null);
         // Their paid-media inventory leaves Storage with the account; copies already
         // delivered to paying buyers stay (they are the buyers' purchases). Cleanup
         // must never fail the deletion itself.
@@ -1417,7 +1423,7 @@ export function createCallServer({
             activeLedger.recordAccountDeletionCleanup({ uid: user.uid, details: { ...contentCleanup, friends: friendCleanup, documents: accountDocuments, profile: profileAnonymization } })
           ).catch(() => {});
         }
-        return sendJson(res, 200, { ...deletedRes, mediaCleanup, contentCleanup, friendCleanup, accountDocuments, profileAnonymization });
+        return sendJson(res, 200, { ...deletedRes, authDeletion, mediaCleanup, contentCleanup, friendCleanup, accountDocuments, profileAnonymization });
       }
 
       // ==========================================================
