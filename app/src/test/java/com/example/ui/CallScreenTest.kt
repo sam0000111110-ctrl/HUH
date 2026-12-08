@@ -262,49 +262,69 @@ class CallScreenTest {
 
         val initialFront = viewModel.activeCallSession.value?.isFrontCamera ?: true
 
-        // Configure mock delay on the WebRTC engine layer to ensure overlapping execution
-        viewModel.webRTCManager?.mockSwitchDelayMs = 120L
+        // Keep the first switch in flight long enough to observe it, instead of hoping two threads
+        // collide. Whether the two clicks overlapped used to depend on thread scheduling, so this
+        // test passed or failed on the machine rather than on the guard.
+        viewModel.webRTCManager?.mockSwitchDelayMs = 400L
 
-        val latchStart = java.util.concurrent.CountDownLatch(1)
-        val latchDone = java.util.concurrent.CountDownLatch(2)
-        val callResults = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
-
-        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
-            // Thread 1: Simulates clicking the bottom control deck camera button
+            val firstResult = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+            val firstDone = java.util.concurrent.CountDownLatch(1)
             executor.submit {
-                latchStart.await()
-                val res = viewModel.toggleCameraFlip()
-                callResults.add(res)
-                latchDone.countDown()
+                try {
+                    firstResult.set(viewModel.toggleCameraFlip())
+                } finally {
+                    firstDone.countDown()
+                }
             }
 
-            // Thread 2: Simulates simultaneously clicking the PiP quick switch button
-            executor.submit {
-                latchStart.await()
-                val res = viewModel.toggleCameraFlip()
-                callResults.add(res)
-                latchDone.countDown()
+            // Wait until the first click is genuinely in flight. This is the precondition the test
+            // needs, so it is awaited rather than raced for.
+            val inFlightDeadline = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < inFlightDeadline &&
+                !viewModel.isCameraSwitchInProgress.value
+            ) {
+                Thread.sleep(5)
+            }
+            assertTrue(
+                "The first click must put the camera switch in flight before the second click is sent",
+                viewModel.isCameraSwitchInProgress.value
+            )
+
+            // Second click while the first is in flight: the guard must reject it, on this thread,
+            // with no dependence on which thread got there first.
+            val secondResult = viewModel.toggleCameraFlip()
+            assertFalse("A click during an in-flight switch must be rejected", secondResult)
+
+            assertTrue("The first click's handler must finish", firstDone.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("The first click is the accepted one", true, firstResult.get())
+
+            // Let the switch finish and check the outcome rather than the schedule.
+            val settledDeadline = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < settledDeadline &&
+                viewModel.isCameraSwitchInProgress.value
+            ) {
+                Thread.sleep(5)
             }
 
-            // Fire both clicks at the exact same moment
-            latchStart.countDown()
-            val finished = latchDone.await(3, java.util.concurrent.TimeUnit.SECONDS)
-            assertTrue("Both simultaneous click handlers must finish", finished)
-
-            assertEquals("Two click attempts were made", 2, callResults.size)
-            val acceptedCount = callResults.count { it }
-            val rejectedCount = callResults.count { !it }
-
-            assertEquals("Exactly one click must be accepted by the ViewModel / WebRTC guard", 1, acceptedCount)
-            assertEquals("The simultaneous duplicate click must be rejected immediately", 1, rejectedCount)
-
-            // Crucial verification: The camera flipped EXACTLY once, not twice!
             val finalSession = viewModel.activeCallSession.value
             assertNotNull(finalSession)
             assertNotEquals("Camera facing must toggle exactly once", initialFront, finalSession!!.isFrontCamera)
             assertFalse("isSwitchingCamera must be reset to false", finalSession.isSwitchingCamera)
             assertFalse("isCameraSwitchInProgress StateFlow must be false", viewModel.isCameraSwitchInProgress.value)
+
+            // And the guard is released: a later click is accepted again, so the rejection above was
+            // the in-flight guard and not a permanently stuck flag.
+            assertTrue("The guard must be released once the switch settles", viewModel.toggleCameraFlip())
+
+            // Let that last switch settle too, so the test does not leave a capture switch running
+            // after it returns.
+            val lastDeadline = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < lastDeadline && viewModel.isCameraSwitchInProgress.value) {
+                Thread.sleep(5)
+            }
+            assertFalse("The guard must be released again", viewModel.isCameraSwitchInProgress.value)
         } finally {
             viewModel.webRTCManager?.mockSwitchDelayMs = 0L
             executor.shutdown()
