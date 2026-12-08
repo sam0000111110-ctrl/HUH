@@ -1571,8 +1571,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 val result = StreamHeartbeatSender.beat(streamId)
                 if (result is StreamBeatResult.Ended) {
                     // The server ended this broadcast because the beats stopped arriving. The host is
-                    // looking at a live room nobody can see, so say so and close instead of leaving it.
-                    _uiNotice.value = msg(R.string.vm_stream_room_connect_failed)
+                    // looking at a live room nobody can see, so say that the publish stopped and
+                    // close, instead of the connection-failed line that says the wrong thing.
+                    _uiNotice.value = msg(R.string.vm_stream_publish_stopped)
                     closeLiveStream()
                     return@launch
                 }

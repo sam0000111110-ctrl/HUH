@@ -112,7 +112,7 @@ The earlier 20a asked for a force stop followed by a tap on the ongoing-call not
 | 42 | Healthy broadcast | A ten-minute broadcast with both flags on and nothing touched | No stream ends, and the server log carries no `HOST_HEARTBEAT_LOST` line. This is the row that proves the window is not too short for a normal phone |
 | 43 | Flag off | Repeat 41 on a build talking to a server with `streamHeartbeat` off | Nothing changes from today: no beats are sent, no stream is ended by the sweeper, and the room behaves exactly as it did before this change |
 | 44 | App half: the beat is real | Host a broadcast with `streamHeartbeat` on and leave it running for two minutes, watching the backend log | A `POST /api/streams/<id>/heartbeat` about every three seconds, the stream never ends, and the host's screen keeps showing the live room. With the flag off there is no such line at all |
-| 45 | App half: the host is told when the beat is refused | Host a broadcast with the flag on, then have the server end that stream from the admin path while the phone still shows it | Within about three seconds the app closes the room and says the connection to the broadcast failed, instead of leaving a live room that nobody can see |
+| 45 | App half: the host is told when the beat is refused | Host a broadcast with the flag on, then have the server end that stream from the admin path while the phone still shows it | Within about three seconds the app closes the room and says the broadcast ended because the app stopped sending (`vm_stream_publish_stopped`), instead of leaving a live room that nobody can see |
 
 ## Report submission (H97)
 
