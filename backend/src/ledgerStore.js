@@ -14,7 +14,7 @@ import { runMigrations } from './migrator.js';
 import { buildPostgresSsl } from './postgresSsl.js';
 import { buildPoolConfig, withPgRetry } from './pgResilience.js';
 import { ADMIN_PAGE_DEFAULT, pageInMemory } from './adminPaging.js';
-import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
+import { DEFAULT_GIFT_CATALOG, giftPriceForUser, normalizeGiftCatalog, publicGiftView, resolveGiftPrice } from './gifts.js';
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, LEADERBOARD_LIMITS, RANK_LIMITS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
 import { resolveSubscriptionPlan } from './subscriptions.js';
@@ -819,13 +819,27 @@ export class MemoryLedgerStore {
     return resolved.gift;
   }
 
-  async getGiftCatalog({ includeInactive = false } = {}) {
+  async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
     return this._withLock(() => {
       const gifts = Array.from(this.giftCatalog.values())
         .filter((g) => includeInactive || g.isActive !== false)
         .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.giftId.localeCompare(b.giftId));
-      return includeInactive ? gifts.map((g) => ({ ...g })) : gifts.map(publicGiftView);
+      if (includeInactive) return gifts.map((g) => ({ ...g }));
+      // `coinsCost` stays the list price; `userCoinsCost` is what this caller is charged, from
+      // the same function the send path charges with.
+      return gifts.map((g) => ({
+        ...publicGiftView(g),
+        userCoinsCost: giftPriceForUser({ listCoinsCost: g.coinsCost, discountPercent })
+      }));
     });
+  }
+
+  /**
+   * The rank discount this account gets on gifts, as a percentage. Published to the gift list so
+   * the app does not have to recompute the rule.
+   */
+  async getGiftDiscountPercent(uid) {
+    return this._withLock(() => this._giftDiscountPercentFor(uid));
   }
 
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
@@ -2139,9 +2153,8 @@ export class MemoryLedgerStore {
       // Rank is a real benefit: each tier above the first takes 2% off the list price. A paid
       // image is another user's price, so the platform's discount never applies to it.
       const giftDiscountPercent = allowMediaUnlock ? 0 : this._giftDiscountPercentFor(senderUid);
-      const cost = giftDiscountPercent > 0
-        ? Math.max(1, listCost - Math.floor((listCost * giftDiscountPercent) / 100))
-        : listCost;
+      // The same function the gift list publishes with: the number shown is the number charged.
+      const cost = giftPriceForUser({ listCoinsCost: listCost, discountPercent: giftDiscountPercent });
       const authoritativeGiftName = catalogGift.name;
 
       const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
@@ -3984,14 +3997,24 @@ export class PostgresLedgerStore {
     return resolved.gift;
   }
 
-  async getGiftCatalog({ includeInactive = false } = {}) {
+  async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
     return this._withTx(async (c) => {
       const catalog = await this._giftCatalogTx(c);
       const gifts = Array.from(catalog.values())
         .filter((g) => includeInactive || g.isActive !== false)
         .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.giftId.localeCompare(b.giftId));
-      return includeInactive ? gifts.map((g) => ({ ...g })) : gifts.map(publicGiftView);
+      if (includeInactive) return gifts.map((g) => ({ ...g }));
+      // `coinsCost` stays the list price; `userCoinsCost` is what this caller is charged, from
+      // the same function the send path charges with.
+      return gifts.map((g) => ({
+        ...publicGiftView(g),
+        userCoinsCost: giftPriceForUser({ listCoinsCost: g.coinsCost, discountPercent })
+      }));
     });
+  }
+
+  async getGiftDiscountPercent(uid) {
+    return this._withTx((c) => this._giftDiscountPercentTx(c, uid));
   }
 
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
@@ -5527,9 +5550,8 @@ export class PostgresLedgerStore {
       // Rank is a real benefit: each tier above the first takes 2% off the list price. A paid
       // image is another user's price, so the platform's discount never applies to it.
       const giftDiscountPercent = allowMediaUnlock ? 0 : await this._giftDiscountPercentTx(c, senderUid);
-      const cost = giftDiscountPercent > 0
-        ? Math.max(1, listCost - Math.floor((listCost * giftDiscountPercent) / 100))
-        : listCost;
+      // The same function the gift list publishes with: the number shown is the number charged.
+      const cost = giftPriceForUser({ listCoinsCost: listCost, discountPercent: giftDiscountPercent });
       const authoritativeGiftName = catalogGift.name;
 
       const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
