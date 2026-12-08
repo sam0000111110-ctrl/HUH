@@ -23,6 +23,28 @@ service firebase.storage {
         (chatId.matches(request.auth.uid + '_.+') || chatId.matches('.+_' + request.auth.uid));
     }
 
+    // A chat id is the two uids sorted and joined with "_" (privateChatId in the app), so the other
+    // party is that id with the caller's own uid taken out of it.
+    function otherParty(chatId) {
+      return chatId.replace(request.auth.uid + '_', '').replace('_' + request.auth.uid, '');
+    }
+
+    // A real conversation, not a chat id the caller typed.
+    //
+    // The uid segment only proves the caller is in the id, so `myUid_anyone` used to pass and an
+    // account could upload into a conversation that does not exist. There is no chat document to
+    // read: the app only ever writes messages under private_chats/{chatId}/messages, and a message
+    // document is written after its media is uploaded, so a get() on it would refuse every real
+    // send. What does exist before the upload is the server-written friendship row under the other
+    // party, which firestore.rules keeps server-only, so the id has to name an account the caller
+    // is actually connected to. Removing a friend ends that, and the chat's media writes with it.
+    function isRealConversation(chatId) {
+      return signedIn() &&
+        otherParty(chatId) != '' &&
+        otherParty(chatId) != request.auth.uid &&
+        firestore.exists(/databases/(default)/documents/users/$(otherParty(chatId))/friends/$(request.auth.uid));
+    }
+
     match /private_chats/{chatId}/{uid}/{fileName} {
       allow read: if isChatParticipant(chatId);
       // The uid segment ties the write to the writer, but the chatId segment was free: any
@@ -30,6 +52,7 @@ service firebase.storage {
       // participants would find a file from a stranger in their chat. The writer has to be a
       // participant of the chat the object is filed under.
       allow create, update: if isChatParticipant(chatId) &&
+        isRealConversation(chatId) &&
         request.auth.uid == uid &&
         request.resource.size > 0 &&
         request.resource.size <= 5 * 1024 * 1024 &&
@@ -43,6 +66,7 @@ service firebase.storage {
     match /paid_media/{chatId}/{uid}/{fileName} {
       allow read: if false;
       allow create, update: if signedIn() &&
+        isRealConversation(chatId) &&
         request.auth.uid == uid &&
         request.resource.size > 0 &&
         ((request.resource.size <= 5 * 1024 * 1024 &&

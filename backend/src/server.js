@@ -63,6 +63,7 @@ import { runContentPurge } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
 import { verifyChatMediaUpload, resolveChatMediaReview, CHAT_MEDIA_REFUSAL_MESSAGES } from './chatMediaClearance.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
+import { runMediaQuotaSweep } from './mediaQuota.js';
 
 function secretsMatch(provided, expected) {
   const a = Buffer.from(String(provided || ''), 'utf8');
@@ -3822,6 +3823,42 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     retentionPurgeTimer = setInterval(runRetention, intervalMs);
     retentionPurgeTimer.unref();
     setTimeout(runRetention, 60_000).unref();
+  }
+
+  // Per-account media quota. storage.rules caps one object and nothing else, so this pass is what
+  // stops one account filling the bucket: it counts objects and bytes per account from the bucket
+  // listing, deletes the oldest objects of an account that is over, and files one moderation report
+  // for it. Deletion is the control; a Storage budget alert only reports the bill afterwards.
+  // MEDIA_QUOTA_ENABLED=false turns the pass off. Deletion is OFF unless MEDIA_QUOTA_DELETE=true:
+  // flagging an account is reviewable, deleting a person's photos is not, and this sweep has never
+  // run against a real bucket. The first production pass flags and logs; turning deletion on is a
+  // deliberate one-variable decision made with those numbers in front of someone. The two limits
+  // are environment numbers rather than a migration.
+  let mediaQuotaTimer = null;
+  if (String(env.MEDIA_QUOTA_ENABLED || 'true').toLowerCase() !== 'false') {
+    const quotaIntervalMs = Math.max(60 * 60 * 1000, Number(env.MEDIA_QUOTA_INTERVAL_MS || 6 * 60 * 60 * 1000));
+    const quotaObjects = Number(env.MEDIA_QUOTA_MAX_OBJECTS || '') || undefined;
+    const quotaBytes = Number(env.MEDIA_QUOTA_MAX_BYTES || '') || undefined;
+    const runMediaQuota = async () => {
+      try {
+        const summary = await runMediaQuotaSweep({
+          adminBridge,
+          ledger: await getLedger(),
+          deleteEnabled: String(env.MEDIA_QUOTA_DELETE || 'false').toLowerCase() === 'true',
+          maxObjects: quotaObjects,
+          maxBytes: quotaBytes
+        });
+        if (summary.overQuota > 0 || summary.errors?.length || summary.ok === false) {
+          console.warn(`[ayer-calls-backend] media quota: ${JSON.stringify(summary)}`);
+        }
+      } catch (err) {
+        console.warn(`[ayer-calls-backend] media quota sweep failed: ${err?.message || 'UNKNOWN'}`);
+      }
+    };
+    mediaQuotaTimer = setInterval(runMediaQuota, quotaIntervalMs);
+    mediaQuotaTimer.unref();
+    // One pass shortly after boot, so a restart also catches an account that grew while it was down.
+    setTimeout(runMediaQuota, 10 * 60 * 1000).unref();
   }
 
   // H152: the paid-video listing rule cannot read an environment variable, so the resolved price
