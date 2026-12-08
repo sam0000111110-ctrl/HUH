@@ -910,13 +910,23 @@ function createStatefulPgHarness() {
 
     // Moderation & Blocks
     if (q.startsWith('INSERT INTO moderation_reports')) {
-      const [id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details] = params;
+      const [id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority] = params;
       const row = {
         id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details,
+        priority: priority || 'NORMAL',
         status: 'PENDING_REVIEW', action_taken: null, reviewer_uid: null, created_at: new Date().toISOString(), reviewed_at: null
       };
       state.moderationReports.set(id, row);
       return { rowCount: 1, rows: [{ ...row }] };
+    }
+    if (q.startsWith('SELECT * FROM moderation_reports WHERE reporter_uid = $1')) {
+      const [reporterUid, dayStart] = params;
+      const cutoff = new Date(dayStart).getTime();
+      const rows = Array.from(state.moderationReports.values()).filter((row) =>
+        String(row.reporter_uid) === String(reporterUid) &&
+        (String(row.status) === 'PENDING_REVIEW' || new Date(row.created_at).getTime() >= cutoff)
+      );
+      return { rowCount: rows.length, rows: rows.map((row) => ({ ...row })) };
     }
     if (q.startsWith('SELECT * FROM moderation_reports WHERE id = $1')) {
       const row = state.moderationReports.get(params[0]);

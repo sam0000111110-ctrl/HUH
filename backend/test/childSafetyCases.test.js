@@ -26,7 +26,9 @@ test('memory: urgent report is listed as a case, normal one is not', async () =>
 test('memory: steps are recorded, filing needs a reference, unknown steps and normal reports are refused', async () => {
   const l = mk();
   const u = await l.createModerationReport({ reportType: 'CHILD_SAFETY', reporterUid: 'a', reason: 'CHILD_SAFETY' });
-  const n = await l.createModerationReport({ reportType: 'USER_PROFILE', reporterUid: 'a', reason: 'spam' });
+  // A different target, because one open report per reporter and target is now a duplicate: the same
+  // reporter filing about the same thing twice returns the first report instead of a second one.
+  const n = await l.createModerationReport({ reportType: 'USER_PROFILE', reporterUid: 'a', reason: 'spam', targetUserId: 'other_user' });
   const hidden = await l.recordSafetyCaseStep({ reviewerUid: 'adm', reportId: u.id, step: 'CONTENT_HIDDEN' });
   assert.ok(hidden.contentHiddenAtMs);
   assert.ok((await l.recordSafetyCaseStep({ reviewerUid: 'adm', reportId: u.id, step: 'EVIDENCE_NOTED' })).evidenceNotedAtMs);
@@ -42,14 +44,23 @@ test('memory: steps are recorded, filing needs a reference, unknown steps and no
 test('postgres: insert carries priority, steps update only urgent rows and write an audit row', async () => {
   const seen = [];
   const row = { id: 'rep_1', report_type: 'CHILD_SAFETY', reporter_uid: 'a', reason: 'CHILD_SAFETY', details: '', status: 'PENDING_REVIEW', priority: 'URGENT', created_at: new Date(), content_hidden_at: new Date() };
-  const pool = { query: async (sql, params) => { seen.push({ sql, params }); return { rows: [row], rowCount: 1 }; } };
+  const pool = {
+    query: async (sql, params) => {
+      seen.push({ sql, params });
+      // The duplicate-and-cap read answers "nothing filed yet"; every other statement answers with
+      // the row. A blanket one-row answer made the read look like an open duplicate of itself.
+      if (/SELECT \* FROM moderation_reports WHERE reporter_uid/.test(sql)) return { rows: [], rowCount: 0 };
+      return { rows: [row], rowCount: 1 };
+    }
+  };
   const l = new PostgresLedgerStore({ pool, env: {} });
   const created = await l.createModerationReport({ reportType: 'CHILD_SAFETY', reporterUid: 'a', reason: 'CHILD_SAFETY' });
   assert.equal(created.priority, 'URGENT');
-  assert.match(seen[0].sql, /priority\) VALUES/);
-  assert.equal(seen[0].params[9], 'URGENT');
+  const inserts = () => seen.filter((entry) => /INSERT INTO moderation_reports/.test(entry.sql));
+  assert.match(inserts()[0].sql, /priority\) VALUES/);
+  assert.equal(inserts()[0].params[9], 'URGENT');
   const normal = await l.createModerationReport({ reportType: 'USER_PROFILE', reporterUid: 'a', reason: 'spam' });
-  assert.equal(seen[1].params[9], 'NORMAL');
+  assert.equal(inserts()[1].params[9], 'NORMAL');
   await assert.rejects(l.recordSafetyCaseStep({ reviewerUid: 'adm', reportId: 'rep_1', step: 'EXTERNAL_REPORT_FILED' }), { code: 'REFERENCE_REQUIRED' });
   const listed = await l.listSafetyCases({});
   assert.equal(listed.length, 1);
