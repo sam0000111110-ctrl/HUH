@@ -49,7 +49,12 @@ data class CallReliabilityFlagsDto(
    * not stopped when the host leaves the app or the screen goes off. Absent from the server's
    * payload resolves to false, which is the shipped default: the service is never started.
    */
-  val streamForeground: Boolean = false
+  val streamForeground: Boolean = false,
+  /**
+   * Say every few seconds that this host is still publishing, so the server can tell a quiet room
+   * from a dead publish. Absent from the server's payload resolves to false: nothing is sent.
+   */
+  val streamHeartbeat: Boolean = false
 )
 
 @Keep
