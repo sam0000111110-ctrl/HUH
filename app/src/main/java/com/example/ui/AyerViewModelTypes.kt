@@ -54,6 +54,21 @@ internal fun paidMediaPriceBounds(isVideo: Boolean): IntRange =
  * may not write here at all". The paid-media write is the one place where the rule encodes a price
  * window, so a refusal there is reported as a price problem rather than as a failed send.
  */
+/**
+ * True only when a refused write is the price window saying no: the seller asked for a price
+ * outside the window and the write came back PERMISSION_DENIED.
+ *
+ * A permission-denied on a price that was inside the window is a real permission failure - the
+ * account, the rules, the project - and telling the seller to change a price that was never wrong
+ * sends them looking in the wrong place. The requested price is the one the seller typed, not the
+ * clamped one that was sent.
+ */
+internal fun isPriceWindowRefusal(
+    error: Throwable?,
+    requestedPrice: Int,
+    bounds: IntRange
+): Boolean = requestedPrice !in bounds && isFirestorePermissionDenied(error)
+
 internal fun isFirestorePermissionDenied(error: Throwable?): Boolean {
     var current: Throwable? = error
     var hops = 0
