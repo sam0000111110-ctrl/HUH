@@ -688,7 +688,7 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         if (!db.wallets.has(uid)) {
           db.wallets.set(uid, {
             uid, points_balance: 0, debt_coins: 0, held_coins: 0, host_earnings_coins: 0,
-            sub_agents_earnings_coins: 0, reserved_payout_coins: 0, platform_revenue_coins: 0,
+            sub_agents_earnings_coins: 0, reserved_payout_coins: 0, platform_revenue_coins: 0, free_coins_remaining: 0, host_earnings_withdrawable_coins: 0, sub_agents_earnings_withdrawable_coins: 0,
             total_accumulated_points: 0, total_points_spent: 0, last_daily_claim_ms: 0
           });
         }
