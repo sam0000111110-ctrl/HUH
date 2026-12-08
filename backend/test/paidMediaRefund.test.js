@@ -85,7 +85,10 @@ test('seller already spent the earnings: the platform absorbs the shortfall, sel
   await fund('buyerA', 2000);
   await unlock('buyerA', 'm1', 100);
   await unlock('buyerA', 'other', 900);
-  store.wallets.get('seller').hostEarningsCoins = 30;
+  // The seller's remaining 30 came from paid purchases, so it is withdrawable as well.
+  const sellerWallet = store.wallets.get('seller');
+  sellerWallet.hostEarningsCoins = 30;
+  sellerWallet.hostEarningsWithdrawableCoins = 30;
   const r = await store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true });
   assert.equal(r.status, 'REFUNDED');
   assert.equal(r.refund.recoveredFromSeller, 30);

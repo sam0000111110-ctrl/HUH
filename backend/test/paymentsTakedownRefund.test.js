@@ -57,6 +57,8 @@ test('seller already withdrew: platform covers the shortfall, seller never goes 
   // Seller keeps only 30: the rest was already reserved for a payout.
   const sw = store.wallets.get('seller');
   sw.hostEarningsCoins = 30;
+  // Paid purchases funded it, so the 30 that is left is withdrawable.
+  sw.hostEarningsWithdrawableCoins = 30;
   const r = await store.refundTakenDownPaidMedia({ messageId: 'm1', sellerUid: 'seller' });
   assert.equal(r.refunds[0].recoveredFromSeller, 30);
   assert.equal(r.refunds[0].absorbedByPlatform, 70);

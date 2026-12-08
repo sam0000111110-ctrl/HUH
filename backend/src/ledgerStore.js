@@ -1464,9 +1464,13 @@ export class MemoryLedgerStore {
           const key = `sub_clawback_${grantKey}`;
           if (this.idempotencyKeys.has(key)) continue;
           const coins = Number(g.coinsCredited) || 0;
-          const deducted = Math.min(wallet.pointsBalance, coins);
+          const paidAvailable = Math.max(0, wallet.pointsBalance - (wallet.freeCoinsRemaining || 0));
+          const clawedPaid = Math.min(paidAvailable, coins);
+          const clawedFree = Math.min(wallet.freeCoinsRemaining || 0, coins - clawedPaid);
+          const deducted = clawedPaid + clawedFree;
           const debt = coins - deducted;
           wallet.pointsBalance -= deducted;
+          wallet.freeCoinsRemaining = Math.max(0, (wallet.freeCoinsRemaining || 0) - clawedFree);
           wallet.debtCoins = (wallet.debtCoins || 0) + debt;
           this._appendLedgerSync({
             uid,
@@ -1477,7 +1481,7 @@ export class MemoryLedgerStore {
             idempotencyKey: key,
             referenceId: purchaseToken,
             description: `استرداد اشتراك (-${coins} نقطة)`,
-            metadata: { purchaseToken, reason, coins, deducted, debt }
+            metadata: { purchaseToken, reason, coins, deducted, clawedPaid, clawedFree, debt }
           });
           coinsClawedBack += coins;
           addedDebt += debt;
@@ -3613,6 +3617,36 @@ export class MemoryLedgerStore {
    * the refund was started. The seller pays first out of host earnings and never goes below zero;
    * the platform absorbs whatever the seller can no longer cover and records it as such.
    */
+  /**
+   * The free/paid split of one buyer's purchase of one message, read back from the GIFT_SENT rows.
+   * A row written before provenance existed carries neither field. There are no such rows in
+   * practice, because there are no users yet. The default counts them as paid on purpose: it makes
+   * a refund protect the buyer instead of reaching into the seller's earnings on a guess about what
+   * funded a purchase nobody recorded.
+   */
+  _mediaPurchaseProvenanceSync({ buyerUid, seller, messageId, paid }) {
+    let freePart = 0;
+    let paidPart = 0;
+    for (const e of this.ledger) {
+      if (e.uid !== buyerUid || e.entryType !== 'GIFT_SENT') continue;
+      if (!giftIdBelongsToMedia(e.metadata?.giftId, messageId)) continue;
+      if (seller && e.metadata?.recipientUid && e.metadata.recipientUid !== seller) continue;
+      const free = Number(e.metadata?.fundedFreeCoins);
+      const paidCoins = Number(e.metadata?.fundedPaidCoins);
+      if (Number.isFinite(free) || Number.isFinite(paidCoins)) {
+        freePart += Number.isFinite(free) ? free : 0;
+        paidPart += Number.isFinite(paidCoins) ? paidCoins : 0;
+      } else {
+        paidPart += Math.abs(Number(e.delta) || 0);
+      }
+    }
+    if (freePart + paidPart <= 0) return { freePart: 0, paidPart: paid };
+    // The refund is at most what the buyer paid; keep the split inside that bound.
+    freePart = Math.min(freePart, paid);
+    paidPart = Math.min(paidPart, paid - freePart);
+    return { freePart, paidPart };
+  }
+
   _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
     if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
@@ -3623,7 +3657,15 @@ export class MemoryLedgerStore {
       return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
     const sellerState = this._ensureUserSync({ uid: seller });
-    const recovered = Math.min(paid, Math.max(0, sellerState.wallet.hostEarningsCoins));
+    // What the buyer actually paid with decides which side of the seller's earnings pays it back:
+    // free-funded coins became non-withdrawable earnings, paid coins became withdrawable ones.
+    const provenance = this._mediaPurchaseProvenanceSync({ buyerUid, seller, messageId, paid });
+    const nonWithdrawable = Math.max(0, (sellerState.wallet.hostEarningsCoins || 0) - (sellerState.wallet.hostEarningsWithdrawableCoins || 0));
+    const fromNonWithdrawable = Math.min(provenance.freePart, nonWithdrawable);
+    // Never convert: a free-funded refund does not reach into earnings that are cash. Whatever the
+    // matching side cannot cover, the platform absorbs.
+    const fromWithdrawable = Math.min(provenance.paidPart, sellerState.wallet.hostEarningsWithdrawableCoins || 0);
+    const recovered = fromNonWithdrawable + fromWithdrawable;
     const absorbed = paid - recovered;
     const buyerState = this._ensureUserSync({ uid: buyerUid });
     const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
@@ -3639,16 +3681,24 @@ export class MemoryLedgerStore {
       uid: buyerUid, entryType, bucket: 'POINTS', delta: paid,
       balanceAfter: buyerState.wallet.pointsBalance, idempotencyKey: key, referenceId: messageId,
       description: `${label} (+${paid} نقطة)`,
-      metadata: { messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause }
+      metadata: {
+        messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
+        freePart: provenance.freePart, paidPart: provenance.paidPart,
+        recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+      }
     });
     if (recovered > 0) {
       sellerState.wallet.hostEarningsCoins -= recovered;
+      sellerState.wallet.hostEarningsWithdrawableCoins = Math.max(0, (sellerState.wallet.hostEarningsWithdrawableCoins || 0) - fromWithdrawable);
       sellerState.wallet.updatedAtMs = nowMs;
       this._appendLedgerSync({
         uid: seller, entryType: 'MEDIA_TAKEDOWN_CLAWBACK', bucket: 'HOST_EARNINGS', delta: -recovered,
         balanceAfter: sellerState.wallet.hostEarningsCoins, idempotencyKey: `${key}_seller`, referenceId: messageId,
         description: `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
-        metadata: { messageId, buyerUid, cause }
+        metadata: {
+          messageId, buyerUid, cause, freePart: provenance.freePart, paidPart: provenance.paidPart,
+          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+        }
       });
     }
     if (absorbed > 0) {
@@ -3811,10 +3861,15 @@ export class MemoryLedgerStore {
       // buy-then-refund cycle keeps the free coins.
       const bonusRow = this.ledger.find((e) => e.idempotencyKey === `iap_bonus_${purchaseToken}`);
       const coinsToClawback = tx.coinsCredited + (bonusRow ? Number(bonusRow.delta) || 0 : 0);
-      const deductedFromBalance = Math.min(wallet.pointsBalance, coinsToClawback);
+      // Paid coins come out first, then free ones, and only what neither pool can cover becomes debt.
+      const paidAvailable = Math.max(0, wallet.pointsBalance - (wallet.freeCoinsRemaining || 0));
+      const clawedPaid = Math.min(paidAvailable, coinsToClawback);
+      const clawedFree = Math.min(wallet.freeCoinsRemaining || 0, coinsToClawback - clawedPaid);
+      const deductedFromBalance = clawedPaid + clawedFree;
       const addedDebt = coinsToClawback - deductedFromBalance;
 
       wallet.pointsBalance -= deductedFromBalance;
+      wallet.freeCoinsRemaining = Math.max(0, (wallet.freeCoinsRemaining || 0) - clawedFree);
       wallet.debtCoins = (wallet.debtCoins || 0) + addedDebt;
       wallet.updatedAtMs = this.now();
 
@@ -3832,6 +3887,8 @@ export class MemoryLedgerStore {
           reason,
           coinsToClawback,
           deductedFromBalance,
+          clawedPaid,
+          clawedFree,
           addedDebt,
           totalDebtCoins: wallet.debtCoins
         }
@@ -5117,17 +5174,25 @@ export class PostgresLedgerStore {
           if (seen.rowCount > 0) continue;
           const { wallet } = await this._ensureUserTx(c, { uid });
           const coins = Number(g.coins_credited) || 0;
-          const deducted = Math.min(wallet.pointsBalance, coins);
+          const paidAvailable = Math.max(0, wallet.pointsBalance - (wallet.freeCoinsRemaining || 0));
+          const clawedPaid = Math.min(paidAvailable, coins);
+          const clawedFree = Math.min(wallet.freeCoinsRemaining || 0, coins - clawedPaid);
+          const deducted = clawedPaid + clawedFree;
           const debt = coins - deducted;
           const upd = await c.query(
-            `UPDATE wallet_accounts SET points_balance = points_balance - $1, debt_coins = debt_coins + $2, updated_at = NOW() WHERE uid = $3 RETURNING *`,
-            [deducted, debt, uid]
+            `UPDATE wallet_accounts
+             SET points_balance = points_balance - $1,
+                 free_coins_remaining = GREATEST(0, free_coins_remaining - $2),
+                 debt_coins = debt_coins + $3,
+                 updated_at = NOW()
+             WHERE uid = $4 RETURNING *`,
+            [deducted, clawedFree, debt, uid]
           );
           const after = this._mapWallet(upd.rows[0]);
           await c.query(
             `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
              VALUES ($1,$2,'SUBSCRIPTION_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), uid, -deducted, after.pointsBalance, key, purchaseToken, `استرداد اشتراك (-${coins} نقطة)`, JSON.stringify({ purchaseToken, reason, coins, deducted, debt })]
+            [crypto.randomUUID(), uid, -deducted, after.pointsBalance, key, purchaseToken, `استرداد اشتراك (-${coins} نقطة)`, JSON.stringify({ purchaseToken, reason, coins, deducted, clawedPaid, clawedFree, debt })]
           );
           coinsClawedBack += coins;
           addedDebt += debt;
@@ -7331,6 +7396,39 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * Postgres twin of `_mediaPurchaseProvenanceSync`: the free/paid split of one buyer's purchase of
+   * one message, read back from the GIFT_SENT rows. A row written before provenance existed carries
+   * neither field; there are none in practice because there are no users yet, and the default counts
+   * them as paid on purpose, to protect the buyer on a refund rather than guess at history.
+   */
+  async _mediaPurchaseProvenanceTx(c, { buyerUid, seller, messageId, paid }) {
+    const rows = await c.query(
+      `SELECT delta, metadata FROM ledger_entries
+       WHERE uid = $1 AND entry_type = 'GIFT_SENT' AND starts_with(COALESCE(metadata->>'giftId', ''), $2)`,
+      [buyerUid, `media_${messageId}`]
+    );
+    let freePart = 0;
+    let paidPart = 0;
+    for (const r of rows.rows) {
+      const meta = typeof r.metadata === 'string' ? JSON.parse(r.metadata) : (r.metadata || {});
+      if (!giftIdBelongsToMedia(meta.giftId, messageId)) continue;
+      if (seller && meta.recipientUid && meta.recipientUid !== seller) continue;
+      const free = Number(meta.fundedFreeCoins);
+      const paidCoins = Number(meta.fundedPaidCoins);
+      if (Number.isFinite(free) || Number.isFinite(paidCoins)) {
+        freePart += Number.isFinite(free) ? free : 0;
+        paidPart += Number.isFinite(paidCoins) ? paidCoins : 0;
+      } else {
+        paidPart += Math.abs(Number(r.delta) || 0);
+      }
+    }
+    if (freePart + paidPart <= 0) return { freePart: 0, paidPart: paid };
+    freePart = Math.min(freePart, paid);
+    paidPart = Math.min(paidPart, paid - freePart);
+    return { freePart, paidPart };
+  }
+
   /** Postgres twin of `_refundOneBuyerSync`: one purchase, one buyer, paid once, whoever asks. */
   async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'TAKEDOWN' }) {
     const key = `media_refund_${messageId}_${buyerUid}`;
@@ -7345,8 +7443,19 @@ export class PostgresLedgerStore {
 
     await this._ensureUserTx(c, { uid: seller });
     await this._ensureUserTx(c, { uid: buyerUid });
-    const sellerRow = await c.query(`SELECT host_earnings_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [seller]);
-    const recovered = Math.min(paid, Math.max(0, Number(sellerRow.rows[0]?.host_earnings_coins || 0)));
+    const sellerRow = await c.query(
+      `SELECT host_earnings_coins, host_earnings_withdrawable_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
+      [seller]
+    );
+    // What the buyer paid with decides which side of the seller's earnings pays it back: free-funded
+    // coins became non-withdrawable earnings, paid coins became withdrawable ones.
+    const provenance = await this._mediaPurchaseProvenanceTx(c, { buyerUid, seller, messageId, paid });
+    const sellerEarnings = Math.max(0, Number(sellerRow.rows[0]?.host_earnings_coins || 0));
+    const sellerWithdrawable = Math.max(0, Number(sellerRow.rows[0]?.host_earnings_withdrawable_coins || 0));
+    const fromNonWithdrawable = Math.min(provenance.freePart, Math.max(0, sellerEarnings - sellerWithdrawable));
+    // Never convert: a free-funded refund does not reach into earnings that are cash.
+    const fromWithdrawable = Math.min(provenance.paidPart, sellerWithdrawable);
+    const recovered = fromNonWithdrawable + fromWithdrawable;
     const absorbed = paid - recovered;
     const entryType = cause === 'TAKEDOWN' ? 'MEDIA_TAKEDOWN_REFUND' : 'MEDIA_REFUND';
     const label = cause === 'TAKEDOWN'
@@ -7364,18 +7473,30 @@ export class PostgresLedgerStore {
        VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
       [crypto.randomUUID(), buyerUid, entryType, paid, Number(bUpd.rows[0].points_balance), key, messageId,
         `${label} (+${paid} نقطة)`,
-        JSON.stringify({ messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause })]
+        JSON.stringify({
+          messageId, sellerUid: seller, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause,
+          freePart: provenance.freePart, paidPart: provenance.paidPart,
+          recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+        })]
     );
     if (recovered > 0) {
       const sUpd = await c.query(
-        `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins - $1, updated_at = NOW() WHERE uid = $2 RETURNING host_earnings_coins`,
-        [recovered, seller]
+        `UPDATE wallet_accounts
+         SET host_earnings_coins = host_earnings_coins - $1,
+             host_earnings_withdrawable_coins = GREATEST(0, host_earnings_withdrawable_coins - $2),
+             updated_at = NOW()
+         WHERE uid = $3 RETURNING host_earnings_coins`,
+        [recovered, fromWithdrawable, seller]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
          VALUES ($1,$2,'MEDIA_TAKEDOWN_CLAWBACK','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
         [crypto.randomUUID(), seller, -recovered, Number(sUpd.rows[0].host_earnings_coins), `${key}_seller`, messageId,
-          `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`, JSON.stringify({ messageId, buyerUid, cause })]
+          `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
+          JSON.stringify({
+            messageId, buyerUid, cause, freePart: provenance.freePart, paidPart: provenance.paidPart,
+            recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawable
+          })]
       );
     }
     if (absorbed > 0) {
@@ -7551,17 +7672,22 @@ export class PostgresLedgerStore {
       const { wallet } = await this._ensureUserTx(c, { uid: tx.uid });
       const bonusRes = await c.query(`SELECT delta FROM ledger_entries WHERE idempotency_key = $1`, [`iap_bonus_${purchaseToken}`]);
       const coinsToClawback = Number(tx.coins_credited) + Number(bonusRes.rows[0]?.delta || 0);
-      const deductedFromBalance = Math.min(wallet.pointsBalance, coinsToClawback);
+      // Paid coins come out first, then free ones, and only what neither pool can cover becomes debt.
+      const paidAvailable = Math.max(0, wallet.pointsBalance - (wallet.freeCoinsRemaining || 0));
+      const clawedPaid = Math.min(paidAvailable, coinsToClawback);
+      const clawedFree = Math.min(wallet.freeCoinsRemaining || 0, coinsToClawback - clawedPaid);
+      const deductedFromBalance = clawedPaid + clawedFree;
       const addedDebt = coinsToClawback - deductedFromBalance;
 
       const upd = await c.query(
         `UPDATE wallet_accounts
          SET points_balance = points_balance - $1,
-             debt_coins = debt_coins + $2,
+             free_coins_remaining = GREATEST(0, free_coins_remaining - $2),
+             debt_coins = debt_coins + $3,
              updated_at = NOW()
-         WHERE uid = $3
+         WHERE uid = $4
          RETURNING *`,
-        [deductedFromBalance, addedDebt, tx.uid]
+        [deductedFromBalance, clawedFree, addedDebt, tx.uid]
       );
       const updatedWallet = this._mapWallet(upd.rows[0]);
 
@@ -7576,7 +7702,7 @@ export class PostgresLedgerStore {
           `clawback_${purchaseToken}`,
           purchaseToken,
           `استرداد مشتريات Google Play (-${coinsToClawback} نقطة)`,
-          JSON.stringify({ purchaseToken, reason, coinsToClawback, deductedFromBalance, addedDebt, totalDebtCoins: updatedWallet.debtCoins })
+          JSON.stringify({ purchaseToken, reason, coinsToClawback, deductedFromBalance, clawedPaid, clawedFree, addedDebt, totalDebtCoins: updatedWallet.debtCoins })
         ]
       );
 

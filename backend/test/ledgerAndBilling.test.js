@@ -938,10 +938,11 @@ test('WP-2: PostgresLedgerStore SQL parity for idempotent IAP credit, clawback, 
         assert.ok(w.points_balance >= 0 && w.debt_coins >= 0);
         return { rowCount: 1, rows: [{ ...w }] };
       }
-      if (q.includes('SET points_balance = points_balance - $1, debt_coins = debt_coins + $2')) {
-        const [deductPts, addDebt, uid] = params;
+      if (q.includes('SET points_balance = points_balance - $1, free_coins_remaining = GREATEST(0, free_coins_remaining - $2), debt_coins = debt_coins + $3')) {
+        const [deductPts, clawedFree, addDebt, uid] = params;
         const w = db.wallets.get(uid);
         w.points_balance -= deductPts;
+        w.free_coins_remaining = Math.max(0, (w.free_coins_remaining || 0) - clawedFree);
         w.debt_coins += addDebt;
         assert.ok(w.points_balance >= 0 && w.debt_coins >= 0);
         return { rowCount: 1, rows: [{ ...w }] };
