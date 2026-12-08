@@ -1225,6 +1225,15 @@ function createStatefulPgHarness() {
     // rather than applied; that the constraint's floor equals MIN_PLATFORM_PERCENT is asserted in
     // commissionFloorParity.test.js, which reads this migration file.
     if (q.includes('economy_config_min_platform_percent_check')) return { rowCount: 0, rows: [] };
+    // Migration 020 makes a bank reference unique among PAID rows. The harness does not model
+    // indexes or the duplicate pre-check, so the migration is accepted rather than applied; the
+    // refusal itself is covered on the memory store in payoutReviewHardening.test.js and against
+    // real Postgres in auditAdversarialMoney.test.js.
+    if (q.includes('payout_requests_payment_reference_paid_uniq')) return { rowCount: 0, rows: [] };
+    // The payout review re-reads the wallet's debt and asks whether another PAID request already
+    // claims the same bank reference. The harness keeps neither, so the answers are zero and none.
+    if (q.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };
+    if (q.includes("FROM payout_requests WHERE status = 'PAID' AND payment_reference")) return { rowCount: 0, rows: [] };
 
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }

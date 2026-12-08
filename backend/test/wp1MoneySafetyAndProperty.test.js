@@ -955,6 +955,10 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       if (q.startsWith('SELECT COALESCE(SUM(delta), 0) AS unsettled FROM ledger_entries')) {
         return { rowCount: 1, rows: [{ unsettled: 0 }] };
       }
+      // The payout review re-reads the wallet's debt and asks whether another PAID request already
+      // claims the same bank reference. The shim keeps neither, so the answers are zero and none.
+      if (q.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };
+      if (q.includes("FROM payout_requests WHERE status = 'PAID' AND payment_reference")) return { rowCount: 0, rows: [] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}

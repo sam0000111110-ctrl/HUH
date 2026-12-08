@@ -2710,6 +2710,28 @@ export class MemoryLedgerStore {
 
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
 
+      // The debt is read here, not only where the request was created: a refund can land while the
+      // request waits for review, and paying earnings out to someone who owes the platform moves
+      // money the wrong way. Rejecting stays allowed, because that is how a request is unwound.
+      if (normalized !== 'REJECTED' && (wallet.debtCoins || 0) > 0) {
+        throw new CallEngineError('PAYOUT_BLOCKED_BY_DEBT', 'لا يمكن اعتماد أو صرف طلب السحب لوجود مديونية مستردات على الحساب.', 409, {
+          debtCoins: wallet.debtCoins
+        });
+      }
+
+      // One bank transfer cannot be recorded against two requests: the reference is the only thing
+      // tying a PAID row to money that actually left the bank.
+      if (normalized === 'PAID') {
+        const ref = String(paymentReference || '').trim();
+        const clash = Array.from(this.payoutRequests.values())
+          .find((r) => r.id !== requestId && r.status === 'PAID' && String(r.paymentReference || '').trim() === ref);
+        if (clash) {
+          throw new CallEngineError('PAYMENT_REFERENCE_ALREADY_USED', 'رقم المرجع التحويلي مسجل على طلب سحب آخر', 409, {
+            requestId: clash.id
+          });
+        }
+      }
+
       if (normalized === 'REJECTED') {
         wallet.reservedPayoutCoins = Math.max(0, wallet.reservedPayoutCoins - reqItem.amountCoins);
         wallet.subAgentsEarningsCoins += reqItem.fromSubAgentsCoins;
@@ -6132,6 +6154,28 @@ export class PostgresLedgerStore {
         throw new CallEngineError('PAYOUT_NOT_APPROVED', 'لا يمكن تسجيل السحب كمدفوع قبل اعتماده', 409);
       }
 
+      // Same two rules as the memory store, read inside this transaction: the wallet's debt as it
+      // stands now, and a bank reference that no other PAID request already claims.
+      const debtRes = await c.query(`SELECT debt_coins FROM wallet_accounts WHERE uid = $1`, [reqRow.uid]);
+      const debtCoins = Number(debtRes.rows[0]?.debt_coins || 0);
+      if (norm !== 'REJECTED' && debtCoins > 0) {
+        throw new CallEngineError('PAYOUT_BLOCKED_BY_DEBT', 'لا يمكن اعتماد أو صرف طلب السحب لوجود مديونية مستردات على الحساب.', 409, {
+          debtCoins
+        });
+      }
+      if (norm === 'PAID') {
+        const ref = String(paymentReference || '').trim();
+        const clash = await c.query(
+          `SELECT id FROM payout_requests WHERE status = 'PAID' AND payment_reference = $1 AND id <> $2 LIMIT 1`,
+          [ref, requestId]
+        );
+        if (clash.rowCount > 0) {
+          throw new CallEngineError('PAYMENT_REFERENCE_ALREADY_USED', 'رقم المرجع التحويلي مسجل على طلب سحب آخر', 409, {
+            requestId: clash.rows[0].id
+          });
+        }
+      }
+
       const amountCoins = Number(reqRow.amount_coins);
       const fromSub = Number(reqRow.from_sub_agents_coins || 0);
       const fromHost = reqRow.from_host_coins !== undefined && reqRow.from_host_coins !== null
@@ -6179,10 +6223,21 @@ export class PostgresLedgerStore {
         );
       }
 
-      const upd = await c.query(
-        `UPDATE payout_requests SET status=$1, reviewer_uid=$2, reviewer_note=$3, payment_reference=COALESCE($4, payment_reference), reviewed_at=NOW() WHERE id=$5 RETURNING *`,
-        [norm, reviewerUid, note, paymentReference, requestId]
-      );
+      let upd;
+      try {
+        upd = await c.query(
+          `UPDATE payout_requests SET status=$1, reviewer_uid=$2, reviewer_note=$3, payment_reference=COALESCE($4, payment_reference), reviewed_at=NOW() WHERE id=$5 RETURNING *`,
+          [norm, reviewerUid, note, paymentReference, requestId]
+        );
+      } catch (err) {
+        // The partial unique index is the race-proof backstop for the check above: two reviewers
+        // paying different requests with the same reference at the same moment both pass the
+        // SELECT, and only the index stops the second.
+        if (err?.code === '23505' && String(err?.constraint || '').includes('payment_reference')) {
+          throw new CallEngineError('PAYMENT_REFERENCE_ALREADY_USED', 'رقم المرجع التحويلي مسجل على طلب سحب آخر', 409);
+        }
+        throw err;
+      }
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
         [reviewerUid, `PAYOUT_${norm}`, requestId, JSON.stringify({ uid: reqRow.uid, amountCoins, note, paymentReference })]
