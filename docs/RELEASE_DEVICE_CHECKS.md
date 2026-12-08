@@ -35,7 +35,7 @@ Run it on one device in Arabic first, then spot-check the same rows in English. 
 | 15 | Same, no network | Tap delete, confirm with airplane mode on | A clear message that the server could not be reached, and **nothing** is deleted |
 | 16 | Same, after a failed attempt | Turn the network on and retry | The deletion completes |
 | 17 | Signed-out state | Try to sign in with the deleted account | Sign-in is refused |
-| 18 | Deletion, content check | Delete an account that had chats, then sign in as the other person | The messages are still there. This is the known gap: it changes only when the retention decision lands |
+| 18 | Deletion, content check | Delete an account that had chats, then sign in as the other person and refresh the chat | The deleted account's messages and their media are gone. A chat on a stream that still has an open report stays until that review closes |
 
 ## Notifications and badges
 
@@ -138,7 +138,7 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 | # | Screen | Do | Expect |
 |---|---|---|---|
 | 51 | Profile, agency card, the reserved line | As a host with a withdrawal in progress, open the profile and read the agency card. Then, as a host with nothing reserved, open the same card | With something reserved, a line under the personal earnings reads "محجوز للسحب: N" and N is the amount the payout screen is holding back. With nothing reserved the line is absent, not shown as zero. The balance above it comes from the same wallet response, so the reserved amount can never look larger than the balance |
-| 52 | Admin dashboard, payouts queue | As an admin with payout review rights, open a request that is still pending review, then one that is already approved | The pending row offers اعتماد and رفض فقط, with no way to mark it paid. After approving, the same row shows the bank reference field and تأكيد الصرف. If a paid submit is refused, the server's own reason appears as the notice rather than a generic failure |
+| 52 | Admin dashboard, payouts queue | As an admin with payout review rights, open a request that is still pending review, then one that is already approved | The pending row offers اعتماد and رفض فقط, with no way to mark it paid. After approving, the same row shows the bank reference field and تأكيد الصرف. If a paid submit is refused, the server's own reason appears as the notice rather than a generic failure. The same holds when اعتماد is refused because the host's wallet carries a debt: the notice is the server's debt message, not a generic failure |
 
 ## What this list does not cover
 
