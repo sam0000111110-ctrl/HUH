@@ -120,6 +120,7 @@ import com.example.data.model.MatchCandidate
 import com.example.data.model.MatchChatType
 import com.example.data.model.StreamMessage
 import com.example.ui.AyerViewModel
+import com.example.ui.MatchCharge
 import com.example.ui.MatchingStatus
 import com.example.ui.components.AgeVerifiedBadge
 import com.example.ui.components.CoinBalanceBadge
@@ -318,7 +319,8 @@ fun SearchingReal3DGlobeView(
 @Composable
 fun PartnerFoundGlobeZoomView(
     candidate: MatchCandidate,
-    chatType: MatchChatType = MatchChatType.VIDEO
+    chatType: MatchChatType = MatchChatType.VIDEO,
+    charge: MatchCharge? = null
 ) {
     // Zoom Scale Animates rapidly and smoothly from 1.0f to 2.8f
     val zoomAnim = remember { Animatable(1.0f) }
@@ -525,6 +527,31 @@ fun PartnerFoundGlobeZoomView(
                                 fontSize = 11.sp,
                                 color = AyerCyan
                             )
+
+                            // H146: what the server charged, and any part of it that came back
+                            // because the gender filter could not be applied. Both figures are the
+                            // server's own; when it says nothing, nothing is shown.
+                            charge?.chargedCoins?.let { charged ->
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.match_charged_coins, charged),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.testTag("match_charged_coins")
+                                )
+                            }
+
+                            charge?.refundedLineCoins?.let { refunded ->
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.match_filter_refund_reason, refunded),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF00E676),
+                                    modifier = Modifier.testTag("match_filter_refund")
+                                )
+                            }
                         }
                     }
                 }

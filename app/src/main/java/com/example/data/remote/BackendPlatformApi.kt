@@ -809,7 +809,20 @@ data class MatchJoinPollResponseDto(
     val token: String? = null,
     val expiresAtMs: Long = 0L,
     val chatType: String? = null,
-    val costCoins: Int = 0,
+    /**
+     * What the server charged for this match, as the ledger recorded it. Null when the server did
+     * not say, which is not the same as zero: the screen then shows no price rather than the one it
+     * would have worked out for itself from the price table (H146).
+     */
+    val costCoins: Int? = null,
+    /**
+     * Whether the gender filter this side paid for could be applied. The engine skips the filter
+     * when the other side never declared a gender, so the pair still matches and the surcharge is
+     * given back; false says that happened (H146). Null when the server did not say.
+     */
+    val genderFilterApplied: Boolean? = null,
+    /** Coins returned because the filter above could not be applied. Null when the server did not say. */
+    val filterRefundCoins: Int? = null,
     val partner: MatchPartnerDto? = null,
     val wallet: BackendWalletDto? = null
 )

@@ -482,6 +482,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _matchingStatus = MutableStateFlow<MatchingStatus>(MatchingStatus.Idle)
     val matchingStatus = _matchingStatus.asStateFlow()
 
+    // The charge and any refund the server reported for the match in progress. Null before a match
+    // is found, and null when the server did not say - the screen then shows no money figure (H146).
+    private val _matchCharge = MutableStateFlow<MatchCharge?>(null)
+    val matchCharge = _matchCharge.asStateFlow()
+
     private val _matchChatMessages = MutableStateFlow<List<StreamMessage>>(emptyList())
     val matchChatMessages = _matchChatMessages.asStateFlow()
 
@@ -1196,6 +1201,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         matchPollingJob?.cancel()
         _matchingStatus.value = MatchingStatus.Searching
+        _matchCharge.value = null
         _isVideoCallActive.value = false
         _matchChatMessages.value = emptyList()
         _matchWaitSeconds.value = 0
@@ -1283,6 +1289,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             interests = listOf("تعارف", "دردشة")
         )
         _matchingStatus.value = MatchingStatus.Found(candidate)
+        // H146: the charge and the refund come from this response, not from the price table, and a
+        // refund the user did not ask for gets a sentence with it - otherwise the balance moves and
+        // the screen keeps showing the price as if it had been kept.
+        val charge = MatchCharge(
+            chargedCoins = res.costCoins,
+            genderFilterApplied = res.genderFilterApplied,
+            refundedCoins = res.filterRefundCoins
+        )
+        _matchCharge.value = charge
+        charge.refundedLineCoins?.let { refunded ->
+            _uiNotice.value = msg(R.string.vm_match_filter_refund, refunded)
+        }
         if (resolvedType != MatchChatType.TEXT && !res.livekitUrl.isNullOrBlank() && !res.token.isNullOrBlank() && !res.token.startsWith("pending_lk_")) {
             callLiveKitEngine.connect(
                 livekitUrl = res.livekitUrl,
@@ -1331,6 +1349,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         matchPollingJob?.cancel()
         matchPollingJob = null
         _matchingStatus.value = MatchingStatus.Idle
+        _matchCharge.value = null
         _isVideoCallActive.value = false
         _currentMatchId.value = null
         repository.stopFirestoreChat()

@@ -1665,4 +1665,7 @@
     <string name="chat_media_removed_by_moderation">Ce contenu a été supprimé par la modération 🛡️</string>
     <string name="up_settings_subtitle">Préférences et réglages de l\'app</string>
     <string name="livestream_follow">Suivre</string>
+    <string name="match_charged_coins">%1$d pièces débitées</string>
+    <string name="match_filter_refund_reason">%1$d pièces rendues : le filtre de genre n\'a pas pu s\'appliquer car l\'autre personne n\'a pas indiqué son genre</string>
+    <string name="vm_match_filter_refund">%1$d pièces remboursées : le filtre de genre n\'a pas pu s\'appliquer car l\'autre personne n\'a pas indiqué son genre</string>
 </resources>

@@ -166,6 +166,7 @@ fun MatchScreen(
     val waitSeconds by viewModel.matchWaitSeconds.collectAsStateWithLifecycle()
     val livekitLocalTrack by viewModel.livekitLocalVideoTrack.collectAsStateWithLifecycle()
     val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
+    val matchCharge by viewModel.matchCharge.collectAsStateWithLifecycle()
     val effectiveChatMessages = remember(firestoreMessages, chatMessages) {
         if (firestoreMessages.isNotEmpty()) {
             firestoreMessages.map { fMsg ->
@@ -211,7 +212,8 @@ fun MatchScreen(
             is MatchingStatus.Found -> {
                 PartnerFoundGlobeZoomView(
                     candidate = matchingStatus.candidate,
-                    chatType = selectedChatType
+                    chatType = selectedChatType,
+                    charge = matchCharge
                 )
             }
             is MatchingStatus.Connected -> {
