@@ -71,7 +71,15 @@ export async function resolveChatMediaReview({
 
   const protectedPath = `private_chats/${ids.chatId}/protected/${ids.messageId}`;
   const protectedDoc = await adminBridge.getDocument({ path: protectedPath }).catch(() => null);
-  const objectPath = String(protectedDoc?.fields?.mediaStoragePath || '').trim();
+  const declaredPath = String(protectedDoc?.fields?.mediaStoragePath || '').trim();
+  const reviewSeller = String(protectedDoc?.fields?.senderId || sellerUid || '').trim();
+  // A client-written path, so it is only deleted when it is this seller's own object for this
+  // message: the review is an admin's decision on a row, and the row must not be able to name
+  // somebody else's object.
+  const objectPath = declaredPath &&
+    paidTierObjectPath({ chatId: ids.chatId, senderUid: reviewSeller, messageId: ids.messageId, objectPath: declaredPath })
+    ? declaredPath
+    : '';
 
   if (norm === 'CONFIRMED') {
     // With a ledger the confirmation is the whole event: takedown of the gated object and the
