@@ -444,6 +444,23 @@ function cleanSafetyReference(value) {
   return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
 }
 
+/**
+ * The payout floor and the coin-to-dollar rate, taken from the economy config with the module
+ * constants as the fallback for a missing or nonsensical value.
+ *
+ * Both fields are published to the app through the pricing view, so an operator can change them
+ * without a deploy - but the payout path used the constants directly, which meant a configured
+ * floor or rate was advertised to users and never enforced on the money that actually left.
+ */
+function payoutTerms(config = {}) {
+  const minPayoutCoins = Number(config.minPayoutCoins);
+  const coinsPerUsd = Number(config.coinsPerUsd);
+  return {
+    minPayoutCoins: Number.isFinite(minPayoutCoins) && minPayoutCoins > 0 ? Math.floor(minPayoutCoins) : MIN_PAYOUT_COINS,
+    coinsPerUsd: Number.isFinite(coinsPerUsd) && coinsPerUsd > 0 ? coinsPerUsd : COINS_PER_USD
+  };
+}
+
 export class MemoryLedgerStore {
   constructor({
     nowProvider = () => Date.now(),
@@ -2328,8 +2345,9 @@ export class MemoryLedgerStore {
   async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount }) {
     return this._withLock(() => {
       const coins = Number(amountCoins);
-      if (!Number.isInteger(coins) || coins < MIN_PAYOUT_COINS) {
-        throw new CallEngineError('MIN_PAYOUT_NOT_MET', `الحد الأدنى لسحب الأرباح هو ${MIN_PAYOUT_COINS} نقطة`, 400);
+      const terms = payoutTerms(this.economyConfig);
+      if (!Number.isInteger(coins) || coins < terms.minPayoutCoins) {
+        throw new CallEngineError('MIN_PAYOUT_NOT_MET', `الحد الأدنى لسحب الأرباح هو ${terms.minPayoutCoins} نقطة`, 400);
       }
       if (!bankAccountHolder || !bankName || !ibanOrAccount) {
         throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
@@ -2380,7 +2398,7 @@ export class MemoryLedgerStore {
       wallet.updatedAtMs = nowMs;
 
       const reqId = `payout_${crypto.randomUUID()}`;
-      const usdCents = Math.floor((coins * 100) / COINS_PER_USD);
+      const usdCents = Math.floor((coins * 100) / terms.coinsPerUsd);
       const rawIban = String(ibanOrAccount).trim();
       const masked = maskAccountNumber(rawIban);
       const encryptedIban = encryptSensitiveField(rawIban, this.bankKey);
@@ -5644,8 +5662,9 @@ export class PostgresLedgerStore {
   async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount }) {
     return this._withTx(async (c) => {
       const coins = Number(amountCoins);
-      if (!Number.isInteger(coins) || coins < MIN_PAYOUT_COINS) {
-        throw new CallEngineError('MIN_PAYOUT_NOT_MET', `الحد الأدنى لسحب الأرباح هو ${MIN_PAYOUT_COINS} نقطة`, 400);
+      const terms = payoutTerms(await this._getEconomyConfigTx(c));
+      if (!Number.isInteger(coins) || coins < terms.minPayoutCoins) {
+        throw new CallEngineError('MIN_PAYOUT_NOT_MET', `الحد الأدنى لسحب الأرباح هو ${terms.minPayoutCoins} نقطة`, 400);
       }
       if (!bankAccountHolder || !bankName || !ibanOrAccount) {
         throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
@@ -5693,7 +5712,7 @@ export class PostgresLedgerStore {
       const updatedWallet = this._mapWallet(upd.rows[0]);
 
       const reqId = `payout_${crypto.randomUUID()}`;
-      const usdCents = Math.floor((coins * 100) / COINS_PER_USD);
+      const usdCents = Math.floor((coins * 100) / terms.coinsPerUsd);
       const rawIban = String(ibanOrAccount).trim();
       const masked = maskAccountNumber(rawIban);
       const encryptedIban = encryptSensitiveField(rawIban, this.bankKey);
