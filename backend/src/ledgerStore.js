@@ -2106,6 +2106,19 @@ export class MemoryLedgerStore {
       const previous = host.subAgentUid || null;
       host.subAgentUid = subAgentUid || null;
       if (membership) host.agencyId = membership.agencyId || host.agencyId;
+      // The row follows the profile, because the row is what the split pays on. Only a host row is
+      // touched: a sub-agent's row is not this route's to move or delete.
+      const hostRow = this.agencyMemberships.get(hostUid);
+      if (hostRow && hostRow.role === 'HOST') {
+        if (subAgentUid) {
+          hostRow.parentAgentUid = subAgentUid;
+          if (membership) hostRow.agencyId = membership.agencyId || hostRow.agencyId;
+        } else {
+          this.agencyMemberships.delete(hostUid);
+        }
+      } else if (subAgentUid) {
+        this._ensureHostMembershipSync(host);
+      }
       host.updatedAtMs = this.now();
       this._auditSync({
         actorUid,
@@ -2146,6 +2159,10 @@ export class MemoryLedgerStore {
         if (recruiterAgencyId) user.agencyId = recruiterAgencyId;
         agentCodeOutcome = 'APPLIED';
       }
+      // The attribution the host kept has to exist as a membership row, because that row is what the
+      // gift split reads when the host is paid. Before this, a code set `users.subAgentUid` and
+      // nothing else, so the dashboard showed the agent revenue the split never paid them.
+      if (user.subAgentUid) this._ensureHostMembershipSync(user);
       user.updatedAtMs = this.now();
       this._auditSync({
         actorUid: uid,
@@ -2165,6 +2182,43 @@ export class MemoryLedgerStore {
    * is not a sub-agent, or a code pointing at the host themselves - leaves the attribution exactly
    * as it was. Guessing here would move real commission between agents.
    */
+  /**
+   * Gives a host an attribution row in `agency_memberships`, which is the one place attribution is
+   * read from - by the gift split when the host is paid, and by the agency dashboard.
+   *
+   * Two rules, both about not moving money silently:
+   * - first binding wins: a row that already names a parent agent keeps it, so a second code applied
+   *   later cannot take commission away from the agent who recruited the host;
+   * - role is not a downgrade: an existing row keeps its role and its rate. Only a host with no row
+   *   gets a new `HOST` row, and a sub-agent who becomes a host stays a sub-agent at the rate their
+   *   agency set.
+   */
+  _ensureHostMembershipSync(user) {
+    const parentUid = user.subAgentUid;
+    if (!parentUid) return;
+    const parent = this.agencyMemberships.get(parentUid);
+    if (!parent) return;
+    const existing = this.agencyMemberships.get(user.uid);
+    if (existing) {
+      if (!existing.parentAgentUid) existing.parentAgentUid = parentUid;
+      return;
+    }
+    this.agencyMemberships.set(user.uid, {
+      id: user.uid,
+      uid: user.uid,
+      name: user.displayName || '',
+      country: user.country || '',
+      agencyId: parent.agencyId,
+      parentAgentUid: parentUid,
+      commissionPercent: parent.commissionPercent ?? null,
+      role: 'HOST',
+      hostsCount: null,
+      monthlyRevenueCoins: null,
+      agentCommissionEarned: null,
+      status: 'قيد التفعيل'
+    });
+  }
+
   _resolveSubAgentAttributionSync(agentCode, hostUser) {
     const code = String(agentCode || '').trim();
     if (!code) return undefined;
@@ -2224,7 +2278,12 @@ export class MemoryLedgerStore {
       const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || this.economyConfig.hostCommissionPercent,
-        agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || this.economyConfig.agentCommissionPercent) : 0,
+        // The membership row's rate is the contract the agency set, and it is what the dashboard
+        // reports. Reading the agent's profile field here instead would let the dashboard show one
+        // rate while the split paid another.
+        agentCommissionPercent: agent
+          ? (membership.commissionPercent ?? agent.user.agentCommissionPercent ?? this.economyConfig.agentCommissionPercent)
+          : 0,
         hasAgent,
         minPlatformPercent: this.economyConfig.minPlatformPercent
       });
@@ -2961,7 +3020,11 @@ export class MemoryLedgerStore {
   _subAgentFiguresSync(membership) {
     const nowDate = new Date(this.now());
     const monthStartMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), 1);
-    const attributed = Array.from(this.users.values()).filter((u) => u.subAgentUid === membership.uid);
+    // Attribution is the membership row, not `users.subAgentUid`: that field is a cache written from
+    // the row, and a dashboard that read the cache while the split read the table could show one
+    // agent's revenue and pay another.
+    const attributed = Array.from(this.users.values())
+      .filter((u) => this.agencyMemberships.get(u.uid)?.parentAgentUid === membership.uid);
     if (attributed.length === 0) {
       return { ...membership, hostsCount: null, monthlyRevenueCoins: null, agentCommissionEarned: null };
     }
@@ -2990,7 +3053,9 @@ export class MemoryLedgerStore {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
       const subAgents = Array.from(this.agencyMemberships.values())
-        .filter((m) => m.parentAgentUid === uid)
+        // A host attributed to a sub-agent carries a row in the same table. The agency's list is its
+        // sub-agents; a host that appeared here would be a colleague it could re-price.
+        .filter((m) => m.parentAgentUid === uid && m.role !== 'HOST')
         .map((m) => this._subAgentFiguresSync(m));
       const payouts = Array.from(this.payoutRequests.values())
         .filter((r) => r.uid === uid)
@@ -3022,6 +3087,10 @@ export class MemoryLedgerStore {
       if (subAgentUid && (this.users.has(String(targetUid)) || this.agencyMemberships.has(String(targetUid)))) {
         throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
       }
+      // A sub-agent is an account, not just a row: the Postgres store has always inserted a users
+      // row here, and the gift split only pays an agent whose user row exists. Without it the
+      // membership named a parent the split could not find, and the commission was silently 0.
+      this._ensureUserSync({ uid: targetUid, displayName: String(subAgentName).trim() });
       const membership = {
         id: targetUid,
         uid: targetUid,
@@ -3030,13 +3099,15 @@ export class MemoryLedgerStore {
         agencyId: user.agencyId || `ag_${agentUid}`,
         parentAgentUid: agentUid,
         commissionPercent: user.agentCommissionPercent || 20,
+        role: 'SUB_AGENT',
         hostsCount: null,
         monthlyRevenueCoins: null,
         agentCommissionEarned: null,
         status: 'قيد التفعيل'
       };
       this.agencyMemberships.set(targetUid, membership);
-      user.subAgentsCount = Array.from(this.agencyMemberships.values()).filter((m) => m.parentAgentUid === agentUid).length;
+      user.subAgentsCount = Array.from(this.agencyMemberships.values())
+        .filter((m) => m.parentAgentUid === agentUid && m.role !== 'HOST').length;
       return { membership: { ...membership }, subAgentsCount: user.subAgentsCount };
     });
   }
@@ -3054,7 +3125,9 @@ export class MemoryLedgerStore {
   async setSubAgentCommission({ actorUid, subAgentUid, commissionPercent, isAdmin = false }) {
     return this._withLock(() => {
       const membership = this.agencyMemberships.get(subAgentUid);
-      if (!membership) {
+      // A host's attribution row lives in the same table, and re-pricing it is not a sub-agent
+      // operation: it would let an agent change what a host's row pays them.
+      if (!membership || membership.role === 'HOST') {
         throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
       }
       if (!isAdmin && membership.parentAgentUid !== actorUid) {
@@ -5550,7 +5623,9 @@ export class PostgresLedgerStore {
       let membership = null;
       if (subAgentUid) {
         const m = await c.query(`SELECT uid, agency_id, parent_agent_uid FROM agency_memberships WHERE uid = $1`, [subAgentUid]);
-        if (m.rowCount === 0) throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
+        // A host's attribution row lives in the same table, and re-pricing it is not a sub-agent
+      // operation: it would let an agent change what a host's row pays them.
+      if (m.rowCount === 0 || m.rows[0].role === 'HOST') throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
         membership = m.rows[0];
       }
       const before = await c.query(`SELECT sub_agent_uid FROM users WHERE uid = $1`, [hostUid]);
@@ -5569,6 +5644,22 @@ export class PostgresLedgerStore {
           WHERE uid = $3 RETURNING *`,
         [subAgentUid || null, membership ? membership.agency_id : null, hostUid]
       );
+      // The row follows the profile, because the row is what the split pays on. Only a HOST row is
+      // touched: a sub-agent's own row is not this route's to move or delete.
+      if (subAgentUid) {
+        await c.query(
+          `INSERT INTO agency_memberships (uid, agency_id, role, parent_agent_uid, commission_percent)
+           SELECT $1, m.agency_id, 'HOST', m.uid, m.commission_percent
+             FROM agency_memberships m WHERE m.uid = $2
+           ON CONFLICT (uid) DO UPDATE
+             SET parent_agent_uid = EXCLUDED.parent_agent_uid,
+                 agency_id = EXCLUDED.agency_id
+             WHERE agency_memberships.role = 'HOST'`,
+          [hostUid, subAgentUid]
+        );
+      } else {
+        await c.query(`DELETE FROM agency_memberships WHERE uid = $1 AND role = 'HOST'`, [hostUid]);
+      }
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'HOST_SUB_AGENT_REASSIGNED',$2,$3)`,
         [actorUid, hostUid, JSON.stringify({ from: previous, to: subAgentUid || null })]
@@ -5613,6 +5704,20 @@ export class PostgresLedgerStore {
       // The row records the attribution that was KEPT, not the one the code pointed at: when the host
       // already had one, COALESCE kept it and the code changed nothing.
       const keptAttribution = res.rows[0].sub_agent_uid || null;
+      if (keptAttribution) {
+        // Attribution has to exist as a membership row: that row is what the gift split reads when
+        // the host is paid, and what the agency dashboard counts. First binding wins (COALESCE on
+        // the existing parent) and an existing row keeps its role and its rate, so a sub-agent who
+        // becomes a host is not demoted or re-priced by their own application.
+        await c.query(
+          `INSERT INTO agency_memberships (uid, agency_id, role, parent_agent_uid, commission_percent)
+           SELECT $1, m.agency_id, 'HOST', m.uid, m.commission_percent
+             FROM agency_memberships m WHERE m.uid = $2
+           ON CONFLICT (uid) DO UPDATE
+             SET parent_agent_uid = COALESCE(agency_memberships.parent_agent_uid, EXCLUDED.parent_agent_uid)`,
+          [uid, keptAttribution]
+        );
+      }
       const agentCodeOutcome = !code
         ? 'NO_CODE'
         : attributedSubAgent && keptAttribution === attributedSubAgent ? 'APPLIED'
@@ -5679,14 +5784,18 @@ export class PostgresLedgerStore {
       }
 
       const config = await this._getEconomyConfigTx(c);
-      const agMemRes = await c.query(`SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1`, [recipientUid]);
+      const agMemRes = await c.query(`SELECT parent_agent_uid, commission_percent FROM agency_memberships WHERE uid = $1`, [recipientUid]);
       const parentUid = agMemRes.rows[0]?.parent_agent_uid || null;
       const agent = parentUid ? await this._ensureUserTx(c, { uid: parentUid }) : null;
 
       const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || config.hostCommissionPercent,
-        agentCommissionPercent: agent ? (agent.user.agentCommissionPercent || config.agentCommissionPercent) : 0,
+        // Same rule as the memory store: the membership row's rate is the contract, and it is what
+        // the dashboard reports.
+        agentCommissionPercent: agent
+          ? (agMemRes.rows[0]?.commission_percent ?? agent.user.agentCommissionPercent ?? config.agentCommissionPercent)
+          : 0,
         hasAgent: Boolean(agent),
         minPlatformPercent: config.minPlatformPercent
       });
@@ -6424,13 +6533,14 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
       const subs = await c.query(
-        `SELECT m.*, u.display_name, u.country FROM agency_memberships m LEFT JOIN users u ON u.uid = m.uid WHERE m.parent_agent_uid = $1`,
+        `SELECT m.*, u.display_name, u.country FROM agency_memberships m LEFT JOIN users u ON u.uid = m.uid WHERE m.parent_agent_uid = $1 AND m.role <> 'HOST'`,
         [uid]
       );
       const payouts = await c.query(`SELECT * FROM payout_requests WHERE uid = $1 ORDER BY created_at DESC LIMIT 50`, [uid]);
       const figures = await c.query(
         `WITH attributed AS (
-           SELECT sub_agent_uid, uid FROM users WHERE sub_agent_uid = ANY($1::text[])
+           SELECT m.parent_agent_uid AS sub_agent_uid, m.uid
+             FROM agency_memberships m WHERE m.parent_agent_uid = ANY($1::text[])
          ),
          month_revenue AS (
            SELECT a.sub_agent_uid, COALESCE(SUM(l.delta), 0)::bigint AS revenue
@@ -6543,7 +6653,7 @@ export class PostgresLedgerStore {
       if (!insertedMembership.rowCount) {
         throw new CallEngineError('SUB_AGENT_UID_TAKEN', 'هذا المعرف يخص حساباً قائماً ولا يمكن توظيفه كوكيل فرعي', 409);
       }
-      const countRes = await c.query(`SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1`, [agentUid]);
+      const countRes = await c.query(`SELECT COUNT(*)::int AS cnt FROM agency_memberships WHERE parent_agent_uid=$1 AND role <> 'HOST'`, [agentUid]);
       return {
         membership: {
           id: targetUid,
@@ -6569,7 +6679,7 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       // FOR UPDATE: two rate changes landing together must not both read the same previous value,
       // which would record a `from` that was never true and lose one of the changes.
-      const m = await c.query(`SELECT uid, agency_id, parent_agent_uid, commission_percent FROM agency_memberships WHERE uid = $1 FOR UPDATE`, [subAgentUid]);
+      const m = await c.query(`SELECT uid, agency_id, parent_agent_uid, commission_percent, role FROM agency_memberships WHERE uid = $1 FOR UPDATE`, [subAgentUid]);
       if (m.rowCount === 0) {
         throw new CallEngineError('SUB_AGENT_NOT_FOUND', 'الوكيل الفرعي غير موجود', 404);
       }

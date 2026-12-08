@@ -232,7 +232,12 @@ test('WP-1 A2 + A5 + R-4: Server gift catalog, strict entryType allowlist, and g
     // Setup agent_x -> host_x without per-user override so global defaults (or assigned rates) apply
     await api(srv.baseUrl, 'POST', '/api/admin/users/agent_x/roles', 'u:admin_1', { isAgent: true, agentCommissionPercent: 25 });
     await api(srv.baseUrl, 'POST', '/api/admin/users/host_x/roles', 'u:admin_1', { isHost: true, hostCommissionPercent: 60 });
-    await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:agent_x', { subAgentUid: 'host_x', subAgentName: 'Host X', country: 'SA' });
+    // Recruit the sub-agent, then attribute the host to it: naming the host's own uid was the
+    // shortcut that let an agency adopt an existing account, and it is refused now.
+    const recruitedX = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:agent_x', { subAgentName: 'Host X sub', country: 'SA' });
+    assert.equal(recruitedX.status, 201);
+    const boundX = await api(srv.baseUrl, 'POST', '/api/agency/hosts/host_x/attribution', 'u:agent_x', { subAgentUid: recruitedX.json.membership.uid });
+    assert.equal(boundX.status, 200);
 
     const goodGift = await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:buyer_x', {
       recipientUid: 'host_x',
@@ -268,20 +273,23 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
 
   const srv = await startWp1Server();
   try {
-    // Make admin_1 also an agent+host with earnings across BOTH buckets to test separation of duties & dual-bucket refund
-    await api(srv.baseUrl, 'POST', '/api/admin/users/admin_1/roles', 'u:admin_2', {
-      isHost: true,
-      isAgent: true,
-      hostCommissionPercent: 50,
-      agentCommissionPercent: 20
-    });
+    // One wallet with earnings in BOTH buckets, to test separation of duties and the dual-bucket
+    // refund. That wallet has to be an agency's sub-agent, because commission is paid to the
+    // membership row's parent: admin_1 recruits it, and sub_host is attributed to it. Naming an
+    // existing account as the sub-agent was the shortcut that is refused now.
     await api(srv.baseUrl, 'POST', '/api/admin/users/sub_host/roles', 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
-    await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:admin_1', { subAgentUid: 'sub_host', subAgentName: 'Sub', country: 'EG' });
+    await api(srv.baseUrl, 'POST', '/api/admin/users/admin_1/roles', 'u:admin_2', { isAgent: true, agentCommissionPercent: 20 });
+    const recruitedOwner = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:admin_1', { subAgentName: 'Sub Owner', country: 'EG' });
+    assert.equal(recruitedOwner.status, 201);
+    const subOwner = recruitedOwner.json.membership.uid;
+    await api(srv.baseUrl, 'POST', `/api/admin/users/${subOwner}/roles`, 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
+    const bound = await api(srv.baseUrl, 'POST', '/api/agency/hosts/sub_host/attribution', 'u:' + subOwner, { subAgentUid: subOwner });
+    assert.equal(bound.status, 200);
 
     await srv.ledger.submitAgeVerification({
-      uid: 'admin_1', displayName: 'Admin One', email: 'a1@e.com', dob: '1990-01-01', ageYears: 36, acceptedTermsAt: 1, acceptedPrivacyAt: 1
+      uid: subOwner, displayName: 'Sub Owner', email: 'a1@e.com', dob: '1990-01-01', ageYears: 36, acceptedTermsAt: 1, acceptedPrivacyAt: 1
     });
-    await srv.ledger.reviewAgeVerification({ reviewerUid: 'admin_2', targetUid: 'admin_1', decision: 'APPROVED' });
+    await srv.ledger.reviewAgeVerification({ reviewerUid: 'admin_2', targetUid: subOwner, decision: 'APPROVED' });
 
     // Buyer buys 3000 + 600 = 3600 coins and sends gifts so admin_1 gets earnings in both hostEarnings and subAgentsEarnings
     await api(srv.baseUrl, 'POST', '/api/billing/verify-play-purchase', 'u:payer', {
@@ -293,15 +301,15 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     // 1) gift to sub_host (600 * 20% = 120 to admin_1 subAgentsEarningsCoins)
     await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: 'sub_host', giftId: 'gift_rocket', idempotencyKey: 'g_sub_1' });
     // 2) gift to admin_1 directly (600 * 50% + 600 * 50% = 600 to admin_1 hostEarningsCoins)
-    await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: 'admin_1', giftId: 'gift_rocket', idempotencyKey: 'g_adm_1' });
-    await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: 'admin_1', giftId: 'gift_rocket', idempotencyKey: 'g_adm_2' });
+    await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: subOwner, giftId: 'gift_rocket', idempotencyKey: 'g_adm_1' });
+    await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: subOwner, giftId: 'gift_rocket', idempotencyKey: 'g_adm_2' });
 
-    const beforePayout = (await srv.ledger.ensureUser({ uid: 'admin_1' })).wallet;
+    const beforePayout = (await srv.ledger.ensureUser({ uid: subOwner })).wallet;
     assert.equal(beforePayout.subAgentsEarningsCoins, 120);
     assert.equal(beforePayout.hostEarningsCoins, 600);
 
     // Submit 500-coin payout (takes 120 from subAgentsEarnings + 380 from hostEarnings)
-    const createRes = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:admin_1', {
+    const createRes = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
       bankAccountHolder: 'أحمد الإداري',
       bankName: 'AlRajhi',
@@ -321,7 +329,7 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.ok(!rawStored.ibanOrAccount.includes('1234567891234'));
 
     // Second concurrent payout rejected (409 ACTIVE_PAYOUT_EXISTS)
-    const dupActive = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:admin_1', {
+    const dupActive = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
       bankAccountHolder: 'أحمد الإداري',
       bankName: 'AlRajhi',
@@ -331,7 +339,7 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(dupActive.json.error, 'ACTIVE_PAYOUT_EXISTS');
 
     // admin_1 cannot approve own payout -> 403 SELF_APPROVAL_FORBIDDEN
-    const selfApprove = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${createRes.json.request.id}/review`, 'u:admin_1', {
+    const selfApprove = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${createRes.json.request.id}/review`, 'u:' + subOwner, {
       decision: 'APPROVED'
     });
     assert.equal(selfApprove.status, 403);
@@ -355,7 +363,7 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(rejected.json.wallet.reservedPayoutCoins, 0);
 
     // Resubmit, advance 24h, admin_2 approves & pays
-    const res2 = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:admin_1', {
+    const res2 = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
       bankAccountHolder: 'أحمد الإداري',
       bankName: 'AlRajhi',
@@ -450,7 +458,10 @@ test('WP-1 Exit Gate Property Test: 200 randomized financial operations maintain
   await store.reviewAgeVerification({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'agent_0', decision: 'APPROVED' });
   for (const h of hosts) {
     await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: h, isHost: true, hostCommissionPercent: 55 });
-    await store.recruitSubAgent({ agentUid: 'agent_0', subAgentUid: h, subAgentName: h, country: 'SA' });
+    // A sub-agent is a new identity and the host is attributed to it; naming the host's own uid here
+    // was the shortcut that let an agency adopt an existing account, and it is refused now.
+    const recruited = await store.recruitSubAgent({ agentUid: 'agent_0', subAgentName: `sub for ${h}`, country: 'SA' });
+    await store.assignHostToSubAgent({ actorUid: 'agent_0', hostUid: h, subAgentUid: recruited.membership.uid });
     await store.submitAgeVerification({
       uid: h, displayName: h, email: `${h}@e.com`, dob: '1994-05-05', ageYears: 32, acceptedTermsAt: 1, acceptedPrivacyAt: 1
     });
@@ -646,9 +657,12 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         const cnt = db.subAgents.filter((s) => s.parent_agent_uid === params[0]).length;
         return { rowCount: 1, rows: [{ cnt }] };
       }
-      if (q.startsWith('SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1')) {
+      if (q.startsWith('SELECT parent_agent_uid') && q.includes('FROM agency_memberships WHERE uid = $1')) {
         const found = db.subAgents.find((s) => s.uid === params[0]);
-        return { rowCount: found ? 1 : 0, rows: found ? [{ parent_agent_uid: found.parent_agent_uid }] : [] };
+        return {
+          rowCount: found ? 1 : 0,
+          rows: found ? [{ parent_agent_uid: found.parent_agent_uid, commission_percent: found.commission_percent }] : []
+        };
       }
       if (q.startsWith('INSERT INTO wallet_accounts')) {
         const [uid] = params;
@@ -970,7 +984,14 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
   await pgStore.updateEconomyConfig({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', hostCommissionPercent: 60, agentCommissionPercent: 25 });
   await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'pg_agent', isAgent: true, agentCommissionPercent: 25 });
   await pgStore.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'pg_host', isHost: true, hostCommissionPercent: 60 });
-  await pgStore.recruitSubAgent({ agentUid: 'pg_agent', subAgentUid: 'pg_host', subAgentName: 'PG Host', country: 'SA' });
+  // Same shape as the memory property test: recruit the sub-agent, then attribute the host to it.
+  // The attribution row is seeded into the fake's tables rather than written through
+  // assignHostToSubAgent, whose SQL this hand-written fake does not model; the write path itself is
+  // covered by the memory tests above and by the postgres-money job against a real database.
+  const pgRecruited = await pgStore.recruitSubAgent({ agentUid: 'pg_agent', subAgentName: 'PG sub', country: 'SA' });
+  const pgSubUid = pgRecruited.membership.uid;
+  db.subAgents.push({ uid: 'pg_host', agency_id: 'ag_pg_agent', role: 'HOST', parent_agent_uid: pgSubUid, commission_percent: 25 });
+  db.users.get('pg_host').sub_agent_uid = pgSubUid;
   await pgStore.submitAgeVerification({
     uid: 'pg_host', displayName: 'PG Host', email: 'h@pg.com', dob: '1995-01-01', ageYears: 30, acceptedTermsAt: 1, acceptedPrivacyAt: 1
   });
