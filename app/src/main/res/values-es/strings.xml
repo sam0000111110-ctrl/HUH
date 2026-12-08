@@ -45,6 +45,8 @@
     <string name="friends_send_request">Enviar solicitud</string>
     <string name="friends_cancel">Cancelar</string>
     <string name="friends_open_chat">Abrir el chat</string>
+    <string name="friends_unfriend">Eliminar amigo</string>
+    <string name="friends_unfriend_confirm">¿Eliminar a %1$s de tus amigos?</string>
     <string name="friends_request_from">Quiere ser tu amigo desde %1$s</string>
     <string name="friends_accept">Aceptar</string>
     <string name="friends_reject">Rechazar</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">Solicitud de amistad rechazada</string>
     <string name="vm_user_blocked_all_interactions">Usuario bloqueado y todas sus interacciones quedan ocultas 🛡️</string>
     <string name="vm_friendship_removed">Amistad eliminada</string>
+    <string name="vm_friendship_remove_failed">No se pudo eliminar al amigo. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="vm_message_user_blocked">Este usuario está bloqueado, no puedes enviarle mensajes 🚫</string>
     <string name="vm_paid_video_not_enabled">El vídeo de pago aún no está activado.</string>
     <string name="vm_video_preparing">Preparando el vídeo...</string>

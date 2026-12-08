@@ -45,6 +45,8 @@
     <string name="friends_send_request">إرسال طلب</string>
     <string name="friends_cancel">إلغاء</string>
     <string name="friends_open_chat">فتح المحادثة</string>
+    <string name="friends_unfriend">إزالة صديق</string>
+    <string name="friends_unfriend_confirm">إزالة %1$s من قائمة أصدقائك؟</string>
     <string name="friends_request_from">يرغب في صداقتك من %1$s</string>
     <string name="friends_accept">قبول</string>
     <string name="friends_reject">رفض</string>
@@ -1216,6 +1218,7 @@
     <string name="vm_friend_request_rejected">تم رفض طلب الصداقة</string>
     <string name="vm_user_blocked_all_interactions">تم حظر المستخدم وإخفاء جميع تفاعلاته 🛡️</string>
     <string name="vm_friendship_removed">تمت إزالة الصداقة بنجاح</string>
+    <string name="vm_friendship_remove_failed">تعذّر إزالة الصديق. تحقّق من اتصالك وحاول مرة أخرى.</string>
     <string name="vm_message_user_blocked">هذا المستخدم محظور ولا يمكن مراسلته 🚫</string>
     <string name="vm_paid_video_not_enabled">الفيديو المدفوع غير مفعّل بعد.</string>
     <string name="vm_video_preparing">جاري تجهيز الفيديو...</string>

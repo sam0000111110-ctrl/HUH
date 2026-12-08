@@ -45,6 +45,8 @@
     <string name="friends_send_request">İstek gönder</string>
     <string name="friends_cancel">İptal</string>
     <string name="friends_open_chat">Sohbeti aç</string>
+    <string name="friends_unfriend">Arkadaşı kaldır</string>
+    <string name="friends_unfriend_confirm">%1$s arkadaşlarınızdan kaldırılsın mı?</string>
     <string name="friends_request_from">%1$s konumundan arkadaş olmak istiyor</string>
     <string name="friends_accept">Kabul et</string>
     <string name="friends_reject">Reddet</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">Arkadaşlık isteği reddedildi</string>
     <string name="vm_user_blocked_all_interactions">Kullanıcı engellendi ve tüm etkileşimleri gizlendi 🛡️</string>
     <string name="vm_friendship_removed">Arkadaşlık kaldırıldı</string>
+    <string name="vm_friendship_remove_failed">Arkadaş kaldırılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="vm_message_user_blocked">Bu kullanıcı engelli, ona mesaj gönderemezsiniz 🚫</string>
     <string name="vm_paid_video_not_enabled">Ücretli video henüz etkin değil.</string>
     <string name="vm_video_preparing">Video hazırlanıyor...</string>

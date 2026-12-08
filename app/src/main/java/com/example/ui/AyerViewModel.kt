@@ -3279,9 +3279,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unfriend(friendId: String) {
         viewModelScope.launch {
-            repository.rejectOrUnfriend(friendId)
-            _rawFriendsList.value = _rawFriendsList.value.filter { it.id != friendId }
-            _uiNotice.value = msg(R.string.vm_friendship_removed)
+            // The repository answers Result, and this used to ignore it: a refused or offline
+            // delete still dropped the row from the list and told the user it worked, and the
+            // friend came back on the next sync. A control that lies about a delete is worse than
+            // no control, so the list only changes when the server accepted the removal.
+            if (repository.rejectOrUnfriend(friendId).isSuccess) {
+                _rawFriendsList.value = _rawFriendsList.value.filter { it.id != friendId }
+                _uiNotice.value = msg(R.string.vm_friendship_removed)
+            } else {
+                _uiNotice.value = msg(R.string.vm_friendship_remove_failed)
+            }
         }
     }
 

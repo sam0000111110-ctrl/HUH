@@ -45,6 +45,8 @@
     <string name="friends_send_request">Kirim permintaan</string>
     <string name="friends_cancel">Batal</string>
     <string name="friends_open_chat">Buka obrolan</string>
+    <string name="friends_unfriend">Hapus teman</string>
+    <string name="friends_unfriend_confirm">Hapus %1$s dari teman Anda?</string>
     <string name="friends_request_from">Ingin berteman dengan Anda dari %1$s</string>
     <string name="friends_accept">Terima</string>
     <string name="friends_reject">Tolak</string>
@@ -1214,6 +1216,7 @@
     <string name="vm_friend_request_rejected">Permintaan pertemanan ditolak</string>
     <string name="vm_user_blocked_all_interactions">Pengguna diblokir dan semua interaksinya disembunyikan 🛡️</string>
     <string name="vm_friendship_removed">Pertemanan dihapus</string>
+    <string name="vm_friendship_remove_failed">Teman tidak bisa dihapus. Periksa koneksi Anda dan coba lagi.</string>
     <string name="vm_message_user_blocked">Pengguna ini diblokir, Anda tidak bisa mengirim pesan 🚫</string>
     <string name="vm_paid_video_not_enabled">Video berbayar belum diaktifkan.</string>
     <string name="vm_video_preparing">Menyiapkan video...</string>

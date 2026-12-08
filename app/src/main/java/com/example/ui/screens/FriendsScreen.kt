@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
@@ -333,6 +334,7 @@ fun FriendCard(
     onClickChat: () -> Unit,
     onUnfriend: () -> Unit
 ) {
+    var showUnfriendConfirm by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -410,7 +412,56 @@ fun FriendCard(
                     modifier = Modifier.size(20.dp)
                 )
             }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            // H59: the card took an onUnfriend and rendered nothing for it, so a friendship could
+            // only be ended by whoever wrote the ViewModel. Removing is one tap behind a
+            // confirmation: this list is the only place the action exists, and nothing here undoes
+            // it.
+            IconButton(
+                onClick = { showUnfriendConfirm = true },
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("friend_unfriend_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.friends_unfriend),
+                    tint = HuhTheme.colors.error,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
+    }
+
+    if (showUnfriendConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnfriendConfirm = false },
+            title = { Text(stringResource(R.string.friends_unfriend)) },
+            text = { Text(stringResource(R.string.friends_unfriend_confirm, friend.name)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showUnfriendConfirm = false
+                        onUnfriend()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HuhTheme.colors.error),
+                    modifier = Modifier.testTag("friend_unfriend_confirm")
+                ) {
+                    Text(stringResource(R.string.friends_unfriend), color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showUnfriendConfirm = false },
+                    modifier = Modifier.testTag("friend_unfriend_cancel")
+                ) {
+                    Text(stringResource(R.string.friends_cancel), color = HuhTheme.colors.textSecondary)
+                }
+            },
+            containerColor = HuhTheme.colors.surface
+        )
     }
 }
 
