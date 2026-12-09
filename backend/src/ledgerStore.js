@@ -1132,10 +1132,30 @@ export class MemoryLedgerStore {
   }
 
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
+    // Throws before anything is touched: a duplicate id, an empty list, more than the cap, or a list
+    // with no active gift. The catalog is the price the ledger charges, so a half-applied replace is
+    // worse than a refused one, and a refusal leaves the previous catalog exactly as it was.
     const normalized = normalizeGiftCatalog(entries);
     return this._withLock(() => {
+      const kept = new Set(normalized.map((g) => g.giftId));
+      const removedGiftIds = Array.from(this.giftCatalog.keys()).filter((id) => !kept.has(id)).sort();
       this.giftCatalog = new Map(normalized.map((g) => [g.giftId, { ...g }]));
-      this._auditSync({ actorUid, action: 'GIFT_CATALOG_REPLACED', targetId: 'gift_catalog', details: { gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost })) } });
+      this._auditSync({
+        actorUid,
+        action: 'GIFT_CATALOG_REPLACED',
+        targetId: 'gift_catalog',
+        details: {
+          gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost })),
+          // A replace is destructive: every id missing from the new list is gone. The gift_events rows
+          // that named it keep their own copy of the name and the price, so they still render and they
+          // already settled when they were sent; what they lose is the catalog's emoji and animation
+          // slot. The count is here so a drop is visible in the trail, not only in a diff of two rows.
+          removedGiftIds,
+          removedGiftEventCounts: Object.fromEntries(
+            removedGiftIds.map((id) => [id, this.giftEvents.filter((e) => e.giftId === id).length])
+          )
+        }
+      });
       return normalized.map((g) => ({ ...g }));
     });
   }
@@ -5652,6 +5672,20 @@ export class PostgresLedgerStore {
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
     const normalized = normalizeGiftCatalog(entries);
     return this._withTx(async (c) => {
+      // Read what is about to be deleted inside the same transaction, so the audit row can name the
+      // ids this replace removes and how many past gifts point at each of them.
+      const kept = new Set(normalized.map((g) => g.giftId));
+      const existing = await c.query('SELECT gift_id FROM gift_catalog');
+      const removedGiftIds = existing.rows.map((r) => r.gift_id).filter((id) => !kept.has(id)).sort();
+      const removedGiftEventCounts = {};
+      for (const id of removedGiftIds) removedGiftEventCounts[id] = 0;
+      if (removedGiftIds.length > 0) {
+        const counts = await c.query(
+          `SELECT gift_id, COUNT(*)::int AS n FROM gift_events WHERE gift_id = ANY($1::text[]) GROUP BY gift_id`,
+          [removedGiftIds]
+        );
+        for (const row of counts.rows) removedGiftEventCounts[row.gift_id] = Number(row.n) || 0;
+      }
       await c.query('DELETE FROM gift_catalog');
       for (const g of normalized) {
         await c.query(
@@ -5662,7 +5696,11 @@ export class PostgresLedgerStore {
       }
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'GIFT_CATALOG_REPLACED','gift_catalog',$2)`,
-        [actorUid, JSON.stringify({ gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost, isActive: g.isActive })) })]
+        [actorUid, JSON.stringify({
+          gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost, isActive: g.isActive })),
+          removedGiftIds,
+          removedGiftEventCounts
+        })]
       );
       // No local copy to refresh: every read loads the rows, so there is nothing here that can go
       // stale against another instance.
