@@ -106,10 +106,19 @@ test('urgent reports are never capped', async () => {
   assert.equal(counts.normal, REPORTS_PER_DAY, 'and they do not eat the ordinary allowance');
 });
 
-async function startTestServer(env = {}) {
+async function startTestServer(env = {}, { documents = null } = {}) {
   const tokens = { 'u:reporter_1': { uid: 'reporter_1', name: 'Reporter', email: 'r@huh.app', isAdmin: false } };
+  const firebaseAdminBridge = documents
+    ? {
+        getDocument: async ({ path }) => (documents[path]
+          ? { configured: true, exists: true, fields: documents[path] }
+          : { configured: true, exists: false, fields: {} }),
+        setDocument: async () => ({ configured: true, ok: true })
+      }
+    : undefined;
   const { server, getLedger } = createCallServer({
     env,
+    firebaseAdminBridge,
     tokenVerifier: async (token) => tokens[token] || null
   });
   const baseUrl = await new Promise((resolve) => {
@@ -151,7 +160,9 @@ test('a child-safety report is filed after the ordinary cap is spent, and marked
     }
     for (let i = 0; i < 6; i += 1) {
       const urgent = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: `urgent_${i}`, reason: 'CHILD_SAFETY' });
-      assert.equal(urgent.status, 201, `child-safety report ${i + 1} accepted`);
+      // Filed either way. From the sixth distinct urgent target in an hour the route answers 202
+      // (queued) instead of 201, which is still a filing, never a refusal.
+      assert.ok([201, 202].includes(urgent.status), `child-safety report ${i + 1} accepted, got ${urgent.status}`);
       assert.equal(urgent.json.report.priority, 'URGENT');
       assert.equal(urgent.json.report.lowTrust, true, 'filed, and ordered below a first report');
     }
@@ -229,3 +240,56 @@ test('the queue lists low-trust reports first, and paging across that band keeps
   assert.deepEqual(seen, [lowTrust.id, newest.id, oldest.id], 'low-trust first, then newest first');
   assert.equal(new Set(seen).size, 3, 'each report appears exactly once across the pages');
 });
+
+test('an urgent report about a sixth different person in an hour is filed and queued, not refused', async () => {
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '500' });
+  try {
+    for (let i = 0; i < 5; i += 1) {
+      const filed = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: `urgent_${i}`, reason: 'CHILD_SAFETY' });
+      assert.equal(filed.status, 201, `urgent report ${i + 1} filed`);
+      assert.equal(filed.json.queued, undefined);
+    }
+    const sixth = await post(srv.baseUrl, 'u:reporter_1', { reportType: 'CHILD_SAFETY', targetUserId: 'urgent_six', reason: 'CHILD_SAFETY' });
+    // Filed, not refused: the urgent lane never refuses. Queued, so a moderator sees the shape of it.
+    assert.equal(sixth.status, 202);
+    assert.equal(sixth.json.queued, true);
+    assert.equal(sixth.json.reason, 'URGENT_REPORT_QUEUED');
+    assert.ok(sixth.json.report.id, 'the report is still on the queue');
+    assert.equal(sixth.json.report.priority, 'URGENT');
+    assert.equal(sixth.json.report.lowTrust, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a report cannot be minted from invented ids', async () => {
+  const srv = await startTestServer({ RATE_LIMIT_REPORTS_PER_MINUTE: '500' }, {
+    documents: { 'private_chats/reporter_1_target_1/messages/m_real': { senderId: 'target_1', text: 'hi' } }
+  });
+  try {
+    // A message id that is not in the chat: without this check, every invented pair was a new row
+    // the dedupe could not collapse.
+    const invented = await post(srv.baseUrl, 'u:reporter_1', {
+      reportType: 'USER_PROFILE', targetUserId: 'target_1',
+      chatId: 'reporter_1_target_1', messageId: 'm_invented', reason: 'abuse'
+    });
+    assert.equal(invented.status, 404);
+    assert.equal(invented.json.error, 'REPORT_MESSAGE_NOT_FOUND');
+
+    // A chat id that is not this reporter and this target: refused before any lookup.
+    const someoneElse = await post(srv.baseUrl, 'u:reporter_1', {
+      reportType: 'USER_PROFILE', targetUserId: 'target_1',
+      chatId: 'reporter_1_someone_else', messageId: 'm_real', reason: 'abuse'
+    });
+    assert.equal(someoneElse.status, 400);
+    assert.equal(someoneElse.json.error, 'REPORT_REFERENCE_INVALID');
+
+    // The real reference still goes through.
+    const real = await post(srv.baseUrl, 'u:reporter_1', {
+      reportType: 'USER_PROFILE', targetUserId: 'target_1',
+      chatId: 'reporter_1_target_1', messageId: 'm_real', reason: 'abuse'
+    });
+    assert.equal(real.status, 201);
+  } finally {
+    await srv.close();
+  }});

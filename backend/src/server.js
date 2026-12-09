@@ -12,7 +12,7 @@ import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission } from './authMiddleware.js';
-import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore } from './ledgerStore.js';
+import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
 import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
@@ -1496,6 +1496,26 @@ export function createCallServer({
         const typeSaysUrgent = isChildSafetyReport({ reportType });
         const reasonSaysUrgent = isChildSafetyReport({ reportType: 'USER_PROFILE', reason: body.reason });
         const urgentReport = typeSaysUrgent || reasonSaysUrgent;
+        // A report that points at a message must point at one that exists and that this reporter is
+        // part of. Otherwise ids can be invented freely, and every invented pair makes a distinct row
+        // the dedupe cannot collapse.
+        if (body.messageId || body.chatId) {
+          const targetUid = String(body.targetUserId || '').trim();
+          const expectedChatId = [String(user.uid), targetUid].sort().join('_');
+          if (!body.chatId || !body.messageId || String(body.chatId) !== expectedChatId) {
+            throw new CallEngineError(
+              'REPORT_REFERENCE_INVALID',
+              'البلاغ يشير إلى محادثة لا تخصّك أو إلى مرجع ناقص',
+              400
+            );
+          }
+          const referenced = await adminBridge.getDocument({
+            path: `private_chats/${body.chatId}/messages/${body.messageId}`
+          });
+          if (!referenced || referenced.exists === false) {
+            throw new CallEngineError('REPORT_MESSAGE_NOT_FOUND', 'الرسالة المشار إليها غير موجودة', 404);
+          }
+        }
         const counts = await activeLedger.countReporterReportsToday({ reporterUid: user.uid });
         const spentAllowance = counts.normal >= MODERATION_REPORTS_PER_DAY;
         if (!urgentReport && spentAllowance) {
@@ -1505,6 +1525,15 @@ export function createCallServer({
             429,
             { nextAvailableAtMs: counts.dayStartMs + 24 * 60 * 60 * 1000 }
           );
+        }
+        // The urgent lane is never refused, but a flood of safety reports about many different people
+        // in one hour is queued behind a moderator rather than left to look like a first report. It is
+        // still filed, still urgent, and the caller is told it is queued.
+        let urgentQueued = false;
+        if (urgentReport) {
+          const sinceMs = Date.now() - 60 * 60 * 1000;
+          const distinctTargets = await activeLedger.countUrgentTargetsSince({ reporterUid: user.uid, sinceMs });
+          urgentQueued = distinctTargets >= URGENT_TARGETS_PER_HOUR;
         }
         const report = await activeLedger.createModerationReport({
           reportType: body.reportType || 'USER_PROFILE',
@@ -1519,12 +1548,15 @@ export function createCallServer({
           details: body.details || '',
           // Ordering for the queue, never a reason to refuse: the account had spent its ordinary
           // allowance, or the report's type and reason disagree about whether it is a safety report.
-          lowTrust: spentAllowance || (typeSaysUrgent !== reasonSaysUrgent)
+          lowTrust: spentAllowance || urgentQueued || (typeSaysUrgent !== reasonSaysUrgent)
         });
         if (report.priority === 'URGENT') {
           // Child-safety report: make it loud. Ids only, never the report text.
           metrics.inc('safety_cases_opened_total', { kind: 'child_safety' });
           logger.error('safety_case_opened', { reportId: report.id, reportType: report.reportType, hasChatRef: Boolean(report.chatId) });
+        }
+        if (urgentQueued) {
+          return sendJson(res, 202, { report, queued: true, reason: 'URGENT_REPORT_QUEUED' });
         }
         return sendJson(res, 201, { report });
       }

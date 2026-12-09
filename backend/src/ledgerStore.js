@@ -196,6 +196,9 @@ export const MODERATION_REPORTS_PER_DAY = 20;
 // No cap on urgent reports: a safety report is never refused. Kept named so the triage allowance
 // and the priority itself stay discoverable.
 export const URGENT_REPORTS_PER_DAY = 5;
+// Distinct people one account may file a safety report about in a rolling hour before its urgent
+// filings are queued behind a moderator. A queued report is still filed: this is triage, not a cap.
+export const URGENT_TARGETS_PER_HOUR = 5;
 
 /** Midnight UTC of the day a timestamp falls in, which is the window the report caps count. */
 function startOfUtcDay(ms) {
@@ -3629,6 +3632,22 @@ export class MemoryLedgerStore {
       );
       const urgent = today.filter((r) => String(r.priority || 'NORMAL') === 'URGENT').length;
       return { normal: today.length - urgent, urgent, dayStartMs };
+    });
+  }
+
+  // Distinct people one account has filed a safety report about in a rolling window. The urgent lane
+  // is never refused, but thirty safety reports about thirty different people in one hour is a
+  // different signal from one person reporting one thing, and the queue needs to see which it is.
+  async countUrgentTargetsSince({ reporterUid, sinceMs } = {}) {
+    return this._withLock(() => {
+      const targets = new Set();
+      for (const r of this.moderationReports.values()) {
+        if (String(r.reporterUid) !== String(reporterUid)) continue;
+        if (String(r.priority || 'NORMAL') !== 'URGENT') continue;
+        if (Number(r.createdAtMs || 0) < Number(sinceMs || 0)) continue;
+        targets.add(String(r.targetUserId || ''));
+      }
+      return targets.size;
     });
   }
 
@@ -7972,6 +7991,15 @@ export class PostgresLedgerStore {
       else normal += n;
     }
     return { normal, urgent, dayStartMs };
+  }
+
+  async countUrgentTargetsSince({ reporterUid, sinceMs } = {}) {
+    const res = await this.pool.query(
+      `SELECT count(DISTINCT target_user_id)::int AS n FROM moderation_reports WHERE reporter_uid = $1 AND priority = 'URGENT' AND created_at >= $2`,
+      [reporterUid, new Date(Number(sinceMs) || 0)]
+    );
+    const row = Array.isArray(res.rows) ? res.rows[0] : null;
+    return Number(row?.n) || 0;
   }
 
   /**
