@@ -3603,8 +3603,10 @@ export function createCallServer({
           const resolved = await activeLedger.resolveModerationReport({
             reviewerUid: user.uid,
             reportId: decodeURIComponent(repResolveMatch[1]),
-            status: body.status || 'RESOLVED',
-            actionTaken: body.actionTaken || 'WARNING'
+            // No default: a decision the admin did not send is refused by the closed set in
+            // normalizeModerationResolution rather than resolved as RESOLVED with a WARNING.
+            status: body.status,
+            actionTaken: body.actionTaken
           });
           if (resolved.chatId && resolved.messageId && body.actionTaken === 'REMOVE_MEDIA') {
             const removed = await takedownPaidMedia({

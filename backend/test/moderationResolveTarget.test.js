@@ -43,7 +43,9 @@ async function resolveReport(srv, reportId, actionTaken) {
   const res = await fetch(`${srv.baseUrl}/api/admin/reports/${encodeURIComponent(reportId)}/resolve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer mod_tok' },
-    body: JSON.stringify({ actionTaken })
+    // The status is sent explicitly: the route no longer supplies RESOLVED when the body leaves it
+    // out, so a case that relies on it would be testing a decision nobody made.
+    body: JSON.stringify({ status: 'RESOLVED', actionTaken })
   });
   return { status: res.status, json: await res.json().catch(() => ({})) };
 }
