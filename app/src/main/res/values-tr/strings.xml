@@ -1678,6 +1678,7 @@
     <string name="host_apply_code_kept" formatted="false">Kod gecerli ancak bu hesap zaten bir alt temsilciye bagli, bu yuzden bir sey degismedi.</string>
     <string name="vm_moderation_sampling_not_started">Yayın denetimi henüz başlamadı: yayın canlı ve kareler denetlenmiyor. Kamera açıldığında denetim kendiliğinden başlayacak.</string>
     <string name="chat_media_removed_by_moderation">Bu içerik moderasyon tarafından kaldırıldı 🛡️</string>
+    <string name="chat_media_removed_by_seller">Satıcı bu içeriği sildi. Hiçbir ücret alınmadı.</string>
     <string name="chat_media_unlock_revoked">Bu içerik artık kullanılamıyor.</string>
     <string name="up_settings_subtitle">Tercihler ve uygulama ayarları</string>
     <string name="livestream_follow">Takip et</string>

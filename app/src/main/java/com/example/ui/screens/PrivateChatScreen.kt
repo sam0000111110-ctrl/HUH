@@ -129,6 +129,7 @@ fun PrivateChatScreen(
     val paidMediaStageContracts by viewModel.paidMediaStageContracts.collectAsStateWithLifecycle()
     val paidMediaPaidStages by viewModel.paidMediaPaidStages.collectAsStateWithLifecycle()
     val paidMediaChargedMessages by viewModel.paidMediaChargedMessages.collectAsStateWithLifecycle()
+    val paidMediaGoneMessages by viewModel.paidMediaGoneMessages.collectAsStateWithLifecycle()
     val paidMediaPriceOverrides by viewModel.paidMediaPriceOverrides.collectAsStateWithLifecycle()
     val isDark = HuhTheme.colors.isDark
     var textInput by remember { mutableStateOf("") }
@@ -417,6 +418,9 @@ fun PrivateChatScreen(
                             ChatMessageBubble(
                                 message = msg,
                                 buyerCharged = paidMediaChargedMessages.contains(msg.id),
+                                // The seller deleted it: the server writes nothing on the message,
+                                // so this is the only thing that can stop the bubble offering it.
+                                mediaGone = paidMediaGoneMessages.contains(msg.id),
                                 priceCoinsOverride = paidMediaPriceOverrides[msg.id],
                                 currentUserUid = currentUserUid,
                                 isPlayingVoice = playingVoiceMsgId == msg.id,

@@ -1678,6 +1678,7 @@
     <string name="host_apply_code_kept" formatted="false">El codigo es valido, pero esta cuenta ya esta atribuida a un subagente, asi que nada cambio.</string>
     <string name="vm_moderation_sampling_not_started">La revisión del directo aún no ha empezado: la transmisión está en vivo y los fotogramas no se están revisando. Empezará automáticamente cuando la cámara esté encendida.</string>
     <string name="chat_media_removed_by_moderation">La moderación ha eliminado este contenido 🛡️</string>
+    <string name="chat_media_removed_by_seller">El vendedor eliminó este contenido. No se te cobró nada.</string>
     <string name="chat_media_unlock_revoked">Este contenido ya no está disponible.</string>
     <string name="up_settings_subtitle">Preferencias y ajustes de la app</string>
     <string name="livestream_follow">Seguir</string>
