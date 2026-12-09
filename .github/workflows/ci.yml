@@ -418,6 +418,29 @@ jobs:
             exit 1
           fi
           echo "No conflict markers."
+      # A migration number is a claim on a shared namespace, and loadMigrations only ever sees the
+      # branch's own tree: a branch that reuses a number main already took merges cleanly and then
+      # breaks the migration main already shipped. Three of those happened in one day, each caught
+      # only because a person noticed the file names.
+      - name: No migration number collides with origin/main
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin main
+          # Compared as integers, so 001 and 01 are the same claim even though the repo pads to
+          # three digits everywhere today. A guard that trusts the padding is a lint, not a guard.
+          collide=0
+          for path in backend/migrations/*.sql; do
+            name=$(basename "$path")
+            number=$((10#${name%%_*}))
+            taken=$(git ls-tree --name-only origin/main -- backend/migrations/ | while read -r other; do basename "$other"; done | while read -r other; do other_number=$((10#${other%%_*})); if [ "$other_number" = "$number" ] && [ "$other" != "$name" ]; then echo "$other"; fi; done)
+            if [ -n "$taken" ]; then
+              echo "::error file=$path::migration number $number is already taken on main by $taken - renumber this file before merging"
+              collide=1
+            fi
+          done
+          if [ "$collide" = "0" ]; then echo "No migration number collisions with main."; fi
+          exit $collide
       - name: Paid-media marker is a path segment, not a substring (H34)
         run: |
           set -euo pipefail
