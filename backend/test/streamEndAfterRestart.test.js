@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRoles } from './helpers/ledgerAdminRoles.js';
 
 // A moderation confirmation has to end the room, not just the record. A deploy restarts the
 // container mid-stream, so the stream is no longer in this process's memory while the LiveKit room
@@ -103,4 +104,100 @@ test('a room that is already gone counts as ended, and a failed close does not',
   const endedB = await failed.realtimeEngine.endBroadcastForModeration({ streamId: streamB.id, actorUid: 'admin_1' });
   assert.equal(endedB.streamEnded, false, 'a close that failed leaves the room possibly live, and the answer says so');
   assert.equal(endedB.roomCloseError, 'livekit unavailable');
+});
+
+// Route level, because the engine being right is not the same as the handler using it: these are the
+// assertions that fail if a handler silently reverts to the call that swallowed the throw.
+async function startServer({ closer = null, customTokens = {} } = {}) {
+  const closedRooms = [];
+  const created = createCallServer({
+    env: {
+      LIVEKIT_URL: 'wss://test.livekit.local',
+      LIVEKIT_API_KEY: 'lk_test_key',
+      LIVEKIT_API_SECRET: 'lk-test'
+    },
+    tokenVerifier: async (token) => customTokens[token] || null
+  });
+  created.realtimeEngine.roomCloser = async (roomName) => {
+    closedRooms.push(roomName);
+    return closer ? closer(roomName) : { ok: true };
+  };
+  const server = await new Promise((resolve) => {
+    created.server.listen(0, '127.0.0.1', () => resolve(created.server));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  return {
+    closedRooms,
+    realtimeEngine: created.realtimeEngine,
+    getLedger: created.getLedger,
+    baseUrl,
+    close: () => new Promise((r) => server.close(r))
+  };
+}
+
+async function post(baseUrl, path, token) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+
+test('the admin end route closes the room after a restart and says so', async () => {
+  const srv = await startServer({ customTokens: { admin_tok: { uid: 'admin_1', name: 'Admin', isAdmin: true } } });
+  try {
+    const ledger = await srv.getLedger();
+    await seedLedgerAdminRoles(ledger, { admin_1: 'SUPER_ADMIN' });
+    const started = srv.realtimeEngine.startBroadcast({ hostUid: 'host_1', hostName: 'H', title: 'live' });
+    const streamId = started.stream.id;
+    srv.realtimeEngine.streams.clear();
+    srv.closedRooms.length = 0;
+
+    const res = await post(srv.baseUrl, `/api/admin/streams/${streamId}/end`, 'admin_tok');
+    assert.equal(res.status, 200);
+    assert.deepEqual(srv.closedRooms, [`huh_live_${streamId}`], 'the room is closed by name');
+    assert.equal(res.json.streamEnd.streamEnded, true);
+    assert.equal(res.json.streamEnd.tracked, false);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a close that failed is not reported as a terminated stream', async () => {
+  const srv = await startServer({
+    closer: () => ({ ok: false, status: 500, error: 'livekit unavailable' }),
+    customTokens: { admin_tok: { uid: 'admin_1', name: 'Admin', isAdmin: true } }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await seedLedgerAdminRoles(ledger, { admin_1: 'SUPER_ADMIN' });
+    const started = srv.realtimeEngine.startBroadcast({ hostUid: 'host_1', hostName: 'H', title: 'live' });
+    const streamId = started.stream.id;
+    srv.realtimeEngine.streams.clear();
+
+    const res = await post(srv.baseUrl, `/api/admin/streams/${streamId}/end`, 'admin_tok');
+    assert.equal(res.status, 200, 'the termination was carried out');
+    assert.equal(res.json.streamEnd.streamEnded, false, 'but the answer says the room did not confirm');
+    assert.equal(res.json.streamEnd.roomCloseError, 'livekit unavailable');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a host cannot close a room this process has no record of', async () => {
+  const srv = await startServer({ customTokens: { host_tok: { uid: 'host_1', name: 'H', isAdmin: false } } });
+  try {
+    const ledger = await srv.getLedger();
+    await ledger.ensureUser({ uid: 'host_1', displayName: 'H', email: 'h@huh.app' });
+    const started = srv.realtimeEngine.startBroadcast({ hostUid: 'host_1', hostName: 'H', title: 'live' });
+    const streamId = started.stream.id;
+    srv.realtimeEngine.streams.clear();
+    srv.closedRooms.length = 0;
+
+    const res = await post(srv.baseUrl, `/api/streams/${streamId}/end`, 'host_tok');
+    assert.equal(res.status, 404, 'with no record there is nothing to check the host against');
+    assert.deepEqual(srv.closedRooms, [], 'and nothing is closed on an unverified claim');
+  } finally {
+    await srv.close();
+  }
 });

@@ -29,7 +29,11 @@ function startTestServer() {
   seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   // The gate reads the admin role from the ledger; a token claim is only a mirror of it.
   seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
-  const { server, getLedger } = createCallServer({ env, ledger, tokenVerifier });
+  const { server, getLedger, realtimeEngine } = createCallServer({ env, ledger, tokenVerifier });
+  // The room closer is a real LiveKit call and this env points at a host that does not exist, so
+  // without a stub every end answers "the room may still be live" and the assertions here would be
+  // measuring a dead fetch instead of the end.
+  realtimeEngine.roomCloser = async () => ({ ok: true });
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();

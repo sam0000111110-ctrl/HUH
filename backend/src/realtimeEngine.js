@@ -918,23 +918,74 @@ export class RealtimeBroadcastAndMatchEngine {
    *
    * A deploy restarts the container mid-stream: the stream record is gone from memory while the
    * LiveKit room is still up and its host is still publishing. endBroadcast throws STREAM_NOT_FOUND
-   * before it ever reaches the room closer, and the three moderation routes wrapped that call in
+   * before it ever reaches the room closer, and every moderation route wrapped that call in
    * `.catch(() => {})` and answered 200, so a moderator confirmed a violation, saw success, and left
-   * the room live. The room name is derivable from the id (`huh_live_<streamId>`), so the room is
-   * closed by name either way and the answer says which of the two happened instead of assuming it
-   * worked.
+   * the room live.
    *
-   * `streamEnded` is false only when the closer says the room may still be up: a room that is
-   * already gone answers not-found, and a deployment with no RoomClient skips, and neither leaves
-   * anything live.
+   * Two rules hold here, and they are the whole point:
+   *  - the room is closed on every path, tracked or not, by the name derived from the id
+   *    (`huh_live_<streamId>`) when the record is gone;
+   *  - the answer says what the closer said. `streamEnded: true` means a room is not live, never
+   *    merely that this method returned. A stream an earlier failed close left marked ENDED still
+   *    gets its room closed, because a record that disagrees with the room is how the room survives.
+   *
+   * A room LiveKit reports as not-found, or a deployment with no RoomClient, counts as ended: there
+   * is nothing live. Any other closer failure answers `streamEnded: false` with the error.
+   *
+   * `allowUntracked` is the caller's statement that it may close a room it cannot see a record for.
+   * With no record there is no way to check who the host is, so only a caller that is allowed to end
+   * any stream (an admin route) sets it; a host's own end leaves it false and still gets the old
+   * STREAM_NOT_FOUND rather than letting anyone who knows a stream id close someone else's room.
    */
-  async endBroadcastForModeration({ streamId, actorUid, reason = 'ADMIN_MODERATION' }) {
+  async endBroadcastForModeration({
+    streamId,
+    actorUid,
+    isAdmin = true,
+    allowUntracked = true,
+    reason = 'ADMIN_MODERATION'
+  }) {
     const tracked = this.streams.get(streamId);
-    if (tracked) {
-      const ended = await this.endBroadcast({ streamId, actorUid, isAdmin: true, reason });
-      return { stream: ended.stream, streamEnded: true, tracked: true, roomName: tracked.roomName };
+    if (!tracked) {
+      if (!allowUntracked) {
+        throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود', 404);
+      }
+      const roomName = `huh_live_${streamId}`;
+      return { tracked: false, roomName, ...(await this._closeRoomByName(roomName)) };
     }
-    const roomName = `huh_live_${streamId}`;
+    if (!isAdmin && tracked.hostUid !== actorUid) {
+      throw new CallEngineError('FORBIDDEN', 'فقط مضيف البث أو الإدارة يمكنه إغلاق الغرفة', 403);
+    }
+    if (tracked.status === 'LIVE') {
+      tracked.status = 'ENDED';
+      tracked.endedAtMs = this.now();
+      tracked.endReason = reason;
+      tracked.hostPendingLeaveAtMs = null;
+      tracked.hostLastBeatAtMs = null;
+      if (this.sessionRecorder) {
+        // Best effort: a failed stats write must never fail ending the broadcast.
+        await Promise.resolve(this.sessionRecorder({
+          streamId: tracked.id,
+          hostUid: tracked.hostUid,
+          startedAtMs: tracked.startedAtMs,
+          endedAtMs: tracked.endedAtMs,
+          totalJoins: tracked.totalJoins || 0,
+          peakViewers: tracked.peakViewers || 0
+        })).catch(() => {});
+      }
+    }
+    return {
+      stream: this._serializeStream(tracked),
+      tracked: true,
+      roomName: tracked.roomName,
+      ...(await this._closeRoomByName(tracked.roomName))
+    };
+  }
+
+  /**
+   * Closes one LiveKit room and says whether anything is still live. Shared by every stream end
+   * path so they all answer the same shape: a close that failed is never reported as a close.
+   */
+  async _closeRoomByName(roomName) {
     const closed = await Promise.resolve(this.roomCloser(roomName)).catch((err) => ({
       ok: false,
       error: err?.message || String(err)
@@ -943,11 +994,7 @@ export class RealtimeBroadcastAndMatchEngine {
       || closed?.skipped === true
       || Number(closed?.status) === 404
       || /not.?found/i.test(String(closed?.error || ''));
-    // No `stream` key at all: this process holds no record of it, and the DTO parity guard is right
-    // that a field the app parses as non-null must not arrive as null.
     return {
-      tracked: false,
-      roomName,
       streamEnded: settled,
       roomClose: {
         ok: Boolean(closed?.ok),

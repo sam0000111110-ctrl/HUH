@@ -1777,7 +1777,7 @@ export function createCallServer({
           }).catch(() => {});
           // The block is only a block if the room actually went down, so the answer carries what
           // the close reported instead of the `true` this used to assume.
-          streamEnd = await realtimeEngine.endBroadcastForModeration({
+          streamEnd = await endStreamForModeration({
             streamId: sampleStream.id,
             actorUid: 'system_moderation',
             reason: 'AUTOMATED_MODERATION_BLOCKED'
@@ -2321,13 +2321,28 @@ export function createCallServer({
           }
         }
         const reasonText = String(body.reason || 'إيقاف طارئ لحماية السلامة (+18)').trim().slice(0, 300);
+        // The room first, the record second. A queue row that says the stream was stopped while the
+        // room is still live is worse than an honest failure: the moderator reads "stopped" and the
+        // stream keeps broadcasting. The sample and the report now carry what actually happened.
+        // The authorization for this one already happened above: a viewer in the room under the
+        // per-user budget, or an admin. It is not the host's own end, so the engine's host check
+        // must not be what decides it.
+        const streamEnd = await endStreamForModeration({
+          streamId,
+          actorUid: user.uid,
+          isAdmin: true,
+          allowUntracked: true,
+          reason: 'EMERGENCY_STOP'
+        });
         const report = await activeLedger.createModerationReport({
           reportType: 'EMERGENCY_STREAM_STOP',
           targetUserId: targetStream.hostUid,
           streamId,
           reporterUid: user.uid,
           reason: reasonText,
-          details: 'EMERGENCY_STOP_TRIGGERED'
+          details: streamEnd.streamEnded
+            ? 'EMERGENCY_STOP_TRIGGERED'
+            : `EMERGENCY_STOP_ROOM_STILL_LIVE:${streamEnd.roomCloseError || 'unknown'}`
         });
         const sample = await activeLedger.createModerationSample({
           streamId,
@@ -2338,22 +2353,16 @@ export function createCallServer({
           riskScore: 1,
           labels: ['EMERGENCY_STOP'],
           estimatedCostUsd: 0,
-          actionTaken: 'STREAM_EMERGENCY_STOPPED',
-          details: `triggeredBy=${user.uid}; reportId=${report.id}; reason=${reasonText}`,
+          actionTaken: streamEnd.streamEnded ? 'STREAM_EMERGENCY_STOPPED' : 'STREAM_EMERGENCY_STOP_FAILED',
+          details: `triggeredBy=${user.uid}; reportId=${report.id}; reason=${reasonText}; streamEnded=${streamEnd.streamEnded}`,
           incrementUsage: false
         });
-        const ended = await realtimeEngine.endBroadcast({
-          streamId,
-          actorUid: user.uid,
-          isAdmin: effectiveUser.isAdmin,
-          systemOverride: true,
-          reason: 'EMERGENCY_STOP'
-        });
         return sendJson(res, 200, {
-          ok: true,
-          streamEnded: true,
-          action: 'STREAM_EMERGENCY_STOPPED',
-          stream: ended.stream,
+          ok: streamEnd.streamEnded,
+          streamEnded: streamEnd.streamEnded,
+          action: streamEnd.streamEnded ? 'STREAM_EMERGENCY_STOPPED' : 'STREAM_EMERGENCY_STOP_FAILED',
+          ...(streamEnd.stream ? { stream: streamEnd.stream } : {}),
+          streamEnd,
           report,
           sample
         });
@@ -2361,11 +2370,20 @@ export function createCallServer({
 
       const streamEndMatch = pathname.match(/^\/api\/streams\/([^/]+)\/end$/);
       if (method === 'POST' && streamEndMatch) {
-        return sendJson(res, 200, await realtimeEngine.endBroadcast({
+        // The host's own end, and it has to reach the room. `allowUntracked` is only for an admin:
+        // with no record there is nothing to check the host against, and closing a room on anyone's
+        // word would let any caller end someone else's stream by id.
+        const ended = await endStreamForModeration({
           streamId: decodeURIComponent(streamEndMatch[1]),
           actorUid: user.uid,
-          isAdmin: effectiveUser.isAdmin
-        }));
+          isAdmin: Boolean(effectiveUser.isAdmin),
+          allowUntracked: Boolean(effectiveUser.isAdmin),
+          reason: 'HOST_ENDED'
+        });
+        return sendJson(res, 200, {
+          ...(ended.stream ? { stream: ended.stream } : {}),
+          streamEnd: ended
+        });
       }
 
       // ==========================================================
@@ -3293,7 +3311,7 @@ export function createCallServer({
           // A resolution that ends the stream has to end the room, including one this process no
           // longer tracks after a restart, and the answer says whether it did.
           const streamEnd = resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')
-            ? await realtimeEngine.endBroadcastForModeration({
+            ? await endStreamForModeration({
               streamId: resolved.streamId,
               actorUid: user.uid,
               reason: 'ADMIN_MODERATION'
@@ -3525,7 +3543,7 @@ export function createCallServer({
           // Same rule as the report resolution: a confirmation the moderator reads as done has to
           // have closed the room, and this process may no longer hold the record.
           const streamEnd = String(body.decision || '').toUpperCase() === 'CONFIRMED' && updatedSample.streamId
-            ? await realtimeEngine.endBroadcastForModeration({
+            ? await endStreamForModeration({
               streamId: updatedSample.streamId,
               actorUid: user.uid,
               reason: 'ADMIN_CONFIRMED_MODERATION_VIOLATION'
@@ -3594,12 +3612,23 @@ export function createCallServer({
         const adminStreamEndMatch = pathname.match(/^\/api\/admin\/streams\/([^/]+)\/end$/);
         if (method === 'POST' && adminStreamEndMatch) {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
-          return sendJson(res, 200, await realtimeEngine.endBroadcast({
+          // This is the same lever as a moderation confirmation, so it closes the room the same way,
+          // including after a restart, and a room that is still live is not reported as a success.
+          const ended = await endStreamForModeration({
             streamId: decodeURIComponent(adminStreamEndMatch[1]),
             actorUid: user.uid,
             isAdmin: true,
+            allowUntracked: true,
             reason: 'ADMIN_TERMINATED'
-          }));
+          });
+          // 200 with `streamEnd.streamEnded` rather than a 502: the termination was carried out, and
+          // the field is what says whether the room answered. A caller that ignores the body learns
+          // nothing either way, and a non-2xx here would read as "the request failed" when the
+          // stream record really did end.
+          return sendJson(res, 200, {
+            ...(ended.stream ? { stream: ended.stream } : {}),
+            streamEnd: ended
+          });
         }
 
         if (pathname.startsWith('/api/admin/calls/')) {
@@ -3668,6 +3697,29 @@ export function createCallServer({
       });
     }
   });
+
+  /**
+   * Ends a stream for a moderation or admin route and always answers the same shape.
+   *
+   * A throw here must not become a 500 after the decision was already recorded: the caller needs
+   * `streamEnded: false` with the reason, in the same shape the engine returns, so it can say the
+   * room may still be live instead of implying it went down.
+   */
+  async function endStreamForModeration(args) {
+    try {
+      return await realtimeEngine.endBroadcastForModeration(args);
+    } catch (err) {
+      // A refusal is an answer, not a failure to close: STREAM_NOT_FOUND and FORBIDDEN keep their
+      // status so a caller is told why, and only an unexpected error becomes "the room may be live".
+      if (err instanceof CallEngineError) throw err;
+      return {
+        tracked: false,
+        roomName: `huh_live_${args.streamId}`,
+        streamEnded: false,
+        roomCloseError: err?.code || err?.message || 'STREAM_END_FAILED'
+      };
+    }
+  }
 
   /**
    * Charges due call minutes to the CALLER only, from the authoritative acceptedAt
