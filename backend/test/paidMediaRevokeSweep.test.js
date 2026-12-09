@@ -18,6 +18,20 @@ const MSG = 'm1';
 const DELIVERED = `delivered_paid/${CHAT}/${MSG}.jpg`;
 const MESSAGE_PATH = `private_chats/${CHAT}/messages/${MSG}`;
 
+/** What Firestore does with a collection-group query: equality, then the orderBy field, and a
+ *  document that does not carry the orderBy field is not in the result at all. */
+function orderedPendingPaths(docs, args = {}) {
+  const orderField = args.orderByFieldPath;
+  const rows = [];
+  for (const [path, fields] of docs) {
+    if (fields.unlockRevokePendingState !== args.equalsValue) continue;
+    if (orderField && fields[orderField] === undefined) continue;
+    rows.push({ path, key: orderField ? fields[orderField] : path });
+  }
+  rows.sort((a, b) => (a.key === b.key ? String(a.path).localeCompare(String(b.path)) : a.key < b.key ? -1 : 1));
+  return rows.map((row) => row.path);
+}
+
 function harness({ deleteOk = () => true, extraDocs = {}, pendingQuery = null } = {}) {
   const docs = new Map([
     [`private_chats/${CHAT}/protected/${MSG}`, { senderId: 'seller_1', mediaStoragePath: `paid_media/${CHAT}/seller_1/${MSG}.jpg` }],
@@ -114,6 +128,60 @@ test('the sweep retries what is pending, clears what it removed, and keeps what 
   assert.equal(h.queries[0].collectionId, 'messages');
   assert.equal(h.queries[0].equalsValue, UNLOCK_REVOKE_PENDING);
   assert.ok(summary.errors.some((e) => e.error === 'NOT_A_CHAT_MESSAGE'), 'a path that is not a chat message is reported, not silently skipped');
+});
+
+test('a message whose copy will not delete goes to the back of the queue instead of holding the front', async () => {
+  // A failed message stays PENDING, so with the query unordered it is also the first message every
+  // pass: the batch retries the same broken copy forever and the tail is never attempted. That is
+  // what a mass refund after an object-permission change looks like. Each attempt stamps the
+  // message, the query orders by that stamp, so a failure moves to the back and everything gets its
+  // turn.
+  const chat = 'buyer_9_seller_1';
+  const msgs = ['m1', 'm2', 'm3'];
+  const docs = {};
+  for (const m of msgs) {
+    const delivered = `delivered_paid/${chat}/${m}.jpg`;
+    docs[`private_chats/${chat}/messages/${m}`] = {
+      senderId: 'seller_1',
+      mediaUri: `https://firebasestorage.googleapis.com/v0/b/bucket-1/o/${encodeURIComponent(delivered)}?alt=media&token=${m}`,
+      unlockRevokePendingPaths: [delivered],
+      unlockRevokePendingState: UNLOCK_REVOKE_PENDING,
+      unlockRevokeLastAttemptMs: 0
+    };
+  }
+  let h;
+  h = harness({
+    // m1's copy can never be deleted; the other two can.
+    deleteOk: (objectPath) => objectPath !== `delivered_paid/${chat}/m1.jpg`,
+    extraDocs: docs,
+    pendingQuery: (args) => orderedPendingPaths(h.docs, args)
+  });
+  let clock = 1_000;
+  const attempted = [];
+  const stamps = [];
+  const summaries = [];
+  for (let pass = 0; pass < 3; pass++) {
+    const beforeDeletes = h.deletes.length;
+    const beforeWrites = h.writes.length;
+    const summary = await sweepPendingPaidMediaRevocations({
+      adminBridge: h.adminBridge, fetchImpl: h.fetchImpl, batchSize: 1, now: () => (clock += 1_000)
+    });
+    summaries.push(summary);
+    attempted.push(...h.deletes.slice(beforeDeletes).map((objectPath) => objectPath.split('/').pop().replace(/\.jpg$/, '')));
+    stamps.push([...new Set(h.writes.slice(beforeWrites)
+      .filter((w) => w.fields && w.fields.unlockRevokeLastAttemptMs !== undefined)
+      .map((w) => w.path.split('/').pop()))]);
+  }
+  assert.deepEqual(attempted, ['m1', 'm2', 'm3'], 'three passes, three different messages: the failure goes to the back');
+  assert.deepEqual([...new Set(attempted)].sort(), ['m1', 'm2', 'm3'], 'all three are attempted within three passes');
+  assert.deepEqual(stamps, [['m1'], ['m2'], ['m3']], 'every attempt stamps the message it attempted');
+  assert.equal(h.docs.get(`private_chats/${chat}/messages/m1`).unlockRevokeLastAttemptMs, 2_000, 'the failed message carries the time of its attempt, so it sorts behind the rest');
+  assert.equal(h.queries[0].orderByFieldPath, 'unlockRevokeLastAttemptMs', 'the query asks for the queue order');
+  assert.equal(summaries[0].failed, 1, 'the failing copy is counted on the pass that fails');
+  assert.equal(summaries[0].stillPending, 1, 'and its message stays on the list');
+  assert.equal(h.docs.get(`private_chats/${chat}/messages/m1`).unlockRevokePendingState, UNLOCK_REVOKE_PENDING, 'the failure stays pending, never dropped');
+  assert.equal(h.docs.get(`private_chats/${chat}/messages/m2`).unlockRevokePendingState, UNLOCK_REVOKE_CLEARED);
+  assert.equal(h.docs.get(`private_chats/${chat}/messages/m3`).unlockRevokePendingState, UNLOCK_REVOKE_CLEARED);
 });
 
 test('the sweep bounds how much it retries in one pass', async () => {

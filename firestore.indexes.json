@@ -4,75 +4,147 @@
       "collectionGroup": "messages",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "participantIds", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "timestamp", "order": "ASCENDING" }
+        {
+          "fieldPath": "participantIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "messages",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "senderId",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "messages",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "senderId", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
+        {
+          "fieldPath": "senderId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "messages",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "participantIds", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
+        {
+          "fieldPath": "participantIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "protected",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "senderId", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "senderId",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "reports",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "status", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "reports",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "reporterId", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "reporterId",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "content_purge_queue",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "status", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "streams",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "hostUid", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "hostUid",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "calls",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "callerId", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "callerId",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "calls",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "calleeId", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "calleeId",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "unlocks",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "messages",
       "queryScope": "COLLECTION_GROUP",
-      "fields": [{ "fieldPath": "unlockRevokePendingState", "order": "ASCENDING" }]
+      "fields": [
+        {
+          "fieldPath": "unlockRevokePendingState",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "unlockRevokeLastAttemptMs",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

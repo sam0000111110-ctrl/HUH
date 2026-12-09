@@ -30,6 +30,8 @@ const GCS_API = 'https://storage.googleapis.com/storage/v1';
  * sweep reads only PENDING, which is how it finds the messages a refund left unfinished.
  */
 export const UNLOCK_REVOKE_PENDING = 'PENDING';
+/** When the sweep last attempted this message's copies. The sweep orders its queue by it. */
+export const UNLOCK_REVOKE_ATTEMPT_FIELD = 'unlockRevokeLastAttemptMs';
 export const UNLOCK_REVOKE_CLEARED = 'CLEARED';
 
 /**
@@ -225,7 +227,11 @@ export async function revokeRefundedPaidMedia({
           unlockRevoked: true,
           unlockRevokePendingPaths: failedObjects,
           // What the sweep scans for: this message still owes a revocation until every copy is gone.
-          unlockRevokePendingState: failedObjects.length > 0 ? UNLOCK_REVOKE_PENDING : UNLOCK_REVOKE_CLEARED
+          unlockRevokePendingState: failedObjects.length > 0 ? UNLOCK_REVOKE_PENDING : UNLOCK_REVOKE_CLEARED,
+          // This call was an attempt, so it takes its place at the back of the sweep's queue. The
+          // field is written here rather than left to the sweep because a document without it is not
+          // in an ordered query at all.
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: Date.now()
         },
         merge: true
       });
@@ -333,7 +339,8 @@ export async function retryPendingPaidMediaRevocations({
         path: `private_chats/${chat}/messages/${message}`,
         fields: {
           unlockRevokePendingPaths: complete ? [] : [...new Set(failedObjects)],
-          unlockRevokePendingState: complete ? UNLOCK_REVOKE_CLEARED : UNLOCK_REVOKE_PENDING
+          unlockRevokePendingState: complete ? UNLOCK_REVOKE_CLEARED : UNLOCK_REVOKE_PENDING,
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: Date.now()
         },
         merge: true
       })
@@ -367,10 +374,16 @@ export async function sweepPendingPaidMediaRevocations({
   }
   let paths = [];
   try {
+    // Ordered by the last attempt, so the batch walks the queue instead of retrying the same stuck
+    // message: a copy that will not delete stays PENDING, and an unordered query returns it first
+    // every pass, which starves everything behind it. The index in firestore.indexes.json covers
+    // this shape (equality on the state, ascending on the attempt time).
     const found = await adminBridge.queryCollectionGroupPaths({
       collectionId: 'messages',
       fieldPath: 'unlockRevokePendingState',
-      equalsValue: UNLOCK_REVOKE_PENDING
+      equalsValue: UNLOCK_REVOKE_PENDING,
+      orderByFieldPath: UNLOCK_REVOKE_ATTEMPT_FIELD,
+      orderDirection: 'ASCENDING'
     });
     paths = Array.isArray(found?.paths) ? found.paths.filter((path) => typeof path === 'string' && path) : [];
   } catch (err) {
@@ -396,6 +409,20 @@ export async function sweepPendingPaidMediaRevocations({
       chatId: parts[1],
       messageId: parts[3]
     }).catch((err) => ({ retried: 0, removedObjects: [], failedObjects: [], complete: false, error: String((err && err.message) || err) }));
+    // Stamped after the retry, success or failure: this is what moves a failed message to the back
+    // of the queue instead of letting it hold the front. The stamp is fairness, not the obligation,
+    // so a stamp that cannot be written is reported and the pass carries on.
+    if (typeof adminBridge.setDocument === 'function') {
+      try {
+        await adminBridge.setDocument({
+          path,
+          fields: { [UNLOCK_REVOKE_ATTEMPT_FIELD]: now() },
+          merge: true
+        });
+      } catch (err) {
+        errors.push({ path, error: 'STAMP_FAILED', detail: String((err && err.message) || err) });
+      }
+    }
     retried += Number(result.retried || 0);
     const removedHere = Array.isArray(result.removedObjects) ? result.removedObjects : [];
     const failedHere = Array.isArray(result.failedObjects) ? result.failedObjects : [];
