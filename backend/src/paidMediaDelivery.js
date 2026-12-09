@@ -270,9 +270,10 @@ export async function deliverPaidMediaToChat({
   // What the document claims to be. Only used to choose the words a refusal uses: a video document
   // is never told its file "is not a valid image".
   mediaKind = 'image',
-  // The bytes the pre-charge check approved for this very charge. Present on every image unlock the
-  // route charges for; absent on the video path, which the check skips, and on any caller that has
-  // not validated the object - both fall back to reading it here.
+  // The bytes the pre-charge check approved for this very charge. Present on every unlock the route
+  // charges for, video included: the gate checks a video document through the same function this step
+  // delivers through, so a video unlock arrives here with its bytes and is not read a second time.
+  // Absent only for a caller that has not validated the object, which falls back to reading it here.
   prefetched = null
 }) {
   const raw = String(mediaUri || '').trim();
