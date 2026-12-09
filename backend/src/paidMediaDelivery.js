@@ -29,19 +29,44 @@ const GCS_API = 'https://storage.googleapis.com/storage/v1';
  * delete that object. The shape is the only thing that makes a path safe to act on, so it is checked
  * at every site that deletes or delivers what the list names.
  */
-export function paidTierObjectPath({ chatId, senderUid, messageId, objectPath } = {}) {
+function ownedUnderPrefix({ prefix, chatId, senderUid, messageId, objectPath } = {}) {
   const chat = String(chatId || '').trim();
   const sender = String(senderUid || '').trim();
   const message = String(messageId || '').trim();
   const raw = String(objectPath || '').trim().replace(/^\/+/, '');
-  if (!chat || !sender || !message || !raw.startsWith(PAID_MEDIA_PREFIX)) return false;
-  const rest = raw.slice(PAID_MEDIA_PREFIX.length).split('/');
+  if (!chat || !sender || !message || !raw.startsWith(prefix)) return false;
+  // The folder rule below already refuses a walk-out, because the chat and the seller have to be
+  // exact segments and the file has to start with the message id. Say it out loud anyway: a path
+  // that means to leave the folder it names is refused on sight, not by arithmetic that happens to
+  // come out right.
+  if (raw.split('/').some((segment) => segment === '.' || segment === '..')) return false;
+  const rest = raw.slice(prefix.length).split('/');
   if (rest.length !== 3) return false;
   const [chatPart, senderPart, file] = rest;
   if (chatPart !== chat || senderPart !== sender) return false;
   if (!file.startsWith(message)) return false;
   const suffix = file.slice(message.length);
   return suffix === '' || /^[._-][^/]*$/.test(suffix);
+}
+
+export function paidTierObjectPath({ chatId, senderUid, messageId, objectPath } = {}) {
+  return ownedUnderPrefix({ prefix: PAID_MEDIA_PREFIX, chatId, senderUid, messageId, objectPath });
+}
+
+/**
+ * Is this object one this seller owns for this message, under either prefix the app has written?
+ *
+ * `paid_media/` is what a staged rendition lives under; `private_chats/` is what a document written
+ * before renditions shipped names as its `mediaStoragePath`. The unlock route charged against
+ * `mediaStoragePath` without checking it at all, so a legacy document could name an object in
+ * another seller's folder for another message: existence passed, the buyer paid, the copy then
+ * refused and the coins sat with the seller.
+ */
+export function sellerMediaObjectPath({ chatId, senderUid, messageId, objectPath } = {}) {
+  return (
+    ownedUnderPrefix({ prefix: PAID_MEDIA_PREFIX, chatId, senderUid, messageId, objectPath }) ||
+    ownedUnderPrefix({ prefix: CHAT_MEDIA_PREFIX, chatId, senderUid, messageId, objectPath })
+  );
 }
 
 export function parseStorageDownloadUrl(value) {

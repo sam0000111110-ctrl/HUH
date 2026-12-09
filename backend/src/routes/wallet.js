@@ -2,7 +2,7 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath, parseStorageDownloadUrl } from '../paidMediaDelivery.js';
+import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { verifyChatMediaClearance } from '../chatMediaClearance.js';
@@ -259,6 +259,17 @@ export function createWalletRoutes({
         return sendJson(res, 400, { error: 'INVALID_SELLER', message: 'لا يمكن فتح محتواك الخاص' });
       }
       if (!mediaUri || !Number.isInteger(priceCoins) || priceCoins <= 0) {
+        return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
+      }
+      // The document names the object to deliver, and nothing checked that the object is one this
+      // seller owns for this message: the tiered loop falls back to mediaStoragePath for any stage
+      // without a declared tier, and a document written before renditions shipped uses it directly.
+      // A path pointing anywhere else passes the existence check, the charge runs, the copy then
+      // refuses, and the buyer is left with a 502 and their coins with the seller. Refuse it before
+      // anything moves, on the same folder rule the tiers get.
+      // A document that names no path is not naming anything wrong: older ones rely on mediaUri and
+      // the deliverer's own resolution, and that behaviour is left exactly as it was.
+      if (mediaStoragePath && !sellerMediaObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: mediaStoragePath })) {
         return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
       }
       // Chat media moderation, when it is on, gates the purchase on the score the seller's upload
