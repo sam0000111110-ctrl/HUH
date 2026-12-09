@@ -349,16 +349,35 @@ fun ChatMessageBubble(
                         if (message.isUnlocked || isMe) {
                             // A delivered link can still fail: expired signature, dead network, an
                             // object that is gone. The buyer paid for these pixels, so a failure
-                            // says so and offers a retry instead of leaving an empty box.
+                            // says so and offers a retry instead of leaving an empty box. A retry
+                            // that fails again on the same URL ends the loop: the object is not
+                            // coming back, so the bubble says so plainly and stops offering a
+                            // button that cannot work.
                             var mediaLoadFinished by remember(message.id) { mutableStateOf(false) }
                             var mediaLoadFailed by remember(message.id) { mutableStateOf(false) }
+                            var mediaFailures by remember(message.id) { mutableIntStateOf(0) }
                             var mediaReloadKey by remember(message.id) { mutableIntStateOf(0) }
                             val deliveryState = paidMediaDeliveryState(
                                 hasModel = mediaModel != null,
                                 loadFinished = mediaLoadFinished,
-                                loadFailed = mediaLoadFailed
+                                loadFailed = mediaLoadFailed,
+                                failedAttempts = mediaFailures
                             )
-                            if (deliveryState == PaidMediaDeliveryState.FAILED) {
+                            if (deliveryState == PaidMediaDeliveryState.UNAVAILABLE) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF2A2438))
+                                        .testTag("pchat_paid_image_unavailable"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.pchat_media_unavailable),
+                                        color = Color.White,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            } else if (deliveryState == PaidMediaDeliveryState.FAILED) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -376,6 +395,9 @@ fun ChatMessageBubble(
                                         Button(onClick = {
                                             mediaLoadFinished = false
                                             mediaLoadFailed = false
+                                            // With no model there is nothing to refetch, so the tap
+                                            // itself is the attempt that counts.
+                                            if (mediaModel == null) mediaFailures += 1
                                             mediaReloadKey += 1
                                         }) {
                                             Text(stringResource(R.string.pchat_media_retry))
@@ -398,6 +420,7 @@ fun ChatMessageBubble(
                                         onError = {
                                             mediaLoadFinished = true
                                             mediaLoadFailed = true
+                                            mediaFailures += 1
                                         }
                                     )
                                 }
