@@ -26,6 +26,9 @@ function startServer() {
     LIVEKIT_API_KEY: 'lk_test_key',
     LIVEKIT_API_SECRET: 'lk-test',
     PAID_MEDIA_ENABLED: 'true',
+    // This file is about the permission gate, so the refund lever is on: with it off nothing
+    // refunds automatically anywhere, which is `refundFlagKillSwitch.test.js`'s subject.
+    PAID_MEDIA_TAKEDOWN_REFUND_ENABLED: 'true',
     ADMIN_ROLE_MAP: 'mod_admin:MODERATION_ADMIN,sup_admin:SUPER_ADMIN'
   };
   const documents = [];
