@@ -10,8 +10,10 @@
 //   MESSAGE_MEDIA   a message whose Storage object would not delete. Retry the objects, then the
 //                   message, then the row.
 //   ACCOUNT_CONTENT_RETRY
-//                   an account whose cleanup stopped because the report set was unreadable. Run
-//                   the cleanup again; it writes a fresh row if the reports are still unreadable.
+//                   an account whose cleanup stopped: the report set was unreadable, or a
+//                   collection-group query failed and the documents it would have found were
+//                   never reached. Run the cleanup again; it writes a fresh row if the reports
+//                   are still unreadable or a query still fails.
 //
 // A row is only removed after the work it names is done, so a crash at any point leaves the work
 // queued rather than lost. Every pass is idempotent.

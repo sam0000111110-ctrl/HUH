@@ -3863,6 +3863,9 @@ export function createCallServer({
     server,
     callEngine,
     realtimeEngine,
+    // Exposed so a test can read the audit row a route writes instead of trusting the spread that
+    // builds it.
+    getLedger,
     billingScheduler,
     // Exposed so a test can drive heartbeats at chosen timestamps instead of waiting on one.
     callStateSweeper,
