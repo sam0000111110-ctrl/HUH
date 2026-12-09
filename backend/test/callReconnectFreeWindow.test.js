@@ -21,6 +21,7 @@ const NOW_MS = 1_760_000_000_000;
 function setup() {
   const ledger = new MemoryLedgerStore({ nowProvider: () => NOW_MS });
   const srv = createCallServer({
+    nowProvider: () => NOW_MS,
     env: {
       NODE_ENV: 'test',
       LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -31,9 +32,10 @@ function setup() {
     ledger
   });
   const eng = srv.callEngine;
-  // The engine reads the wall clock for the daily and monthly buckets. Pin it here, so the window a
-  // test sets up is the window the engine sees.
-  eng.now = () => NOW_MS;
+  // The engine reads the wall clock for the daily and monthly buckets, so it is given a fixed one
+  // through the server. If that wiring is removed, this assertion fails before any of the boundary
+  // cases can pass by accident.
+  assert.equal(eng.now(), NOW_MS, 'the engine reads the injected clock');
   const mk = (uid) => {
     const ensured = ledger._ensureUserSync({ uid });
     ensured.user.ageVerified = true;
