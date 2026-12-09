@@ -46,12 +46,18 @@ test(
       assert.equal(first.applied.length, before.length);
 
       // Two sweeps at the same instant, or two server instances: two open rows for one account.
-      // A third account has one open row and must be left exactly as it is.
+      // A third account has one open row and must be left exactly as it is. And two different people
+      // reporting the same profile is not a duplicate of anything: createModerationReport dedupes on
+      // reporter + target + chat + message + stream, so two open USER_PROFILE rows for one target are
+      // two reports a reviewer has to read, and neither may be dismissed by a repair that runs on
+      // every boot.
       await pool.query(
         `INSERT INTO moderation_reports (id, report_type, target_user_id, reporter_uid, reason, status, created_at)
          VALUES ('dup_old', 'MEDIA_QUOTA', 'dup_target', 'system', 'over quota', 'PENDING_REVIEW', NOW() - INTERVAL '2 hours'),
                 ('dup_new', 'MEDIA_QUOTA', 'dup_target', 'system', 'over quota', 'PENDING_REVIEW', NOW() - INTERVAL '1 hour'),
-                ('solo', 'MEDIA_QUOTA', 'solo_target', 'system', 'over quota', 'PENDING_REVIEW', NOW())`
+                ('solo', 'MEDIA_QUOTA', 'solo_target', 'system', 'over quota', 'PENDING_REVIEW', NOW()),
+                ('profile_a', 'USER_PROFILE', 'profile_target', 'reporter_a', 'impersonation', 'PENDING_REVIEW', NOW() - INTERVAL '3 hours'),
+                ('profile_b', 'USER_PROFILE', 'profile_target', 'reporter_b', 'harassment', 'PENDING_REVIEW', NOW() - INTERVAL '2 hours')`
       );
 
       // What a boot does now: the rest of the set, with 029's unique index among them.
@@ -64,7 +70,20 @@ test(
       const open = await pool.query(
         `SELECT id FROM moderation_reports WHERE status = 'PENDING_REVIEW' ORDER BY id`
       );
-      assert.deepEqual(open.rows.map((r) => r.id), ['dup_new', 'solo'], 'the newest open row per target survives');
+      assert.deepEqual(
+        open.rows.map((r) => r.id),
+        ['dup_new', 'profile_a', 'profile_b', 'solo'],
+        'the newest open MEDIA_QUOTA row per target survives, and no other kind of report is touched'
+      );
+
+      const profile = await pool.query(
+        `SELECT id, status FROM moderation_reports WHERE report_type = 'USER_PROFILE' ORDER BY id`
+      );
+      assert.deepEqual(
+        profile.rows.map((r) => `${r.id}:${r.status}`),
+        ['profile_a:PENDING_REVIEW', 'profile_b:PENDING_REVIEW'],
+        'two people reporting one profile are two open reports, not a duplicate'
+      );
 
       const dismissed = await pool.query(`SELECT status, details FROM moderation_reports WHERE id = 'dup_old'`);
       assert.equal(dismissed.rowCount, 1);

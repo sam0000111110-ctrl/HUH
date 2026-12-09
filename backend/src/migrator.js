@@ -139,11 +139,12 @@ export const PRE_MIGRATION_REPAIRS = [
             FROM moderation_reports
            WHERE status = 'PENDING_REVIEW'
              AND target_user_id IS NOT NULL
+             AND report_type = 'MEDIA_QUOTA'
         )
         UPDATE moderation_reports AS r
            SET status = 'DISMISSED',
                reviewed_at = COALESCE(r.reviewed_at, NOW()),
-               details = r.details || ' | auto-repaired at boot: duplicate open report for this target, the newest row was kept'
+               details = COALESCE(r.details, '') || ' | auto-repaired at boot: duplicate open report for this target, the newest row was kept'
          WHERE r.id IN (SELECT id FROM ranked WHERE position > 1)
         RETURNING r.report_type, r.target_user_id
       `);

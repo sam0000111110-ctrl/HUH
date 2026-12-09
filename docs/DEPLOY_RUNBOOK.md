@@ -65,6 +65,18 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 Before the set runs, the runner repairs the one kind of leftover row that would stop it: duplicate open `MEDIA_QUOTA` reports for one target, which a read-then-insert left behind and which 029's unique index refuses. The newest open row per target is kept, the rest are dismissed with the reason in `details`, and the boot logs how many rows it repaired and for which targets (`[migrator] repaired N row(s) before migrating`). A database with nothing to reconcile pays one query, and a second boot repairs nothing.
 
+The first release of that repair reconciled every open report, not only the `MEDIA_QUOTA` ones, and it ran at every boot, so a database that booted on it may already hold rows it dismissed. This query lists them, by the marker the repair writes in `details`:
+
+```sql
+SELECT id, report_type, target_user_id, reporter_uid, created_at, reviewed_at, details
+  FROM moderation_reports
+ WHERE status = 'DISMISSED'
+   AND details LIKE '%auto-repaired at boot: duplicate open report for this target%'
+ ORDER BY created_at DESC;
+```
+
+It is a review list, not a restore. Anything in it that is not a `MEDIA_QUOTA` row was dismissed by mistake and should be reopened by hand, and the `MEDIA_QUOTA` rows in it are worth a look against the sweep's own numbers before either is trusted.
+
 Migrations, applied in filename order, each `NNN_description.sql`:
 
 ```

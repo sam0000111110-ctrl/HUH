@@ -916,8 +916,10 @@ function createStatefulPgHarness() {
       return { rowCount: 1, rows: [{ name: 'moderation_reports' }] };
     }
     if (q.startsWith('WITH ranked AS') && q.includes('PARTITION BY report_type, target_user_id')) {
+      // The repair is scoped to MEDIA_QUOTA, like the partial index it unblocks: two open
+      // USER_PROFILE rows for one target are two reports, not a duplicate.
       const open = Array.from(state.moderationReports.values())
-        .filter((row) => row.status === 'PENDING_REVIEW' && row.target_user_id)
+        .filter((row) => row.status === 'PENDING_REVIEW' && row.target_user_id && row.report_type === 'MEDIA_QUOTA')
         .sort(
           (a, b) =>
             String(b.created_at || '').localeCompare(String(a.created_at || '')) ||
