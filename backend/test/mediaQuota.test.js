@@ -497,3 +497,38 @@ test('the delivered_paid scope files one open report in Postgres, and a second p
     await store.close?.();
   }
 });
+
+test('the delivered-paid ceiling is filed even when another prefix fails to list', async () => {
+  // The ceiling used to be evaluated after the per-account loop, and a failed listing of any prefix
+  // returned before it. One bucket hiccup on private_chats/ then hid a delivered-paid breach for the
+  // whole run - the number nobody looks at is the number that was never computed.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const objects = [
+    obj('delivered_paid/a_b/1.jpg', 10, '2026-12-01T00:00:00Z'),
+    obj('delivered_paid/a_b/2.jpg', 10, '2026-12-02T00:00:00Z'),
+    obj('delivered_paid/a_b/3.jpg', 10, '2026-12-03T00:00:00Z')
+  ];
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'DELETE') return { ok: true, status: 204 };
+    const prefix = decodeURIComponent(/prefix=([^&]+)/.exec(url)[1]);
+    if (prefix === 'private_chats/') return { ok: false, status: 403, json: async () => ({}) };
+    const items = objects.filter((o) => o.name.startsWith(prefix));
+    return { ok: true, status: 200, json: async () => ({ items }) };
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: bridge,
+    ledger: store,
+    fetchImpl,
+    deliveredPaidMaxObjects: 2,
+    deliveredPaidMaxBytes: 1e9
+  });
+  assert.equal(summary.ok, false);
+  assert.equal(summary.reason, 'LIST_FAILED');
+  assert.equal(summary.deliveredPaid?.over, true, 'the breach is still reported');
+  assert.equal(summary.deliveredPaid?.flagged, true, 'and still filed as a report');
+  const reports = await store.listModerationReports('PENDING_REVIEW');
+  assert.ok(
+    reports.some((r) => r.targetUserId === DELIVERED_PAID_SCOPE),
+    'a reviewer can see it'
+  );
+});

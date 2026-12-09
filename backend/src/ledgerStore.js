@@ -25,6 +25,7 @@ import {
   statusForModerationAction
 } from './adminAuthority.js';
 import { resolveSubscriptionPlan } from './subscriptions.js';
+import { DELIVERED_PAID_SCOPE } from './mediaQuota.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -585,6 +586,27 @@ export function resolveIapAmount({ priceUsd = 0, amountMicros = null, currencyCo
     currencyCode: 'USD',
     amountSource: 'catalog_usd'
   };
+}
+
+/**
+ * Report targets that are not people.
+ *
+ * The delivered-paid ceiling is filed under a storage scope, and a report about a scope is not a
+ * report about an account: applying SUSPEND_USER to it used to answer 200 with nobody suspended
+ * while the report left the queue, which reads as a breach that had been dealt with. The decision
+ * belongs here rather than on the admin screen, which offers the same buttons for every report type.
+ */
+const ACCOUNTLESS_REPORT_TARGETS = new Set([DELIVERED_PAID_SCOPE]);
+
+function assertActionAppliesToReport(rep, actionTaken) {
+  if (!BAN_OR_SUSPEND_ACTIONS.has(actionTaken)) return;
+  const target = String(rep?.targetUserId || '');
+  if (target && !ACCOUNTLESS_REPORT_TARGETS.has(target)) return;
+  throw new CallEngineError(
+    'ACTION_NOT_APPLICABLE',
+    'هذا البلاغ ليس عن حساب، ولا يمكن إيقافه أو حظره',
+    400
+  );
 }
 
 export class MemoryLedgerStore {
@@ -3735,6 +3757,9 @@ export class MemoryLedgerStore {
       }
       const resolution = normalizeModerationResolution({ status, actionTaken });
       assertCanResolveReport({ reviewerUid, targetUid: rep.targetUserId, reporterUid: rep.reporterUid });
+      // Refused before anything is written: a decision that could not be carried out must not be
+      // recorded as one, and the report has to stay in the queue.
+      assertActionAppliesToReport(rep, resolution.actionTaken);
       // The status change runs first, so a refusal leaves the report exactly as it was: a decision
       // that could not be carried out must not be recorded as one.
       if (rep.targetUserId && BAN_OR_SUSPEND_ACTIONS.has(resolution.actionTaken)) {
@@ -8094,6 +8119,8 @@ export class PostgresLedgerStore {
       const before = this._mapModerationReport(existing.rows[0]);
       const resolution = normalizeModerationResolution({ status, actionTaken });
       assertCanResolveReport({ reviewerUid, targetUid: before.targetUserId, reporterUid: before.reporterUid });
+      // Same guard as the memory store: a storage scope is not an account to suspend or ban.
+      assertActionAppliesToReport(before, resolution.actionTaken);
       // The status change runs first: a refusal rolls the whole transaction back, so a decision that
       // could not be carried out is never recorded as one.
       if (before.targetUserId && BAN_OR_SUSPEND_ACTIONS.has(resolution.actionTaken)) {

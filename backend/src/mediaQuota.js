@@ -188,14 +188,64 @@ export async function runMediaQuotaSweep({
   }
 
   const items = [];
-  for (const prefix of MEDIA_QUOTA_PREFIXES) {
+  let listFailure = null;
+  // The delivered-paid prefix is listed first so its ceiling is computed even when another prefix
+  // fails: the ceiling is the one number this pass must report every run, and a listing that dies
+  // on private_chats/ used to take it down with it.
+  const listOrder = [DELIVERED_PAID_PREFIX, ...MEDIA_QUOTA_PREFIXES.filter((p) => p !== DELIVERED_PAID_PREFIX)];
+  for (const prefix of listOrder) {
     let pageToken = null;
     do {
       const page = await listPrefix({ fetchImpl, accessToken, bucket, prefix, pageToken });
-      if (!page.ok) return { ...empty, reason: 'LIST_FAILED', status: page.status };
+      if (!page.ok) {
+        listFailure = { prefix, status: page.status };
+        break;
+      }
       items.push(...page.items);
       pageToken = page.nextPageToken;
     } while (pageToken);
+    if (listFailure) break;
+  }
+
+  // Delivered paid copies have their own ceiling and are never deleted, whatever the flag says:
+  // they are what a buyer was given for coins, so a pass that removes them is making a refund
+  // decision. A breach is flagged under a scope name instead of a person, and the reviewer sees the
+  // numbers in the queue they already read.
+  //
+  // Evaluated here, before anything else can end the run: a failed listing of another prefix used to
+  // return before this block, so one bucket hiccup on private_chats/ hid a delivered-paid breach for
+  // the whole pass - the number nobody looks at is the number that was never computed.
+  const deliveredPaid = tallyDeliveredPaid(items);
+  const deliveredPaidOver = deliveredPaid.objects > deliveredPaidMaxObjects || deliveredPaid.bytes > deliveredPaidMaxBytes;
+  let deliveredPaidFlagged = false;
+  if (deliveredPaidOver) {
+    try {
+      const result = await ledger.flagMediaQuota({
+        uid: DELIVERED_PAID_SCOPE,
+        objects: deliveredPaid.objects,
+        bytes: deliveredPaid.bytes,
+        limitObjects: deliveredPaidMaxObjects,
+        limitBytes: deliveredPaidMaxBytes,
+        deletedObjects: 0,
+        deletedBytes: 0,
+        atMs: now()
+      });
+      deliveredPaidFlagged = Boolean(result?.flagged);
+    } catch (err) {
+      errors.push({ uid: DELIVERED_PAID_SCOPE, error: err?.message || 'FLAG_FAILED' });
+    }
+  }
+  const deliveredPaidSummary = {
+    objects: deliveredPaid.objects,
+    bytes: deliveredPaid.bytes,
+    limitObjects: deliveredPaidMaxObjects,
+    limitBytes: deliveredPaidMaxBytes,
+    over: deliveredPaidOver,
+    flagged: deliveredPaidFlagged,
+    listFailed: listFailure ? listFailure.prefix : null
+  };
+  if (listFailure) {
+    return { ...empty, reason: 'LIST_FAILED', status: listFailure.status, deliveredPaid: deliveredPaidSummary };
   }
 
   const accounts = tallyByAccount(items);
@@ -312,31 +362,6 @@ export async function runMediaQuotaSweep({
     }
   }
 
-  // Delivered paid copies have their own ceiling and are never deleted, whatever the flag says:
-  // they are what a buyer was given for coins, so a pass that removes them is making a refund
-  // decision. A breach is flagged under a scope name instead of a person, and the reviewer sees the
-  // numbers in the queue they already read.
-  const deliveredPaid = tallyDeliveredPaid(items);
-  const deliveredPaidOver = deliveredPaid.objects > deliveredPaidMaxObjects || deliveredPaid.bytes > deliveredPaidMaxBytes;
-  let deliveredPaidFlagged = false;
-  if (deliveredPaidOver) {
-    try {
-      const result = await ledger.flagMediaQuota({
-        uid: DELIVERED_PAID_SCOPE,
-        objects: deliveredPaid.objects,
-        bytes: deliveredPaid.bytes,
-        limitObjects: deliveredPaidMaxObjects,
-        limitBytes: deliveredPaidMaxBytes,
-        deletedObjects: 0,
-        deletedBytes: 0,
-        atMs: now()
-      });
-      deliveredPaidFlagged = Boolean(result?.flagged);
-    } catch (err) {
-      errors.push({ uid: DELIVERED_PAID_SCOPE, error: err?.message || 'FLAG_FAILED' });
-    }
-  }
-
   return {
     ok: true,
     accounts: accounts.size,
@@ -352,14 +377,7 @@ export async function runMediaQuotaSweep({
     deleteEnabled,
     flagged,
     flaggedUids,
-    deliveredPaid: {
-      objects: deliveredPaid.objects,
-      bytes: deliveredPaid.bytes,
-      limitObjects: deliveredPaidMaxObjects,
-      limitBytes: deliveredPaidMaxBytes,
-      over: deliveredPaidOver,
-      flagged: deliveredPaidFlagged
-    },
+    deliveredPaid: deliveredPaidSummary,
     errors: errors.slice(0, 10)
   };
 }
