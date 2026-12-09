@@ -153,6 +153,38 @@ for (const [label, makeStore] of [
   });
 }
 
+// The count the audit row reports is read to decide whether dropping a gift id is safe, so it has to
+// be the gifts that point at the id, not the ones that still fit in the display log. `giftEvents`
+// keeps the newest 5000 rows, and the memory store counted that log: a gift sent 5008 times was
+// reported as 5000, while Postgres - which counts the whole `gift_events` table - answered 5008. The
+// #802 test sent one gift, so it could not see the trim.
+test('memory store: a dropped id is counted past the 5000-row feed trim', async () => {
+  const store = new MemoryLedgerStore({ env });
+  const giftId = 'gift_rose';
+  const listCoinsCost = (await store.getGiftCatalog({ includeInactive: true })).find((g) => g.giftId === giftId).coinsCost;
+  const sends = 5008;
+  const sender = await fundedSender(store, sends * listCoinsCost + 1000);
+  const host = await adult(store, uid('grt'));
+
+  for (let i = 0; i < sends; i += 1) {
+    await store.sendGiftAtomic({
+      senderUid: sender, recipientUid: host, giftId, coinsCost: listCoinsCost, idempotencyKey: `grt_${host}_${i}`
+    });
+  }
+  assert.equal(store.giftEvents.length, 5000, 'the log itself is capped at 5000 rows, which is what made the count wrong');
+
+  const current = await store.getGiftCatalog({ includeInactive: true });
+  await store.replaceGiftCatalog(current.filter((g) => g.giftId !== giftId), { actorUid: 'admin_drop_rose' });
+
+  const audit = await lastCatalogAudit(store);
+  assert.deepEqual(audit.details.removedGiftIds, [giftId], 'the audit row names the dropped id');
+  assert.equal(
+    audit.details.removedGiftEventCounts[giftId],
+    sends,
+    'and every gift that points at it, not only the 5000 rows still in the trimmed log'
+  );
+});
+
 // Both stores price a send from the catalog as it stands at that moment, so a send naming a dropped
 // id is refused by both: the memory store from the catalog it holds, the Postgres store from the
 // rows, now that #800 removed the copy it used to keep per instance.
@@ -180,3 +212,40 @@ for (const [label, makeStore] of [
     assert.equal(await earningsOf(store, host), 0, 'and must not pay the host');
   });
 }
+
+// The Postgres store counts the whole `gift_events` table, and that is the only reason its number is
+// right. A LIMIT, a visibility filter or a join added to the audit query later would make it wrong in
+// exactly the way the memory store was wrong, so this twin asks the table for the figure itself and
+// compares it to what the audit row recorded. A modest number of gifts is enough: the count has no
+// cap to walk past here, and the 5000-row trim this row is about only exists on the memory store.
+test('postgres store: the drop count is the table\'s own count, with no cap or filter in between', { skip }, async () => {
+  const store = await createLedgerStore(env);
+  const giftId = 'gift_heart';
+  const listCoinsCost = (await store.getGiftCatalog({ includeInactive: true })).find((g) => g.giftId === giftId).coinsCost;
+  const sends = 12;
+  const sender = await fundedSender(store, sends * listCoinsCost + 1000);
+  const host = await adult(store, uid('grq'));
+
+  for (let i = 0; i < sends; i += 1) {
+    await store.sendGiftAtomic({
+      senderUid: sender, recipientUid: host, giftId, coinsCost: listCoinsCost, idempotencyKey: `grq_${host}_${i}`
+    });
+  }
+
+  // The expected figure, read from the table rather than from the store's audit code. The database is
+  // shared with the other files in this suite, so it is the table that says how many rows there are.
+  const { rows } = await store.pool.query('SELECT COUNT(*)::int AS n FROM gift_events WHERE gift_id = $1', [giftId]);
+  const expected = rows[0].n;
+  assert.ok(expected >= sends, 'the gifts this test sent are rows in gift_events');
+
+  const current = await store.getGiftCatalog({ includeInactive: true });
+  await store.replaceGiftCatalog(current.filter((g) => g.giftId !== giftId), { actorUid: 'admin_drop_heart' });
+
+  const audit = await lastCatalogAudit(store);
+  assert.deepEqual(audit.details.removedGiftIds, [giftId], 'the audit row names the dropped id');
+  assert.equal(
+    audit.details.removedGiftEventCounts[giftId],
+    expected,
+    'the audit row counts the table, with no LIMIT, no visibility filter and no join in between'
+  );
+});
