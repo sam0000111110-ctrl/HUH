@@ -42,6 +42,18 @@ export function buildMatchPriceTable() {
 }
 
 /**
+ * The minimum app version the server supports, as a positive integer or 0 for "no floor".
+ *
+ * 0 is not a version: the client reads a missing, zero or non-positive value as no gate at all, so
+ * anything that is not a usable version code publishes as 0 rather than as a number a client might
+ * compare against by accident.
+ */
+export function resolveMinSupportedVersionCode(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+}
+
+/**
  * The whole public price list. Nothing here is private: it is what the app must show before
  * the user presses a button, and every number is one the server will actually charge.
  *
@@ -49,8 +61,15 @@ export function buildMatchPriceTable() {
  * @param {number} input.callCoinsPerMinute      from the call engine (CALL_MINUTE_COINS)
  * @param {object} input.economyConfig           from the ledger's economy config
  * @param {number} input.coinsPerUsd             coin-to-dollar rate used for payouts
+ * @param {number} input.minSupportedVersionCode  lowest app version code still supported, 0 for none
  */
-export function buildPricingView({ callCoinsPerMinute = 5, economyConfig = {}, dailyBonusCoins = 0, coinsPerUsd = 100 } = {}) {
+export function buildPricingView({
+  callCoinsPerMinute = 5,
+  economyConfig = {},
+  dailyBonusCoins = 0,
+  coinsPerUsd = 100,
+  minSupportedVersionCode = 0
+} = {}) {
   const cfg = economyConfig || {};
   return {
     matchCosts: { ...MATCH_COSTS },
@@ -62,6 +81,13 @@ export function buildPricingView({ callCoinsPerMinute = 5, economyConfig = {}, d
     dailyBonusCoins: Number(dailyBonusCoins || cfg.dailyBonusCoins || 0),
     dailyFreeRewardCapCoins: Number(cfg.dailyFreeRewardCapCoins || 0),
     minPayoutCoins: Number(cfg.minPayoutCoins || 0),
+    // The minimum app version the server supports, from MIN_SUPPORTED_VERSION_CODE (read once at
+    // boot, so changing it needs a restart). 0 means no floor, which is what the client reads as no
+    // gate. It is deliberately not read from the economy config: that table has fixed columns and
+    // the admin route whitelists its own fields, so a config value here would be a lever that
+    // silently does nothing on the number that decides whether the app opens. Moving it there needs
+    // a column plus the admin field first.
+    minSupportedVersionCode: resolveMinSupportedVersionCode(minSupportedVersionCode),
     coinsPerUsd: Number(cfg.coinsPerUsd || coinsPerUsd),
     commissions: {
       hostCommissionPercent: Number(cfg.hostCommissionPercent || 0),
