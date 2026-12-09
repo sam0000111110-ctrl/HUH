@@ -29,6 +29,11 @@ function stubPool(rows = []) {
     if (q.startsWith('SELECT gift_id FROM gift_catalog')) {
       return { rowCount: state.catalog.length, rows: state.catalog.map((r) => ({ gift_id: r.gift_id })) };
     }
+    if (q.startsWith('SELECT gift_id, COUNT(*)::int')) {
+      // The replace counts the past gifts that point at each dropped id. This stub has no gift_events
+      // table, so the answer is "none", which is the shape a fresh database gives.
+      return { rowCount: 0, rows: [] };
+    }
     if (q.startsWith('DELETE FROM gift_catalog')) {
       const n = state.catalog.length;
       state.catalog = [];

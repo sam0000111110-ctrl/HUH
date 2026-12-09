@@ -487,6 +487,7 @@ CREATE TABLE IF NOT EXISTS gift_events (
 CREATE INDEX IF NOT EXISTS idx_gift_events_created ON gift_events (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gift_events_recipient ON gift_events (recipient_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gift_events_sender ON gift_events (sender_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_events_gift_id ON gift_events (gift_id);
 
 CREATE TABLE IF NOT EXISTS rank_tiers (
     tier TEXT PRIMARY KEY,
