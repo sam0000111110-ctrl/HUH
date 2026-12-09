@@ -394,7 +394,7 @@ test('POST /api/calls/initiate triggers the incoming-call push for the callee', 
 test('POST /api/push/chat-notify validates participants and forwards a capped preview', async () => {
   const srv = await startServer({
     documents: {
-      'private_chats/alice_bob/messages/m1': { senderId: 'alice', recipientId: 'bob', text: 'x'.repeat(400) }
+      'private_chats/alice_bob/messages/m1': { senderId: 'alice', recipientId: 'bob', text: 'x'.repeat(400), timestamp: Date.now() }
     }
   });
   try {
@@ -618,4 +618,48 @@ test('the composite index the fallback query needs is declared', async () => {
     entry.fields[1].fieldPath === 'timestamp' && entry.fields[1].order === 'DESCENDING'
   );
   assert.ok(match, 'messages: senderId ASC + timestamp DESC must be declared, or the fallback query fails in production');
+});
+
+test('one stored message rings the phone once, however many times it is pushed at', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_dup': { senderId: 'alice', recipientId: 'bob', text: 'hi', timestamp: Date.now() }
+    }
+  });
+  try {
+    const first = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_dup'
+    });
+    assert.equal(first.status, 200);
+    assert.equal(first.json.notified, true);
+    const again = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_dup'
+    });
+    assert.equal(again.status, 200);
+    assert.equal(again.json.notified, false);
+    assert.equal(again.json.reason, 'DUPLICATE_NOTIFICATION');
+    assert.equal(srv.pushService.calls.chat.length, 1, 'one message, one notification');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('an old stored message is refused by id, the same way the id-less path refuses it', async () => {
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_old': {
+        senderId: 'alice', recipientId: 'bob', text: 'from yesterday', timestamp: Date.now() - 60 * 60 * 1000
+      }
+    }
+  });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_old'
+    });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error, 'MESSAGE_TOO_OLD');
+    assert.equal(srv.pushService.calls.chat.length, 0, 'an old message does not ring the phone again');
+  } finally {
+    await srv.close();
+  }
 });
