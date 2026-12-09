@@ -135,6 +135,12 @@
 5. **تحديث قواعد Firestore:**
    - تحديث `firestore.rules` لحماية الحقول الحساسة (`status`, `statusReason`, `adminRole`, `underageLocked`, `ageVerified`) ومنع تعديلها أو تخطي الحظر من جهة العميل مباشرة.
 
+6. **نصوص التطبيق (app copy):**
+   - **محدث `PUT /api/admin/copy`:** الدفعة كلها في معاملة واحدة (بناء الجدول الجديد ثم تبديله في متجر الذاكرة، و`BEGIN/COMMIT/ROLLBACK` في PostgreSQL)، فأي فشل في منتصف الدفعة لا يترك الجدول نصف محدَّث.
+   - **جديد `GET /api/admin/copy/history`:** سجل تغييرات النصوص - المفتاح، اللغة، الإجراء (`UPSERT`/`DELETE`)، النص القديم، النص الجديد، المنفّذ، الوقت - خلف صلاحية `AUDIT_LOGS_READ`، مع `?key=` و`?lang=` و`?limit=` (حتى 200). كل كتابة وكل حذف يكتبان صفاً في نفس المعاملة.
+   - **`GET /api/config/copy`:** لغة غير مدعومة تُرجع `200` بجدول فارغ (فيرجع التطبيق لنصوصه المضمّنة) بدل `400`، بينما الكتابة بلغة غير مدعومة تبقى `400 UNSUPPORTED_LANG`.
+   - **ETag:** `version` أصبح SHA-256 مقطوعاً إلى 128 بت بدل هاش 31 بسعة 32 بت، فلا يمكن لجدولين مختلفين أن يتشاركا نفس الـ ETag الذي يعتمد عليه العميل في التخزين المؤقت.
+
 ### توافق تطبيق Android
 - ترقية قاعدة بيانات Room (`AyerDatabase` الإصدار 10 → 11 عبر `MIGRATION_10_11`) وتحديث `UserProfile` و`UserDao`.
 - إضافة نقاط النهاية وDTOs الجديدة في `BackendPlatformApi.kt` (`AuditLogItemDto`، `ModerationSampleDto`، `UpdateUserStatusResponseDto`، إلخ) ومعالجة أخطاء الحظر والقفل الفوري (`UNDERAGE_LOCKED`, `ACCOUNT_BANNED`, `ACCOUNT_SUSPENDED`) داخل `AyerRepository.kt` وحفظ الحالة فوراً لغلق الجلسة في `MainActivity.kt` و`AgeVerificationGateScreen.kt`.
