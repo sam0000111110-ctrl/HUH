@@ -116,6 +116,41 @@ test('GET /api/pricing is public and returns the server call price', async () =>
   }
 });
 
+test('the price view publishes the minimum supported version, and 0 means no floor', () => {
+  assert.equal(buildPricingView({}).minSupportedVersionCode, 0, 'nothing published means no gate');
+  assert.equal(buildPricingView({ minSupportedVersionCode: '123' }).minSupportedVersionCode, 123);
+  // The economy config is not a second lever: a value there is not published, because the column
+  // and the admin field it would need do not exist. One lever that works beats two where one lies.
+  assert.equal(buildPricingView({ economyConfig: { minSupportedVersionCode: 456 } }).minSupportedVersionCode, 0);
+  // Anything that is not a usable version code publishes as 0, never as a number a client could
+  // compare against by accident.
+  for (const junk of [null, undefined, 0, -5, 'abc', NaN, 1.5e309]) {
+    assert.equal(buildPricingView({ minSupportedVersionCode: junk }).minSupportedVersionCode, 0, String(junk));
+  }
+});
+
+test('GET /api/pricing carries the minimum supported version, and 0 means no gate', async () => {
+  // The payload is the half that was missing: without this key the client parsed 0 on every launch
+  // and the blocking screen could never appear, whatever the comparison said.
+  const plain = await startTestServer({});
+  try {
+    const res = await fetch(`${plain.baseUrl}/api/pricing`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(Object.prototype.hasOwnProperty.call(body, 'minSupportedVersionCode'), 'the key is in the payload');
+    assert.equal(body.minSupportedVersionCode, 0, 'unset publishes 0, which the client reads as no gate');
+  } finally {
+    await plain.close();
+  }
+  const set = await startTestServer({ MIN_SUPPORTED_VERSION_CODE: '1000100' });
+  try {
+    const body = await (await fetch(`${set.baseUrl}/api/pricing`)).json();
+    assert.equal(body.minSupportedVersionCode, 1000100);
+  } finally {
+    await set.close();
+  }
+});
+
 test('the seeded gift catalog still charges the prices the app shipped with', () => {
   for (const [giftId, legacy] of Object.entries(SERVER_GIFT_CATALOG)) {
     const seeded = DEFAULT_GIFT_CATALOG.find((g) => g.giftId === giftId);

@@ -798,7 +798,10 @@ export function createCallServer({
             callCoinsPerMinute: callEngine.coinsPerMinute,
             economyConfig,
             dailyBonusCoins: DAILY_BONUS_COINS,
-            coinsPerUsd: COINS_PER_USD
+            coinsPerUsd: COINS_PER_USD,
+            // The published floor for the app version. The economy config wins over this one; this
+            // is what a host sets without a database change.
+            minSupportedVersionCode: env.MIN_SUPPORTED_VERSION_CODE
           }),
           // The app shows the subscription card from this, so the price and the allowance it
           // promises are the ones the server will grant.
