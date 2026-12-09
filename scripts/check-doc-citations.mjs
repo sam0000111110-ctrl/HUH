@@ -153,18 +153,22 @@ for (const doc of docFiles) {
       const [cited, rawPath, rawStart, rawEnd] = match;
       // A doc citing another doc is prose, not a code claim.
       if (rawPath.endsWith('.md')) continue;
+      // Declared before the marker branch, which reports a problem too: a reference below its own
+      // `const` threw a ReferenceError and lost the diagnostic and the summary.
+      const at = `${doc}:${index + 1}`;
       const after = line.slice(match.index + match[0].length);
       if (DELETED_MARKER.test(after)) {
-        // The marker claims the file is gone. If it is not, the marker is a doc-only edit that
-        // silenced a live citation, which is the one way this check can be turned off without a
-        // reviewer seeing a code change.
+        // The marker claims the file is gone. Only "no file ends with this path" says that: an
+        // ambiguous bare name is a live citation the marker would otherwise silence, so it is a
+        // problem of its own. A marker on a file that is still in the tree is a doc-only edit that
+        // turns the check off without a reviewer seeing a code change.
         const stillThere = resolve(rawPath);
-        if (stillThere.error) historical += 1;
+        if (stillThere.error && /^no file ends with /.test(stillThere.error)) historical += 1;
+        else if (stillThere.error) problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.error}`);
         else problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.file} is in the tree`);
         continue;
       }
       checked += 1;
-      const at = `${doc}:${index + 1}`;
       const resolved = resolve(rawPath);
       if (resolved.error) {
         problems.push(`${at} cites ${cited}: ${resolved.error}`);
