@@ -71,7 +71,14 @@ jobs:
             echo "Base commit $base is not in this checkout; running the Android jobs rather than guessing."
             exit 0
           fi
-          if git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
+          # gradlew and gradlew.bat are the scripts the build actually runs, and buildSrc /
+          # build-logic are where Gradle convention plugins live. Leaving them out of this list is
+          # the one way this job can be wrong in the direction that matters: a change to the build's
+          # own plumbing would read as "no Android sources changed" and the Android work would be
+          # skipped while CI stayed green.
+          if git diff --quiet "$base...HEAD" -- \
+            app gradle gradlew gradlew.bat buildSrc build-logic \
+            build.gradle.kts settings.gradle.kts gradle.properties; then
             echo "app=false" >> "$GITHUB_OUTPUT"
             echo "No Android sources changed: the Android jobs below will skip their build steps."
           else
@@ -948,7 +955,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, backend, firestore-rules, android, android-static, release-apk, secret-scan, hygiene, postgres-money]
+    needs: [changes, backend, firestore-rules, android, android-static, release-apk, release-config-cache, secret-scan, hygiene, postgres-money]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
