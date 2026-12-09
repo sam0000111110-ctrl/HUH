@@ -419,6 +419,17 @@ export function computeExactAgeFromDob(dobInput, nowMs = Date.now()) {
   };
 }
 
+/**
+ * Ten distinct people reporting one account inside seven days, not counting dismissed reports. The
+ * window is a week because a pile-on repeats: a group whose first wave did not land comes back the
+ * next day, and a 24-hour window would miss it. Thirty days would keep disputes moderation already
+ * saw accumulating toward a ban nobody re-examined.
+ */
+export const REPORT_THRESHOLD_BAN = Object.freeze({
+  distinctReporters: 10,
+  windowMs: 7 * 24 * 60 * 60 * 1000
+});
+
 const VALID_USER_STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'BANNED']);
 const VALID_ADMIN_ROLES = new Set(['NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER']);
 
@@ -667,6 +678,9 @@ export class MemoryLedgerStore {
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
     this.broadcastSessions = new Map(); // streamId -> session record
     this.underageDeviceLocks = new Map(); // deviceHash -> { uid, dobSubmitted, reason, lockedAtMs }
+    this.userDevices = new Map(); // `${deviceHash}:${uid}` -> { deviceHash, uid, lastSeenAtMs }
+    this.deviceBans = new Map(); // `${deviceHash}:${uid}` -> { deviceHash, uid, reason, reportId, bannedAtMs, liftedAtMs, liftedBy }
+    this.banAppeals = new Map(); // appealId -> { id, uid, kind, statement, status, createdAtMs, decidedAtMs, decidedBy, decisionNote }
     this.moderationReports = new Map();
     // Buyer-initiated refund requests for paid media, waiting for an admin decision.
     this.paidMediaRefundRequests = new Map();
@@ -4055,6 +4069,18 @@ export class MemoryLedgerStore {
         externalReportedAtMs: null
       };
       this.moderationReports.set(id, report);
+      // The threshold is evaluated on every filing, in the same lock as the insert, so the tenth
+      // distinct report cannot race a check that ran before it. A ban here is the account plus the
+      // devices it has been seen on, and the audit row says which and why.
+      if (report.targetUserId) {
+        const distinctReporters = this._countDistinctReportersAgainstSync(
+          report.targetUserId,
+          nowMs - REPORT_THRESHOLD_BAN.windowMs
+        );
+        if (distinctReporters >= REPORT_THRESHOLD_BAN.distinctReporters) {
+          report.thresholdBan = this._applyReportThresholdBanSync(report.targetUserId, id, nowMs, distinctReporters);
+        }
+      }
       return { ...report };
     });
   }
@@ -4075,6 +4101,202 @@ export class MemoryLedgerStore {
   // Distinct people one account has filed a safety report about in a rolling window. The urgent lane
   // is never refused, but thirty safety reports about thirty different people in one hour is a
   // different signal from one person reporting one thing, and the queue needs to see which it is.
+  /**
+   * Distinct people who reported this account inside the window, not counting reports moderation
+   * dismissed. A dismissed report is moderation saying the report was wrong, so counting it would let
+   * a group manufacture a ban out of rejected reports.
+   */
+  async countDistinctReportersAgainst({ targetUid, sinceMs = 0 } = {}) {
+    return this._withLock(() => this._countDistinctReportersAgainstSync(targetUid, sinceMs));
+  }
+
+  _countDistinctReportersAgainstSync(targetUid, sinceMs = 0) {
+    const reporters = new Set();
+    for (const r of this.moderationReports.values()) {
+      if (String(r.targetUserId || '') !== String(targetUid || '')) continue;
+      if (String(r.status || '') === 'DISMISSED') continue;
+      if (Number(r.createdAtMs || 0) < Number(sinceMs || 0)) continue;
+      reporters.add(String(r.reporterUid));
+    }
+    return reporters.size;
+  }
+
+  /**
+   * The device an account has been seen on. There was no durable record of this before the report
+   * threshold needed one, which is why "bans the device" could not be enforced: the only device
+   * table was the underage lock, and an account that never submitted an age check had no device on
+   * file at all.
+   */
+  async recordDeviceForUser({ uid, deviceId = null, atMs = null } = {}) {
+    const deviceHash = hashDeviceId(deviceId);
+    if (!deviceHash || !uid) return { recorded: false };
+    const nowMs = atMs === null ? this.now() : Number(atMs);
+    return this._withLock(() => {
+      // One row per device and account, upserted on the last time it was seen: not an event log, and
+      // a row per request or per day would be one. Keying by the pair is what lets a phone carry two
+      // accounts without one person's ban becoming the other person's.
+      this.userDevices.set(`${deviceHash}:${uid}`, { deviceHash, uid: String(uid), lastSeenAtMs: nowMs });
+      return { recorded: true, deviceHash };
+    });
+  }
+
+  /**
+   * The ban is a mark on one account's use of one device, not a mark on the device: a phone can
+   * carry several accounts, and the other people on it did nothing. So this asks about the pair.
+   */
+  async isDeviceBanned({ uid, deviceId = null } = {}) {
+    const deviceHash = hashDeviceId(deviceId);
+    if (!deviceHash || !uid) return false;
+    return this._withLock(() => {
+      const ban = this.deviceBans.get(`${deviceHash}:${uid}`);
+      return Boolean(ban && !ban.liftedAtMs);
+    });
+  }
+
+  /**
+   * The threshold, applied. Reaching it bans the account and every device it has been seen on, and
+   * records why in the audit trail; nothing here expires, and only a granted appeal lifts it.
+   */
+  async applyReportThresholdBan({ targetUid, reportId = null, atMs = null } = {}) {
+    const nowMs = atMs === null ? this.now() : Number(atMs);
+    return this._withLock(() => {
+      const sinceMs = nowMs - REPORT_THRESHOLD_BAN.windowMs;
+      const distinctReporters = this._countDistinctReportersAgainstSync(targetUid, sinceMs);
+      return this._applyReportThresholdBanSync(targetUid, reportId, nowMs, distinctReporters);
+    });
+  }
+
+  _applyReportThresholdBanSync(targetUid, reportId, nowMs, distinctReporters) {
+    {
+      if (distinctReporters < REPORT_THRESHOLD_BAN.distinctReporters) {
+        return { applied: false, distinctReporters };
+      }
+      const { user } = this._ensureUserSync({ uid: targetUid });
+      if (String(user.status || '').toUpperCase() === 'BANNED') {
+        return { applied: false, distinctReporters, alreadyBanned: true };
+      }
+      try {
+        this._applyUserStatusSync({
+          reviewerUid: 'system_report_threshold',
+          targetUid,
+          status: 'BANNED',
+          reason: 'AUTO_REPORT_THRESHOLD'
+        });
+      } catch (err) {
+        // An account that outranks the automatic decision is not banned by it: the refusal is
+        // recorded so a moderator sees the threshold was reached and by whom it had to be decided.
+        this._auditSync({
+          actorUid: 'system_report_threshold',
+          action: 'REPORT_THRESHOLD_BAN_REFUSED',
+          targetId: targetUid,
+          details: { distinctReporters, windowMs: REPORT_THRESHOLD_BAN.windowMs, reportId, error: err?.code || String(err?.message || err) }
+        });
+        return { applied: false, distinctReporters, refused: err?.code || 'REFUSED' };
+      }
+      const bannedDevices = [];
+      for (const rec of this.userDevices.values()) {
+        if (String(rec.uid) !== String(targetUid)) continue;
+        const deviceHash = rec.deviceHash;
+        this.deviceBans.set(`${deviceHash}:${targetUid}`, {
+          deviceHash,
+          uid: String(targetUid),
+          reason: 'AUTO_REPORT_THRESHOLD',
+          reportId,
+          bannedAtMs: nowMs,
+          liftedAtMs: null,
+          liftedBy: null
+        });
+        bannedDevices.push(deviceHash);
+      }
+      this._auditSync({
+        actorUid: 'system_report_threshold',
+        action: 'REPORT_THRESHOLD_BAN',
+        targetId: targetUid,
+        details: { distinctReporters, windowMs: REPORT_THRESHOLD_BAN.windowMs, reportId, devicesBanned: bannedDevices.length }
+      });
+      return { applied: true, distinctReporters, devicesBanned: bannedDevices.length };
+    }
+  }
+
+  /** An appeal is the only way back: nothing lifts the ban on its own. */
+  async fileBanAppeal({ uid, statement = '' } = {}) {
+    const nowMs = this.now();
+    return this._withLock(() => {
+      for (const appeal of this.banAppeals.values()) {
+        if (String(appeal.uid) === String(uid) && appeal.status === 'PENDING') return { ...appeal, duplicate: true };
+      }
+      const appeal = {
+        id: `apl_${crypto.randomUUID()}`,
+        uid: String(uid),
+        kind: 'REPORT_THRESHOLD_BAN',
+        statement: String(statement || '').slice(0, 4000),
+        status: 'PENDING',
+        createdAtMs: nowMs,
+        decidedAtMs: null,
+        decidedBy: null,
+        decisionNote: null
+      };
+      this.banAppeals.set(appeal.id, appeal);
+      this._auditSync({
+        actorUid: String(uid),
+        action: 'MODERATION_APPEAL_FILED',
+        targetId: String(uid),
+        details: { appealId: appeal.id, kind: appeal.kind }
+      });
+      return { ...appeal };
+    });
+  }
+
+  async listBanAppeals({ status = 'PENDING' } = {}) {
+    return this._withLock(() =>
+      Array.from(this.banAppeals.values())
+        .filter((a) => (status === 'ALL' ? true : a.status === status))
+        .sort((a, b) => Number(a.createdAtMs) - Number(b.createdAtMs))
+        .map((a) => ({ ...a }))
+    );
+  }
+
+  async decideBanAppeal({ appealId, reviewerUid, grant, note = '' } = {}) {
+    const nowMs = this.now();
+    return this._withLock(() => {
+      const appeal = this.banAppeals.get(appealId);
+      if (!appeal) throw new CallEngineError('APPEAL_NOT_FOUND', 'الطلب غير موجود', 404);
+      if (appeal.status !== 'PENDING') throw new CallEngineError('APPEAL_ALREADY_DECIDED', 'تم البت في الطلب', 409);
+      appeal.status = grant ? 'GRANTED' : 'REFUSED';
+      appeal.decidedAtMs = nowMs;
+      appeal.decidedBy = String(reviewerUid || '');
+      appeal.decisionNote = String(note || '');
+      const liftedDevices = [];
+      if (grant) {
+        const { user } = this._ensureUserSync({ uid: appeal.uid });
+        if (String(user.status || '').toUpperCase() === 'BANNED') {
+          user.status = 'ACTIVE';
+          user.statusReason = null;
+          user.statusUpdatedAtMs = nowMs;
+          user.statusUpdatedBy = String(reviewerUid || '');
+          user.updatedAtMs = nowMs;
+        }
+        // Exactly what the threshold ban set: the marks it created for this account, and nothing
+        // else. An underage lock, a suspension for another reason, or another account's mark on the
+        // same phone are all left where they are.
+        for (const [key, ban] of this.deviceBans) {
+          if (String(ban.uid) !== String(appeal.uid)) continue;
+          if (ban.liftedAtMs || ban.reason !== 'AUTO_REPORT_THRESHOLD') continue;
+          ban.liftedAtMs = nowMs;
+          ban.liftedBy = String(reviewerUid || '');
+          liftedDevices.push(ban.deviceHash);
+        }
+      }
+      this._auditSync({
+        actorUid: String(reviewerUid || ''),
+        action: grant ? 'MODERATION_APPEAL_GRANTED' : 'MODERATION_APPEAL_REFUSED',
+        targetId: appeal.uid,
+        details: { appealId, devicesLifted: liftedDevices.length, note: appeal.decisionNote }
+      });
+      return { ...appeal, devicesLifted: liftedDevices.length };
+    });
+  }
+
   async countUrgentTargetsSince({ reporterUid, sinceMs } = {}) {
     return this._withLock(() => {
       const targets = new Set();
@@ -8845,7 +9067,16 @@ export class PostgresLedgerStore {
       [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority, Boolean(lowTrust)]
     );
     const inserted = Array.isArray(res.rows) ? res.rows[0] : null;
-    if (inserted) return this._mapModerationReport(inserted);
+    if (inserted) {
+      const report = this._mapModerationReport(inserted);
+      // Same rule as the memory store: the filing that reaches the threshold bans the account and
+      // marks the devices it has been seen on, and the audit row says which and why.
+      if (report.targetUserId) {
+        const thresholdBan = await this.applyReportThresholdBan({ targetUid: report.targetUserId, reportId: report.id });
+        if (thresholdBan.applied || thresholdBan.refused || thresholdBan.alreadyBanned) report.thresholdBan = thresholdBan;
+      }
+      return report;
+    }
     // The open report won the race: hand it back so a double tap is still one queue entry.
     const existing = await this.pool.query(
       `SELECT * FROM moderation_reports
@@ -8860,6 +9091,155 @@ export class PostgresLedgerStore {
     const open = Array.isArray(existing.rows) ? existing.rows[0] : null;
     if (open) return { ...this._mapModerationReport(open), duplicate: true };
     throw new CallEngineError('REPORT_WRITE_FAILED', 'تعذر حفظ البلاغ', 500);
+  }
+
+  /**
+   * Distinct people who reported this account inside the window, not counting dismissed reports. The
+   * Postgres twin of the memory count; the threshold that acts on it is `applyReportThresholdBan`.
+   */
+  async countDistinctReportersAgainst({ targetUid, sinceMs = 0 } = {}) {
+    const res = await this.pool.query(
+      `SELECT count(DISTINCT reporter_uid)::int AS n FROM moderation_reports
+        WHERE target_user_id = $1 AND status <> 'DISMISSED' AND created_at >= to_timestamp($2::double precision / 1000)`,
+      [String(targetUid || ''), Number(sinceMs) || 0]
+    );
+    return Number((res.rows || [])[0]?.n) || 0;
+  }
+
+  /** One row per device, upserted on last_seen_ms, hash only - the same hashing the age path uses. */
+  async recordDeviceForUser({ uid, deviceId = null, atMs = null } = {}) {
+    const deviceHash = hashDeviceId(deviceId);
+    if (!deviceHash || !uid) return { recorded: false };
+    const nowMs = atMs === null ? this.now() : Number(atMs);
+    await this.pool.query(
+      `INSERT INTO user_devices (device_hash, uid, last_seen_ms) VALUES ($1,$2,$3)
+       ON CONFLICT (device_hash, uid) DO UPDATE SET last_seen_ms = EXCLUDED.last_seen_ms`,
+      [deviceHash, String(uid), nowMs]
+    );
+    return { recorded: true, deviceHash };
+  }
+
+  /** The ban is a mark on one account's use of one device, so it asks about the pair. */
+  async isDeviceBanned({ uid, deviceId = null } = {}) {
+    const deviceHash = hashDeviceId(deviceId);
+    if (!deviceHash || !uid) return false;
+    const res = await this.pool.query(
+      `SELECT 1 FROM moderation_device_bans WHERE device_hash = $1 AND uid = $2 AND lifted_at IS NULL LIMIT 1`,
+      [deviceHash, String(uid)]
+    );
+    return Boolean((res.rows || []).length);
+  }
+
+  /**
+   * The threshold, applied: the account is banned and every device it has been seen on is marked for
+   * that account. Nothing expires; only a granted appeal lifts it.
+   */
+  async applyReportThresholdBan({ targetUid, reportId = null, atMs = null } = {}) {
+    const nowMs = atMs === null ? this.now() : Number(atMs);
+    const distinctReporters = await this.countDistinctReportersAgainst({ targetUid, sinceMs: nowMs - REPORT_THRESHOLD_BAN.windowMs });
+    if (distinctReporters < REPORT_THRESHOLD_BAN.distinctReporters) return { applied: false, distinctReporters };
+    const target = String(targetUid || '');
+    const before = await this.pool.query(`SELECT status FROM users WHERE uid = $1`, [target]);
+    const currentStatus = String((before.rows || [])[0]?.status || '').toUpperCase();
+    if (currentStatus === 'BANNED') return { applied: false, distinctReporters, alreadyBanned: true };
+    try {
+      await this.setUserStatus({ reviewerUid: 'system_report_threshold', targetUid: target, status: 'BANNED', reason: 'AUTO_REPORT_THRESHOLD' });
+    } catch (err) {
+      await this.pool.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'REPORT_THRESHOLD_BAN_REFUSED',$2,$3)`,
+        ['system_report_threshold', target, JSON.stringify({ distinctReporters, windowMs: REPORT_THRESHOLD_BAN.windowMs, reportId, error: err?.code || String(err?.message || err) })]
+      );
+      return { applied: false, distinctReporters, refused: err?.code || 'REFUSED' };
+    }
+    const marked = await this.pool.query(
+      `INSERT INTO moderation_device_bans (device_hash, uid, reason, report_id, banned_at)
+       SELECT device_hash, uid, 'AUTO_REPORT_THRESHOLD', $2, NOW() FROM user_devices WHERE uid = $1
+       ON CONFLICT (device_hash, uid) DO UPDATE
+         SET reason = EXCLUDED.reason, report_id = EXCLUDED.report_id, banned_at = NOW(), lifted_at = NULL, lifted_by = NULL
+       RETURNING device_hash`,
+      [target, reportId]
+    );
+    const devicesBanned = (marked.rows || []).length;
+    await this.pool.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'REPORT_THRESHOLD_BAN',$2,$3)`,
+      ['system_report_threshold', target, JSON.stringify({ distinctReporters, windowMs: REPORT_THRESHOLD_BAN.windowMs, reportId, devicesBanned })]
+    );
+    return { applied: true, distinctReporters, devicesBanned };
+  }
+
+  /** An appeal is the only way back: nothing lifts the ban on its own. */
+  async fileBanAppeal({ uid, statement = '' } = {}) {
+    const nowMs = this.now();
+    const target = String(uid || '');
+    const open = await this.pool.query(`SELECT * FROM moderation_appeals WHERE uid = $1 AND status = 'PENDING' LIMIT 1`, [target]);
+    const existing = (open.rows || [])[0];
+    if (existing) return { ...this._mapBanAppeal(existing), duplicate: true };
+    const id = `apl_${crypto.randomUUID()}`;
+    const res = await this.pool.query(
+      `INSERT INTO moderation_appeals (id, uid, kind, statement, status, created_at) VALUES ($1,$2,'REPORT_THRESHOLD_BAN',$3,'PENDING',NOW()) RETURNING *`,
+      [id, target, String(statement || '').slice(0, 4000)]
+    );
+    await this.pool.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'MODERATION_APPEAL_FILED',$2,$3)`,
+      [target, target, JSON.stringify({ appealId: id, kind: 'REPORT_THRESHOLD_BAN' })]
+    );
+    return this._mapBanAppeal((res.rows || [])[0]);
+  }
+
+  async listBanAppeals({ status = 'PENDING' } = {}) {
+    const res = status === 'ALL'
+      ? await this.pool.query(`SELECT * FROM moderation_appeals ORDER BY created_at ASC LIMIT 200`)
+      : await this.pool.query(`SELECT * FROM moderation_appeals WHERE status = $1 ORDER BY created_at ASC LIMIT 200`, [status]);
+    return (res.rows || []).map((r) => this._mapBanAppeal(r));
+  }
+
+  async decideBanAppeal({ appealId, reviewerUid, grant, note = '' } = {}) {
+    const current = await this.pool.query(`SELECT * FROM moderation_appeals WHERE id = $1`, [appealId]);
+    const appeal = (current.rows || [])[0];
+    if (!appeal) throw new CallEngineError('APPEAL_NOT_FOUND', 'الطلب غير موجود', 404);
+    if (String(appeal.status) !== 'PENDING') throw new CallEngineError('APPEAL_ALREADY_DECIDED', 'تم البت في الطلب', 409);
+    const decided = await this.pool.query(
+      `UPDATE moderation_appeals SET status = $1, decided_at = NOW(), decided_by = $2, decision_note = $3
+        WHERE id = $4 AND status = 'PENDING' RETURNING *`,
+      [grant ? 'GRANTED' : 'REFUSED', String(reviewerUid || ''), String(note || ''), appealId]
+    );
+    let devicesLifted = 0;
+    if (grant) {
+      await this.pool.query(
+        `UPDATE users SET status = 'ACTIVE', status_reason = NULL, status_updated_at = $2, status_updated_by = $3, updated_at = NOW()
+          WHERE uid = $1 AND status = 'BANNED'`,
+        [appeal.uid, this.now(), String(reviewerUid || '')]
+      );
+      // Exactly what the threshold ban set: the marks it created for this account. An underage lock,
+      // a suspension for another reason, or another account's mark on the same phone stay as they are.
+      const lifted = await this.pool.query(
+        `UPDATE moderation_device_bans SET lifted_at = NOW(), lifted_by = $2
+          WHERE uid = $1 AND lifted_at IS NULL AND reason = 'AUTO_REPORT_THRESHOLD' RETURNING device_hash`,
+        [appeal.uid, String(reviewerUid || '')]
+      );
+      devicesLifted = (lifted.rows || []).length;
+    }
+    await this.pool.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+      [String(reviewerUid || ''), grant ? 'MODERATION_APPEAL_GRANTED' : 'MODERATION_APPEAL_REFUSED', appeal.uid,
+        JSON.stringify({ appealId, devicesLifted, note: String(note || '') })]
+    );
+    return { ...this._mapBanAppeal((decided.rows || [])[0] || appeal), devicesLifted };
+  }
+
+  _mapBanAppeal(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      uid: row.uid,
+      kind: row.kind,
+      statement: row.statement,
+      status: row.status,
+      createdAtMs: row.created_at ? new Date(row.created_at).getTime() : null,
+      decidedAtMs: row.decided_at ? new Date(row.decided_at).getTime() : null,
+      decidedBy: row.decided_by || null,
+      decisionNote: row.decision_note || null
+    };
   }
 
   async countReporterReportsToday({ reporterUid, nowMs = null } = {}) {

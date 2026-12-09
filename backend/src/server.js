@@ -227,6 +227,11 @@ const MONEY_ROUTES = new Set([
   '/api/match/join'
 ]);
 
+// How often the ledger's record of which account uses which device is refreshed. The row is an
+// upsert keyed by the device hash, so this throttles writes, not rows.
+const DEVICE_SEEN_REFRESH_MS = 60 * 60 * 1000;
+const deviceSeenAt = new Map();
+
 export function createCallServer({
   env = process.env,
   engine = null,
@@ -1268,7 +1273,31 @@ export function createCallServer({
         }
       }
 
-      assertAccountActive(gateState.user);
+      // A ban is a mark on the account and on the devices it has been seen on. The appeal route is
+      // the one door that stays open for a banned account: an appeal a banned person cannot reach is
+      // not an appeal. Nothing else is exempt, and the exemption applies only while the account is
+      // actually BANNED, so a deleted or suspended account gets no new lane out of it.
+      // Exact method and path, nothing wider: no prefix, no "anything under /api/moderation".
+      const appealPath = method === 'POST' && pathname === '/api/moderation/appeal';
+      const bannedAccount = String(gateState.user?.status || '').toUpperCase() === 'BANNED';
+      const appealExempt = appealPath && bannedAccount;
+      const requestDeviceId = req.headers['x-device-id'] || null;
+      if (requestDeviceId) {
+        // One row per device, refreshed at most hourly per process: this records which account last
+        // used a device, it is not an event log, and a write per request would be a write per request.
+        const seenKey = `${gateState.user.uid}:${requestDeviceId}`;
+        if (Date.now() - (deviceSeenAt.get(seenKey) || 0) >= DEVICE_SEEN_REFRESH_MS) {
+          deviceSeenAt.set(seenKey, Date.now());
+          await activeLedger.recordDeviceForUser({ uid: gateState.user.uid, deviceId: requestDeviceId }).catch(() => null);
+        }
+        if (!appealExempt && (await activeLedger.isDeviceBanned({ uid: gateState.user.uid, deviceId: requestDeviceId }).catch(() => false))) {
+          return sendJson(res, 403, {
+            error: 'DEVICE_BANNED',
+            message: 'هذا الحساب محظور على هذا الجهاز. يمكنك تقديم طلب مراجعة من صفحة الاستئناف.'
+          });
+        }
+      }
+      if (!appealExempt) assertAccountActive(gateState.user);
 
       // A token minted before the account signed out is refused once revocation is on. auth_time is
       // when the person actually authenticated, so a token captured before the sign-out carries an
@@ -1733,6 +1762,44 @@ export function createCallServer({
       // ==========================================================
       // Moderation Reports, User Blocking & Account Deletion
       // ==========================================================
+      // The appeal a banned account can reach. It is exempt from the account gate above for exactly
+      // one case - the account is BANNED - and it is the only route that is.
+      if (method === 'POST' && pathname === '/api/moderation/appeal') {
+        const body = await readJsonBody(req);
+        // The appeal's own field and nothing else. A status, a role or a device id in this body is
+        // ignored rather than honoured: this is the one door open to a banned account, and it opens
+        // onto a review request, not onto anything that could change the decision.
+        const appeal = await activeLedger.fileBanAppeal({
+          uid: user.uid,
+          statement: typeof body.statement === 'string' ? body.statement : ''
+        });
+        return sendJson(res, 200, { appeal });
+      }
+
+      if (method === 'GET' && pathname === '/api/admin/moderation/appeals') {
+        assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+        const appeals = await activeLedger.listBanAppeals({ status: parsedUrl.searchParams.get('status') || 'PENDING' });
+        return sendJson(res, 200, { appeals });
+      }
+
+      const appealDecideMatch = pathname.match(/^\/api\/admin\/moderation\/appeals\/([^/]+)\/decide$/);
+      if (method === 'POST' && appealDecideMatch) {
+        assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.REPORTS_MODERATION);
+        const body = await readJsonBody(req);
+        // No default: granting an appeal lifts a ban, so the decision has to be named, not inferred
+        // from a missing field.
+        if (body.grant !== true && body.grant !== false) {
+          return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'حدّد القرار: grant صحيح أو خطأ' });
+        }
+        const decided = await activeLedger.decideBanAppeal({
+          appealId: decodeURIComponent(appealDecideMatch[1]),
+          reviewerUid: user.uid,
+          grant: body.grant === true,
+          note: body.note || ''
+        });
+        return sendJson(res, 200, { appeal: decided });
+      }
+
       if (method === 'POST' && pathname === '/api/reports') {
         const body = await readJsonBody(req);
         // The spam cap lives here and only here. In the store it also refused the emergency stream
