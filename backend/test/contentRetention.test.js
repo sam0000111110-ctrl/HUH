@@ -354,3 +354,40 @@ test('the audit row carries the query failures, not just the response body', asy
   assert.deepEqual(rows[0].details.queryFailures.map((f) => f.collectionId), ['streams']);
   assert.equal(rows[0].details.queryFailures[0].reason, 'QUERY_FAILED');
 });
+
+test('a queued account cleanup that has used its attempts is marked for a human, not retried for ever', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_capped', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 8,
+    lastError: 'the collection-group query kept failing'
+  });
+  const bridge = fakeBridge({ docs });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  assert.equal(summary.needsHuman, 1, 'the capped row is counted as needing a human');
+  const row = docs.get('content_purge_queue/ACCOUNT_CONTENT_RETRY_capped');
+  assert.ok(row, 'the row is kept: a row that disappears is worse than one that retries');
+  assert.equal(row.status, 'NEEDS_HUMAN');
+  assert.equal(row.attempts, 9, 'the count that ended it is recorded');
+  assert.equal(row.lastError, 'the collection-group query kept failing', 'and the last error it saw');
+  assert.ok(docs.has('messages/m3'), 'the capped row did not run a cleanup');
+});
+
+test('a queued account cleanup under the cap still runs', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_under', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 7
+  });
+  const bridge = fakeBridge({ docs });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  assert.equal(summary.purged, 1, 'the row under the cap is still retried');
+  assert.ok(!docs.has('messages/m3'));
+  assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_under'));
+});

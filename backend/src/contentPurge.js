@@ -29,6 +29,9 @@ import {
 
 const PURGE_LOG_COLLECTION = 'content_purge_log';
 
+/** How many sweeps a failed account-content cleanup may have before a human is asked. */
+export const MAX_ACCOUNT_RETRY_ATTEMPTS = 8;
+
 /**
  * One pass over the queue. Never throws.
  *
@@ -84,6 +87,19 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
     const attempts = Number(fields.attempts || 0) + 1;
 
     if (kind === PURGE_KIND_ACCOUNT_RETRY) {
+      // A row that keeps failing would otherwise retry for ever. Past this many sweeps it stops being
+      // retried and is marked for a human with the count and the last error it saw: a row that
+      // disappears is worse than one that retries, and one that retries for ever is worse than both.
+      if (attempts > MAX_ACCOUNT_RETRY_ATTEMPTS) {
+        summary.needsHuman = (summary.needsHuman || 0) + 1;
+        await markNeedsHuman({
+          adminBridge,
+          path,
+          attempts,
+          lastError: String(fields.lastError || fields.error || '')
+        });
+        continue;
+      }
       if (!reports.ok) {
         summary.deferred += 1;
         await markAttempt({ adminBridge, path, attempts, dryRun });
@@ -98,14 +114,14 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
         }
         if (result.errors > 0) {
           summary.failed += 1;
-          await markAttempt({ adminBridge, path, attempts, dryRun });
+          await markAttempt({ adminBridge, path, attempts, dryRun, lastError: `${result.errors} error(s) in the cleanup` });
           continue;
         }
         summary.purged += 1;
         if (!dryRun) await adminBridge.deleteDocument({ path });
-      } catch {
+      } catch (err) {
         summary.errors += 1;
-        await markAttempt({ adminBridge, path, attempts, dryRun });
+        await markAttempt({ adminBridge, path, attempts, dryRun, lastError: err?.message || String(err) });
       }
       continue;
     }
@@ -169,16 +185,42 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
   return summary;
 }
 
-async function markAttempt({ adminBridge, path, attempts, dryRun }) {
+async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = null }) {
   if (dryRun || typeof adminBridge?.setDocument !== 'function') return;
   try {
     await adminBridge.setDocument({
       path,
       merge: true,
-      fields: { attempts, lastAttemptAt: new Date().toISOString() }
+      fields: {
+        attempts,
+        lastAttemptAt: new Date().toISOString(),
+        ...(lastError ? { lastError: String(lastError).slice(0, 500) } : {})
+      }
     });
   } catch {
     // The row keeps its old attempt count; the work is still queued, which is what matters.
+  }
+}
+
+/**
+ * The row has used its attempts. Keep it, and say why it stopped: a human reading the queue needs the
+ * count and the last error, and nothing should quietly delete work that never finished.
+ */
+async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
+  if (typeof adminBridge?.setDocument !== 'function') return;
+  try {
+    await adminBridge.setDocument({
+      path,
+      merge: true,
+      fields: {
+        status: 'NEEDS_HUMAN',
+        attempts,
+        lastAttemptAt: new Date().toISOString(),
+        ...(lastError ? { lastError: String(lastError).slice(0, 500) } : {})
+      }
+    });
+  } catch {
+    // The row stays queued and keeps retrying, which is the old behaviour rather than a lost row.
   }
 }
 
