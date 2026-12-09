@@ -1,3 +1,4 @@
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { takedownPaidMedia } from '../src/paidMediaTakedown.js';
@@ -44,7 +45,7 @@ const baseFields = {
 
 test('an admin takedown does not delete the object a client-written mediaUri names', async () => {
   const h = harness({ fields: { ...baseFields, mediaUri: url(VICTIM) } });
-  await takedownPaidMedia({ adminBridge: h.adminBridge, fetchImpl: h.fetchImpl, chatId: CHAT, messageId: MSG });
+  await takedownPaidMedia({ adminBridge: h.adminBridge, fetchImpl: h.fetchImpl, chatId: CHAT, messageId: MSG, ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }), actorUid: 'admin_1' });
   assert.equal(h.removed().includes(VICTIM), false, `deleted ${JSON.stringify(h.removed())}`);
   assert.equal(h.removed().includes(OWN), true, 'the seller\'s own object still goes');
 });

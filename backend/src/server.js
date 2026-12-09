@@ -3401,7 +3401,11 @@ export function createCallServer({
               adminBridge,
               fetchImpl,
               chatId: resolved.chatId,
-              messageId: resolved.messageId
+              messageId: resolved.messageId,
+              ledger: activeLedger,
+              actorUid: user.uid,
+              source: 'REPORT_RESOLVED_REMOVE_MEDIA',
+              extraDetails: { reportId: resolved.id || null }
             });
             if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
               try {
@@ -3494,7 +3498,11 @@ export function createCallServer({
               adminBridge,
               fetchImpl,
               chatId: privateChatIdFor(pending.buyerUid, pending.sellerUid),
-              messageId: pending.messageId
+              messageId: pending.messageId,
+              ledger: activeLedger,
+              actorUid: user.uid,
+              source: 'REFUND_DECISION_POLICY_VIOLATION',
+              extraDetails: { refundRequestId: requestId }
             }).catch((err) => {
               if (err && err.code === 'MEDIA_NOT_FOUND') return { alreadyRemoved: true };
               throw err;
@@ -3573,7 +3581,15 @@ export function createCallServer({
           if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
             return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
           }
-          const result = await takedownPaidMedia({ adminBridge, fetchImpl, chatId, messageId });
+          const result = await takedownPaidMedia({
+            adminBridge,
+            fetchImpl,
+            chatId,
+            messageId,
+            ledger: activeLedger,
+            actorUid: user.uid,
+            source: 'ADMIN_PAID_MEDIA_TAKEDOWN'
+          });
           // Removing the content is moderation's call; moving the money is not. A moderator takes
           // the image down and the refund waits for someone who holds PAYOUTS_REVIEW.
           if (featureFlags.takedownRefundEnabled && !hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
@@ -3670,6 +3686,7 @@ export function createCallServer({
               details: updatedSample.details || '',
               decision: body.decision,
               sellerUid: updatedSample.userUid || '',
+              sampleId: updatedSample.id || '',
               // The confirmation is the whole event: takedown, tombstone and every buyer refunded -
               // but only for a caller who may move money. A moderator confirms the violation and the
               // image goes; the refund waits for someone who holds PAYOUTS_REVIEW, and the answer

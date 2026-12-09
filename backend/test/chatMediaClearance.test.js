@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { resolveChatMediaReview, isChatMediaCleared } from '../src/chatMediaClearance.js';
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
@@ -310,13 +311,20 @@ test('an admin confirmation takes a flagged image off sale', async () => {
     bucket: BUCKET,
     details: `chat=${CHAT};message=m1;stage=UPLOAD`,
     decision: 'CONFIRMED',
-    sellerUid: 'seller'
+    sellerUid: 'seller',
+    // The confirmation removes content, and a removal needs a ledger now: the cascade writes the
+    // audit row and refuses to act without one.
+    ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }),
+    actorUid: 'admin_1'
   });
   assert.equal(res.cleared, false);
   assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
   assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
-  assert.equal(removed.length, 1);
-  assert.match(removed[0], /^DELETE /);
+  // The exact gated path, not a substring: the delivered copy of the same message ends in the same
+  // file name, so a substring match stays green even when the gated object is never deleted. The
+  // cascade's extra deletes are allowed; this one is required.
+  const deletes = removed.filter((u) => u.startsWith('DELETE ')).map((u) => decodeURIComponent(u));
+  assert.equal(deletes.some((u) => u.endsWith(`/o/paid_media/${CHAT}/seller/m1.jpg`)), true, JSON.stringify(deletes));
 });
 
 test('an object overwritten after it was cleared cannot be bought', async () => {
@@ -338,4 +346,83 @@ test('an object overwritten after it was cleared cannot be bought', async () => 
   } finally {
     await s.close();
   }
+});
+
+test('a confirmation whose removal failed writes no half-removal and can be retried', async () => {
+  const CHAT = 'uidBuyer1_uidSeller1';
+  const MSG = 'msg_paid_1';
+  // The audit row is written by the removal itself. If the removal fails (an audit write that
+  // throws, say) the object and the tombstone must not go ahead anyway: that is exactly the state
+  // this work exists to prevent - content gone, nothing recorded, and the review reporting success.
+  const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } });
+  const store = new Map(Object.entries({
+    [`private_chats/${CHAT}/protected/${MSG}`]: { senderId: 'uidSeller1', mediaStoragePath: `paid_media/${CHAT}/uidSeller1/${MSG}.jpg` },
+    [`private_chats/${CHAT}/messages/${MSG}`]: { senderId: 'uidSeller1', hasPaidMedia: true }
+  }));
+  const deleted = [];
+  const bridge = {
+    getStorageBucket: () => 'huh-test.appspot.com',
+    getAccessTokenForScope: async () => 'scoped_tok',
+    getDocument: async ({ path }) => {
+      const doc = store.get(String(path).replace(/^\/+/, ''));
+      return doc ? { configured: true, exists: true, fields: doc } : { configured: true, exists: false, fields: {} };
+    },
+    setDocument: async ({ path, fields }) => { const k = String(path).replace(/^\/+/, ''); store.set(k, { ...(store.get(k) || {}), ...fields }); return { ok: true }; },
+    deleteDocument: async ({ path }) => { store.delete(String(path).replace(/^\/+/, '')); return { ok: true }; }
+  };
+  const fetchImpl = async (url, init = {}) => {
+    if (String(init.method || 'GET').toUpperCase() === 'DELETE') deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const failing = { recordModerationTakedownAudit: async () => { throw new Error('audit backend down'); } };
+
+  const out = await resolveChatMediaReview({
+    adminBridge: bridge,
+    fetchImpl,
+    bucket: 'huh-test.appspot.com',
+    details: `chat=${CHAT};message=${MSG}`,
+    decision: 'CONFIRMED',
+    sellerUid: 'uidSeller1',
+    ledger: failing,
+    actorUid: 'admin_1'
+  });
+  assert.equal(out.applied, false, JSON.stringify(out));
+  assert.equal(out.reason, 'TAKEDOWN_FAILED', 'the failure is reported, not swallowed');
+  // The removal itself may already have deleted the bytes - that is the probe's documented
+  // remove-then-record window, and the retry below closes it. What must not happen is the review
+  // finishing: the clearance document stays, so the image is not sold again and the admin retries.
+  assert.equal((await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' })).length, 0, 'nothing was recorded');
+
+  // The retry with a working ledger completes the same review.
+  const retry = await resolveChatMediaReview({
+    adminBridge: bridge, fetchImpl, bucket: 'huh-test.appspot.com',
+    details: `chat=${CHAT};message=${MSG}`, decision: 'CONFIRMED', sellerUid: 'uidSeller1',
+    ledger, actorUid: 'admin_1'
+  });
+  assert.equal(retry.applied, true, JSON.stringify(retry));
+  const rows = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
+  assert.equal(rows.length, 1, 'one row for the removal that happened');
+});
+
+test('a confirmation with no ledger refuses to remove anything', async () => {
+  const docs = fixtures();
+  const bridge = fakeBridge({ docs });
+  const removed = [];
+  const fetchImpl = async (url, opts = {}) => {
+    removed.push(`${opts.method || 'GET'} ${String(url).split('?')[0]}`);
+    return { ok: true, status: 204, text: async () => '', json: async () => ({}) };
+  };
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    fetchImpl,
+    bucket: BUCKET,
+    details: `chat=${CHAT};message=m1`,
+    decision: 'CONFIRMED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.applied, false, JSON.stringify(res));
+  assert.equal(res.reason, 'LEDGER_REQUIRED', 'the caller is told why, not given a removal');
+  assert.deepEqual(removed, [], 'nothing was deleted');
+  assert.equal(bridge.store.has(`private_chats/${CHAT}/protected/m1`), true, 'the payload is untouched');
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/messages/m1`)?.mediaRemovedByModeration, undefined, 'and the message is not tombstoned');
 });
