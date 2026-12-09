@@ -204,7 +204,19 @@ export function createWalletRoutes({
       if (isPaidMedia) {
         assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
       }
-      const activeStream = body.streamId ? realtimeEngine.getStream(body.streamId) : null;
+      // The server decides what a gift is attributed to. `getStream` answers only a stream that is
+      // LIVE, so a body `streamId` that does not resolve is refused here, before any charge: filed
+      // against another host's stream it would poison every per-stream total read off
+      // `gift_events.stream_id` and the ledger reference, and there is no live room for the gift to
+      // belong to in the first place.
+      const requestedStreamId = String(body.streamId || '').trim();
+      const activeStream = requestedStreamId ? realtimeEngine.getStream(requestedStreamId) : null;
+      if (requestedStreamId && !activeStream) {
+        return sendJson(res, 409, {
+          error: 'STREAM_NOT_LIVE',
+          message: 'البث ده مش شغال، مينفعش تتبعت هدية عليه.'
+        });
+      }
       const resolvedRecipient = body.recipientUid || activeStream?.hostUid || '';
       const result = await activeLedger.sendGiftAtomic({
         senderUid: user.uid,
@@ -213,9 +225,14 @@ export function createWalletRoutes({
         giftName: body.giftName,
         coinsCost: body.coinsCost,
         idempotencyKey: clientKey(user.uid, body.idempotencyKey),
-        streamId: body.streamId || null
+        // The resolved stream's own id, never the body value: the room a gift is filed against is
+        // the room the server found live, not the one the client named.
+        streamId: activeStream ? activeStream.id : null
       });
-      if (activeStream && !result.duplicate) {
+      // The stream's diamond counter is the host's earnings for gifts the host received. A gift a
+      // viewer sends to someone else in the room is still attributed to the room, but it must not
+      // credit the host's counter with coins the host never got.
+      if (activeStream && resolvedRecipient === activeStream.hostUid && !result.duplicate) {
         realtimeEngine.recordStreamGift({
           streamId: activeStream.id,
           coinsCost: result.coinsCost
