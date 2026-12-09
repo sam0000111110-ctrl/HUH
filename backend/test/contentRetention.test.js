@@ -391,3 +391,22 @@ test('a queued account cleanup under the cap still runs', async () => {
   assert.ok(!docs.has('messages/m3'));
   assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_under'));
 });
+
+test('two queued rows for one account run one cleanup, and both rows finish', async () => {
+  const docs = baseDocs();
+  for (const collectionId of ['messages', 'private_chats']) {
+    docs.set(`content_purge_queue/ACCOUNT_CONTENT_RETRY_${collectionId}`, {
+      kind: 'ACCOUNT_CONTENT_RETRY',
+      status: 'PENDING',
+      uid: USER,
+      reason: 'QUERY_FAILED',
+      collectionId
+    });
+  }
+  const bridge = fakeBridge({ docs });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  assert.equal(summary.accounts, 1, 'one cleanup for the account, not one per row');
+  assert.equal(summary.purged, 2, 'and both rows finish');
+  assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_messages'));
+  assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_private_chats'));
+});

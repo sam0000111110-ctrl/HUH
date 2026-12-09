@@ -72,6 +72,7 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
   const reports = await readOpenReportedStreams({ adminBridge });
   const storage = { bucket: '', accessToken: null };
 
+  const rows = [];
   for (const path of paths) {
     summary.examined += 1;
     let doc = null;
@@ -83,49 +84,81 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
     }
     if (!doc || doc.exists === false) continue; // already finished
     const fields = doc.fields || {};
-    const kind = String(fields.kind || '');
-    const attempts = Number(fields.attempts || 0) + 1;
+    rows.push({
+      path,
+      fields,
+      kind: String(fields.kind || ''),
+      attempts: Number(fields.attempts || 0) + 1
+    });
+  }
 
-    if (kind === PURGE_KIND_ACCOUNT_RETRY) {
+  // One cleanup per account per sweep. A deleted account can have a row per collection, and running
+  // the whole cleanup once per row walked the same account's documents once per row. The rows still
+  // move independently: a row that is purged is deleted, one that fails keeps its own count.
+  const retryByUid = new Map();
+  const otherRows = [];
+  for (const row of rows) {
+    if (row.kind !== PURGE_KIND_ACCOUNT_RETRY) {
+      otherRows.push(row);
+      continue;
+    }
+    const uid = String(row.fields.uid || '');
+    if (!retryByUid.has(uid)) retryByUid.set(uid, []);
+    retryByUid.get(uid).push(row);
+  }
+
+  for (const [uid, group] of retryByUid) {
+    const live = [];
+    for (const row of group) {
       // A row that keeps failing would otherwise retry for ever. Past this many sweeps it stops being
       // retried and is marked for a human with the count and the last error it saw: a row that
       // disappears is worse than one that retries, and one that retries for ever is worse than both.
-      if (attempts > MAX_ACCOUNT_RETRY_ATTEMPTS) {
+      if (row.attempts > MAX_ACCOUNT_RETRY_ATTEMPTS) {
         summary.needsHuman = (summary.needsHuman || 0) + 1;
         await markNeedsHuman({
           adminBridge,
-          path,
-          attempts,
-          lastError: String(fields.lastError || fields.error || '')
+          path: row.path,
+          attempts: row.attempts,
+          lastError: String(row.fields.lastError || row.fields.error || '')
         });
-        continue;
+      } else {
+        live.push(row);
       }
-      if (!reports.ok) {
-        summary.deferred += 1;
-        await markAttempt({ adminBridge, path, attempts, dryRun });
-        continue;
-      }
-      try {
-        const result = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: String(fields.uid || '') });
-        if (result.deferredForUnknownReports > 0) {
-          summary.deferred += 1;
-          await markAttempt({ adminBridge, path, attempts, dryRun });
-          continue;
-        }
-        if (result.errors > 0) {
-          summary.failed += 1;
-          await markAttempt({ adminBridge, path, attempts, dryRun, lastError: `${result.errors} error(s) in the cleanup` });
-          continue;
-        }
-        summary.purged += 1;
-        if (!dryRun) await adminBridge.deleteDocument({ path });
-      } catch (err) {
-        summary.errors += 1;
-        await markAttempt({ adminBridge, path, attempts, dryRun, lastError: err?.message || String(err) });
-      }
+    }
+    if (live.length === 0) continue;
+    if (!reports.ok) {
+      summary.deferred += live.length;
+      for (const row of live) await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun });
       continue;
     }
+    try {
+      summary.accounts = (summary.accounts || 0) + 1;
+      const result = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid });
+      if (result.deferredForUnknownReports > 0) {
+        summary.deferred += live.length;
+        for (const row of live) await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun });
+        continue;
+      }
+      if (result.errors > 0) {
+        summary.failed += live.length;
+        for (const row of live) {
+          await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: `${result.errors} error(s) in the cleanup` });
+        }
+        continue;
+      }
+      summary.purged += live.length;
+      if (!dryRun) {
+        for (const row of live) await adminBridge.deleteDocument({ path: row.path });
+      }
+    } catch (err) {
+      summary.errors += 1;
+      for (const row of live) {
+        await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: err?.message || String(err) });
+      }
+    }
+  }
 
+  for (const { path, fields, kind, attempts } of otherRows) {
     if (kind !== PURGE_KIND_OPEN_REPORT && kind !== PURGE_KIND_MESSAGE_MEDIA) {
       // An unknown kind cannot be finished by this build. Leave it for a human rather than
       // deleting a row whose work was never done.
