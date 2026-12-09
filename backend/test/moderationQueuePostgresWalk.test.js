@@ -15,6 +15,7 @@ import pg from 'pg';
 import { PostgresLedgerStore } from '../src/ledgerStore.js';
 import { decodeAdminCursor, nextAdminCursor } from '../src/adminPaging.js';
 import { loadMigrations, runMigrations } from '../src/migrator.js';
+import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -90,8 +91,7 @@ test('a real database walks the moderation queue across the low-trust band witho
       assert.equal(new Set(keys).size, 5, `page size ${limit}: each report appears exactly once`);
     }
   } finally {
-    if (pool) await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});
+    await closePoolAndDropDatabase({ admin, pool, name }).catch((err) => { throw err; });
     await admin.end().catch(() => {});
   }
 });

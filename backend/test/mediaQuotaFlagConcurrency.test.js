@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { PostgresLedgerStore } from '../src/ledgerStore.js';
 import { runMigrations } from '../src/migrator.js';
+import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -52,8 +53,7 @@ test('two sweeps at the same instant file one open media-quota report', { skip, 
       'a second open media-quota report for the same account is refused by the index'
     );
   } finally {
-    if (pool) await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});
+    await closePoolAndDropDatabase({ admin, pool, name }).catch((err) => { throw err; });
     await admin.end().catch(() => {});
   }
 });
