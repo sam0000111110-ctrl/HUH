@@ -106,11 +106,81 @@ export async function getMigrationStatus(pool, { migrationsDir = DEFAULT_MIGRATI
   }
 }
 
+/**
+ * Repairs that run before any migration, because a migration can fail on data a bug left behind.
+ *
+ * A unique index cannot be created while the duplicates it forbids are still in the table, and this
+ * runner stops at the first failure - so a database that dies inside 029 never reaches a later file
+ * that would have cleaned the rows up. The cleanup has to run before the loop, not after it.
+ *
+ * Every repair here is idempotent, does nothing at all when the table it reads does not exist yet
+ * (a fresh database, where the repair runs before the table is created), and reports what it changed
+ * so the boot can say so: a silent rewrite of rows a person will later read in the moderation queue
+ * is not something anyone could reconstruct afterwards.
+ */
+export const PRE_MIGRATION_REPAIRS = [
+  {
+    // Two sweeps at the same instant, or two server instances, both saw no open MEDIA_QUOTA report
+    // for an account and both inserted one. 029's unique index refuses to be created while those
+    // rows are there, so the database cannot finish migrating until they are reconciled.
+    name: 'duplicate_open_media_quota_reports',
+    async run(client) {
+      const table = await client.query(`SELECT to_regclass('public.moderation_reports') AS name`);
+      if (!table.rows[0]?.name) return { repaired: 0, targets: [], skipped: 'table_missing' };
+      const result = await client.query(`
+        WITH ranked AS (
+          SELECT id,
+                 report_type,
+                 target_user_id,
+                 row_number() OVER (
+                   PARTITION BY report_type, target_user_id
+                   ORDER BY created_at DESC, id DESC
+                 ) AS position
+            FROM moderation_reports
+           WHERE status = 'PENDING_REVIEW'
+             AND target_user_id IS NOT NULL
+        )
+        UPDATE moderation_reports AS r
+           SET status = 'DISMISSED',
+               reviewed_at = COALESCE(r.reviewed_at, NOW()),
+               details = r.details || ' | auto-repaired at boot: duplicate open report for this target, the newest row was kept'
+         WHERE r.id IN (SELECT id FROM ranked WHERE position > 1)
+        RETURNING r.report_type, r.target_user_id
+      `);
+      return {
+        repaired: result.rowCount,
+        targets: result.rows.map((row) => ({ reportType: row.report_type, targetUserId: row.target_user_id }))
+      };
+    }
+  }
+];
+
+export async function runPreMigrationRepairs(
+  client,
+  { repairs = PRE_MIGRATION_REPAIRS, quiet = process.env.NODE_ENV === 'test' } = {}
+) {
+  const results = [];
+  for (const repair of repairs) {
+    const outcome = await repair.run(client);
+    results.push({ name: repair.name, ...outcome });
+    if (outcome.repaired > 0 && !quiet) {
+      const where = outcome.targets.map((t) => `${t.reportType}:${t.targetUserId}`).join(', ');
+      console.warn(
+        `[migrator] repaired ${outcome.repaired} row(s) before migrating (${repair.name}): ${where}`
+      );
+    }
+  }
+  return results;
+}
+
 export async function runMigrations(pool, { migrationsDir = DEFAULT_MIGRATIONS_DIR } = {}) {
   const migrations = loadMigrations(migrationsDir);
   const client = await pool.connect();
   try {
     await ensureMigrationsTable(client);
+    // Before the loop: a migration that a duplicate row would fail can only be rescued by work that
+    // has already run when it is reached.
+    const repairs = await runPreMigrationRepairs(client);
     const existingRes = await client.query(
       `SELECT version, filename, checksum FROM schema_migrations ORDER BY version ASC`
     );
@@ -164,7 +234,8 @@ export async function runMigrations(pool, { migrationsDir = DEFAULT_MIGRATIONS_D
       ok: true,
       total: migrations.length,
       applied: appliedNow,
-      skipped
+      skipped,
+      repairs
     };
   } finally {
     client.release();

@@ -63,6 +63,8 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 `backend/migrations/` is the authoritative schema: a deploy applies those files in order, and nothing else. `backend/sql/schema.sql` is the parity reference - one file that describes the same database - and it is not what a deploy runs. The two must match: `backend/test/schemaDrift.test.js` fails when a table, column or index exists in one and not the other, so drift shows up in review instead of on a fresh database.
 
+Before the set runs, the runner repairs the one kind of leftover row that would stop it: duplicate open `MEDIA_QUOTA` reports for one target, which a read-then-insert left behind and which 029's unique index refuses. The newest open row per target is kept, the rest are dismissed with the reason in `details`, and the boot logs how many rows it repaired and for which targets (`[migrator] repaired N row(s) before migrating`). A database with nothing to reconcile pays one query, and a second boot repairs nothing.
+
 Migrations, applied in filename order, each `NNN_description.sql`:
 
 ```
