@@ -206,7 +206,8 @@ function createStatefulPgHarness() {
       q.includes('CREATE INDEX IF NOT EXISTS moderation_reports_open_low_trust_idx') ||
       q.includes('CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx') ||      q.includes('ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source') ||
       q.includes('ADD COLUMN IF NOT EXISTS revenue_micros') ||
-      q.includes('ALTER TABLE payout_requests ADD COLUMN IF NOT EXISTS cancelled_at')
+      q.includes('ALTER TABLE payout_requests ADD COLUMN IF NOT EXISTS cancelled_at') ||
+      q.includes('CREATE TABLE IF NOT EXISTS payout_destinations')
     ) {
       if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
         state.triggers.add('trg_ledger_entries_immutable');
@@ -920,10 +921,32 @@ function createStatefulPgHarness() {
       const rows = state.payouts.filter((p) => (q.includes('WHERE p.uid = $1') ? p.uid === params[0] : true));
       return { rowCount: rows.length, rows: rows.map((p) => ({ ...p, deleted_at: null })) };
     }
+    // A payout destination belongs to the account, and the parity fixtures never confirm one, so a
+    // request is the first unverified one. The write handlers are here for the approval and admin
+    // paths; the fixtures' destinations live in this harness's own state, not in the real table.
+    if (q.startsWith('SELECT * FROM payout_destinations WHERE uid = $1')) {
+      const row = state.destinations?.get(params[0]);
+      return row ? { rowCount: 1, rows: [{ ...row }] } : { rowCount: 0, rows: [] };
+    }
+    if (q.includes('INSERT INTO payout_destinations')) {
+      const [uid, holder, bank, encrypted, masked, by] = params;
+      const row = {
+        uid,
+        bank_account_holder: holder,
+        bank_name: bank,
+        iban_encrypted: encrypted,
+        iban_masked: masked,
+        confirmed_at: new Date().toISOString(),
+        confirmed_by: by
+      };
+      if (!state.destinations) state.destinations = new Map();
+      state.destinations.set(uid, row);
+      return { rowCount: 1, rows: q.includes('RETURNING *') ? [{ ...row }] : [] };
+    }
     if (q === 'SELECT * FROM payout_requests') {
       return { rowCount: state.payouts.length, rows: state.payouts.map((p) => ({ ...p })) };
     }
-    if (q.startsWith('SELECT p.*, u.display_name FROM payout_requests')) {
+    if (q.startsWith('SELECT p.*, u.display_name, u.deleted_at, d.')) {
       const rows = (q.includes('WHERE p.uid = $1') ? state.payouts.filter((p) => p.uid === params[0]) : state.payouts)
         .map((p) => ({ ...p, display_name: state.users.get(p.uid)?.display_name || '' }));
       return { rowCount: rows.length, rows };

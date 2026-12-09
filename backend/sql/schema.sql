@@ -230,6 +230,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_payout_request_client_key
 -- Per-user payout history (migration 007).
 CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (uid, created_at DESC);
 
+-- The destination a human confirmed for an account (migration 034). A payout request cannot name a
+-- different holder, bank or account number; a change goes through the admin route, which needs the
+-- payout-review permission and a reason, and leaves an audit row naming both masked destinations.
+CREATE TABLE IF NOT EXISTS payout_destinations (
+    uid TEXT PRIMARY KEY,
+    bank_account_holder TEXT NOT NULL,
+    bank_name TEXT NOT NULL,
+    iban_encrypted TEXT NOT NULL,
+    iban_masked TEXT NOT NULL,
+    confirmed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    confirmed_by TEXT
+);
+
 CREATE TABLE IF NOT EXISTS age_verifications (
     uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
     display_name TEXT NOT NULL DEFAULT '',

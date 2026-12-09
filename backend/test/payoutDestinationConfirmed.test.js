@@ -1,0 +1,289 @@
+// A payout can be redirected by anyone who can post the body, because the request carries the
+// holder, the bank and the account number and nothing compares them with what the account already
+// uses. The baseline is the destination a human confirmed by approving or paying a request; a change
+// is an admin action with the payout-review permission, a stored reason, and an audit row naming
+// both destinations in masked form.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+
+const BANK_KEY = 'b'.repeat(64);
+const IBAN_A = 'EG380019000500000000263180002';
+const IBAN_B = 'EG380019000500000000263180999';
+const NOW = 1_760_000_000_000;
+
+function makeLedger() {
+  const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY }, nowProvider: () => NOW, payoutHoldMs: 0 });
+  seedLedgerAdminRolesSync(ledger, { fin_1: 'FINANCE_ADMIN', agency_1: 'AGENCY_MANAGER' });
+  const { user, wallet } = ledger._ensureUserSync({ uid: 'host_1' });
+  user.ageVerified = true;
+  user.ageVerificationStatus = 'VERIFIED';
+  user.isHost = true;
+  user.hostStatus = 'APPROVED';
+  wallet.hostEarningsCoins = 5_000;
+  wallet.hostEarningsWithdrawableCoins = 5_000;
+  wallet.totalEarnedCoins = 5_000;
+  return ledger;
+}
+
+async function requestPayout(ledger, iban, extra = {}) {
+  return ledger.createPayoutRequest({
+    uid: 'host_1',
+    amountCoins: 500,
+    payoutMethod: 'BANK_TRANSFER',
+    bankAccountHolder: 'هدى أحمد',
+    bankName: 'بنك مصر',
+    ibanOrAccount: iban,
+    ...extra
+  });
+}
+
+async function confirmFirstDestination(ledger, iban) {
+  const created = await requestPayout(ledger, iban);
+  // Approve, then pay: PAID is only reachable from APPROVED, which is the order the owner set.
+  await ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: created.request.id, decision: 'APPROVED' });
+  await ledger.reviewPayoutRequest({
+    reviewerUid: 'fin_1',
+    requestId: created.request.id,
+    decision: 'PAID',
+    paymentReference: 'SWIFT-1'
+  });
+  return created.request.id;
+}
+
+test('the first request with no confirmed destination is allowed and audited as unverified', async () => {
+  const ledger = makeLedger();
+  await requestPayout(ledger, IBAN_A);
+  const logs = await ledger.getAuditLogs({ action: 'CREATE_PAYOUT_REQUEST' });
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].details.destinationVerified, false, 'the trail says this destination was never confirmed');
+});
+
+test('a request that names a different destination is refused once one was confirmed', async () => {
+  const ledger = makeLedger();
+  await confirmFirstDestination(ledger, IBAN_A);
+
+  await assert.rejects(
+    () => requestPayout(ledger, IBAN_B),
+    (err) => {
+      assert.equal(err.code, 'PAYOUT_DESTINATION_CHANGED');
+      assert.equal(err.statusCode, 409);
+      return true;
+    }
+  );
+
+  const refused = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CHANGE_REFUSED' });
+  assert.equal(refused.length, 1, 'the attempt is written down');
+  assert.ok(refused[0].details.confirmedMasked, 'with the confirmed destination in masked form');
+  assert.ok(refused[0].details.requestedMasked, 'and the one the body asked for');
+  assert.notEqual(refused[0].details.confirmedMasked, refused[0].details.requestedMasked);
+
+  // The same destination still goes through: this refuses changes, not payouts.
+  const same = await requestPayout(ledger, IBAN_A);
+  assert.equal(same.request.status, 'PENDING_REVIEW');
+});
+
+test('an approval establishes the baseline, and the same destination never reads as a change', async () => {
+  const ledger = makeLedger();
+  await confirmFirstDestination(ledger, IBAN_A);
+  const changed = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CHANGED' });
+  const confirmed = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CONFIRMED' });
+  assert.equal(changed.length, 0, 'the first approval confirms, it does not change');
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0].actorUid, 'fin_1', 'the row names the reviewer who confirmed it');
+});
+
+test('the admin change needs the payout-review permission, a reason, and leaves both destinations', async () => {
+  const ledger = makeLedger();
+  await confirmFirstDestination(ledger, IBAN_A);
+
+  await assert.rejects(
+    () => ledger.setConfirmedPayoutDestination({
+      actorUid: 'agency_1', uid: 'host_1',
+      bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B
+    }),
+    (err) => err.code === 'PAYOUT_DESTINATION_REASON_REQUIRED' && err.statusCode === 400
+  );
+
+  const result = await ledger.setConfirmedPayoutDestination({
+    actorUid: 'fin_1', uid: 'host_1',
+    bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B,
+    reason: 'العميلة غيّرت حسابها البنكي وأرسلت كشفاً'
+  });
+  assert.ok(result.destination.ibanMasked);
+  assert.equal(result.destination.ibanMasked.includes(IBAN_B), false, 'the masked form is not the number');
+
+  const rows = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CHANGED' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].actorUid, 'fin_1');
+  assert.equal(rows[0].targetId, 'host_1');
+  assert.ok(rows[0].details.previousMasked, 'the old destination is in the row');
+  assert.ok(rows[0].details.newMasked, 'and the new one');
+  assert.ok(rows[0].details.reason, 'with the reason that was given');
+
+  // After the change, the new destination is the one that is accepted.
+  const created = await requestPayout(ledger, IBAN_B);
+  assert.equal(created.request.status, 'PENDING_REVIEW');
+  await assert.rejects(
+    () => requestPayout(ledger, IBAN_A),
+    (err) => err.code === 'PAYOUT_DESTINATION_CHANGED'
+  );
+});
+
+test('the admin route refuses an operator without the payout-review permission', async () => {
+  const ledger = makeLedger();
+  const env = {
+    NODE_ENV: 'test',
+    LIVEKIT_URL: 'wss://livekit.test.invalid',
+    LIVEKIT_API_KEY: 'lk_key',
+    LIVEKIT_API_SECRET: 'lk_secret_12345678901234567890',
+    BANK_ENCRYPTION_KEY: BANK_KEY,
+    PAYOUTS_ENABLED: 'true',
+    PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
+  };
+  const tokens = {
+    'session:agency': { uid: 'agency_1', name: 'Agency', email: 'a@huh.app', isAdmin: true, adminRole: 'AGENCY_MANAGER' },
+    'session:finance': { uid: 'fin_1', name: 'Finance', email: 'f@huh.app', isAdmin: true, adminRole: 'FINANCE_ADMIN' }
+  };
+  const { server } = createCallServer({ env, ledger, tokenVerifier: async (t) => tokens[t] || null });
+  const base = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
+  const post = async (token, body) => {
+    const res = await fetch(`${base}/api/admin/users/host_1/payout-destination`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body)
+    });
+    return { status: res.status, json: await res.json().catch(() => ({})) };
+  };
+  try {
+    const denied = await post('session:agency', {
+      bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B, reason: 'محاولة'
+    });
+    assert.equal(denied.status, 403, JSON.stringify(denied.json));
+
+    const allowed = await post('session:finance', {
+      bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B, reason: 'كشف حساب موقّع'
+    });
+    assert.equal(allowed.status, 200, JSON.stringify(allowed.json));
+    assert.ok(allowed.json.destination.ibanMasked);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('the admin queue says whether the destination is the confirmed one', async () => {
+  const ledger = makeLedger();
+  const first = await requestPayout(ledger, IBAN_A);
+  const before = await ledger.listPayoutRequests({ uid: 'host_1', isAdmin: true });
+  const firstView = before.find((r) => r.id === first.request.id);
+  assert.equal(firstView.destinationVerified, false, 'a first payout shows the reviewer that nobody has confirmed this destination');
+
+  await ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: first.request.id, decision: 'APPROVED' });
+  await ledger.reviewPayoutRequest({
+    reviewerUid: 'fin_1', requestId: first.request.id, decision: 'PAID', paymentReference: 'SWIFT-1'
+  });
+  const second = await requestPayout(ledger, IBAN_A);
+  const after = await ledger.listPayoutRequests({ uid: 'host_1', isAdmin: true });
+  const secondView = after.find((r) => r.id === second.request.id);
+  assert.equal(secondView.destinationVerified, true, 'and once one is confirmed, the queue says so');
+});
+
+// The production path is Postgres. The refusal is written on a separate connection because the
+// transaction it refuses is rolled back; that is the part a memory-store test cannot prove.
+import { createLedgerStore } from '../src/ledgerStore.js';
+import { encryptSensitiveField, maskAccountNumber } from '../src/cryptoFields.js';
+
+const PG_URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
+const pgSkip = PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
+
+test('Postgres: a payout request cannot redirect money to a different destination', { skip: pgSkip }, async () => {
+  const store = await createLedgerStore({
+    ...process.env,
+    DATABASE_URL: PG_URL,
+    NODE_ENV: 'test',
+    BANK_ENCRYPTION_KEY: BANK_KEY,
+    PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
+  });
+  const uid = `payout_dest_${process.pid}_${Date.now().toString(36)}`;
+  try {
+    await store.ensureUser({ uid, displayName: 'Huda' });
+    await store.pool.query(
+      `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_by)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [uid, 'هدى أحمد', 'بنك مصر', encryptSensitiveField(IBAN_A, store.bankKey), maskAccountNumber(IBAN_A), 'fin_1']
+    );
+    const request = (iban) => store.createPayoutRequest({
+      uid,
+      amountCoins: 500,
+      payoutMethod: 'BANK_TRANSFER',
+      bankAccountHolder: 'هدى أحمد',
+      bankName: 'بنك مصر',
+      ibanOrAccount: iban
+    });
+
+    await assert.rejects(
+      () => request(IBAN_B),
+      (err) => err.code === 'PAYOUT_DESTINATION_CHANGED' && err.statusCode === 409
+    );
+    const refused = await store.pool.query(
+      `SELECT details FROM audit_logs WHERE action = 'PAYOUT_DESTINATION_CHANGE_REFUSED' AND target_id = $1`,
+      [uid]
+    );
+    assert.equal(refused.rowCount, 1, 'the attempt survives the rollback it describes');
+    assert.ok(refused.rows[0].details.requestedMasked, 'and names the destination that was asked for');
+
+    await store.setConfirmedPayoutDestination({
+      actorUid: 'fin_1',
+      uid,
+      bankAccountHolder: 'هدى أحمد',
+      bankName: 'بنك مصر',
+      ibanOrAccount: IBAN_B,
+      reason: 'كشف حساب موقّع من العميلة'
+    });
+    const changed = await store.pool.query(
+      `SELECT details FROM audit_logs WHERE action = 'PAYOUT_DESTINATION_CHANGED' AND target_id = $1`,
+      [uid]
+    );
+    assert.equal(changed.rowCount, 1);
+    assert.equal(changed.rows[0].details.previousMasked, maskAccountNumber(IBAN_A), 'the old destination is in the row');
+    assert.ok(changed.rows[0].details.reason);
+
+    // The queue flag is the reviewer's signal, so it is asserted on rows written directly: creating a
+    // real Postgres request needs settled earnings this fixture does not have, and the create path is
+    // covered above and in the memory-store cases. One row matches the confirmed destination, one
+    // names the old one; different statuses because only one request per account may be open.
+    const sameId = `pdest_same_${uid}`;
+    const otherId = `pdest_other_${uid}`;
+    await store.pool.query(
+      `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method,
+         bank_account_holder, bank_name, iban_or_account, iban_masked, status)
+       VALUES ($1,$2,500,500,'BANK_TRANSFER',$3,$4,$5,$6,'PENDING_REVIEW'),
+              ($7,$2,500,500,'BANK_TRANSFER',$3,$4,$8,$9,'REJECTED')`,
+      [sameId, uid, 'هدى أحمد', 'بنك مصر', encryptSensitiveField(IBAN_B, store.bankKey), maskAccountNumber(IBAN_B),
+        otherId, encryptSensitiveField(IBAN_A, store.bankKey), maskAccountNumber(IBAN_A)]
+    );
+    // The account's own queue, not the admin one: isAdmin drops the uid filter, and the shared
+    // CI database holds rows other tests encrypted with their own ephemeral key, so mapping them
+    // here would fail on their ciphertext rather than on anything this test is about.
+    const queue = await store.listPayoutRequests({ uid });
+    assert.equal(queue.find((r) => r.id === sameId)?.destinationVerified, true, 'the confirmed destination shows as verified');
+    assert.equal(queue.find((r) => r.id === otherId)?.destinationVerified, false, 'a different one shows as unverified');
+
+    // The old destination is now the one that is refused, and the new one gets past this check.
+    await assert.rejects(
+      () => request(IBAN_A),
+      (err) => err.code === 'PAYOUT_DESTINATION_CHANGED'
+    );
+    await assert.rejects(
+      () => request(IBAN_B),
+      (err) => err.code !== 'PAYOUT_DESTINATION_CHANGED'
+    );
+  } finally {
+    await store.pool.query(`DELETE FROM payout_requests WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM users WHERE uid = $1`, [uid]).catch(() => {});
+    await store.close?.();
+  }
+});

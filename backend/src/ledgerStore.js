@@ -653,6 +653,9 @@ export class MemoryLedgerStore {
     this.agencies = new Map();
     this.agencyMemberships = new Map();
     this.payoutRequests = new Map();
+    // The destination a human confirmed for each account, keyed by uid. Written only by an approval
+    // or payment of a payout request, or by the admin change route - never by a request body.
+    this.confirmedPayoutDestinations = new Map();
     this.ageVerifications = new Map();
     this.badgeLevels = DEFAULT_BADGE_LEVELS.map((l) => ({ ...l }));
     // Paid gift catalog and account ranks are data, not constants: an admin edits them at
@@ -837,6 +840,84 @@ export class MemoryLedgerStore {
     });
   }
 
+  // A payout destination is the holder's name, the bank and the account number together: any one of
+  // them changing sends the money somewhere else. Compared on the decrypted number, because the
+  // stored form is encrypted and two encryptions of the same number do not match as strings.
+  _destinationMatchesSync(confirmed, { bankAccountHolder, bankName, ibanOrAccount }) {
+    if (!confirmed) return false;
+    return String(confirmed.bankAccountHolder || '').trim() === String(bankAccountHolder || '').trim() &&
+      String(confirmed.bankName || '').trim() === String(bankName || '').trim() &&
+      String(decryptSensitiveField(confirmed.ibanOrAccount, this.bankKey) || '').trim() === String(ibanOrAccount || '').trim();
+  }
+
+  _confirmDestinationSync({ uid, actorUid, bankAccountHolder, bankName, ibanOrAccount, reason = null }) {
+    const previous = this.confirmedPayoutDestinations.get(uid) || null;
+    // Re-confirming the same destination is what an approval of an unchanged request is, and it
+    // writes no row: a trail where every approval says "changed" hides the one that did.
+    if (this._destinationMatchesSync(previous, { bankAccountHolder, bankName, ibanOrAccount })) {
+      return previous;
+    }
+    const rawIban = String(ibanOrAccount).trim();
+    const next = {
+      bankAccountHolder: String(bankAccountHolder).trim(),
+      bankName: String(bankName).trim(),
+      ibanOrAccount: encryptSensitiveField(rawIban, this.bankKey),
+      ibanMasked: maskAccountNumber(rawIban),
+      confirmedAtMs: this.now(),
+      confirmedBy: actorUid
+    };
+    this.confirmedPayoutDestinations.set(uid, next);
+    this._auditSync({
+      actorUid,
+      action: previous ? 'PAYOUT_DESTINATION_CHANGED' : 'PAYOUT_DESTINATION_CONFIRMED',
+      targetId: uid,
+      details: {
+        previousHolder: previous ? previous.bankAccountHolder : null,
+        previousBank: previous ? previous.bankName : null,
+        previousMasked: previous ? previous.ibanMasked : null,
+        newHolder: next.bankAccountHolder,
+        newBank: next.bankName,
+        newMasked: next.ibanMasked,
+        reason
+      }
+    });
+    return next;
+  }
+
+  async setConfirmedPayoutDestination({ actorUid, uid, bankAccountHolder, bankName, ibanOrAccount, reason }) {
+    return this._withLock(() => {
+      const user = this.users.get(String(uid || '').trim());
+      if (!user) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      if (!bankAccountHolder || !bankName || !ibanOrAccount) {
+        throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
+      }
+      // Required, not optional: a destination change is the one payout action whose reason nobody
+      // can reconstruct afterwards.
+      const why = String(reason || '').trim();
+      if (!why) {
+        throw new CallEngineError('PAYOUT_DESTINATION_REASON_REQUIRED', 'سبب تغيير وجهة التحويل مطلوب', 400);
+      }
+      const confirmed = this._confirmDestinationSync({
+        uid: user.uid,
+        actorUid,
+        bankAccountHolder,
+        bankName,
+        ibanOrAccount,
+        reason: why
+      });
+      return {
+        uid: user.uid,
+        destination: {
+          bankAccountHolder: confirmed.bankAccountHolder,
+          bankName: confirmed.bankName,
+          ibanMasked: confirmed.ibanMasked,
+          confirmedAtMs: confirmed.confirmedAtMs,
+          confirmedBy: confirmed.confirmedBy
+        }
+      };
+    });
+  }
+
   /**
    * Records a refused admin authentication in the audit log. A key caller that names an
    * operator the role map does not know leaves a row here before the 403 reaches them, so a
@@ -891,6 +972,14 @@ export class MemoryLedgerStore {
       // The reviewer decides on a payout for a person who may no longer have an account. The row
       // carries that state so the decision is made knowing it, instead of the queue looking normal.
       accountDeleted: Boolean(this.users.get(reqItem.uid)?.deletedAt),
+      // Whether this request's destination is the one a human confirmed for the account. False on a
+      // first payout means the reviewer is the first person to see this destination, which is the
+      // whole reason the queue carries the flag.
+      destinationVerified: this._destinationMatchesSync(this.confirmedPayoutDestinations.get(reqItem.uid) || null, {
+        bankAccountHolder: reqItem.bankAccountHolder,
+        bankName: reqItem.bankName,
+        ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey)
+      }),
       displayName: reqItem.displayName,
       amountCoins: reqItem.amountCoins,
       usdEquivalentCents: reqItem.usdEquivalentCents,
@@ -2917,6 +3006,29 @@ export class MemoryLedgerStore {
         throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
       }
 
+      // A payout destination is not part of a request: it is the account's, once a human has
+      // confirmed one. Before that, the first request sets nothing by itself - it is allowed and
+      // audited as unverified - so a new host is not locked out. After that, a body naming a
+      // different holder, bank or number is a change, and a change is not something a request can
+      // do: it is refused here with its own code, and the attempt is written down.
+      const confirmedDestination = this.confirmedPayoutDestinations.get(uid) || null;
+      if (confirmedDestination &&
+        !this._destinationMatchesSync(confirmedDestination, { bankAccountHolder, bankName, ibanOrAccount })) {
+        this._auditSync({
+          actorUid: uid,
+          action: 'PAYOUT_DESTINATION_CHANGE_REFUSED',
+          targetId: uid,
+          details: {
+            confirmedMasked: confirmedDestination.ibanMasked,
+            requestedMasked: maskAccountNumber(String(ibanOrAccount || '').trim())
+          }
+        });
+        throw new CallEngineError('PAYOUT_DESTINATION_CHANGED',
+          'بيانات الحساب البنكي تختلف عن الحساب المؤكد. تغيير وجهة التحويل يحتاج تأكيداً من الإدارة.', 409, {
+            confirmedMasked: confirmedDestination.ibanMasked
+          });
+      }
+
       const { user, wallet } = this._ensureUserSync({ uid });
       assertAdultVerified(user);
       if ((wallet.debtCoins || 0) > 0) {
@@ -3011,7 +3123,7 @@ export class MemoryLedgerStore {
         actorUid: uid,
         action: 'CREATE_PAYOUT_REQUEST',
         targetId: reqId,
-        details: { amountCoins: coins, usdEquivalentCents: usdCents, ibanMasked: masked }
+        details: { amountCoins: coins, usdEquivalentCents: usdCents, ibanMasked: masked, destinationVerified: Boolean(confirmedDestination) }
       });
 
       return { request: this._publicPayoutView(request), wallet: { ...wallet } };
@@ -3111,6 +3223,19 @@ export class MemoryLedgerStore {
       }
 
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
+
+      // An approval or a payment is a human confirming where this account's money goes. It becomes
+      // the baseline every later request is compared against, and the row names who confirmed it.
+      if (normalized === 'APPROVED' || normalized === 'PAID') {
+        this._confirmDestinationSync({
+          uid: reqItem.uid,
+          actorUid: reviewerUid,
+          bankAccountHolder: reqItem.bankAccountHolder,
+          bankName: reqItem.bankName,
+          ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey),
+          reason: null
+        });
+      }
 
       // The debt is read here, not only where the request was created: a refund can land while the
       // request waits for review, and paying earnings out to someone who owes the platform moves
@@ -5203,6 +5328,16 @@ export class PostgresLedgerStore {
       // reporting false there would tell a reviewer "live account" about a row nobody looked up.
       // null means "not looked up", false means "looked up, live", true means deleted.
       accountDeleted: Object.prototype.hasOwnProperty.call(r, 'deleted_at') ? Boolean(r.deleted_at) : null,
+      // Three states, same reason as accountDeleted: null means the query did not join the
+      // confirmed destination, false means it did and this request names a different one (or the
+      // account has none yet), true means they match.
+      destinationVerified: Object.prototype.hasOwnProperty.call(r, 'destination_iban')
+        ? Boolean(r.destination_iban) &&
+          String(r.destination_holder || '').trim() === String(r.bank_account_holder || '').trim() &&
+          String(r.destination_bank || '').trim() === String(r.bank_name || '').trim() &&
+          String(decryptSensitiveField(r.destination_iban, this.bankKey) || '').trim() ===
+            String(decryptSensitiveField(r.iban_or_account, this.bankKey) || '').trim()
+        : null,
       displayName: r.display_name || '',
       amountCoins: Number(r.amount_coins),
       freeCoinsHeld: Number(r.free_coins_held || 0),
@@ -7465,6 +7600,33 @@ export class PostgresLedgerStore {
       if (!bankAccountHolder || !bankName || !ibanOrAccount) {
         throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
       }
+      // Same rule as the memory store: a destination belongs to the account once a human confirmed
+      // one, and a request naming a different holder, bank or number is a change the request cannot
+      // make. With no confirmed destination yet, the first request is allowed and audited as
+      // unverified, so a new host is not locked out of their own money.
+      const destRes = await c.query(`SELECT * FROM payout_destinations WHERE uid = $1`, [uid]);
+      const confirmedDestination = destRes.rowCount ? destRes.rows[0] : null;
+      if (confirmedDestination) {
+        const sameDestination =
+          String(confirmedDestination.bank_account_holder || '').trim() === String(bankAccountHolder || '').trim() &&
+          String(confirmedDestination.bank_name || '').trim() === String(bankName || '').trim() &&
+          String(decryptSensitiveField(confirmedDestination.iban_encrypted, this.bankKey) || '').trim() === String(ibanOrAccount || '').trim();
+        if (!sameDestination) {
+          // Outside this transaction on purpose: the refusal rolls the transaction back, and the row
+          // recording the attempt has to survive the rollback it describes.
+          await this.pool.query(
+            `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_DESTINATION_CHANGE_REFUSED',$2,$3)`,
+            [uid, uid, JSON.stringify({
+              confirmedMasked: confirmedDestination.iban_masked,
+              requestedMasked: maskAccountNumber(String(ibanOrAccount || '').trim())
+            })]
+          );
+          throw new CallEngineError('PAYOUT_DESTINATION_CHANGED',
+            'بيانات الحساب البنكي تختلف عن الحساب المؤكد. تغيير وجهة التحويل يحتاج تأكيداً من الإدارة.', 409, {
+              confirmedMasked: confirmedDestination.iban_masked
+            });
+        }
+      }
       const { user, wallet } = await this._ensureUserTx(c, { uid });
       assertAdultVerified(user);
       if ((wallet.debtCoins || 0) > 0) {
@@ -7541,7 +7703,7 @@ export class PostgresLedgerStore {
 
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'CREATE_PAYOUT_REQUEST',$2,$3)`,
-        [uid, reqId, JSON.stringify({ amountCoins: coins, usdEquivalentCents: usdCents, ibanMasked: masked })]
+        [uid, reqId, JSON.stringify({ amountCoins: coins, usdEquivalentCents: usdCents, ibanMasked: masked, destinationVerified: Boolean(confirmedDestination) })]
       );
 
       return { request: this._mapPayoutRequest(ins.rows[0]), wallet: updatedWallet };
@@ -7600,7 +7762,10 @@ export class PostgresLedgerStore {
       where.push(`(p.created_at, p.id) < ($${tsIdx}::timestamptz, $${params.length})`);
     }
     params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
-    const sql = `SELECT p.*, u.display_name, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
+    const sql = `SELECT p.*, u.display_name, u.deleted_at, d.bank_account_holder AS destination_holder,
+      d.bank_name AS destination_bank, d.iban_encrypted AS destination_iban
+      FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid
+      LEFT JOIN payout_destinations d ON d.uid = p.uid ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`;
     const res = await this.pool.query(sql, params);
     return res.rows.map((r) => this._mapPayoutRequest(r));
   }
@@ -7691,6 +7856,36 @@ export class PostgresLedgerStore {
           throw new CallEngineError('PAYMENT_REFERENCE_ALREADY_USED', 'رقم المرجع التحويلي مسجل على طلب سحب آخر', 409, {
             requestId: clash.rows[0].id
           });
+        }
+      }
+
+      // An approval or a payment is a human confirming where this account's money goes, so it
+      // becomes the baseline every later request is compared against. The row names who confirmed
+      // it, and re-confirming the same destination writes nothing.
+      if (norm === 'APPROVED' || norm === 'PAID') {
+        const destPrev = await c.query(`SELECT * FROM payout_destinations WHERE uid = $1 FOR UPDATE`, [reqRow.uid]);
+        const previous = destPrev.rowCount ? destPrev.rows[0] : null;
+        const rawIban = decryptSensitiveField(reqRow.iban_or_account, this.bankKey);
+        const sameDestination = previous &&
+          String(previous.bank_account_holder || '').trim() === String(reqRow.bank_account_holder || '').trim() &&
+          String(previous.bank_name || '').trim() === String(reqRow.bank_name || '').trim() &&
+          String(decryptSensitiveField(previous.iban_encrypted, this.bankKey) || '').trim() === String(rawIban || '').trim();
+        if (!sameDestination) {
+          const masked = reqRow.iban_masked || maskAccountNumber(rawIban);
+          await c.query(
+            `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_at, confirmed_by)
+             VALUES ($1,$2,$3,$4,$5,NOW(),$6)
+             ON CONFLICT (uid) DO UPDATE SET bank_account_holder = EXCLUDED.bank_account_holder,
+               bank_name = EXCLUDED.bank_name, iban_encrypted = EXCLUDED.iban_encrypted,
+               iban_masked = EXCLUDED.iban_masked, confirmed_at = NOW(), confirmed_by = EXCLUDED.confirmed_by`,
+            [reqRow.uid, String(reqRow.bank_account_holder || '').trim(), String(reqRow.bank_name || '').trim(),
+              encryptSensitiveField(rawIban, this.bankKey), masked, reviewerUid]
+          );
+          await c.query(
+            `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+            [reviewerUid, previous ? 'PAYOUT_DESTINATION_CHANGED' : 'PAYOUT_DESTINATION_CONFIRMED', reqRow.uid,
+              JSON.stringify({ previousMasked: previous ? previous.iban_masked : null, newMasked: masked, reason: null })]
+          );
         }
       }
 
@@ -8774,6 +8969,62 @@ export class PostgresLedgerStore {
       [uid, JSON.stringify(details)]
     );
     return { ok: true };
+  }
+
+  async setConfirmedPayoutDestination({ actorUid, uid, bankAccountHolder, bankName, ibanOrAccount, reason }) {
+    return this._withTx(async (c) => {
+      const uRes = await c.query(`SELECT uid FROM users WHERE uid = $1`, [uid]);
+      if (uRes.rowCount === 0) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      if (!bankAccountHolder || !bankName || !ibanOrAccount) {
+        throw new CallEngineError('MISSING_BANK_DETAILS', 'بيانات الحساب البنكي/التحويل مطلوبة بالكامل', 400);
+      }
+      // Required, not optional: a destination change is the one payout action whose reason nobody
+      // can reconstruct afterwards.
+      const why = String(reason || '').trim();
+      if (!why) {
+        throw new CallEngineError('PAYOUT_DESTINATION_REASON_REQUIRED', 'سبب تغيير وجهة التحويل مطلوب', 400);
+      }
+      const prevRes = await c.query(`SELECT * FROM payout_destinations WHERE uid = $1 FOR UPDATE`, [uid]);
+      const previous = prevRes.rowCount ? prevRes.rows[0] : null;
+      const rawIban = String(ibanOrAccount).trim();
+      const view = (row) => ({
+        bankAccountHolder: row.bank_account_holder,
+        bankName: row.bank_name,
+        ibanMasked: row.iban_masked,
+        confirmedAt: row.confirmed_at,
+        confirmedBy: row.confirmed_by
+      });
+      const sameDestination = previous &&
+        String(previous.bank_account_holder || '').trim() === String(bankAccountHolder || '').trim() &&
+        String(previous.bank_name || '').trim() === String(bankName || '').trim() &&
+        String(decryptSensitiveField(previous.iban_encrypted, this.bankKey) || '').trim() === rawIban;
+      if (sameDestination) return { uid, destination: view(previous) };
+
+      const masked = maskAccountNumber(rawIban);
+      const after = await c.query(
+        `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_at, confirmed_by)
+         VALUES ($1,$2,$3,$4,$5,NOW(),$6)
+         ON CONFLICT (uid) DO UPDATE SET bank_account_holder = EXCLUDED.bank_account_holder,
+           bank_name = EXCLUDED.bank_name, iban_encrypted = EXCLUDED.iban_encrypted,
+           iban_masked = EXCLUDED.iban_masked, confirmed_at = NOW(), confirmed_by = EXCLUDED.confirmed_by
+         RETURNING *`,
+        [uid, String(bankAccountHolder).trim(), String(bankName).trim(), encryptSensitiveField(rawIban, this.bankKey), masked, actorUid]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+        [actorUid, previous ? 'PAYOUT_DESTINATION_CHANGED' : 'PAYOUT_DESTINATION_CONFIRMED', uid,
+          JSON.stringify({
+            previousHolder: previous ? previous.bank_account_holder : null,
+            previousBank: previous ? previous.bank_name : null,
+            previousMasked: previous ? previous.iban_masked : null,
+            newHolder: String(bankAccountHolder).trim(),
+            newBank: String(bankName).trim(),
+            newMasked: masked,
+            reason: why
+          })]
+      );
+      return { uid, destination: view(after.rows[0]) };
+    });
   }
 
   async getAuditLogs({ actorUid = null, action = null, targetId = null, limit = 100 } = {}) {
