@@ -117,8 +117,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // The screen-capture guard counts holders across the process; the last activity out clears
-        // it, so a holder that never disposed cannot leave FLAG_SECURE on for good.
-        ScreenCapture.reset()
+        // it, so a holder that never disposed cannot leave FLAG_SECURE on for good. A configuration
+        // change is not the last activity out: the manifest declares no configChanges, so a rotation
+        // destroys this instance and builds another, and clearing here would drop the flag for the
+        // moment between the two - on a screen that may be showing paid media.
+        if (!isChangingConfigurations) ScreenCapture.reset()
         super.onDestroy()
     }
 
