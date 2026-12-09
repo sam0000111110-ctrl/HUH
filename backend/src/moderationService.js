@@ -1,6 +1,19 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 
+/**
+ * Why a sample is not coverage. A sample that no provider annotated still carries a verdict, and
+ * the operator view has to be able to say which fault it was: a spent budget, a failing provider, a
+ * frame with nothing in it, or a deployment with no provider key at all.
+ */
+export const MODERATION_COVERAGE_REASON = Object.freeze({
+  BUDGET_CAP: 'budget_cap',
+  ACCOUNT_CAP: 'account_cap',
+  PROVIDER_ERROR: 'provider_error',
+  NO_PAYLOAD: 'no_payload',
+  UNVERIFIED_KEY_UNSET: 'unverified_key_unset'
+});
+
 export const MODERATION_STATUS = Object.freeze({
   CLEAN: 'CLEAN',
   FLAGGED: 'FLAGGED',
@@ -359,14 +372,27 @@ export class ModerationService {
     }
 
     // A sample is coverage only when a provider actually annotated something. A budget fallback, a
-    // provider error and a frame that carried no payload all reach the record as a verdict-shaped
-    // row, and counting one of them as coverage is how a room nothing is checking reads as checked.
-    const countedAsCoverage = Boolean(
-      !fallbackReason &&
-        providerName !== 'manual_fallback' &&
-        (imageBase64 || imageUrl) &&
-        String(result.details || '') !== 'NO_IMAGE_PAYLOAD'
-    );
+    // provider error, a frame that carried no payload and the local heuristic (which inspects
+    // nothing) all reach the record as a verdict-shaped row, and counting one of them as coverage is
+    // how a room nothing is checking reads as checked. The verdict is still recorded - refusing
+    // every frame would be worse - but the reason travels with it, so the unsampled view can say
+    // "this deployment has no provider key" instead of just "these rooms are unsampled".
+    let coverageReason = null;
+    if (fallbackReason) {
+      if (fallbackReason === 'ACCOUNT_MODERATION_SAMPLE_CAP_REACHED') {
+        coverageReason = MODERATION_COVERAGE_REASON.ACCOUNT_CAP;
+      } else if (String(fallbackReason).startsWith('PROVIDER_ERROR')) {
+        coverageReason = MODERATION_COVERAGE_REASON.PROVIDER_ERROR;
+      } else {
+        coverageReason = MODERATION_COVERAGE_REASON.BUDGET_CAP;
+      }
+    } else if (providerName === 'heuristic_local' || providerName === 'manual_fallback') {
+      // No provider key: the local heuristic answers CLEAN without looking at the frame.
+      coverageReason = MODERATION_COVERAGE_REASON.UNVERIFIED_KEY_UNSET;
+    } else if (!(imageBase64 || imageUrl) || String(result.details || '') === 'NO_IMAGE_PAYLOAD') {
+      coverageReason = MODERATION_COVERAGE_REASON.NO_PAYLOAD;
+    }
+    const countedAsCoverage = coverageReason === null;
 
     let status = result.verdict || MODERATION_STATUS.PENDING_MANUAL_REVIEW;
     const sampleId = `mod_${crypto.randomUUID()}`;
@@ -408,6 +434,7 @@ export class ModerationService {
       shouldQueueManualReview: status !== MODERATION_STATUS.CLEAN,
       fallbackReason,
       countedAsCoverage,
+      coverageReason,
       dailyUsage: await ledger.getModerationDailyUsage(dayKey),
       accountDailyUsage: await ledger.getModerationDailyUsageForUser(dayKey, userUid),
       sampleIntervalSeconds: this.sampleIntervalSeconds

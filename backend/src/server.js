@@ -625,6 +625,17 @@ export function createCallServer({
       ? ''
       : ' (advisory: set APP_CHECK_MODE=enforce once Play Integrity is registered in Play Console)'
   ));
+  // The stream sampler is always on, and with no provider key every frame is "scored" by the local
+  // heuristic, which inspects nothing. Said out loud at boot, once, because the alternative is a
+  // dashboard where every room reads as sampled and nothing is checking it.
+  const moderationProviderName = modService?.provider?.name || 'unknown';
+  if (moderationProviderName === 'heuristic_local') {
+    console.warn(
+      '[ayer-calls-backend] Moderation provider: heuristic_local - no image provider key is configured ' +
+        '(GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER+SIGHTENGINE_API_SECRET or OPENAI_API_KEY), so every ' +
+        'sampled frame is recorded as unverified_key_unset and no live room counts as moderated'
+    );
+  }
   const pubsubOidc = createPubsubOidcVerifier({ env, fetchImpl });
   const moneyAppCheckMode = resolveAppCheckMode({ APP_CHECK_MODE: env.APP_CHECK_MONEY_MODE });
   const server = http.createServer(async (req, res) => {
@@ -1691,6 +1702,10 @@ export function createCallServer({
         if (recentSample) {
           return sendJson(res, 200, {
             cached: true,
+            // The cached answer is the last sample a provider scored, so it is coverage by
+            // definition; saying so keeps the response shape the same as a fresh one.
+            countedAsCoverage: true,
+            coverageReason: null,
             sample: recentSample.sample,
             shouldTerminateStream: false,
             shouldQueueManualReview: false,
@@ -1713,11 +1728,15 @@ export function createCallServer({
         });
         // The server counts the frames that actually arrive, so a room whose host never publishes
         // one shows up here as unsampled instead of only on the device (H63).
-        // Only a sample a provider actually scored is coverage: a budget fallback or an empty frame
-        // still produces a verdict-shaped row, and counting one here would clear the unsampled flag
-        // on a room nothing is checking (H63).
-        if (sampleStream && sampleResult.countedAsCoverage) {
-          realtimeEngine.noteModerationSample(sampleStream.id, sampleResult.sample);
+        // Only a sample a provider actually scored is coverage: a budget fallback, an empty frame or
+        // the local heuristic (no provider key) still produces a verdict-shaped row, and counting one
+        // here would clear the unsampled flag on a room nothing is checking (H63, H163).
+        if (sampleStream) {
+          if (sampleResult.countedAsCoverage) {
+            realtimeEngine.noteModerationSample(sampleStream.id, sampleResult.sample);
+          } else if (sampleResult.coverageReason) {
+            realtimeEngine.noteModerationUnscored(sampleStream.id, sampleResult.coverageReason);
+          }
         }
         let streamEnded = false;
         if (sampleResult.shouldTerminateStream && sampleStream) {

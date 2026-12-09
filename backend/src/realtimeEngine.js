@@ -685,6 +685,8 @@ export class RealtimeBroadcastAndMatchEngine {
     if (!stream || stream.status !== 'LIVE') return false;
     stream.moderationSampleCount = (stream.moderationSampleCount || 0) + 1;
     stream.lastModerationSampleAtMs = this.now();
+    // A provider annotated this one, so whatever the last unscored frame said no longer applies.
+    stream.moderationCoverageReason = null;
     if (sample && sample.id) {
       // The last verdict is what a frame inside the interval is answered with, so it has to be
       // here rather than only in the ledger row.
@@ -698,6 +700,23 @@ export class RealtimeBroadcastAndMatchEngine {
     }
     // Sampling resumed: the room is checked again, so a later silence is a new episode.
     stream.moderationDegraded = false;
+    return true;
+  }
+
+  /**
+   * Records a frame that arrived but was not scored by a provider, and why (H163).
+   *
+   * The frame still counts as traffic - the host's sampler is working - but it is not coverage, so
+   * it must not clear the unsampled flag. What it does do is give the sweep something to say: a room
+   * whose frames are all answered by the local heuristic is a deployment with no provider key, which
+   * is a different fault from a room that sends nothing at all.
+   */
+  noteModerationUnscored(streamId, reason) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') return false;
+    stream.moderationFrameCount = (stream.moderationFrameCount || 0) + 1;
+    stream.lastModerationFrameAtMs = this.now();
+    stream.moderationCoverageReason = String(reason || 'unscored');
     return true;
   }
 
@@ -748,7 +767,10 @@ export class RealtimeBroadcastAndMatchEngine {
           ? stream.lastModerationSampleAtMs
           : null,
         unsampledForMs: now - last,
-        sampleCount: stream.moderationSampleCount || 0
+        sampleCount: stream.moderationSampleCount || 0,
+        // null means no frame arrived at all; a reason means frames arrived and were not scored.
+        coverageReason: stream.moderationCoverageReason || null,
+        framesReceived: stream.moderationFrameCount || 0
       });
     }
     return degraded;
@@ -773,6 +795,8 @@ export class RealtimeBroadcastAndMatchEngine {
         startedAtMs: stream.startedAtMs,
         lastSampleAtMs: last,
         sampleCount: stream.moderationSampleCount || 0,
+        coverageReason: stream.moderationCoverageReason || null,
+        framesReceived: stream.moderationFrameCount || 0,
         sampled: last !== null,
         degraded: stream.moderationDegraded === true,
         msSinceLastSample: now - (last ?? stream.startedAtMs)

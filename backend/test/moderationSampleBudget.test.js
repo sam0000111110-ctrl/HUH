@@ -171,6 +171,92 @@ test('an empty sample is not coverage: it spends no budget and leaves the room u
   }
 });
 
+test('a frame the local heuristic scored is not coverage, and the room says why', async () => {
+  // No provider key: the heuristic answers CLEAN without looking at the frame. The verdict is kept
+  // (refusing every frame would be worse) but the room must not read as sampled, and the sweep has
+  // to be able to name the misconfiguration rather than just calling the room unsampled.
+  const srv = await boot();
+  try {
+    const streamId = goLive(srv.realtimeEngine, 'host_1');
+    srv.nowMsRef.value += 60_000;
+    const frame = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    assert.equal(frame.status, 201);
+    assert.equal(frame.json.countedAsCoverage, false);
+    assert.equal(frame.json.coverageReason, 'unverified_key_unset');
+
+    const degraded = srv.realtimeEngine.sweepUnsampledStreams({ graceMs: 30_000 });
+    assert.equal(degraded.length, 1, 'the room is still reported as unchecked');
+    assert.equal(degraded[0].coverageReason, 'unverified_key_unset');
+    assert.equal(degraded[0].framesReceived, 1, 'the frame arrived, it just was not scored');
+
+    const watch = srv.realtimeEngine.getModerationWatchSnapshot()[0];
+    assert.equal(watch.sampled, false, 'no provider annotation means not sampled');
+    assert.equal(watch.coverageReason, 'unverified_key_unset');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a room with no frames at all says nothing rather than naming a reason', async () => {
+  const srv = await boot();
+  try {
+    goLive(srv.realtimeEngine, 'host_1');
+    srv.nowMsRef.value += 60_000;
+    const degraded = srv.realtimeEngine.sweepUnsampledStreams({ graceMs: 30_000 });
+    assert.equal(degraded.length, 1);
+    assert.equal(degraded[0].coverageReason, null, 'silence is not the same fault as an unkeyed deployment');
+    assert.equal(degraded[0].framesReceived, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a real provider annotation clears the reason and counts the room as sampled', async () => {
+  const provider = countingProvider();
+  const srv = await boot({ moderationProvider: provider });
+  try {
+    const streamId = goLive(srv.realtimeEngine, 'host_1');
+    const res = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    assert.equal(res.status, 201);
+    assert.equal(res.json.countedAsCoverage, true);
+    assert.equal(res.json.coverageReason, null);
+    const watch = srv.realtimeEngine.getModerationWatchSnapshot()[0];
+    assert.equal(watch.sampled, true);
+    assert.equal(watch.coverageReason, null);
+    assert.deepEqual(srv.realtimeEngine.sweepUnsampledStreams({ graceMs: 60_000 }), []);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('boot says out loud that the sampler has no provider key', async () => {
+  const warnings = [];
+  const original = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    const srv = await boot();
+    await srv.close();
+  } finally {
+    console.warn = original;
+  }
+  const line = warnings.find((w) => w.includes('heuristic_local'));
+  assert.ok(line, `expected a boot warning naming the misconfiguration, got: ${JSON.stringify(warnings.slice(0, 5))}`);
+  assert.ok(line.includes('unverified_key_unset'), 'the warning names what every frame will be recorded as');
+});
+
+test('boot says nothing when a provider key is configured', async () => {
+  const warnings = [];
+  const original = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    const srv = await boot({ moderationProvider: countingProvider() });
+    await srv.close();
+  } finally {
+    console.warn = original;
+  }
+  assert.equal(warnings.filter((w) => w.includes('heuristic_local')).length, 0);
+});
+
 test('the Postgres store keeps the per-account counter in its own row', {
   skip: (process.env.AUDIT_PG_URL || process.env.DATABASE_URL) ? false : 'no Postgres configured (set AUDIT_PG_URL)'
 }, async () => {
