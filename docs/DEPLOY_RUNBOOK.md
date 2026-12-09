@@ -279,6 +279,16 @@ Last check, on a phone: sign in, open Live, and post one message in a stream cha
 - **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
 - **A money route answers 500 on a fresh database** - the migrations were not applied. `npm run migrate -- --status` says what is pending.
 
+## 6. Before you push a branch
+
+`scripts/pre-push-stale-base.sh` fetches `origin/main` and exits non-zero when the branch you are on does not contain it, naming the commits it is missing:
+
+```
+./scripts/pre-push-stale-base.sh
+```
+
+Run it before any push, and always before a force-push. A branch cut before another merge carries a tree without that work, and merging it reverts it; the only other warning is someone else's files appearing in `git diff --stat origin/main`, which is easy to skim past. The script only checks and refuses - it does not rebase, build or install a hook.
+
 ## What this runbook does not cover
 
 - Provider wiring itself: `docs/PROVIDER_SETUP.md` covers Play Console, Firebase, Postgres, LiveKit and the legal pages in the order they are needed.
