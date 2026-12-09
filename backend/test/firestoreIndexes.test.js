@@ -153,6 +153,11 @@ function backendCollectionGroupQueries(sources = backendSources()) {
  */
 const COLLECTION_ID_EXCEPTIONS = [
   {
+    where: 'backend/src/contentRetention.js',
+    line: 'collectionId: failure.collectionId,',
+    why: 'not a query: this writes the failed collection\'s name into a retry row so the scrub can finish later'
+  },
+  {
     where: 'backend/src/accountDocuments.js',
     line: 'collectionId: `users/${safeUid}/${sub}`,',
     why: 'listDocuments over one account\'s own subcollection: no fieldPath, served by the automatic indexes'
