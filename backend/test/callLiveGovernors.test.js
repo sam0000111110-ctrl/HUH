@@ -8,10 +8,16 @@ import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
 const MIN = 60000;
+// A fixed instant for the whole file. These cases are about the day boundary, not about what time
+// the suite happens to run: with a live clock, a call accepted an hour ago lands in yesterday's
+// bucket whenever the suite runs in the first hour of a UTC day, and the assertions fail for one hour
+// out of every twenty-four.
+const NOW_MS = 1_760_000_000_000;
 
 function setup() {
-  const ledger = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000 });
+  const ledger = new MemoryLedgerStore({ nowProvider: () => NOW_MS });
   const srv = createCallServer({
+    nowProvider: () => NOW_MS,
     env: {
       NODE_ENV: 'test',
       LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -22,6 +28,10 @@ function setup() {
     ledger
   });
   const eng = srv.callEngine;
+  // The engine reads the wall clock for the daily and monthly buckets, so it is given a fixed one
+  // through the server. If that wiring is removed, this assertion fails before any of the boundary
+  // cases can pass by accident.
+  assert.equal(eng.now(), NOW_MS, 'the engine reads the injected clock');
   const mk = (uid) => {
     const ensured = ledger._ensureUserSync({ uid });
     ensured.user.ageVerified = true;
@@ -88,6 +98,28 @@ test('the daily limit counts the live call, so the same caller cannot start anot
   // On a build that also has the one-accepted-call-per-participant guard, that refusal arrives
   // first; either way the caller is stopped, and the minutes that stop them are the live call's.
   assert.ok(['USER_DAILY_LIMIT', 'CALL_ALREADY_IN_PROGRESS'].includes(code), `refused with ${code}`);
+});
+
+test('the UTC day boundary is tested on purpose, at a fixed instant', () => {
+  const { eng, mk } = setup();
+  const dayStart = Math.ceil(NOW_MS / 86400000) * 86400000; // a UTC midnight
+  eng.now = () => dayStart + 30 * MIN; // half past midnight
+  mk('caller_boundary'); mk('callee_boundary');
+  const call = start(eng, 'caller_boundary', 'callee_boundary');
+  call.acceptedAt = dayStart + 10 * MIN; // 00:10, twenty minutes ago
+  const stats = eng._computeUsageStats(eng.now());
+  assert.equal(Math.round(stats.userDailyMinutes.get('caller_boundary') || 0), 20, 'twenty minutes into the new day');
+
+  // And the other side of the boundary, recorded rather than endorsed: the day bucket is chosen by
+  // the day the call was accepted, so a call that started at 23:50 and is still running at 00:30
+  // counts nothing against the new day. That makes the daily limiter blind to a call spanning
+  // midnight, which is a real gap in the limiter and is reported separately; this assertion pins the
+  // behaviour so the day the bucket changes is a decision, not a surprise.
+  mk('caller_span'); mk('callee_span');
+  const span = start(eng, 'caller_span', 'callee_span');
+  span.acceptedAt = dayStart - 10 * MIN; // 23:50 yesterday
+  const afterMidnight = eng._computeUsageStats(eng.now());
+  assert.equal(Math.round(afterMidnight.userDailyMinutes.get('caller_span') || 0), 0, 'a call accepted yesterday is in yesterday\'s bucket');
 });
 
 test('once the call ends the stats use the recorded duration, not a second guess', async () => {

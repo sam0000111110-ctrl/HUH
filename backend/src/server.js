@@ -230,6 +230,10 @@ const MONEY_ROUTES = new Set([
 export function createCallServer({
   env = process.env,
   engine = null,
+  // The call engine's clock. The engine reads the wall clock for the daily and monthly buckets, so a
+  // caller that needs a fixed instant - a test about the UTC day boundary - has to be able to give it
+  // one instead of reaching into the instance after the fact.
+  nowProvider = null,
   ledger = null,
   callStore = null,
   pool = null,
@@ -277,7 +281,8 @@ export function createCallServer({
     apiKey,
     apiSecret,
     coinsPerMinute: env.CALL_MINUTE_COINS !== undefined ? Number(env.CALL_MINUTE_COINS) : 5,
-    roomCloser: (roomName) => roomClient.deleteRoom(roomName)
+    roomCloser: (roomName) => roomClient.deleteRoom(roomName),
+    ...(nowProvider ? { nowProvider } : {})
   });
 
   const realtimeEngine = realtimeEngineOverride || new RealtimeBroadcastAndMatchEngine({
