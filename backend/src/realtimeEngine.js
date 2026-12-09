@@ -67,6 +67,10 @@ export class RealtimeBroadcastAndMatchEngine {
     livekitUrl = '',
     apiKey = '',
     apiSecret = '',
+    // `roomCloser(roomName, end)` closes a LiveKit room. The second argument is what the close is
+    // for - `{ streamId, endedByRole, endedByUid }` - and a closer that does not care ignores it. It
+    // exists so an ending can be observed where it happens (the engine's own call) instead of being
+    // inferred from an HTTP answer, and so every end path reports the same shape.
     roomCloser = async () => ({ ok: true }),
     nowProvider = () => Date.now(),
     sessionRecorder = null,
@@ -909,7 +913,11 @@ export class RealtimeBroadcastAndMatchEngine {
       stream.endedByRole = systemOverride ? 'SYSTEM' : (isAdmin ? 'ADMIN' : 'HOST');
       stream.hostPendingLeaveAtMs = null;
       stream.hostLastBeatAtMs = null;
-      await Promise.resolve(this.roomCloser(stream.roomName)).catch(() => {});
+      await Promise.resolve(this.roomCloser(stream.roomName, {
+        streamId: stream.id,
+        endedByRole: stream.endedByRole ?? null,
+        endedByUid: stream.endedByUid ?? null
+      })).catch(() => {});
       if (this.sessionRecorder) {
         // Best effort: a failed stats write must never fail ending the broadcast.
         await Promise.resolve(this.sessionRecorder({
@@ -948,12 +956,20 @@ export class RealtimeBroadcastAndMatchEngine {
    * With no record there is no way to check who the host is, so only a caller that is allowed to end
    * any stream (an admin route) sets it; a host's own end leaves it false and still gets the old
    * STREAM_NOT_FOUND rather than letting anyone who knows a stream id close someone else's room.
+   *
+   * `allowNonHost` and `endedByRole` separate the two things `isAdmin` used to mean at once. Who MAY
+   * end a stream they do not host is not the same question as who the record says ended it: a viewer
+   * pulling the emergency stop may close the room, and the record has to say a viewer did it. The
+   * admin flag alone stamped `ADMIN` on those ends, which was a false sentence in the trail. A
+   * caller that passes neither keeps exactly the old behaviour.
    */
   async endBroadcastForModeration({
     streamId,
     actorUid,
     isAdmin = false,
+    allowNonHost = false,
     allowUntracked = false,
+    endedByRole = null,
     reason = 'ADMIN_MODERATION'
   }) {
     const tracked = this.streams.get(streamId);
@@ -962,9 +978,17 @@ export class RealtimeBroadcastAndMatchEngine {
         throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود', 404);
       }
       const roomName = `huh_live_${streamId}`;
-      return { tracked: false, roomName, ...(await this._closeRoomByName(roomName)) };
+      return {
+        tracked: false,
+        roomName,
+        ...(await this._closeRoomByName(roomName, {
+          streamId,
+          endedByRole: endedByRole || (isAdmin ? 'ADMIN' : 'HOST'),
+          endedByUid: String(actorUid || '') || null
+        }))
+      };
     }
-    if (!isAdmin && tracked.hostUid !== actorUid) {
+    if (!isAdmin && !allowNonHost && tracked.hostUid !== actorUid) {
       throw new CallEngineError('FORBIDDEN', 'فقط مضيف البث أو الإدارة يمكنه إغلاق الغرفة', 403);
     }
     if (tracked.status === 'LIVE') {
@@ -972,9 +996,11 @@ export class RealtimeBroadcastAndMatchEngine {
       tracked.endedAtMs = this.now();
       tracked.endReason = reason;
       tracked.endedByUid = String(actorUid || '') || null;
-      // This path has no systemOverride parameter: a moderation end is either an admin's or the
-      // host's own, and the webhook endings go through endBroadcast, which does have one.
-      tracked.endedByRole = isAdmin ? 'ADMIN' : 'HOST';
+      // This path has no systemOverride parameter: a moderation end is either an admin's, a
+      // viewer's emergency stop, or the host's own, and the webhook endings go through
+      // endBroadcast, which does have one. The caller names the role when it knows it; the flag is
+      // only the fallback for the callers that predate this parameter.
+      tracked.endedByRole = endedByRole || (isAdmin ? 'ADMIN' : 'HOST');
       tracked.hostPendingLeaveAtMs = null;
       tracked.hostLastBeatAtMs = null;
       if (this.sessionRecorder) {
@@ -993,16 +1019,23 @@ export class RealtimeBroadcastAndMatchEngine {
       stream: this._serializeStream(tracked),
       tracked: true,
       roomName: tracked.roomName,
-      ...(await this._closeRoomByName(tracked.roomName))
+      ...(await this._closeRoomByName(tracked.roomName, {
+        streamId: tracked.id,
+        endedByRole: tracked.endedByRole ?? null,
+        endedByUid: tracked.endedByUid ?? null
+      }))
     };
   }
 
   /**
    * Closes one LiveKit room and says whether anything is still live. Shared by every stream end
    * path so they all answer the same shape: a close that failed is never reported as a close.
+   *
+   * `end` is passed through to the closer untouched: what the close is for, so the ending can be
+   * observed at the engine's own call rather than only in an HTTP answer.
    */
-  async _closeRoomByName(roomName) {
-    const closed = await Promise.resolve(this.roomCloser(roomName)).catch((err) => ({
+  async _closeRoomByName(roomName, end = null) {
+    const closed = await Promise.resolve(this.roomCloser(roomName, end)).catch((err) => ({
       ok: false,
       error: err?.message || String(err)
     }));

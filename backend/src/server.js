@@ -2661,10 +2661,13 @@ export function createCallServer({
         }
         const isHost = targetStream.hostUid === user.uid;
         const isViewer = Boolean(targetStream.viewerUids && targetStream.viewerUids.has(user.uid));
+        // The admin branch is the permission, not the flag: STREAM_TERMINATE is what a role needs to
+        // end someone else's stream, and an admin role without it (finance) must not get it here.
+        const canTerminate = hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
         // An emergency stop ends someone's live stream. Only the people actually
         // watching it (and admins) may pull that lever, and the host ends their own
         // stream with the normal end call instead.
-        if (!effectiveUser.isAdmin) {
+        if (!canTerminate) {
           if (isHost) {
             throw new CallEngineError('HOST_CANNOT_EMERGENCY_STOP', 'أنهِ بثك من زر الإنهاء بدلاً من الإيقاف الطارئ', 400);
           }
@@ -2680,13 +2683,16 @@ export function createCallServer({
         // room is still live is worse than an honest failure: the moderator reads "stopped" and the
         // stream keeps broadcasting. The sample and the report now carry what actually happened.
         // The authorization for this one already happened above: a viewer in the room under the
-        // per-user budget, or an admin. It is not the host's own end, so the engine's host check
-        // must not be what decides it.
+        // per-user budget, or a role holding STREAM_TERMINATE. It is not the host's own end, so the
+        // engine's host check must not be what decides it - `allowNonHost` says that - and the role
+        // on the record says who actually pulled the lever, not the strongest person who could have.
         const streamEnd = await endStreamForModeration({
           streamId,
           actorUid: user.uid,
-          isAdmin: true,
+          isAdmin: canTerminate,
+          allowNonHost: true,
           allowUntracked: true,
+          endedByRole: canTerminate ? 'ADMIN' : 'VIEWER_EMERGENCY_STOP',
           reason: 'EMERGENCY_STOP'
         });
         const report = await activeLedger.createModerationReport({
