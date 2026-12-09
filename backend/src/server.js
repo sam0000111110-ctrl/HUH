@@ -353,7 +353,6 @@ export function createCallServer({
   // Counted, not just logged: a mark that never lands is a listener that keeps receiving, and one
   // warn line in a busy log is how that goes unnoticed.
   let accessRevocationFailures = 0;
-  let accessRevocationRetries = 0;
   // A retry is a Firestore write, and while the bridge is down every request would make another one.
   // The cap is per account and lives in this process: at most one attempt a minute, so an outage costs
   // one write per account per minute instead of one per request. A restart forgets the window, which
@@ -1187,7 +1186,6 @@ export function createCallServer({
         const lastTry = accessRevokeRetryAt.get(gateState.user.uid) || 0;
         if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
           accessRevokeRetryAt.set(gateState.user.uid, Date.now());
-          accessRevocationRetries += 1;
           metrics.inc('access_revocation_retries_total');
           await markAccessRevoked(gateState.user.uid, gateState.user.status).catch(() => null);
         }
