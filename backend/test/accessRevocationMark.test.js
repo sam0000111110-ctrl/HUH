@@ -123,3 +123,23 @@ test('approving an age verification does not clear the revocation mark', async (
     await srv.close();
   }
 });
+
+// The deletion path is the third caller of the same helper and had no test of its own. The profile
+// document survives a deletion (every report and payout row points at it), so the mark is what stops
+// a token the account still holds from reading its private chats until that token expires.
+test('a deletion writes the mark, so a token the account still holds is refused', async () => {
+  const srv = await startServer();
+  try {
+    const res = await fetch(`${srv.baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer target_tok' }
+    });
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json().catch(() => ({}))));
+    const mark = srv.writes.find((w) => w.path === 'users/target_1' && w.fields?.accessRevokedReason === 'DELETED');
+    assert.ok(mark, 'the deletion writes accessRevokedAtMs and accessRevokedReason on the surviving profile');
+    assert.equal(typeof mark.fields.accessRevokedAtMs, 'number', 'the rules compare this number with the token auth_time');
+    assert.equal(mark.merge, true, 'a merge, so the profile the reports point at survives');
+  } finally {
+    await srv.close();
+  }
+});
