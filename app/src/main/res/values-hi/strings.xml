@@ -514,6 +514,7 @@
     <string name="agency_status_approved">भुगतान के लिए स्वीकृत</string>
     <string name="agency_status_transferred">स्थानांतरित</string>
     <string name="agency_status_rejected">अस्वीकृत (वापस)</string>
+    <string name="agency_status_cancelled">रद्द किया गया</string>
     <string name="agency_status_pending">समीक्षा में</string>
     <string name="agency_active_hosts">सक्रिय होस्ट</string>
     <string name="agency_monthly_income">मासिक एजेंसी आय</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">यह गिफ़्ट पहले ही भेजा जा चुका है और कोई अतिरिक्त पॉइंट नहीं काटा गया।</string>
     <string name="session_revoked_signing_in_again">आपका सत्र समाप्त हो गया। दोबारा साइन इन किया जा रहा है।</string>
     <string name="session_revoked_sign_in_again">साइन इन करने के तुरंत बाद आपका सत्र फिर समाप्त हो गया। दोबारा साइन इन करें; अगर ऐसा बार-बार हो, तो बाद में कोशिश करें।</string>
+    <string name="agency_payout_cancel_action">अनुरोध रद्द करें</string>
+    <string name="agency_payout_cancel_confirm_title">निकासी अनुरोध रद्द करें?</string>
+    <string name="agency_payout_cancel_confirm_body">%1$d पॉइंट आपकी कमाई में वापस जाएंगे और फिर से निकाले जा सकेंगे। रद्द करना वापस नहीं होगा।</string>
+    <string name="agency_payout_cancel_confirm_yes">हाँ, रद्द करें</string>
+    <string name="agency_payout_cancel_keep">रहने दें</string>
+    <string name="vm_payout_cancelled">%1$d पॉइंट का निकासी अनुरोध रद्द हुआ और राशि आपकी निकालने योग्य कमाई में वापस आ गई।</string>
+    <string name="vm_payout_cancel_failed">निकासी अनुरोध रद्द नहीं हो सका।</string>
+    <string name="vm_payout_cancel_finalized">इस अनुरोध पर फैसला हो चुका है और अब इसे रद्द नहीं किया जा सकता।</string>
+    <string name="vm_payout_cancel_stale">यह निकासी अनुरोध अब मौजूद नहीं है। सूची अपडेट कर दी गई है।</string>
 </resources>

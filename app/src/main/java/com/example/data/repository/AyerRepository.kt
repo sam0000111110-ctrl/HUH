@@ -56,6 +56,7 @@ import com.example.data.remote.BackendWalletDto
 import com.example.calls.CallReliabilityStore
 import com.example.calls.SharedPreferencesCallReliabilityCache
 import com.example.data.remote.BlockUserRequestDto
+import com.example.data.remote.CancelPayoutRequestDto
 import com.example.data.remote.ChatPushNotifyRequestDto
 import com.example.data.remote.CreatePayoutRequestDto
 import com.example.data.remote.CreateReportRequestDto
@@ -1857,6 +1858,59 @@ open class AyerRepository(
             }
         } catch (t: Throwable) {
             Result.failure(t)
+        }
+    }
+
+    /**
+     * Cancels the caller's own payout request while it is still PENDING_REVIEW or APPROVED.
+     *
+     * The ledger puts the reservation back in the buckets it came from, so the amount returns to
+     * withdrawable earnings - it is not a points-balance credit, and the sentences that use this
+     * answer say earnings for that reason. A request that is already decided answers 409
+     * PAYOUT_ALREADY_FINALIZED and one that is not the caller's answers 404 PAYOUT_NOT_FOUND; both
+     * are turned into their own sentence here rather than shown as the server's raw text.
+     */
+    suspend fun cancelPayoutRequest(requestId: String): Result<PayoutRequestDto> {
+        if (!_featureFlags.value.payoutsEnabled) {
+            return Result.failure(AyerError(R.string.err_withdrawals_paused))
+        }
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_withdraw_requires_server))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+        return try {
+            val res = api.cancelPayoutRequest(bearer, CancelPayoutRequestDto(requestId = requestId))
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                applyAuthoritativeSummary(wallet = body.wallet)
+                // The dashboard carries the wallet and the payout list but not the withdrawable
+                // figure the screen shows, which only the wallet read sets. Without this the notice
+                // says the coins are back while the number above it keeps the old value, and the
+                // Cash Out field, seeded from that number, offers the pre-cancel amount.
+                refreshWalletFromBackend()
+                refreshAgencyDashboard()
+                Result.success(body.request)
+            } else {
+                val (code, _) = BackendPlatformApi.extractErrorInfo(res) {
+                    context.getString(R.string.vm_payout_cancel_failed)
+                }
+                when (code) {
+                    // Paid or already rejected: the request is finished, and the screen says so
+                    // instead of repeating the server's 409 text.
+                    "PAYOUT_ALREADY_FINALIZED" -> Result.failure(AyerError(R.string.vm_payout_cancel_finalized))
+                    // The list was stale. The row is about to disappear on its own, so refresh and
+                    // tell the truth about what happened rather than showing a 404.
+                    "PAYOUT_NOT_FOUND" -> {
+                        refreshAgencyDashboard()
+                        Result.failure(AyerError(R.string.vm_payout_cancel_stale))
+                    }
+                    // Everything else - the 10/hour limiter, a missing request id, a 5xx - is a
+                    // refusal the person cannot act on, and the server's own sentence may be in a
+                    // language their phone is not set to. One app sentence, in their locale.
+                    else -> Result.failure(AyerError(R.string.vm_payout_cancel_failed))
+                }
+            }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            Result.failure(AyerError(R.string.vm_payout_cancel_failed))
         }
     }
 

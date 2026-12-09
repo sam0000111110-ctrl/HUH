@@ -546,6 +546,11 @@ data class CreatePayoutResponseDto(
     val duplicate: Boolean = false
 )
 
+/** The one field POST /api/payouts/cancel reads: the caller's own request id. */
+data class CancelPayoutRequestDto(
+    val requestId: String
+)
+
 @Keep
 @JsonClass(generateAdapter = true)
 data class PayoutListResponseDto(
@@ -1179,6 +1184,15 @@ suspend fun setSubAgentCommission(
     suspend fun createPayoutRequest(
         @Header("Authorization") bearerToken: String,
         @Body body: CreatePayoutRequestDto
+    ): Response<CreatePayoutResponseDto>
+
+    // The host's own way out of a request that has not been paid. It answers the same envelope as a
+    // request: the cancelled row and the wallet it moved. A request that is already decided comes
+    // back 409 PAYOUT_ALREADY_FINALIZED, and one that is not the caller's comes back 404 on purpose.
+    @POST("api/payouts/cancel")
+    suspend fun cancelPayoutRequest(
+        @Header("Authorization") bearerToken: String,
+        @Body body: CancelPayoutRequestDto
     ): Response<CreatePayoutResponseDto>
 
     @GET("api/payouts")

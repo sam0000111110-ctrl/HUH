@@ -212,7 +212,7 @@ internal fun LazyListScope.agenciesNotificationsTab(notifications: List<AppNotif
     }
 }
 
-internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int?, coinsPerUsd: Int?, nonWithdrawableEarningsCoins: Int) {
+internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myPayouts: List<PayoutRequestDto>, showBankPayoutModalState: MutableState<Boolean>, withdrawableCoins: Int?, coinsPerUsd: Int?, nonWithdrawableEarningsCoins: Int, onCancelPayout: (PayoutRequestDto) -> Unit = {}) {
     // Cash Out & Payout Requests History
     item {
         Card(
@@ -320,7 +320,7 @@ internal fun LazyListScope.agenciesPayoutsTab(featureFlags: FeatureFlagsDto, myP
 
     if (myPayouts.isNotEmpty()) {
         items(myPayouts, key = { it.id }) { payout ->
-            AgencyPayoutCard(payout = payout)
+            AgencyPayoutCard(payout = payout, onCancel = onCancelPayout)
             Spacer(modifier = Modifier.height(10.dp))
         }
     }

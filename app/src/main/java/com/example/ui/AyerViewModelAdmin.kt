@@ -133,6 +133,29 @@ internal fun AyerViewModel.requestBankPayout(
     }
 }
 
+/**
+ * Cancels the host's own payout request before it is paid.
+ *
+ * The amount in the notice is the one the server answered with, not the one the card showed. After a
+ * refund clawback the two agree - the clawback reduces the request's own amount - and if they ever
+ * disagreed, the server's figure is the money that actually moved.
+ */
+internal fun AyerViewModel.cancelPayout(requestId: String, amountCoins: Int) {
+    if (!featureFlags.value.payoutsEnabled) {
+        _uiNotice.value = msg(R.string.vm_payouts_paused)
+        return
+    }
+    viewModelScope.launch {
+        val res = repository.cancelPayoutRequest(requestId)
+        val cancelled = res.getOrNull()
+        _uiNotice.value = if (res.isSuccess) {
+            msg(R.string.vm_payout_cancelled, cancelled?.amountCoins ?: amountCoins)
+        } else {
+            noticeFor(res.exceptionOrNull(), R.string.vm_payout_cancel_failed)
+        }
+    }
+}
+
 internal fun AyerViewModel.updateAgentCommissionFromAdmin(percent: Int) {
     val role = userProfile.value?.effectiveAdminRole ?: com.example.data.model.AdminRoleScopes.NONE
     if (!com.example.data.model.AdminRoleScopes.canWriteEconomyConfig(role)) {
