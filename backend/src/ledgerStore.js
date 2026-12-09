@@ -3567,7 +3567,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false }) {
     return this._withLock(() => {
       if (!reason) {
         throw new CallEngineError('MISSING_REASON', 'سبب البلاغ مطلوب', 400);
@@ -3599,6 +3599,10 @@ export class MemoryLedgerStore {
         reporterUid,
         reason,
         details: details || '',
+        // Triage ordering only: a report filed from an account that had already spent its ordinary
+        // allowance, or whose type and reason disagree about whether it is a safety report. It is
+        // recorded, never used to refuse the filing.
+        lowTrust: Boolean(lowTrust),
         status: 'PENDING_REVIEW',
         actionTaken: null,
         reviewerUid: null,
@@ -4924,6 +4928,7 @@ export class PostgresLedgerStore {
       reporterUid: r.reporter_uid,
       reason: r.reason,
       details: r.details || '',
+      lowTrust: r.low_trust === true,
       status: r.status,
       actionTaken: r.action_taken || null,
       reviewerUid: r.reviewer_uid || null,
@@ -7882,7 +7887,7 @@ export class PostgresLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null }) {
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false }) {
     const id = `rep_${crypto.randomUUID()}`;
     const priority = isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL';
     // Dedupe and insert in one statement, and no cap: the spam cap lives in the report route, so the
@@ -7890,8 +7895,8 @@ export class PostgresLedgerStore {
     // evaluated by the database in the same statement as the insert, so two filings of the same thing
     // cannot both pass the way a read-then-write can.
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority)
-       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority, low_trust)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
        WHERE NOT EXISTS (
          SELECT 1 FROM moderation_reports
          WHERE status = 'PENDING_REVIEW'
@@ -7902,7 +7907,7 @@ export class PostgresLedgerStore {
            AND COALESCE(stream_id,'') = COALESCE($4,'')
        )
        RETURNING *`,
-      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority]
+      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority, Boolean(lowTrust)]
     );
     const inserted = Array.isArray(res.rows) ? res.rows[0] : null;
     if (inserted) return this._mapModerationReport(inserted);
