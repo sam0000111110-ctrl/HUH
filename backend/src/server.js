@@ -604,6 +604,11 @@ export function createCallServer({
   // person filing a real report will never come near it, and it is what makes "never refuse an
   // urgent report" safe to keep.
   const reportsLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_REPORTS_PER_MINUTE) || 10 });
+  // A stream token is minted when the hour a participant token lasts is up, so a handful a minute is
+  // already generous. Without its own budget a viewer could loop the route and mint an unbounded
+  // number of one-hour tokens for their own identity, which the general 300/min budget does not
+  // bound in any useful way.
+  const streamTokenLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_STREAM_TOKEN_PER_MINUTE) || 6 });
   // One stored message, one notification. The push service bounds how often a pair is notified, but
   // nothing tied a notification to a specific message, so the same stored message could be pushed in
   // a loop. The key is the message; the window is long because a message is never new twice.
@@ -2280,13 +2285,36 @@ export function createCallServer({
           return sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
         }
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        const tokenVerdict = streamTokenLimiter.check(user.uid);
+        if (!tokenVerdict.allowed) {
+          metrics.inc('stream_token_rate_limited_total');
+          res.setHeader('Retry-After', String(tokenVerdict.retryAfterSec));
+          throw new CallEngineError(
+            'STREAM_TOKEN_RATE_LIMITED',
+            'طلبات كتير لتجديد توكن البث. استنى شوية وحاول تاني.',
+            429,
+            { retryAfterSec: tokenVerdict.retryAfterSec }
+          );
+        }
+        const tokenStreamId = decodeURIComponent(streamTokenMatch[1]);
         const refreshed = realtimeEngine.refreshStreamToken({
-          streamId: decodeURIComponent(streamTokenMatch[1]),
+          streamId: tokenStreamId,
           uid: user.uid
         });
         if (!refreshed) {
           throw new CallEngineError('NOT_IN_STREAM', 'مش متسجل إنك في البث ده', 403);
         }
+        // The mint is the one durable trace of this route. It is written after the token exists, so a
+        // viewer whose hour is up is never refused a reconnection because the audit write failed; a
+        // failed write is logged instead, and the limiter above is what bounds a loop.
+        await Promise.resolve(activeLedger.recordAuthAudit({
+          actorUid: user.uid,
+          action: 'STREAM_TOKEN_MINTED',
+          targetId: tokenStreamId,
+          details: { streamId: tokenStreamId, role: refreshed.role, expiresAtMs: refreshed.expiresAtMs }
+        })).catch((auditErr) => {
+          logger.error('stream_token_audit_failed', { error: auditErr?.message });
+        });
         return sendJson(res, 200, refreshed);
       }
 
