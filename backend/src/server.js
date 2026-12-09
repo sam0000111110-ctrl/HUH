@@ -3686,6 +3686,7 @@ export function createCallServer({
               details: updatedSample.details || '',
               decision: body.decision,
               sellerUid: updatedSample.userUid || '',
+              sampleId: updatedSample.id || '',
               // The confirmation is the whole event: takedown, tombstone and every buyer refunded -
               // but only for a caller who may move money. A moderator confirms the violation and the
               // image goes; the refund waits for someone who holds PAYOUTS_REVIEW, and the answer

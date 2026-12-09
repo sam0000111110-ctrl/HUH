@@ -58,6 +58,7 @@ export async function resolveChatMediaReview({
   decision = '',
   sellerUid = '',
   ledger = null,
+  sampleId = '',
   actorUid = 'system',
   refundAllowed = true,
   refundSkipReason = 'PAYOUTS_REVIEW_REQUIRED',
@@ -84,14 +85,19 @@ export async function resolveChatMediaReview({
     : '';
 
   if (norm === 'CONFIRMED') {
-    // With a ledger the confirmation is the whole event: takedown of the gated object and the
-    // delivered copies, the tombstone, and every buyer refunded. Without one (a caller that has no
-    // money in hand) it is only the removal, as before.
+    // The confirmation is the whole event: takedown of the gated object and the delivered copies,
+    // the tombstone, every buyer refunded, and the audit row the removal writes. A caller with no
+    // ledger cannot have any of that, so it does not get a removal either - the same refusal
+    // takedownPaidMedia makes, one level up, instead of deleting the object and stopping there.
+    if (!ledger) return { applied: false, reason: 'LEDGER_REQUIRED', ...ids };
     let cascade = null;
-    if (ledger) {
+    {
       cascade = await cascadeConfirmedChatMediaViolation({
         adminBridge, fetchImpl, ledger, chatId: ids.chatId, messageId: ids.messageId, actorUid,
-        refundAllowed, refundSkipReason
+        refundAllowed, refundSkipReason,
+        // The source string is the lever; the sample id is what tells one confirmed sample apart
+        // from another in the moderation report.
+        extraDetails: sampleId ? { sampleId: String(sampleId) } : {}
       }).catch((err) => ({ removed: false, reason: 'CASCADE_FAILED', error: String(err?.message || err) }));
       // The removal carries the audit row now, so a cascade that did not complete means the image
       // may be gone with nothing written about it. Deleting the object and tombstoning the message

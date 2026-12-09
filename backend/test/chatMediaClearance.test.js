@@ -311,13 +311,19 @@ test('an admin confirmation takes a flagged image off sale', async () => {
     bucket: BUCKET,
     details: `chat=${CHAT};message=m1;stage=UPLOAD`,
     decision: 'CONFIRMED',
-    sellerUid: 'seller'
+    sellerUid: 'seller',
+    // The confirmation removes content, and a removal needs a ledger now: the cascade writes the
+    // audit row and refuses to act without one.
+    ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }),
+    actorUid: 'admin_1'
   });
   assert.equal(res.cleared, false);
   assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
   assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
-  assert.equal(removed.length, 1);
-  assert.match(removed[0], /^DELETE /);
+  // The cascade also sweeps the delivered copies now, so the count is not the assertion: the
+  // seller's gated object going is.
+  const deletes = removed.filter((u) => u.startsWith('DELETE ')).map((u) => decodeURIComponent(u));
+  assert.equal(deletes.some((u) => u.includes('m1.jpg')), true, JSON.stringify(deletes));
 });
 
 test('an object overwritten after it was cleared cannot be bought', async () => {
@@ -395,4 +401,27 @@ test('a confirmation whose removal failed writes no half-removal and can be retr
   assert.equal(retry.applied, true, JSON.stringify(retry));
   const rows = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
   assert.equal(rows.length, 1, 'one row for the removal that happened');
+});
+
+test('a confirmation with no ledger refuses to remove anything', async () => {
+  const docs = fixtures();
+  const bridge = fakeBridge({ docs });
+  const removed = [];
+  const fetchImpl = async (url, opts = {}) => {
+    removed.push(`${opts.method || 'GET'} ${String(url).split('?')[0]}`);
+    return { ok: true, status: 204, text: async () => '', json: async () => ({}) };
+  };
+  const res = await resolveChatMediaReview({
+    adminBridge: bridge,
+    fetchImpl,
+    bucket: BUCKET,
+    details: `chat=${CHAT};message=m1`,
+    decision: 'CONFIRMED',
+    sellerUid: 'seller'
+  });
+  assert.equal(res.applied, false, JSON.stringify(res));
+  assert.equal(res.reason, 'LEDGER_REQUIRED', 'the caller is told why, not given a removal');
+  assert.deepEqual(removed, [], 'nothing was deleted');
+  assert.equal(bridge.store.has(`private_chats/${CHAT}/protected/m1`), true, 'the payload is untouched');
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/messages/m1`)?.mediaRemovedByModeration, undefined, 'and the message is not tombstoned');
 });

@@ -86,7 +86,8 @@ test('confirming a chat media sample writes the removal to the audit log', async
     decision: 'CONFIRMED',
     sellerUid: 'uidSeller1',
     ledger,
-    actorUid: 'admin_1'
+    actorUid: 'admin_1',
+    sampleId: 'sample_9'
   });
   assert.equal(result.applied, true, JSON.stringify(result));
 
@@ -95,6 +96,7 @@ test('confirming a chat media sample writes the removal to the audit log', async
   assert.equal(rows[0].actorUid, 'admin_1');
   assert.equal(rows[0].targetId, MSG);
   assert.equal(rows[0].details.source, 'CHAT_MEDIA_VIOLATION_CASCADE');
+  assert.equal(rows[0].details.sampleId, 'sample_9', 'and which sample it was');
 });
 
 test('resolving a report with REMOVE_MEDIA writes the removal to the audit log', async () => {

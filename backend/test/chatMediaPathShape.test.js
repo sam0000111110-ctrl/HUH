@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import { resolveChatMediaReview } from '../src/chatMediaClearance.js';
 import { cleanupContentForDeletedUser } from '../src/contentRetention.js';
 
@@ -50,7 +51,9 @@ test('a review decision does not delete the object a client-written mediaStorage
     bucket: 'proj.appspot.com',
     details: `chat=${CHAT};message=${MSG};stage=UPLOAD`,
     decision: 'CONFIRMED',
-    sellerUid: 'attacker'
+    sellerUid: 'attacker',
+    ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }),
+    actorUid: 'admin_1'
   });
   assert.equal(h.removed().includes(VICTIM_PAID), false, `deleted ${JSON.stringify(h.removed())}`);
 });
@@ -63,7 +66,9 @@ test('the review still deletes the seller\'s own object', async () => {
     bucket: 'proj.appspot.com',
     details: `chat=${CHAT};message=${MSG};stage=UPLOAD`,
     decision: 'CONFIRMED',
-    sellerUid: 'attacker'
+    sellerUid: 'attacker',
+    ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }),
+    actorUid: 'admin_1'
   });
   assert.equal(h.removed().includes(OWN_PAID), true, `deleted ${JSON.stringify(h.removed())}`);
 });

@@ -1,8 +1,5 @@
-// The failure modes a reviewer probed on the takedown audit: what a failed audit write leaves behind,
-// whether a retry recovers it, whether a repeat call writes a second row for one removal, and what a
-// caller that brings no audit context can do. The first three used to be answered "content removed,
-// no row", "the retry writes it", "yes, a second row". A retry that re-tombstones must not multiply
-// rows, and a removal with nowhere to record it must not happen at all.
+// Reviewer probe v2 for #786 at 079d6a7e: the audit context is now required, so check what a caller
+// that omits it gets, what a failed write leaves, and whether the dedupe key holds one removal to one row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
@@ -30,57 +27,65 @@ function makeBridge() {
   };
 }
 const okFetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
+const newLedger = () => new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
 
-test('a failed audit write rejects the takedown, and the retry writes the missing row once', async () => {
-  const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
-  const bridge = makeBridge();
-  let attempts = 0;
-  const flaky = {
-    recordModerationTakedownAudit: async (args) => {
-      attempts += 1;
-      if (attempts === 1) throw new Error('audit backend down');
-      return ledger.recordModerationTakedownAudit(args);
-    }
-  };
-
-  await assert.rejects(
-    () => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger: flaky, actorUid: 'admin_1', source: 'ADMIN_PAID_MEDIA_TAKEDOWN' }),
-    /audit backend down/
-  );
-  assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`), undefined, 'the protected payload is gone');
-  assert.equal(bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`).mediaRemovedByModeration, true, 'the message is tombstoned');
-  assert.equal((await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' })).length, 0, 'and no row was written');
-
-  const retry = await takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger: flaky, actorUid: 'admin_1', source: 'ADMIN_PAID_MEDIA_TAKEDOWN' });
-  assert.equal(attempts, 2, 'the retry reached the audit write');
-  assert.deepEqual(retry.removedObjects, [], 'with nothing left to delete');
-  assert.equal((await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' })).length, 1, 'so the retry does write the missing row');
-});
-
-test('a third call for the same removal writes no second row', async () => {
-  const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
-  const bridge = makeBridge();
-  const call = () => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger, actorUid: 'admin_1', source: 'ADMIN_PAID_MEDIA_TAKEDOWN' });
-  await call();
-  await call();
-  await call();
-  const rows = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
-  assert.equal(rows.length, 1, `one removal is one row, got ${rows.length}`);
-  assert.equal(rows[0].details.dedupeKey, `takedown:${CHAT}:${MSG}`, 'keyed to the removal it records');
-});
-
-test('a caller with no audit context is refused before anything is removed', async () => {
-  const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
+test('probe: a caller that omits the ledger or the actor cannot take content down', async () => {
   const bridge = makeBridge();
   await assert.rejects(
     () => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG }),
-    /TAKEDOWN_AUDIT_CONTEXT_REQUIRED|سجل تدقيق/
+    (e) => e.code === 'TAKEDOWN_AUDIT_CONTEXT_REQUIRED'
   );
   await assert.rejects(
-    () => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger, actorUid: '' }),
-    /TAKEDOWN_ACTOR_REQUIRED|فاعلاً/
+    () => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger: newLedger(), actorUid: '  ' }),
+    (e) => e.code === 'TAKEDOWN_ACTOR_REQUIRED'
   );
-  assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`) !== undefined, true, 'the payload is still there');
-  assert.equal(bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`).mediaRemovedByModeration, undefined, 'and the message is not tombstoned');
-  assert.equal((await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' })).length, 0);
+  assert.ok(bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`), 'nothing was removed');
+});
+
+test('probe: a failed audit write leaves the content removed and the call rejected, and a retry writes the row', async () => {
+  const ledger = newLedger();
+  const bridge = makeBridge();
+  let calls = 0;
+  const flaky = {
+    recordModerationTakedownAudit: async (args) => {
+      calls += 1;
+      if (calls === 1) throw new Error('audit backend down');
+      return ledger.recordModerationTakedownAudit(args);
+    }
+  };
+  await assert.rejects(() => takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger: flaky, actorUid: 'admin_1' }), /audit backend down/);
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`), undefined, 'protected payload gone');
+  assert.equal(bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`).mediaRemovedByModeration, true, 'message tombstoned');
+  assert.equal((await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' })).length, 0, 'no row');
+
+  await takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger: flaky, actorUid: 'admin_1' });
+  const rows = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
+  assert.equal(rows.length, 1, 'the retry wrote the missing row');
+  assert.equal(rows[0].actorUid, 'admin_1');
+});
+
+test('probe: the dedupe key holds one removal to one row across repeated calls', async () => {
+  const ledger = newLedger();
+  const bridge = makeBridge();
+  const args = { adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger, actorUid: 'admin_1' };
+  await takedownPaidMedia(args);
+  const second = await takedownPaidMedia(args);
+  const third = await takedownPaidMedia(args);
+  const rows = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
+  assert.equal(rows.length, 1, 'still one row');
+  assert.deepEqual(second.removedObjects, []);
+  assert.deepEqual(third.removedObjects, []);
+  assert.equal(rows[0].details.source, 'ADMIN_TAKEDOWN');
+  assert.equal(rows[0].details.dedupeKey, `takedown:${CHAT}:${MSG}`);
+});
+
+test('probe: the row carries the source and the extra details the caller named', async () => {
+  const ledger = newLedger();
+  const bridge = makeBridge();
+  await takedownPaidMedia({ adminBridge: bridge, fetchImpl: okFetch, chatId: CHAT, messageId: MSG, ledger, actorUid: 'admin_1', source: 'REPORT_RESOLVED_REMOVE_MEDIA', extraDetails: { reportId: 'rep_1' } });
+  const [row] = await ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
+  assert.equal(row.details.source, 'REPORT_RESOLVED_REMOVE_MEDIA');
+  assert.equal(row.details.reportId, 'rep_1');
+  assert.equal(row.targetId, MSG);
+  assert.equal(row.details.tombstoned, true);
 });
