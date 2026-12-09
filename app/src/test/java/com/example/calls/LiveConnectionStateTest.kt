@@ -155,6 +155,26 @@ class LiveConnectionStateTest {
     }
 
     @Test
+    fun `a retry moves both sources of truth the same way`() {
+        // The state and the boolean are decided once, so a failed retry cannot leave the boolean
+        // true while the state says disconnected - which is what happened before this.
+        val failed = LiveConnectionRules.retryResult(false, null, null, LiveConnectionRole.SUBSCRIBER)
+        assertFalse(failed.isConnected)
+        assertTrue(failed.state is LiveConnectionState.Disconnected)
+
+        val gone = LiveConnectionRules.retryResult(false, "STREAM_NOT_FOUND", null, LiveConnectionRole.PUBLISHER)
+        assertFalse(gone.isConnected)
+        assertFalse(LiveConnectionRules.canRetry(gone.state))
+
+        val serverEnded = LiveConnectionRules.retryResult(false, null, "HOST_ENDED", LiveConnectionRole.PUBLISHER)
+        assertFalse(serverEnded.isConnected)
+
+        val succeeded = LiveConnectionRules.retryResult(true, null, null, LiveConnectionRole.PUBLISHER)
+        assertTrue(succeeded.isConnected)
+        assertEquals(LiveConnectionRole.PUBLISHER, (succeeded.state as LiveConnectionState.Connected).role)
+    }
+
+    @Test
     fun `a refused retry that carries no code still offers the button`() {
         val refused = LiveConnectionRules.retryOutcome(false, null, null, LiveConnectionRole.SUBSCRIBER)
         val state = refused as LiveConnectionState.Disconnected

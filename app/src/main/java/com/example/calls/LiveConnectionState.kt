@@ -216,6 +216,26 @@ object LiveConnectionRules {
         }
     }
 
+    /** Both sources of truth after one retry attempt: the state, and the boolean older readers see. */
+    data class RetryResult(val state: LiveConnectionState, val isConnected: Boolean)
+
+    /**
+     * What a retry leaves behind, decided once for both sources of truth.
+     *
+     * They are computed together so they cannot disagree. A failed retry that ran after a successful
+     * connect is exactly how the boolean stayed true while the state said disconnected, and nothing
+     * in the app read the boolean to notice.
+     */
+    fun retryResult(
+        ok: Boolean,
+        failureCode: String?,
+        serverEndedReason: String?,
+        role: LiveConnectionRole
+    ): RetryResult = RetryResult(
+        state = retryOutcome(ok, failureCode, serverEndedReason, role),
+        isConnected = ok
+    )
+
     /** Whether a screen should offer a retry for a state. */
     fun canRetry(state: LiveConnectionState): Boolean = when (state) {
         is LiveConnectionState.Disconnected -> state.canRetry
