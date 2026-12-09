@@ -1692,4 +1692,5 @@
     </plurals>
     <string name="pchat_media_load_failed">Gambar gagal dimuat. Coba lagi</string>
     <string name="pchat_media_retry">Coba lagi</string>
+    <string name="pchat_media_unavailable">Media ini tidak tersedia lagi</string>
 </resources>

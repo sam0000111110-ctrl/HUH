@@ -1692,4 +1692,5 @@
     </plurals>
     <string name="pchat_media_load_failed">Não foi possível carregar a imagem. Tente novamente</string>
     <string name="pchat_media_retry">Tentar novamente</string>
+    <string name="pchat_media_unavailable">Esta mídia não está mais disponível</string>
 </resources>

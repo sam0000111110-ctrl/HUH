@@ -1692,4 +1692,5 @@
     </plurals>
     <string name="pchat_media_load_failed">छवि लोड नहीं हो सकी। फिर कोशिश करें</string>
     <string name="pchat_media_retry">फिर कोशिश करें</string>
+    <string name="pchat_media_unavailable">यह मीडिया अब उपलब्ध नहीं है</string>
 </resources>

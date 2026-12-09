@@ -42,4 +42,34 @@ class PaidMediaDeliveryStateTest {
             paidMediaDeliveryState(hasModel = false, loadFinished = false, loadFailed = false)
         )
     }
+
+    @Test
+    fun `a retry that failed again on the same url is terminal, not retryable`() {
+        assertEquals(
+            PaidMediaDeliveryState.UNAVAILABLE,
+            paidMediaDeliveryState(
+                hasModel = true, loadFinished = true, loadFailed = true, failedAttempts = 2
+            )
+        )
+    }
+
+    @Test
+    fun `the first failure still offers a retry`() {
+        assertEquals(
+            PaidMediaDeliveryState.FAILED,
+            paidMediaDeliveryState(
+                hasModel = true, loadFinished = true, loadFailed = true, failedAttempts = 1
+            )
+        )
+    }
+
+    @Test
+    fun `no delivered model whose retries have run out is terminal too`() {
+        assertEquals(
+            PaidMediaDeliveryState.UNAVAILABLE,
+            paidMediaDeliveryState(
+                hasModel = false, loadFinished = false, loadFailed = false, failedAttempts = 2
+            )
+        )
+    }
 }
