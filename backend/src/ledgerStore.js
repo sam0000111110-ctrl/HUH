@@ -610,6 +610,18 @@ function assertActionAppliesToReport(rep, actionTaken) {
   );
 }
 
+/**
+ * A key that comes back with different money is not a resend of the same attempt, it is a second
+ * attempt wearing the first one's key. Answering it with the stored request would tell a host their
+ * new withdrawal went through while the screen showed a different amount, so it is refused and the
+ * app starts a fresh attempt with a fresh key.
+ */
+function assertSamePayoutAttempt({ same }) {
+  if (!same) {
+    throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'هذا المفتاح استُخدم لطلب سحب ببيانات مختلفة', 409);
+  }
+}
+
 export class MemoryLedgerStore {
   constructor({
     nowProvider = () => Date.now(),
@@ -2874,8 +2886,28 @@ export class MemoryLedgerStore {
     };
   }
 
-  async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount }) {
+  async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount, idempotencyKey = null }) {
     return this._withLock(() => {
+      // The key the client minted for this attempt, checked before anything else. A resend whose
+      // first answer never reached the app must answer with the request the server already has,
+      // whatever state that request is now in - the key identifies the attempt, not the outcome -
+      // and only when it carries the same money, or it is a second attempt wearing the first's key.
+      const clientKey = idempotencyKey ? String(idempotencyKey) : null;
+      if (clientKey) {
+        for (const existing of this.payoutRequests.values()) {
+          if (existing.uid === uid && existing.clientRequestKey === clientKey) {
+            assertSamePayoutAttempt({
+              same: Number(amountCoins) === existing.amountCoins &&
+                String(payoutMethod) === existing.payoutMethod &&
+                String(bankAccountHolder || '').trim() === existing.bankAccountHolder &&
+                String(bankName || '').trim() === existing.bankName &&
+                String(ibanOrAccount || '').trim() === decryptSensitiveField(existing.ibanOrAccount, this.bankKey)
+            });
+            const { wallet } = this._ensureUserSync({ uid });
+            return { request: this._publicPayoutView(existing), wallet: { ...wallet }, duplicate: true };
+          }
+        }
+      }
       const coins = Number(amountCoins);
       const terms = payoutTerms(this.economyConfig);
       if (!Number.isInteger(coins) || coins < terms.minPayoutCoins) {
@@ -2958,7 +2990,8 @@ export class MemoryLedgerStore {
         reviewerNote: null,
         paymentReference: null,
         createdAtMs: nowMs,
-        reviewedAtMs: null
+        reviewedAtMs: null,
+        clientRequestKey: clientKey
       };
       this.payoutRequests.set(reqId, request);
 
@@ -7376,8 +7409,38 @@ export class PostgresLedgerStore {
     });
   }
 
-  async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount }) {
-    return this._withTx(async (c) => {
+  async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount, idempotencyKey = null }) {
+    const clientKey = idempotencyKey ? String(idempotencyKey) : null;
+    const replay = async (q) => {
+      const prior = await q(`SELECT * FROM payout_requests WHERE uid = $1 AND client_request_key = $2 LIMIT 1`, [uid, clientKey]);
+      if (prior.rowCount === 0) return null;
+      const row = prior.rows[0];
+      assertSamePayoutAttempt({
+        same: Number(amountCoins) === Number(row.amount_coins) &&
+          String(payoutMethod) === row.payout_method &&
+          String(bankAccountHolder || '').trim() === row.bank_account_holder &&
+          String(bankName || '').trim() === row.bank_name &&
+          String(ibanOrAccount || '').trim() === decryptSensitiveField(row.iban_or_account, this.bankKey)
+      });
+      const wRes = await q(`SELECT * FROM wallet_accounts WHERE uid = $1`, [uid]);
+      return {
+        request: this._mapPayoutRequest(row),
+        wallet: wRes.rowCount ? this._mapWallet(wRes.rows[0]) : null,
+        duplicate: true
+      };
+    };
+    if (clientKey) {
+      const already = await replay((sql, params) => this.pool.query(sql, params));
+      if (already) return already;
+    }
+    try {
+      return await this._withTx(async (c) => {
+      if (clientKey) {
+        // Checked inside the transaction too: two resends racing each other both pass the read
+        // above, and the partial unique index decides which one wins.
+        const already = await replay((sql, params) => c.query(sql, params));
+        if (already) return already;
+      }
       const coins = Number(amountCoins);
       const terms = payoutTerms(await this._getEconomyConfigTx(c));
       if (!Number.isInteger(coins) || coins < terms.minPayoutCoins) {
@@ -7400,6 +7463,14 @@ export class PostgresLedgerStore {
         [uid]
       );
       if (activeRes.rowCount > 0) {
+        // A resend racing the attempt it belongs to: the winner committed between this
+        // transaction's replay read and this guard, so what the guard is looking at may be the
+        // caller's own request. Ask again by key before calling it a second withdrawal - the
+        // guard exists to stop two attempts, not to refuse the same one twice.
+        if (clientKey) {
+          const already = await replay((sql, params) => c.query(sql, params));
+          if (already) return already;
+        }
         throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت فيه أولاً.', 409);
       }
 
@@ -7441,9 +7512,9 @@ export class PostgresLedgerStore {
       const earliestIso = new Date(nowMs + this.payoutHoldMs).toISOString();
 
       const ins = await c.query(
-        `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name, iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins, earliest_review_at, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING_REVIEW') RETURNING *`,
-        [reqId, uid, coins, usdCents, payoutMethod, String(bankAccountHolder).trim(), String(bankName).trim(), encryptedIban, masked, fromSub, rem, earliestIso]
+        `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name, iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins, earliest_review_at, status, client_request_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING_REVIEW',$13) RETURNING *`,
+        [reqId, uid, coins, usdCents, payoutMethod, String(bankAccountHolder).trim(), String(bankName).trim(), encryptedIban, masked, fromSub, rem, earliestIso, clientKey]
       );
 
       await c.query(
@@ -7458,7 +7529,26 @@ export class PostgresLedgerStore {
       );
 
       return { request: this._mapPayoutRequest(ins.rows[0]), wallet: updatedWallet };
-    });
+      });
+    } catch (err) {
+      // Two unique indexes live on this insert, and a resend of a live request violates both at
+      // once, in which case Postgres names the one-active index, not the client-key one. So the
+      // constraint name cannot decide replay vs conflict. Look the key up first:
+      //   found    - the same attempt arrived twice. Answer with the row the winner wrote.
+      //   not found - a different attempt is already in review: the 409 a caller gets without a race.
+      // (_ensureUserTx locks the user and wallet rows first, so this catch is a defensive net.)
+      if (err && err.code === '23505') {
+        const constraint = String(err.constraint || '');
+        if (clientKey) {
+          const already = await replay((sql, params) => this.pool.query(sql, params));
+          if (already) return already;
+        }
+        if (constraint === 'uniq_payout_request_client_key' || constraint === 'payout_requests_one_active_per_uid' || constraint === '') {
+          throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت فيه أولاً.', 409);
+        }
+      }
+      throw err;
+    }
   }
 
   async listLedgerEntriesSince({ sinceMs, entryTypes, limit = 20000 } = {}) {

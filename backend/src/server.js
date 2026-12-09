@@ -1471,15 +1471,30 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/payouts/request') {
         assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
         const body = await readJsonBody(req);
+        // The key identifies one attempt. Bounded and character-restricted at the edge: the memory
+        // store compares it against every request on the account, and a key that reaches a log or a
+        // header should not be able to carry anything but the alphabet it needs.
+        let idempotencyKey = null;
+        if (body.idempotencyKey !== undefined && body.idempotencyKey !== null && String(body.idempotencyKey).length > 0) {
+          const raw = String(body.idempotencyKey);
+          if (raw.length > 128 || !/^[A-Za-z0-9_-]+$/.test(raw)) {
+            throw new CallEngineError('IDEMPOTENCY_KEY_INVALID', 'مفتاح الطلب غير صالح', 400);
+          }
+          idempotencyKey = raw;
+        }
         const created = await activeLedger.createPayoutRequest({
           uid: user.uid,
           amountCoins: body.amountCoins,
           payoutMethod: body.payoutMethod || 'BANK_TRANSFER',
           bankAccountHolder: body.bankAccountHolder,
           bankName: body.bankName,
-          ibanOrAccount: body.ibanOrAccount
+          ibanOrAccount: body.ibanOrAccount,
+          idempotencyKey
         });
-        return sendJson(res, 201, created);
+        // A resend of an attempt the server already recorded answers with that request - 200 and
+        // `duplicate: true` - instead of a second request or a 409 for one that is in review. The
+        // first answer stays 201, and a caller that sends no key gets the old behaviour unchanged.
+        return sendJson(res, created.duplicate ? 200 : 201, created);
       }
 
       if (method === 'POST' && pathname === '/api/payouts/cancel') {

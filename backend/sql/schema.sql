@@ -214,7 +214,8 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     payment_reference TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     reviewed_at TIMESTAMPTZ,
-    cancelled_at TIMESTAMPTZ
+    cancelled_at TIMESTAMPTZ,
+    client_request_key TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status, created_at DESC);
@@ -222,6 +223,10 @@ CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status
 -- One active request per host, enforced by the database rather than by the check in the store.
 CREATE UNIQUE INDEX IF NOT EXISTS payout_requests_one_active_per_uid
   ON payout_requests (uid) WHERE status IN ('PENDING_REVIEW', 'APPROVED');
+-- The key the client minted for one withdrawal attempt (migration 033). Partial, so the rows that
+-- carry no key do not collide with each other.
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_payout_request_client_key
+  ON payout_requests (uid, client_request_key) WHERE client_request_key IS NOT NULL;
 -- Per-user payout history (migration 007).
 CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (uid, created_at DESC);
 

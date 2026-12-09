@@ -1382,6 +1382,13 @@ function createStatefulPgHarness() {
     if (q.includes('payout_requests_amount_coins_check') ||
         q.includes('payout_requests_usd_equivalent_cents_check') ||
         q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };
+    // Migration 031 gives a payout request the key the client minted for one attempt, so a resend of
+    // a POST whose answer was lost answers with the request that exists instead of a 409. The harness
+    // models payout rows as plain objects, so the column and its partial index are accepted rather
+    // than applied; the replay itself is covered on the memory store in payoutIdempotency.test.js and
+    // against real Postgres in the same file's database-gated case.
+    if (q.includes('ADD COLUMN IF NOT EXISTS client_request_key') ||
+        q.includes('uniq_payout_request_client_key')) return { rowCount: 0, rows: [] };
     // The payout review re-reads the wallet's debt and asks whether another PAID request already
     // claims the same bank reference. The harness keeps neither, so the answers are zero and none.
     if (q.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };

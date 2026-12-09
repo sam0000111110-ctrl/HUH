@@ -113,7 +113,14 @@ internal fun AyerViewModel.requestBankPayout(
             // The route prices at coinsPerUsd from /api/pricing; a literal rate here disagreed with
             // what the user was actually paid. No known rate means no figure, not a guess.
             val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
-            _uiNotice.value = if (usd != null) {
+            val created = res.getOrNull()
+            _uiNotice.value = if (created?.duplicate == true) {
+                // The server already had this attempt and answered with it. The first answer was lost
+                // on the way back, so this is a resend, not a second withdrawal. The amount is the
+                // replayed request's, not the one just typed: they can only differ if the key was
+                // reused for a different attempt, which the server refuses before this point.
+                msg(R.string.vm_payout_already_submitted, created.amountCoins)
+            } else if (usd != null) {
                 msg(R.string.vm_payout_requested_detail, amountCoins, usd)
             } else {
                 msg(R.string.vm_payout_requested_no_rate, amountCoins)

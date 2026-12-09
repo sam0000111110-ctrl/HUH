@@ -1164,6 +1164,7 @@
     <string name="vm_stream_room_connect_failed">تعذر الاتصال بغرفة البث.</string>
     <string name="vm_comment_send_failed">تعذر إرسال التعليق.</string>
     <string name="vm_payout_request_failed">تعذر تقديم طلب السحب.</string>
+    <string name="vm_payout_already_submitted">طلب سحب %1$d نقطة مُسجَّل بالفعل وهو قيد المراجعة، ولم يُحجز مبلغ إضافي.</string>
     <string name="vm_badge_levels_save_failed">تعذر حفظ مستويات الشارات</string>
     <string name="vm_sub_agent_add_failed">تعذر إضافة الوكيل الفرعي</string>
     <string name="vm_emergency_stop_failed">تعذر تنفيذ الإيقاف الطارئ</string>

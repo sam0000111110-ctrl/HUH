@@ -1796,14 +1796,17 @@ open class AyerRepository(
                     payoutMethod = payoutMethod,
                     bankAccountHolder = bankAccountHolder.trim(),
                     bankName = bankName.trim(),
-                    ibanOrAccount = ibanOrAccount.trim()
+                    ibanOrAccount = ibanOrAccount.trim(),
+                    // One key per tap, not per session: a new attempt is a new key, and a resend of
+                    // this tap reuses this one. OkHttp resends the same body, so the key survives it.
+                    idempotencyKey = java.util.UUID.randomUUID().toString()
                 )
             )
             if (res.isSuccessful && res.body() != null) {
                 val created = res.body()!!
                 applyAuthoritativeSummary(wallet = created.wallet)
                 refreshAgencyDashboard()
-                Result.success(created.request)
+                Result.success(created.request.copy(duplicate = created.duplicate))
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_withdraw_request_failed) }))
             }

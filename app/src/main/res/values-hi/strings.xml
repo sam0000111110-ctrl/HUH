@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">स्ट्रीम रूम से कनेक्ट नहीं हो सका।</string>
     <string name="vm_comment_send_failed">टिप्पणी नहीं भेजी जा सकी।</string>
     <string name="vm_payout_request_failed">भुगतान अनुरोध सबमिट नहीं हो सका।</string>
+    <string name="vm_payout_already_submitted">इस %1$d पॉइंट की निकासी पहले ही दर्ज है और समीक्षा में है। कोई अतिरिक्त राशि आरक्षित नहीं की गई।</string>
     <string name="vm_badge_levels_save_failed">बैज स्तर सहेजे नहीं जा सके।</string>
     <string name="vm_sub_agent_add_failed">सब-एजेंट जोड़ा नहीं जा सका।</string>
     <string name="vm_emergency_stop_failed">आपातकालीन रोक नहीं चलाई जा सकी।</string>
