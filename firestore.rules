@@ -41,6 +41,38 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // May this sender open a private chat with that recipient?
+    //
+    // Private messages go straight from the client to Firestore: no backend route carries them
+    // (`backend/src` only reads these collections, for media access). So the recipient's own DM
+    // settings have no other enforcement anywhere a client cannot skip, and this rule is the
+    // control the product's open-by-default choice depends on.
+    //
+    // The order is the app's (DirectMessagePolicy.kt): a hidden profile refuses before the DM
+    // permission is even read.
+    //
+    // A MISSING directMessagePermission is deliberately open. Sam chose "a new account accepts
+    // messages from everyone, and the user closes it themselves", so a document that predates the
+    // field carries the product default. This is the one place in this file where failing open is
+    // faithful to intent rather than a hole - and both account-creation paths write the field
+    // (FirestoreChatService.syncUserOnSignIn, ledgerStore._ensureUserSync), so missing is a legacy
+    // state, not the normal one. A value that is not one of the four refuses: garbage is corruption,
+    // not a default.
+    function canReceiveDirectMessage(recipientId) {
+      let profile = get(/databases/$(database)/documents/users/$(recipientId));
+      let isAcceptedFriend =
+        exists(/databases/$(database)/documents/users/$(recipientId)/friends/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(recipientId)/friends/$(request.auth.uid)).data.get('status', '') == 'ACCEPTED';
+      let permission = profile.data.get('directMessagePermission', null);
+      return (profile.data.get('profileVisibility', 'PUBLIC') != 'PRIVATE_HIDDEN' || isAcceptedFriend) &&
+        (permission == null ||
+         permission == 'EVERYONE' ||
+         (permission == 'FRIENDS_ONLY' && isAcceptedFriend) ||
+         // The claim the app already reads for this state: `userProfile.ageVerified`, written by the
+         // server as the `ageVerified` custom claim (server.js, applyClaimsWrite).
+         (permission == 'VERIFIED_VIP_ONLY' && request.auth.token.get('ageVerified', false) == true));
+    }
+
     // A stream chat message carries the sender's display name, which every viewer renders. It has
     // to be the name on the sender's own profile document, so nobody can post under someone else's
     // name, and a sender with no profile document has no name to post under. The escape that let a
@@ -309,6 +341,10 @@ service cloud.firestore {
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.recipientId is string &&
         request.resource.data.recipientId in request.resource.data.participantIds &&
+        // The recipient's settings decide whether this chat may exist at all. See
+        // canReceiveDirectMessage above for why this is the only line on the DM path.
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId)) &&
+        canReceiveDirectMessage(request.resource.data.recipientId) &&
         // The chat id is the two uids sorted and joined (privateChatId in the app, expectedChatId
         // in the backend). participantIds is written by the sender, so without this check a
         // signed-in user could file a message into any other pair's chat by naming its id.

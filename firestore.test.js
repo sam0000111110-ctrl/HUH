@@ -17,7 +17,14 @@ const ADMIN_UID = "admin_001";
 async function seedProfiles(byUid) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     for (const [uid, displayName] of Object.entries(byUid)) {
-      await ctx.firestore().collection("users").doc(uid).set({ uid, displayName });
+      await ctx.firestore().collection("users").doc(uid).set({
+        uid,
+        displayName,
+        // What both account-creation paths write: a new account accepts messages from everyone and
+        // is publicly visible until the user changes it.
+        directMessagePermission: "EVERYONE",
+        profileVisibility: "PUBLIC"
+      });
     }
   });
 }
@@ -267,6 +274,8 @@ test("Call signaling and private chats restrict access strictly to participants"
 });
 
 test("A message cannot be filed into a chat the sender is not part of", async () => {
+  // A recipient needs a profile to receive a message: the rule reads their DM settings from it.
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob", eve_789: "Eve" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
 
@@ -420,6 +429,7 @@ test("Moderation reports enforce reporter identity and admin-only resolution", a
 });
 
 test("Private chat media fields are immutable and only recipientId can unlock media", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const msgRef = (db) => db.collection("private_chats").doc("alice_123_bob_456").collection("messages").doc("paid_1");
@@ -660,6 +670,7 @@ test("Existing profiles with legacy email and dob can remove them", async () => 
 });
 
 test("Paid media stays hidden from the buyer until the server unlocks it", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob", eve_789: "Eve" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
@@ -1113,6 +1124,7 @@ test("the paid-media clearance document is written by the backend only", async (
 });
 
 test("a message's media path has to be the sender's own file in that chat", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const chatId = `${ALICE_UID}_${BOB_UID}`;
   const msg = (id, mediaStoragePath) => ({
@@ -1146,6 +1158,7 @@ test("a message's media path has to be the sender's own file in that chat", asyn
 });
 
 test("mediaTierPaths may only name the sender's own objects for this message", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", eve_789: "Eve" });
   const eveDb = testEnv.authenticatedContext("eve_789").firestore();
   const chatId = "alice_123_eve_789";
   const base = {
@@ -1176,4 +1189,89 @@ test("mediaTierPaths may only name the sender's own objects for this message", a
       ],
     })
   );
+});
+
+// The DM path is client to Firestore: sendPrivateMessage writes private_chats/{chatId}/messages
+// directly, and no backend route carries it, so these rules are the only enforcement of the
+// recipient's settings. The product default is open - a new account accepts messages from everyone
+// and the user closes it - so a missing field is open on purpose and the rest are not.
+test("A private message is allowed or refused by the recipient's own DM settings", async () => {
+  const SENDER = "sender_dm_1";
+  const RECIPIENT = "recipient_dm_1";
+  const chatId = [SENDER, RECIPIENT].sort().join("_");
+  const now = new Date(Date.now() - 1000);
+
+  const message = (extra = {}) => ({
+    senderId: SENDER,
+    recipientId: RECIPIENT,
+    participantIds: [SENDER, RECIPIENT],
+    text: "hello",
+    timestamp: now.getTime(),
+    ...extra
+  });
+
+  const seed = async ({ settings, friendStatus = null, withRecipient = true }) => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.collection("users").doc(SENDER).set({ uid: SENDER, displayName: "Sender", underageLocked: false });
+      if (withRecipient) await db.collection("users").doc(RECIPIENT).set({ uid: RECIPIENT, displayName: "Recipient", ...settings });
+      if (friendStatus) {
+        await db.collection("users").doc(RECIPIENT).collection("friends").doc(SENDER).set({
+          uid: SENDER,
+          status: friendStatus
+        });
+      }
+    });
+  };
+
+  const send = (claims = undefined) => {
+    const db = testEnv.authenticatedContext(SENDER, claims).firestore();
+    return db.collection("private_chats").doc(chatId).collection("messages").doc("m1").set(message());
+  };
+
+  // EVERYONE: allowed.
+  await seed({ settings: { directMessagePermission: "EVERYONE", profileVisibility: "PUBLIC" } });
+  await assertSucceeds(send());
+
+  // NOBODY: refused.
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "NOBODY", profileVisibility: "PUBLIC" } });
+  await assertFails(send());
+
+  // FRIENDS_ONLY: refused without an accepted friendship, allowed with one.
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "FRIENDS_ONLY", profileVisibility: "PUBLIC" }, friendStatus: "PENDING" });
+  await assertFails(send());
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "FRIENDS_ONLY", profileVisibility: "PUBLIC" }, friendStatus: "ACCEPTED" });
+  await assertSucceeds(send());
+
+  // VERIFIED_VIP_ONLY: the app's own signal, the `ageVerified` custom claim.
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "VERIFIED_VIP_ONLY", profileVisibility: "PUBLIC" } });
+  await assertFails(send());
+  await assertSucceeds(send({ ageVerified: true }));
+
+  // A document that predates the field is open: that is the product default, not a hole.
+  await testEnv.clearFirestore();
+  await seed({ settings: { profileVisibility: "PUBLIC" } });
+  await assertSucceeds(send());
+
+  // A value outside the four refuses: garbage is corruption, not a default.
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "SOMETIMES", profileVisibility: "PUBLIC" } });
+  await assertFails(send());
+
+  // A hidden profile refuses a non-friend before the DM permission is read, and lets a friend in.
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "EVERYONE", profileVisibility: "PRIVATE_HIDDEN" } });
+  await assertFails(send());
+  await testEnv.clearFirestore();
+  await seed({ settings: { directMessagePermission: "EVERYONE", profileVisibility: "PRIVATE_HIDDEN" }, friendStatus: "ACCEPTED" });
+  await assertSucceeds(send());
+
+  // A recipient with no profile document at all is refused.
+  await testEnv.clearFirestore();
+  await seed({ settings: {}, withRecipient: false });
+  await assertFails(send());
 });
