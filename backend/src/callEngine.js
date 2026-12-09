@@ -482,6 +482,7 @@ export class AuthoritativeCallEngine {
 
   _computeUsageStats(nowMs) {
     const todayKey = getDayKey(nowMs);
+    const todayStartMs = Date.parse(`${todayKey}T00:00:00.000Z`);
     const monthKey = getMonthKey(nowMs);
 
     let monthlyCost = 0;
@@ -499,7 +500,6 @@ export class AuthoritativeCallEngine {
 
     for (const call of this.calls.values()) {
       const refTs = call.acceptedAt || call.initiatedAt;
-      const cDay = getDayKey(refTs);
       const cMonth = getMonthKey(refTs);
       const live = call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING;
       // A call in progress counts while it runs, not only when it ends. Summing the finished
@@ -529,13 +529,21 @@ export class AuthoritativeCallEngine {
         }
       }
 
-      if (cDay === todayKey) {
-        dailyCost += callCost;
-        todayTotalMinutes += durMin;
+      // Minutes belong to the day they were used, not to the day the call was accepted. A call
+      // accepted at 23:50 and still running at 00:30 used 10 minutes yesterday and 30 today; keying
+      // on the acceptance day put all 40 in yesterday, so the daily limit and the video limit both
+      // read zero just after midnight while the call kept billing. Every governor reads these maps,
+      // so the overlap is computed once, here.
+      const windowEndMs = live ? nowMs : refTs + (call.connectedDurationSeconds || 0) * 1000;
+      const overlapMs = Math.max(0, Math.min(windowEndMs, todayStartMs + 86400000) - Math.max(refTs, todayStartMs));
+      const todayMin = durMin > 0 ? Math.min(durMin, overlapMs / 60000) : 0;
+      if (todayMin > 0) {
+        dailyCost += durMin > 0 ? callCost * (todayMin / durMin) : 0;
+        todayTotalMinutes += todayMin;
         for (const uid of [call.callerId, call.calleeId]) {
-          userDailyMinutes.set(uid, (userDailyMinutes.get(uid) || 0) + durMin);
+          userDailyMinutes.set(uid, (userDailyMinutes.get(uid) || 0) + todayMin);
           if (call.callType === CALL_TYPES.VIDEO) {
-            userDailyVideoMinutes.set(uid, (userDailyVideoMinutes.get(uid) || 0) + durMin);
+            userDailyVideoMinutes.set(uid, (userDailyVideoMinutes.get(uid) || 0) + todayMin);
           }
         }
       }

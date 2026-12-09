@@ -110,16 +110,36 @@ test('the UTC day boundary is tested on purpose, at a fixed instant', () => {
   const stats = eng._computeUsageStats(eng.now());
   assert.equal(Math.round(stats.userDailyMinutes.get('caller_boundary') || 0), 20, 'twenty minutes into the new day');
 
-  // And the other side of the boundary, recorded rather than endorsed: the day bucket is chosen by
-  // the day the call was accepted, so a call that started at 23:50 and is still running at 00:30
-  // counts nothing against the new day. That makes the daily limiter blind to a call spanning
-  // midnight, which is a real gap in the limiter and is reported separately; this assertion pins the
-  // behaviour so the day the bucket changes is a decision, not a surprise.
+  // And the other side of the boundary: a call accepted at 23:50 and still running at 00:30 used ten
+  // minutes yesterday and thirty today, so the day being asked about sees its own thirty. Keying the
+  // bucket on the day the call was accepted read zero here, which is how a caller could walk past the
+  // daily limit by starting a call just before midnight.
   mk('caller_span'); mk('callee_span');
   const span = start(eng, 'caller_span', 'callee_span');
   span.acceptedAt = dayStart - 10 * MIN; // 23:50 yesterday
   const afterMidnight = eng._computeUsageStats(eng.now());
-  assert.equal(Math.round(afterMidnight.userDailyMinutes.get('caller_span') || 0), 0, 'a call accepted yesterday is in yesterday\'s bucket');
+  assert.equal(Math.round(afterMidnight.userDailyMinutes.get('caller_span') || 0), 30, 'only the minutes used today');
+});
+
+test('the daily governor refuses a new call from the minutes a spanning call used today', async () => {
+  const { eng, mk } = setup();
+  const dayStart = Math.ceil(NOW_MS / 86400000) * 86400000;
+  eng.now = () => dayStart + 30 * MIN;
+  mk('caller_span_gov'); mk('callee_span_gov'); mk('callee_next_gov');
+  const span = start(eng, 'caller_span_gov', 'callee_span_gov');
+  span.acceptedAt = dayStart - 10 * MIN; // 23:50 yesterday, 40 minutes so far, 30 of them today
+  await eng.endCall({ callId: span.callId, actorId: 'caller_span_gov', finalStatus: 'ENDED' });
+  eng.updateConfig({ perUserDailyCallLimitMinutes: 5 });
+
+  // The finished call used thirty minutes of today, so the caller is over a five-minute daily limit
+  // and the next call is refused. Before the overlap rule the same call counted zero today.
+  let code = null;
+  try {
+    start(eng, 'caller_span_gov', 'callee_next_gov');
+  } catch (e) {
+    code = e.code;
+  }
+  assert.equal(code, 'USER_DAILY_LIMIT', `refused with ${code}`);
 });
 
 test('once the call ends the stats use the recorded duration, not a second guess', async () => {
