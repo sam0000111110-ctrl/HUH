@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const env = {
   LIVEKIT_URL: 'wss://test.livekit.local',
@@ -109,7 +110,9 @@ test('the operator route reports coverage to a moderation admin and refuses anyo
     const uid = token.slice(2);
     return { uid, name: uid, isAdmin: uid === 'super_admin_1' };
   };
-  const { server, realtimeEngine } = createCallServer({ env: env2, tokenVerifier });
+  const { server, realtimeEngine, getLedger } = createCallServer({ env: env2, tokenVerifier });
+  // The gate reads the admin role from the ledger; the env map only names who may adopt one.
+  seedLedgerAdminRolesSync(await getLedger(), { mod_admin: 'MODERATION_ADMIN', super_admin_1: 'SUPER_ADMIN' });
   const streamId = goLive(realtimeEngine);
   const addr = await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve(server.address()));

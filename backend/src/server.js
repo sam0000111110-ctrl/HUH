@@ -11,7 +11,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
-import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission } from './authMiddleware.js';
+import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, parseConfiguredAdminRoleMap } from './authMiddleware.js';
 import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
@@ -1120,9 +1120,15 @@ export function createCallServer({
         : await accountGate.get(user.uid);
       assertAccountActive(gateState.user);
 
-      const resolvedAdminRole = user.authMethod === 'admin_api_key'
-        ? user.adminRole
-        : (user.adminRole && user.adminRole !== 'NONE' ? user.adminRole : gateState.user.adminRole);
+      // The ledger is the authority on what an account may do, and the token's claim is a mirror of
+      // it for the client's benefit. Reading the claim first let a claim outlive a revoked role, and
+      // let a token minted before a demotion keep acting as an admin until it expired.
+      //
+      // The console key has no token to mirror, so its actor reads the same row: the configured map
+      // says which uid the key may name, and the ledger says what that uid is today. Taking the
+      // mapped role here instead let an operator demoted to NONE keep admin through the key for as
+      // long as their uid stayed in ADMIN_ROLE_MAP.
+      const resolvedAdminRole = gateState.user.adminRole;
       const effectiveUser = {
         ...user,
         adminRole: resolvedAdminRole,
@@ -1157,13 +1163,16 @@ export function createCallServer({
           phoneNumber: body.phoneNumber || ''
         });
         const summary = await activeLedger.getWalletSummary(user.uid, 50);
-        if (user.isAdmin && (!summary.user.isAdmin || (user.adminRole !== 'NONE' && summary.user.adminRole !== user.adminRole))) {
-          summary.user = await activeLedger.adminSetUserRolesAndCommission({
-            reviewerUid: 'system_auth_claims',
-            targetUid: user.uid,
-            isAdmin: true,
-            adminRole: user.adminRole || 'SUPER_ADMIN'
-          });
+        // The ledger is the authority on what an account may do and the token's claim is a mirror of
+        // it, so this route never copies a claim into the ledger. The one thing a login may do is
+        // adopt the role the configuration already names for this account, once, when the ledger has
+        // none: that is how a fresh deployment gets its first admin without a reviewer to appoint
+        // them. A claim the configured map does not name grants nothing, and an adopted role is never
+        // raised, lowered or replaced here.
+        const configuredRole = parseConfiguredAdminRoleMap(env).get(user.uid);
+        if (configuredRole && (!summary.user.isAdmin || String(summary.user.adminRole || 'NONE') === 'NONE')) {
+          const adopted = await activeLedger.adoptConfiguredAdminRole({ uid: user.uid, adminRole: configuredRole });
+          if (adopted?.user) summary.user = adopted.user;
         }
         // The app's own public profile link, built here from the configured origin. The client used
         // to assemble https://ayer.app/u/<id> itself, a domain this product does not run (H57).

@@ -120,7 +120,8 @@ test('payout: concurrent requests cannot reserve more than the earnings', { skip
   const store = await makeStore();
   const sender = await withCoins(store, uid('ps'), 1000);
   const host = await adult(store, uid('pay'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < 10; i++) {
     await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `pg_${host}_${i}` });
   }
@@ -140,7 +141,8 @@ test('payout: paying the same request twice moves the reserved coins once', { sk
   const store = await makeStore();
   const sender = await withCoins(store, uid('ps3'), 1000);
   const host = await adult(store, uid('pay3'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p3_${host}_${i}` });
   const w = (await store.getWalletSummary(host)).wallet;
   const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
@@ -163,7 +165,8 @@ test('payout: approving the same request twice returns the same request and writ
   const store = await makeStore();
   const sender = await withCoins(store, uid('ps4'), 1000);
   const host = await adult(store, uid('pay4'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p4_${host}_${i}` });
   const w = (await store.getWalletSummary(host)).wallet;
   const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
@@ -220,7 +223,8 @@ test('a double-tapped hold with one key creates one hold', { skip }, async () =>
 async function hostWithEarnings(store, tag, giftCount = 10) {
   const sender = await withCoins(store, uid(`${tag}_s`), 1000);
   const host = await adult(store, uid(tag));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < giftCount; i++) {
     await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `${tag}_g${i}` });
   }
@@ -348,7 +352,8 @@ test('payout: the Postgres summary reports the availability the payout check enf
   const store = await createLedgerStore({ ...env, PAYOUT_SETTLEMENT_HOLD_HOURS: '48' });
   const sender = await withCoins(store, uid('ps6'), 1000);
   const host = await adult(store, uid('pay6'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < 10; i++) {
     await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `av6_${host}_${i}` });
   }
@@ -369,7 +374,8 @@ test('payout: PAID without a bank reference is refused, and the request stays pa
   const store = await makeStore();
   const sender = await withCoins(store, uid('ps5'), 1000);
   const host = await adult(store, uid('pay5'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   for (let i = 0; i < 10; i++) await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `p5_${host}_${i}` });
   const w = (await store.getWalletSummary(host)).wallet;
   const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;

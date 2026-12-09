@@ -6,6 +6,7 @@ import path from 'node:path';
 import { AuthoritativeCallEngine, CALL_STATUS, CALL_TYPES, CallEngineError } from '../src/callEngine.js';
 import { verifyHs256Jwt } from '../src/livekitJwt.js';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 function createClock(startMs = 1_780_000_000_000) {
   let current = startMs;
@@ -198,7 +199,7 @@ test('Disabling video calls downgrades VIDEO request to AUDIO-only automatically
 });
 
 test('HTTP Server enforces auth, admin guard, and prevents leaking secrets', async () => {
-  const { server } = createCallServer({
+  const { server, getLedger } = createCallServer({
     env: {
       LIVEKIT_URL: 'wss://test.livekit.cloud',
       LIVEKIT_API_KEY: 'secret_api_key',
@@ -209,6 +210,8 @@ test('HTTP Server enforces auth, admin guard, and prevents leaking secrets', asy
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  // The gate reads the admin role from the ledger; ADMIN_UIDS only names who may adopt one.
+  seedLedgerAdminRolesSync(await getLedger(), { admin_1: 'SUPER_ADMIN' });
   const addr = server.address();
   const baseUrl = `http://127.0.0.1:${addr.port}`;
 
@@ -252,6 +255,8 @@ test('Completion logger records start/end times and participants in JSON store a
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const ledger = await getLedger();
+  // The gate reads the admin role from the ledger; ADMIN_UIDS only names who may adopt one.
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   await ledger.submitAgeVerification({
     uid: 'user_caller',
     displayName: 'سامر',
@@ -359,8 +364,9 @@ test('Completion logger records start/end times and participants in JSON store a
   }
 
   // Verify JSON store survives server restart & serves monitoring + logs
-  const { server: restartedServer } = createCallServer({ env: sharedEnv });
+  const { server: restartedServer, getLedger: getRestartedLedger } = createCallServer({ env: sharedEnv });
   await new Promise((resolve) => restartedServer.listen(0, '127.0.0.1', resolve));
+  seedLedgerAdminRolesSync(await getRestartedLedger(), { admin_1: 'SUPER_ADMIN' });
   const restartedUrl = `http://127.0.0.1:${restartedServer.address().port}`;
   try {
     const monRes = await fetch(`${restartedUrl}/api/admin/calls/monitoring`, {

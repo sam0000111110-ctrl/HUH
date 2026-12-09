@@ -13,6 +13,7 @@ import {
   listAdminLiveHosts
 } from '../src/adminLiveHosts.js';
 
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 const BANK_KEY = 'b'.repeat(64);
 
 function liveStream(overrides = {}) {
@@ -48,6 +49,13 @@ function fakeRealtime(streams) {
 
 function startServer({ env = {}, realtimeEngine = null } = {}) {
   const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
+  // The gate reads the admin role from the ledger, so the fixture puts it there: a claim on a
+  // token is a mirror of this, not the source of it.
+  seedLedgerAdminRolesSync(ledger, {
+    super_1: 'SUPER_ADMIN',
+    mod_1: 'MODERATION_ADMIN',
+    agency_1: 'AGENCY_MANAGER'
+  });
   const tokens = {
     'session:super': { uid: 'super_1', name: 'Super', email: 'super@huh.app', isAdmin: true, adminRole: 'SUPER_ADMIN' },
     'session:mod': { uid: 'mod_1', name: 'Mod', email: 'mod@huh.app', isAdmin: true, adminRole: 'MODERATION_ADMIN' },

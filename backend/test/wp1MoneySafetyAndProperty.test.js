@@ -22,14 +22,21 @@ import {
   encryptSensitiveField,
   decryptSensitiveField
 } from '../src/cryptoFields.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 function startWp1Server({
   nowMsRef = { value: 1_750_000_000_000 },
   bankKeyHex = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 } = {}) {
   const ledger = new MemoryLedgerStore({
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on
+  // a token: the token claim is a mirror of this, not the source of it.
     nowProvider: () => nowMsRef.value,
     env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: bankKeyHex }
+  });
+  seedLedgerAdminRolesSync(ledger, {
+    admin_1: 'SUPER_ADMIN',
+    admin_2: 'MODERATION_ADMIN'
   });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
@@ -61,6 +68,7 @@ function startWp1Server({
       isAdmin: uid === 'admin_1' || uid === 'admin_2'
     };
   };
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN', admin_2: 'SUPER_ADMIN' });
   const { server, realtimeEngine } = createCallServer({ env, ledger, tokenVerifier, playBillingVerifier });
   realtimeEngine.now = () => nowMsRef.value;
   return new Promise((resolve) => {

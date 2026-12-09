@@ -3316,6 +3316,37 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * The one path that gives an account an admin role without a reviewer: the role the deployment's
+   * configuration names for it, adopted once when the ledger has none. That is how a fresh deploy
+   * gets its first admin without a reviewer to appoint one. It never raises, lowers or replaces a
+   * role that already exists - changing an admin role is an admin action and is audited as one - and
+   * the audit row names the source, so a first admin never appears out of nowhere.
+   */
+  async adoptConfiguredAdminRole({ uid, adminRole, source = 'ADMIN_ROLE_MAP' }) {
+    return this._withLock(() => {
+      const normalized = resolveAdminRoleSync(adminRole);
+      if (normalized === 'NONE') return { adopted: false, user: null };
+      const { user } = this._ensureUserSync({ uid });
+      if (String(user.adminRole || 'NONE') !== 'NONE') return { adopted: false, user: { ...user } };
+      // Once per account, and the audit row is the record. A role taken away later stays away:
+      // restoring one is an admin action with a reviewer, not a side effect of a login.
+      if (this.auditLogs.some((e) => e.action === 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' && e.targetId === uid)) {
+        return { adopted: false, user: { ...user } };
+      }
+      user.adminRole = normalized;
+      user.isAdmin = true;
+      user.updatedAtMs = this.now();
+      this._auditSync({
+        actorUid: 'system_role_bootstrap',
+        action: 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION',
+        targetId: uid,
+        details: { role: normalized, source, note: 'configuration bootstrap, not a reviewer action' }
+      });
+      return { adopted: true, user: { ...user } };
+    });
+  }
+
   async adminSetUserRolesAndCommission({
     reviewerUid,
     // Required: a default here made a caller that forgot it an admin by omission.
@@ -3331,7 +3362,7 @@ export class MemoryLedgerStore {
   }) {
     return this._withLock(() => {
       const isModifyingAdminPrivileges = typeof isAdmin === 'boolean' || adminRole !== undefined;
-      if (isModifyingAdminPrivileges && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+      if (isModifyingAdminPrivileges && reviewerAdminRole !== 'SUPER_ADMIN') {
         throw new CallEngineError(
           'FORBIDDEN_SUPER_ADMIN_REQUIRED',
           'تعيين أو تعديل الأدوار الإدارية محصور بالمشرف الأعلى (SUPER_ADMIN) فقط.',
@@ -3345,7 +3376,7 @@ export class MemoryLedgerStore {
       // whose book, so the book is compared here. The permission was not the control.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
         || typeof isHost === 'boolean' || agencyName !== undefined;
-      if (isOwnershipSensitive && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+      if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
         const reviewer = this._ensureUserSync({ uid: reviewerUid }).user;
         if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
           throw new CallEngineError(
@@ -7767,6 +7798,41 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * Postgres twin of `adoptConfiguredAdminRole`: one conditional UPDATE, so a role that already
+   * exists is never replaced by configuration, and the audit row names the source.
+   */
+  async adoptConfiguredAdminRole({ uid, adminRole, source = 'ADMIN_ROLE_MAP' }) {
+    const normalized = resolveAdminRoleSync(adminRole);
+    if (normalized === 'NONE') return { adopted: false, user: null };
+    return this._withTx(async (c) => {
+      const { user: ensured } = await this._ensureUserTx(c, { uid });
+      // Same once-only rule as the memory twin, read from the audit trail inside the same tx.
+      const prior = await c.query(
+        `SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1 LIMIT 1`,
+        [uid]
+      );
+      if (Array.isArray(prior.rows) && prior.rows.length > 0) return { adopted: false, user: ensured };
+      const res = await c.query(
+        `UPDATE users SET admin_role = $2, is_admin = TRUE, updated_at = NOW()
+         WHERE uid = $1 AND COALESCE(admin_role, 'NONE') = 'NONE' RETURNING *`,
+        [uid, normalized]
+      );
+      const row = Array.isArray(res.rows) ? res.rows[0] : null;
+      if (!row) {
+        const current = await c.query(`SELECT * FROM users WHERE uid = $1`, [uid]);
+        const existing = Array.isArray(current.rows) ? current.rows[0] : null;
+        return { adopted: false, user: existing ? this._mapUser(existing) : null };
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details)
+         VALUES ('system_role_bootstrap','ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION',$1,$2)`,
+        [uid, JSON.stringify({ role: normalized, source, note: 'configuration bootstrap, not a reviewer action' })]
+      );
+      return { adopted: true, user: this._mapUser(row) };
+    });
+  }
+
   async adminSetUserRolesAndCommission({
     reviewerUid,
     // Required: a default here made a caller that forgot it an admin by omission.
@@ -7782,7 +7848,7 @@ export class PostgresLedgerStore {
   }) {
     return this._withTx(async (c) => {
       const isModifyingAdminPrivileges = typeof isAdmin === 'boolean' || adminRole !== undefined;
-      if (isModifyingAdminPrivileges && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+      if (isModifyingAdminPrivileges && reviewerAdminRole !== 'SUPER_ADMIN') {
         throw new CallEngineError(
           'FORBIDDEN_SUPER_ADMIN_REQUIRED',
           'تعيين أو تعديل الأدوار الإدارية محصور بالمشرف الأعلى (SUPER_ADMIN) فقط.',
@@ -7795,7 +7861,7 @@ export class PostgresLedgerStore {
       // its contract terms - a commission, a host approval, an agency name - can be written.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
         || typeof isHost === 'boolean' || agencyName !== undefined;
-      if (isOwnershipSensitive && reviewerUid !== 'system_auth_claims' && reviewerAdminRole !== 'SUPER_ADMIN') {
+      if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
         const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
         if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
           throw new CallEngineError(

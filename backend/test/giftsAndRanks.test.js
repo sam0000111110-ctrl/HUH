@@ -7,10 +7,13 @@ import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore, SERVER_GIFT_CATALOG } from '../src/ledgerStore.js';
 import { DEFAULT_GIFT_CATALOG, normalizeGiftCatalog } from '../src/gifts.js';
 import { computeRankScore, resolveRankTier, validateRankTiers, DEFAULT_RANK_TIERS } from '../src/ranks.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 function startTestServer() {
   const nowMsRef = { value: 1_760_000_000_000 };
   const ledger = new MemoryLedgerStore({ nowProvider: () => nowMsRef.value });
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on a token.
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
     LIVEKIT_API_KEY: 'lk_key',

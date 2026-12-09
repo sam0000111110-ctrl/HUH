@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
 const gatedUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2Fseller%2Fm1.jpg?alt=media`;
@@ -93,6 +94,7 @@ async function setup({ buyers = ['buyerA'], pendingRequest = true } = {}) {
     fetchImpl: storage.fetchImpl
   });
   const ledger = await getLedger();
+  seedLedgerAdminRolesSync(ledger, { mod_1: 'FINANCE_ADMIN' });
   await approveAge(ledger, 'seller');
   let n = 0;
   for (const uid of buyers) {

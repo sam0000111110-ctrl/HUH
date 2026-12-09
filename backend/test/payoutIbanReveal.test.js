@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import { ADMIN_PERMISSIONS, hasAdminPermission } from '../src/authMiddleware.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const BANK_KEY = 'b'.repeat(64);
 const PLAIN_IBAN = 'EG380019000500000000263180002';
@@ -13,6 +14,17 @@ const NOW = 1_760_000_000_000;
 
 function startServer() {
   const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY }, nowProvider: () => NOW });
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on
+  // a token: the token claim is a mirror of this, not the source of it.
+  seedLedgerAdminRolesSync(ledger, {
+  fin_1: 'FINANCE_ADMIN',
+  super_1: 'SUPER_ADMIN',
+  agency_1: 'AGENCY_MANAGER',
+  someone_else: 'FINANCE_ADMIN',
+  f: 'FINANCE_ADMIN',
+  s: 'SUPER_ADMIN',
+  a: 'AGENCY_MANAGER'
+  });
   const env = {
     NODE_ENV: 'test',
     LIVEKIT_URL: 'wss://livekit.test.invalid',

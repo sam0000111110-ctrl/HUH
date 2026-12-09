@@ -7,6 +7,7 @@ process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLedgerStore, MemoryLedgerStore, COINS_PER_USD, MIN_PAYOUT_COINS } from '../src/ledgerStore.js';
+import { seedLedgerAdminRoles, seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -41,7 +42,8 @@ async function withCoins(store, u, coins) {
 async function hostWithEarnings(store, coins) {
   const sender = await withCoins(store, uid('pcs'), coins * 3);
   const host = await adult(store, uid('pch'));
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
+  await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN', reviewerUid: 'system_auth_claims', targetUid: host, isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5 });
   let made = 0;
   for (let i = 0; made < coins; i++) {
     await store.sendGiftAtomic({ senderUid: sender, recipientUid: host, giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: `pcfg_${host}_${i}` });
@@ -53,6 +55,7 @@ async function hostWithEarnings(store, coins) {
 
 test('memory store: the payout floor and rate come from the economy config', async () => {
   const store = new MemoryLedgerStore({ env });
+  seedLedgerAdminRolesSync(store, { audit_admin: 'SUPER_ADMIN' });
   store.economyConfig = { ...store.economyConfig, minPayoutCoins: 100, coinsPerUsd: 500 };
   const host = await hostWithEarnings(store, 400);
 
@@ -74,6 +77,7 @@ test('memory store: the payout floor and rate come from the economy config', asy
 
 test('postgres store: the payout floor and rate come from the economy config', { skip }, async () => {
   const store = await createLedgerStore(env);
+  await seedLedgerAdminRoles(store, { audit_admin: 'SUPER_ADMIN' });
   const before = (await store.pool.query('SELECT min_payout_coins, coins_per_usd FROM economy_config WHERE id = 1')).rows[0] || null;
   // A freshly migrated database has no economy_config row at all, and the store then runs on the
   // defaults - so a plain UPDATE silently changed nothing and the store kept the constant floor.

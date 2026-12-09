@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { analyzeLedgerForAbuse, resolveMonitorConfig } from '../src/paymentsMonitor.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const T = 1_750_000_000_000;
 const free = (uid) => ({ uid, entryType: 'DAILY_FREE', delta: 50, createdAtMs: T });
@@ -53,6 +54,11 @@ test('flags large and repeated withdrawals; bad env values fall back to defaults
 
 test('memory store returns real ledger entries for the monitor, and the admin route is admin-only', async () => {
   const store = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'k'.repeat(32), FIRST_PURCHASE_BONUS_PERCENT: '0' } });
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on
+  // a token: the token claim is a mirror of this, not the source of it.
+  seedLedgerAdminRolesSync(store, {
+    adm1: 'SUPER_ADMIN'
+  });
   await store.creditPlayPurchase({ uid: 'u1', packageId: 'pkg_1', productId: 'ayer_coins_100', coinsCredited: 100, priceUsd: 1, purchaseToken: 'pt_mon' });
   const rows = await store.listLedgerEntriesSince({ sinceMs: 0, entryTypes: ['PURCHASE'] });
   assert.equal(rows.length, 1);
