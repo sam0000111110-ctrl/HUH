@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,7 +60,13 @@ fun PaidVideoBubble(
     deliveredStage: Int? = null
 ) {
     val seconds = (message.mediaDurationMs / 1000L).toInt()
-    var paidStagesState by remember { mutableStateOf(0) }
+    // The paid-stage count belongs to the message, not to the slot this bubble happens to sit in:
+    // a keyless `remember` survives a change of message in the same position, so this bubble
+    // could show another video's paid stages - offering a stage the buyer already paid for, or
+    // claiming one they did not. Keyed on the id alone on purpose: `mediaUri` changes for the
+    // same message when the server re-signs it or delivers a sharper tier, and clearing the count
+    // there would drop a buyer from 75% to 0% whenever the progress read then came back empty.
+    var paidStagesState by remember(message.id) { mutableIntStateOf(0) }
     if (!isMe && !message.isUnlocked) {
         LaunchedEffect(message.id, message.mediaUri) {
             loadUnlockProgress?.invoke()?.let { paid ->
