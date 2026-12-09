@@ -390,10 +390,24 @@ data class ActiveCallSession(
 )
 
 enum class FriendshipStatus {
+    /**
+     * No readable status came with the row. Not a friendship state, and never treated as one: an
+     * accepted row is what lets someone past the FRIENDS_ONLY message gate.
+     */
+    UNKNOWN,
     ACCEPTED,
     PENDING_INCOMING,
     PENDING_OUTGOING,
-    BLOCKED
+    BLOCKED;
+
+    companion object {
+        /** Missing, blank and unrecognised all resolve to [UNKNOWN], never to ACCEPTED. */
+        fun parse(raw: String?): FriendshipStatus {
+            val name = raw?.trim()?.uppercase().orEmpty()
+            if (name.isEmpty()) return UNKNOWN
+            return FriendshipStatus.entries.firstOrNull { it.name == name } ?: UNKNOWN
+        }
+    }
 }
 
 data class FriendItem(
@@ -403,7 +417,7 @@ data class FriendItem(
     /** Null when the friend row carries no age: the app never invents one. */
     val age: Int? = null,
     val avatarResId: Int? = null,
-    val status: FriendshipStatus = FriendshipStatus.ACCEPTED,
+    val status: FriendshipStatus = FriendshipStatus.UNKNOWN,
     val lastMessage: String = "",
     val unreadCount: Int = 0,
     val isOnline: Boolean = true

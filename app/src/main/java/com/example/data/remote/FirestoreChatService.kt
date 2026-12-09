@@ -779,10 +779,10 @@ class FirestoreChatService(private val context: Context) {
                 onSnapshot()
                 val items = snapshot?.documents?.mapNotNull { doc ->
                     runCatching {
-                        val statusStr = doc.getString("status") ?: "ACCEPTED"
-                        val status = runCatching {
-                            com.example.data.model.FriendshipStatus.valueOf(statusStr)
-                        }.getOrDefault(com.example.data.model.FriendshipStatus.ACCEPTED)
+                        // A friend row whose status is missing or unreadable is not a friend.
+                        // This used to default to ACCEPTED, and an accepted row is exactly what
+                        // lets a stranger past the FRIENDS_ONLY message gate.
+                        val status = com.example.data.model.FriendshipStatus.parse(doc.getString("status"))
                         com.example.data.model.FriendItem(
                             id = doc.id,
                             name = doc.getString("name") ?: "مستخدم HUH",

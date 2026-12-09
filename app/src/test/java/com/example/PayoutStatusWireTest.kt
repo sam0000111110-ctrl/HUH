@@ -23,9 +23,10 @@ import org.junit.Test
  * written out here to mirror the server's. That pins the DTO side and nothing else: it holds the
  * keys the DTO reads and what each value does to the cancel and approve decisions. It does not hold
  * the server side - a renamed key in `listPayoutRequests` (backend/src/ledgerStore.js) would leave
- * every case in this file green. The cross-boundary check is its own test: a node test that asserts
- * the keys of a real `listPayoutRequests` row against the DTO's JSON names, so the two sides cannot
- * drift silently.
+ * every case in this file green. The cross-boundary check belongs in its own test: a node test that
+ * asserts the keys of a real `listPayoutRequests` row against the DTO's JSON names, so the two sides
+ * cannot drift silently. That test does not exist yet - nothing in backend/test compares those keys -
+ * so this comment must not be read as saying it does.
  */
 class PayoutStatusWireTest {
 
