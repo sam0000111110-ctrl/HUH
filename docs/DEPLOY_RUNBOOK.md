@@ -9,29 +9,29 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 ## 0. What has to exist before the first command
 
 - A domain you control. The DNS record is the only step that happens at the registrar, not on the server.
-- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:153`).
+- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:158-163`).
 - A Postgres database. It can be on the same VPS or managed.
 - A Firebase project, a LiveKit project, a Google Play service account with the `androidpublisher` scope, and either a moderation provider key or a deliberate decision to run keyword-only moderation.
 - The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`app/build.gradle.kts:18`, see step 5).
 
 ## 1. What the server reads from the environment
 
-The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:124`), which runs when `NODE_ENV=production` (`backend/src/server.js:3241`) and aborts the process when anything in the first group is missing. The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
+The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:4330`) and aborting the process when anything in the first group is missing (`:4331-4334`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
 
-### 1a. Required in production (`backend/src/hardening.js:127`)
+### 1a. Required in production (`backend/src/hardening.js:128`)
 
 | Variable | What it is | Checked |
 |---|---|---|
-| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (`hardening.js:133`) |
-| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (`:134`) |
-| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (`:134`) |
-| `FIREBASE_PROJECT_ID` | Must match the Android app's Firebase project | Placeholder values rejected (`:134`) |
-| `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (`:137`) |
+| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (`backend/src/hardening.js:134`) |
+| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (`backend/src/hardening.js:135-137`) |
+| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (`backend/src/hardening.js:135-137`) |
+| `FIREBASE_PROJECT_ID` | Must match the Android app's Firebase project | Placeholder values rejected (`backend/src/hardening.js:135-137`) |
+| `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (`backend/src/hardening.js:138`) |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Service account JSON for Play verification | Must be non-empty |
 
-One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, or `OPENAI_API_KEY`, unless you set `MODERATION_PROVIDER=heuristic_local` to accept keyword-only moderation out loud (`hardening.js:140-150`). Without either, every image sample comes back CLEAN, which is a silent no-op in front of the content Play reviews.
+One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, or `OPENAI_API_KEY`, unless you set `MODERATION_PROVIDER=heuristic_local` to accept keyword-only moderation out loud (`backend/src/hardening.js:143-151`). Without either, every image sample comes back CLEAN, which is a silent no-op in front of the content Play reviews.
 
-### 1b. Must stay off in production (`hardening.js:129-157`)
+### 1b. Must stay off in production (`validateProductionEnv`, `backend/src/hardening.js:125-165`)
 
 - `ALLOW_DEV_AUTH` must not be `true`. Dev auth needs the flag **and** a named non-production `NODE_ENV`: with `NODE_ENV` unset, `dev:` tokens are refused with `401 DEV_AUTH_DISABLED` even with the flag on, because an unset `NODE_ENV` used to count as "not production".
 - `ALLOW_ADMIN_API_KEY_IN_PROD` must not be `true`.
@@ -41,10 +41,10 @@ One more is required in effect: a moderation provider. The server refuses produc
 ### 1c. Optional, with a default (all from `backend/.env.example`)
 
 - Server: `PORT` (8080), `DATA_FILE`, `TRUST_PROXY` (false; set true only behind this nginx), `RATE_LIMIT_PER_MINUTE` (120), `MONEY_RATE_LIMIT_PER_MINUTE` (30), `LOG_LEVEL` (info), `METRICS_TOKEN` and `METRICS_PUBLIC` (false).
-- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:233`).
+- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:240-249`).
 - Postgres: `PG_SSL`, `PG_SSL_CA`, `PG_SSL_REJECT_UNAUTHORIZED` (true), `PG_SSL_ALLOW_INSECURE` (false; refused in production), `PG_POOL_MAX` (20), `PG_IDLE_TIMEOUT_MS`, `PG_CONNECT_TIMEOUT_MS`, `PG_STATEMENT_TIMEOUT_MS`, `PG_LOCK_TIMEOUT_MS`, `PG_IDLE_IN_TX_TIMEOUT_MS`, `PG_APP_NAME` (`backend/src/pgResilience.js`).
 - Firebase admin, needed for custom claims and push: `FIREBASE_SERVICE_ACCOUNT_JSON`, or `FIREBASE_SERVICE_ACCOUNT_FILE` / `GOOGLE_APPLICATION_CREDENTIALS` with a mounted file.
-- Admin: `ADMIN_UIDS`, `ADMIN_ROLE_MAP`, `ADMIN_API_KEY`, `ADMIN_KEY_ALLOWED_IPS`, `ADMIN_CONSOLE_ACTOR_UIDS`.
+- Admin: `ADMIN_UIDS`, `ADMIN_ROLE_MAP`, `ADMIN_API_KEY`, `ADMIN_KEY_ALLOWED_IPS`, `ADMIN_CONSOLE_ACTOR_UIDS`. The second admin account needs one line here before the first payout; see 1f.
 - Push: `PUSH_ENABLED` (true), `PUSH_TIMEOUT_MS`, `PUSH_CALL_TTL_SECONDS`, `PUSH_CHAT_TTL_SECONDS`, `PUSH_CHAT_PER_MINUTE`.
 - App Check: `APP_CHECK_MODE` (off; `shadow` logs, `enforce` rejects), `FIREBASE_PROJECT_NUMBER`, `APP_CHECK_ALLOWED_APP_IDS`.
 - Play reconciliation: `PLAY_RECONCILE_ENABLED` (true), `PLAY_RECONCILE_INTERVAL_MS`, `PLAY_RECONCILE_WINDOW_DAYS`.
@@ -65,6 +65,34 @@ One more is required in effect: a moderation provider. The server refuses produc
 ### 1e. The admin console key, if you turn it on
 
 `ADMIN_API_KEY` with `x-admin-key` and `x-admin-actor-uid` is a shared secret plus an allowlist, not a session, and the configured map is an allowlist rather than a rank: it says which uid the key may name, while the ledger says what that uid is. So before `ALLOW_ADMIN_API_KEY_IN_PROD=true`, the actor uid must already hold an admin role in the ledger, one of two ways: it signs in once through the app while `ADMIN_UIDS`/`ADMIN_ROLE_MAP` names it, which adopts that role a single time and leaves an audit row, or an existing super admin sets the role on the account. Until then every key request is refused with `403`, correct secret and allowed IP included, and a role taken away in the ledger takes the key's access away with it.
+
+### 1f. The second admin account, before the first payout
+
+The two-person rule on payouts refuses a request its own owner reviews (`403 SELF_APPROVAL_FORBIDDEN`, `backend/src/ledgerStore.js:3297` memory and `:8005` Postgres), so one admin account cannot approve and pay anything it requested itself. With a single admin, every payout waits for a second identity that does not exist. This is a deploy step, not a code change, and it needs no flag: nothing is granted until a real uid is filled in.
+
+1. Create the account in the Firebase console. It is an ordinary user account with its own email; it needs no host or agent profile, and nothing on the admin side reads one.
+2. Add one entry to the backend environment and restart:
+
+   ```
+   ADMIN_ROLE_MAP={"<that-uid>":"FINANCE_ADMIN"}
+   ```
+
+   Add the entry to the map that is already there; do not replace the value. Pasted as the whole value it drops every uid that has not adopted yet, and an account that already adopted keeps its role only because adoption is a one-time write, not because the map still names it.
+
+   `FINANCE_ADMIN`, not `SUPER_ADMIN`, is the role to give it. `SUPER_ADMIN` holds every permission except `PAYOUTS_IBAN_REVEAL` (the exclusion is at `backend/src/authMiddleware.js:50-52`; the reason is the comment above the permission at `:32-33`), so a super admin can approve a payout but cannot open the account number to send the money. `FINANCE_ADMIN` is seven permissions (`:53-61`): `PAYOUTS_REVIEW`, `PAYOUTS_IBAN_REVEAL`, `ECONOMY_CONFIG_READ`, `BILLING_VOID`, `CALLS_READ`, `CALLS_WRITE`, `AUDIT_LOGS_READ`. Read that list before handing it out - `BILLING_VOID` is not a small grant, and it is the one entry there that touches money beyond payouts. What it does not hold is any of `ADMIN_ROLES_WRITE`, `USER_STATUS`, `REPORTS_MODERATION`, `AGE_REVIEWS` or `ECONOMY_CONFIG_WRITE`, so role changes, account status, moderation and the economy config stay with the super admin.
+3. That account signs in through the app once. The sign-in adopts the configured role onto its ledger row (`users.admin_role`), writes an audit row `ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION`, and does it only once per uid: a second sign-in changes nothing, and removing the environment entry afterwards does not demote the account, because the ledger row is the authority from then on. To demote it, a super admin sets the role back through `POST /api/admin/users/:uid/roles`.
+4. Verify three things with that account's own token, in this order. The second and third both need a request that exists, and a fresh deployment has none until the first host files one: reveal and review on an unknown id both answer `404 PAYOUT_NOT_FOUND` (reveal at `backend/src/ledgerStore.js:3256` memory and `:7977` Postgres, review at `:3294` memory and `:8000` Postgres), which at 2am reads as the role not having taken. So do the queue check first, the reveal on the first request that appears, and treat the two-person check as that request's review a day later.
+   - the payout queue opens: `GET /api/admin/payouts` answers `200`;
+   - it can reveal an account number: `POST /api/admin/payouts/<request-id>/reveal-iban` answers `200`. That route needs a second header, `x-reauth-token`, carrying a **freshly minted** ID token for the same account whose `auth_time` is inside `ADMIN_REAUTH_MAX_AGE_SECONDS` (default 300 seconds, `backend/src/server.js:3143-3156`). Without it, or with a token older than that, a correctly configured `FINANCE_ADMIN` gets `403 REAUTH_REQUIRED` - so get a new token immediately before this call, and do not read that 403 as the role not having taken;
+   - the two-person rule holds. This one needs a **third identity and a day of waiting**, and it will not work on a request you file for the test:
+     - the request must be **owned by a host account, not by either admin**. The only writer is `POST /api/payouts/request`, which files it for the caller's own uid and requires host or agency role, a minimum payout, no outstanding debt, bank details, and earnings out of settlement hold; `GET /api/admin/payouts` is read only, so neither admin can conjure one.
+     - it must be **more than 24 hours old**. Every request is stamped `earliestReviewAtMs = now + payoutHoldMs` (`backend/src/ledgerStore.js:3203`, `PAYOUT_HOLD_HOURS = 24` at `:52`), and APPROVED or PAID before that answers `409 PAYOUT_HOLD_ACTIVE` (`:3309`). The economy config's `payoutHoldHours` does not move that stamp: `createPayoutRequest` reads the constructor's `payoutHoldMs`, and the override only reaches the settlement hold on earnings (`_payoutHoldMs`, `:3055-3057`). Setting it to zero does not shorten the wait.
+     - the FINANCE_ADMIN approves it (`POST /api/admin/payouts/<id>/review`, `{"decision":"APPROVED"}`, `200`), then tries to mark the same request `PAID` itself with `{"decision":"PAID","paymentReference":"<reference>"}` and gets `409 PAYOUT_TWO_PERSON_REQUIRED` (`:3350`). The `paymentReference` is not optional: without it the call stops earlier at `400 PAYMENT_REFERENCE_REQUIRED` (`:3318`) and never reaches the rule.
+     - the other admin's token marks the same request `PAID` and gets `200`. One person cannot approve and pay the same request, and a row that names no approver at all gets the same `409` (`:3342`).
+
+     `SELF_APPROVAL_FORBIDDEN` (`:3297`) is a different rule - it refuses a reviewer who owns the request - and it fires on a single-admin deploy too, so it proves nothing about what this section adds.
+
+What this does not give you: a guard on the last admin. Nothing stops the two admins from demoting each other, and re-running this section does **not** bring a demoted admin back: adoption returns early once an `ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION` audit row exists for that uid, and the Postgres `UPDATE` is additionally guarded by `COALESCE(admin_role, 'NONE') = 'NONE'` (`backend/src/ledgerStore.js:8374-8403`, the guard at `:8387`), so the environment entry plus a sign-in changes nothing for an account that already adopted once. Real recovery is another super admin setting the role back through `POST /api/admin/users/:uid/roles`, or a direct `UPDATE users SET admin_role = ... , is_admin = TRUE WHERE uid = ...` - which writes no audit row, so it is the last resort, not the first. Two admin accounts also mean two accounts that can each be the payee of a request the other has to review, which is the rule working as intended rather than a problem.
 
 ### A deletion is refused within one gate TTL, not instantly, across instances
 
@@ -87,6 +115,8 @@ One asymmetry worth knowing: `POST /api/auth/logout` sits after `assertAccountAc
 `backend/migrations/` is the authoritative schema: a deploy applies those files in order, and nothing else. `backend/sql/schema.sql` is the parity reference - one file that describes the same database - and it is not what a deploy runs. The two must match: `backend/test/schemaDrift.test.js` fails when a table, column or index exists in one and not the other, so drift shows up in review instead of on a fresh database.
 
 Before the set runs, the runner repairs the one kind of leftover row that would stop it: duplicate open `MEDIA_QUOTA` reports for one target, which a read-then-insert left behind and which 029's unique index refuses. The newest open row per target is kept, the rest are dismissed with the reason in `details`, and the boot logs how many rows it repaired and for which targets (`[migrator] repaired N row(s) before migrating`). A database with nothing to reconcile pays one query, and a second boot repairs nothing.
+
+**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `countReporterReportsToday` reads the count outside the transaction that writes the report (`backend/src/ledgerStore.js:8773-8778`, a plain `pool.query`), so filings that arrive together can overrun the twenty-a-day allowance (`MODERATION_REPORTS_PER_DAY`, `:197`) by the number in flight. The per-minute flood limit sits in front of the count and does not close it either. What actually holds is a row-level guarantee, and there is exactly one: `moderation_reports_open_media_quota_idx` (`migrations/029_one_open_media_quota_report.sql`, mirrored at `backend/sql/schema.sql:534`) is unique on `target_user_id` and applies **only** to `report_type = 'MEDIA_QUOTA'` in `PENDING_REVIEW`. The table's own definition carries no unique clause (`backend/sql/schema.sql:308-321`), so for every other report type the read-then-insert race is still open - two identical reports filed at once can both land. That is the bug 029 fixed for one type and not for the others, and closing it is its own change, not a line in this note. Read the allowance as a soft cap on a person's own volume, and do not rely on the row to enforce anything outside `MEDIA_QUOTA`.
 
 The first release of that repair reconciled every open report, not only the `MEDIA_QUOTA` ones, and it ran at every boot, so a database that booted on it may already hold rows it dismissed. This query lists them, by the marker the repair writes in `details`:
 
@@ -256,7 +286,7 @@ sudo systemctl restart huh-backend
 
 ### 3g. On the build machine: the address the app calls
 
-The app does not take a server address at runtime. `app/build.gradle.kts:18` reads the repo-root `.env` at configure time and `:109` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
+The app does not take a server address at runtime. `app/build.gradle.kts:18` reads the repo-root `.env` at configure time and `app/build.gradle.kts:109` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
 
 ```
 CALL_BACKEND_URL=https://<DOMAIN>
@@ -295,7 +325,7 @@ Last check, on a phone: sign in, open Live, and post one message in a stream cha
 - **`ECONNREFUSED` or "password authentication failed"** - Postgres is not listening on that address, the password is wrong, or `PG_SSL` does not match what the provider requires. With a provider CA, set `PG_SSL_CA`.
 - **nginx answers 502** - the unit is not running, or it listens on a different `PORT` than `proxy_pass` targets.
 - **`/health` is 200 but `/ready` is 503** - the process is up and the datastore is not; the journal has the error above the readiness failure.
-- **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (`hardening.js:140`).
+- **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (`backend/src/hardening.js:149-150`).
 - **The app gets `APP_CHECK_REQUIRED` while curl works** - `APP_CHECK_MODE=enforce` and the installed build carries no App Check token. Leave it `off` until the Play build carries one.
 - **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
 - **A money route answers 500 on a fresh database** - the migrations were not applied. `npm run migrate -- --status` says what is pending.
