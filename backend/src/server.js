@@ -1749,8 +1749,26 @@ export function createCallServer({
         // person who is simply sociable. A repeat request to the same person is the same request,
         // so it is not counted again.
         if (existingStatus !== 'PENDING_OUTGOING') {
-          const pendingOutgoing = await countPendingOutgoing({ adminBridge, uid: user.uid }).catch(() => null);
-          if (pendingOutgoing !== null && pendingOutgoing >= PENDING_FRIEND_REQUEST_LIMIT) {
+          // A count that cannot be made refuses the request. Folding the failure into null - which is
+          // what the old .catch(() => null) did - meant a Firestore FAILED_PRECONDITION from a missing
+          // collection-group index turned the ceiling off for every caller, silently, on every request.
+          // Refusing a request when the count breaks is a small annoyance; allowing unlimited requests
+          // is the hole.
+          let pendingOutgoing;
+          try {
+            pendingOutgoing = await countPendingOutgoing({ adminBridge, uid: user.uid });
+          } catch (err) {
+            logger.error('friend_request_count_failed', {
+              uid: user.uid,
+              reason: String(err?.message || err).slice(0, 300)
+            });
+            throw new CallEngineError(
+              'FRIEND_REQUEST_CHECK_UNAVAILABLE',
+              'تعذر التحقق من طلبات الصداقة الآن، حاول مرة أخرى',
+              503
+            );
+          }
+          if (pendingOutgoing >= PENDING_FRIEND_REQUEST_LIMIT) {
             throw new CallEngineError(
               'FRIEND_REQUEST_LIMIT',
               'لديك عدد كبير من طلبات الصداقة المعلّقة. انتظر ردًا على أحدها أولًا.',

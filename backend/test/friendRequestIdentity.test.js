@@ -27,6 +27,12 @@ function fakeBridge(seed = {}) {
       docs.set(path, fields);
       writes.push({ path, fields });
       return { ok: true };
+    },
+    // The pending-request ceiling counts the caller's own friends subcollection. This file is about
+    // identity, so the count answers "nothing pending" rather than being absent: an absent count is
+    // a broken count now, and the route refuses on it.
+    async querySubcollectionPaths() {
+      return { configured: true, paths: [] };
     }
   };
 }

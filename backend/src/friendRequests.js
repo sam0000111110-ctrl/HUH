@@ -29,13 +29,23 @@ export const PENDING_FRIEND_REQUEST_LIMIT = 20;
  */
 export async function countPendingOutgoing({ adminBridge, uid } = {}) {
   const ownerUid = String(uid || '').trim();
-  if (!ownerUid || typeof adminBridge?.queryCollectionGroupPaths !== 'function') return null;
-  const res = await adminBridge.queryCollectionGroupPaths({
+  if (!ownerUid) throw new Error('uid is required to count pending friend requests');
+  // The caller's own subcollection, not a collection group: a group query needs a composite index
+  // (none was declared, so Firestore answered FAILED_PRECONDITION and the ceiling silently did not
+  // exist) and reads every pending row in the database to count one account's twenty. This reads
+  // that account's own documents and needs no index.
+  if (typeof adminBridge?.querySubcollectionPaths !== 'function') {
+    throw new Error('the admin bridge cannot count friend requests');
+  }
+  const res = await adminBridge.querySubcollectionPaths({
+    parentPath: `users/${ownerUid}`,
     collectionId: 'friends',
     fieldPath: 'status',
     equalsValue: 'PENDING_OUTGOING'
   });
-  const paths = Array.isArray(res?.paths) ? res.paths : [];
-  const prefix = `users/${ownerUid}/friends/`;
-  return paths.filter((path) => String(path).startsWith(prefix)).length;
+  if (!res || res.configured === false || res.skipped === true) {
+    throw new Error('the friend request count is unavailable');
+  }
+  const paths = Array.isArray(res.paths) ? res.paths : [];
+  return paths.length;
 }
