@@ -10,8 +10,8 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Item | Result | Where |
 |---|---|---|
 | Minify and resource shrinking on in release | On | `build.gradle.kts` `release { isMinifyEnabled = true; isShrinkResources = true }` |
-| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library is `debugImplementation` only. Cleartext http is allowed only when `BuildConfig.DEBUG`. HTTP logging is `NONE` in release. Crashlytics collection is off in debug only | `AppCheckInitializer.kt:28-51`, `build.gradle.kts:255`, `CallBackendApi.kt:212-222`, `app/src/debug/AndroidManifest.xml` |
-| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `build.gradle.kts:23-30` |
+| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library is `debugImplementation` only. Cleartext http is allowed only when `BuildConfig.DEBUG`. HTTP logging is `NONE` in release. Crashlytics collection is off in debug only | `AppCheckInitializer.kt:28-51`, `app/build.gradle.kts:311-312`, `CallBackendApi.kt:212-222`, `app/src/debug/AndroidManifest.xml` |
+| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `app/build.gradle.kts:66-69` |
 | Release refuses a missing Firebase config | A task stops the build when `app/google-services.json` is absent | `build.gradle.kts` after `googleServices {}` |
 | No cleartext traffic | `cleartextTrafficPermitted="false"` | `res/xml/network_security_config.xml` |
 | Verbose logs removed | `Log.v` and `Log.d` stripped | `proguard-rules.pro:40-46` |

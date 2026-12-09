@@ -13,11 +13,11 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 | Gender, country, bio | `backend/migrations/001_initial_schema.sql:4` (`users`), `app/src/main/java/com/example/data/repository/AyerRepository.kt:1122` (name, bio, country to Firestore) |
 | Acceptance timestamps | `backend/migrations/001_initial_schema.sql:4` (`accepted_terms_at`, `accepted_privacy_at`), `backend/migrations/001_initial_schema.sql:118` |
 | Private messages, images, voice notes | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:805` (messages path), `app/src/main/java/com/example/util/StorageMediaHelper.kt:70` (media path), `storage.rules:26` |
-| Only the two people in a chat may read it | `firestore.rules:260`, `storage.rules:26` (`isChatParticipant`) |
+| Only the two people in a chat may read it | `firestore.rules:241-243` (the chat read rule: only a uid in `participantIds`), `storage.rules:21-24` (`isChatParticipant`) |
 | Paid media withheld until paid, then copied to the buyer | `storage.rules:43` (nobody reads `paid_media/` from a client), `backend/src/paidMediaDelivery.js:20` (`delivered_paid/`), `storage.rules:61` (buyer and seller read, nobody writes) |
 | Stream chat and gifts | `firestore.rules:379` (stream messages), `backend/migrations/008_gift_catalog_and_ranks.sql` (`gift_events`) |
 | One camera frame every 45 seconds while live | `app/src/main/java/com/example/util/StreamModerationSampler.kt:37` (`intervalMs = 45_000L`), `backend/src/server.js:1437` |
-| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1643` (the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
+| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1660` (the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
 | Only the result of a check is kept, not the image | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25` (`moderation_samples` has no image column) |
 | Call records | `backend/migrations/001_initial_schema.sql:139` (`call_sessions`), `backend/src/callEngine.js` |
 | Calls and streams are not recorded | no recording or egress code exists in `backend/src`; media is carried by LiveKit (`backend/src/livekitJwt.js:17`, `app/src/main/java/com/example/calls/CallLiveKitEngine.kt`) |
@@ -31,7 +31,7 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 | IP address for rate limiting and logs | `backend/src/hardening.js:27` (`getClientIp`), `deploy/Caddyfile:18` (access log) |
 | No location permission or geolocation code | `app/src/main/AndroidManifest.xml:5` onwards (no location permission), `app/build.gradle.kts:318` (location SDK commented out) |
 | No advertising SDK | `app/build.gradle.kts:275` to `:312` (the whole dependency list) |
-| Screenshots blocked on sensitive screens | `app/src/main/java/com/example/util/SecurityUtils.kt:63` (`FLAG_SECURE`) |
+| Screenshots blocked on sensitive screens | `app/src/main/java/com/example/ui/screens/ScreenCaptureGuard.kt:58` (`FLAG_SECURE`) |
 | HTTPS only | `app/src/main/res/xml/network_security_config.xml:3` |
 | The app does not back itself up | `app/src/main/AndroidManifest.xml:22` (`allowBackup="false"`) |
 | Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `backend/src/retentionPurge.js:46` (`RETENTION_DEFAULTS`) |
@@ -49,7 +49,7 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 
 | Claim | Evidence |
 |---|---|
-| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1098` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
+| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1465` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
 | A refund or void takes coins back | `backend/src/playReconciliation.js`, `backend/src/server.js:2728` (admin void processing) |
 | Prices come from the server; a changed paid-media price refuses the purchase | `backend/src/routes/wallet.js`, `backend/src/pricingCatalog.js` (`PRICE_CHANGED`) |
 | Ledger is append-only | `backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql` |
@@ -60,7 +60,7 @@ For checking, not for publishing. Each row names the file and line on `main` at 
 | No cash-out: withdrawals and agencies off | `backend/src/server.js:175` (`payoutsEnabled`, `agenciesEnabled` default false), `backend/src/server.js:221` (`/api/payouts/request` is a money route and refuses while off) |
 | A banned account cannot spend | `backend/src/ledgerStore.js:399` (`assertAccountActive`), applied on the wallet and call paths at `:436` and `:1222` |
 | The stream can be ended automatically by the check | `backend/src/moderationService.js:22` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js` (`shouldTerminateStream`), `backend/src/server.js:1437` |
-| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1643` |
+| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:17`, `app/src/main/res/values-en/strings.xml:1660` |
 | Features that ship off | `backend/src/server.js:175` (`resolveFeatureFlags`) |
 
 ## Account deletion page
@@ -83,11 +83,11 @@ Each row's evidence is in the Privacy Policy table above. Two rows deserve their
 
 | Row | Evidence |
 |---|---|
-| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `strings.xml:1643` |
+| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `app/src/main/res/values/strings.xml:1661` (`live_moderation_disclosure`) |
 | Which provider receives the frame | `backend/src/moderationService.js:228` (`resolveModerationProvider`), `:48` (Google Cloud Vision endpoint), the Sightengine and OpenAI providers in the same file |
 | LiveKit is a processor, not a third party | `https://livekit.com/legal/data-processing-addendum` (fetched 8 Dec 2026), section 2.2(a): "Customer is a Controller and appoints LiveKit as a Processor on behalf of Customer to process Customer Content." |
 | LiveKit keeps no call or stream media | same addendum, Schedule 1, the User Content row: "Deleted after delivery, except where required by law, or where Customer enables recording or logging."; `https://livekit.com/security/overview` (fetched 8 Dec 2026): "Media is not persisted on LiveKit servers; it is decrypted in memory to perform forwarding and any opt-in server-side processing (recording, transcription) and then discarded."; no egress or recording code exists in `backend/src` |
 | Google keeps translated text for 55 days | `https://ai.google.dev/gemini-api/docs/usage-policies` (fetched 8 Dec 2026): "Google retains the following data for fifty-five (55) days for the purposes of detecting and preventing violations of the Prohibited Use Policy", listing prompts, contextual information and output, and "It is not used to train or fine-tune any AI/ML models besides those used specifically for policy enforcement." |
 | Which terms govern that retention | `app/src/main/java/com/example/ai/AiTranslationService.kt:79` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Developer API backend, not Vertex AI), `https://firebase.google.com/docs/ai-logic/data-governance` (fetched 8 Dec 2026): "Your use of Firebase AI Logic is governed by the Google Cloud Platform Terms of Service ... subject to the Generative AI Services terms", and "You choose the 'Gemini API' provider and models that you want to use, and any usage of those APIs is governed by their applicable terms of service." The 55-day figure is therefore the figure that applies to this app |
-| The moderation providers the code implements | `backend/src/moderationService.js:28` (Google Cloud Vision SafeSearch, endpoint `:48`), `:97` (Sightengine, `:121`), `:149` (OpenAI moderation, `:167`), `:192` (local keyword check, sends nothing off the device); selection order in `resolveModerationProvider` `:228` to `:244`; the startup warning when no key is set is `backend/src/hardening.js:149` |
+| The moderation providers the code implements | `backend/src/moderationService.js:127` (Google Cloud Vision SafeSearch, endpoint `:147`), `:196` (Sightengine, endpoint `:220`), `:248` (OpenAI moderation), `:291` (local keyword check, sends nothing off the device); selection order in `resolveModerationProvider` `:329` to `:346`; the startup warning when no key is set is `backend/src/hardening.js:149` |
 | Why a processor transfer is not automatically "sharing" | `https://support.google.com/googleplay/android-developer/answer/10787469` (fetched 8 Dec 2026): transfers that "do not need to be disclosed as 'sharing'" include "Service providers. Transferring user data to a 'service provider' that processes it on behalf of the developer"; a service provider "means an entity that processes user data on behalf of the developer and based on the developer's instructions"; a provider "building advertising profiles across multiple customers based on your app data ... would not be considered 'service provider' activity". The Shared cells for the moderation provider and LiveKit therefore depend on those providers' terms, not on the code |
