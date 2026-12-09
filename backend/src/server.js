@@ -1640,6 +1640,14 @@ export function createCallServer({
         const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: user.uid })).catch(() => null);
         await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
         const deletedRes = await activeLedger.deleteUserAccount({ uid: user.uid });
+        // The gate caches a user object, so without this the deleted account kept passing
+        // `assertAccountActive` on every route until its entry expired: /api/auth/sync answered 200
+        // with a live-looking summary, and the app had nothing true to act on until the first money
+        // call threw ACCOUNT_DELETED. `invalidate` is the same lever the ban and suspend paths pull
+        // (server.js:3035, :3062) and it drops this one account: `clear()` would empty every other
+        // user's entry too, so one person leaving would send the whole cache cold on their next
+        // request - the stampede this cache exists to prevent at its 50,000-entry ceiling.
+        accountGate.invalidate(user.uid);
         // The Auth record itself is deleted, not just disabled: a disabled record keeps the address
         // and the phone number, so signing up again collides with an account the person left, and a
         // token minted before the disable keeps working until it expires. A failure here falls back
