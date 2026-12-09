@@ -31,6 +31,10 @@ test('a database built from the migrations alone runs the money routes', { skip,
   let store = null;
   try {
     await admin.query(`CREATE DATABASE ${name}`);
+    // Hold no admin connection while the money routes run: the postgres-money job is where this
+    // executes, and #744's commit had to remove a connection held open for the whole test because
+    // the job ran out of them. A second client drops the database in the finally block.
+    await admin.end();
     pool = new pg.Pool({ connectionString: freshUrl.toString(), max: 4 });
 
     // The deploy path, on an empty database. Nothing in this test reads sql/schema.sql.
@@ -51,6 +55,9 @@ test('a database built from the migrations alone runs the money routes', { skip,
       PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
     };
     store = await createLedgerStore(env);
+    // A memory store would pass this whole smoke without touching the fresh database, so assert
+    // which store the environment produced before believing any of it.
+    assert.ok(store.pool, 'the smoke must run against the Postgres store, not the memory one');
     const adult = async (uid) => {
       await store.ensureUser({ uid, displayName: uid });
       await store.submitAgeVerification({ uid, displayName: uid, dob: '1990-01-01', acceptedTermsAt: Date.now(), acceptedPrivacyAt: Date.now() });
@@ -82,6 +89,51 @@ test('a database built from the migrations alone runs the money routes', { skip,
     const hostAfter = (await store.getWalletSummary('fresh_host')).wallet;
     assert.equal(hostAfter.reservedPayoutCoins, 0, 'the rejection released the reservation');
     assert.equal(hostAfter.hostEarningsCoins, hostBefore.hostEarningsCoins, 'and put the coins back');
+
+    // A resend: the client re-POSTs the same payout request while one is open. It is refused and the
+    // reservation does not move.
+    const resend = await store.createPayoutRequest({ uid: 'fresh_host', amountCoins: MIN_PAYOUT_COINS, ...BANK })
+      .then(() => null, (err) => err);
+    assert.equal(resend?.code, 'ACTIVE_PAYOUT_EXISTS', 'a second request while one is open is refused');
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'and reserves nothing');
+
+    // Approve: the reservation is taken, then released by the decision.
+    const second = await store.createPayoutRequest({ uid: 'fresh_host', amountCoins: MIN_PAYOUT_COINS, ...BANK });
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS);
+    const approved = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin', requestId: second.request.id, decision: 'APPROVED' });
+    assert.equal(approved.request.status, 'APPROVED');
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'the approval released the reservation');
+
+    // Gift send: the sender pays and the host earns.
+    const fanBeforeGift = (await store.getWalletSummary('fresh_fan')).wallet;
+    const hostBeforeGift = (await store.getWalletSummary('fresh_host')).wallet;
+    await store.sendGiftAtomic({ senderUid: 'fresh_fan', recipientUid: 'fresh_host', giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: 'fresh_gift_after' });
+    const fanAfterGift = (await store.getWalletSummary('fresh_fan')).wallet;
+    const hostAfterGift = (await store.getWalletSummary('fresh_host')).wallet;
+    assert.equal(fanAfterGift.coins, fanBeforeGift.coins - 100, 'the sender paid the gift');
+    assert.ok(hostAfterGift.hostEarningsCoins > hostBeforeGift.hostEarningsCoins, 'the host earned from it');
+
+    // Paid-media unlock: the whole price goes to the seller, with no platform or agent cut.
+    const MEDIA_MESSAGE = 'fresh_media_message';
+    const fanBeforeUnlock = (await store.getWalletSummary('fresh_fan')).wallet;
+    const hostBeforeUnlock = (await store.getWalletSummary('fresh_host')).wallet;
+    await store.sendGiftAtomic({
+      senderUid: 'fresh_fan', recipientUid: 'fresh_host', giftId: `media_${MEDIA_MESSAGE}`, coinsCost: 50,
+      idempotencyKey: 'fresh_unlock_1', allowMediaUnlock: true
+    });
+    const fanAfterUnlock = (await store.getWalletSummary('fresh_fan')).wallet;
+    const hostAfterUnlock = (await store.getWalletSummary('fresh_host')).wallet;
+    assert.equal(fanAfterUnlock.coins, fanBeforeUnlock.coins - 50, 'the buyer paid the unlock');
+    assert.equal(hostAfterUnlock.hostEarningsCoins, hostBeforeUnlock.hostEarningsCoins + 50, 'the seller got the whole price');
+
+    // Refund decide: the buyer asks for the unlock back, an admin approves, and the coins return.
+    const refundRequest = await store.requestPaidMediaRefund({ buyerUid: 'fresh_fan', messageId: MEDIA_MESSAGE, sellerUid: 'fresh_host' });
+    const refundId = refundRequest?.request?.id ?? refundRequest?.id;
+    assert.ok(refundId, 'the refund request has an id');
+    const decided = await store.decidePaidMediaRefund({ requestId: refundId, reviewerUid: 'fresh_admin', approve: true });
+    assert.equal(decided.request.status, 'APPROVED');
+    const fanAfterRefund = (await store.getWalletSummary('fresh_fan')).wallet;
+    assert.equal(fanAfterRefund.coins, fanAfterUnlock.coins + 50, 'the approved refund returned the coins');
   } finally {
     if (store?.pool?.end && store.pool !== pool) await store.pool.end().catch(() => {});
     await closePoolAndDropDatabase({ admin, pool, name });
