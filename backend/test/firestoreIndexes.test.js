@@ -45,6 +45,26 @@ function backendSources() {
     .map((file) => ({ file: `backend/src/${file}`, text: readFileSync(join(dir, file), 'utf8') }));
 }
 
+/** The argument-list ranges of every `querySubcollectionPaths(...)` call in one file. */
+function subcollectionRanges(text) {
+  const ranges = [];
+  const needle = 'querySubcollectionPaths(';
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(needle, from);
+    if (at === -1) break;
+    let depth = 1;
+    let i = at + needle.length;
+    for (; i < text.length && depth > 0; i += 1) {
+      if (text[i] === '(') depth += 1;
+      else if (text[i] === ')') depth -= 1;
+    }
+    ranges.push([at, i]);
+    from = i;
+  }
+  return ranges;
+}
+
 /**
  * Every collection-group query in backend/src, with the file and line it came from.
  * A `collectionId`/`fieldPath` pair handed to querySubcollectionPaths is skipped: it reads one
@@ -55,18 +75,24 @@ function backendCollectionGroupQueries() {
   const texts = sources.map((s) => s.text);
   const collections = constantMap(texts, /const\s+([A-Z][A-Z0-9_]*_COLLECTION)\s*=\s*'([^']+)'/g);
   const fields = constantMap(texts, /const\s+([A-Z][A-Z0-9_]*_FIELD)\s*=\s*'([^']+)'/g);
-  const pair = /collectionId:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_COLLECTION))\s*,\s*fieldPath:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_FIELD))/g;
+  // ', " and ` literals all count: lint is not a guard, and a collection name is a collection name
+  // however it was quoted.
+  const quoted = /(['"`])([^'"`]+)\1/;
+  const pair = /collectionId:\s*(?:(['"`])([^'"`]+)\1|([A-Z][A-Z0-9_]*_COLLECTION))\s*,\s*fieldPath:\s*(?:(['"`])([^'"`]+)\1|([A-Z][A-Z0-9_]*_FIELD))/g;
   const out = [];
   for (const { file, text } of sources) {
     const lineOf = (index) => text.slice(0, index).split('\n').length;
+    const subcollection = subcollectionRanges(text);
     for (const m of text.matchAll(pair)) {
       const where = `${file}:${lineOf(m.index)}`;
-      const collection = m[1] || collections.get(m[2]);
-      const field = m[3] || fields.get(m[4]);
-      assert.ok(collection, `unknown collection constant ${m[2]} in ${where}`);
-      assert.ok(field, `unknown field constant ${m[4]} in ${where}`);
-      const before = text.slice(Math.max(0, m.index - 400), m.index);
-      if (before.includes('querySubcollectionPaths(')) continue;
+      const collection = m[2] || collections.get(m[3]);
+      const field = m[5] || fields.get(m[6]);
+      assert.ok(collection, `unknown collection constant ${m[3]} in ${where}`);
+      assert.ok(field, `unknown field constant ${m[6]} in ${where}`);
+      // The pair is a subcollection read only when it sits inside a querySubcollectionPaths(...)
+      // call, so the call's own argument list is what is checked, not a window of characters
+      // around it: an unrelated call in the same window used to skip a real collection-group query.
+      if (subcollection.some(([start, end]) => m.index >= start && m.index < end)) continue;
       const after = text.slice(m.index, m.index + 500);
       const orderMatch = after.match(/orderByFieldPath:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_FIELD))/);
       if (orderMatch && !orderMatch[1] && !fields.get(orderMatch[2])) {
