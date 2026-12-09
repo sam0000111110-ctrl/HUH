@@ -657,7 +657,10 @@ export class RealtimeBroadcastAndMatchEngine {
       // Null on a stream that is still live or was ended before this field existed.
       endedAtMs: stream.endedAtMs ?? null,
       endReason: stream.endReason ?? null,
-      endedByUid: stream.endedByUid ?? null,
+      // The role always, so a viewer knows the room was closed by moderation rather than by the
+      // host; the uid only for a host's own end. An admin's identity belongs in the audit row, not
+      // on a payload every viewer of the room can read.
+      endedByUid: stream.endedByRole === 'HOST' ? (stream.endedByUid ?? null) : null,
       endedByRole: stream.endedByRole ?? null
     };
   }

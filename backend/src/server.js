@@ -3858,8 +3858,11 @@ export function createCallServer({
           streamId: args.streamId,
           details: {
             reason: args.reason || null,
-            role: ended.stream?.endedByRole || null,
-            hostUid: ended.stream?.hostUid || null,
+            // Named to stay out of the response-DTO namespace: dtoNullParity matches by field name
+            // alone and cannot see that these live inside an audit details blob, so `role` and
+            // `hostUid` read to it as StreamSessionResponseDto.role and LiveStreamDto.hostUid.
+            endedRole: ended.stream?.endedByRole || null,
+            endedHostUid: ended.stream?.hostUid || null,
             tracked: ended.tracked !== false,
             roomEnded: ended.streamEnded === true
           }

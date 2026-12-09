@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const env = {
   LIVEKIT_URL: 'wss://test.livekit.local',
@@ -31,6 +32,7 @@ async function startServer() {
     return { ok: true };
   };
   const ledger = await getLedger();
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   await ledger.ensureUser({ uid: 'host_1', displayName: 'Host', email: 'h@huh.app' });
   await ledger.submitAgeVerification({
     uid: 'host_1', displayName: 'Host', email: 'h@huh.app', dob: '1999-03-15',
@@ -67,8 +69,8 @@ test('ending a stream records who ended it, once', async () => {
     assert.equal(rows[0].actorUid, 'host_1');
     assert.equal(rows[0].targetId, streamId);
     assert.equal(rows[0].details.reason, 'HOST_ENDED');
-    assert.equal(rows[0].details.role, 'HOST');
-    assert.equal(rows[0].details.hostUid, 'host_1');
+    assert.equal(rows[0].details.endedRole, 'HOST');
+    assert.equal(rows[0].details.endedHostUid, 'host_1');
     assert.equal(rows[0].details.dedupeKey, `stream-ended:${streamId}`);
 
     // Ending it again is not a second end: the room is already down and the trail keeps one line.
@@ -80,17 +82,27 @@ test('ending a stream records who ended it, once', async () => {
   }
 });
 
-test('an admin ending a stream is recorded as the admin, not as the host', async () => {
+test('an admin ending a stream through the route is recorded as the admin, not as the host', async () => {
+  // Through the route, not the engine function: calling endBroadcastForModeration directly would
+  // prove the record fields and never exercise the audit row, because the row is written by the
+  // server's helper.
   const srv = await startServer();
   try {
     const started = await api(srv.baseUrl, '/api/streams', { method: 'POST', token: 'host_tok', body: { title: 'بث', category: 'تعارف وسوالف' } });
     const streamId = started.json.stream.id;
-    const ended = await srv.realtimeEngine.endBroadcastForModeration({
-      streamId, actorUid: 'admin_1', isAdmin: true, allowUntracked: true, reason: 'EMERGENCY_STOP'
-    });
-    assert.equal(ended.streamEnded, true, JSON.stringify(ended));
-    assert.equal(ended.stream.endedByUid, 'admin_1');
-    assert.equal(ended.stream.endedByRole, 'ADMIN');
+    const ended = await api(srv.baseUrl, `/api/admin/streams/${streamId}/end`, { method: 'POST', token: 'admin_tok' });
+    assert.equal(ended.status, 200, JSON.stringify(ended.json));
+    assert.equal(ended.json.streamEnd.streamEnded, true, JSON.stringify(ended.json));
+
+    const rows = await srv.ledger.getAuditLogs({ action: 'STREAM_ENDED' });
+    assert.equal(rows.length, 1, `one end is one row, got ${rows.length}`);
+    assert.equal(rows[0].actorUid, 'admin_1', 'the admin who ended it, not the host');
+    assert.equal(rows[0].details.endedRole, 'ADMIN');
+    assert.equal(rows[0].details.reason, 'ADMIN_TERMINATED');
+    assert.equal(rows[0].details.endedHostUid, 'host_1', "and which room's host lost it");
+    // The payload every viewer of that room can read says a moderator closed it, and not which one.
+    assert.equal(ended.json.stream.endedByRole, 'ADMIN');
+    assert.equal(ended.json.stream.endedByUid, null, 'the admin identity stays in the audit row');
   } finally {
     await srv.close();
   }
