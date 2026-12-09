@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import { DEFAULT_MIGRATIONS_DIR, loadMigrations, runMigrations } from '../src/migrator.js';
+import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -106,8 +107,7 @@ test(
       const again = third.repairs.find((r) => r.name === 'duplicate_open_media_quota_reports');
       assert.equal(again.repaired, 0);
     } finally {
-      if (pool) await pool.end();
-      await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});
+      await closePoolAndDropDatabase({ admin, pool, name }).catch((err) => { throw err; });
       await admin.end();
       fs.rmSync(tmp, { recursive: true, force: true });
     }

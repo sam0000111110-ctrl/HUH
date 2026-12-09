@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { PostgresLedgerStore } from '../src/ledgerStore.js';
 import { runMigrations } from '../src/migrator.js';
+import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -51,8 +52,7 @@ test('a gate read that passes no email keeps the stored one, verified', { skip, 
     assert.equal(replaced.rows[0].email, 'second@example.com', 'a different address still replaces the stored one');
     assert.equal(replaced.rows[0].email_verified, false, 'and the verified flag follows the new value');
   } finally {
-    if (pool) await pool.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await closePoolAndDropDatabase({ admin, pool, name });
     await admin.end();
   }
 });

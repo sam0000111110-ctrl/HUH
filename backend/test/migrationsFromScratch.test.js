@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { createLedgerStore, COINS_PER_USD, MIN_PAYOUT_COINS } from '../src/ledgerStore.js';
 import { loadMigrations, runMigrations } from '../src/migrator.js';
+import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -82,9 +83,8 @@ test('a database built from the migrations alone runs the money routes', { skip,
     assert.equal(hostAfter.reservedPayoutCoins, 0, 'the rejection released the reservation');
     assert.equal(hostAfter.hostEarningsCoins, hostBefore.hostEarningsCoins, 'and put the coins back');
   } finally {
-    if (store?.pool?.end) await store.pool.end().catch(() => {});
-    if (pool) await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
+    if (store?.pool?.end && store.pool !== pool) await store.pool.end().catch(() => {});
+    await closePoolAndDropDatabase({ admin, pool, name });
     await admin.end().catch(() => {});
   }
 });
@@ -141,8 +141,7 @@ test('a fresh database carries revenue_micros as a generated column and refuses 
       'a fresh database refuses a writer that names the generated column'
     );
   } finally {
-    if (pool) await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});
+    await closePoolAndDropDatabase({ admin, pool, name }).catch((err) => { throw err; });
     await admin.end().catch(() => {});
   }
 });
