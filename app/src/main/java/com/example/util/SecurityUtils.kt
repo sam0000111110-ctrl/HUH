@@ -3,7 +3,6 @@ package com.example.util
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.WindowManager
 import java.security.MessageDigest
 import java.security.SecureRandom
 import android.util.Base64
@@ -55,15 +54,6 @@ object SecurityUtils {
             current = current.baseContext
         }
         return current as? Activity
-    }
-
-    fun setScreenCaptureProtection(activity: Activity?, enabled: Boolean) {
-        activity ?: return
-        if (enabled) {
-            activity.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            activity.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
     }
 }
 
