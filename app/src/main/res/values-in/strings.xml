@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Disetujui untuk pencairan</string>
     <string name="agency_status_transferred">Ditransfer</string>
     <string name="agency_status_rejected">Ditolak (dikembalikan)</string>
+    <string name="agency_status_cancelled">Dibatalkan</string>
     <string name="agency_status_pending">Sedang ditinjau</string>
     <string name="agency_active_hosts">Host aktif</string>
     <string name="agency_monthly_income">Pemasukan agensi bulanan</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Hadiah ini sudah terkirim dan tidak ada poin tambahan yang dipotong.</string>
     <string name="session_revoked_signing_in_again">Sesi kamu berakhir. Sedang masuk lagi.</string>
     <string name="session_revoked_sign_in_again">Sesi kamu berakhir lagi tepat setelah masuk. Masuk lagi; jika terus terjadi, coba beberapa saat lagi.</string>
+    <string name="agency_payout_cancel_action">Batalkan permintaan</string>
+    <string name="agency_payout_cancel_confirm_title">Batalkan permintaan penarikan ini?</string>
+    <string name="agency_payout_cancel_confirm_body">%1$d poin kembali ke penghasilan Anda dan bisa ditarik lagi. Pembatalan tidak bisa dibatalkan.</string>
+    <string name="agency_payout_cancel_confirm_yes">Ya, batalkan</string>
+    <string name="agency_payout_cancel_keep">Simpan saja</string>
+    <string name="vm_payout_cancelled">Permintaan penarikan %1$d poin dibatalkan dan jumlahnya kembali ke penghasilan Anda yang bisa ditarik.</string>
+    <string name="vm_payout_cancel_failed">Permintaan penarikan tidak bisa dibatalkan.</string>
+    <string name="vm_payout_cancel_finalized">Permintaan ini sudah diputuskan dan tidak bisa dibatalkan lagi.</string>
+    <string name="vm_payout_cancel_stale">Permintaan penarikan ini sudah tidak ada. Daftar sudah diperbarui.</string>
 </resources>

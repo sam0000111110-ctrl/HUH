@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Approuvé pour paiement</string>
     <string name="agency_status_transferred">Transféré</string>
     <string name="agency_status_rejected">Refusé (remboursé)</string>
+    <string name="agency_status_cancelled">Annulé</string>
     <string name="agency_status_pending">En cours de vérification</string>
     <string name="agency_active_hosts">Hôtes actifs</string>
     <string name="agency_monthly_income">Revenu mensuel de l\'agence</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Ce cadeau a déjà été envoyé et aucun point supplémentaire n\'a été débité.</string>
     <string name="session_revoked_signing_in_again">Ta session a pris fin. Reconnexion en cours.</string>
     <string name="session_revoked_sign_in_again">Ta session a de nouveau pris fin juste après la connexion. Reconnecte-toi ; si cela continue, réessaie plus tard.</string>
+    <string name="agency_payout_cancel_action">Annuler la demande</string>
+    <string name="agency_payout_cancel_confirm_title">Annuler cette demande de retrait ?</string>
+    <string name="agency_payout_cancel_confirm_body">Les %1$d points retournent dans vos gains et redeviennent retirables. L\'annulation est définitive.</string>
+    <string name="agency_payout_cancel_confirm_yes">Oui, annuler</string>
+    <string name="agency_payout_cancel_keep">La garder</string>
+    <string name="vm_payout_cancelled">La demande de retrait de %1$d points a été annulée et le montant est de retour dans vos gains retirables.</string>
+    <string name="vm_payout_cancel_failed">La demande de retrait n\'a pas pu être annulée.</string>
+    <string name="vm_payout_cancel_finalized">Cette demande a déjà été tranchée et ne peut plus être annulée.</string>
+    <string name="vm_payout_cancel_stale">Cette demande de retrait n\'existe plus. La liste a été actualisée.</string>
 </resources>

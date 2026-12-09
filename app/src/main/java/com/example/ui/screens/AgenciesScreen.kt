@@ -87,6 +87,7 @@ import com.example.data.model.effectiveAdminRole
 import com.example.data.model.hasAnyAdminPrivilege
 import com.example.ui.AyerViewModel
 import com.example.ui.addAgencyStreamFromAdmin
+import com.example.ui.cancelPayout
 import com.example.ui.components.NotificationBellButton
 import com.example.ui.components.NotificationItemCard
 import com.example.ui.recruitNewSubAgent
@@ -139,6 +140,8 @@ fun AgenciesScreen(
     var showAdminCommissionModal by remember { mutableStateOf(false) }
     // The sub-agent whose rate is being edited, or null when no dialog is open.
     var editingSubAgent by remember { mutableStateOf<SubAgentItem?>(null) }
+    // The request whose cancellation is waiting for a confirmation, if any.
+    var payoutToCancel by remember { mutableStateOf<com.example.data.remote.PayoutRequestDto?>(null) }
     var showHostApplication by remember { mutableStateOf(false) }
     var showAdminAddStreamModal by remember { mutableStateOf(false) }
     val showBankPayoutModalState = remember { mutableStateOf(false) }
@@ -572,9 +575,55 @@ fun AgenciesScreen(
                 showBankPayoutModalState,
                 withdrawableCoins,
                 viewModel.coinsPerUsd(),
-                nonWithdrawableEarningsCoins
+                nonWithdrawableEarningsCoins,
+                onCancelPayout = { payoutToCancel = it }
             )
         }
+    }
+
+    // Confirmation for the host's own cancel. It names the amount and says where it goes: the coins
+    // return to withdrawable earnings, not to the points balance.
+    payoutToCancel?.let { target ->
+        AlertDialog(
+            onDismissRequest = { payoutToCancel = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.agency_payout_cancel_confirm_title),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AyerGold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.agency_payout_cancel_confirm_body, target.amountCoins),
+                    fontSize = 13.sp,
+                    color = Color.LightGray
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.cancelPayout(target.id, target.amountCoins)
+                        payoutToCancel = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AyerGold),
+                    modifier = Modifier.testTag("confirm_cancel_payout_button")
+                ) {
+                    Text(
+                        stringResource(R.string.agency_payout_cancel_confirm_yes),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { payoutToCancel = null }) {
+                    Text(stringResource(R.string.agency_payout_cancel_keep), color = Color.Gray)
+                }
+            },
+            containerColor = AyerSurfaceElevated
+        )
     }
 
     if (showHostApplication) {
@@ -1100,11 +1149,14 @@ fun AgenciesScreen(
 }
 
 @Composable
-internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) {
+internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto, onCancel: ((com.example.data.remote.PayoutRequestDto) -> Unit)? = null) {
     val (statusLabel, statusColor) = when (payout.status) {
         "APPROVED" -> stringResource(R.string.agency_status_approved) to Color(0xFF00E5FF)
         "PAID" -> stringResource(R.string.agency_status_transferred) to Color(0xFF00E676)
         "REJECTED" -> stringResource(R.string.agency_status_rejected) to Color(0xFFFF5252)
+        // The state this screen can now produce itself. Without this branch a host cancels a
+        // request and the row underneath keeps saying it is still under review.
+        "CANCELLED" -> stringResource(R.string.agency_status_cancelled) to Color(0xFF9E9E9E)
         else -> stringResource(R.string.agency_status_pending) to AyerGold
     }
     Card(
@@ -1164,6 +1216,26 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto) 
                     fontSize = 11.sp,
                     color = Color.LightGray
                 )
+            }
+            // Only a request that can still be cancelled offers the action. PAID, REJECTED and
+            // CANCELLED are decided, and the server refuses those with 409, so a button there would
+            // only ever produce an error. A caller that passes no handler gets no button either: a
+            // cancel that does nothing when tapped is worse than no cancel at all.
+            val cancel = onCancel
+            if ((payout.status == "PENDING_REVIEW" || payout.status == "APPROVED") && cancel != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(
+                    onClick = { cancel(payout) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    modifier = Modifier.testTag("cancel_payout_${payout.id}")
+                ) {
+                    Text(
+                        text = stringResource(R.string.agency_payout_cancel_action),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFF8A80)
+                    )
+                }
             }
         }
     }

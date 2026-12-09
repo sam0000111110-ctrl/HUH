@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Ödeme için onaylandı</string>
     <string name="agency_status_transferred">Transfer edildi</string>
     <string name="agency_status_rejected">Reddedildi (iade edildi)</string>
+    <string name="agency_status_cancelled">İptal edildi</string>
     <string name="agency_status_pending">İncelemede</string>
     <string name="agency_active_hosts">Aktif sunucular</string>
     <string name="agency_monthly_income">Aylık ajans geliri</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Bu hediye zaten gönderildi ve ek puan alınmadı.</string>
     <string name="session_revoked_signing_in_again">Oturumun sona erdi. Yeniden giriş yapılıyor.</string>
     <string name="session_revoked_sign_in_again">Oturumun giriş yaptıktan hemen sonra yeniden sona erdi. Tekrar giriş yap; sürerse daha sonra dene.</string>
+    <string name="agency_payout_cancel_action">Talebi iptal et</string>
+    <string name="agency_payout_cancel_confirm_title">Bu para çekme talebi iptal edilsin mi?</string>
+    <string name="agency_payout_cancel_confirm_body">%1$d puan kazançlarına geri döner ve yeniden çekilebilir olur. İptal geri alınamaz.</string>
+    <string name="agency_payout_cancel_confirm_yes">Evet, iptal et</string>
+    <string name="agency_payout_cancel_keep">Vazgeç</string>
+    <string name="vm_payout_cancelled">%1$d puanlık para çekme talebi iptal edildi ve tutar çekilebilir kazançlarına geri döndü.</string>
+    <string name="vm_payout_cancel_failed">Para çekme talebi iptal edilemedi.</string>
+    <string name="vm_payout_cancel_finalized">Bu talep için karar verilmiş, artık iptal edilemez.</string>
+    <string name="vm_payout_cancel_stale">Bu para çekme talebi artık yok. Liste güncellendi.</string>
 </resources>

@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Approved for payout</string>
     <string name="agency_status_transferred">Transferred</string>
     <string name="agency_status_rejected">Rejected (refunded)</string>
+    <string name="agency_status_cancelled">Cancelled</string>
     <string name="agency_status_pending">Under review</string>
     <string name="agency_active_hosts">Active hosts</string>
     <string name="agency_monthly_income">Agency monthly income</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">This gift was already sent, and no extra coins were charged.</string>
     <string name="session_revoked_signing_in_again">Your session ended. Signing you in again.</string>
     <string name="session_revoked_sign_in_again">Your session ended again right after signing in. Sign in again; if it keeps happening, try later.</string>
+    <string name="agency_payout_cancel_action">Cancel request</string>
+    <string name="agency_payout_cancel_confirm_title">Cancel this withdrawal request?</string>
+    <string name="agency_payout_cancel_confirm_body">The %1$d points go back to your earnings and are withdrawable again. The cancellation cannot be undone.</string>
+    <string name="agency_payout_cancel_confirm_yes">Yes, cancel it</string>
+    <string name="agency_payout_cancel_keep">Keep it</string>
+    <string name="vm_payout_cancelled">The %1$d point withdrawal was cancelled and the amount is back in your withdrawable earnings.</string>
+    <string name="vm_payout_cancel_failed">The withdrawal request could not be cancelled.</string>
+    <string name="vm_payout_cancel_finalized">This request has already been decided and can no longer be cancelled.</string>
+    <string name="vm_payout_cancel_stale">This withdrawal request is no longer there. The list has been refreshed.</string>
 </resources>

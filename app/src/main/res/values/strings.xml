@@ -514,6 +514,7 @@
     <string name="agency_status_approved">معتمد للصرف</string>
     <string name="agency_status_transferred">تم التحويل</string>
     <string name="agency_status_rejected">مرفوض (مُسترد)</string>
+    <string name="agency_status_cancelled">ملغي</string>
     <string name="agency_status_pending">قيد المراجعة</string>
     <string name="agency_active_hosts">مضيفين نشطين</string>
     <string name="agency_monthly_income">دخل الوكالة الشهري</string>
@@ -1715,4 +1716,13 @@
     <string name="vm_gift_already_sent">تم إرسال هذه الهدية بالفعل، ولم تُخصم نقاط إضافية.</string>
     <string name="session_revoked_signing_in_again">انتهت جلستك. جارٍ تسجيل الدخول مرة أخرى.</string>
     <string name="session_revoked_sign_in_again">انتهت جلستك مرة أخرى بعد تسجيل الدخول مباشرة. سجّل الدخول من جديد، وإذا تكرر ذلك فجرّب لاحقاً.</string>
+    <string name="agency_payout_cancel_action">إلغاء الطلب</string>
+    <string name="agency_payout_cancel_confirm_title">إلغاء طلب السحب؟</string>
+    <string name="agency_payout_cancel_confirm_body">تعود %1$d نقطة إلى أرباحك وتصبح قابلة للسحب من جديد. لا يمكن التراجع عن الإلغاء.</string>
+    <string name="agency_payout_cancel_confirm_yes">نعم، ألغِ الطلب</string>
+    <string name="agency_payout_cancel_keep">تراجع</string>
+    <string name="vm_payout_cancelled">أُلغي طلب سحب %1$d نقطة، وعاد المبلغ إلى أرباحك القابلة للسحب.</string>
+    <string name="vm_payout_cancel_failed">تعذر إلغاء طلب السحب.</string>
+    <string name="vm_payout_cancel_finalized">تم البت في طلب السحب هذا ولم يعد قابلاً للإلغاء.</string>
+    <string name="vm_payout_cancel_stale">طلب السحب هذا لم يعد موجوداً، وحدّثنا القائمة.</string>
 </resources>

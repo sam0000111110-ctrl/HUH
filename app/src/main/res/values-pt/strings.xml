@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Aprovado para pagamento</string>
     <string name="agency_status_transferred">Transferido</string>
     <string name="agency_status_rejected">Recusado (devolvido)</string>
+    <string name="agency_status_cancelled">Cancelado</string>
     <string name="agency_status_pending">Em análise</string>
     <string name="agency_active_hosts">Anfitriões ativos</string>
     <string name="agency_monthly_income">Renda mensal da agência</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Este presente já foi enviado e nenhum ponto extra foi cobrado.</string>
     <string name="session_revoked_signing_in_again">Sua sessão terminou. Entrando novamente.</string>
     <string name="session_revoked_sign_in_again">Sua sessão terminou de novo logo após entrar. Entre novamente; se continuar, tente mais tarde.</string>
+    <string name="agency_payout_cancel_action">Cancelar pedido</string>
+    <string name="agency_payout_cancel_confirm_title">Cancelar este pedido de saque?</string>
+    <string name="agency_payout_cancel_confirm_body">Os %1$d pontos voltam para os seus ganhos e ficam novamente disponíveis para saque. O cancelamento não pode ser desfeito.</string>
+    <string name="agency_payout_cancel_confirm_yes">Sim, cancelar</string>
+    <string name="agency_payout_cancel_keep">Manter</string>
+    <string name="vm_payout_cancelled">O pedido de saque de %1$d pontos foi cancelado e o valor voltou para os seus ganhos disponíveis para saque.</string>
+    <string name="vm_payout_cancel_failed">Não foi possível cancelar o pedido de saque.</string>
+    <string name="vm_payout_cancel_finalized">Este pedido já foi decidido e não pode mais ser cancelado.</string>
+    <string name="vm_payout_cancel_stale">Este pedido de saque já não existe. A lista foi atualizada.</string>
 </resources>

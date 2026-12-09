@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Aprobado para pago</string>
     <string name="agency_status_transferred">Transferido</string>
     <string name="agency_status_rejected">Rechazado (reembolsado)</string>
+    <string name="agency_status_cancelled">Cancelado</string>
     <string name="agency_status_pending">En revisión</string>
     <string name="agency_active_hosts">Anfitriones activos</string>
     <string name="agency_monthly_income">Ingreso mensual de la agencia</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Este regalo ya se envió y no se cobraron puntos adicionales.</string>
     <string name="session_revoked_signing_in_again">Tu sesión terminó. Volvemos a iniciar sesión.</string>
     <string name="session_revoked_sign_in_again">Tu sesión terminó otra vez justo después de iniciar sesión. Vuelve a iniciar sesión; si sigue pasando, inténtalo más tarde.</string>
+    <string name="agency_payout_cancel_action">Cancelar solicitud</string>
+    <string name="agency_payout_cancel_confirm_title">¿Cancelar la solicitud de retiro?</string>
+    <string name="agency_payout_cancel_confirm_body">Los %1$d puntos vuelven a tus ganancias y se pueden retirar de nuevo. La cancelación no se puede deshacer.</string>
+    <string name="agency_payout_cancel_confirm_yes">Sí, cancelar</string>
+    <string name="agency_payout_cancel_keep">Mantenerla</string>
+    <string name="vm_payout_cancelled">Se canceló la solicitud de retiro de %1$d puntos y el importe volvió a tus ganancias retirables.</string>
+    <string name="vm_payout_cancel_failed">No se pudo cancelar la solicitud de retiro.</string>
+    <string name="vm_payout_cancel_finalized">Esta solicitud ya se resolvió y no se puede cancelar.</string>
+    <string name="vm_payout_cancel_stale">Esta solicitud de retiro ya no existe. Se actualizó la lista.</string>
 </resources>

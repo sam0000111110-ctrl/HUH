@@ -514,6 +514,7 @@
     <string name="agency_status_approved">Zur Auszahlung freigegeben</string>
     <string name="agency_status_transferred">Überwiesen</string>
     <string name="agency_status_rejected">Abgelehnt (zurückerstattet)</string>
+    <string name="agency_status_cancelled">Storniert</string>
     <string name="agency_status_pending">In Prüfung</string>
     <string name="agency_active_hosts">Aktive Hosts</string>
     <string name="agency_monthly_income">Monatliche Agentur-Einnahmen</string>
@@ -1714,4 +1715,13 @@
     <string name="vm_gift_already_sent">Dieses Geschenk wurde bereits gesendet, es wurden keine zusätzlichen Punkte abgebucht.</string>
     <string name="session_revoked_signing_in_again">Deine Sitzung wurde beendet. Du wirst erneut angemeldet.</string>
     <string name="session_revoked_sign_in_again">Deine Sitzung wurde direkt nach der Anmeldung erneut beendet. Melde dich erneut an; wenn das weiter passiert, versuche es später.</string>
+    <string name="agency_payout_cancel_action">Antrag stornieren</string>
+    <string name="agency_payout_cancel_confirm_title">Auszahlungsantrag stornieren?</string>
+    <string name="agency_payout_cancel_confirm_body">Die %1$d Punkte gehen zurück in deine Einnahmen und sind wieder auszahlbar. Die Stornierung kann nicht rückgängig gemacht werden.</string>
+    <string name="agency_payout_cancel_confirm_yes">Ja, stornieren</string>
+    <string name="agency_payout_cancel_keep">Behalten</string>
+    <string name="vm_payout_cancelled">Der Auszahlungsantrag über %1$d Punkte wurde storniert, der Betrag ist wieder in deinen auszahlbaren Einnahmen.</string>
+    <string name="vm_payout_cancel_failed">Der Auszahlungsantrag konnte nicht storniert werden.</string>
+    <string name="vm_payout_cancel_finalized">Über diesen Antrag wurde bereits entschieden, er kann nicht mehr storniert werden.</string>
+    <string name="vm_payout_cancel_stale">Diesen Auszahlungsantrag gibt es nicht mehr. Die Liste wurde aktualisiert.</string>
 </resources>
