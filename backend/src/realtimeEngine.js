@@ -653,7 +653,15 @@ export class RealtimeBroadcastAndMatchEngine {
       startedAt: new Date(stream.startedAtMs).toISOString(),
       // False means this is the room's real start time. True means the server had none and
       // stamped one here; a client that draws an elapsed timer should not draw one for it.
-      startedAtEstimated: estimated
+      startedAtEstimated: estimated,
+      // Null on a stream that is still live or was ended before this field existed.
+      endedAtMs: stream.endedAtMs ?? null,
+      endReason: stream.endReason ?? null,
+      // The role always, so a viewer knows the room was closed by moderation rather than by the
+      // host; the uid only for a host's own end. An admin's identity belongs in the audit row, not
+      // on a payload every viewer of the room can read.
+      endedByUid: stream.endedByRole === 'HOST' ? (stream.endedByUid ?? null) : null,
+      endedByRole: stream.endedByRole ?? null
     };
   }
 
@@ -895,6 +903,10 @@ export class RealtimeBroadcastAndMatchEngine {
       stream.status = 'ENDED';
       stream.endedAtMs = this.now();
       stream.endReason = reason;
+      // Who ended it, on the record itself: a moderation end and a host's own end read the same
+      // afterwards otherwise, and the moderation path is the one whose actor has to be nameable.
+      stream.endedByUid = String(actorUid || '') || null;
+      stream.endedByRole = systemOverride ? 'SYSTEM' : (isAdmin ? 'ADMIN' : 'HOST');
       stream.hostPendingLeaveAtMs = null;
       stream.hostLastBeatAtMs = null;
       await Promise.resolve(this.roomCloser(stream.roomName)).catch(() => {});
@@ -959,6 +971,10 @@ export class RealtimeBroadcastAndMatchEngine {
       tracked.status = 'ENDED';
       tracked.endedAtMs = this.now();
       tracked.endReason = reason;
+      tracked.endedByUid = String(actorUid || '') || null;
+      // This path has no systemOverride parameter: a moderation end is either an admin's or the
+      // host's own, and the webhook endings go through endBroadcast, which does have one.
+      tracked.endedByRole = isAdmin ? 'ADMIN' : 'HOST';
       tracked.hostPendingLeaveAtMs = null;
       tracked.hostLastBeatAtMs = null;
       if (this.sessionRecorder) {

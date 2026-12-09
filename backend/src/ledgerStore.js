@@ -957,6 +957,34 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * Who ended a broadcast, as its own audit row.
+   *
+   * A stream ended by a moderator and one ended by its host looked the same afterwards: the record
+   * carried `endReason` and nothing about the person, so "who stopped this room, and why" could not
+   * be answered from the trail. The actor is required - a row that cannot say by whom is not worth
+   * writing - and the key makes one stream end one row, so a retried moderation call does not add
+   * a second line for the same end.
+   */
+  async recordStreamEndedAudit({ actorUid = '', streamId = '', details = {}, dedupeKey = null } = {}) {
+    const actor = String(actorUid || '').trim();
+    if (!actor) {
+      throw new CallEngineError('AUDIT_ACTOR_REQUIRED', 'سجل إغلاق البث يحتاج فاعلاً', 500);
+    }
+    const target = String(streamId || '').trim();
+    if (!target) {
+      throw new CallEngineError('AUDIT_TARGET_REQUIRED', 'سجل إغلاق البث يحتاج معرّف البث', 500);
+    }
+    return this._withLock(() => {
+      const key = dedupeKey ? String(dedupeKey) : `stream-ended:${target}`;
+      if (this.auditLogs.some((e) => e.action === 'STREAM_ENDED' && e.details?.dedupeKey === key)) {
+        return { ok: true, duplicate: true };
+      }
+      this._auditSync({ actorUid: actor, action: 'STREAM_ENDED', targetId: target, details: { ...details, dedupeKey: key } });
+      return { ok: true, duplicate: false };
+    });
+  }
+
   _creditPlatformRevenueSync({ amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
     // A refund the platform absorbed has to come back out of platform revenue, so a caller that
     // is reversing a credit passes allowNegative. Everything else is a credit.
@@ -5737,6 +5765,33 @@ export class PostgresLedgerStore {
         [actorUid || 'unknown', action, targetId || 'admin_auth', JSON.stringify(details || {})]
       );
       return { ok: true };
+    });
+  }
+
+  /** The stream-end audit row, Postgres side. Same refusal and same key as the memory store. */
+  async recordStreamEndedAudit({ actorUid = '', streamId = '', details = {}, dedupeKey = null } = {}) {
+    const actor = String(actorUid || '').trim();
+    if (!actor) {
+      throw new CallEngineError('AUDIT_ACTOR_REQUIRED', 'سجل إغلاق البث يحتاج فاعلاً', 500);
+    }
+    const target = String(streamId || '').trim();
+    if (!target) {
+      throw new CallEngineError('AUDIT_TARGET_REQUIRED', 'سجل إغلاق البث يحتاج معرّف البث', 500);
+    }
+    return this._withTx(async (c) => {
+      const key = dedupeKey ? String(dedupeKey) : `stream-ended:${target}`;
+      // Read-then-insert, as the takedown row does: two simultaneous ends of one stream could
+      // write two lines, which is a duplicate in a trail and not a second end.
+      const seen = await c.query(
+        `SELECT 1 FROM audit_logs WHERE action = 'STREAM_ENDED' AND details->>'dedupeKey' = $1 LIMIT 1`,
+        [key]
+      );
+      if (seen.rowCount > 0) return { ok: true, duplicate: true };
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'STREAM_ENDED',$2,$3)`,
+        [actor, target, JSON.stringify({ ...(details || {}), dedupeKey: key })]
+      );
+      return { ok: true, duplicate: false };
     });
   }
 
