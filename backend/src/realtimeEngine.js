@@ -913,6 +913,51 @@ export class RealtimeBroadcastAndMatchEngine {
     return { stream: this._serializeStream(stream) };
   }
 
+  /**
+   * Ends a broadcast for moderation, including one this process no longer holds.
+   *
+   * A deploy restarts the container mid-stream: the stream record is gone from memory while the
+   * LiveKit room is still up and its host is still publishing. endBroadcast throws STREAM_NOT_FOUND
+   * before it ever reaches the room closer, and the three moderation routes wrapped that call in
+   * `.catch(() => {})` and answered 200, so a moderator confirmed a violation, saw success, and left
+   * the room live. The room name is derivable from the id (`huh_live_<streamId>`), so the room is
+   * closed by name either way and the answer says which of the two happened instead of assuming it
+   * worked.
+   *
+   * `streamEnded` is false only when the closer says the room may still be up: a room that is
+   * already gone answers not-found, and a deployment with no RoomClient skips, and neither leaves
+   * anything live.
+   */
+  async endBroadcastForModeration({ streamId, actorUid, reason = 'ADMIN_MODERATION' }) {
+    const tracked = this.streams.get(streamId);
+    if (tracked) {
+      const ended = await this.endBroadcast({ streamId, actorUid, isAdmin: true, reason });
+      return { stream: ended.stream, streamEnded: true, tracked: true, roomName: tracked.roomName };
+    }
+    const roomName = `huh_live_${streamId}`;
+    const closed = await Promise.resolve(this.roomCloser(roomName)).catch((err) => ({
+      ok: false,
+      error: err?.message || String(err)
+    }));
+    const settled = closed?.ok === true
+      || closed?.skipped === true
+      || Number(closed?.status) === 404
+      || /not.?found/i.test(String(closed?.error || ''));
+    // No `stream` key at all: this process holds no record of it, and the DTO parity guard is right
+    // that a field the app parses as non-null must not arrive as null.
+    return {
+      tracked: false,
+      roomName,
+      streamEnded: settled,
+      roomClose: {
+        ok: Boolean(closed?.ok),
+        status: closed?.status ?? null,
+        skipped: Boolean(closed?.skipped)
+      },
+      ...(settled ? {} : { roomCloseError: String(closed?.error || 'ROOM_CLOSE_FAILED').slice(0, 200) })
+    };
+  }
+
   recordStreamGift({ streamId, coinsCost }) {
     const stream = this.streams.get(streamId);
     if (!stream) return null;

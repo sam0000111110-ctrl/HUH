@@ -1765,6 +1765,7 @@ export function createCallServer({
           }
         }
         let streamEnded = false;
+        let streamEnd = null;
         if (sampleResult.shouldTerminateStream && sampleStream) {
           await activeLedger.createModerationReport({
             reportType: 'AUTO_MODERATION_BLOCK',
@@ -1774,15 +1775,16 @@ export function createCallServer({
             reason: `رصد آلي لمخالفة (${(sampleResult.sample.labels || []).join(', ') || 'CONTENT_VIOLATION'})`,
             details: `sampleId=${sampleResult.sample.id}; provider=${sampleResult.sample.provider}`
           }).catch(() => {});
-          await realtimeEngine.endBroadcast({
+          // The block is only a block if the room actually went down, so the answer carries what
+          // the close reported instead of the `true` this used to assume.
+          streamEnd = await realtimeEngine.endBroadcastForModeration({
             streamId: sampleStream.id,
             actorUid: 'system_moderation',
-            systemOverride: true,
             reason: 'AUTOMATED_MODERATION_BLOCKED'
-          }).catch(() => {});
-          streamEnded = true;
+          });
+          streamEnded = streamEnd.streamEnded;
         }
-        return sendJson(res, 201, { ...sampleResult, streamEnded });
+        return sendJson(res, 201, { ...sampleResult, streamEnded, ...(streamEnd ? { streamEnd } : {}) });
       }
 
       // ==========================================================
@@ -3288,14 +3290,15 @@ export function createCallServer({
               }
             }
           }
-          if (resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
-            await realtimeEngine.endBroadcast({
+          // A resolution that ends the stream has to end the room, including one this process no
+          // longer tracks after a restart, and the answer says whether it did.
+          const streamEnd = resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')
+            ? await realtimeEngine.endBroadcastForModeration({
               streamId: resolved.streamId,
               actorUid: user.uid,
-              isAdmin: true,
               reason: 'ADMIN_MODERATION'
-            }).catch(() => {});
-          }
+            })
+            : null;
           let claimsSync = null;
           if (resolved.targetUserId && (body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
             const newStatus = body.actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
@@ -3314,7 +3317,7 @@ export function createCallServer({
               revokeTokens: true
             }).catch(() => {});
           }
-          return sendJson(res, 200, { report: resolved, claimsSync });
+          return sendJson(res, 200, { report: resolved, claimsSync, ...(streamEnd ? { streamEnd } : {}) });
         }
 
         // The buyer refund queue: what buyers asked for, and the decision on each one. Approving
@@ -3519,14 +3522,15 @@ export function createCallServer({
             decision: body.decision,
             note: body.note || null
           });
-          if (String(body.decision || '').toUpperCase() === 'CONFIRMED' && updatedSample.streamId) {
-            await realtimeEngine.endBroadcast({
+          // Same rule as the report resolution: a confirmation the moderator reads as done has to
+          // have closed the room, and this process may no longer hold the record.
+          const streamEnd = String(body.decision || '').toUpperCase() === 'CONFIRMED' && updatedSample.streamId
+            ? await realtimeEngine.endBroadcastForModeration({
               streamId: updatedSample.streamId,
               actorUid: user.uid,
-              isAdmin: true,
               reason: 'ADMIN_CONFIRMED_MODERATION_VIOLATION'
-            }).catch(() => {});
-          }
+            })
+            : null;
           // A queued chat image is the one sample whose review has to change what is for sale:
           // approving it writes the clearance document the unlock route requires, and confirming
           // it removes the object and any clearance it had. Without this the row could be cleared
@@ -3571,6 +3575,7 @@ export function createCallServer({
           }
           return sendJson(res, 200, {
             sample: updatedSample,
+            ...(streamEnd ? { streamEnd } : {}),
             // A skipped refund is a fact about the response, not a line in a log: the caller sees
             // the reason and the money that would have moved, so approving it is one decision later.
             ...(chatMediaReview?.cascade?.refundSkipped
