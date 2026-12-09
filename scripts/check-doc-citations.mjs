@@ -155,7 +155,12 @@ for (const doc of docFiles) {
       if (rawPath.endsWith('.md')) continue;
       const after = line.slice(match.index + match[0].length);
       if (DELETED_MARKER.test(after)) {
-        historical += 1;
+        // The marker claims the file is gone. If it is not, the marker is a doc-only edit that
+        // silenced a live citation, which is the one way this check can be turned off without a
+        // reviewer seeing a code change.
+        const stillThere = resolve(rawPath);
+        if (stillThere.error) historical += 1;
+        else problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.file} is in the tree`);
         continue;
       }
       checked += 1;
@@ -166,15 +171,19 @@ for (const doc of docFiles) {
         continue;
       }
       const fileLines = linesOf(resolved.file);
+      // `split('\n')` yields a trailing empty element for every file that ends in a newline, which is
+      // almost all of them, so the length is one more than the last addressable line. Comparing
+      // against the raw length let a range end on that phantom empty line and pass.
+      const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
       const start = Number(rawStart);
       const end = rawEnd ? Number(rawEnd) : start;
-      if (start < 1 || end < start || start > fileLines.length) {
-        problems.push(`${at} cites ${cited}: ${resolved.file} has ${fileLines.length} lines`);
+      if (start < 1 || end < start || start > lastLine) {
+        problems.push(`${at} cites ${cited}: ${resolved.file} has ${lastLine} lines`);
         continue;
       }
       // A range that starts inside the file and ends outside it claims text that is not there.
-      if (end > fileLines.length) {
-        problems.push(`${at} cites ${cited}: the range ends at ${end} and ${resolved.file} has ${fileLines.length} lines`);
+      if (end > lastLine) {
+        problems.push(`${at} cites ${cited}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
         continue;
       }
       const range = fileLines.slice(start - 1, end).join('\n');
@@ -188,13 +197,17 @@ for (const doc of docFiles) {
         problems.push(`${at} cites ${cited}: ${resolved.file}:${start} is blank`);
         continue;
       }
-      if (STRICT && wanted.length > 0) {
+      if (wanted.length > 0) {
         const hit = wanted.some((token) => containsWord(range, token));
         if (!hit) {
+          // Counted in both modes: a green log that shows 349 rows naming an identifier while hiding
+          // that 222 of them fail the symbol rule is the false assurance this row exists to kill.
           strictFailures += 1;
-          problems.push(
-            `${at} cites ${cited}: ${resolved.file}:${start}-${end} mentions none of ${wanted.slice(0, 6).join(', ')}`
-          );
+          if (STRICT) {
+            problems.push(
+              `${at} cites ${cited}: ${resolved.file}:${start}-${end} mentions none of ${wanted.slice(0, 6).join(', ')}`
+            );
+          }
         }
       }
     }
@@ -212,6 +225,7 @@ console.log(
   `${namedPathOnly} name only a path segment, ${namedNothing} name nothing. ` +
   (STRICT
     ? `Symbol rule on: ${strictFailures} of the first group do not contain their symbol.`
-    : 'Default mode, symbol rule off: each file resolves, each line and range end is inside its file, and no range is blank.') +
+    : `Default mode, symbol rule off: each file resolves, each line and range end is inside its file, and no range is blank. ` +
+      `${strictFailures} of the first group would fail the symbol rule (--strict).`) +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
