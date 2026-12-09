@@ -262,7 +262,9 @@ test('the Postgres store keeps the per-account counter in its own row', {
 }, async () => {
   const url = process.env.AUDIT_PG_URL || process.env.DATABASE_URL;
   const { createLedgerStore } = await import('../src/ledgerStore.js');
-  const store = createLedgerStore({ ...process.env, DATABASE_URL: url });
+  // The factory is async: without the await this is a Promise, and every method on it is missing.
+  // Only a real database runs this test, which is why CI found it and the local suite did not.
+  const store = await createLedgerStore({ ...process.env, DATABASE_URL: url });
   try {
     const dayKey = `pgacct_${Date.now()}`;
     const before = await store.getModerationDailyUsageForUser(dayKey, 'pg_acct_1');
