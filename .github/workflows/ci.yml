@@ -27,6 +27,56 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # One place decides whether anything the Android builds depend on changed, and the four Android
+  # jobs below ask it instead of each diffing the branch themselves.
+  #
+  # Why it exists: release-apk and release-config-cache built the release APK and all four
+  # configuration-cache legs on every run, docs-only and backend-only included. Over Dec 8-9 that
+  # was 7,207 job-minutes on commits that touched nothing under app/ or the Gradle files - 56% of
+  # what those two jobs spent in those two days.
+  #
+  # How it stays safe: the job always runs and always reports a result, and the expensive steps
+  # carry `if: needs.changes.outputs.app == 'true'` rather than the job carrying it. A job that
+  # skips itself reports "skipped", and a skipped job is not the same thing as a passing check;
+  # here the job runs, does nothing, and reports success, which is what "CI gate" already treats
+  # as a pass for a job with nothing to verify. The gate also fails if this job's output is
+  # anything other than true or false, so a broken detector cannot pass as a green run.
+  #
+  # Unknown means changed. Anything that is not a pull request runs the Android work in full,
+  # because a push to main is the post-merge proof and a manual run is a deliberate request.
+  changes:
+    name: app-changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.detect.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The check diffs against the base commit, so the history has to be here. A few
+          # seconds, against the minutes each of the four Android jobs costs when it builds.
+          fetch-depth: 0
+      - name: Decide whether Android sources changed
+        id: detect
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "${{ github.event_name }}: not a pull request, so the Android jobs run in full."
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if ! git cat-file -e "$base" 2>/dev/null; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "Base commit $base is not in this checkout; running the Android jobs rather than guessing."
+            exit 0
+          fi
+          if git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
+            echo "app=false" >> "$GITHUB_OUTPUT"
+            echo "No Android sources changed: the Android jobs below will skip their build steps."
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -156,39 +206,22 @@ jobs:
   # The Android build is two jobs so the two halves run at the same time instead of one after
   # the other. Unit tests are the long pole (795s of a 1208s job in run 47956978226); lint and
   # the R8 build took 105s and 276s after them in the same job, so nothing started on them until
-  # the tests were done. Both jobs run on a change to app/ or the Gradle files and skip
-  # themselves otherwise, and both restore the same Gradle cache.
+  # the tests were done. Both jobs run on a change to app/ or the Gradle files - the `changes` job
+  # above decides that once for all four Android jobs - and skip their build steps otherwise, and
+  # both restore the same Gradle cache.
   android:
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The change check below diffs against the base commit, so the history has to
-          # be here. This is a few seconds; compiling Compose is minutes.
-          fetch-depth: 0
-      - name: Decide whether Android sources changed
-        id: app_changed
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="${{ github.event.pull_request.base.sha }}"
-          if git cat-file -e "$base" 2>/dev/null && git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No Android sources changed; nothing for this job to verify."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-java@v6
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         with:
           gradle-version: 9.3.1
           # Keep the Gradle home between runs and prune what the build no longer uses, so
@@ -199,13 +232,13 @@ jobs:
       # script, the jar and the pinned distribution. The build steps below go through the same
       # wrapper, so what passes here is what a developer runs locally.
       - name: Gradle wrapper resolves its pinned distribution
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: ./gradlew --version
       # The real Firebase config is a repository secret, never a file. Until the secret exists the
       # job writes a placeholder with an obviously fake project, which is enough to compile and to
       # run the unit tests (they never talk to Firebase).
       - name: google-services.json (repository secret, else placeholder)
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -228,7 +261,7 @@ jobs:
           }
           JSON
       - name: Unit tests
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: ./gradlew :app:testDebugUnitTest --no-daemon --build-cache
       # The step above proves the task ran, not which tests it ran. Gradle prints nothing for a
       # passing test at this log level, and the JUnit XML it writes under app/build/test-results is
@@ -238,14 +271,14 @@ jobs:
       # report names every class that ran and fails when a class ran nothing or a required class has
       # no result at all. Both run on failure too, because a red is exactly when the evidence matters.
       - name: Unit test results (artifact, kept even when a test fails)
-        if: always() && steps.app_changed.outputs.changed == 'true'
+        if: always() && needs.changes.outputs.app == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-results
           path: app/build/test-results/testDebugUnitTest
           if-no-files-found: warn
       - name: Which unit tests ran
-        if: always() && steps.app_changed.outputs.changed == 'true'
+        if: always() && needs.changes.outputs.app == 'true'
         run: |
           set -euo pipefail
           python3 scripts/unit-test-report.py app/build/test-results/testDebugUnitTest \
@@ -259,7 +292,7 @@ jobs:
       # the allowlist with a reason. A separate step from the unit tests on purpose: a manifest
       # change should not read as a Kotlin failure.
       - name: Exported components in the merged manifest are all justified
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: |
           set -euo pipefail
           ./gradlew :app:processReleaseManifest --no-daemon --build-cache
@@ -270,7 +303,7 @@ jobs:
           fi
           python3 scripts/manifest-exported-guard.py "$merged" scripts/manifest-exported-allowlist.txt
       - name: Room schema is committed and current
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: |
           if [ -n "$(git status --porcelain -- app/schemas)" ]; then
             echo "app/schemas changed during the build, so the committed schema is stale."
@@ -279,7 +312,7 @@ jobs:
             exit 1
           fi
       - name: Room schema (artifact, so the schema JSON can be committed)
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: room-schemas
@@ -288,39 +321,21 @@ jobs:
       # Both are enforced now. They are separate steps on purpose: when they ran as one
       # Gradle invocation, lint failing meant the R8 build never ran at all.
       - name: Nothing to do
-        if: steps.app_changed.outputs.changed != 'true'
+        if: needs.changes.outputs.app != 'true'
         run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
   android-static:
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The change check below diffs against the base commit, so the history has to
-          # be here. This is a few seconds; compiling Compose is minutes.
-          fetch-depth: 0
-      - name: Decide whether Android sources changed
-        id: app_changed
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="${{ github.event.pull_request.base.sha }}"
-          if git cat-file -e "$base" 2>/dev/null && git diff --quiet "$base...HEAD" -- app gradle build.gradle.kts settings.gradle.kts gradle.properties; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No Android sources changed; nothing for this job to verify."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-java@v6
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         with:
           gradle-version: 9.3.1
           # Keep the Gradle home between runs and prune what the build no longer uses, so
@@ -331,13 +346,13 @@ jobs:
       # script, the jar and the pinned distribution. The build steps below go through the same
       # wrapper, so what passes here is what a developer runs locally.
       - name: Gradle wrapper resolves its pinned distribution
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: ./gradlew --version
       # The real Firebase config is a repository secret, never a file. Until the secret exists the
       # job writes a placeholder with an obviously fake project, which is enough to compile and to
       # run the unit tests (they never talk to Firebase).
       - name: google-services.json (repository secret, else placeholder)
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -360,17 +375,17 @@ jobs:
           }
           JSON
       - name: Lint (enforced)
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: ./gradlew :app:lintDebug --no-daemon --build-cache
       - name: R8 release build (enforced)
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: ./gradlew :app:minifyReleaseWithR8 --no-daemon --build-cache
       # Resource shrinking is what turns "looked up by name" into "missing from the APK". The Google
       # client id is read by name (resolveWebClientId), so nothing references it from R and the
       # shrinker cannot see it; without a keep rule a release build ships without it and account
       # deletion and Google sign-in fail in release only, while every debug build works.
       - name: Release build kept the Google client id
-        if: steps.app_changed.outputs.changed == 'true'
+        if: needs.changes.outputs.app == 'true'
         run: |
           # Exact path, release variant only: a debug table left in the workspace says "reachable"
           # for everything, which would make both greps below pass while release still strips it.
@@ -398,17 +413,17 @@ jobs:
       # build. Uploading it keeps one copy per run, so a crash report from a build can still be read
       # after the workspace is gone. Play needs its own copy at upload time (docs/RUNBOOK.md).
       - name: R8 mapping (artifact)
-        if: always() && steps.app_changed.outputs.changed == 'true'
+        if: always() && needs.changes.outputs.app == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: r8-mapping
           path: app/build/mapping
           if-no-files-found: warn
       - name: Lint findings (text)
-        if: always() && steps.app_changed.outputs.changed == 'true'
+        if: always() && needs.changes.outputs.app == 'true'
         run: cat app/build/reports/lint-results.txt 2>/dev/null | head -400 || true
       - name: Nothing to do
-        if: steps.app_changed.outputs.changed != 'true'
+        if: needs.changes.outputs.app != 'true'
         run: echo "This change touches no app/ or Gradle files, so the Android job passed without building."
 
   secret-scan:
@@ -684,19 +699,23 @@ jobs:
   # gone: every 64-bit offender came from it, so gating earlier would have blocked the very commit
   # that made the gate passable. That commit is this one, so the last line is now `exit 1`.
   release-apk:
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
+        if: needs.changes.outputs.app == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        if: needs.changes.outputs.app == 'true'
         with:
           gradle-version: 9.3.1
           cache-cleanup: on-success
       - name: google-services.json (repository secret, else placeholder)
+        if: needs.changes.outputs.app == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -719,6 +738,7 @@ jobs:
           }
           JSON
       - name: Assemble the release APK
+        if: needs.changes.outputs.app == 'true'
         # The release build refuses to start without an https CALL_BACKEND_URL
         # (app/build.gradle.kts:22-29). It is a compile-time string in this job's APK and nothing
         # here calls it, so a placeholder host is enough: this job measures the native libraries in
@@ -737,6 +757,7 @@ jobs:
       # 16 KB boundary inside the bundle, which AGP does from 8.5.1. The ELF check below cannot see
       # this, and "AGP is new enough" is not evidence, so the bundle is built and asked.
       - name: Release bundle is 16 KB zip-aligned
+        if: needs.changes.outputs.app == 'true'
         env:
           CALL_BACKEND_URL: https://backend.ci.invalid
         run: |
@@ -766,6 +787,7 @@ jobs:
           fi
           echo "AGP $agp; the bundle reports PAGE_ALIGNMENT_16K."
       - name: Native libraries and their LOAD alignment
+        if: needs.changes.outputs.app == 'true'
         run: |
           set -euo pipefail
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
@@ -824,6 +846,9 @@ jobs:
             echo "::error::$misaligned64 .so file(s) are not 16 KB aligned on a 64-bit ABI"
             exit 1
           fi
+      - name: Nothing to do
+        if: needs.changes.outputs.app != 'true'
+        run: echo "This change touches no app/ or Gradle files, so there is no release APK to measure."
 
   # The release path has four combinations, and the signed-bundle path for Play is one of them, so
   # each is proven rather than assumed: assembleRelease and bundleRelease, with RELEASE_SIGNING_REQUIRED
@@ -834,6 +859,7 @@ jobs:
   # "cannot serialize Gradle script object references" fails the job, which is the defect this
   # exists to keep out.
   release-config-cache:
+    needs: [changes]
     name: release-config-cache (${{ matrix.task }}, signing=${{ matrix.signing == '' && 'unset' || matrix.signing }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -845,14 +871,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
+        if: needs.changes.outputs.app == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        if: needs.changes.outputs.app == 'true'
         with:
           gradle-version: 9.3.1
           cache-cleanup: on-success
       - name: google-services.json (repository secret, else placeholder)
+        if: needs.changes.outputs.app == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -875,6 +904,7 @@ jobs:
           }
           JSON
       - name: "${{ matrix.task }} with the configuration cache on"
+        if: needs.changes.outputs.app == 'true'
         env:
           CALL_BACKEND_URL: https://backend.ci.invalid
           RELEASE_SIGNING_REQUIRED: ${{ matrix.signing }}
@@ -911,18 +941,33 @@ jobs:
             fi
             echo "${{ matrix.task }} failed on the keystore check, as it should when signing is required and no keystore exists."
           fi
+      - name: Nothing to do
+        if: needs.changes.outputs.app != 'true'
+        run: echo "This change touches no app/ or Gradle files, so there is no release configuration to store."
 
   gate:
     name: CI gate
     if: always()
-    needs: [backend, firestore-rules, android, android-static, release-apk, secret-scan, hygiene, postgres-money]
+    needs: [changes, backend, firestore-rules, android, android-static, release-apk, secret-scan, hygiene, postgres-money]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: All required jobs passed (skipped = not applicable)
         env:
           NEEDS: ${{ toJSON(needs) }}
+          APP_CHANGED: ${{ needs.changes.outputs.app }}
         run: |
           set -euo pipefail
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "app-changed: ${APP_CHANGED:-<empty>}"
+          # The four Android jobs skip their build steps when this is 'false'. If it is anything
+          # else, they skipped on a value nobody can interpret, and a green gate would mean the
+          # Android work did not run and nothing said so.
+          case "$APP_CHANGED" in
+            true|false) ;;
+            *)
+              echo "::error::app-changed reported '${APP_CHANGED:-<empty>}'; it must be true or false"
+              exit 1
+              ;;
+          esac
           echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
