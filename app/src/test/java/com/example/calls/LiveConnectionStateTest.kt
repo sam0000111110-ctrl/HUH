@@ -61,6 +61,77 @@ class LiveConnectionStateTest {
     }
 
     @Test
+    fun `the server's own reason is mapped, not flattened into the host ending it`() {
+        assertEquals(LiveDisconnectReason.NETWORK_LOST, LiveConnectionRules.classifyDisconnect(null, "NETWORK_LOST"))
+        assertEquals(LiveDisconnectReason.PUBLISH_LOST, LiveConnectionRules.classifyDisconnect(null, "PUBLISH_LOST"))
+        assertEquals(LiveDisconnectReason.TOKEN_EXPIRED, LiveConnectionRules.classifyDisconnect(null, "TOKEN_EXPIRED"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyDisconnect(null, "STREAM_ENDED"))
+        assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.classifyDisconnect(null, "HOST_HEARTBEAT_LOST"))
+        // A reason this does not recognise is still the server saying the broadcast ended.
+        assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.classifyDisconnect(null, "SOMETHING_NEW"))
+    }
+
+    @Test
+    fun `a rejoin closure with no key is not a way back`() {
+        assertNull(LiveConnectionRules.rejoinKey(null, hasRejoin = true))
+        assertNull(LiveConnectionRules.rejoinKey("", hasRejoin = true))
+        assertNull(LiveConnectionRules.rejoinKey("   ", hasRejoin = true))
+        assertNull(LiveConnectionRules.rejoinKey("call-1", hasRejoin = false))
+        assertEquals("call-1", LiveConnectionRules.rejoinKey("call-1", hasRejoin = true))
+    }
+
+    @Test
+    fun `a server-ended stream never offers a retry, even with a rejoin closure`() {
+        val ended = LiveConnectionRules.disconnected("socket closed", "HOST_HEARTBEAT_LOST", hasRejoin = true)
+        assertEquals(LiveDisconnectReason.HOST_ENDED, ended.reason)
+        assertFalse(LiveConnectionRules.canRetry(ended))
+
+        val network = LiveConnectionRules.disconnected("socket closed", null, hasRejoin = true)
+        assertEquals(LiveDisconnectReason.NETWORK_LOST, network.reason)
+        assertTrue(LiveConnectionRules.canRetry(network))
+
+        val noWayBack = LiveConnectionRules.disconnected("socket closed", null, hasRejoin = false)
+        assertFalse(LiveConnectionRules.canRetry(noWayBack))
+    }
+
+    @Test
+    fun `the connect timeout is a disconnection a screen can show`() {
+        val timedOut = LiveConnectionRules.connectTimedOut(hasRejoin = true)
+        assertEquals(LiveDisconnectReason.CONNECT_TIMEOUT, timedOut.reason)
+        assertTrue(LiveConnectionRules.canRetry(timedOut))
+        assertFalse(LiveConnectionRules.canRetry(LiveConnectionRules.connectTimedOut(hasRejoin = false)))
+    }
+
+    @Test
+    fun `a server-ended note is terminal and not retryable`() {
+        val ended = LiveConnectionRules.serverEnded("STREAM_TAKEDOWN")
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, ended.reason)
+        assertFalse(ended.canRetry)
+        assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.serverEnded(null).reason)
+    }
+
+    @Test
+    fun `what a retry attempt leaves behind`() {
+        val success = LiveConnectionRules.retryOutcome(true, null, null, LiveConnectionRole.SUBSCRIBER)
+        assertTrue(success is LiveConnectionState.Connected)
+        assertEquals(LiveConnectionRole.SUBSCRIBER, (success as LiveConnectionState.Connected).role)
+
+        val gone = LiveConnectionRules.retryOutcome(false, "NOT_IN_STREAM", null, LiveConnectionRole.PUBLISHER)
+        assertTrue(gone is LiveConnectionState.Disconnected)
+        val goneState = gone as LiveConnectionState.Disconnected
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, goneState.reason)
+        assertFalse(goneState.canRetry)
+
+        val network = LiveConnectionRules.retryOutcome(false, "socket closed", null, LiveConnectionRole.PUBLISHER)
+        val networkState = network as LiveConnectionState.Disconnected
+        assertEquals(LiveDisconnectReason.NETWORK_LOST, networkState.reason)
+        assertTrue(networkState.canRetry)
+
+        val serverEnded = LiveConnectionRules.retryOutcome(false, null, "HOST_ENDED", LiveConnectionRole.PUBLISHER)
+        assertFalse((serverEnded as LiveConnectionState.Disconnected).canRetry)
+    }
+
+    @Test
     fun `a retry refused because the stream is gone is terminal, not a failed connection`() {
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("NOT_IN_STREAM"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("the stream is no longer live"))

@@ -72,17 +72,15 @@ object LiveConnectionRules {
 
     /**
      * Why a disconnect happened. [serverEndedReason] wins when the server has said the stream is
-     * over: a takedown is a stream that ended, anything else the server reports is the host ending
-     * it, and neither is worth retrying.
+     * over, and the server's own words are mapped rather than flattened: a server that says the
+     * connection was lost is not the same event as a host who ended the broadcast, and a screen that
+     * says the wrong one sends the person looking in the wrong place. A reason the server gives that
+     * this does not recognise still reads as the broadcast ending, which is what the server said.
      */
     fun classifyDisconnect(message: String?, serverEndedReason: String? = null): LiveDisconnectReason {
-        val server = (serverEndedReason ?: "").lowercase()
+        val server = (serverEndedReason ?: "").trim().lowercase()
         if (server.isNotEmpty()) {
-            return if (server.contains("takedown") || server.contains("moderation") || server.contains("removed")) {
-                LiveDisconnectReason.STREAM_ENDED
-            } else {
-                LiveDisconnectReason.HOST_ENDED
-            }
+            return serverReason(server) ?: LiveDisconnectReason.HOST_ENDED
         }
         val text = (message ?: "").lowercase()
         if (text.isBlank()) return LiveDisconnectReason.UNKNOWN
@@ -91,6 +89,26 @@ object LiveConnectionRules {
         } else {
             LiveDisconnectReason.NETWORK_LOST
         }
+    }
+
+    /**
+     * The server's own end reason, in the app's terms. Order matters: `STREAM_ENDED` and
+     * `HOST_HEARTBEAT_LOST` both contain "ended", so the specific ones are checked first.
+     */
+    private fun serverReason(server: String): LiveDisconnectReason? = when {
+        server.contains("takedown") || server.contains("moderation") || server.contains("removed") ->
+            LiveDisconnectReason.STREAM_ENDED
+        server.contains("stream_ended") || server.contains("stream ended") || server.contains("no longer live") ->
+            LiveDisconnectReason.STREAM_ENDED
+        server.contains("network") || server.contains("connection") ->
+            LiveDisconnectReason.NETWORK_LOST
+        server.contains("publish_lost") || server.contains("publish lost") ->
+            LiveDisconnectReason.PUBLISH_LOST
+        server.contains("token") || server.contains("unauthorized") || server.contains("expired") ->
+            LiveDisconnectReason.TOKEN_EXPIRED
+        server.contains("host") || server.contains("ended") ->
+            LiveDisconnectReason.HOST_ENDED
+        else -> null
     }
 
     /** Words a token route uses when the stream itself is gone, not the connection. */
@@ -106,6 +124,55 @@ object LiveConnectionRules {
         val text = (message ?: "").lowercase()
         if (text.isBlank()) return null
         return if (streamGoneHints.any { text.contains(it) }) LiveDisconnectReason.STREAM_ENDED else null
+    }
+
+    /**
+     * The key a rejoin closure needs, or null when this connection has no way back.
+     *
+     * A closure without a key fetches nothing, so a retry built on it would report a network failure
+     * and offer a button that can never succeed. No key means no retry, and that is decided here
+     * rather than discovered by a person tapping it.
+     */
+    fun rejoinKey(callId: String?, hasRejoin: Boolean): String? =
+        if (!hasRejoin) null else callId?.takeIf { it.isNotBlank() }
+
+    /** The state the SDK's own disconnect event leaves behind. */
+    fun disconnected(
+        message: String?,
+        serverEndedReason: String?,
+        hasRejoin: Boolean
+    ): LiveConnectionState.Disconnected = LiveConnectionState.Disconnected(
+        classifyDisconnect(message, serverEndedReason),
+        // A stream the server ended is over on purpose; there is nothing a retry could rejoin.
+        canRetry = hasRejoin && serverEndedReason == null,
+        detail = message
+    )
+
+    /** The state when a join has not completed inside [CONNECT_TIMEOUT_MS]. */
+    fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
+        LiveConnectionState.Disconnected(LiveDisconnectReason.CONNECT_TIMEOUT, canRetry = hasRejoin)
+
+    /** The state the server ending the stream leaves behind. Never retryable. */
+    fun serverEnded(reason: String?): LiveConnectionState.Disconnected = LiveConnectionState.Disconnected(
+        classifyDisconnect(null, reason ?: "ended"),
+        canRetry = false,
+        detail = reason
+    )
+
+    /** The state after one [CallLiveKitEngine.retry] attempt. */
+    fun retryOutcome(
+        ok: Boolean,
+        failureMessage: String?,
+        serverEndedReason: String?,
+        role: LiveConnectionRole
+    ): LiveConnectionState {
+        if (ok) return LiveConnectionState.Connected(role)
+        val terminal = classifyRetryFailure(failureMessage, serverEndedReason)
+        return if (terminal != null) {
+            LiveConnectionState.Disconnected(terminal, canRetry = false, detail = "the stream is no longer live")
+        } else {
+            LiveConnectionState.Disconnected(LiveDisconnectReason.NETWORK_LOST, canRetry = true, detail = "retry failed")
+        }
     }
 
     /** Whether a screen should offer a retry for a state. */

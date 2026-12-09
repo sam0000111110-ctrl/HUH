@@ -113,8 +113,11 @@ class CallLiveKitEngine(private val appContext: Context) {
         disconnect()
         // What a screen reads from here on: connecting, then connected or an honest disconnect.
         connectionRole = if (publishMedia) LiveConnectionRole.PUBLISHER else LiveConnectionRole.SUBSCRIBER
-        lastRejoin = rejoin
-        lastRejoinKey = callId ?: ""
+        // A rejoin closure with no key can fetch nothing, so it is not a way back: keeping it would
+        // let retry() report a network failure and offer a button that can never succeed.
+        val key = LiveConnectionRules.rejoinKey(callId, rejoin != null)
+        lastRejoin = if (key != null) rejoin else null
+        lastRejoinKey = key ?: ""
         serverEndReason = null
         reconnectAttempts = 0
         _connectionState.value = LiveConnectionState.Connecting(
@@ -124,10 +127,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         connectTimeoutJob = scope.launch {
             delay(LiveConnectionRules.CONNECT_TIMEOUT_MS)
             if (_connectionState.value is LiveConnectionState.Connecting) {
-                _connectionState.value = LiveConnectionState.Disconnected(
-                    LiveDisconnectReason.CONNECT_TIMEOUT,
-                    canRetry = lastRejoin != null
-                )
+                _connectionState.value = LiveConnectionRules.connectTimedOut(lastRejoin != null)
             }
         }
 
@@ -175,10 +175,10 @@ class CallLiveKitEngine(private val appContext: Context) {
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
                             // A stream the server ended is not retried: the room is gone on purpose.
-                            _connectionState.value = LiveConnectionState.Disconnected(
-                                LiveConnectionRules.classifyDisconnect(event.error?.message, serverEndReason),
-                                canRetry = lastRejoin != null && serverEndReason == null,
-                                detail = event.error?.message
+                            _connectionState.value = LiveConnectionRules.disconnected(
+                                event.error?.message,
+                                serverEndReason,
+                                lastRejoin != null
                             )
                             onDisconnected(event.error?.message)
                         }
@@ -393,11 +393,11 @@ class CallLiveKitEngine(private val appContext: Context) {
      */
     fun noteServerStreamEnded(reason: String? = null) {
         serverEndReason = reason ?: "ended"
-        _connectionState.value = LiveConnectionState.Disconnected(
-            LiveConnectionRules.classifyDisconnect(null, serverEndReason),
-            canRetry = false,
-            detail = reason
-        )
+        // Both sources of truth move together. Leaving the boolean true while the state says
+        // Disconnected is exactly the drift this type exists to remove, even though nothing in the
+        // app reads the boolean today.
+        _isConnected.value = false
+        _connectionState.value = LiveConnectionRules.serverEnded(serverEndReason)
     }
 
     /**
@@ -428,23 +428,15 @@ class CallLiveKitEngine(private val appContext: Context) {
         }
         // A refused token for a stream that is over is the stream ending, not the network failing.
         // That holds whether or not noteServerStreamEnded was ever called on this connection.
-        val terminal = if (ok) null else LiveConnectionRules.classifyRetryFailure(failure?.message, serverEndReason)
-        _connectionState.value = when {
-            ok -> {
-                _isConnected.value = true
-                reconnectAttempts = 0
-                LiveConnectionState.Connected(connectionRole)
-            }
-            terminal != null -> LiveConnectionState.Disconnected(
-                terminal,
-                canRetry = false,
-                detail = "the stream is no longer live"
-            )
-            else -> LiveConnectionState.Disconnected(
-                LiveDisconnectReason.NETWORK_LOST,
-                canRetry = true,
-                detail = "retry failed"
-            )
+        _connectionState.value = LiveConnectionRules.retryOutcome(
+            ok = ok,
+            failureMessage = failure?.message,
+            serverEndedReason = serverEndReason,
+            role = connectionRole
+        )
+        if (ok) {
+            _isConnected.value = true
+            reconnectAttempts = 0
         }
         return ok
     }
