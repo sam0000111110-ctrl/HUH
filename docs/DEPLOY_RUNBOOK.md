@@ -33,7 +33,7 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 ### 1b. Must stay off in production (`hardening.js:129-157`)
 
-- `ALLOW_DEV_AUTH` must not be `true`.
+- `ALLOW_DEV_AUTH` must not be `true`. Dev auth needs the flag **and** a named non-production `NODE_ENV`: with `NODE_ENV` unset, `dev:` tokens are refused with `401 DEV_AUTH_DISABLED` even with the flag on, because an unset `NODE_ENV` used to count as "not production".
 - `ALLOW_ADMIN_API_KEY_IN_PROD` must not be `true`.
 - `ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID` must not be `true`; it lets a purchase token be credited to any account.
 - `INSTANCE_COUNT` and `REPLICA_COUNT` must stay 1. Two processes would silently split rate limits, the match queue and live call state.

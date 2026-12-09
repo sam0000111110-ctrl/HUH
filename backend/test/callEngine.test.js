@@ -205,6 +205,8 @@ test('HTTP Server enforces auth, admin guard, and prevents leaking secrets', asy
       LIVEKIT_API_KEY: 'secret_api_key',
       LIVEKIT_API_SECRET: 'super_secret_hmac_key',
       ADMIN_UIDS: 'admin_1',
+      // Dev auth now needs a named non-production environment, not just the flag.
+      NODE_ENV: 'test',
       ALLOW_DEV_AUTH: 'true'
     }
   });
@@ -247,6 +249,7 @@ test('Completion logger records start/end times and participants in JSON store a
     LIVEKIT_API_KEY: 'lk_test_key',
     LIVEKIT_API_SECRET: 'lk_test_secret_should_not_persist',
     ADMIN_UIDS: 'admin_1',
+    NODE_ENV: 'test',
     ALLOW_DEV_AUTH: 'true',
     DATA_FILE: dataFile
   };
