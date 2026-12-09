@@ -690,6 +690,12 @@ export class MemoryLedgerStore {
     // activity counter that rank reads is incremented for every gift, visible or not, and the first
     // caller that records a private gift would have made the count and the list disagree again.
     this.giftReceivedPublicCounts = new Map();
+    // giftId -> how many gift events name it, which is `giftEvents` without the 5000-row trim. The
+    // catalog audit row reports it when an admin drops a gift id, and that number is read to decide
+    // whether the drop is safe: counting the trimmed log answered 5000 for a gift that had been sent
+    // 5010 times, and Postgres counts the whole table, so the two stores disagreed by exactly the
+    // trim. It counts every event, public or not, because `gift_events` has no visibility filter here.
+    this.giftEventCountsByGiftId = new Map();
     this.rankTiers = DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
     this.rankWeights = { ...DEFAULT_RANK_WEIGHTS };
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
@@ -1182,8 +1188,12 @@ export class MemoryLedgerStore {
           // already settled when they were sent; what they lose is the catalog's emoji and animation
           // slot. The count is here so a drop is visible in the trail, not only in a diff of two rows.
           removedGiftIds,
+          // `giftEventCountsByGiftId`, not a filter over `giftEvents`: the log is trimmed at 5000, so
+          // counting it reported the cap instead of the number of gifts that point at the id, and
+          // that number is what tells an operator whether a drop is safe. Postgres counts the whole
+          // `gift_events` table; this counter is the same question asked of the same events.
           removedGiftEventCounts: Object.fromEntries(
-            removedGiftIds.map((id) => [id, this.giftEvents.filter((e) => e.giftId === id).length])
+            removedGiftIds.map((id) => [id, this.giftEventCountsByGiftId.get(id) || 0])
           )
         }
       });
@@ -1215,6 +1225,9 @@ export class MemoryLedgerStore {
       const uid = event.recipientUid;
       this.giftReceivedPublicCounts.set(uid, (this.giftReceivedPublicCounts.get(uid) || 0) + 1);
     }
+    // Counted here too, outside the trim and for every gift whatever its visibility, because this is
+    // what a catalog drop reports and what Postgres's `COUNT(*) ... GROUP BY gift_id` answers.
+    this.giftEventCountsByGiftId.set(giftId, (this.giftEventCountsByGiftId.get(giftId) || 0) + 1);
     return event;
   }
 
