@@ -38,7 +38,14 @@ export const MAX_ACCOUNT_RETRY_ATTEMPTS = 8;
  * @returns {{ examined: number, purged: number, stillOpen: number,
  *             deferred: number, failed: number, errors: number, ok: boolean }}
  */
-export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetch, limit = 50, dryRun = false } = {}) {
+export async function runContentPurge({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  limit = 50,
+  dryRun = false,
+  // A seam for the tests to count cleanups. Production always passes nothing and gets the real one.
+  cleanupFn = cleanupContentForDeletedUser
+} = {}) {
   const summary = {
     examined: 0,
     purged: 0,
@@ -46,6 +53,11 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
     deferred: 0,
     failed: 0,
     errors: 0,
+    // Always present, so a clean sweep reports 0 rather than leaving the field out of the run log.
+    accounts: 0,
+    needsHuman: 0,
+    // Every row parked this sweep, by path, so the log a person reads names them.
+    needsHumanRows: [],
     ok: false
   };
   if (typeof adminBridge?.queryCollectionGroupPaths !== 'function') return summary;
@@ -108,32 +120,37 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
   }
 
   for (const [uid, group] of retryByUid) {
+    // A deferral is not an attempt at the account's cleanup. The read that failed is the report
+    // state, which every row shares, so a report outage must not charge attempts to an account whose
+    // cleanup never ran - that would park every row of every deleted account on a transient outage.
+    if (!reports.ok) {
+      summary.deferred += group.length;
+      continue;
+    }
     const live = [];
     for (const row of group) {
-      // A row that keeps failing would otherwise retry for ever. Past this many sweeps it stops being
-      // retried and is marked for a human with the count and the last error it saw: a row that
+      const priorAttempts = Number(row.fields.attempts || 0);
+      // A row that keeps failing would otherwise retry for ever. At this many attempts it stops
+      // being retried and is marked for a human with the count and the last error it saw: a row that
       // disappears is worse than one that retries, and one that retries for ever is worse than both.
-      if (row.attempts > MAX_ACCOUNT_RETRY_ATTEMPTS) {
-        summary.needsHuman = (summary.needsHuman || 0) + 1;
+      if (priorAttempts >= MAX_ACCOUNT_RETRY_ATTEMPTS) {
+        summary.needsHuman += 1;
+        summary.needsHumanRows.push(row.path);
         await markNeedsHuman({
           adminBridge,
           path: row.path,
-          attempts: row.attempts,
-          lastError: String(row.fields.lastError || row.fields.error || '')
+          attempts: priorAttempts,
+          lastError: String(row.fields.lastError || row.fields.error || ''),
+          dryRun
         });
       } else {
         live.push(row);
       }
     }
     if (live.length === 0) continue;
-    if (!reports.ok) {
-      summary.deferred += live.length;
-      for (const row of live) await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun });
-      continue;
-    }
     try {
-      summary.accounts = (summary.accounts || 0) + 1;
-      const result = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid });
+      summary.accounts += 1;
+      const result = await cleanupFn({ adminBridge, fetchImpl, uid });
       if (result.deferredForUnknownReports > 0) {
         summary.deferred += live.length;
         for (const row of live) await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun });
@@ -215,6 +232,13 @@ export async function runContentPurge({ adminBridge, fetchImpl = globalThis.fetc
 
   summary.ok = summary.errors === 0;
   if (!dryRun && summary.examined > 0) await writeRunLog({ adminBridge, summary });
+  if (summary.needsHuman > 0) {
+    // An alert, not a counter nobody reads. A parked row means content that should have been purged
+    // is still there, and nothing else in the system will say so: the sweep only queries PENDING.
+    console.warn(
+      `[content-purge] ${summary.needsHuman} row(s) need a human: ${summary.needsHumanRows.join(', ')}`
+    );
+  }
   return summary;
 }
 
@@ -239,7 +263,10 @@ async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = nu
  * The row has used its attempts. Keep it, and say why it stopped: a human reading the queue needs the
  * count and the last error, and nothing should quietly delete work that never finished.
  */
-async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
+async function markNeedsHuman({ adminBridge, path, attempts, lastError = '', dryRun = false }) {
+  // Deliberately not gated on dryRun: a dry run still records that a row is parked, because the
+  // alternative is a dry run that looks clean while the real one stops purging. It changes a status
+  // and deletes nothing.
   if (typeof adminBridge?.setDocument !== 'function') return;
   try {
     await adminBridge.setDocument({

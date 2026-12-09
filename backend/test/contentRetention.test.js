@@ -371,7 +371,7 @@ test('a queued account cleanup that has used its attempts is marked for a human,
   const row = docs.get('content_purge_queue/ACCOUNT_CONTENT_RETRY_capped');
   assert.ok(row, 'the row is kept: a row that disappears is worse than one that retries');
   assert.equal(row.status, 'NEEDS_HUMAN');
-  assert.equal(row.attempts, 9, 'the count that ended it is recorded');
+  assert.equal(row.attempts, 8, 'the count that ended it is the cap itself, so the name and the number agree');
   assert.equal(row.lastError, 'the collection-group query kept failing', 'and the last error it saw');
   assert.ok(docs.has('messages/m3'), 'the capped row did not run a cleanup');
 });
@@ -404,9 +404,92 @@ test('two queued rows for one account run one cleanup, and both rows finish', as
     });
   }
   const bridge = fakeBridge({ docs });
-  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
-  assert.equal(summary.accounts, 1, 'one cleanup for the account, not one per row');
+  const cleanups = [];
+  const summary = await runContentPurge({
+    adminBridge: bridge,
+    fetchImpl: fakeFetch(),
+    cleanupFn: async ({ uid }) => {
+      cleanups.push(uid);
+      return { deferredForUnknownReports: 0, errors: 0 };
+    }
+  });
+  assert.deepEqual(cleanups, [USER], 'the cleanup itself ran once, which is what a revert of the grouping breaks');
+  assert.equal(summary.accounts, 1, 'and the counter agrees');
   assert.equal(summary.purged, 2, 'and both rows finish');
   assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_messages'));
   assert.ok(!docs.has('content_purge_queue/ACCOUNT_CONTENT_RETRY_private_chats'));
+});
+
+test('a report-read outage does not charge attempts to an account whose cleanup never ran', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_outage', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 8
+  });
+  const bridge = fakeBridge({ docs, failReports: true });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  const row = docs.get('content_purge_queue/ACCOUNT_CONTENT_RETRY_outage');
+  assert.equal(row.status, 'PENDING', 'a deferral is not an attempt, so the row is not parked');
+  assert.equal(row.attempts, 8, 'and its count is untouched');
+  assert.equal(summary.deferred, 1);
+  assert.equal(summary.needsHuman, 0);
+  assert.ok(docs.has('messages/m3'), 'nothing was purged while the reports could not be read');
+});
+
+test('a clean sweep reports zero for the counters the run log reads', async () => {
+  const docs = baseDocs();
+  const bridge = fakeBridge({ docs });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  assert.equal(summary.accounts, 0, 'no account cleanup ran, so the field is 0 and not undefined');
+  assert.equal(summary.needsHuman, 0);
+  assert.deepEqual(summary.needsHumanRows, []);
+});
+
+test('a parked row is named in the run log, so it is visible without opening the queue', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_parked', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 8
+  });
+  const bridge = fakeBridge({ docs });
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  let summary;
+  try {
+    summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  } finally {
+    console.warn = realWarn;
+  }
+  assert.deepEqual(summary.needsHumanRows, ['content_purge_queue/ACCOUNT_CONTENT_RETRY_parked']);
+  const logPath = [...docs.keys()].find((k) => k.startsWith('content_purge_log/'));
+  assert.ok(logPath, 'the sweep wrote its run log');
+  assert.equal(warnings.length, 1, 'and the sweep alerts on it rather than only counting it');
+  assert.match(warnings[0], /need a human/);
+  assert.match(warnings[0], /ACCOUNT_CONTENT_RETRY_parked/, 'the alert names the row');
+  const logged = docs.get(logPath);
+  assert.equal(logged.needsHuman, 1, 'the log carries the count');
+  assert.deepEqual(logged.needsHumanRows, ['content_purge_queue/ACCOUNT_CONTENT_RETRY_parked'], 'and the paths');
+});
+
+test('a dry run still records that a row is parked, on purpose', async () => {
+  const docs = baseDocs();
+  docs.set('content_purge_queue/ACCOUNT_CONTENT_RETRY_dry', {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 8
+  });
+  const bridge = fakeBridge({ docs });
+  await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), dryRun: true });
+  const row = docs.get('content_purge_queue/ACCOUNT_CONTENT_RETRY_dry');
+  assert.equal(row.status, 'NEEDS_HUMAN', 'the status change is recorded even on a dry run');
+  assert.ok(docs.has('messages/m3'), 'and nothing was deleted');
 });
