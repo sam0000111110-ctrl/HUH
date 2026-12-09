@@ -2,7 +2,7 @@ import test from 'node:test';
 import { JPEG_1X1, fetchServingBytes } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
-import { buildMinimalMp4 } from '../src/mp4Structure.js';
+import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 import { CallEngineError } from '../src/callEngine.js';
 import {
   parseStorageDownloadUrl,

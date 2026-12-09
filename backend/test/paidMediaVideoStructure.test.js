@@ -11,7 +11,8 @@
 // server does not have.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectMp4Structure, buildMinimalMp4 } from '../src/mp4Structure.js';
+import { inspectMp4Structure } from '../src/mp4Structure.js';
+import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 import { deliverablePaidMediaBytes } from '../src/paidMediaDelivery.js';
 import { createCallServer } from '../src/server.js';
 
@@ -47,6 +48,16 @@ test('a file with no index box is refused', () => {
   assert.ok(['MP4_NO_INDEX', 'MP4_BAD_BOX', 'MP4_TRUNCATED'].includes(verdict.code), verdict.code);
 });
 
+test('a second ftyp is refused', () => {
+  const ftypHead = Buffer.alloc(8);
+  ftypHead.writeUInt32BE(20, 0);
+  ftypHead.write('ftyp', 4, 'latin1');
+  const ftyp = Buffer.concat([ftypHead, Buffer.from('isomisomiso2', 'latin1')]);
+  const verdict = inspectMp4Structure(Buffer.concat([ftyp, ftyp, buildMinimalMp4()]));
+  assert.equal(verdict.ok, false);
+  assert.equal(verdict.code, 'MP4_DUPLICATE_FTYP');
+});
+
 test('a box that declares a size smaller than its own header is refused', () => {
   const ftypHead = Buffer.alloc(8);
   ftypHead.writeUInt32BE(20, 0);
@@ -58,6 +69,24 @@ test('a box that declares a size smaller than its own header is refused', () => 
   const verdict = inspectMp4Structure(Buffer.concat([ftyp, badBox]));
   assert.equal(verdict.ok, false);
   assert.equal(verdict.code, 'MP4_BAD_BOX');
+});
+
+test('a video document whose object is a JPEG is refused as not-a-video, never as not-an-image', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
+  assert.throws(
+    () => deliverablePaidMediaBytes(jpeg, { mediaKind: 'video' }),
+    (err) => err.code === 'MEDIA_NOT_DELIVERABLE' && err.details?.reason === 'VIDEO_NOT_MP4'
+  );
+  // A short file that is neither: same answer, because the document is a video.
+  assert.throws(
+    () => deliverablePaidMediaBytes(Buffer.from('nope', 'utf8'), { mediaKind: 'video' }),
+    (err) => err.details?.reason === 'VIDEO_NOT_MP4'
+  );
+  // And an image document still gets the image vocabulary, so the two do not collapse.
+  assert.throws(
+    () => deliverablePaidMediaBytes(Buffer.from('nope', 'utf8')),
+    (err) => err.details?.reason !== 'VIDEO_NOT_MP4'
+  );
 });
 
 test('the delivery refuses a broken video instead of copying it', () => {

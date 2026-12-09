@@ -533,7 +533,8 @@ export function createWalletRoutes({
         const handOn = (approved) => (approved?.bytes ? approved : null);
         try {
           const approved = await assertPaidMediaDeliverable({
-            adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid
+            adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid,
+            mediaKind: protectedDoc.fields.mediaKind
           });
           return { ok: true, approved: handOn(approved) };
         } catch (deliverabilityError) {
@@ -689,7 +690,8 @@ export function createWalletRoutes({
                   sellerUid,
                   messageId,
                   objectSuffix: isFinalStage ? '' : `_t${nextStage}`,
-                  prefetched
+                  prefetched,
+                  mediaKind: protectedDoc.fields.mediaKind
                 })
               : { mediaUri };
           } catch (deliveryError) {
@@ -791,7 +793,8 @@ export function createWalletRoutes({
               chatId,
               sellerUid,
               messageId,
-              prefetched
+              prefetched,
+              mediaKind: protectedDoc.fields.mediaKind
             })
           : { mediaUri };
       } catch (deliveryError) {

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { buildMinimalMp4 } from '../src/mp4Structure.js';
+import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { resolveVideoConfig } from '../src/paidVideo.js';

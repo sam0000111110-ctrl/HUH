@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
-import { buildMinimalMp4 } from '../src/mp4Structure.js';
+import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';

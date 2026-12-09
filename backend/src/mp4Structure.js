@@ -17,7 +17,6 @@
 
 const FTYP = 'ftyp';
 const MOOV = 'moov';
-const MAX_BOX_DEPTH = 0;
 
 function fourcc(buf, at) {
   return buf.subarray(at, at + 4).toString('latin1');
@@ -34,6 +33,7 @@ export function inspectMp4Structure(bytes) {
 
   let offset = 0;
   let sawMoov = false;
+  let sawFtyp = false;
   let boxes = 0;
   while (offset < buf.length) {
     const remaining = buf.length - offset;
@@ -60,28 +60,17 @@ export function inspectMp4Structure(bytes) {
       // The header promises more than the file holds: this is what a truncated upload looks like.
       return { ok: false, code: 'MP4_TRUNCATED', detail: `${type} at ${offset} declares ${size}, ${remaining} left` };
     }
+    // `ftyp` describes the whole file, so a second one is not a file this can reason about: the
+    // first says what the rest of the boxes are, and a later one would contradict it.
+    if (type === FTYP) {
+      if (sawFtyp) return { ok: false, code: 'MP4_DUPLICATE_FTYP', detail: `second ftyp at ${offset}` };
+      sawFtyp = true;
+    }
     if (type === MOOV) sawMoov = true;
     boxes += 1;
     offset += size;
   }
   if (offset !== buf.length) return { ok: false, code: 'MP4_TRUNCATED', detail: `boxes end at ${offset} of ${buf.length}` };
   if (!sawMoov) return { ok: false, code: 'MP4_NO_INDEX', detail: 'no moov box' };
-  return { ok: true, boxes, depth: MAX_BOX_DEPTH };
-}
-
-/**
- * A minimal, structurally valid mp4: `ftyp`, then `mdat`, then `moov`. Test-only, and exported so
- * the fixtures build their bytes from the same function the check reads rather than from a literal.
- */
-export function buildMinimalMp4({ mdatBytes = 64, moovBytes = 16 } = {}) {
-  const box = (type, payload) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(8 + payload.length, 0);
-    head.write(type, 4, 'latin1');
-    return Buffer.concat([head, payload]);
-  };
-  const ftyp = box(FTYP, Buffer.from('isomisomiso2', 'latin1'));
-  const mdat = box('mdat', Buffer.alloc(mdatBytes));
-  const moov = box(MOOV, Buffer.alloc(moovBytes));
-  return Buffer.concat([ftyp, mdat, moov]);
+  return { ok: true, boxes };
 }

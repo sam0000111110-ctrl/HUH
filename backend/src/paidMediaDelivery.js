@@ -174,8 +174,20 @@ export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.
  * This is the single implementation: the delivery step and the pre-charge check both call it, so
  * the check cannot say yes to bytes the delivery then refuses.
  */
-export function deliverablePaidMediaBytes(bytes) {
+export function deliverablePaidMediaBytes(bytes, { mediaKind = 'image' } = {}) {
+  const videoDocument = String(mediaKind || '').toLowerCase() === 'video';
   const mediaType = sniffMediaType(bytes);
+  if (videoDocument && mediaType !== 'mp4') {
+    // A video document whose object is not a container at all. Falling through to the image branch
+    // told the buyer their video "is not a valid image", which is a true sentence about the wrong
+    // thing: the document is a video, and what is wrong is that the file is not one.
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأن ملف الفيديو ليس فيديو صالحًا. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      { reason: 'VIDEO_NOT_MP4' }
+    );
+  }
   if (mediaType === 'mp4') {
     // A video rendition is copied rather than rebuilt, so the container is the only thing that can
     // be checked: a file cut in the middle of a box, or one whose header says mp4 and whose body is
@@ -214,7 +226,7 @@ export function deliverablePaidMediaBytes(bytes) {
  * and takes no price: the caller runs it immediately before the charge, because the fetch is the
  * slowest thing in the route and a lock held across it would let one slow object stall other buyers.
  */
-export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '', chatId, sellerUid }) {
+export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '', chatId, sellerUid, mediaKind = 'image' }) {
   const resolved = resolvePaidMediaObject({ mediaUri, mediaStoragePath });
   if (!resolved) return { checked: false };
   // The caller has already refused a path outside the seller's own folder for this chat with the
@@ -231,7 +243,7 @@ export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = glob
     if (err?.details?.status === 404) return { checked: false, missing: true };
     throw err;
   }
-  const { mediaType, bytes } = deliverablePaidMediaBytes(source.bytes);
+  const { mediaType, bytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind });
   // The approved bytes go back with the answer, and the caller hands them to the delivery that
   // follows this charge. Reading the object twice would let a seller overwrite it in between
   // (`storage.rules` lets them update their own path at any time), so the buyer would be charged
@@ -255,6 +267,9 @@ export async function deliverPaidMediaToChat({
   sellerUid,
   messageId,
   objectSuffix = '',
+  // What the document claims to be. Only used to choose the words a refusal uses: a video document
+  // is never told its file "is not a valid image".
+  mediaKind = 'image',
   // The bytes the pre-charge check approved for this very charge. Present on every image unlock the
   // route charges for; absent on the video path, which the check skips, and on any caller that has
   // not validated the object - both fall back to reading it here.
@@ -312,7 +327,7 @@ export async function deliverPaidMediaToChat({
     const source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket, objectPath });
     bucket = source.bucket;
     accessToken = source.accessToken;
-    ({ mediaType, bytes: deliverableBytes } = deliverablePaidMediaBytes(source.bytes));
+    ({ mediaType, bytes: deliverableBytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind }));
   }
 
   if (mediaType === 'mp4') {
