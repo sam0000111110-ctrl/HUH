@@ -26,7 +26,19 @@ test('a gate read that passes no email keeps the stored one, verified', { skip, 
     await admin.query(`CREATE DATABASE ${name}`);
     pool = new pg.Pool({ connectionString: freshUrl.toString(), max: 4 });
     await runMigrations(pool);
-    const store = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test' } });
+    // DIAGNOSTIC (temporary): record every statement that touches users, with its parameters, and
+    // the row at each step, so the CI log shows what the database actually ran instead of what the
+    // source reads like.
+    const logged = [];
+    const loggedPool = {
+      query: async (text, params) => {
+        const res = await pool.query(text, params);
+        if (/\busers\b/i.test(String(text))) logged.push({ sql: String(text).replace(/\s+/g, ' ').slice(0, 600), params });
+        return res;
+      },
+      end: () => pool.end()
+    };
+    const store = new PostgresLedgerStore({ pool: loggedPool, env: { NODE_ENV: 'test' } });
 
     await store.ensureUser({ uid: 'email_user', displayName: 'E', email: 'kept@example.com', emailVerified: true });
     const before = await pool.query('SELECT email, email_verified FROM users WHERE uid = $1', ['email_user']);
@@ -37,6 +49,10 @@ test('a gate read that passes no email keeps the stored one, verified', { skip, 
     // supplies an email.
     await store.getUserGateState('email_user');
     const afterGate = await pool.query('SELECT email, email_verified FROM users WHERE uid = $1', ['email_user']);
+    if (afterGate.rows[0].email !== 'kept@example.com') {
+      console.log('DIAG row after gate:', JSON.stringify(afterGate.rows[0]));
+      for (const entry of logged) console.log('DIAG sql:', entry.sql, 'params:', JSON.stringify(entry.params));
+    }
     assert.equal(afterGate.rows[0].email, 'kept@example.com', 'the gate read must not erase the address');
     assert.equal(afterGate.rows[0].email_verified, true, 'and must not leave a verified flag on an empty value');
 
