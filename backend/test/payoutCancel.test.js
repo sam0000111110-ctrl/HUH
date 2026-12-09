@@ -61,7 +61,7 @@ test('a host cancels an approved request that has not been paid', async () => {
   const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
   const requestId = created.request.id;
   nowRef.value += 25 * 60 * 60 * 1000;
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'APPROVED' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_c', requestId, decision: 'APPROVED' });
 
   const out = await store.cancelPayoutRequest({ uid: 'host_1', requestId });
   assert.equal(out.request.status, 'CANCELLED');
@@ -89,7 +89,7 @@ test('one host cannot cancel another host\'s request, and a paid one cannot be c
   assert.equal(store.payoutRequests.get(requestId).status, 'PENDING_REVIEW');
 
   nowRef.value += 25 * 60 * 60 * 1000;
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'APPROVED' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_c', requestId, decision: 'APPROVED' });
   await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'PAID', paymentReference: 'BANK-REF-1' });
   await assert.rejects(
     () => store.cancelPayoutRequest({ uid: 'host_1', requestId }),
@@ -351,7 +351,7 @@ test('an approved request keeps the review it had when the host cancels it', asy
   const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK });
   const requestId = created.request.id;
   nowRef.value += 25 * 60 * 60 * 1000;
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'APPROVED' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_c', requestId, decision: 'APPROVED' });
   const reviewedAt = store.payoutRequests.get(requestId).reviewedAtMs;
   assert.ok(reviewedAt > 0);
 

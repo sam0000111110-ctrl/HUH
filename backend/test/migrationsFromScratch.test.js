@@ -109,7 +109,8 @@ test('a database built from the migrations alone runs the money routes', { skip,
     // The approval is a decision, not a payment: the coins stay reserved until the payout is
     // actually recorded as PAID, which is the only place the reservation is released.
     assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS, 'the approval keeps the coins reserved');
-    const paid = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin', requestId: second.request.id, decision: 'PAID', paymentReference: 'BANKREF-FRESH-1' });
+    // Two people: fresh_admin approved above, a second reviewer records the transfer.
+    const paid = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin2', requestId: second.request.id, decision: 'PAID', paymentReference: 'BANKREF-FRESH-1' });
     assert.equal(paid.request.status, 'PAID');
     assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'recording the payout released the reservation');
 

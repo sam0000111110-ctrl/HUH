@@ -112,6 +112,15 @@ in the repo or in chat.
 ## Backups
 - `deploy/backup.sh` writes a daily dump; `HUH_BACKUP_OFFBOX_CMD` must copy it off the machine. Check that yesterday's dump exists and is not tiny. A backup that was never restored is not a backup: run the drill in `docs/BACKUP_AND_RESTORE.md`.
 
+## Payouts need two reviewers
+
+Approving a withdrawal and recording its bank transfer as sent are two different reviewers now: a
+PAID decision by the admin who approved the request is refused 409 `PAYOUT_TWO_PERSON_REQUIRED`.
+The row keeps the approver in `payout_requests.approved_by`, apart from `reviewer_uid`, which is the
+last decision. A deployment with a single admin cannot mark a payout paid, which is the point of the
+control - it needs a second account with `FINANCE_ADMIN` or `SUPER_ADMIN`. If only one reviewer
+exists, that is a staffing gap, not a bug to work around: do not relax the check.
+
 ## Payout bank details (who sees what)
 
 The full IBAN or account number on a payout request is Finance Admin only. The super admin and the

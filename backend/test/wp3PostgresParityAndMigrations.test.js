@@ -195,6 +195,7 @@ function createStatefulPgHarness() {
       q.includes('CREATE TABLE IF NOT EXISTS ledger_holds') ||
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_name') ||
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS status') ||
+      q.includes('ALTER TABLE payout_requests ADD COLUMN IF NOT EXISTS approved_by') ||
       q.includes('CREATE TABLE IF NOT EXISTS underage_device_locks') ||
       q.includes('CREATE TABLE IF NOT EXISTS moderation_samples') ||
       q.includes('CREATE TABLE IF NOT EXISTS moderation_daily_usage_by_user') ||
@@ -954,6 +955,9 @@ function createStatefulPgHarness() {
     if (q.startsWith('UPDATE payout_requests SET status=$1')) {
       const [status, reviewer_uid, reviewer_note, payment_reference, id] = params;
       const p = state.payouts.find((x) => x.id === id);
+      // Migration 037's column, written by the same statement: the approval names its actor so the
+      // later PAID decision can refuse when the same reviewer signs both.
+      if (status === 'APPROVED') p.approved_by = reviewer_uid;
       p.status = status; p.reviewer_uid = reviewer_uid; p.reviewer_note = reviewer_note;
       if (payment_reference !== null) p.payment_reference = payment_reference;
       p.reviewed_at = new Date().toISOString();
