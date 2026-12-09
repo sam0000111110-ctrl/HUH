@@ -358,7 +358,20 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     return applyConfiguredRoles(user, configuredRoleMap);
   }
 
-  if (env.ALLOW_DEV_AUTH === 'true' && env.NODE_ENV !== 'production' && token.startsWith('dev:')) {
+  if (token.startsWith('dev:')) {
+    // Opt-in twice over. The flag alone is not enough, because `NODE_ENV !== 'production'` is true
+    // for the deploy that never set NODE_ENV at all - which is a common deploy state - and that
+    // deploy used to accept `dev:<any uid>` as that user with no signature and no expiry. The
+    // environment now has to be named as well, and a refused dev token is a clean 401 rather than
+    // falling through to Firebase verification.
+    const nodeEnv = String(env.NODE_ENV || '').trim().toLowerCase();
+    if (env.ALLOW_DEV_AUTH !== 'true' || nodeEnv === '' || nodeEnv === 'production') {
+      throw new CallEngineError(
+        'DEV_AUTH_DISABLED',
+        'المصادقة التجريبية معطلة: يلزم ALLOW_DEV_AUTH=true و NODE_ENV غير الإنتاج',
+        401
+      );
+    }
     const uid = token.slice(4).trim();
     if (!uid) return null;
     return applyConfiguredRoles({
