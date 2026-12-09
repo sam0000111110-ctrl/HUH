@@ -144,7 +144,14 @@ object LiveConnectionRules {
         "STREAM_NOT_FOUND",
         "STREAM_ENDED",
         "CALL_NOT_FOUND",
-        "CALL_ALREADY_ENDED"
+        "CALL_ALREADY_ENDED",
+        // 403s that cannot succeed by trying again: this caller may not enter the room, or the
+        // account is deleted, banned or suspended. A suspension can be lifted later, but not by
+        // pressing the button now, so the button should not be there.
+        "FORBIDDEN_ROOM_ACCESS",
+        "ACCOUNT_DELETED",
+        "ACCOUNT_BANNED",
+        "ACCOUNT_SUSPENDED"
     )
 
     /**

@@ -440,16 +440,19 @@ class CallLiveKitEngine(private val appContext: Context) {
         }
         // A refused token for a stream that is over is the stream ending, not the network failing.
         // That holds whether or not noteServerStreamEnded was ever called on this connection.
+        // The boolean moves before the state on the way back, the same way noteServerStreamEnded
+        // moves it on the way out: two sources of truth that drift for a frame are the bug this
+        // type exists to remove.
+        if (ok) {
+            _isConnected.value = true
+            reconnectAttempts = 0
+        }
         _connectionState.value = LiveConnectionRules.retryOutcome(
             ok = ok,
             failureCode = refusedCode,
             serverEndedReason = serverEndReason,
             role = connectionRole
         )
-        if (ok) {
-            _isConnected.value = true
-            reconnectAttempts = 0
-        }
         return ok
     }
 

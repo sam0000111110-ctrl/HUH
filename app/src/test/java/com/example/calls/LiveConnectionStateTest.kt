@@ -141,6 +141,11 @@ class LiveConnectionStateTest {
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_ENDED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("CALL_ALREADY_ENDED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(" stream_not_found "))
+        // Refusals that a retry cannot get past: no room access, or an account the system closed.
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("FORBIDDEN_ROOM_ACCESS"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_SUSPENDED"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_BANNED"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_DELETED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(null, "takedown"))
         // No code, an unknown code, and a message with no code at all: all worth another attempt.
         assertNull(LiveConnectionRules.classifyRetryFailure(null))
