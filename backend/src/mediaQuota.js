@@ -153,7 +153,7 @@ export async function runMediaQuotaSweep({
   maxDeletesPerAccount = 200,
   now = () => Date.now()
 } = {}) {
-  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidMedia: 0, skippedPaidBacked: 0, skippedUnknown: 0, flagged: 0, flaggedUids: [], errors: [] };
+  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidMedia: 0, skippedPaidBacked: 0, skippedNotChatMedia: 0, skippedOrphanObject: 0, skippedUnreadable: 0, flagged: 0, flaggedUids: [], errors: [] };
   const bucket = typeof adminBridge?.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   if (!bucket) return { ...empty, reason: 'NO_STORAGE_BUCKET' };
   let accessToken;
@@ -182,7 +182,9 @@ export async function runMediaQuotaSweep({
   let marked = 0;
   let skippedPaidMedia = 0;
   let skippedPaidBacked = 0;
-  let skippedUnknown = 0;
+  let skippedNotChatMedia = 0;
+  let skippedOrphanObject = 0;
+  let skippedUnreadable = 0;
   const flaggedUids = [];
   const errors = [];
 
@@ -207,11 +209,21 @@ export async function runMediaQuotaSweep({
       // buyer paid for is still in delivered_paid/), and a flag written on a message that does not
       // exist creates a phantom document. A read that fails keeps the object: an unchecked delete is
       // the thing this pass exists to avoid.
+      // A sweep must never delete what it cannot identify, and the three ways that happens get three
+      // names, because the log has to say which one did. A bridge with no document reader is a
+      // configuration fault and must not read as a data condition; a path that was never chat media
+      // must not read as an orphan; an orphan is a real leftover, not a bug in this pass.
+      if (!target) {
+        skippedNotChatMedia += 1;
+        continue;
+      }
+      if (typeof adminBridge?.getDocument !== 'function') {
+        skippedUnreadable += 1;
+        continue;
+      }
       let state;
       try {
-        state = target && typeof adminBridge?.getDocument === 'function'
-          ? await paidBackedMessage(adminBridge, target.chatId, target.messageId)
-          : { exists: false, paidBacked: false };
+        state = await paidBackedMessage(adminBridge, target.chatId, target.messageId);
       } catch (err) {
         errors.push({ name: item.name, error: err?.message || 'MESSAGE_READ_FAILED' });
         continue;
@@ -220,12 +232,8 @@ export async function runMediaQuotaSweep({
         skippedPaidBacked += 1;
         continue;
       }
-      // A sweep must never delete what it cannot identify. A path under a chat's message tree whose
-      // message is not there is either a leftover or an id this pass reads wrong, and deleting on a
-      // guess is the one mistake that cannot be undone. It is counted, so an unexpected number of
-      // them is visible instead of silent.
       if (!state.exists) {
-        skippedUnknown += 1;
+        skippedOrphanObject += 1;
         continue;
       }
       try {
@@ -289,7 +297,9 @@ export async function runMediaQuotaSweep({
     marked,
     skippedPaidMedia,
     skippedPaidBacked,
-    skippedUnknown,
+    skippedNotChatMedia,
+    skippedOrphanObject,
+    skippedUnreadable,
     deleteEnabled,
     flagged,
     flaggedUids,
