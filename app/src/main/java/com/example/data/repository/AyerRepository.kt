@@ -1658,7 +1658,11 @@ open class AyerRepository(
         val requestId: String? = null,
         /** Null when the server reported nothing about the copies. */
         val revocationComplete: Boolean? = null,
-        val revocationError: String? = null
+        /** What the server set on `revoked`, kept beside `complete` so neither stands in for the other. */
+        val revocationRevoked: Boolean? = null,
+        val revocationError: String? = null,
+        /** What went back, when the refund had already happened. */
+        val refundedCoins: Int? = null
     )
 
     suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<PaidMediaRefundOutcome> {
@@ -1679,14 +1683,23 @@ open class AyerRepository(
             )
             val body = res.body()
             val sentence = body?.message?.takeIf { it.isNotBlank() }
-            if (res.isSuccessful && sentence != null) {
+            // Success is the server's status, not the presence of a sentence: a 200 with a blank
+            // message used to become "refund request failed" for a buyer whose refund had paid out.
+            val status = body?.status?.takeIf { it.isNotBlank() }
+            if (res.isSuccessful && body != null && status != null) {
                 Result.success(
                     PaidMediaRefundOutcome(
-                        status = body.status.orEmpty(),
-                        message = sentence,
+                        status = status,
+                        message = sentence ?: when (status.uppercase()) {
+                            "REFUNDED" -> context.getString(R.string.vm_refund_done_fallback)
+                            "PENDING" -> context.getString(R.string.vm_refund_review_fallback)
+                            else -> context.getString(R.string.vm_refund_received_fallback)
+                        },
                         requestId = body.requestId?.takeIf { it.isNotBlank() },
                         revocationComplete = body.revocation?.complete,
-                        revocationError = body.revocation?.error?.takeIf { it.isNotBlank() }
+                        revocationRevoked = body.revocation?.revoked,
+                        revocationError = body.revocation?.error?.takeIf { it.isNotBlank() },
+                        refundedCoins = body.refundedCoins
                     )
                 )
             } else {

@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s points déduits, continue à révéler pour voir la photo entière</string>
     <string name="vm_unlock_success">Points déduits et contenu débloqué !</string>
     <string name="vm_refund_request_failed">Impossible d\'envoyer la demande de remboursement. Réessaie.</string>
+    <string name="vm_refund_already_returned">Ce contenu a déjà été remboursé, %1$d points sont revenus sur votre solde.</string>
+    <string name="vm_refund_done_fallback">Vos pièces ont été remboursées.</string>
+    <string name="vm_refund_review_fallback">Votre demande attend d\'être examinée. Vous aurez la réponse ensuite.</string>
+    <string name="vm_refund_received_fallback">Votre demande de remboursement a été reçue.</string>
     <string name="vm_refund_pending_with_id">%1$s Identifiant de la demande : %2$s</string>
     <string name="vm_refund_revocation_incomplete">Tes points sont revenus, mais la copie livrée n\'a pas encore pu être retirée. %1$s</string>
     <string name="agency_err_min_unknown">La plateforme fixe le retrait minimum.</string>

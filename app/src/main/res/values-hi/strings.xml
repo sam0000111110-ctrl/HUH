@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s पॉइंट कटे, पूरी तस्वीर देखने के लिए खिसकाते रहें</string>
     <string name="vm_unlock_success">पॉइंट कटे और सामग्री खुल गई!</string>
     <string name="vm_refund_request_failed">रिफ़ंड अनुरोध नहीं भेजा जा सका। फिर से कोशिश करें।</string>
+    <string name="vm_refund_already_returned">इस सामग्री का रिफ़ंड पहले ही हो चुका है, %1$d पॉइंट आपके बैलेंस में लौट गए।</string>
+    <string name="vm_refund_done_fallback">आपके सिक्के वापस कर दिए गए।</string>
+    <string name="vm_refund_review_fallback">आपका अनुरोध समीक्षा के लिए रखा है। जवाब समीक्षा के बाद मिलेगा।</string>
+    <string name="vm_refund_received_fallback">आपका रिफंड अनुरोध मिल गया।</string>
     <string name="vm_refund_pending_with_id">%1$s अनुरोध आईडी: %2$s</string>
     <string name="vm_refund_revocation_incomplete">तुम्हारे पॉइंट वापस आ गए, लेकिन दी गई कॉपी अभी हटाई नहीं जा सकी। %1$s</string>
     <string name="agency_err_min_unknown">न्यूनतम निकासी प्लेटफ़ॉर्म तय करता है।</string>

@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s poin dipotong, terus geser untuk melihat foto penuh</string>
     <string name="vm_unlock_success">Poin dipotong dan konten terbuka!</string>
     <string name="vm_refund_request_failed">Permintaan pengembalian gagal dikirim. Coba lagi.</string>
+    <string name="vm_refund_already_returned">Konten ini sudah dikembalikan dananya, %1$d poin kembali ke saldo Anda.</string>
+    <string name="vm_refund_done_fallback">Koin Anda sudah dikembalikan.</string>
+    <string name="vm_refund_review_fallback">Permintaan Anda menunggu peninjauan. Jawaban akan datang setelahnya.</string>
+    <string name="vm_refund_received_fallback">Permintaan pengembalian Anda sudah diterima.</string>
     <string name="vm_refund_pending_with_id">%1$s ID permintaan: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Poinmu sudah kembali, tetapi salinan yang dikirim belum bisa ditarik. %1$s</string>
     <string name="agency_err_min_unknown">Penarikan minimum ditentukan oleh platform.</string>

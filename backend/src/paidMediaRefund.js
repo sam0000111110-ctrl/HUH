@@ -67,5 +67,9 @@ export const PAID_MEDIA_REFUND_MESSAGES = Object.freeze({
   MONTHLY_LIMIT: 'الاسترداد متاح مرة واحدة كل 30 يوماً، وقد استُخدمت هذه المرة',
   WINDOW_CLOSED: 'مدة طلب الاسترداد انتهت (24 ساعة من الشراء)',
   NEEDS_REVIEW: 'طلبك وصل للمراجعة، وسيصلك الرد بعد المراجعة',
-  DELIVERY_FAILED: 'المحتوى لم يصل، وأُعيدت نقاطك'
+  DELIVERY_FAILED: 'المحتوى لم يصل، وأُعيدت نقاطك',
+  // A deleted buyer cannot be refunded by anyone but a takedown. The buyer's own request cannot
+  // reach this (a deleted account is refused earlier); the sentence closes the shape so a refusal
+  // never leaves the route with no message to send.
+  BUYER_DELETED: 'تعذر إكمال الاسترداد لأن هذا الحساب محذوف'
 });

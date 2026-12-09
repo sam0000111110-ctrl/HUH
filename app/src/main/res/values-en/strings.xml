@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s points deducted, keep revealing to show the full photo</string>
     <string name="vm_unlock_success">Points deducted and the content is unlocked!</string>
     <string name="vm_refund_request_failed">Couldn\'t send the refund request. Try again.</string>
+    <string name="vm_refund_already_returned">This content was already refunded, and %1$d coins went back to your balance.</string>
+    <string name="vm_refund_done_fallback">Your coins were refunded.</string>
+    <string name="vm_refund_review_fallback">Your request is waiting for review. You will get the answer after it.</string>
+    <string name="vm_refund_received_fallback">Your refund request was received.</string>
     <string name="vm_refund_pending_with_id">%1$s Request id: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Your coins are back, but the delivered copy could not be withdrawn yet. %1$s</string>
     <string name="agency_err_min_unknown">The platform sets the minimum withdrawal.</string>

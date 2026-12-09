@@ -4660,6 +4660,22 @@ export class MemoryLedgerStore {
         deliveryFailed
       });
       if (!verdict.eligible) {
+        // Already refunded is not a refusal. The money is back, and a resend of this request - the
+        // transport can resend a POST whose connection dropped after the coins moved - deserves the
+        // same answer the first one got rather than an error that reads as "your refund failed".
+        if (verdict.reason === 'ALREADY_REFUNDED') {
+          // The amount is what the ledger row that carries the dedupe key says went back, not what
+          // the purchase cost: a deleted-buyer takedown writes the key with a zero credit, and
+          // saying N points returned for that would be false.
+          const credited = this._existingMediaRefundSync({ buyerUid, messageId });
+          return {
+            messageId,
+            status: 'ALREADY_REFUNDED',
+            reason: verdict.reason,
+            refundedCoins: credited ? credited.refundedCoins : 0,
+            message: PAID_MEDIA_REFUND_MESSAGES.ALREADY_REFUNDED
+          };
+        }
         return { messageId, status: 'REFUSED', reason: verdict.reason, message: PAID_MEDIA_REFUND_MESSAGES[verdict.reason] };
       }
       if (verdict.auto) {
@@ -9279,6 +9295,17 @@ export class PostgresLedgerStore {
         deliveryFailed
       });
       if (!verdict.eligible) {
+        // Same answer as the memory store: a refund that already happened is reported, not refused.
+        if (verdict.reason === 'ALREADY_REFUNDED') {
+          const credited = await this._existingMediaRefundTx(c, { buyerUid, messageId });
+          return {
+            messageId,
+            status: 'ALREADY_REFUNDED',
+            reason: verdict.reason,
+            refundedCoins: credited ? credited.refundedCoins : 0,
+            message: PAID_MEDIA_REFUND_MESSAGES.ALREADY_REFUNDED
+          };
+        }
         return { messageId, status: 'REFUSED', reason: verdict.reason, message: PAID_MEDIA_REFUND_MESSAGES[verdict.reason] };
       }
       if (verdict.auto) {

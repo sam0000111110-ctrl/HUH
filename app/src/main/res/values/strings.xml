@@ -1366,6 +1366,10 @@
     <string name="vm_unlock_points_deducted_continue">تم خصم %1$s نقطة - استمر في المسح لإظهار الصورة كاملة</string>
     <string name="vm_unlock_success">تم خصم النقاط وفتح المحتوى بنجاح!</string>
     <string name="vm_refund_request_failed">تعذر إرسال طلب الاسترداد. حاول تاني.</string>
+    <string name="vm_refund_already_returned">تم استرداد ثمن هذا المحتوى مسبقاً، وأُعيدت %1$d نقطة إلى رصيدك.</string>
+    <string name="vm_refund_done_fallback">تم استرداد نقاطك.</string>
+    <string name="vm_refund_review_fallback">طلبك وصل للمراجعة، وسيصلك الرد بعد المراجعة.</string>
+    <string name="vm_refund_received_fallback">تم استلام طلب الاسترداد.</string>
     <string name="vm_refund_pending_with_id">%1$s رقم الطلب: %2$s</string>
     <string name="vm_refund_revocation_incomplete">تم استرداد نقاطك، لكن النسخة المسلَّمة لم تُسحب بعد. %1$s</string>
     <string name="agency_err_min_unknown">الحد الأدنى للسحب تحدده المنصة.</string>

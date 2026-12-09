@@ -4182,13 +4182,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     outcome == null -> msg(R.string.vm_refund_request_failed)
                     // The money is back but the copy could not be withdrawn: saying only
                     // "refunded" would tell the buyer the file is gone when it is not.
+                    // The notice needs an explicit false from the server on either field. A missing field
+                    // is unknown and says nothing; a contradictory pair (revoked false with complete
+                    // true) still counts as not withdrawn.
                     outcome.status.equals("REFUNDED", ignoreCase = true) &&
-                        outcome.revocationComplete == false ->
+                        (outcome.revocationComplete == false || outcome.revocationRevoked == false) ->
                         msg(R.string.vm_refund_revocation_incomplete, outcome.message)
                     // A request waiting for a reviewer needs the id the buyer can quote.
                     outcome.status.equals("PENDING", ignoreCase = true) &&
                         outcome.requestId != null ->
                         msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
+                    // The refund had already happened and the server answered with it, which is what
+                    // a resend deserves. The amount is the server's, never recomputed here.
+                    outcome.status.equals("ALREADY_REFUNDED", ignoreCase = true) ->
+                        outcome.refundedCoins?.takeIf { it > 0 }?.let { msg(R.string.vm_refund_already_returned, it) }
+                            ?: outcome.message
                     else -> outcome.message
                 }
             } else {
