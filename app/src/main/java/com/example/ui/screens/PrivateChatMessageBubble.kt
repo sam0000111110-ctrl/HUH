@@ -79,6 +79,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -366,15 +367,20 @@ fun ChatMessageBubble(
                             // that fails again on the same URL ends the loop: the object is not
                             // coming back, so the bubble says so plainly and stops offering a
                             // button that cannot work.
-                            var mediaLoadFinished by remember(message.id) { mutableStateOf(false) }
-                            var mediaLoadFailed by remember(message.id) { mutableStateOf(false) }
-                            var mediaFailures by remember(message.id) { mutableIntStateOf(0) }
-                            var mediaReloadKey by remember(message.id) { mutableIntStateOf(0) }
+                            // The count belongs to the URL, not to the message: the server hands
+                            // out a new signed URL for the same message on a tier upgrade or a
+                            // re-sign, and a terminal state carried across that change would leave
+                            // a paid buyer with a dead bubble for a URL that would have loaded.
+                            val loadTracker = remember(message.id) { PaidMediaLoadTracker() }
+                            SideEffect { loadTracker.onUrl(message.mediaUri) }
+                            var mediaLoadFinished by remember(message.id, message.mediaUri) { mutableStateOf(false) }
+                            var mediaLoadFailed by remember(message.id, message.mediaUri) { mutableStateOf(false) }
+                            var mediaReloadKey by remember(message.id, message.mediaUri) { mutableIntStateOf(0) }
                             val deliveryState = paidMediaDeliveryState(
                                 hasModel = mediaModel != null,
                                 loadFinished = mediaLoadFinished,
                                 loadFailed = mediaLoadFailed,
-                                failedAttempts = mediaFailures
+                                failedAttempts = loadTracker.failures
                             )
                             if (deliveryState == PaidMediaDeliveryState.UNAVAILABLE) {
                                 Box(
@@ -410,7 +416,7 @@ fun ChatMessageBubble(
                                             mediaLoadFailed = false
                                             // With no model there is nothing to refetch, so the tap
                                             // itself is the attempt that counts.
-                                            if (mediaModel == null) mediaFailures += 1
+                                            if (mediaModel == null) loadTracker.onRetryWithNoModel()
                                             mediaReloadKey += 1
                                         }) {
                                             Text(stringResource(R.string.pchat_media_retry))
@@ -433,7 +439,7 @@ fun ChatMessageBubble(
                                         onError = {
                                             mediaLoadFinished = true
                                             mediaLoadFailed = true
-                                            mediaFailures += 1
+                                            loadTracker.onFailure()
                                         }
                                     )
                                 }

@@ -1692,5 +1692,5 @@
     </plurals>
     <string name="pchat_media_load_failed">Görsel yüklenemedi. Tekrar deneyin</string>
     <string name="pchat_media_retry">Tekrar dene</string>
-    <string name="pchat_media_unavailable">Bu medya artık kullanılamıyor</string>
+    <string name="pchat_media_unavailable">Bu medya yüklenemedi</string>
 </resources>

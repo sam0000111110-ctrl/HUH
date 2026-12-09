@@ -1692,5 +1692,5 @@
     </plurals>
     <string name="pchat_media_load_failed">Could not load the image. Try again</string>
     <string name="pchat_media_retry">Retry</string>
-    <string name="pchat_media_unavailable">This media is no longer available</string>
+    <string name="pchat_media_unavailable">This media could not be loaded</string>
 </resources>
