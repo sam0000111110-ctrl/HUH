@@ -521,12 +521,17 @@ export function createWalletRoutes({
       // earlier stages were charged and delivered; the caller decides how to say that, because a
       // failure report while the buyer's paid tiers are open reads as a bug.
       const deliverabilityGate = async (objectPath, stage) => {
-        if (isVideoDoc(protectedDoc.fields)) return { ok: true, approved: { checked: false } };
+        // Only bytes are handed on. The check answers `{ checked: false }` when there is nothing to
+        // check - a video document, a path outside this seller's folder - and `{ checked: false,
+        // missing: true }` when the object vanished mid-request; neither carries bytes, and passing
+        // either to the delivery made it take its prefetched branch with nothing in it.
+        const handOn = (approved) => (approved?.bytes ? approved : null);
+        if (isVideoDoc(protectedDoc.fields)) return { ok: true, approved: null };
         try {
           const approved = await assertPaidMediaDeliverable({
             adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid
           });
-          return { ok: true, approved };
+          return { ok: true, approved: handOn(approved) };
         } catch (deliverabilityError) {
           const reason = deliverabilityError?.details?.reason || '';
           if (deliverabilityError?.code === 'MEDIA_NOT_DELIVERABLE') {
