@@ -8023,20 +8023,31 @@ export class PostgresLedgerStore {
   async flagMediaQuota({ uid, objects = 0, bytes = 0, limitObjects = null, limitBytes = null, deletedObjects = 0, deletedBytes = 0, atMs = null }) {
     const targetUid = String(uid || '').trim();
     if (!targetUid) throw new CallEngineError('MISSING_UID', 'معرف الحساب مطلوب', 400);
-    const existing = await this.pool.query(
-      `SELECT * FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA' AND target_user_id = $1 AND status = 'PENDING_REVIEW' LIMIT 1`,
-      [targetUid]
-    );
+    const openReportSql = `SELECT * FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA' AND target_user_id = $1 AND status = 'PENDING_REVIEW' LIMIT 1`;
+    const existing = await this.pool.query(openReportSql, [targetUid]);
     const open = Array.isArray(existing.rows) ? existing.rows[0] : null;
     if (open) return { flagged: false, report: open };
     const id = `rep_${crypto.randomUUID()}`;
     const details = JSON.stringify({ objects, bytes, limitObjects, limitBytes, deletedObjects, deletedBytes });
+    // The read above is a fast path, not the guard: two sweeps that read at the same instant both see
+    // nothing. `moderation_reports_open_media_quota_idx` is what decides, so the second insert writes
+    // no row and its caller is handed the report the first one filed instead of filing a duplicate a
+    // reviewer has to dismiss.
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, reporter_uid, reason, details, priority) VALUES ($1,'MEDIA_QUOTA',$2,'system','MEDIA_QUOTA',$3,'NORMAL') RETURNING *`,
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, reporter_uid, reason, details, priority)
+       VALUES ($1,'MEDIA_QUOTA',$2,'system','MEDIA_QUOTA',$3,'NORMAL')
+       ON CONFLICT (target_user_id) WHERE report_type = 'MEDIA_QUOTA' AND status = 'PENDING_REVIEW' DO NOTHING
+       RETURNING *`,
       [id, targetUid, details]
     );
     const row = Array.isArray(res.rows) ? res.rows[0] : null;
-    return { flagged: true, report: row || { id, reportType: 'MEDIA_QUOTA', targetUserId: targetUid, details } };
+    if (row) return { flagged: true, report: row };
+    const after = await this.pool.query(openReportSql, [targetUid]);
+    const raced = Array.isArray(after.rows) ? after.rows[0] : null;
+    if (raced) return { flagged: false, report: raced };
+    // A conflict with no visible open row means the other writer resolved it between these two
+    // statements. Nothing was filed by this call, and the caller is told so.
+    return { flagged: false, report: { id, reportType: 'MEDIA_QUOTA', targetUserId: targetUid, details } };
   }
 
   async listModerationReports(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null } = {}) {
