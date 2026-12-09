@@ -1326,7 +1326,22 @@ open class AyerRepository(
     }
 
     /** What the server credited for a Play purchase, bonus included when it is the first. */
-    data class PlayPurchaseCredit(val creditedCoins: Int, val firstPurchaseBonusCoins: Int = 0)
+    /**
+     * What a verified Play purchase actually did.
+     *
+     * The server answers `alreadyCredited`/`duplicate` for a token it has already credited and
+     * `debtSettled` for coins that went against an outstanding balance rather than the wallet. The
+     * client used to keep only the credit and the bonus, so a re-delivered purchase announced coins
+     * that were never added and a debt-settling purchase announced a balance rise that did not
+     * happen.
+     */
+    data class PlayPurchaseCredit(
+        val creditedCoins: Int,
+        val firstPurchaseBonusCoins: Int = 0,
+        val alreadyCredited: Boolean = false,
+        val duplicate: Boolean = false,
+        val debtSettled: Int = 0
+    )
 
     suspend fun verifyAndCreditPlayPurchase(
         productId: String,
@@ -1351,7 +1366,10 @@ open class AyerRepository(
                 Result.success(
                     PlayPurchaseCredit(
                         creditedCoins = body.creditedCoins,
-                        firstPurchaseBonusCoins = body.firstPurchaseBonusCoins
+                        firstPurchaseBonusCoins = body.firstPurchaseBonusCoins,
+                        alreadyCredited = body.alreadyCredited,
+                        duplicate = body.duplicate,
+                        debtSettled = body.debtSettled
                     )
                 )
             } else {

@@ -1292,6 +1292,8 @@
     <string name="vm_security_alerts_pref_updated">تم تحديث تفضيل تنبيهات الأمان</string>
     <string name="vm_play_verify_bonus">تم التحقق من Google Play: +%1$s نقطة، ومكافأة أول شحنة +%2$s نقطة 🎉</string>
     <string name="vm_play_verify_added">تم التحقق من Google Play وإضافة +%1$s نقطة إلى محفظتك 🎉</string>
+    <string name="vm_play_verify_debt_settled">تم التحقق من Google Play: +%1$s نقطة، منها %2$s نقطة سددت رصيداً مستحقاً.</string>
+    <string name="vm_play_verify_already_credited">تم التحقق من Google Play. هذه الشحنة مضافة بالفعل ولم تُضف نقاط جديدة.</string>
     <string name="vm_vip_granted">تم تفعيل عضوية VIP: +%1$s نقطة، وتعزيز مجاني لمدة 24 ساعة 👑</string>
     <string name="vm_subscription_play_pending">تم استلام الاشتراك، لكن Google لا يعتبره مدفوعاً حالياً، ولم تُضف نقاط.</string>
     <string name="vm_call_ended_low_balance">انتهت المكالمة لأن رصيدك خلص. اشحن النقاط وابدأ مكالمة جديدة.</string>
@@ -1700,4 +1702,5 @@
     <string name="app_update_required_title">التطبيق يحتاج تحديثاً</string>
     <string name="app_update_required_body">هذه النسخة أقدم من النسخة التي يدعمها التطبيق. حدّث التطبيق من Google Play للمتابعة.</string>
     <string name="app_update_required_open_store">فتح Google Play</string>
+    <string name="vm_play_verify_nothing_added">لم تُضف هذه العملية أي نقاط إلى رصيدك.</string>
 </resources>

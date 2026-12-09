@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Security alert preference updated</string>
     <string name="vm_play_verify_bonus">Verified with Google Play: +%1$s points, plus a first-purchase bonus of +%2$s points 🎉</string>
     <string name="vm_play_verify_added">Verified with Google Play and added +%1$s points to your wallet 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play verified: +%1$s coins, of which %2$s settled an outstanding balance.</string>
+    <string name="vm_play_verify_already_credited">Google Play verified. This purchase was already credited; no new coins were added.</string>
     <string name="vm_vip_granted">VIP membership activated: +%1$s points and a free 24-hour boost 👑</string>
     <string name="vm_subscription_play_pending">The subscription was received, but Google does not count it as paid yet, so no points were added.</string>
     <string name="vm_call_ended_low_balance">The call ended because you ran out of balance. Top up your points and start a new call.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Update required</string>
     <string name="app_update_required_body">This build is older than the version the app supports. Update from Google Play to continue.</string>
     <string name="app_update_required_open_store">Open Google Play</string>
+    <string name="vm_play_verify_nothing_added">This purchase added no coins to your balance.</string>
 </resources>
