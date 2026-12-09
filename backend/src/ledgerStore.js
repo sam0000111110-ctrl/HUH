@@ -1195,13 +1195,27 @@ export class MemoryLedgerStore {
     return event;
   }
 
+  /**
+   * The newest `limit` gifts first, by the instant the store recorded them.
+   *
+   * The array is in insertion order and `createdAtMs` is the store clock at that moment, so "the
+   * last N inserted" and "the N newest" are the same list only while the clock never steps back. A
+   * backdated row - a replay, or a clock that stepped - landed at the top here and at the bottom in
+   * Postgres, which reads `ORDER BY created_at DESC`. Ties keep the later insertion first, which is
+   * the same order for a clock that has not moved.
+   */
+  _newestGiftEventsFirst(events, limit) {
+    return events
+      .map((event, index) => ({ event, index }))
+      .sort((a, b) => (b.event.createdAtMs - a.event.createdAtMs) || (b.index - a.index))
+      .slice(0, limit)
+      .map(({ event }) => event);
+  }
+
   async listGiftFeed({ limit = 20 } = {}) {
     return this._withLock(() => {
       const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
-      return this.giftEvents
-        .filter((e) => e.isPublic)
-        .slice(-safeLimit)
-        .reverse()
+      return this._newestGiftEventsFirst(this.giftEvents.filter((e) => e.isPublic), safeLimit)
         .map((e) => ({ ...e }));
     });
   }
@@ -1336,8 +1350,12 @@ export class MemoryLedgerStore {
           progress: rank.progress,
           nextTier: rank.nextTier
         },
-        giftsReceivedCount: received.length,
-        recentGifts: received.slice(-10).reverse().map((e) => ({
+        // Counted from the activity counter, not from the list below it: `giftEvents` is capped at
+        // 5000 rows, so counting it answered 5000 for an account that had received more. The counter
+        // is written in the same block that records the event and is never trimmed, and it is what
+        // the rank already reads.
+        giftsReceivedCount: inputs.giftsReceived,
+        recentGifts: this._newestGiftEventsFirst(received, 10).map((e) => ({
           giftId: e.giftId,
           giftName: e.giftName,
           coinsCost: e.coinsCost,
