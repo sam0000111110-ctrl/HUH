@@ -1702,4 +1702,5 @@
     <string name="app_update_required_body">Эта версия старше поддерживаемой версии приложения. Обновите приложение в Google Play, чтобы продолжить.</string>
     <string name="app_update_required_open_store">Открыть Google Play</string>
     <string name="vm_play_verify_nothing_added">Эта покупка не добавила баллов на ваш баланс.</string>
+    <string name="vm_gift_already_sent">Этот подарок уже отправлен, дополнительные баллы не списаны.</string>
 </resources>

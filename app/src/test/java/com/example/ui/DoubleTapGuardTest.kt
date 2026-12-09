@@ -86,7 +86,7 @@ class DoubleTapGuardTest {
             viewModel.setSelectedLiveStreamForTesting(
                 LiveStreamRoom(id = "stream_1", title = "Live", hostName = "Host", hostUid = "host_1")
             )
-            val held = CompletableDeferred<Boolean>()
+            val held = CompletableDeferred<com.example.data.repository.AyerRepository.GiftSendResult>()
             var requests = 0
             // The gift line needs the buyer's profile name before the spend; this test is about the
             // double tap, not the name.
@@ -105,7 +105,7 @@ class DoubleTapGuardTest {
             assertEquals("a second tap while it runs must send nothing", 1, requests)
 
             // Let the first request finish, so the test leaves no coroutine suspended.
-            held.complete(false)
+            held.complete(com.example.data.repository.AyerRepository.GiftSendResult(sent = false))
             advanceUntilIdle()
         }
 
@@ -129,7 +129,7 @@ class DoubleTapGuardTest {
             viewModel.giftSenderNameCall = { null }
             viewModel.giftSendCall = {
                 requests++
-                true
+                com.example.data.repository.AyerRepository.GiftSendResult(sent = true)
             }
 
             viewModel.sendGiftToStream(gift)

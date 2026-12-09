@@ -1702,4 +1702,5 @@
     <string name="app_update_required_body">Bu sürüm, uygulamanın desteklediği sürümden eski. Devam etmek için Google Play\'den güncelleyin.</string>
     <string name="app_update_required_open_store">Google Play\'i aç</string>
     <string name="vm_play_verify_nothing_added">Bu satın alma bakiyenize puan eklemedi.</string>
+    <string name="vm_gift_already_sent">Bu hediye zaten gönderildi ve ek puan alınmadı.</string>
 </resources>
