@@ -133,12 +133,12 @@ test("a viewer's frame inside the interval does not answer the host's", async ()
   try {
     const streamId = goLive(srv.realtimeEngine, 'host_1');
     srv.realtimeEngine.joinBroadcast({ streamId, viewerUid: 'viewer_1', viewerName: 'Viewer' });
-    const viewerFrame = await postSample(srv, 'viewer_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    const viewerFrame = await postSample(srv, 'viewer_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(viewerFrame.status, 201);
     assert.equal(provider.calls.length, 1);
 
     srv.nowMsRef.value += 5_000;
-    const hostFrame = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    const hostFrame = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(hostFrame.status, 201, 'the host is not answered with the viewer\'s verdict');
     assert.equal(hostFrame.json.countedAsCoverage, true);
     assert.equal(provider.calls.length, 2, 'the host frame reaches the provider');
