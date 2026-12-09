@@ -43,7 +43,11 @@ export const ADMIN_PERMISSIONS = Object.freeze({
   BADGES_READ: 'BADGES_READ',
   BADGES_WRITE: 'BADGES_WRITE',
   AUDIT_LOGS_READ: 'AUDIT_LOGS_READ',
-  APP_COPY_WRITE: 'APP_COPY_WRITE'
+  APP_COPY_WRITE: 'APP_COPY_WRITE',
+  // The content-purge queue is operator-only: it lists rows the sweep gave up on, and requeueing one
+  // spends that row's attempt budget again. Both are super admin through the matrix below.
+  CONTENT_PURGE_READ: 'CONTENT_PURGE_READ',
+  CONTENT_PURGE_REQUEUE: 'CONTENT_PURGE_REQUEUE'
 });
 
 const ROLE_PERMISSION_MATRIX = Object.freeze({

@@ -3152,6 +3152,76 @@ export function createCallServer({
           return sendJson(res, 200, report);
         }
 
+        if (method === 'GET' && pathname === '/api/admin/content-purge/needs-human') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CONTENT_PURGE_READ);
+          if (typeof adminBridge?.listDocuments !== 'function') {
+            throw new CallEngineError('PURGE_QUEUE_UNAVAILABLE', 'قائمة المحتوى غير متاحة في هذه النسخة', 503);
+          }
+          const listed = await adminBridge.listDocuments({
+            collectionId: 'content_purge_queue',
+            fieldPaths: ['uid', 'kind', 'status', 'attempts', 'lastError', 'updatedAt', 'firstAttemptAt', 'lastAttemptAt'],
+            pageSize: 300
+          });
+          const toMs = (value) => {
+            const parsed = Date.parse(String(value || ''));
+            return Number.isFinite(parsed) ? parsed : null;
+          };
+          // Only the parked rows: a PENDING row is still being worked, and listing it here would make
+          // the queue look longer than the work a person has to do.
+          const rows = (Array.isArray(listed.documents) ? listed.documents : [])
+            .filter((doc) => String(doc?.fields?.status || '') === 'NEEDS_HUMAN')
+            .map((doc) => ({
+              path: doc.path,
+              uid: doc.fields.uid || null,
+              kind: doc.fields.kind || null,
+              attempts: Number(doc.fields.attempts || 0),
+              // A row parked before this field existed falls back to when it was queued: a named
+              // approximation beats a blank column, and new rows carry the real first attempt.
+              firstAttemptAtMs: toMs(doc.fields.firstAttemptAt ?? doc.fields.updatedAt),
+              lastAttemptAtMs: toMs(doc.fields.lastAttemptAt),
+              lastError: doc.fields.lastError || null
+            }));
+          return sendJson(res, 200, { rows, count: rows.length, nextPageToken: listed.nextPageToken || null });
+        }
+
+        const purgeRequeueMatch = method === 'POST'
+          ? pathname.match(/^\/api\/admin\/content-purge\/needs-human\/([^/]+)\/requeue$/)
+          : null;
+        if (purgeRequeueMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CONTENT_PURGE_REQUEUE);
+          if (typeof adminBridge?.getDocument !== 'function' || typeof adminBridge?.setDocument !== 'function') {
+            throw new CallEngineError('PURGE_QUEUE_UNAVAILABLE', 'قائمة المحتوى غير متاحة في هذه النسخة', 503);
+          }
+          const rowId = decodeURIComponent(purgeRequeueMatch[1]);
+          const rowPath = `content_purge_queue/${rowId}`;
+          const current = await adminBridge.getDocument({ path: rowPath });
+          if (!current?.exists) {
+            throw new CallEngineError('PURGE_ROW_NOT_FOUND', 'هذا الصف غير موجود', 404);
+          }
+          const currentStatus = String(current.fields?.status || '');
+          // Only a parked row goes back. Requeueing a PENDING row would reset an attempt budget that is
+          // still being spent, and requeueing a finished one would resurrect work already done.
+          if (currentStatus !== 'NEEDS_HUMAN') {
+            throw new CallEngineError('PURGE_ROW_NOT_PARKED', 'هذا الصف ليس موقوفاً للمراجعة', 409);
+          }
+          await adminBridge.setDocument({
+            path: rowPath,
+            merge: true,
+            fields: { status: 'PENDING', attempts: 0, requeuedAt: new Date().toISOString() }
+          });
+          await activeLedger.recordAuthAudit({
+            actorUid: effectiveUser.uid,
+            action: 'CONTENT_PURGE_ROW_REQUEUED',
+            details: {
+              path: rowPath,
+              previousAttempts: Number(current.fields?.attempts || 0),
+              lastError: String(current.fields?.lastError || '').slice(0, 200) || null,
+              clientIp: req.socket?.remoteAddress || null
+            }
+          });
+          return sendJson(res, 200, { ok: true, path: rowPath, status: 'PENDING', attempts: 0 });
+        }
+
         if (method === 'GET' && pathname === '/api/admin/audit-logs') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AUDIT_LOGS_READ);
           const logs = await activeLedger.getAuditLogs({
