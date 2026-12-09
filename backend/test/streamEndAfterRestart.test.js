@@ -292,3 +292,16 @@ test('an emergency stop whose room close failed says so in the record, not just 
     await srv.close();
   }
 });
+
+test('the moderation end refuses an untracked stream with neither flag passed', async () => {
+  const { realtimeEngine } = startEngine();
+  // Neither allowUntracked nor isAdmin is supplied, and no stream record exists. The defaults must
+  // refuse: a widened default is how this route reopens the hole it was written to close, and this
+  // is the first line that goes red when someone widens one.
+  // The code, not the message: CallEngineError carries STREAM_NOT_FOUND on `.code` and its message
+  // is the Arabic text, so a message regex would pass or fail for reasons unrelated to the default.
+  await assert.rejects(
+    () => realtimeEngine.endBroadcastForModeration({ streamId: 'x', actorUid: 'u' }),
+    (err) => err?.code === 'STREAM_NOT_FOUND'
+  );
+});
