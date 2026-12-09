@@ -238,3 +238,32 @@ test('the Postgres store lists account statuses', {
     await cleanup.end().catch(() => {});
   }
 });
+
+test('the backfill writes DELETED for a deleted account whose document never got it', async () => {
+  const bridge = fakeBridge({});
+  const summary = await runBackfillUserStatus({
+    store: fakeStore([
+      { uid: 'u_deleted', status: 'ACTIVE', deletedAt: 1_700_000_000_000 },
+      { uid: 'u_active', status: 'ACTIVE', deletedAt: null }
+    ]),
+    bridge,
+    dryRun: false
+  });
+  const byUid = Object.fromEntries(bridge.written.map((w) => [w.path.replace('users/', ''), w.fields.status]));
+  assert.equal(byUid.u_deleted, 'DELETED', 'the deletion is what the document gets, not the ledger status');
+  assert.equal(byUid.u_active, 'ACTIVE');
+  assert.equal(summary.byStatus.DELETED, 1);
+  assert.equal(summary.written, 2);
+});
+
+test('the deleted state travels with the status out of the store', async () => {
+  const ledger = new MemoryLedgerStore({});
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
+  await ledger.setUserStatus({ reviewerUid: 'admin_1', targetUid: 'u_active', status: 'ACTIVE' });
+  await ledger.setUserStatus({ reviewerUid: 'admin_1', targetUid: 'u_gone', status: 'ACTIVE' });
+  ledger.users.get('u_gone').deletedAt = 1_700_000_000_000;
+  const rows = await ledger.listUserStatuses({ limit: 10, offset: 0 });
+  const byUid = Object.fromEntries(rows.map((r) => [r.uid, r]));
+  assert.equal(byUid.u_gone.deletedAt, 1_700_000_000_000, 'a deleted row comes back, carrying the deletion');
+  assert.equal(byUid.u_active.deletedAt, null);
+});

@@ -36,6 +36,7 @@ export async function runBackfillUserStatus({ store, bridge, dryRun = true, page
     alreadyCurrent: 0,
     missing: 0,
     stale: 0,
+    keptDeleted: 0,
     written: 0,
     failed: 0,
     byStatus: {},
@@ -45,7 +46,10 @@ export async function runBackfillUserStatus({ store, bridge, dryRun = true, page
     const page = await store.listUserStatuses({ limit: pageSize, offset });
     if (!page.length) break;
     for (const row of page) {
-      const status = String(row.status || '').toUpperCase() || 'ACTIVE';
+      // A deleted account's ledger row still holds its old status: the column accepts ACTIVE,
+      // SUSPENDED and BANNED, and deletion only sets deleted_at. The document is the one place
+      // DELETED exists, so the deletion is what this writes for those rows.
+      const status = row.deletedAt ? 'DELETED' : (String(row.status || '').toUpperCase() || 'ACTIVE');
       summary.seen += 1;
       summary.byStatus[status] = (summary.byStatus[status] || 0) + 1;
       let existing;
@@ -59,6 +63,13 @@ export async function runBackfillUserStatus({ store, bridge, dryRun = true, page
       }
       if (existing === status) {
         summary.alreadyCurrent += 1;
+        continue;
+      }
+      // Never lower a DELETED. A document can say DELETED while the ledger row says otherwise - a
+      // deletion the ledger recorded differently, or a row read before it caught up - and writing
+      // the ledger's word there would turn a deleted account back into an active-looking shell.
+      if (existing === 'DELETED') {
+        summary.keptDeleted += 1;
         continue;
       }
       if (existing) summary.stale += 1;

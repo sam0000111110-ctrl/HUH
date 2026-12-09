@@ -434,7 +434,10 @@ export function createCallServer({
           accessRevokedReason: normalized,
           // The same fact in the word the client parses. ACTIVE / SUSPENDED / BANNED are the values
           // VALID_USER_STATUSES accepts and the ones the app's AccountStatus reads, so no client
-          // change is needed to interpret it.
+          // change is needed to interpret it. DELETED also arrives here, from the account-deletion
+          // path: the ledger's column is a CHECK over the three, and a deleted account keeps its old
+          // status there, so DELETED exists only on the document - which is why the retry above has
+          // to read the row's deletedAt rather than its status.
           status: normalized
         },
         merge: true
@@ -1297,7 +1300,11 @@ export function createCallServer({
         if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
           accessRevokeRetryAt.set(gateState.user.uid, Date.now());
           metrics.inc('access_revocation_retries_total');
-          await markAccessRevoked(gateState.user.uid, gateState.user.status).catch(() => null);
+          // The ledger's status column cannot hold DELETED, so a deleted account's row still says
+          // ACTIVE. The retry has to carry the deletion's own word, or it repairs the document to
+          // ACTIVE and a device whose login survived the deletion shows the shell as active again.
+          const retryStatus = gateState.user.deletedAt ? 'DELETED' : gateState.user.status;
+          await markAccessRevoked(gateState.user.uid, retryStatus).catch(() => null);
         }
       }
 

@@ -1567,7 +1567,18 @@ export class MemoryLedgerStore {
     return this._withLock(() => {
       const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
       const page = uids.slice(Number(offset) || 0, (Number(offset) || 0) + (Number(limit) || 500));
-      return page.map((uid) => ({ uid, status: String(this.users.get(uid)?.status || 'ACTIVE').toUpperCase() }));
+      return page.map((uid) => {
+        const user = this.users.get(uid) || {};
+        // The deleted state travels with the status. Deletion writes DELETED onto the document and
+        // leaves the ledger's column alone, because that column accepts three words and DELETED is
+        // not one of them - so a backfill reading only `status` would read a deleted account as
+        // ACTIVE and write that over the document.
+        return {
+          uid,
+          status: String(user.status || 'ACTIVE').toUpperCase(),
+          deletedAt: user.deletedAt ? Number(user.deletedAt) : null
+        };
+      });
     });
   }
 
@@ -6650,11 +6661,17 @@ export class PostgresLedgerStore {
   // always one of the three words the client parses.
   async listUserStatuses({ limit = 500, offset = 0 } = {}) {
     return this._withTx(async (c) => {
+      // `deleted_at` comes back rather than filtering the row out: the row is exactly the one whose
+      // document has to be repaired to DELETED, and the status column cannot say so.
       const res = await c.query(
-        `SELECT uid, status FROM users WHERE uid <> $1 ORDER BY uid LIMIT $2 OFFSET $3`,
+        `SELECT uid, status, deleted_at FROM users WHERE uid <> $1 ORDER BY uid LIMIT $2 OFFSET $3`,
         [PLATFORM_TREASURY_UID, Number(limit) || 500, Number(offset) || 0]
       );
-      return res.rows.map((r) => ({ uid: r.uid, status: String(r.status || 'ACTIVE').toUpperCase() }));
+      return res.rows.map((r) => ({
+        uid: r.uid,
+        status: String(r.status || 'ACTIVE').toUpperCase(),
+        deletedAt: r.deleted_at ? Number(r.deleted_at) : null
+      }));
     });
   }
 
