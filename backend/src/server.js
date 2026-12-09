@@ -3043,11 +3043,6 @@ export function createCallServer({
 
       const reconnMatch = pathname.match(/^\/api\/calls\/([^/]+)\/reconnect-token$/);
       if (method === 'POST' && reconnMatch) {
-        // The engine's call map is in memory and filled by hydration, so without this a cold boot
-        // answers CALL_NOT_FOUND for a call that is alive in the store - and a restart or a second
-        // instance is exactly when a client asks for a fresh token. /ready and /health await it for
-        // the same reason.
-        await getCallStoreAndHydrate();
         const result = callEngine.issueReconnectToken({
           callId: reconnMatch[1],
           requesterId: user.uid
