@@ -144,3 +144,29 @@ test('approving an age verification does not clear the revocation mark', async (
     await srv.close();
   }
 });
+
+// The mark is written a minute ahead of this server's clock. The rules compare it with Google's
+// auth_time, and a server running behind Google would otherwise leave a token minted just before the
+// ban readable - the failure in the security direction. This asserts the arithmetic that makes the
+// tolerance real: a token minted 30 seconds before the ban is older than the mark, so it is refused.
+test('the mark is written ahead of this clock, so a token minted just before the ban is refused', async () => {
+  const srv = await startServer();
+  try {
+    const before = Date.now();
+    const res = await post(srv.baseUrl, '/api/admin/users/target_1/status', { status: 'BANNED', reason: 'abuse' });
+    assert.equal(res.status, 200);
+    const mark = srv.writes.find((w) => w.path === 'users/target_1');
+    assert.ok(mark, 'the ban wrote the mark');
+    const mintedJustBefore = before - 30_000;
+    assert.ok(
+      mark.fields.accessRevokedAtMs > mintedJustBefore,
+      `a token minted 30s before the ban (auth_time ${mintedJustBefore}) is older than the mark (${mark.fields.accessRevokedAtMs}), so the rules refuse it`
+    );
+    assert.ok(
+      mark.fields.accessRevokedAtMs >= before + 60_000,
+      `the tolerance is at least the minute the deploy note promises (mark ${mark.fields.accessRevokedAtMs}, now ${before})`
+    );
+  } finally {
+    await srv.close();
+  }
+});

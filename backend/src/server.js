@@ -347,6 +347,9 @@ export function createCallServer({
    * cleared by the account it applies to. Clearing it on ACTIVE is the same call with the fields
    * removed, so re-activation cannot leave a stale ban behind.
    */
+  // How far ahead of this server's clock the revocation mark is written. See markAccessRevoked.
+  const ACCESS_REVOKE_TOLERANCE_MS = 60_000;
+
   async function markAccessRevoked(uid, status) {
     if (!adminBridge || !uid) return null;
     const normalized = String(status || '').trim().toUpperCase();
@@ -362,9 +365,14 @@ export function createCallServer({
           fieldPaths: ['accessRevokedAtMs', 'accessRevokedReason']
         });
       }
+      // A minute ahead of this server's clock, not now. The rules compare this number with Google's
+      // auth_time, and the two clocks are never the same: a mark written at Date.now() on a server
+      // running behind Google leaves a token minted just before the ban readable, which fails in the
+      // security direction. A future mark refuses more, which is right for a revoked account, and
+      // re-activation clears the field so nobody stays locked out.
       return await adminBridge.setDocument({
         path: `users/${uid}`,
-        fields: { accessRevokedAtMs: Date.now(), accessRevokedReason: normalized },
+        fields: { accessRevokedAtMs: Date.now() + ACCESS_REVOKE_TOLERANCE_MS, accessRevokedReason: normalized },
         merge: true
       });
     } catch (err) {
