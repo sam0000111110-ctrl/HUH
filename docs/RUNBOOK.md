@@ -121,6 +121,11 @@ last decision. A deployment with a single admin cannot mark a payout paid, which
 control - it needs a second account with `FINANCE_ADMIN` or `SUPER_ADMIN`. If only one reviewer
 exists, that is a staffing gap, not a bug to work around: do not relax the check.
 
+What an operator sees: the PAID call answers 409 with the code `PAYOUT_TWO_PERSON_REQUIRED` and the
+request stays APPROVED and unpaid. The fix is a second person with the payout permission recording
+the transfer. Retrying as the same admin is refused again by design, and there is no flag, override
+or env setting that bypasses it.
+
 ## Payout bank details (who sees what)
 
 The full IBAN or account number on a payout request is Finance Admin only. The super admin and the
