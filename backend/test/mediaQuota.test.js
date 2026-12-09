@@ -303,6 +303,39 @@ test('a message with a paid offering behind it is skipped even before it is boug
   assert.deepEqual(writes.map((w) => w.path), ['private_chats/a_b/messages/m_free']);
 });
 
+test('the sweep never deletes paid media, and counts what it left alone', async () => {
+  // A buyer paid coins for these bytes. Deleting them is a refund decision, not a storage decision,
+  // so the sweep skips every paid_media/ object before any delete and says how many it skipped: when
+  // deletion is ever armed, that count is the number the refund conversation starts from.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('paid_media/a_b/a/m_paid.mp4', 1000, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_old.jpg', 10, '2026-12-02T00:00:00Z'),
+      obj('private_chats/a_b/a/m_new.jpg', 10, '2026-12-03T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    getDocument: async ({ path }) => (path.startsWith('private_chats/a_b/messages/')
+      ? { exists: true, fields: { senderId: 'a' } }
+      : { exists: false, fields: {} }),
+    setDocument: async ({ path, fields }) => {
+      writes.push({ path, fields });
+      return { configured: true, ok: true };
+    }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/m_old.jpg'], 'the paid object is not deleted, the chat object is');
+  assert.equal(summary.deleted, 1);
+  assert.equal(summary.skippedPaidMedia, 1, 'the skipped paid object is counted, not implied');
+  assert.deepEqual(writes.map((w) => w.path), ['private_chats/a_b/messages/m_old'], 'only the chat message is marked');
+  assert.equal(summary.flagged, 1, 'the account is still flagged for a reviewer');
+});
+
 test('deletion is off by default: the sweep flags an over-quota account and removes nothing', async () => {
   const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
   const { fetchImpl, calls } = fakeBucket({

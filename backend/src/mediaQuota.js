@@ -16,6 +16,11 @@ export const MEDIA_QUOTA_OBJECTS = 300;
 export const MEDIA_QUOTA_BYTES = 300 * 1024 * 1024;
 export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/'];
 
+/** True for an object a buyer paid coins for. The sweep counts these and never removes one. */
+export function isPaidMediaObject(name) {
+  return String(name || '').startsWith('paid_media/');
+}
+
 /** The account that owns an object, from the path segment the rules tie to the writer. */
 export function accountForObject(name) {
   const parts = String(name || '').split('/');
@@ -148,7 +153,7 @@ export async function runMediaQuotaSweep({
   maxDeletesPerAccount = 200,
   now = () => Date.now()
 } = {}) {
-  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidBacked: 0, skippedUnknown: 0, flagged: 0, flaggedUids: [], errors: [] };
+  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidMedia: 0, skippedPaidBacked: 0, skippedUnknown: 0, flagged: 0, flaggedUids: [], errors: [] };
   const bucket = typeof adminBridge?.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   if (!bucket) return { ...empty, reason: 'NO_STORAGE_BUCKET' };
   let accessToken;
@@ -175,6 +180,7 @@ export async function runMediaQuotaSweep({
   let deletedBytes = 0;
   let flagged = 0;
   let marked = 0;
+  let skippedPaidMedia = 0;
   let skippedPaidBacked = 0;
   let skippedUnknown = 0;
   const flaggedUids = [];
@@ -184,7 +190,14 @@ export async function runMediaQuotaSweep({
     const plan = planAccountDeletions(entry, { maxObjects, maxBytes });
     if (!plan.over) continue;
     overQuota += 1;
-    const targets = deleteEnabled ? plan.remove.slice(0, maxDeletesPerAccount) : [];
+    // Paid bytes still occupy the bucket, so they count against the account, but they are never
+    // deleted here: removing what a buyer paid coins for is a refund decision, not a storage one, and
+    // a sweep is the wrong place to make it. The count is kept whether or not deletion is armed, so
+    // the number is visible before the switch is ever turned on.
+    skippedPaidMedia += plan.remove.filter((item) => isPaidMediaObject(item.name)).length;
+    const targets = deleteEnabled
+      ? plan.remove.filter((item) => !isPaidMediaObject(item.name)).slice(0, maxDeletesPerAccount)
+      : [];
     let accountDeleted = 0;
     let accountBytes = 0;
     for (const item of targets) {
@@ -274,6 +287,7 @@ export async function runMediaQuotaSweep({
     deleted,
     deletedBytes,
     marked,
+    skippedPaidMedia,
     skippedPaidBacked,
     skippedUnknown,
     deleteEnabled,
