@@ -494,6 +494,25 @@ jobs:
               sys.exit(1)
           print('No numeric floor literal in ' + str(target) + '.')
           PY
+      - name: Finding numbers are unique in docs/FINDINGS_INDEX.md
+        run: |
+          set -euo pipefail
+          # Two rows with one H-number means two agents took the same number while working in
+          # parallel. Reading the file does not prevent it: the copy each of us read was correct at
+          # the moment we read it, and the other row landed after. This check does not care when it
+          # happened, only that it did. The number is provisional until merge - whoever merges second
+          # rebases and takes the next free number - and this is what makes that rule enforceable
+          # instead of remembered.
+          dupes=$(grep -oE '^\| H[0-9]+ ' docs/FINDINGS_INDEX.md | grep -oE '[0-9]+' | sort -n | uniq -d)
+          if [ -n "$dupes" ]; then
+            echo "::error::docs/FINDINGS_INDEX.md carries the same H-number on two rows."
+            for n in $dupes; do
+              echo "H$n:"
+              grep -nE "^\| H$n " docs/FINDINGS_INDEX.md | cut -c1-140
+            done
+            exit 1
+          fi
+          echo "Every H-number appears once."
       - name: Change impact
         if: github.event_name == 'pull_request'
         env:
