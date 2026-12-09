@@ -5596,8 +5596,12 @@ export class PostgresLedgerStore {
   }
 
   async _giftCatalogTx(c) {
-    if (!this.giftCatalog) this.giftCatalog = await this._loadGiftCatalogTx(c);
-    return this.giftCatalog;
+    // Read on every use, inside the caller's own transaction. The catalog is admin-edited data, and a
+    // copy memoized on the instance meant a second instance kept pricing gifts from the catalog it
+    // loaded at boot: an admin raised a gift to 300 in one process and the other went on selling it
+    // at 250 until it restarted. One small indexed SELECT per read is the price of being right across
+    // instances, and the table is a few dozen rows.
+    return this._loadGiftCatalogTx(c);
   }
 
   async _resolveGiftForPriceTx(c, { giftId, coinsCost, allowMediaUnlock = false }) {
@@ -5660,7 +5664,8 @@ export class PostgresLedgerStore {
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'GIFT_CATALOG_REPLACED','gift_catalog',$2)`,
         [actorUid, JSON.stringify({ gifts: normalized.map((g) => ({ giftId: g.giftId, coinsCost: g.coinsCost, isActive: g.isActive })) })]
       );
-      this.giftCatalog = new Map(normalized.map((g) => [g.giftId, { ...g }]));
+      // No local copy to refresh: every read loads the rows, so there is nothing here that can go
+      // stale against another instance.
       return normalized.map((g) => ({ ...g }));
     });
   }
