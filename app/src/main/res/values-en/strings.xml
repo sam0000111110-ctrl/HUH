@@ -419,8 +419,8 @@
     <string name="age_banned_body">This account is permanently banned 🚫</string>
     <string name="age_suspended_body">This account is temporarily suspended for review ⏸️</string>
     <string name="age_reason">Reason: %1$s</string>
-    <string name="age_underage_lock_title">Permanent lock for minors (18+ required)</string>
-    <string name="age_underage_lock_body">The app is for adults 18 and over only. This account and device are locked from submitting again.</string>
+    <string name="age_underage_lock_title">Your age is under 18</string>
+    <string name="age_underage_lock_body">The app is for adults (+18) only. If the birth date is wrong, you can correct it and try again. Turning exactly 18 counts, up to five corrections are accepted in 24 hours, and the device is not locked for a birth-date error.</string>
     <string name="age_review_title">Your request is under administrative review</string>
     <string name="age_review_body">We received your date of birth (%1$s) and your legal consent. The account opens as soon as the review team approves it.</string>
     <string name="age_rejected_body">Your previous verification was rejected. Check that the date of birth is correct and submit again.</string>

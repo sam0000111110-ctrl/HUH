@@ -89,7 +89,19 @@ fun AgeVerificationGateScreen(
         else -> "UNVERIFIED"
     }
 
-    var dobInput by remember(userProfile?.dob) { mutableStateOf(userProfile?.dob.orEmpty()) }
+    // A birth date under 18 is the one refusal the server can clear: a corrected date that makes the
+    // person 18 or over drops the lock in the same transaction (#814). Any other lock reason has no
+    // action behind it, so it stays a card - a form the server would refuse is worse than a wall.
+    val underageLockIsCorrectable = effectiveStatus == "UNDERAGE_LOCKED" &&
+        userProfile?.underageLockedReason == "UNDERAGE_SUBMISSION"
+
+    // On the correctable path the field starts empty. The profile's dob there is the rejected date
+    // the server stored, and opening the correction form pre-filled with the mistake - with the
+    // cursor at its end, so typing appends to it - is the same "the screen does not do what the copy
+    // says" problem one level down.
+    var dobInput by remember(userProfile?.dob, underageLockIsCorrectable) {
+        mutableStateOf(if (underageLockIsCorrectable) "" else userProfile?.dob.orEmpty())
+    }
     // Consent is an act for this submission, not a state inherited from an older one. These used
     // to start ticked whenever the profile carried any earlier acceptance timestamp, so a returning
     // user - or a user whose terms changed since - could submit consent without ever ticking
@@ -100,6 +112,36 @@ fun AgeVerificationGateScreen(
     var localError by remember { mutableStateOf<String?>(null) }
     var showTermsDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+
+
+    val activeError = localError ?: errorMessage
+    val errorUnderage = stringResource(R.string.age_error_underage)
+    val errorConsent = stringResource(R.string.age_error_consent)
+    val submitAgeVerification: () -> Unit = {
+        val check = AgePolicyUtils.evaluateDob(dobInput)
+        if (!check.isValidFormat || !check.isAdult) {
+            localError = check.errorMessage ?: errorUnderage
+        } else if (!acceptTerms || !acceptPrivacy) {
+            localError = errorConsent
+        } else {
+            onSubmitAgeVerification(check.normalizedDob, acceptTerms, acceptPrivacy)
+        }
+    }
+    val ageForm: @Composable () -> Unit = {
+        AgeVerificationForm(
+            dobInput = dobInput,
+            onDobChange = { dobInput = it; localError = null },
+            acceptTerms = acceptTerms,
+            onAcceptTerms = { acceptTerms = it; localError = null },
+            acceptPrivacy = acceptPrivacy,
+            onAcceptPrivacy = { acceptPrivacy = it; localError = null },
+            activeError = activeError,
+            isSubmitting = isSubmitting,
+            onShowTerms = { showTermsDialog = true },
+            onShowPrivacy = { showPrivacyDialog = true },
+            onSubmit = submitAgeVerification
+        )
+    }
 
     val headerIcon = when (effectiveStatus) {
         "BANNED", "SUSPENDED", "DELETED", "UNDERAGE_LOCKED" -> Icons.Default.Warning
@@ -245,7 +287,7 @@ fun AgeVerificationGateScreen(
                         border = BorderStroke(1.dp, HuhTheme.colors.error.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("underage_permanent_lock_card")
+                            .testTag("underage_lock_card")
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -267,6 +309,10 @@ fun AgeVerificationGateScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    }
+                    if (underageLockIsCorrectable) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        ageForm()
                     }
                 } else if (effectiveStatus == "PENDING_REVIEW") {
                     Surface(
@@ -325,118 +371,7 @@ fun AgeVerificationGateScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 
-                    OutlinedTextField(
-                        value = dobInput,
-                        onValueChange = {
-                            dobInput = it
-                            localError = null
-                        },
-                        label = { Text(stringResource(R.string.age_dob_label)) },
-                        placeholder = { Text(stringResource(R.string.age_dob_placeholder)) },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Default.Cake, contentDescription = null, tint = AyerCyan)
-                        },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dob_input")
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = acceptTerms,
-                            onCheckedChange = {
-                                acceptTerms = it
-                                localError = null
-                            },
-                            modifier = Modifier.testTag("accept_terms_checkbox")
-                        )
-                        Text(
-                            text = stringResource(R.string.age_accept_terms),
-                            fontSize = 12.sp,
-                            color = HuhTheme.colors.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { showTermsDialog = true }) {
-                            Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = acceptPrivacy,
-                            onCheckedChange = {
-                                acceptPrivacy = it
-                                localError = null
-                            },
-                            modifier = Modifier.testTag("accept_privacy_checkbox")
-                        )
-                        Text(
-                            text = stringResource(R.string.age_accept_privacy),
-                            fontSize = 12.sp,
-                            color = HuhTheme.colors.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { showPrivacyDialog = true }) {
-                            Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
-                        }
-                    }
-
-                    val activeError = localError ?: errorMessage
-                    if (!activeError.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = activeError,
-                            color = HuhTheme.colors.error,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("age_verification_error")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    val errorUnderage = stringResource(R.string.age_error_underage)
-                    val errorConsent = stringResource(R.string.age_error_consent)
-                    Button(
-                        onClick = {
-                            val check = AgePolicyUtils.evaluateDob(dobInput)
-                            if (!check.isValidFormat || !check.isAdult) {
-                                localError = check.errorMessage ?: errorUnderage
-                                return@Button
-                            }
-                            if (!acceptTerms || !acceptPrivacy) {
-                                localError = errorConsent
-                                return@Button
-                            }
-                            onSubmitAgeVerification(check.normalizedDob, acceptTerms, acceptPrivacy)
-                        },
-                        enabled = !isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("submit_age_verification_button"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AyerGreenOnline,
-                            contentColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        if (isSubmitting) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(stringResource(R.string.age_submit), fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    ageForm()
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -476,4 +411,113 @@ fun AgeVerificationGateScreen(
             confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text(stringResource(R.string.age_close)) } }
         )
     }
+}
+
+/**
+ * The birth-date form, in one place because two states render it: an account that has never been
+ * verified, and an account whose birth date was refused and can be corrected now (#814). The
+ * validation lives in the caller so both paths refuse the same inputs with the same message.
+ */
+@Composable
+private fun AgeVerificationForm(
+    dobInput: String,
+    onDobChange: (String) -> Unit,
+    acceptTerms: Boolean,
+    onAcceptTerms: (Boolean) -> Unit,
+    acceptPrivacy: Boolean,
+    onAcceptPrivacy: (Boolean) -> Unit,
+    activeError: String?,
+    isSubmitting: Boolean,
+    onShowTerms: () -> Unit,
+    onShowPrivacy: () -> Unit,
+    onSubmit: () -> Unit
+) {
+        OutlinedTextField(
+            value = dobInput,
+            onValueChange = { onDobChange(it) },
+            label = { Text(stringResource(R.string.age_dob_label)) },
+            placeholder = { Text(stringResource(R.string.age_dob_placeholder)) },
+            leadingIcon = {
+                Icon(imageVector = Icons.Default.Cake, contentDescription = null, tint = AyerCyan)
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("dob_input")
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = acceptTerms,
+                onCheckedChange = { onAcceptTerms(it) },
+                modifier = Modifier.testTag("accept_terms_checkbox")
+            )
+            Text(
+                text = stringResource(R.string.age_accept_terms),
+                fontSize = 12.sp,
+                color = HuhTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onShowTerms) {
+                Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = acceptPrivacy,
+                onCheckedChange = { onAcceptPrivacy(it) },
+                modifier = Modifier.testTag("accept_privacy_checkbox")
+            )
+            Text(
+                text = stringResource(R.string.age_accept_privacy),
+                fontSize = 12.sp,
+                color = HuhTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onShowPrivacy) {
+                Text(stringResource(R.string.age_view), color = AyerCyan, fontSize = 12.sp)
+            }
+        }
+        if (!activeError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = activeError,
+                color = HuhTheme.colors.error,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("age_verification_error")
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Button(
+            onClick = onSubmit,
+            enabled = !isSubmitting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .testTag("submit_age_verification_button"),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AyerGreenOnline,
+                contentColor = Color.Black
+            ),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            if (isSubmitting) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Text(stringResource(R.string.age_submit), fontWeight = FontWeight.Bold)
+            }
+        }
 }

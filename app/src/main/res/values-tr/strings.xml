@@ -419,8 +419,8 @@
     <string name="age_banned_body">Bu hesap kalıcı olarak yasaklandı 🚫</string>
     <string name="age_suspended_body">Bu hesap inceleme için geçici olarak askıya alındı ⏸️</string>
     <string name="age_reason">Neden: %1$s</string>
-    <string name="age_underage_lock_title">Reşit olmayanlar için kalıcı kilit (18+ gerekli)</string>
-    <string name="age_underage_lock_body">Uygulama yalnızca 18 yaş ve üzeri yetişkinler içindir. Bu hesap ve cihaz yeniden başvuruya kapatıldı.</string>
+    <string name="age_underage_lock_title">Yaşın 18\'in altında</string>
+    <string name="age_underage_lock_body">Uygulama yalnızca yetişkinler (+18) içindir. Doğum tarihi yanlışsa düzeltebilir ve yeniden deneyebilirsin. Tam 18 yaş yeterlidir, 24 saat içinde en fazla beş düzeltme kabul edilir ve doğum tarihi hatası nedeniyle cihaz kilitlenmez.</string>
     <string name="age_review_title">Talebiniz yönetici incelemesinde</string>
     <string name="age_review_body">Doğum tarihiniz (%1$s) ve yasal onayınız alındı. Hesap, inceleme ekibi onayladığında açılacak.</string>
     <string name="age_rejected_body">Önceki doğrulamanız reddedildi. Doğum tarihinin doğru olduğundan emin olup yeniden gönderin.</string>

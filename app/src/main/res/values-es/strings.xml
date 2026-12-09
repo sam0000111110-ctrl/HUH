@@ -419,8 +419,8 @@
     <string name="age_banned_body">Esta cuenta está bloqueada permanentemente 🚫</string>
     <string name="age_suspended_body">Esta cuenta está suspendida temporalmente para revisión ⏸️</string>
     <string name="age_reason">Motivo: %1$s</string>
-    <string name="age_underage_lock_title">Bloqueo permanente para menores (18+ requerido)</string>
-    <string name="age_underage_lock_body">La app es solo para adultos de 18 años o más. Esta cuenta y este dispositivo no pueden volver a enviar solicitudes.</string>
+    <string name="age_underage_lock_title">Tu edad es menor de 18 años</string>
+    <string name="age_underage_lock_body">La app es solo para adultos (+18). Si la fecha de nacimiento es incorrecta, puedes corregirla y volver a intentarlo. Cumplir exactamente 18 años cuenta, se aceptan hasta cinco correcciones en 24 horas y el dispositivo no se bloquea por un error en la fecha de nacimiento.</string>
     <string name="age_review_title">Tu solicitud está en revisión administrativa</string>
     <string name="age_review_body">Recibimos tu fecha de nacimiento (%1$s) y tu consentimiento legal. La cuenta se abrirá en cuanto el equipo de revisión la apruebe.</string>
     <string name="age_rejected_body">Tu verificación anterior fue rechazada. Comprueba la fecha de nacimiento y envíala otra vez.</string>

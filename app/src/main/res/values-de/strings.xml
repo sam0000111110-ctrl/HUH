@@ -419,8 +419,8 @@
     <string name="age_banned_body">Dieses Konto ist dauerhaft gesperrt 🚫</string>
     <string name="age_suspended_body">Dieses Konto ist zur Prüfung vorübergehend gesperrt ⏸️</string>
     <string name="age_reason">Grund: %1$s</string>
-    <string name="age_underage_lock_title">Dauerhafte Sperre für Minderjährige (18+ erforderlich)</string>
-    <string name="age_underage_lock_body">Die App ist nur für Erwachsene ab 18. Dieses Konto und Gerät sind für weitere Anträge gesperrt.</string>
+    <string name="age_underage_lock_title">Dein Alter liegt unter 18</string>
+    <string name="age_underage_lock_body">Die App ist nur für Erwachsene (+18). Ist das Geburtsdatum falsch, kannst du es korrigieren und es erneut versuchen. Das vollendete 18. Lebensjahr zählt, innerhalb von 24 Stunden werden bis zu fünf Korrekturen angenommen, und das Gerät wird wegen eines Fehlers im Geburtsdatum nicht gesperrt.</string>
     <string name="age_review_title">Dein Antrag wird administrativ geprüft</string>
     <string name="age_review_body">Dein Geburtsdatum (%1$s) und deine rechtliche Zustimmung sind eingegangen. Das Konto wird geöffnet, sobald das Prüfteam zustimmt.</string>
     <string name="age_rejected_body">Deine frühere Prüfung wurde abgelehnt. Prüfe das Geburtsdatum und sende erneut.</string>

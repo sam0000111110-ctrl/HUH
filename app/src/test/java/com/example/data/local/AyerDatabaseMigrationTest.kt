@@ -39,7 +39,8 @@ class AyerDatabaseMigrationTest {
             AyerDatabase.MIGRATION_8_9,
             AyerDatabase.MIGRATION_9_10,
             AyerDatabase.MIGRATION_10_11,
-            AyerDatabase.MIGRATION_11_12
+            AyerDatabase.MIGRATION_11_12,
+            AyerDatabase.MIGRATION_12_13
         )
 
         val PENDING_WRITES_COLUMNS = listOf(

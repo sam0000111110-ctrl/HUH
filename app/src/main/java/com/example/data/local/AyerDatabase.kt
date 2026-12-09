@@ -23,7 +23,7 @@ import com.example.data.model.UserProfile
         CallAdminAlertEntity::class,
         PendingWriteEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class AyerDatabase : RoomDatabase() {
@@ -83,6 +83,17 @@ abstract class AyerDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * The reason the age lock is on. The gate screen decides whether the lock is correctable
+         * from this column, so it has to survive the write the profile sync performs; a value that
+         * only exists in the object the repository built never reaches the screen.
+         */
+        val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN underageLockedReason TEXT")
+            }
+        }
+
         fun getDatabase(context: Context): AyerDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -90,7 +101,9 @@ abstract class AyerDatabase : RoomDatabase() {
                     AyerDatabase::class.java,
                     "ayer_database"
                 )
-                    .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(
+                        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
+                    )
                     .build()
                 INSTANCE = instance
                 instance

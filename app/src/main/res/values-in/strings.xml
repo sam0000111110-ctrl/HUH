@@ -419,8 +419,8 @@
     <string name="age_banned_body">Akun ini diblokir permanen 🚫</string>
     <string name="age_suspended_body">Akun ini ditangguhkan sementara untuk ditinjau ⏸️</string>
     <string name="age_reason">Alasan: %1$s</string>
-    <string name="age_underage_lock_title">Kunci permanen untuk anak di bawah umur (wajib 18+)</string>
-    <string name="age_underage_lock_body">Aplikasi hanya untuk dewasa 18 tahun ke atas. Akun dan perangkat ini dikunci dari pengajuan ulang.</string>
+    <string name="age_underage_lock_title">Usia kamu di bawah 18 tahun</string>
+    <string name="age_underage_lock_body">Aplikasi hanya untuk dewasa (+18). Jika tanggal lahir salah, kamu bisa memperbaikinya lalu mencoba lagi. Tepat 18 tahun sudah dihitung, hingga lima koreksi diterima dalam 24 jam, dan perangkat tidak dikunci karena kesalahan tanggal lahir.</string>
     <string name="age_review_title">Permintaan Anda sedang ditinjau admin</string>
     <string name="age_review_body">Tanggal lahir (%1$s) dan persetujuan hukum Anda sudah diterima. Akun dibuka begitu tim peninjau menyetujuinya.</string>
     <string name="age_rejected_body">Verifikasi sebelumnya ditolak. Periksa tanggal lahir lalu kirim ulang.</string>

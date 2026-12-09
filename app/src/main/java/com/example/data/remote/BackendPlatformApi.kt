@@ -44,6 +44,7 @@ data class BackendUserDto(
     val status: String = "ACTIVE",
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
+    val underageLockedReason: String? = null,
     val isAgent: Boolean = false,
     val isHost: Boolean = false,
     val hostStatus: String = "NONE",

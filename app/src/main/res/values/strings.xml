@@ -419,8 +419,8 @@
     <string name="age_banned_body">تم حظر هذا الحساب بشكل دائم 🚫</string>
     <string name="age_suspended_body">تم تعليق هذا الحساب مؤقتاً للمراجعة ⏸️</string>
     <string name="age_reason">السبب: %1$s</string>
-    <string name="age_underage_lock_title">قيد دائم للقاصرين (+18 مطلوب)</string>
-    <string name="age_underage_lock_body">التطبيق مخصص للبالغين 18 عاماً فأكثر فقط. تم قفل الحساب وهذا الجهاز من إعادة التقديم.</string>
+    <string name="age_underage_lock_title">العمر أقل من 18 عاماً</string>
+    <string name="age_underage_lock_body">التطبيق مخصص للبالغين (+18) فقط. إذا كان تاريخ الميلاد غير صحيح يمكنك تصحيحه ثم المحاولة مرة أخرى. يُحتسب بلوغ 18 عاماً تماماً، وتُقبل خمس محاولات تصحيح خلال 24 ساعة، ولا يُقفل الجهاز بسبب خطأ في تاريخ الميلاد.</string>
     <string name="age_review_title">طلبك قيد المراجعة الإدارية</string>
     <string name="age_review_body">تم استلام تاريخ ميلادك (%1$s) وموافقتك القانونية بنجاح. سيتم فتح الحساب فور اعتماد فريق المراجعة.</string>
     <string name="age_rejected_body">تم رفض طلب التحقق السابق. يرجى التأكد من صحة تاريخ الميلاد وإعادة الإرسال.</string>
