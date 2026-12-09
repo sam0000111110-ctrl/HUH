@@ -267,3 +267,27 @@ test('the deleted state travels with the status out of the store', async () => {
   assert.equal(byUid.u_gone.deletedAt, 1_700_000_000_000, 'a deleted row comes back, carrying the deletion');
   assert.equal(byUid.u_active.deletedAt, null);
 });
+
+test('a document saying DELETED for an account the ledger has not deleted is left alone and counted', async () => {
+  const bridge = fakeBridge({ u_conflict: 'DELETED' });
+  const summary = await runBackfillUserStatus({
+    store: fakeStore([{ uid: 'u_conflict', status: 'ACTIVE', deletedAt: null }]),
+    bridge,
+    dryRun: false
+  });
+  assert.equal(bridge.written.length, 0, 'the script does not un-delete an account');
+  assert.equal(summary.keptDeletedOnlyOnDocument, 1, 'and the inverse mismatch has its own count');
+  assert.equal(summary.stale, 0);
+});
+
+test('a deleted account whose document already says DELETED is current, not a conflict', async () => {
+  const bridge = fakeBridge({ u_deleted: 'DELETED' });
+  const summary = await runBackfillUserStatus({
+    store: fakeStore([{ uid: 'u_deleted', status: 'ACTIVE', deletedAt: 1_700_000_000_000 }]),
+    bridge,
+    dryRun: false
+  });
+  assert.equal(bridge.written.length, 0);
+  assert.equal(summary.alreadyCurrent, 1);
+  assert.equal(summary.keptDeletedOnlyOnDocument, 0, 'agreement is not the conflict count');
+});

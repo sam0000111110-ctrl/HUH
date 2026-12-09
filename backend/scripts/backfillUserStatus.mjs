@@ -13,6 +13,12 @@
  * Safe to run more than once: it reads each document first, writes only where the value differs,
  * and writes the same value a second time.
  *
+ * One disagreement it cannot fix, and leaves alone: a document that says DELETED for an account the
+ * ledger has not deleted. Un-deleting is not a backfill's call - the ledger row is the authority and
+ * a document that says DELETED may be the only record that a deletion was started - so those rows
+ * are skipped and counted as `keptDeletedOnlyOnDocument`. That count is exactly that case, not a
+ * count of deleted accounts, which land in `alreadyCurrent` once their document says DELETED.
+ *
  *   node scripts/backfillUserStatus.mjs            # dry run, the default: counts only
  *   node scripts/backfillUserStatus.mjs --write    # writes
  *
@@ -36,7 +42,7 @@ export async function runBackfillUserStatus({ store, bridge, dryRun = true, page
     alreadyCurrent: 0,
     missing: 0,
     stale: 0,
-    keptDeleted: 0,
+    keptDeletedOnlyOnDocument: 0,
     written: 0,
     failed: 0,
     byStatus: {},
@@ -65,11 +71,13 @@ export async function runBackfillUserStatus({ store, bridge, dryRun = true, page
         summary.alreadyCurrent += 1;
         continue;
       }
-      // Never lower a DELETED. A document can say DELETED while the ledger row says otherwise - a
-      // deletion the ledger recorded differently, or a row read before it caught up - and writing
-      // the ledger's word there would turn a deleted account back into an active-looking shell.
+      // Never lower a DELETED. The ledger row is the authority for a status, but it is not the
+      // authority for un-deleting: a document saying DELETED while the ledger has not deleted the
+      // account is a disagreement this script must leave standing, because the alternative is
+      // turning a deleted account back into an active-looking shell. Counted, so a run says it saw
+      // one instead of looking like it found nothing.
       if (existing === 'DELETED') {
-        summary.keptDeleted += 1;
+        summary.keptDeletedOnlyOnDocument += 1;
         continue;
       }
       if (existing) summary.stale += 1;

@@ -54,7 +54,7 @@ test('a deleted account whose document says DELETED is not rewritten to the ledg
     { uid: 'u_suspended', status: 'SUSPENDED' }
   ]);
   assert.equal(docs.u_deleted, 'DELETED', 'the document still says the account is deleted');
-  assert.equal(summary.keptDeleted, 1, 'and the script says it kept it rather than passing over it');
+  assert.equal(summary.keptDeletedOnlyOnDocument, 1, 'and the script says it kept it rather than passing over it');
   assert.equal(summary.written, 1);
 });
 
