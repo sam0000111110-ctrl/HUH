@@ -10,7 +10,7 @@ const USER = 'uidWriter1';
 const OTHER = 'uidOther1';
 const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
 
-function fakeBridge({ docs, onSet, failReports = false, failDocumentRead = null } = {}) {
+function fakeBridge({ docs, onSet, failReports = false, failDocumentRead = null, failQuery = null } = {}) {
   const store = docs;
   const writes = [];
   return {
@@ -40,6 +40,7 @@ function fakeBridge({ docs, onSet, failReports = false, failDocumentRead = null 
     // Firestore scopes a collection-group query to one collection name, so the fake does too.
     queryCollectionGroupPaths: async ({ collectionId, fieldPath, equalsValue }) => {
       if (failReports && collectionId === 'reports') throw new Error('firestore query failed');
+      if (failQuery && collectionId === failQuery) throw new Error('firestore query failed');
       return {
         configured: true,
         paths: [...store.keys()].filter(
@@ -287,4 +288,45 @@ test('the purge finishes a queued account cleanup once the reports can be read',
   // The open-report chat is still protected, and its own row is now queued.
   assert.ok(docs.has('private_chats/c9/messages/m4'));
   assert.ok([...docs.keys()].some((p) => p.startsWith('content_purge_queue/OPEN_REPORT_')));
+});
+
+test('a collection-group query that fails is reported as a failure, not read as an empty result', async () => {
+  const docs = baseDocs();
+  const sink = [];
+  const bridge = fakeBridge({ docs, failQuery: 'streams' });
+  const { status, json } = await deleteAccount({ docs, fetchImpl: fakeFetch({ sink }), adminBridge: bridge });
+  assert.equal(status, 200);
+  const cleanup = json.contentCleanup;
+
+  // The failure is named: which collection, which field, and why.
+  assert.equal(cleanup.queryFailed, true);
+  assert.deepEqual(cleanup.queryFailures.map((f) => [f.collectionId, f.fieldPath, f.reason]), [
+    ['streams', 'hostUid', 'QUERY_FAILED']
+  ]);
+  assert.match(cleanup.queryFailures[0].error, /firestore query failed/);
+
+  // The stream the query would have found is still there, because the query never answered.
+  assert.ok(docs.has('streams/s1'), 'the unqueried stream document must survive');
+  // Everything the other queries did answer was still removed: a failure does not stop the sweep.
+  assert.ok(!docs.has('private_chats/c1/messages/m1'));
+  assert.ok(!docs.has('calls/call1'));
+  assert.ok(!docs.has(`unlocks/m1_${USER}`));
+  assert.equal(cleanup.errors, 1);
+});
+
+test('a query that answers with no documents is an empty result, not a failure', async () => {
+  const docs = new Map(Object.entries({
+    'reports/r0': { status: 'RESOLVED', streamId: 'stream_closed', reporterId: OTHER },
+    'streams/s9': { hostUid: OTHER }
+  }));
+  const sink = [];
+  const { status, json } = await deleteAccount({ docs, fetchImpl: fakeFetch({ sink }) });
+  assert.equal(status, 200);
+  const cleanup = json.contentCleanup;
+  assert.equal(cleanup.queryFailed, false);
+  assert.deepEqual(cleanup.queryFailures, []);
+  assert.equal(cleanup.errors, 0);
+  assert.equal(cleanup.removedMessages, 0);
+  assert.equal(cleanup.removedDocuments, 0);
+  assert.ok(docs.has('streams/s9'), 'another account\'s stream is untouched');
 });
