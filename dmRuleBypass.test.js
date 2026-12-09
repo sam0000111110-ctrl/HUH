@@ -109,8 +109,7 @@ test("the modified client's other shapes are all refused", async () => {
 // covers the message create rule; the paid-media document and an unpaid message's mediaUri are
 // governed by their own rules, and closing them is separate work with its own row:
 //   unpaid message carries any mediaUri at all - todo-01M9DPZBE4GKCYNYV5PRCTH6F2
-//   the paid-media document is written for a recipient who refuses messages - row id to be added
-//   here when main sends it.
+//   the paid-media document is written for a recipient who refuses messages - todo-01M9DQ2PV2AN6ZD6HRB0G3SCNT
 test("documented gap: the paid-media document and an unpaid mediaUri are not gated by the DM clause", async () => {
   await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "NOBODY", profileVisibility: "PUBLIC" } });
   await assertSucceeds(db(SENDER).collection("private_chats").doc(`${SENDER}_${RECIPIENT}`)
