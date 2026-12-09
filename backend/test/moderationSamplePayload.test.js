@@ -126,6 +126,22 @@ test('a URL in another project bucket is refused', async () => {
   }
 });
 
+test('a URL with a malformed escape is refused, not answered with a 500', async () => {
+  const provider = countingProvider();
+  const srv = await boot({ moderationProvider: provider });
+  try {
+    const streamId = goLive(srv.realtimeEngine, 'host_1');
+    const url =
+      'https://firebasestorage.googleapis.com/v0/b/ayer-wp4-test.appspot.com/o/stream_frames%2Ff%zz.jpg?alt=media';
+    const res = await postSample(srv, 'host_1', { streamId, imageUrl: url });
+    assert.equal(res.status, 400, 'a URL the server cannot parse is a refusal');
+    assert.equal(res.json.error, 'IMAGE_URL_NOT_ALLOWED');
+    assert.equal(provider.calls.length, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('a payload that is not an image is refused', async () => {
   const provider = countingProvider();
   const srv = await boot({ moderationProvider: provider });

@@ -78,7 +78,14 @@ export function assertSampleImagePayload({
     // Both shapes the app's own objects come in: a Firebase download URL and a virtual-hosted
     // signed GCS URL (what the chat-media gate signs for the provider). Anything else, including
     // another project's bucket, returns '' and is refused.
-    const objectPath = objectPathFromDownloadUrl(url, ownBucket);
+    // A malformed escape (`%zz`) makes decodeURIComponent throw URIError, and the route answered
+    // that with a 500. A URL the server cannot parse is a refusal, not a crash.
+    let objectPath = '';
+    try {
+      objectPath = objectPathFromDownloadUrl(url, ownBucket);
+    } catch {
+      objectPath = '';
+    }
     if (!ownBucket || !objectPath) {
       throw new CallEngineError(
         'IMAGE_URL_NOT_ALLOWED',
