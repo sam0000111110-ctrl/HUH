@@ -15,6 +15,11 @@ import android.view.WindowManager
 class ScreenCaptureGuard(private val apply: (Boolean) -> Unit) {
     private var holders = 0
 
+    // This counts calls, not holders: a release() from a screen that never acquired would drop the
+    // count for a screen that did, and the flag would go off under it. Every call site is a
+    // DisposableEffect(Unit), which acquires and releases exactly once per composition, and that is
+    // what makes counting safe. A call site that can fire either twice or never is not safe here.
+
     fun acquire() {
         holders += 1
         if (holders == 1) apply(true)
@@ -27,9 +32,22 @@ class ScreenCaptureGuard(private val apply: (Boolean) -> Unit) {
     }
 
     fun holderCount(): Int = holders
+
+    /** Drops every hold and turns the flag off, for process teardown. */
+    fun reset() {
+        if (holders == 0) return
+        holders = 0
+        apply(false)
+    }
 }
 
-/** Applies the hold to the activity window; every screen holds and releases through here. */
+/**
+ * Applies the hold to the activity window; every screen holds and releases through here.
+ *
+ * The count is process-wide while the flag is per-window, and it is applied on the 0-to-1 edge
+ * only. That holds while the manifest has a single activity - MainActivity is the only one - and
+ * would need a count per window if a second activity ever shows these screens.
+ */
 object ScreenCapture {
     private var activity: Activity? = null
 
@@ -51,5 +69,15 @@ object ScreenCapture {
 
     fun release() {
         guard.release()
+    }
+
+    /**
+     * Called from the host activity's onDestroy. A holder that never disposed - a composition torn
+     * down by the process, a screen removed without onDispose - would otherwise leave FLAG_SECURE
+     * on for the rest of the process with no way to clear it.
+     */
+    fun reset() {
+        guard.reset()
+        activity = null
     }
 }

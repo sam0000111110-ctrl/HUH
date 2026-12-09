@@ -18,6 +18,7 @@ import com.example.ui.MainScreen
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.ProvideAppLanguage
 import com.example.ui.screens.AgeVerificationGateScreen
+import com.example.ui.screens.ScreenCapture
 import com.example.ui.screens.LoginScreen
 import com.example.ui.submitAgeVerification
 import com.example.ui.theme.AyerTheme
@@ -113,6 +114,13 @@ object NotificationNav {
 
 class MainActivity : ComponentActivity() {
     private var lastForcedTokenRefreshMs = 0L
+
+    override fun onDestroy() {
+        // The screen-capture guard counts holders across the process; the last activity out clears
+        // it, so a holder that never disposed cannot leave FLAG_SECURE on for good.
+        ScreenCapture.reset()
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
