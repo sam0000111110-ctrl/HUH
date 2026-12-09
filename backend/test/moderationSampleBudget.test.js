@@ -95,6 +95,8 @@ test('a second frame inside the interval answers from the last verdict and never
     assert.equal(second.status, 200);
     assert.equal(second.json.cached, true, 'the answer is the last verdict, not a new sample');
     assert.equal(second.json.sample.status, first.json.sample.status);
+    assert.equal(second.json.countedAsCoverage, false, 'a replayed verdict is not a new sample');
+    assert.equal(second.json.coverageReason, 'interval_cached');
     assert.equal(provider.calls.length, 1, 'the provider is not called twice inside the interval');
 
     // Past the interval the next frame is checked again.
@@ -102,6 +104,29 @@ test('a second frame inside the interval answers from the last verdict and never
     const third = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZTM=' });
     assert.equal(third.status, 201);
     assert.equal(provider.calls.length, 2, 'a frame past the interval is checked');
+  } finally {
+    await srv.close();
+  }
+});
+
+test("a viewer's frame inside the interval does not answer the host's", async () => {
+  // The interval slot belongs to the caller. If it were keyed by stream, a viewer's frame five
+  // seconds before the host's would answer the host's own frame with the viewer's verdict, and the
+  // host's content would never be inspected while the room read as covered.
+  const provider = countingProvider();
+  const srv = await boot({ moderationProvider: provider });
+  try {
+    const streamId = goLive(srv.realtimeEngine, 'host_1');
+    srv.realtimeEngine.joinBroadcast({ streamId, viewerUid: 'viewer_1', viewerName: 'Viewer' });
+    const viewerFrame = await postSample(srv, 'viewer_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    assert.equal(viewerFrame.status, 201);
+    assert.equal(provider.calls.length, 1);
+
+    srv.nowMsRef.value += 5_000;
+    const hostFrame = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    assert.equal(hostFrame.status, 201, 'the host is not answered with the viewer\'s verdict');
+    assert.equal(hostFrame.json.countedAsCoverage, true);
+    assert.equal(provider.calls.length, 2, 'the host frame reaches the provider');
   } finally {
     await srv.close();
   }
@@ -156,6 +181,11 @@ test('an empty sample is not coverage: it spends no budget and leaves the room u
     const empty = await postSample(srv, 'host_1', { streamId });
     assert.equal(empty.status, 201);
     assert.equal(empty.json.sample.details, 'NO_IMAGE_PAYLOAD');
+    assert.equal(
+      empty.json.coverageReason,
+      'no_payload',
+      'an empty frame names the empty payload, not a missing provider key'
+    );
     const dayKey = empty.json.dailyUsage.dayKey;
 
     assert.equal(

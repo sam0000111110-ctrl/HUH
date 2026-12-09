@@ -21,7 +21,7 @@ import { buildPricingView } from './pricingCatalog.js';
 import { reconcileLedgerSnapshot } from './reconcileLedger.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { entitlementClaimsFrom } from './entitlementClaims.js';
-import { ModerationService, MODERATION_STATUS } from './moderationService.js';
+import { ModerationService, MODERATION_STATUS, MODERATION_COVERAGE_REASON } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
@@ -1697,15 +1697,15 @@ export function createCallServer({
         // answers with the verdict from the last one and never reaches the provider.
         const intervalMs = Math.max(10, Number(modService.sampleIntervalSeconds) || 45) * 1000;
         const recentSample = sampleStream
-          ? realtimeEngine.lastModerationSampleWithin(sampleStream.id, intervalMs)
+          ? realtimeEngine.lastModerationSampleWithin(sampleStream.id, user.uid, intervalMs)
           : null;
         if (recentSample) {
           return sendJson(res, 200, {
             cached: true,
-            // The cached answer is the last sample a provider scored, so it is coverage by
-            // definition; saying so keeps the response shape the same as a fresh one.
-            countedAsCoverage: true,
-            coverageReason: null,
+            // This answer is this caller's own earlier verdict replayed, not a new sample: it did
+            // not score anything and it does not make the room covered.
+            countedAsCoverage: false,
+            coverageReason: MODERATION_COVERAGE_REASON.INTERVAL_CACHED,
             sample: recentSample.sample,
             shouldTerminateStream: false,
             shouldQueueManualReview: false,
@@ -1733,7 +1733,7 @@ export function createCallServer({
         // here would clear the unsampled flag on a room nothing is checking (H63, H163).
         if (sampleStream) {
           if (sampleResult.countedAsCoverage) {
-            realtimeEngine.noteModerationSample(sampleStream.id, sampleResult.sample);
+            realtimeEngine.noteModerationSample(sampleStream.id, user.uid, sampleResult.sample);
           } else if (sampleResult.coverageReason) {
             realtimeEngine.noteModerationUnscored(sampleStream.id, sampleResult.coverageReason);
           }

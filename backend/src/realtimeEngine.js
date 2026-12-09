@@ -680,23 +680,28 @@ export class RealtimeBroadcastAndMatchEngine {
    * never sends one runs unmoderated while every screen implies it is covered, and nothing told
    * anyone. This is the fact the watch below reads.
    */
-  noteModerationSample(streamId, sample = null) {
+  noteModerationSample(streamId, uid = null, sample = null) {
     const stream = this.streams.get(String(streamId || ''));
     if (!stream || stream.status !== 'LIVE') return false;
+    const callerUid = String(uid || '');
     stream.moderationSampleCount = (stream.moderationSampleCount || 0) + 1;
     stream.lastModerationSampleAtMs = this.now();
     // A provider annotated this one, so whatever the last unscored frame said no longer applies.
     stream.moderationCoverageReason = null;
-    if (sample && sample.id) {
-      // The last verdict is what a frame inside the interval is answered with, so it has to be
-      // here rather than only in the ledger row.
-      stream.lastModerationSample = {
+    if (sample && sample.id && callerUid) {
+      // The slot a frame inside the interval is answered from belongs to the caller that sent it.
+      // One per caller, never one per stream: answering the host with a viewer's verdict means the
+      // host's own content is never inspected while the room reads as covered.
+      if (!(stream.lastModerationSampleByUid instanceof Map)) {
+        stream.lastModerationSampleByUid = new Map();
+      }
+      stream.lastModerationSampleByUid.set(callerUid, {
         id: sample.id,
         status: sample.status,
         labels: Array.isArray(sample.labels) ? [...sample.labels] : [],
         provider: sample.provider,
         atMs: stream.lastModerationSampleAtMs
-      };
+      });
     }
     // Sampling resumed: the room is checked again, so a later silence is a new episode.
     stream.moderationDegraded = false;
@@ -727,14 +732,16 @@ export class RealtimeBroadcastAndMatchEngine {
    * pacing a stream's frames get is the client's own timer - and a caller that ignores it can spend
    * the shared daily budget as fast as the route accepts frames.
    */
-  lastModerationSampleWithin(streamId, intervalMs) {
+  lastModerationSampleWithin(streamId, uid, intervalMs) {
     const stream = this.streams.get(String(streamId || ''));
-    if (!stream || !stream.lastModerationSample) return null;
-    const atMs = Number(stream.lastModerationSample.atMs);
+    if (!stream || !(stream.lastModerationSampleByUid instanceof Map)) return null;
+    const slot = stream.lastModerationSampleByUid.get(String(uid || ''));
+    if (!slot) return null;
+    const atMs = Number(slot.atMs);
     const age = this.now() - atMs;
     if (!Number.isFinite(age) || age < 0) return null;
     if (age >= Math.max(0, Number(intervalMs) || 0)) return null;
-    const { id, status, labels, provider } = stream.lastModerationSample;
+    const { id, status, labels, provider } = slot;
     return { atMs, sample: { id, status, labels: [...labels], provider } };
   }
 

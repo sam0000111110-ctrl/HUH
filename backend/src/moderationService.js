@@ -11,7 +11,9 @@ export const MODERATION_COVERAGE_REASON = Object.freeze({
   ACCOUNT_CAP: 'account_cap',
   PROVIDER_ERROR: 'provider_error',
   NO_PAYLOAD: 'no_payload',
-  UNVERIFIED_KEY_UNSET: 'unverified_key_unset'
+  UNVERIFIED_KEY_UNSET: 'unverified_key_unset',
+  // The answer was this caller's own earlier verdict replayed inside the interval, not a sample.
+  INTERVAL_CACHED: 'interval_cached'
 });
 
 export const MODERATION_STATUS = Object.freeze({
@@ -386,11 +388,14 @@ export class ModerationService {
       } else {
         coverageReason = MODERATION_COVERAGE_REASON.BUDGET_CAP;
       }
+    } else if (!(imageBase64 || imageUrl) || String(result.details || '') === 'NO_IMAGE_PAYLOAD') {
+      // Nothing arrived to look at. Checked before the provider key on purpose: an empty frame in a
+      // deployment with no key is still an empty frame, and pointing an operator at a missing key
+      // when the cause was an empty payload sends them to the wrong fault.
+      coverageReason = MODERATION_COVERAGE_REASON.NO_PAYLOAD;
     } else if (providerName === 'heuristic_local' || providerName === 'manual_fallback') {
       // No provider key: the local heuristic answers CLEAN without looking at the frame.
       coverageReason = MODERATION_COVERAGE_REASON.UNVERIFIED_KEY_UNSET;
-    } else if (!(imageBase64 || imageUrl) || String(result.details || '') === 'NO_IMAGE_PAYLOAD') {
-      coverageReason = MODERATION_COVERAGE_REASON.NO_PAYLOAD;
     }
     const countedAsCoverage = coverageReason === null;
 
