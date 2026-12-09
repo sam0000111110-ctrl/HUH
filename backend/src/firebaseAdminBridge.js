@@ -353,10 +353,13 @@ export class FirebaseAdminBridge {
    * (Admin bypasses rules). Returns clean document paths like
    * `private_chats/c1/protected/m1`.
    */
-  async queryCollectionGroupPaths({ collectionId, fieldPath, equalsValue } = {}) {
+  async queryCollectionGroupPaths({ collectionId, fieldPath, equalsValue, orderByFieldPath = '', orderDirection = 'ASCENDING' } = {}) {
     if (!collectionId || !fieldPath) throw new Error('collectionId and fieldPath are required');
+    const order = orderByFieldPath
+      ? { field: { fieldPath: orderByFieldPath }, direction: String(orderDirection).toUpperCase() === 'DESCENDING' ? 'DESCENDING' : 'ASCENDING' }
+      : null;
     if (typeof this.customTransport === 'function') {
-      return this.customTransport('firestore:queryCollectionGroupPaths', { collectionId, fieldPath, equalsValue });
+      return this.customTransport('firestore:queryCollectionGroupPaths', { collectionId, fieldPath, equalsValue, orderByFieldPath, orderDirection });
     }
     const projectId = this.getProjectId();
     if (!projectId) return { configured: false, skipped: true, paths: [] };
@@ -375,6 +378,7 @@ export class FirebaseAdminBridge {
               value: { stringValue: String(equalsValue) }
             }
           },
+          ...(order ? { orderBy: [order] } : {}),
           select: { fields: [{ fieldPath }] }
         }
       })

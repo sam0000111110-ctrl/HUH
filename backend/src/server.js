@@ -56,7 +56,7 @@ import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
-import { revokeRefundedPaidMedia, privateChatIdFor } from './paidMediaRefundRevoke.js';
+import { revokeRefundedPaidMedia, privateChatIdFor, sweepPendingPaidMediaRevocations } from './paidMediaRefundRevoke.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
@@ -4008,6 +4008,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     setTimeout(runMediaQuota, 10 * 60 * 1000).unref();
   }
 
+  // A refund that could not delete a buyer's delivered copies records them on the message and only
+  // retries them on the next refund call for that message, which may never come. This pass finishes
+  // those revocations on its own schedule. It moves no money: the refund already paid out, and this
+  // only takes back the bytes it promised to take back. It runs whether or not paid media is switched
+  // on now, because a message marked pending by an earlier refund is still pending after a flag flip.
+  let unlockRevokeSweepTimer = null;
+  if (String(env.UNLOCK_REVOKE_SWEEP_ENABLED || 'true').toLowerCase() !== 'false') {
+    const unlockRevokeIntervalMs = Math.max(5 * 60 * 1000, Number(env.UNLOCK_REVOKE_SWEEP_INTERVAL_MS || 30 * 60 * 1000));
+    const unlockRevokeBatch = Number(env.UNLOCK_REVOKE_SWEEP_BATCH || '') || 50;
+    const runUnlockRevokeSweep = async () => {
+      try {
+        const summary = await sweepPendingPaidMediaRevocations({ adminBridge, batchSize: unlockRevokeBatch });
+        if (summary.stillPending > 0 || summary.failed > 0 || summary.errors?.length || summary.ok === false) {
+          console.warn(`[ayer-calls-backend] unlock revoke sweep: ${JSON.stringify(summary)}`);
+        }
+      } catch (err) {
+        console.warn(`[ayer-calls-backend] unlock revoke sweep failed: ${err?.message || 'UNKNOWN'}`);
+      }
+    };
+    unlockRevokeSweepTimer = setInterval(runUnlockRevokeSweep, unlockRevokeIntervalMs);
+    unlockRevokeSweepTimer.unref();
+    // One pass shortly after boot, so a restart finishes what the last process could not.
+    setTimeout(runUnlockRevokeSweep, 2 * 60 * 1000).unref();
+  }
+
   // H152: the paid-video listing rule cannot read an environment variable, so the resolved price
   // band is published where the rule can read it. Startup only, and skipped when the document
   // already says the same thing, so a redeploy with the same environment does not churn it. A band
@@ -4056,6 +4081,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (playReconcileTimer) clearInterval(playReconcileTimer);
     if (contentPurgeTimer) clearInterval(contentPurgeTimer);
     if (retentionPurgeTimer) clearInterval(retentionPurgeTimer);
+    if (unlockRevokeSweepTimer) clearInterval(unlockRevokeSweepTimer);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

@@ -15,7 +15,8 @@ const repo = join(here, '..', '..');
 const sources = [
   'backend/src/contentRetention.js',
   'backend/src/contentPurge.js',
-  'backend/src/paidMediaRetention.js'
+  'backend/src/paidMediaRetention.js',
+  'backend/src/paidMediaRefundRevoke.js'
 ].map((rel) => ({ rel, text: readFileSync(join(repo, rel), 'utf8') }));
 
 /** Collection-name constants declared in the retention code, e.g. MESSAGE_COLLECTION = 'messages'. */
@@ -57,6 +58,40 @@ test('every collection-group query in the backend has an index to run on', () =>
   assert.ok(pairs.size >= 6, `expected to find the collection-group queries, found ${pairs.size}`);
   const missing = [...pairs].filter((p) => !collectionGroupFields.has(p)).sort();
   assert.deepEqual(missing, [], `firestore.indexes.json is missing: ${missing.join(', ')}`);
+});
+
+/** Every collection-group query that also asks for an order, with its field names resolved. */
+function orderedQueries() {
+  const text = readFileSync(join(repo, 'backend/src/paidMediaRefundRevoke.js'), 'utf8');
+  const names = new Map();
+  for (const m of text.matchAll(/const\s+([A-Z][A-Z0-9_]*_FIELD)\s*=\s*'([^']+)'/g)) names.set(m[1], m[2]);
+  const out = [];
+  for (const m of text.matchAll(/collectionId:\s*'([^']+)'[\s\S]{0,400}?fieldPath:\s*'([^']+)'[\s\S]{0,400}?orderByFieldPath:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*))/g)) {
+    const order = m[3] || names.get(m[4]);
+    assert.ok(order, `unknown order field constant ${m[4]}`);
+    out.push({ collection: m[1], equality: m[2], order });
+  }
+  return out;
+}
+
+test('a collection-group query that orders has an index in the order it asks for', () => {
+  // Firestore answers an equality-plus-order query only from a composite index with exactly those
+  // fields in that order. A single-field entry is not enough, and the failure mode is
+  // FAILED_PRECONDITION on the real project while every unit test passes.
+  const queries = orderedQueries();
+  assert.ok(queries.length >= 1, 'expected to find the ordered sweep query');
+  for (const query of queries) {
+    const match = (indexes.indexes || []).find((i) => String(i.queryScope).toUpperCase() === 'COLLECTION_GROUP'
+      && i.collectionGroup === query.collection
+      && (i.fields || [])[0]?.fieldPath === query.equality
+      && (i.fields || [])[1]?.fieldPath === query.order);
+    assert.ok(match, `firestore.indexes.json has no ${query.collection} collection-group index on (${query.equality}, ${query.order})`);
+    assert.deepEqual(
+      match.fields.map((f) => `${f.fieldPath}:${String(f.order).toUpperCase()}`),
+      [`${query.equality}:ASCENDING`, `${query.order}:ASCENDING`],
+      'the index fields are in the order the query asks for'
+    );
+  }
 });
 
 test('the indexes file is wired into firebase.json', () => {

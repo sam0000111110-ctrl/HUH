@@ -23,6 +23,18 @@ import { deleteStorageObject } from './paidMediaTakedown.js';
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
 /**
+ * The marker a message carries while it still owes a revocation.
+ *
+ * A collection-group query cannot ask for "a non-empty array", so the message carries a plain string
+ * state instead: PENDING while any delivered copy is still there, CLEARED once every one is gone. The
+ * sweep reads only PENDING, which is how it finds the messages a refund left unfinished.
+ */
+export const UNLOCK_REVOKE_PENDING = 'PENDING';
+/** When the sweep last attempted this message's copies. The sweep orders its queue by it. */
+export const UNLOCK_REVOKE_ATTEMPT_FIELD = 'unlockRevokeLastAttemptMs';
+export const UNLOCK_REVOKE_CLEARED = 'CLEARED';
+
+/**
  * Stops a delivered copy from resolving without deleting it.
  *
  * A delivered URL carries a download token, and anyone in the chat holds that URL. Deleting the
@@ -103,7 +115,8 @@ export async function revokeRefundedPaidMedia({
   chatId = null,
   messageId,
   buyerUid = null,
-  sellerUid = null
+  sellerUid = null,
+  now = () => Date.now()
 } = {}) {
   const message = String(messageId || '').trim();
   if (!message || message.includes('/')) return { revoked: false, complete: false, reason: 'INVALID_MESSAGE_ID' };
@@ -211,7 +224,16 @@ export async function revokeRefundedPaidMedia({
     try {
       await adminBridge.setDocument({
         path: `private_chats/${resolvedChatId}/messages/${message}`,
-        fields: { unlockRevoked: true, unlockRevokePendingPaths: failedObjects },
+        fields: {
+          unlockRevoked: true,
+          unlockRevokePendingPaths: failedObjects,
+          // What the sweep scans for: this message still owes a revocation until every copy is gone.
+          unlockRevokePendingState: failedObjects.length > 0 ? UNLOCK_REVOKE_PENDING : UNLOCK_REVOKE_CLEARED,
+          // This call was an attempt, so it takes its place at the back of the sweep's queue. The
+          // field is written here rather than left to the sweep because a document without it is not
+          // in an ordered query at all.
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: now()
+        },
         merge: true
       });
       flagWritten = true;
@@ -250,7 +272,8 @@ export async function retryPendingPaidMediaRevocations({
   adminBridge,
   fetchImpl = globalThis.fetch,
   chatId,
-  messageId
+  messageId,
+  now = () => Date.now()
 } = {}) {
   const message = String(messageId || '').trim();
   const chat = String(chatId || '').trim();
@@ -271,6 +294,20 @@ export async function retryPendingPaidMediaRevocations({
         .filter((path) => messageBoundPath(path, { chatId: chat, sellerUid: sellerOfMessage, messageId: message }))
     : [];
   if (pending.length === 0) {
+    // A message marked PENDING with nothing left to remove is finished, and it has to stop being
+    // findable: leaving the marker on it makes the sweep read the same dead row forever.
+    if (
+      messageFields.unlockRevokePendingState === UNLOCK_REVOKE_PENDING &&
+      messageRes && messageRes.exists && typeof adminBridge.setDocument === 'function'
+    ) {
+      await adminBridge
+        .setDocument({
+          path: `private_chats/${chat}/messages/${message}`,
+          fields: { unlockRevokePendingState: UNLOCK_REVOKE_CLEARED },
+          merge: true
+        })
+        .catch(() => {});
+    }
     return { retried: 0, removedObjects: [], failedObjects: [], complete: true, reason: 'NOTHING_PENDING' };
   }
   let bucket = '';
@@ -302,10 +339,118 @@ export async function retryPendingPaidMediaRevocations({
     await adminBridge
       .setDocument({
         path: `private_chats/${chat}/messages/${message}`,
-        fields: { unlockRevokePendingPaths: complete ? [] : [...new Set(failedObjects)] },
+        fields: {
+          unlockRevokePendingPaths: complete ? [] : [...new Set(failedObjects)],
+          unlockRevokePendingState: complete ? UNLOCK_REVOKE_CLEARED : UNLOCK_REVOKE_PENDING,
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: now()
+        },
         merge: true
       })
       .catch(() => {});
   }
   return { retried: pending.length, removedObjects, failedObjects, complete };
+}
+
+/**
+ * Finishes the revocations that refunds could not.
+ *
+ * `revokeRefundedPaidMedia` records what it could not delete and retries it on the next refund call
+ * for that message, which may never come: the buyer has been paid, the bubble is gone, and the copy
+ * they were handed stays readable. This pass finds those messages on its own schedule, retries their
+ * copies, and leaves a message on the list until every copy is gone. It moves no money and refunds
+ * nothing; it finishes an obligation the refund already created.
+ *
+ * The batch bounds the work in one pass, not the query: the query returns every message marked
+ * PENDING, which is the set that should be small, and the batch is what keeps a bad day from turning
+ * into an unbounded loop of Storage calls.
+ */
+export async function sweepPendingPaidMediaRevocations({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  batchSize = 50,
+  now = () => Date.now()
+} = {}) {
+  const empty = { ok: false, queued: 0, scanned: 0, retried: 0, removed: 0, failed: 0, stillPending: 0, errors: [] };
+  if (!adminBridge || typeof adminBridge.queryCollectionGroupPaths !== 'function') {
+    return { ...empty, reason: 'NO_BRIDGE' };
+  }
+  let paths = [];
+  try {
+    // Ordered by the last attempt, so the batch walks the queue instead of retrying the same stuck
+    // message: a copy that will not delete stays PENDING, and an unordered query returns it first
+    // every pass, which starves everything behind it. The index in firestore.indexes.json covers
+    // this shape (equality on the state, ascending on the attempt time).
+    const found = await adminBridge.queryCollectionGroupPaths({
+      collectionId: 'messages',
+      fieldPath: 'unlockRevokePendingState',
+      equalsValue: UNLOCK_REVOKE_PENDING,
+      orderByFieldPath: UNLOCK_REVOKE_ATTEMPT_FIELD,
+      orderDirection: 'ASCENDING'
+    });
+    paths = Array.isArray(found?.paths) ? found.paths.filter((path) => typeof path === 'string' && path) : [];
+  } catch (err) {
+    return { ...empty, reason: 'QUERY_FAILED', error: String((err && err.message) || err) };
+  }
+
+  const batch = paths.slice(0, Math.max(1, Number(batchSize) || 50));
+  let retried = 0;
+  let removed = 0;
+  let failed = 0;
+  let stillPending = 0;
+  const errors = [];
+  for (const path of batch) {
+    const parts = String(path).split('/');
+    if (parts.length !== 4 || parts[0] !== 'private_chats' || parts[2] !== 'messages') {
+      // Reported rather than skipped: a path the sweep cannot read is a copy nobody is chasing.
+      errors.push({ path, error: 'NOT_A_CHAT_MESSAGE' });
+      continue;
+    }
+    const result = await retryPendingPaidMediaRevocations({
+      adminBridge,
+      fetchImpl,
+      chatId: parts[1],
+      messageId: parts[3],
+      // One clock for the whole pass: the retry's own stamp and the sweep's must not disagree, or a
+      // test that pins the clock orders by a value it did not choose.
+      now
+    }).catch((err) => ({ retried: 0, removedObjects: [], failedObjects: [], complete: false, error: String((err && err.message) || err) }));
+    // Stamped after the retry, success or failure: this is what moves a failed message to the back
+    // of the queue instead of letting it hold the front. The stamp is fairness, not the obligation,
+    // so a stamp that cannot be written is reported and the pass carries on.
+    if (typeof adminBridge.setDocument === 'function') {
+      try {
+        await adminBridge.setDocument({
+          path,
+          fields: { [UNLOCK_REVOKE_ATTEMPT_FIELD]: now() },
+          merge: true
+        });
+      } catch (err) {
+        errors.push({ path, error: 'STAMP_FAILED', detail: String((err && err.message) || err) });
+      }
+    }
+    retried += Number(result.retried || 0);
+    const removedHere = Array.isArray(result.removedObjects) ? result.removedObjects : [];
+    const failedHere = Array.isArray(result.failedObjects) ? result.failedObjects : [];
+    removed += removedHere.length;
+    failed += failedHere.length;
+    if (result.complete) continue;
+    stillPending += 1;
+    // Per object, so a log line names what is still readable rather than a count that hides it.
+    for (const objectPath of failedHere) {
+      errors.push({ path: `${parts[1]}/${parts[3]}`, objectPath, error: 'DELETE_FAILED' });
+    }
+    if (result.error) errors.push({ path: `${parts[1]}/${parts[3]}`, error: result.error });
+  }
+
+  return {
+    ok: true,
+    queued: paths.length,
+    scanned: batch.length,
+    retried,
+    removed,
+    failed,
+    stillPending,
+    errors: errors.slice(0, 10),
+    atMs: now()
+  };
 }
