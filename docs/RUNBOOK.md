@@ -37,6 +37,9 @@ in the repo or in chat.
 - Do: restart the backend after the database is back. Never run `npm run migrate` during an incident unless the incident is a failed migration.
 - Restore: `docs/BACKUP_AND_RESTORE.md`. A restore has never been drilled on the real host (the doc has the drill steps).
 
+## Running the backend suite locally
+- A full-suite run gets a database created for that run, never a shared scratch one: a run that is killed mid-file leaves rows behind, and the next run then fails on them (a payout bank reference already used, a balance off by a reservation) in tests that were never at fault.
+
 ## Payments
 - Know: HuhMoneyRoutesRateLimited, HuhAppCheckRejectingMoney, a user says coins are missing, or the admin ledger alerts list (abuse detection, `paymentsMonitor.js`) shows new rows.
 - First action when money looks wrong: stop the source. Set the relevant flag to false (`PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`, `SUBSCRIPTIONS_ENABLED`) and restart. Do not edit ledger rows by hand: the ledger is append-only and has an immutability trigger.
