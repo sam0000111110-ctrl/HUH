@@ -3122,7 +3122,12 @@ export function createCallServer({
           const reports = await activeLedger.listModerationReports(status, page);
           return sendJson(res, 200, {
             reports,
-            nextCursor: nextAdminCursor(reports, { limit: page.limit, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id })
+            nextCursor: nextAdminCursor(reports, {
+              limit: page.limit,
+              tsOf: (r) => r.createdAtMs,
+              idOf: (r) => r.id,
+              tierOf: (r) => (r.lowTrust ? 0 : 1)
+            })
           });
         }
 
