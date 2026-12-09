@@ -12,6 +12,7 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 import { normaliseChatImage, sniffMediaType } from './imageNormalise.js';
+import { inspectMp4Structure } from './mp4Structure.js';
 
 export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
 export const PAID_MEDIA_PREFIX = 'paid_media/';
@@ -175,7 +176,22 @@ export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.
  */
 export function deliverablePaidMediaBytes(bytes) {
   const mediaType = sniffMediaType(bytes);
-  if (mediaType === 'mp4') return { mediaType, bytes };
+  if (mediaType === 'mp4') {
+    // A video rendition is copied rather than rebuilt, so the container is the only thing that can
+    // be checked: a file cut in the middle of a box, or one whose header says mp4 and whose body is
+    // something else, used to be copied and handed to a buyer who had paid for it. This is the same
+    // decision the pre-charge check makes, because it is the same function.
+    const structure = inspectMp4Structure(bytes);
+    if (!structure.ok) {
+      throw new CallEngineError(
+        'MEDIA_NOT_DELIVERABLE',
+        'تعذر تسليم المحتوى لأن ملف الفيديو غير صالح. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+        422,
+        { reason: structure.code }
+      );
+    }
+    return { mediaType, bytes };
+  }
   const normalised = normaliseChatImage(bytes);
   if (!normalised.ok) {
     throw new CallEngineError(

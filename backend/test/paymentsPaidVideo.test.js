@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { buildMinimalMp4 } from '../src/mp4Structure.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { resolveVideoConfig } from '../src/paidVideo.js';
@@ -45,6 +46,10 @@ function start({ env = {}, docs = videoDoc(), meta = null } = {}) {
     tokenVerifier: async (t) => tokens[t] || null,
     firebaseAdminBridge: adminBridge,
     fetchImpl: async (url) => {
+      // The unlock route reads the rendition's bytes before it charges, so the fixture serves a
+      // real container: a video the delivery step could not hand over is refused before the money
+      // moves, and a fake object here would be answering "this is not a playable mp4".
+      if (String(url).includes('alt=media')) return new Response(buildMinimalMp4(), { status: 200 });
       if (url.includes('storage.googleapis.com')) {
         const path = decodeURIComponent(url.split('/o/')[1] || '');
         gets.push(path);

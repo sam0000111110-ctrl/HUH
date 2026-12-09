@@ -2,6 +2,7 @@ import test from 'node:test';
 import { JPEG_1X1, fetchServingBytes } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { buildMinimalMp4 } from '../src/mp4Structure.js';
 import { CallEngineError } from '../src/callEngine.js';
 import {
   parseStorageDownloadUrl,
@@ -32,7 +33,10 @@ const DIRTY_JPEG = (() => {
   header.writeUInt16BE(payload.length + 2, 2);
   return Buffer.concat([CLEAN_JPEG.subarray(0, 2), header, payload, CLEAN_JPEG.subarray(2)]);
 })();
-const MP4_BYTES = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypmp42', 'latin1'), Buffer.alloc(8)]);
+// A whole, well-formed container. A header-only stub used to be enough here; now the delivery walks
+// the boxes before it copies a rendition, so a stub that declares more bytes than it holds is a
+// truncated video and is refused.
+const MP4_BYTES = buildMinimalMp4();
 
 test('download URL parse/build round-trips bucket and object path', () => {
   const parsed = parseStorageDownloadUrl(`${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=tok1`);
