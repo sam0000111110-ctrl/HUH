@@ -54,10 +54,11 @@ service cloud.firestore {
     // A MISSING directMessagePermission is deliberately open. Sam chose "a new account accepts
     // messages from everyone, and the user closes it themselves", so a document that predates the
     // field carries the product default. This is the one place in this file where failing open is
-    // faithful to intent rather than a hole - and both account-creation paths write the field
-    // (FirestoreChatService.syncUserOnSignIn, ledgerStore._ensureUserSync), so missing is a legacy
-    // state, not the normal one. A value that is not one of the four refuses: garbage is corruption,
-    // not a default.
+    // faithful to intent rather than a hole: missing IS the product default, and that is the whole
+    // justification. The app writes the field at signup (FirestoreChatService.syncUserOnSignIn sets
+    // PUBLIC/EVERYONE) and the user changes it from there; no backend code writes it to Firestore,
+    // so a document without it is the default, not a hole someone forgot to fill.
+    // A value that is not one of the four refuses: garbage is corruption, not a default.
     function canReceiveDirectMessage(recipientId) {
       let profile = get(/databases/$(database)/documents/users/$(recipientId));
       let isAcceptedFriend =
@@ -345,6 +346,13 @@ service cloud.firestore {
         // sender could add a third party to their own message and that party could read the chat.
         request.resource.data.participantIds.size() == 2 &&
         request.resource.data.participantIds.hasAll([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        // hasAll alone is not the pair: with senderId == recipientId the two-element check is
+        // satisfied by [senderId, anybody], and canReceiveDirectMessage would then read the
+        // sender's own document. So the list has to hold exactly the two named ids, and a message
+        // may not name its own sender as the recipient - the injection this closes put a third
+        // party in participantIds, which is the read authorization, and let them read it.
+        request.resource.data.participantIds.hasOnly([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        request.resource.data.senderId != request.resource.data.recipientId &&
         request.auth.uid in request.resource.data.participantIds &&
         request.resource.data.recipientId is string &&
         request.resource.data.recipientId in request.resource.data.participantIds &&
