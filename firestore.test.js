@@ -474,12 +474,31 @@ test("Private chat media fields are immutable and only recipientId can unlock me
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const msgRef = (db) => db.collection("private_chats").doc("alice_123_bob_456").collection("messages").doc("paid_1");
 
-  await assertSucceeds(
+  // A message carries no image of its own: the image lives in the sender-only protected document
+  // until the delivery step copies it to delivered_paid/ after the charge, and that copy is made by
+  // the backend. This used to be the legitimate write - a message priced at 50 carrying a data URI -
+  // and it is exactly the write a modified client would use to hand the recipient an image that was
+  // never priced, never scored and never charged.
+  await assertFails(
     msgRef(aliceDb).set({
       senderId: ALICE_UID,
       recipientId: BOB_UID,
       participantIds: [ALICE_UID, BOB_UID],
       mediaUri: "data:image/jpeg;base64,abc",
+      mediaPriceCoins: 50,
+      isUnlocked: false,
+      unlockProgress: 0.0,
+      timestamp: Date.now(),
+    })
+  );
+
+  // The same listing without the field is still creatable: the paid message is the price, the
+  // flags and the delivery state, and the image arrives on it from the server later.
+  await assertSucceeds(
+    msgRef(aliceDb).set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
       mediaPriceCoins: 50,
       isUnlocked: false,
       unlockProgress: 0.0,
@@ -1314,4 +1333,34 @@ test("A private message is allowed or refused by the recipient's own DM settings
   await testEnv.clearFirestore();
   await seed({ settings: {}, withRecipient: false });
   await assertFails(send());
+});
+
+test("A random-chat message carries no image of its own either", async () => {
+  // The same rule as the private chat, in the other messages block. Nothing in the shipped app
+  // writes `mediaUri` here - FirestoreChatService.sendMessage builds senderId, senderName, text,
+  // timestamp, status and an optional translatedText, and the reader model has no such field - so
+  // the refusal closes a shape no honest client uses. This is its own case rather than a line inside
+  // the ownership test, so a failure names the behaviour that broke.
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = Date.now();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("matches").doc("match_media").set({
+      participantIds: [ALICE_UID, BOB_UID],
+      chatType: "VIDEO",
+      status: "ACTIVE",
+      createdAt: now,
+    });
+  });
+  const message = (extra) => ({
+    senderId: ALICE_UID,
+    senderName: "Alice",
+    text: "look",
+    timestamp: now,
+    ...extra
+  });
+  const ref = (db, id) => db.collection("matches").doc("match_media").collection("messages").doc(id);
+
+  await assertFails(ref(aliceDb, "with_media").set(message({ mediaUri: "data:image/jpeg;base64,abc" })));
+  await assertSucceeds(ref(aliceDb, "text_only").set(message({})));
 });

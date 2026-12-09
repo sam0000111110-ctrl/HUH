@@ -329,6 +329,12 @@ service cloud.firestore {
           request.resource.data.text is string &&
           request.resource.data.text.size() >= 1 &&
           request.resource.data.text.size() <= 2000 &&
+          // A random-chat message is text only, for the same reason a private one is: an image on a
+          // message is a client write with no price and no scoring behind it. Nothing in the shipped
+          // app writes this field here - FirestoreChatService.sendMessage builds senderId, senderName,
+          // text, timestamp, status and an optional translatedText and nothing else - so the refusal
+          // closes a shape no honest client uses.
+          !request.resource.data.keys().hasAny(['mediaUri']) &&
           request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds;
         allow update, delete: if isAdmin();
       }
@@ -387,6 +393,12 @@ service cloud.firestore {
         (!request.resource.data.keys().hasAny(['isUnlocked']) || request.resource.data.isUnlocked == false) &&
         !request.resource.data.keys().hasAny(['unlockRevoked']) &&
         (!request.resource.data.keys().hasAny(['deleted']) || request.resource.data.deleted == false) &&
+        // A message carries no image of its own. `mediaUri` on a message is a client write: a
+        // modified client can point it at any object the chat prefix makes readable, with no price,
+        // no protected document and no scoring behind it. The only image the app shows on a message
+        // is the one the delivery step copies to delivered_paid/ after the charge, and that copy is
+        // made by the backend with the admin SDK, which these rules do not apply to.
+        !request.resource.data.keys().hasAny(['mediaUri']) &&
         // A paid listing is created unpaid: priced, and with nothing recorded about delivery.
         (!request.resource.data.keys().hasAny(['hasPaidMedia']) ||
          request.resource.data.hasPaidMedia == false ||
