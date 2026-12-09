@@ -451,44 +451,48 @@ jobs:
               sys.exit(1)
           print('No substring test of the paid-media marker outside ' + str(allowed) + '.')
           PY
-      - name: The withdrawal floor has no numeric fallback at its call site (H161)
+      - name: The withdrawal floor is not a numeric literal at its call site (H161)
         run: |
           set -euo pipefail
           # The payout dialog decides three things from one number: the sentence it shows, the amount
           # it prefills and the minimum it refuses under. #729 moved all three onto
           # `payoutFloorCoins(minPayoutCoins)` (ui/screens/PayoutFloor.kt), whose bundled 500 is the
           # fallback for a server that published nothing. The unit test pins that function; it cannot
-          # see the call site, so this guards the one regression a unit test cannot catch: a literal
-          # fallback written back in at the dialog - `minPayoutCoins ?: 500` - which compiles, passes
-          # the test, and disagrees with the published floor.
+          # see the call site, so this guards the two regressions a unit test cannot catch: a literal
+          # fallback written back in at the dialog (`minPayoutCoins ?: 500`), and the original defect
+          # itself, the entered amount compared against a literal (`coins < 500`).
           #
-          # The pattern is narrow on purpose: a numeric literal counts only as the fallback of the
-          # floor itself (`minPayoutCoins ?: 500`, `payoutFloor ?: 500`). A bare `?: 500` anywhere in
-          # the file is not a failure - `amountInput.toIntOrNull() ?: 0` in the same dialog is
-          # legitimate - and a check that goes red on good code costs more than the gap it closes.
-          # The comparison shape (`coins < 500`) is deliberately not covered for the same reason:
-          # `coins > 0` is a legitimate guard, so anchoring that shape needs more than a regex over
-          # the file. This proves nothing about the composable wiring either; it only refuses the
-          # literal that #729 removed.
+          # Both patterns are narrow on purpose. A numeric literal counts only as the fallback of the
+          # floor itself, and only as the right-hand side of a `<` on `coins`. A bare `?: 500`
+          # anywhere in the file is not a failure - `amountInput.toIntOrNull() ?: 0` in the same
+          # dialog is legitimate - and a check that goes red on good code costs more than the gap it
+          # closes. The remaining comparison shapes are a known blind spot, recorded rather than
+          # guessed at: `coins > 0` is a legitimate guard, so `>`, `<=`, `>=` and a literal on the
+          # left (`500 > coins`) are not checked. This proves nothing about the composable wiring
+          # either; it only refuses the literals #729 removed.
           python3 - <<'PY'
           import pathlib
           import re
           import sys
 
           target = pathlib.Path('app/src/main/java/com/example/ui/screens/AgenciesScreen.kt')
-          floor_fallback = re.compile(r'(minPayoutCoins|payoutFloor[A-Za-z]*)\s*\?:\s*\d')
+          patterns = [
+              ('a numeric fallback on the withdrawal floor', re.compile(r'(minPayoutCoins|payoutFloor[A-Za-z]*)\s*\?:\s*\d')),
+              ('the entered amount compared against a literal', re.compile(r'coins\s*<\s*\d+')),
+          ]
           offenders = []
           for number, line in enumerate(target.read_text(encoding='utf-8').splitlines(), 1):
               stripped = line.strip()
               if stripped.startswith('//') or stripped.startswith('*') or stripped.startswith('/*'):
                   continue
-              if floor_fallback.search(line):
-                  offenders.append(f'{target}:{number}: {stripped}')
+              for what, pattern in patterns:
+                  if pattern.search(line):
+                      offenders.append(f'{target}:{number}: {what}: {stripped}')
           if offenders:
-              print('::error::The withdrawal floor has a numeric fallback at its call site; the floor comes from the published number (see PayoutFloor.kt).')
+              print('::error::The withdrawal floor is a numeric literal at its call site; it comes from the published number (see PayoutFloor.kt).')
               print('\n'.join(offenders))
               sys.exit(1)
-          print('No numeric fallback on the withdrawal floor in ' + str(target) + '.')
+          print('No numeric floor literal in ' + str(target) + '.')
           PY
       - name: Change impact
         if: github.event_name == 'pull_request'
