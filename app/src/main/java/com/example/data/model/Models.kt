@@ -33,7 +33,9 @@ data class UserProfile(
     val isAgent: Boolean = false,
     val isAdmin: Boolean = false,
     val adminRole: String = "NONE", // NONE, SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN, AGENCY_MANAGER
-    val status: String = "ACTIVE", // ACTIVE, SUSPENDED, BANNED
+    // Blank means nobody has claimed a status for this account yet. This used to default to
+    // "ACTIVE", which made a profile that never received a status look like an active account.
+    val status: String = "", // ACTIVE, SUSPENDED, BANNED, DELETED; blank = unknown
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
     val agentCommissionPercent: Int = 20,
@@ -620,4 +622,38 @@ data class ModerationReportDoc(
     @ServerTimestamp var createdAt: Timestamp? = null
 )
 
+/**
+ * The one place that decides what an account status means.
+ *
+ * A status that is missing is unknown, and unknown is not allowed: an account is only open when
+ * something said ACTIVE in so many words. Two reads used to answer this differently - a Firestore
+ * mapping that wrote "ACTIVE" over a blank remote value, and two gates that read a blank status as
+ * ACTIVE - so a profile that never carried a status could pass as an active account.
+ */
+object AccountStatus {
+    const val ACTIVE = "ACTIVE"
+    const val SUSPENDED = "SUSPENDED"
+    const val BANNED = "BANNED"
+    const val DELETED = "DELETED"
 
+    /** What an account has when nobody claimed a status. Never a real state. */
+    const val UNKNOWN = ""
+
+    /**
+     * Blank remote keeps the local value only when that local value came from a real remote status
+     * earlier. It never invents ACTIVE, and a blank remote with no local copy stays unknown.
+     */
+    fun resolve(remote: String?, local: String?): String {
+        val fromRemote = remote?.trim().orEmpty()
+        if (fromRemote.isNotEmpty()) return fromRemote.uppercase()
+        val fromLocal = local?.trim().orEmpty()
+        return if (fromLocal.isNotEmpty()) fromLocal.uppercase() else UNKNOWN
+    }
+
+    /** Only an explicit ACTIVE opens the app. Blank, null and any unrecognised value do not. */
+    fun isActive(status: String?): Boolean = status?.trim()?.uppercase() == ACTIVE
+
+    /** The states that keep an account out, read from a status that may be blank. */
+    fun isBlocked(status: String?): Boolean =
+        status?.trim()?.uppercase() in setOf(SUSPENDED, BANNED, DELETED)
+}

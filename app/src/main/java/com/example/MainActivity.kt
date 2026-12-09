@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.calls.IncomingCallBus
+import com.example.data.model.AccountStatus
 import com.example.data.remote.BackendPlatformApi
 import com.example.ui.AyerViewModel
 import com.example.ui.MainScreen
@@ -257,10 +258,12 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
                 }
             }
 
-            val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
+            // Unknown is not allowed on a security field. This used to read a missing status as
+            // ACTIVE, so a profile that arrived without one walked straight into the app.
+            val accountStatus = AccountStatus.resolve(userProfile?.status, null)
             val canEnterMain = userProfile?.ageVerified == true &&
                 userProfile?.underageLocked != true &&
-                accountStatus !in setOf("SUSPENDED", "BANNED", "DELETED")
+                AccountStatus.isActive(accountStatus)
             // The flow starts with an empty profile, so "not loaded yet" is a blank uid. Without
             // this, a verified user saw the age-verification gate on every cold start until the
             // document arrived, and an offline start left them there with nothing to do.

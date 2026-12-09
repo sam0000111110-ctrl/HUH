@@ -41,7 +41,7 @@ data class BackendUserDto(
     val ageVerificationStatus: String = "UNVERIFIED",
     val isAdmin: Boolean = false,
     val adminRole: String = "NONE",
-    val status: String = "ACTIVE",
+    val status: String = "", // blank = the server made no claim; see AccountStatus
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
     val isAgent: Boolean = false,

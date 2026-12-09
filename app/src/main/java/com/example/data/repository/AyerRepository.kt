@@ -14,6 +14,7 @@ import com.example.data.local.CallDao
 import com.example.data.local.PendingWriteDao
 import com.example.data.local.TransactionDao
 import com.example.data.local.UserDao
+import com.example.data.model.AccountStatus
 import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.AppNotification
 import com.example.data.model.CoinPackage
@@ -667,7 +668,7 @@ open class AyerRepository(
                 isAgent = remoteDoc.isAgent,
                 isAdmin = remoteDoc.isAdmin,
                 adminRole = remoteDoc.adminRole.ifBlank { localExisting?.adminRole ?: "NONE" },
-                status = remoteDoc.status.ifBlank { localExisting?.status ?: "ACTIVE" },
+                status = AccountStatus.resolve(remoteDoc.status, localExisting?.status),
                 statusReason = remoteDoc.statusReason ?: localExisting?.statusReason,
                 underageLocked = remoteDoc.underageLocked || (localExisting?.underageLocked == true),
                 agentCommissionPercent = remoteDoc.agentCommissionPercent,

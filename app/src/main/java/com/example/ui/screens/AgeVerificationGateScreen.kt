@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.data.model.AccountStatus
 import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.UserProfile
 import com.example.ui.theme.AyerCyan
@@ -67,10 +68,12 @@ fun AgeVerificationGateScreen(
     onSubmitAgeVerification: (dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
-    val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
-    val isBanned = accountStatus == "BANNED"
-    val isSuspended = accountStatus == "SUSPENDED"
-    val isDeleted = accountStatus == "DELETED"
+    val accountStatus = AccountStatus.resolve(userProfile?.status, null)
+    // These three still select the blocked copy for each state. They read the same constants
+    // isBlocked reads, so a state cannot block entry on one screen and lose its screen here.
+    val isBanned = accountStatus == AccountStatus.BANNED
+    val isSuspended = accountStatus == AccountStatus.SUSPENDED
+    val isDeleted = accountStatus == AccountStatus.DELETED
     val isUnderageLocked = userProfile?.underageLocked == true ||
         userProfile?.ageVerificationStatus == "REJECTED_UNDERAGE" ||
         ageSubmission?.status == "REJECTED_UNDERAGE"
