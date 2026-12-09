@@ -16,7 +16,9 @@ export async function cascadeConfirmedChatMediaViolation({
   ledger,
   chatId,
   messageId,
-  actorUid = 'system'
+  actorUid = 'system',
+  refundAllowed = true,
+  refundSkipReason = 'PAYOUTS_REVIEW_REQUIRED'
 } = {}) {
   const chat = String(chatId || '').trim();
   const message = String(messageId || '').trim();
@@ -33,15 +35,41 @@ export async function cascadeConfirmedChatMediaViolation({
     }
   }
 
+  const removal = {
+    removed: true,
+    alreadyRemoved: Boolean(removed?.alreadyRemoved),
+    removedObjects: removed?.removedObjects || []
+  };
+
+  // Removing the content is moderation's call; moving the money is not. A caller without the refund
+  // permission still removes the image, and the answer carries the money it did not move: the buyer
+  // count and the coins that a confirmation would refund, read from the same rows the sweep reads.
+  if (!refundAllowed) {
+    const refundPreview = typeof ledger.previewTakenDownPaidMedia === 'function'
+      ? await ledger.previewTakenDownPaidMedia({ messageId: message, sellerUid: removed?.sellerUid || null })
+        .catch(() => null)
+      : null;
+    return {
+      ...removal,
+      refundSkipped: refundSkipReason,
+      refundPreview,
+      refundedBuyers: 0,
+      refundedCoins: 0,
+      // The buyers in the preview are exactly the ones this confirmation did not pay, so they are
+      // owed, not zero: answering 0 next to a preview that names them would contradict itself.
+      owedBuyers: refundPreview ? refundPreview.wouldRefundBuyers : 0,
+      owedCoins: refundPreview ? refundPreview.wouldRefundCoins : 0,
+      sweep: null
+    };
+  }
+
   const swept = await ledger.refundTakenDownPaidMedia({
     messageId: message,
     sellerUid: removed?.sellerUid || null,
     actorUid
   });
   return {
-    removed: true,
-    alreadyRemoved: Boolean(removed?.alreadyRemoved),
-    removedObjects: removed?.removedObjects || [],
+    ...removal,
     refundedBuyers: swept.refunds.length,
     refundedCoins: swept.refunds.reduce((total, row) => total + (Number(row.refundedCoins) || 0), 0),
     owedBuyers: swept.owed.length,

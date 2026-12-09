@@ -59,6 +59,8 @@ export async function resolveChatMediaReview({
   sellerUid = '',
   ledger = null,
   actorUid = 'system',
+  refundAllowed = true,
+  refundSkipReason = 'PAYOUTS_REVIEW_REQUIRED',
   nowMs = Date.now()
 } = {}) {
   const ids = chatMediaIdsFromDetails(details);
@@ -88,7 +90,8 @@ export async function resolveChatMediaReview({
     let cascade = null;
     if (ledger) {
       cascade = await cascadeConfirmedChatMediaViolation({
-        adminBridge, fetchImpl, ledger, chatId: ids.chatId, messageId: ids.messageId, actorUid
+        adminBridge, fetchImpl, ledger, chatId: ids.chatId, messageId: ids.messageId, actorUid,
+        refundAllowed, refundSkipReason
       }).catch((err) => ({ removed: false, reason: 'CASCADE_FAILED', error: String(err?.message || err) }));
     }
     const deleted = objectPath ? await removeUpload({ adminBridge, fetchImpl, bucket, objectPath }) : false;
