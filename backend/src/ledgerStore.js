@@ -1558,6 +1558,19 @@ export class MemoryLedgerStore {
    * in memory. The values are the same two the write path uses: the subscription view's `active`
    * and the stored badge level.
    */
+  /**
+   * Every account's status, paged. The backfill that writes `status` onto the user document walks
+   * this rather than writing a blanket ACTIVE: an account suspended before the field existed holds
+   * SUSPENDED here, and a blanket write would put the lie back that the field exists to remove.
+   */
+  async listUserStatuses({ limit = 500, offset = 0 } = {}) {
+    return this._withLock(() => {
+      const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
+      const page = uids.slice(Number(offset) || 0, (Number(offset) || 0) + (Number(limit) || 500));
+      return page.map((uid) => ({ uid, status: String(this.users.get(uid)?.status || 'ACTIVE').toUpperCase() }));
+    });
+  }
+
   async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
     return this._withLock(() => {
       const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
@@ -6633,6 +6646,18 @@ export class PostgresLedgerStore {
   }
 
   /** Every account's two entitlement values, one page at a time, for the claims backfill. */
+  // Postgres twin of the memory store's listUserStatuses: the column carries a CHECK, so a row is
+  // always one of the three words the client parses.
+  async listUserStatuses({ limit = 500, offset = 0 } = {}) {
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `SELECT uid, status FROM users WHERE uid <> $1 ORDER BY uid LIMIT $2 OFFSET $3`,
+        [PLATFORM_TREASURY_UID, Number(limit) || 500, Number(offset) || 0]
+      );
+      return res.rows.map((r) => ({ uid: r.uid, status: String(r.status || 'ACTIVE').toUpperCase() }));
+    });
+  }
+
   async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
     return this._withTx(async (c) => {
       const res = await c.query(
