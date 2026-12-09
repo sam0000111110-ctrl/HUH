@@ -119,9 +119,9 @@ fun AgenciesScreen(
     val context = LocalContext.current
     DisposableEffect(Unit) {
         val activity = SecurityUtils.findActivity(context)
-        SecurityUtils.setScreenCaptureProtection(activity, true)
+        ScreenCapture.acquire(activity)
         onDispose {
-            SecurityUtils.setScreenCaptureProtection(activity, false)
+            ScreenCapture.release()
         }
     }
 

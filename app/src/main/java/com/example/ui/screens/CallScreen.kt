@@ -205,9 +205,9 @@ fun CallScreen(
     // Properly dispose call & hardware resources and enforce FLAG_SECURE while CallScreen is active
     DisposableEffect(Unit) {
         val activity = com.example.util.SecurityUtils.findActivity(callContext)
-        com.example.util.SecurityUtils.setScreenCaptureProtection(activity, true)
+        ScreenCapture.acquire(activity)
         onDispose {
-            com.example.util.SecurityUtils.setScreenCaptureProtection(activity, false)
+            ScreenCapture.release()
             try {
                 currentDisposeCallResources()
             } catch (e: Throwable) {

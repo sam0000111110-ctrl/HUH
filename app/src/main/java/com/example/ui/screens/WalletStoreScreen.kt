@@ -78,9 +78,9 @@ fun WalletStoreScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) {
         val activity = com.example.util.SecurityUtils.findActivity(context)
-        com.example.util.SecurityUtils.setScreenCaptureProtection(activity, true)
+        ScreenCapture.acquire(activity)
         onDispose {
-            com.example.util.SecurityUtils.setScreenCaptureProtection(activity, false)
+            ScreenCapture.release()
         }
     }
     LaunchedEffect(Unit) {
