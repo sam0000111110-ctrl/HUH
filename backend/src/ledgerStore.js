@@ -724,6 +724,7 @@ export class MemoryLedgerStore {
         isAdmin: isTreasury,
         adminRole: isTreasury ? 'SUPER_ADMIN' : 'NONE',
         status: 'ACTIVE',
+        sessionsValidAfterMs: 0,
         statusReason: null,
         accessRevokePendingMs: null,
         statusUpdatedAtMs: null,
@@ -1546,6 +1547,24 @@ export class MemoryLedgerStore {
       const { user } = this._ensureUserSync({ uid: safeUid });
       user.accessRevokePendingMs = null;
       return { uid: safeUid, accessRevokePendingMs: null };
+    });
+  }
+
+  /**
+   * Refuses every token this account already holds, without touching the next sign-in: the gate
+   * compares a token's auth_time against this mark, and a fresh authentication is newer.
+   */
+  async markSessionsValidAfter({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: safeUid });
+      // The mark only ever moves forward. Two instances with skewed clocks, or a caller passing an
+      // older instant, would otherwise lower an existing revocation, which is the fail-open
+      // direction: the tokens it had already refused would start working again.
+      user.sessionsValidAfterMs = Math.max(Number(user.sessionsValidAfterMs || 0), Number(atMs));
+      user.updatedAtMs = this.now();
+      return { uid: safeUid, sessionsValidAfterMs: user.sessionsValidAfterMs, matched: true };
     });
   }
 
@@ -5338,6 +5357,8 @@ export class PostgresLedgerStore {
       uid: r.uid,
       displayName: r.display_name,
       email: r.email,
+      // Written at sign-out; the gate refuses a token whose auth_time is older than this.
+      sessionsValidAfterMs: Number(r.sessions_valid_after_ms || 0),
       emailVerified: r.email_verified === true,
       phoneNumber: r.phone_number || '',
       phoneVerified: r.phone_verified === true,
@@ -6186,6 +6207,21 @@ export class PostgresLedgerStore {
     if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
     await this.pool.query('UPDATE users SET access_revoke_pending_ms = NULL WHERE uid = $1', [safeUid]);
     return { uid: safeUid, accessRevokePendingMs: null };
+  }
+
+  /** The same mark on the database path: one UPDATE, no token work. */
+  async markSessionsValidAfter({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    // GREATEST for the same reason as the memory twin: a smaller write must not lower a mark that
+    // already refused tokens.
+    const res = await this.pool.query(
+      'UPDATE users SET sessions_valid_after_ms = GREATEST(sessions_valid_after_ms, $2), updated_at = NOW() WHERE uid = $1 RETURNING uid, sessions_valid_after_ms',
+      [safeUid, Number(atMs)]
+    );
+    // No row means nothing was marked: say so instead of answering with a 0 that reads like a mark.
+    if (res.rowCount === 0) return { uid: safeUid, sessionsValidAfterMs: null, matched: false };
+    return { uid: res.rows[0].uid, sessionsValidAfterMs: Number(res.rows[0].sessions_valid_after_ms || 0), matched: true };
   }
 
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
