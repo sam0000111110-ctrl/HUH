@@ -3831,8 +3831,9 @@ export function createCallServer({
    * room may still be live instead of implying it went down.
    */
   async function endStreamForModeration(args) {
+    let ended = null;
     try {
-      return await realtimeEngine.endBroadcastForModeration(args);
+      ended = await realtimeEngine.endBroadcastForModeration(args);
     } catch (err) {
       // A refusal is an answer, not a failure to close: STREAM_NOT_FOUND and FORBIDDEN keep their
       // status so a caller is told why, and only an unexpected error becomes "the room may be live".
@@ -3844,6 +3845,32 @@ export function createCallServer({
         roomCloseError: err?.code || err?.message || 'STREAM_END_FAILED'
       };
     }
+    // The room is down (or was already), so the trail gets the row here rather than in each of the
+    // six routes that end a stream for a decision: one writer, and a route cannot forget it. A
+    // failed write must not turn a closed room into an error the caller reads as "still live", so
+    // it is reported on the answer as auditError instead.
+    const closed = ended && (ended.streamEnded === true || ended.stream?.status === 'ENDED');
+    if (closed) {
+      const ledger = await getLedger();
+      try {
+        const row = await ledger.recordStreamEndedAudit({
+          actorUid: args.actorUid,
+          streamId: args.streamId,
+          details: {
+            reason: args.reason || null,
+            role: ended.stream?.endedByRole || null,
+            hostUid: ended.stream?.hostUid || null,
+            tracked: ended.tracked !== false,
+            roomEnded: ended.streamEnded === true
+          }
+        });
+        ended.streamEndAudit = row;
+      } catch (err) {
+        ended.streamEndAuditError = err?.code || err?.message || 'STREAM_END_AUDIT_FAILED';
+        console.error('[ayer-calls-backend] stream end audit failed', ended.streamEndAuditError);
+      }
+    }
+    return ended;
   }
 
   /**
