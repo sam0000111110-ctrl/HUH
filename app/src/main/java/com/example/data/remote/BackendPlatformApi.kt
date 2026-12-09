@@ -244,13 +244,25 @@ data class PaidMediaRefundRequestDto(
     val messageId: String
 )
 
+/**
+ * What happened to the copies the buyer was handed, when the refund paid out. Reported rather than
+ * thrown (backend/src/paidMediaRefundRevoke.js), because the money is already back and the buyer has
+ * to be told the file may still be reachable.
+ */
+data class PaidMediaRefundRevocationDto(
+    val revoked: Boolean = false,
+    val complete: Boolean = false,
+    val error: String? = null
+)
+
 /** The server's answer: its status, its reason and the sentence the buyer should read. */
 data class PaidMediaRefundResponseDto(
     val messageId: String? = null,
     val status: String? = null,
     val reason: String? = null,
     val message: String? = null,
-    val requestId: String? = null
+    val requestId: String? = null,
+    val revocation: PaidMediaRefundRevocationDto? = null
 )
 
 data class SendGiftRequestDto(

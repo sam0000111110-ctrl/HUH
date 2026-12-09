@@ -4141,7 +4141,20 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.requestPaidMediaRefund(friendId, messageId)
             _uiNotice.value = if (res.isSuccess) {
-                res.getOrNull() ?: msg(R.string.vm_refund_request_failed)
+                val outcome = res.getOrNull()
+                when {
+                    outcome == null -> msg(R.string.vm_refund_request_failed)
+                    // The money is back but the copy could not be withdrawn: saying only
+                    // "refunded" would tell the buyer the file is gone when it is not.
+                    outcome.status.equals("REFUNDED", ignoreCase = true) &&
+                        outcome.revocationComplete == false ->
+                        msg(R.string.vm_refund_revocation_incomplete, outcome.message)
+                    // A request waiting for a reviewer needs the id the buyer can quote.
+                    outcome.status.equals("PENDING", ignoreCase = true) &&
+                        outcome.requestId != null ->
+                        msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
+                    else -> outcome.message
+                }
             } else {
                 noticeFor(res.exceptionOrNull(), R.string.vm_refund_request_failed)
             }

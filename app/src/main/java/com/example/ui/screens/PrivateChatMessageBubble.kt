@@ -478,7 +478,7 @@ fun ChatMessageBubble(
                                                     scratchProgress = (scratchProgress + 0.05f).coerceAtMost(1f)
                                                     val wanted = (scratchProgress * PAID_MEDIA_STAGES).toInt()
                                                         .coerceIn(1, PAID_MEDIA_STAGES)
-                                                    if (scratchProgress >= wanted * 0.25f && !message.isUnlocked) {
+                                                    if (scratchProgress >= wanted * (1f / PAID_MEDIA_STAGES) && !message.isUnlocked) {
                                                         val stage = stageGate.nextRequestableStage(wanted)
                                                         if (stageGate.shouldRequest(stage)) {
                                                             onUnlock(stage) { succeeded ->

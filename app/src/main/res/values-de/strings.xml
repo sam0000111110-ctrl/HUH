@@ -503,7 +503,7 @@
     <string name="agency_account_holder">Vollständiger Name des Kontoinhabers</string>
     <string name="agency_bank_name">Name der Bank oder des Wallets</string>
     <string name="agency_iban">IBAN oder Kontonummer</string>
-    <string name="agency_err_min">Die Mindestauszahlung beträgt 500 Punkte.</string>
+    <string name="agency_err_min">Die Mindestauszahlung beträgt %1$d Punkte.</string>
     <string name="agency_err_insufficient">Dein verfügbares Guthaben reicht nicht.</string>
     <string name="agency_err_incomplete">Bitte fülle alle Bankdaten aus.</string>
     <string name="agency_submitting">Wird gesendet...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">Provisionen (%1$d)</string>
     <string name="agency_new_count">%1$d neu</string>
     <string name="agency_coins_points">%1$d Punkte</string>
-    <string name="agency_usd_equiv">≈ $%1$s (Mindestauszahlung 500 Punkte)</string>
+    <string name="agency_usd_equiv">≈ $%1$s USD</string>
     <string name="agency_withdrawable_line">Verfügbares Guthaben: %1$d Punkte (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Auszahlbares Guthaben: %1$d Punkte</string>
     <string name="agency_withdrawable_unknown">Auszahlbares Guthaben ist derzeit nicht verfügbar</string>
@@ -1358,6 +1358,9 @@
     <string name="vm_unlock_points_deducted_continue">%1$s Punkte abgezogen, weiter aufdecken für das ganze Foto</string>
     <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
     <string name="vm_refund_request_failed">Die Rückerstattung konnte nicht angefragt werden. Versuch es erneut.</string>
+    <string name="vm_refund_pending_with_id">%1$s Anfrage-ID: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">Deine Punkte sind zurück, aber die gelieferte Kopie konnte noch nicht entfernt werden. %1$s</string>
+    <string name="agency_err_min_unknown">Die Mindestauszahlung legt die Plattform fest.</string>
     <string name="report_reason_child_safety">Kinderschutz: Inhalte mit Minderjährigen oder Kindesausbeutung</string>
     <string name="vm_report_sent_child_safety">Meldung als dringender Kinderschutzfall an das Moderationsteam gesendet</string>
     <string name="lb_title">Bestenliste und Creator 🏆</string>

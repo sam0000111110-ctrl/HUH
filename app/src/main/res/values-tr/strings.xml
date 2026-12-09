@@ -503,7 +503,7 @@
     <string name="agency_account_holder">Hesap sahibinin tam adı</string>
     <string name="agency_bank_name">Banka veya cüzdan adı</string>
     <string name="agency_iban">IBAN veya hesap numarası</string>
-    <string name="agency_err_min">En az çekim 500 puandır.</string>
+    <string name="agency_err_min">Minimum çekim %1$d puandır.</string>
     <string name="agency_err_insufficient">Çekilebilir bakiyeniz yetersiz.</string>
     <string name="agency_err_incomplete">Lütfen tüm banka hesabı bilgilerini doldurun.</string>
     <string name="agency_submitting">Gönderiliyor...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">Komisyonlar (%1$d)</string>
     <string name="agency_new_count">%1$d yeni</string>
     <string name="agency_coins_points">%1$d puan</string>
-    <string name="agency_usd_equiv">≈ $%1$s (en az çekim 500 puan)</string>
+    <string name="agency_usd_equiv">≈ $%1$s USD</string>
     <string name="agency_withdrawable_line">Çekilebilir bakiye: %1$d puan (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Çekilebilir bakiye: %1$d puan</string>
     <string name="agency_withdrawable_unknown">Çekilebilir bakiye şu anda kullanılamıyor</string>
@@ -1358,6 +1358,9 @@
     <string name="vm_unlock_points_deducted_continue">%1$s puan düşüldü, fotoğrafın tamamı için kaydırmaya devam edin</string>
     <string name="vm_unlock_success">Puan düşüldü ve içerik açıldı!</string>
     <string name="vm_refund_request_failed">İade isteği gönderilemedi. Tekrar dene.</string>
+    <string name="vm_refund_pending_with_id">%1$s Talep no: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">Puanların geri geldi, ancak teslim edilen kopya henüz geri çekilemedi. %1$s</string>
+    <string name="agency_err_min_unknown">Minimum çekimi platform belirler.</string>
     <string name="report_reason_child_safety">Çocuk güvenliği: reşit olmayanları içeren içerik veya çocuk istismarı</string>
     <string name="vm_report_sent_child_safety">Bildirim, acil çocuk güvenliği vakası olarak moderasyon ekibine gönderildi</string>
     <string name="lb_title">Liderlik tablosu ve içerik üreticileri 🏆</string>

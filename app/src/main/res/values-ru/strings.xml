@@ -503,7 +503,7 @@
     <string name="agency_account_holder">Полное имя владельца счёта</string>
     <string name="agency_bank_name">Название банка или кошелька</string>
     <string name="agency_iban">IBAN или номер счёта</string>
-    <string name="agency_err_min">Минимальная выплата — 500 баллов.</string>
+    <string name="agency_err_min">Минимальная сумма вывода — %1$d баллов.</string>
     <string name="agency_err_insufficient">Недостаточно средств для вывода.</string>
     <string name="agency_err_incomplete">Заполните все данные банковского счёта.</string>
     <string name="agency_submitting">Отправка...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">Комиссии (%1$d)</string>
     <string name="agency_new_count">%1$d новых</string>
     <string name="agency_coins_points">%1$d баллов</string>
-    <string name="agency_usd_equiv">≈ $%1$s (минимум 500 баллов)</string>
+    <string name="agency_usd_equiv">≈ $%1$s USD</string>
     <string name="agency_withdrawable_line">Доступно: %1$d баллов (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Доступный баланс: %1$d баллов</string>
     <string name="agency_withdrawable_unknown">Доступный баланс сейчас недоступен</string>
@@ -1358,6 +1358,9 @@
     <string name="vm_unlock_points_deducted_continue">Списано %1$s баллов, продолжайте открывать фото</string>
     <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
     <string name="vm_refund_request_failed">Не удалось отправить запрос на возврат. Попробуй ещё раз.</string>
+    <string name="vm_refund_pending_with_id">%1$s Номер запроса: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">Баллы возвращены, но доставленную копию пока не удалось отозвать. %1$s</string>
+    <string name="agency_err_min_unknown">Минимальную сумму вывода задаёт платформа.</string>
     <string name="report_reason_child_safety">Безопасность детей: контент с участием несовершеннолетних или эксплуатация детей</string>
     <string name="vm_report_sent_child_safety">Жалоба отправлена команде модерации как срочный случай безопасности детей</string>
     <string name="lb_title">Таблица лидеров и авторы 🏆</string>
