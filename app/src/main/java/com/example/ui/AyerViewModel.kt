@@ -597,6 +597,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     internal var giftSendCall: (suspend (GiftItem) -> com.example.data.repository.AyerRepository.GiftSendResult)? = null
 
     /**
+     * Test seam for the gift's chat line, posted after the spend. The notice the buyer sees depends
+     * on whether that line published, so the seam has to exist for the duplicate case to be reachable
+     * from a test at all.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var giftLineCall: (suspend (String) -> Result<Unit>)? = null
+
+    /**
      * Test seam: the name the gift line will post under, read from the buyer's own profile document.
      * Null means the document carries no name, and then the gift is refused before any coins move.
      */
@@ -1980,10 +1988,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 playGiftEffect(gift)
                 // Everyone in the stream sees the gift as a chat line (the ledger
                 // already credited the host; the animation stays sender-side).
-                val published = repository.sendStreamMessage(
+                val lineText = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji)
+                val published = giftLineCall?.invoke(lineText) ?: repository.sendStreamMessage(
                     streamId = stream.id,
                     senderName = senderName,
-                    text = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji),
+                    text = lineText,
                     isGift = true,
                     giftEmoji = gift.emoji
                 )
