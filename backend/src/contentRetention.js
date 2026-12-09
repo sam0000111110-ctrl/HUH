@@ -92,7 +92,8 @@ export async function readOpenReportedStreams({ adminBridge }) {
  *
  * @returns {{ removedMessages: number, removedObjects: number, removedDocuments: number,
  *             keptForOpenReport: number, queuedForRetry: number, deferredForUnknownReports: number,
- *             anonymizedReports: number, errors: number }}
+ *             anonymizedReports: number, errors: number, queryFailed: boolean,
+ *             queryFailures: Array<{ collectionId: string, fieldPath: string, reason: string, error: string }> }}
  */
 export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = globalThis.fetch, uid }) {
   const result = {
@@ -103,7 +104,12 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     queuedForRetry: 0,
     deferredForUnknownReports: 0,
     anonymizedReports: 0,
-    errors: 0
+    errors: 0,
+    // A query that fails is not an empty result: the documents it would have found are still
+    // there, and the account cleanup has not finished. `queryFailures` carries the reason for each
+    // collection so the audit row says what did not run instead of reading as "nothing to do".
+    queryFailed: false,
+    queryFailures: []
   };
   if (!uid || typeof adminBridge?.queryCollectionGroupPaths !== 'function') return result;
 
@@ -229,6 +235,7 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     }
   }
 
+  result.queryFailed = result.queryFailures.length > 0;
   return result;
 }
 
@@ -236,8 +243,17 @@ async function pathsFor({ adminBridge, collectionId, fieldPath, uid, result }) {
   try {
     const query = await adminBridge.queryCollectionGroupPaths({ collectionId, fieldPath, equalsValue: uid });
     return query?.paths || [];
-  } catch {
+  } catch (err) {
+    // The sweep carries on with the collections that did answer, but the summary says which one
+    // did not and why. Reporting a bare error count made a failed query indistinguishable from a
+    // delete that failed, and from an account that owned nothing in that collection.
     result.errors += 1;
+    result.queryFailures.push({
+      collectionId,
+      fieldPath,
+      reason: 'QUERY_FAILED',
+      error: String((err && err.message) || err).slice(0, 300)
+    });
     return [];
   }
 }
