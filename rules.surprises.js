@@ -24,9 +24,11 @@ async function check(label, expect, fn) {
 
   // seed: alice+bob have a chat, both have profiles
   await seed(async (s) => {
-    await setDoc(doc(s, "users", ALICE), { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC" });
-    await setDoc(doc(s, "users", BOB), { uid: BOB, displayName: "Bob", profileVisibility: "PUBLIC" });
-    await setDoc(doc(s, "users", CAROL), { uid: CAROL, displayName: "Carol", profileVisibility: "PUBLIC" });
+    // Shaped like a document both creation paths write: the age-verification rule fails closed on a
+    // missing underageLocked, so a seed without it is an account that cannot apply at all.
+    await setDoc(doc(s, "users", ALICE), { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC", underageLocked: false });
+    await setDoc(doc(s, "users", BOB), { uid: BOB, displayName: "Bob", profileVisibility: "PUBLIC", underageLocked: false });
+    await setDoc(doc(s, "users", CAROL), { uid: CAROL, displayName: "Carol", profileVisibility: "PUBLIC", underageLocked: false });
     await setDoc(doc(s, "users", ALICE, "friends", BOB), {
       friendUid: BOB, displayName: "Bob", status: "ACCEPTED", lastMessage: "تم قبول الصداقة الآن", updatedAt: new Date()
     });

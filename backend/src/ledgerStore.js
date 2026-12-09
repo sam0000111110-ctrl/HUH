@@ -732,6 +732,9 @@ export class MemoryLedgerStore {
         underageLocked: false,
         underageLockedReason: null,
         underageLockedAtMs: null,
+        // Set when the mirror write that tells the rules about this lock failed. NULL means the
+        // mirror is up to date.
+        underageLockPendingMs: null,
         isAgent: false,
         isHost: false,
         hostStatus: 'NONE',
@@ -1565,6 +1568,31 @@ export class MemoryLedgerStore {
       user.sessionsValidAfterMs = Math.max(Number(user.sessionsValidAfterMs || 0), Number(atMs));
       user.updatedAtMs = this.now();
       return { uid: safeUid, sessionsValidAfterMs: user.sessionsValidAfterMs, matched: true };
+    });
+  }
+
+  /**
+   * The underage lock's mirror is behind: the rules read `underageLocked` off the user document and
+   * fail closed, so a lock the mirror never received refuses a legitimate applicant. The flag says
+   * something is owed and the account's next authenticated request lands it.
+   */
+  async markUnderageLockPending({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: safeUid });
+      user.underageLockPendingMs = Number(atMs);
+      return { uid: safeUid, underageLockPendingMs: user.underageLockPendingMs };
+    });
+  }
+
+  async clearUnderageLockPending({ uid } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: safeUid });
+      user.underageLockPendingMs = null;
+      return { uid: safeUid, underageLockPendingMs: null };
     });
   }
 
@@ -5380,6 +5408,7 @@ export class PostgresLedgerStore {
       accessRevokePendingMs: r.access_revoke_pending_ms == null ? null : Number(r.access_revoke_pending_ms),
       statusUpdatedAtMs: r.status_updated_at ? Number(r.status_updated_at) : null,
       statusUpdatedBy: r.status_updated_by || null,
+      underageLockPendingMs: r.underage_lock_pending_ms == null ? null : Number(r.underage_lock_pending_ms),
       underageLocked: Boolean(r.underage_locked),
       underageLockedReason: r.underage_locked_reason || null,
       underageLockedAtMs: r.underage_locked_at ? Number(r.underage_locked_at) : null,
@@ -6216,12 +6245,26 @@ export class PostgresLedgerStore {
     // GREATEST for the same reason as the memory twin: a smaller write must not lower a mark that
     // already refused tokens.
     const res = await this.pool.query(
-      'UPDATE users SET sessions_valid_after_ms = GREATEST(sessions_valid_after_ms, $2), updated_at = NOW() WHERE uid = $1 RETURNING uid, sessions_valid_after_ms',
+      'UPDATE users SET sessions_valid_after_ms = GREATEST(sessions_valid_after_ms, $2), updated_at = NOW() WHERE uid = $1 RETURNING *',
       [safeUid, Number(atMs)]
     );
     // No row means nothing was marked: say so instead of answering with a 0 that reads like a mark.
     if (res.rowCount === 0) return { uid: safeUid, sessionsValidAfterMs: null, matched: false };
     return { uid: res.rows[0].uid, sessionsValidAfterMs: Number(res.rows[0].sessions_valid_after_ms || 0), matched: true };
+  }
+
+  async markUnderageLockPending({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    await this.pool.query('UPDATE users SET underage_lock_pending_ms = $2 WHERE uid = $1', [safeUid, Number(atMs)]);
+    return { uid: safeUid, underageLockPendingMs: Number(atMs) };
+  }
+
+  async clearUnderageLockPending({ uid } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    await this.pool.query('UPDATE users SET underage_lock_pending_ms = NULL WHERE uid = $1', [safeUid]);
+    return { uid: safeUid, underageLockPendingMs: null };
   }
 
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {

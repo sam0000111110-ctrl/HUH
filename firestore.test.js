@@ -17,11 +17,15 @@ const ADMIN_UID = "admin_001";
 async function seedProfiles(byUid) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     for (const [uid, displayName] of Object.entries(byUid)) {
+      // `underageLocked: false` is what the app's signup payload writes for a new account, and what
+      // the ledger's mirror writes for one that is not locked. The age-verification rule fails closed
+      // on a missing field, so a seeded profile that omits it is an applicant refused - which is the
+      // behaviour its own test below pins. The DM fields are what the same signup payload writes: a
+      // new account accepts messages from everyone and is publicly visible until the user changes it.
       await ctx.firestore().collection("users").doc(uid).set({
         uid,
         displayName,
-        // What both account-creation paths write: a new account accepts messages from everyone and
-        // is publicly visible until the user changes it.
+        underageLocked: false,
         directMessagePermission: "EVERYONE",
         profileVisibility: "PUBLIC"
       });
@@ -158,7 +162,43 @@ test("A profile document can never carry a coin balance", async () => {
   );
 });
 
+test("An age-verification submission is refused when the user document does not say the account is unlocked", async () => {
+  // The rule fails closed on `underageLocked`: the lock is written by the ledger and mirrored onto the
+  // user document, and an absent field is a mirror that has not landed. The client writes the
+  // application straight to Firestore (FirestoreChatService.kt), so this rule is the only line on
+  // that path - the write below is the one the app makes, with the payload the app sends.
+  const now = new Date(Date.now() - 1000);
+  const application = {
+    userId: ALICE_UID,
+    displayName: "Alice",
+    dob: "1998-05-12",
+    ageYears: 28,
+    acceptedTermsAt: now,
+    acceptedPrivacyAt: now,
+    status: "PENDING_REVIEW",
+    submittedAt: now,
+  };
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({ uid: ALICE_UID, displayName: "Alice" });
+  });
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(aliceDb.collection("age_verifications").doc(ALICE_UID).set(application));
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({ uid: ALICE_UID, displayName: "Alice", underageLocked: true });
+  });
+  await assertFails(aliceDb.collection("age_verifications").doc(ALICE_UID).set(application));
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({ uid: ALICE_UID, displayName: "Alice", underageLocked: false });
+  });
+  await assertSucceeds(aliceDb.collection("age_verifications").doc(ALICE_UID).set(application));
+});
+
 test("Cross-user isolation on private_settings, blocks, and age_verifications", async () => {
+  // Alice's own profile has to exist and say she is not locked: the age-verification rule fails
+  // closed on that field, so an unseeded profile is an applicant refused.
+  await seedProfiles({ [ALICE_UID]: "Alice" });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const adminDb = testEnv.authenticatedContext(ADMIN_UID, { admin: true }).firestore();

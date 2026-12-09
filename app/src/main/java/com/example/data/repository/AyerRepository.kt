@@ -865,7 +865,11 @@ open class AyerRepository(
             dob = check.normalizedDob,
             ageYears = check.ageYears
         )
-        if (remote.isFailure && api == null) {
+        // The Firestore write is the application of record: the backend answers what the ledger
+        // holds, but a refused write means the application the moderator reviews was never filed.
+        // Reporting PENDING_REVIEW because the API answered is a user told their application was
+        // submitted when it was not, so a failure surfaces whatever `api` is.
+        if (remote.isFailure) {
             return Result.failure(remote.exceptionOrNull() ?: IllegalStateException("تعذر إرسال طلب التحقق."))
         }
 
