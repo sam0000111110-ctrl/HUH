@@ -4,6 +4,7 @@
 // used to decide on the object alone, so a buyer whose image the platform had already taken down
 // could still be charged for it.
 import test from 'node:test';
+import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
@@ -52,8 +53,14 @@ function startTestServer({ protectedDocs = {}, vanishProtectedAfter = null } = {
     tokenVerifier: async (token) => tokens[token] || null,
     // Object existence answers 200 for every object: the payload is still in Storage, which is
     // exactly the case a marker-only removal leaves behind.
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
-    firebaseAdminBridge: adminBridge,
+    // The bytes read answers with a real image: the unlock route reads the seller's object before it
+    // charges, and every other call still answers the empty object this fixture has always served.
+    fetchImpl: async (url) => (String(url).includes('alt=media')
+      ? new Response(JPEG_1X1, { status: 200 })
+      : { ok: true, status: 200, json: async () => ({}) }),
+    // The unlock route reads the seller's object before it charges, so the bridge has to be able to
+    // hand out the download token the real one does.
+    firebaseAdminBridge: { ...adminBridge, getProjectId: () => 'huh-test', getAccessTokenForScope: async () => 'test-token' },
     // The staged path delivers one rendition per stage; a delivered stage is what makes the first
     // charge a completed purchase rather than a charged-and-undelivered one.
     paidMediaDeliverer: async (args) => ({

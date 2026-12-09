@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
@@ -59,6 +60,9 @@ function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: adminBridge,
     fetchImpl: async (url, opts = {}) => {
+      // The unlock route reads the seller's object before it charges, so a fixture that answers a
+      // bytes read with an empty body is answering "not a deliverable image".
+      if (String(url).includes('alt=media')) return new Response(JPEG_1X1, { status: 200 });
       if (url.includes('storage.googleapis.com')) {
         storageGets.push(url);
         if (typeof globalThis.__goneObjects === 'object' && globalThis.__goneObjects?.some((g) => decodeURIComponent(url).includes(g))) {

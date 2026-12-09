@@ -5,6 +5,7 @@
 // ledger actually took, and the failure is recorded where a refund can read it without touching
 // chargedStages - which the retry needs to stay free.
 import test from 'node:test';
+import { fetchServingBytes } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
@@ -83,7 +84,7 @@ async function setup({ tiered = false, failCalls = [], price = PRICE } = {}) {
     }[t] || null),
     firebaseAdminBridge: bridge,
     // The object-existence probe before the charge; the copy itself is the injected deliverer.
-    fetchImpl: async () => new Response('', { status: 200 }),
+    fetchImpl: fetchServingBytes(),
     paidMediaDeliverer: deliverer
   });
   const ledger = await getLedger();
