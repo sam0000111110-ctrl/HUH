@@ -93,8 +93,6 @@ test('the shipped gift catalog matches the legacy prices and is served publicly'
       // The client needs the slots to play the animation and the sound.
       assert.ok(gift.animationKey && gift.soundKey, `${gift.giftId} is missing asset keys`);
     }
-    const legacy = await api(srv.baseUrl, 'GET', '/api/wallet/gifts', 'u:anyone');
-    assert.deepEqual(legacy.json.gifts.map((g) => g.giftId), res.json.gifts.map((g) => g.giftId));
   } finally {
     await srv.close();
   }

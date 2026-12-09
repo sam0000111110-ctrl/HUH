@@ -179,18 +179,13 @@ test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown,
 test('WP-1 A2 + A5 + R-4: Server gift catalog, strict entryType allowlist, and global economy commission cap <= 85%', async () => {
   const srv = await startWp1Server();
   try {
-    // 1. Gift catalog endpoint returns authoritative costs
-    const catalogRes = await api(srv.baseUrl, 'GET', '/api/wallet/gifts', 'u:buyer_x');
-    assert.equal(catalogRes.status, 200);
-    assert.equal(catalogRes.json.gifts.length, Object.keys(SERVER_GIFT_CATALOG).length);
-
-    // 2. Non-admin cannot access or mutate economy config
+    // 1. Non-admin cannot access or mutate economy config
     const forbidGet = await api(srv.baseUrl, 'GET', '/api/admin/economy/config', 'u:buyer_x');
     assert.equal(forbidGet.status, 403);
     const forbidPut = await api(srv.baseUrl, 'PUT', '/api/admin/economy/config', 'u:buyer_x', { agentCommissionPercent: 30 });
     assert.equal(forbidPut.status, 403);
 
-    // 3. Admin cannot set host + agent > 85% (must leave >= 15% for platform)
+    // 2. Admin cannot set host + agent > 85% (must leave >= 15% for platform)
     const capReject = await api(srv.baseUrl, 'PUT', '/api/admin/economy/config', 'u:admin_1', {
       hostCommissionPercent: 60,
       agentCommissionPercent: 30
@@ -206,7 +201,7 @@ test('WP-1 A2 + A5 + R-4: Server gift catalog, strict entryType allowlist, and g
     assert.equal(validPut.status, 200);
     assert.equal(validPut.json.platformCommissionPercent, 15);
 
-    // 4. Buyer purchases coins & tries tampered gift price / unknown giftId / spend GIFT_SENT
+    // 3. Buyer purchases coins & tries tampered gift price / unknown giftId / spend GIFT_SENT
     await api(srv.baseUrl, 'POST', '/api/billing/verify-play-purchase', 'u:buyer_x', {
       packageName: 'com.aistudio.ayer.live',
       productId: 'ayer_coins_1200',

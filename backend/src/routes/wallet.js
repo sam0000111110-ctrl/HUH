@@ -74,11 +74,6 @@ export function createWalletRoutes({
       return sendJson(res, 200, { ...summary, featureFlags });
     },
 
-    // Kept for older builds: the live catalog, priced by the admin panel, not the constant.
-    'GET /api/wallet/gifts': async ({ res, activeLedger }) =>
-      sendJson(res, 200, { gifts: await activeLedger.getGiftCatalog() }),
-
-
     // A buyer asks for their coins back for one paid image. The price, the purchase and the
     // monthly cap all come from the ledger; the request only says which message. Whether the
     // delivery failed is the server's own answer from the chat documents, so a client cannot

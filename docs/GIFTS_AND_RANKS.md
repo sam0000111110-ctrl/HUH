@@ -27,7 +27,6 @@ change what any gift costs.
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /api/gifts` | public | active catalog, with `animationKey`/`soundKey` |
-| `GET /api/wallet/gifts` | public | same list, kept for older builds |
 | `GET /api/gifts/feed?limit=20` | public | recent public gift events (sender, recipient, gift, coins) |
 | `GET /api/users/<uid>/public` | public | display name, rank, gifts received, recent gifts |
 | `GET /api/ranks/me` | signed in | own rank + the tier table |
