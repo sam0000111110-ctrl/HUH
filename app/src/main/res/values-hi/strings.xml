@@ -1702,4 +1702,5 @@
     <string name="app_update_required_body">यह बिल्ड ऐप के समर्थित संस्करण से पुराना है। जारी रखने के लिए Google Play से अपडेट करें।</string>
     <string name="app_update_required_open_store">Google Play खोलें</string>
     <string name="vm_play_verify_nothing_added">इस खरीद से आपके बैलेंस में कोई पॉइंट नहीं जुड़ा।</string>
+    <string name="vm_gift_already_sent">यह गिफ़्ट पहले ही भेजा जा चुका है और कोई अतिरिक्त पॉइंट नहीं काटा गया।</string>
 </resources>

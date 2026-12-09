@@ -1702,4 +1702,5 @@
     <string name="app_update_required_body">This build is older than the version the app supports. Update from Google Play to continue.</string>
     <string name="app_update_required_open_store">Open Google Play</string>
     <string name="vm_play_verify_nothing_added">This purchase added no coins to your balance.</string>
+    <string name="vm_gift_already_sent">This gift was already sent, and no extra coins were charged.</string>
 </resources>

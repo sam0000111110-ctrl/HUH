@@ -1702,4 +1702,5 @@
     <string name="app_update_required_body">Esta versão é mais antiga do que a versão suportada pelo aplicativo. Atualize pelo Google Play para continuar.</string>
     <string name="app_update_required_open_store">Abrir o Google Play</string>
     <string name="vm_play_verify_nothing_added">Esta compra não adicionou pontos ao seu saldo.</string>
+    <string name="vm_gift_already_sent">Este presente já foi enviado e nenhum ponto extra foi cobrado.</string>
 </resources>

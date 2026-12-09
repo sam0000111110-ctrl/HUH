@@ -263,7 +263,7 @@ class PhaseASecurityAndPolicyTest {
 
             val testGift = GiftItem(id = "gift_rose", name = "وردة", pointsCost = 5, emoji = "🌹", soundEffectDesc = "chime")
             assertFalse(repo.claimDailyMilestoneReward())
-            assertFalse(repo.sendGift(testGift, streamHost = "Host", recipientUid = "host_1"))
+            assertFalse(repo.sendGift(testGift, streamHost = "Host", recipientUid = "host_1").sent)
             assertTrue(repo.updateEconomyConfigAdmin(agentCommissionPercent = 25).isFailure)
         } finally {
             db.close()

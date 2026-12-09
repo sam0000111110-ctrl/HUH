@@ -1397,10 +1397,19 @@ open class AyerRepository(
         }
     }
 
-    suspend fun sendGift(gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null): Boolean {
-        val api = platformApi ?: return false
-        val bearer = getBearerHeader() ?: return false
-        if (recipientUid.isBlank() && streamId.isNullOrBlank()) return false
+    /**
+     * What a gift send did: refused, sent now, or already sent under the same idempotency key.
+     *
+     * `duplicate` is the server saying the first attempt's answer was lost on the way back: the
+     * gift and its charge happened once, and this call added nothing. The app used to drop the flag
+     * and treat the replay as an ordinary send, which is the right outcome but an unspoken one.
+     */
+    data class GiftSendResult(val sent: Boolean, val duplicate: Boolean = false)
+
+    suspend fun sendGift(gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null): GiftSendResult {
+        val api = platformApi ?: return GiftSendResult(sent = false)
+        val bearer = getBearerHeader() ?: return GiftSendResult(sent = false)
+        if (recipientUid.isBlank() && streamId.isNullOrBlank()) return GiftSendResult(sent = false)
         val res = runCatching {
             api.sendGift(
                 bearer,
@@ -1413,12 +1422,13 @@ open class AyerRepository(
                     streamId = streamId
                 )
             )
-        }.getOrNull() ?: return false
-        if (res.isSuccessful && res.body() != null) {
+        }.getOrNull() ?: return GiftSendResult(sent = false)
+        val body = res.body()
+        if (res.isSuccessful && body != null) {
             refreshWalletFromBackend()
-            return true
+            return GiftSendResult(sent = true, duplicate = body.duplicate)
         }
-        return false
+        return GiftSendResult(sent = false)
     }
 
     /**
