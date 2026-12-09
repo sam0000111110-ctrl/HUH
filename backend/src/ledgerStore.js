@@ -9054,9 +9054,6 @@ export class PostgresLedgerStore {
     });
   }
 
-  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {} } = {}) {
-  }
-
   async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {}, dedupeKey = null } = {}) {
     const actor = String(actorUid || '').trim();
     if (!actor) {

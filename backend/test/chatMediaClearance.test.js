@@ -320,10 +320,11 @@ test('an admin confirmation takes a flagged image off sale', async () => {
   assert.equal(res.cleared, false);
   assert.equal(bridge.store.get(`private_chats/${CHAT}/protected/m1`).mediaRemovedByModeration, true);
   assert.equal(bridge.store.has(`private_chats/${CHAT}/media_cleared/m1`), false);
-  // The cascade also sweeps the delivered copies now, so the count is not the assertion: the
-  // seller's gated object going is.
+  // The exact gated path, not a substring: the delivered copy of the same message ends in the same
+  // file name, so a substring match stays green even when the gated object is never deleted. The
+  // cascade's extra deletes are allowed; this one is required.
   const deletes = removed.filter((u) => u.startsWith('DELETE ')).map((u) => decodeURIComponent(u));
-  assert.equal(deletes.some((u) => u.includes('m1.jpg')), true, JSON.stringify(deletes));
+  assert.equal(deletes.some((u) => u.endsWith(`/o/paid_media/${CHAT}/seller/m1.jpg`)), true, JSON.stringify(deletes));
 });
 
 test('an object overwritten after it was cleared cannot be bought', async () => {
