@@ -5,12 +5,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DELIVERED_PAID_SCOPE,
+  MEDIA_QUOTA_DELIVERED_PAID_OBJECTS,
+  MEDIA_QUOTA_DELIVERED_PAID_BYTES,
   accountForObject,
   tallyByAccount,
   planAccountDeletions,
   runMediaQuotaSweep
 } from '../src/mediaQuota.js';
-import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { MemoryLedgerStore, createLedgerStore } from '../src/ledgerStore.js';
 
 const obj = (name, size, timeCreated) => ({ name, size: String(size), timeCreated });
 
@@ -368,6 +371,38 @@ test('the sweep never deletes paid media, and counts what it left alone', async 
   assert.equal(summary.flagged, 1, 'the account is still flagged for a reviewer');
 });
 
+test('delivered paid copies have their own ceiling and are flagged, never deleted', async () => {
+  // delivered_paid/ is what a buyer was handed for coins. No account owns it, so it sat outside every
+  // tally this sweep made: nothing counted it and nothing would ever have said it was growing. It
+  // gets a ceiling of its own, and a breach is a flag rather than a deletion, because removing these
+  // bytes is a refund decision and not a storage one.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('delivered_paid/a_b/m_one.jpg', 1000, '2026-12-01T00:00:00Z'),
+      obj('delivered_paid/a_b/m_two.jpg', 1000, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const opts = {
+    adminBridge: bridge, ledger: store, fetchImpl,
+    maxObjects: 100, maxBytes: 1e9,
+    deliveredPaidMaxObjects: 1, deliveredPaidMaxBytes: 1e9,
+    deleteEnabled: true
+  };
+  const summary = await runMediaQuotaSweep(opts);
+  assert.deepEqual(calls.del, [], 'nothing under delivered_paid/ is deleted, even with deletion armed');
+  assert.equal(summary.deliveredPaid?.objects, 2, 'the delivered copies are counted');
+  assert.equal(summary.deliveredPaid?.over, true, 'two copies against a ceiling of one is over');
+  assert.equal(summary.deliveredPaid?.flagged, true);
+  const filed = Array.from(store.moderationReports.values()).filter((r) => r.reportType === 'MEDIA_QUOTA');
+  assert.equal(filed.length, 1, 'one flag, in the queue a reviewer already reads');
+  assert.equal(filed[0].targetUserId, 'delivered_paid', 'filed against the scope, not against a person');
+
+  // A second pass reuses the open flag instead of filing another one.
+  const again = await runMediaQuotaSweep(opts);
+  assert.equal(again.deliveredPaid?.flagged, false);
+  assert.equal(Array.from(store.moderationReports.values()).length, 1, 'still one flag');});
+
 test('deletion is off by default: the sweep flags an over-quota account and removes nothing', async () => {
   const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
   const { fetchImpl, calls } = fakeBucket({
@@ -428,4 +463,72 @@ test('the postgres half files the flag with one read and one insert, and a secon
   const second = await store.flagMediaQuota({ uid: 'a', objects: 400, bytes: 1 });
   assert.equal(second.flagged, false);
   assert.equal(seen.filter((s) => s.sql.startsWith('INSERT INTO moderation_reports')).length, 1);
+});
+
+test('the delivered_paid scope files one open report in Postgres, and a second pass reuses it', {
+  skip: (process.env.AUDIT_PG_URL || process.env.DATABASE_URL) ? false : 'no Postgres configured (set AUDIT_PG_URL)'
+}, async () => {
+  // The scope name is not a uid, so this proves the Postgres column takes it (moderation_reports.
+  // target_user_id is TEXT with no foreign key) and that the open-report dedupe is the row's, not a
+  // read this pass makes.
+  const url = process.env.AUDIT_PG_URL || process.env.DATABASE_URL;
+  const store = await createLedgerStore({ ...process.env, DATABASE_URL: url, NODE_ENV: 'test' });
+  try {
+    const first = await store.flagMediaQuota({
+      uid: DELIVERED_PAID_SCOPE, objects: 6000, bytes: 6 * 1024 * 1024 * 1024,
+      limitObjects: MEDIA_QUOTA_DELIVERED_PAID_OBJECTS, limitBytes: MEDIA_QUOTA_DELIVERED_PAID_BYTES,
+      deletedObjects: 0, deletedBytes: 0, atMs: Date.now()
+    });
+    assert.equal(first.flagged, true, 'the first pass files a report');
+    const second = await store.flagMediaQuota({
+      uid: DELIVERED_PAID_SCOPE, objects: 6001, bytes: 6 * 1024 * 1024 * 1024,
+      limitObjects: MEDIA_QUOTA_DELIVERED_PAID_OBJECTS, limitBytes: MEDIA_QUOTA_DELIVERED_PAID_BYTES,
+      deletedObjects: 0, deletedBytes: 0, atMs: Date.now()
+    });
+    assert.equal(second.flagged, false, 'the second pass finds the open report');
+    const rows = await store.pool.query(
+      "SELECT target_user_id, status FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA' AND target_user_id = $1",
+      [DELIVERED_PAID_SCOPE]
+    );
+    assert.equal(rows.rows.length, 1, 'one row under the scope name');
+    assert.equal(rows.rows[0].status, 'PENDING_REVIEW');
+  } finally {
+    await store.pool.query("DELETE FROM moderation_reports WHERE report_type = 'MEDIA_QUOTA' AND target_user_id = $1", [DELIVERED_PAID_SCOPE]).catch(() => {});
+    await store.close?.();
+  }
+});
+
+test('the delivered-paid ceiling is filed even when another prefix fails to list', async () => {
+  // The ceiling used to be evaluated after the per-account loop, and a failed listing of any prefix
+  // returned before it. One bucket hiccup on private_chats/ then hid a delivered-paid breach for the
+  // whole run - the number nobody looks at is the number that was never computed.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const objects = [
+    obj('delivered_paid/a_b/1.jpg', 10, '2026-12-01T00:00:00Z'),
+    obj('delivered_paid/a_b/2.jpg', 10, '2026-12-02T00:00:00Z'),
+    obj('delivered_paid/a_b/3.jpg', 10, '2026-12-03T00:00:00Z')
+  ];
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'DELETE') return { ok: true, status: 204 };
+    const prefix = decodeURIComponent(/prefix=([^&]+)/.exec(url)[1]);
+    if (prefix === 'private_chats/') return { ok: false, status: 403, json: async () => ({}) };
+    const items = objects.filter((o) => o.name.startsWith(prefix));
+    return { ok: true, status: 200, json: async () => ({ items }) };
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: bridge,
+    ledger: store,
+    fetchImpl,
+    deliveredPaidMaxObjects: 2,
+    deliveredPaidMaxBytes: 1e9
+  });
+  assert.equal(summary.ok, false);
+  assert.equal(summary.reason, 'LIST_FAILED');
+  assert.equal(summary.deliveredPaid?.over, true, 'the breach is still reported');
+  assert.equal(summary.deliveredPaid?.flagged, true, 'and still filed as a report');
+  const reports = await store.listModerationReports('PENDING_REVIEW');
+  assert.ok(
+    reports.some((r) => r.targetUserId === DELIVERED_PAID_SCOPE),
+    'a reviewer can see it'
+  );
 });

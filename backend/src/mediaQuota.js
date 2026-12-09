@@ -14,7 +14,17 @@ const GCS_API = 'https://storage.googleapis.com/storage/v1';
 /** Defaults, overridable from the environment; no migration involved either way. */
 export const MEDIA_QUOTA_OBJECTS = 300;
 export const MEDIA_QUOTA_BYTES = 300 * 1024 * 1024;
-export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/'];
+export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/', 'delivered_paid/'];
+
+/** The delivered copies a buyer's paid media is served from. No account owns them. */
+export const DELIVERED_PAID_PREFIX = 'delivered_paid/';
+export const MEDIA_QUOTA_DELIVERED_PAID_OBJECTS = 5000;
+export const MEDIA_QUOTA_DELIVERED_PAID_BYTES = 5 * 1024 * 1024 * 1024;
+/**
+ * The scope a delivered_paid ceiling breach is filed under. These bytes belong to no account, so the
+ * flag is filed against this name rather than a person, and it dedupes like any other open report.
+ */
+export const DELIVERED_PAID_SCOPE = 'delivered_paid';
 
 /** True for an object a buyer paid coins for. The sweep counts these and never removes one. */
 export function isPaidMediaObject(name) {
@@ -75,6 +85,18 @@ async function paidBackedMessage(adminBridge, chatId, messageId) {
   }
   const offering = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
   return { exists, paidBacked: offering?.exists === true };
+}
+
+/** Objects and bytes of delivered paid copies, which belong to no account. */
+export function tallyDeliveredPaid(items) {
+  let objects = 0;
+  let bytes = 0;
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!String(item?.name || '').startsWith(DELIVERED_PAID_PREFIX)) continue;
+    objects += 1;
+    bytes += Math.max(0, Number(item.size) || 0);
+  }
+  return { objects, bytes };
 }
 
 /** Objects and bytes per account, with the objects kept so a deletion plan can be made. */
@@ -149,11 +171,13 @@ export async function runMediaQuotaSweep({
   fetchImpl = globalThis.fetch,
   maxObjects = MEDIA_QUOTA_OBJECTS,
   maxBytes = MEDIA_QUOTA_BYTES,
+  deliveredPaidMaxObjects = MEDIA_QUOTA_DELIVERED_PAID_OBJECTS,
+  deliveredPaidMaxBytes = MEDIA_QUOTA_DELIVERED_PAID_BYTES,
   deleteEnabled = false,
   maxDeletesPerAccount = 200,
   now = () => Date.now()
 } = {}) {
-  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidMedia: 0, skippedPaidBacked: 0, skippedNotChatMedia: 0, skippedOrphanObject: 0, skippedUnreadable: 0, flagged: 0, flaggedUids: [], errors: [] };
+  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidMedia: 0, skippedPaidBacked: 0, skippedNotChatMedia: 0, skippedOrphanObject: 0, skippedUnreadable: 0, flagged: 0, flaggedUids: [], deliveredPaid: null, errors: [] };
   const bucket = typeof adminBridge?.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   if (!bucket) return { ...empty, reason: 'NO_STORAGE_BUCKET' };
   let accessToken;
@@ -164,14 +188,64 @@ export async function runMediaQuotaSweep({
   }
 
   const items = [];
-  for (const prefix of MEDIA_QUOTA_PREFIXES) {
+  let listFailure = null;
+  // The delivered-paid prefix is listed first so its ceiling is computed even when another prefix
+  // fails: the ceiling is the one number this pass must report every run, and a listing that dies
+  // on private_chats/ used to take it down with it.
+  const listOrder = [DELIVERED_PAID_PREFIX, ...MEDIA_QUOTA_PREFIXES.filter((p) => p !== DELIVERED_PAID_PREFIX)];
+  for (const prefix of listOrder) {
     let pageToken = null;
     do {
       const page = await listPrefix({ fetchImpl, accessToken, bucket, prefix, pageToken });
-      if (!page.ok) return { ...empty, reason: 'LIST_FAILED', status: page.status };
+      if (!page.ok) {
+        listFailure = { prefix, status: page.status };
+        break;
+      }
       items.push(...page.items);
       pageToken = page.nextPageToken;
     } while (pageToken);
+    if (listFailure) break;
+  }
+
+  // Delivered paid copies have their own ceiling and are never deleted, whatever the flag says:
+  // they are what a buyer was given for coins, so a pass that removes them is making a refund
+  // decision. A breach is flagged under a scope name instead of a person, and the reviewer sees the
+  // numbers in the queue they already read.
+  //
+  // Evaluated here, before anything else can end the run: a failed listing of another prefix used to
+  // return before this block, so one bucket hiccup on private_chats/ hid a delivered-paid breach for
+  // the whole pass - the number nobody looks at is the number that was never computed.
+  const deliveredPaid = tallyDeliveredPaid(items);
+  const deliveredPaidOver = deliveredPaid.objects > deliveredPaidMaxObjects || deliveredPaid.bytes > deliveredPaidMaxBytes;
+  let deliveredPaidFlagged = false;
+  if (deliveredPaidOver) {
+    try {
+      const result = await ledger.flagMediaQuota({
+        uid: DELIVERED_PAID_SCOPE,
+        objects: deliveredPaid.objects,
+        bytes: deliveredPaid.bytes,
+        limitObjects: deliveredPaidMaxObjects,
+        limitBytes: deliveredPaidMaxBytes,
+        deletedObjects: 0,
+        deletedBytes: 0,
+        atMs: now()
+      });
+      deliveredPaidFlagged = Boolean(result?.flagged);
+    } catch (err) {
+      errors.push({ uid: DELIVERED_PAID_SCOPE, error: err?.message || 'FLAG_FAILED' });
+    }
+  }
+  const deliveredPaidSummary = {
+    objects: deliveredPaid.objects,
+    bytes: deliveredPaid.bytes,
+    limitObjects: deliveredPaidMaxObjects,
+    limitBytes: deliveredPaidMaxBytes,
+    over: deliveredPaidOver,
+    flagged: deliveredPaidFlagged,
+    listFailed: listFailure ? listFailure.prefix : null
+  };
+  if (listFailure) {
+    return { ...empty, reason: 'LIST_FAILED', status: listFailure.status, deliveredPaid: deliveredPaidSummary };
   }
 
   const accounts = tallyByAccount(items);
@@ -303,6 +377,7 @@ export async function runMediaQuotaSweep({
     deleteEnabled,
     flagged,
     flaggedUids,
+    deliveredPaid: deliveredPaidSummary,
     errors: errors.slice(0, 10)
   };
 }

@@ -3982,6 +3982,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const quotaIntervalMs = Math.max(60 * 60 * 1000, Number(env.MEDIA_QUOTA_INTERVAL_MS || 6 * 60 * 60 * 1000));
     const quotaObjects = Number(env.MEDIA_QUOTA_MAX_OBJECTS || '') || undefined;
     const quotaBytes = Number(env.MEDIA_QUOTA_MAX_BYTES || '') || undefined;
+    const quotaDeliveredPaidObjects = Number(env.MEDIA_QUOTA_DELIVERED_PAID_OBJECTS || '') || undefined;
+    const quotaDeliveredPaidBytes = Number(env.MEDIA_QUOTA_DELIVERED_PAID_BYTES || '') || undefined;
     const runMediaQuota = async () => {
       try {
         const summary = await runMediaQuotaSweep({
@@ -3989,7 +3991,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           ledger: await getLedger(),
           deleteEnabled: String(env.MEDIA_QUOTA_DELETE || 'false').toLowerCase() === 'true',
           maxObjects: quotaObjects,
-          maxBytes: quotaBytes
+          maxBytes: quotaBytes,
+          deliveredPaidMaxObjects: quotaDeliveredPaidObjects,
+          deliveredPaidMaxBytes: quotaDeliveredPaidBytes
         });
         if (summary.overQuota > 0 || summary.errors?.length || summary.ok === false) {
           console.warn(`[ayer-calls-backend] media quota: ${JSON.stringify(summary)}`);
