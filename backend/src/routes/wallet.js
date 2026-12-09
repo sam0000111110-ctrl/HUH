@@ -47,6 +47,9 @@ function undeliveredRecord(fields = {}) {
  * failed again charged nothing - so its coins are not added a second time.
  */
 async function recordUndeliveredStage({ adminBridge, path, fields = {}, stage, coins }) {
+  // A stage that took nothing is owed nothing: recording it would add a zero to the owed total and
+  // name a stage the buyer is not out of pocket for.
+  if (!(Number(coins) > 0)) return;
   const doc = await adminBridge.getDocument({ path }).catch(() => null);
   const before = undeliveredRecord(doc?.exists ? doc.fields : {});
   const already = before.stages.includes(stage);
@@ -155,6 +158,16 @@ export function createWalletRoutes({
       // stages that arrived are the buyer's, and handing their coins back as a failed delivery
       // would pay twice for content they have.
       const undeliveredCoins = await paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid: user.uid });
+      if (deliveryFailed && undeliveredCoins === null) {
+        // The record could not be read, so nobody knows what is still owed. Paying a guessed number,
+        // or queueing an admin to decide on one nobody has, is worse than the money staying put: the
+        // buyer is told to retry, and the retry reads the record again.
+        return sendJson(res, 503, {
+          error: 'REFUND_RETRY_LATER',
+          message: 'تعذر قراءة سجل الشراء الآن. حاول الاسترداد مرة أخرى بعد قليل.',
+          retryable: true
+        });
+      }
       const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed, undeliveredCoins });
       if (result.status === 'REFUNDED') {
         // The money is back; the copies the buyer was handed have to go too, or the refund hides a

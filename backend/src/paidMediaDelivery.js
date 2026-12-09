@@ -246,13 +246,20 @@ export async function deliverPaidMediaToChat({
 export async function paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid }) {
   const buyer = String(buyerUid || '').trim();
   if (!buyer || !adminBridge || typeof adminBridge.getDocument !== 'function') return 0;
-  try {
-    const res = await adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` });
-    const coins = Number(res?.fields?.undeliveredCoins || 0);
-    return Number.isFinite(coins) && coins > 0 ? coins : 0;
-  } catch {
-    return 0;
+  // Two reads, not one. A single failed read used to come back as zero owed, which told the refund
+  // path the buyer was owed nothing: the wrong number, delivered with confidence. The retry is what
+  // a transient failure needs; if it also fails the answer is null, and the caller tells the buyer
+  // to try again rather than paying, or queueing an admin decision on, a figure nobody has.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` });
+      const coins = Number(res?.fields?.undeliveredCoins || 0);
+      return Number.isFinite(coins) && coins > 0 ? coins : 0;
+    } catch {
+      // Fall through to the second read.
+    }
   }
+  return null;
 }
 
 /**

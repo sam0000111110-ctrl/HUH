@@ -220,14 +220,16 @@ test('an already-refunded record that is not this buyer\'s message fails closed'
   try {
     // A refund entry under this message's key that names a different message: the ledger holds a
     // record, but it is not proof that this buyer was paid for this image.
-    s.ledger.idempotencyKeys.add('media_refund_m1_buyerA');
+    // The key the refund path writes for this purchase's target: the ledger holds a record under it,
+    // but the row names a different message, so it is not proof this buyer was paid for this image.
+    s.ledger.idempotencyKeys.add('media_refund_m1_buyerA_100');
     s.ledger.ledger.push({
       uid: 'buyerA',
       entryType: 'MEDIA_REFUND',
       bucket: 'POINTS',
       delta: 100,
       balanceAfter: 500,
-      idempotencyKey: `media_refund_m1_buyerA`,
+      idempotencyKey: `media_refund_m1_buyerA_100`,
       referenceId: 'some_other_message',
       createdAtMs: s.ledger.now(),
       metadata: { messageId: 'some_other_message', sellerUid: 'seller' }

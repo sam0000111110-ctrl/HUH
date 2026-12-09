@@ -36,7 +36,7 @@ function fakeBridge({ docs = {} } = {}) {
   };
 }
 
-function fixtures({ tiered }) {
+function fixtures({ tiered, price = PRICE }) {
   const tierPaths = tiered
     ? Array.from({ length: STAGES }, (_, i) => `paid_media/${CHAT}/seller/m1_t${i + 1}.jpg`)
     : [];
@@ -47,7 +47,7 @@ function fixtures({ tiered }) {
       participantIds: ['buyerA', 'seller'],
       mediaUri: gatedUrl,
       mediaStoragePath: `paid_media/${CHAT}/seller/m1.jpg`,
-      mediaPriceCoins: PRICE,
+      mediaPriceCoins: price,
       ...(tiered ? { mediaTierPaths: tierPaths } : {})
     },
     [`private_chats/${CHAT}/messages/m1`]: {
@@ -60,8 +60,8 @@ function fixtures({ tiered }) {
   };
 }
 
-async function setup({ tiered = false, failCalls = [] } = {}) {
-  const bridge = fakeBridge({ docs: fixtures({ tiered }) });
+async function setup({ tiered = false, failCalls = [], price = PRICE } = {}) {
+  const bridge = fakeBridge({ docs: fixtures({ tiered, price }) });
   const deliveryCalls = [];
   const deliverer = async ({ objectSuffix }) => {
     deliveryCalls.push(objectSuffix || 'full');
@@ -110,7 +110,7 @@ async function setup({ tiered = false, failCalls = [] } = {}) {
   // Whatever the signup state leaves the buyer with; the assertions are about the delta.
   const startBalance = await balance('buyerA');
   const close = () => new Promise((r) => server.close(r));
-  return { bridge, deliveryCalls, unlock, refund, balance, startBalance, close };
+  return { bridge, deliveryCalls, unlock, refund, balance, startBalance, close, ledger };
 }
 
 test('a staged delivery that fails reports the stage whose money moved, not the loop variable', async () => {
@@ -246,6 +246,88 @@ test('a stage that arrives on a retry stops being owed', async () => {
     const refundBody = await res.json();
     assert.notEqual(refundBody.reason, 'DELIVERY_FAILED');
     assert.equal(await s.balance('buyerA'), s.startBalance - PRICE, 'a delivered purchase is not refunded as a failed delivery');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a takedown after a partial refund tops the buyer up to the whole purchase, once', async () => {
+  const s = await setup({ tiered: true, failCalls: [2] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    const first = await (await s.refund()).json();
+    assert.equal(first.status, 'REFUNDED');
+    assert.equal(first.refund.refundedCoins, stageTarget(2) - stageTarget(1), 'the stage that never arrived');
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(1));
+
+    // The image is then taken down. The buyer already had one stage back, and the sweep must pay
+    // the rest of the purchase rather than skip them as refunded.
+    const queued = await s.ledger.queueTakedownRefundRequests({ messageId: 'm1', sellerUid: 'seller' });
+    assert.equal(queued.createdCount, 1, 'a partly refunded buyer is still owed the rest');
+    const requestId = queued.created[0].id;
+    // The buyer's outlay was two stages: the rest of the purchase was never charged, so the target
+    // is what they actually paid, not the price on the image.
+    assert.equal(queued.created[0].coins, stageTarget(2), 'the request carries the cumulative target, not the delta');
+
+    const decided = await s.ledger.decidePaidMediaRefund({ requestId, reviewerUid: 'admin_a', approve: true });
+    assert.equal(decided.request.status, 'APPROVED');
+    assert.equal(decided.refund.refundedCoins, stageTarget(1), 'the difference is what moves');
+    assert.equal(await s.balance('buyerA'), s.startBalance, 'the whole purchase is back exactly once');
+
+    // A second sweep finds nothing left to owe and pays nothing twice.
+    const again = await s.ledger.queueTakedownRefundRequests({ messageId: 'm1', sellerUid: 'seller' });
+    assert.equal(again.createdCount, 0);
+    assert.equal(await s.balance('buyerA'), s.startBalance);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a refund whose purchase record cannot be read is answered as retryable and queues nothing', async () => {
+  const s = await setup({ tiered: false, failCalls: [1] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    const paid = await s.balance('buyerA');
+    // The message is gone, so the delivery counts as failed; the record that says what is owed
+    // cannot be read at all.
+    s.bridge.store.set(`private_chats/${CHAT}/messages/m1`, { ...s.bridge.store.get(`private_chats/${CHAT}/messages/m1`), deleted: true });
+    const real = s.bridge.getDocument;
+    let reads = 0;
+    s.bridge.getDocument = async ({ path }) => {
+      if (path.includes('/unlocks/')) {
+        reads += 1;
+        throw new Error('firestore unavailable');
+      }
+      return real({ path });
+    };
+
+    const res = await s.refund();
+    const body = await res.json();
+    assert.equal(res.status, 503, JSON.stringify(body));
+    assert.equal(body.error, 'REFUND_RETRY_LATER');
+    assert.equal(body.retryable, true);
+    assert.equal(reads, 3, 'one read for the delivery check, then the record read and its single retry');
+    assert.equal(await s.balance('buyerA'), paid, 'no guessed figure is paid out');
+    const pending = await s.ledger.listPaidMediaRefundRequests('PENDING');
+    assert.equal(pending.rows.length, 0, 'and no admin is asked to decide on a number nobody has');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a stage that took no coins is not recorded as owed', async () => {
+  // Two coins over four stages: the second stage's target is the same as the first's, so its charge
+  // is zero. A zero-coin stage that never arrives leaves the buyer out of pocket for nothing.
+  const s = await setup({ tiered: true, failCalls: [2], price: 2 });
+  try {
+    const res = await s.unlock();
+    assert.equal(res.status, 502);
+    const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/m1_buyerA`);
+    assert.equal(unlockDoc?.undeliveredCoins ?? 0, 0, 'nothing is owed for a stage that took nothing');
+    assert.deepEqual(unlockDoc?.undeliveredStages ?? [], []);
+    // And the refund that follows is for the stage that did take coins, not for the free one.
+    const body = await (await s.refund()).json();
+    assert.notEqual(body.status, 'REFUNDED');
   } finally {
     await s.close();
   }
