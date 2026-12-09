@@ -527,8 +527,35 @@ enum class DirectMessagePermission(val title: String, val desc: String) {
     EVERYONE("الجميع", "يمكن لأي مستخدم إرسال رسائل خاصة لك"),
     FRIENDS_ONLY("الأصدقاء فقط", "الرسائل الخاصة مسموحة للأصدقاء المضافين فقط"),
     VERIFIED_VIP_ONLY("الموثقين والـ VIP فقط", "يُسمح فقط للحسابات الموثقة 18+ ومشتري باقات VIP"),
-    NOBODY("إيقاف الرسائل الخاصة", "لا يمكن لأي شخص إرسال رسائل خاصة")
+    NOBODY("إيقاف الرسائل الخاصة", "لا يمكن لأي شخص إرسال رسائل خاصة");
+
+    companion object {
+        /**
+         * The stored value read as one of the four, or null when it is not one. Never invents a
+         * value and never throws: [valueOf] throws on anything else, and the settings collector
+         * around it swallows the throw.
+         */
+        fun parseOrNull(raw: String?): DirectMessagePermission? {
+            val name = raw?.trim()?.uppercase().orEmpty()
+            if (name.isEmpty()) return null
+            return entries.firstOrNull { it.name == name }
+        }
+    }
 }
+
+/**
+ * The setting the screen shows for a stored value.
+ *
+ * Absent is not corruption. A field that was never written means open - a new account accepts
+ * messages from everyone until its owner closes it - so the toggle shows
+ * [DirectMessagePermission.EVERYONE]. A value that is present and not one of the four is
+ * corruption, and `evaluateDirectMessageGate` refuses it, so the toggle shows
+ * [DirectMessagePermission.NOBODY] instead of a setting that would let messages through while the
+ * gate refuses every one of them.
+ */
+fun storedDirectMessagePermission(raw: String?): DirectMessagePermission =
+    DirectMessagePermission.parseOrNull(raw)
+        ?: if (raw == null) DirectMessagePermission.EVERYONE else DirectMessagePermission.NOBODY
 
 enum class LeaderboardScope {
     GLOBAL,
