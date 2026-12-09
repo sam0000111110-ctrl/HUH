@@ -115,6 +115,114 @@ export async function paidMediaObjectExists({ adminBridge, fetchImpl = globalThi
   return res.ok;
 }
 
+
+/**
+ * The seller object a delivery is about, resolved from the document the one way both the delivery
+ * and the pre-charge check resolve it: `{ objectPath, bucket }`, or null when there is no object to
+ * move (an inline data URI, or a legacy path already on the client-readable prefix).
+ */
+export function resolvePaidMediaObject({ mediaUri, mediaStoragePath = '' }) {
+  const raw = String(mediaUri || '').trim();
+  let objectPath = String(mediaStoragePath || '').trim();
+  let bucket = '';
+  if (objectPath) {
+    bucket = parseStorageDownloadUrl(raw)?.bucket || '';
+  } else {
+    const parsed = parseStorageDownloadUrl(raw);
+    if (parsed) {
+      bucket = parsed.bucket;
+      objectPath = parsed.objectPath;
+    }
+  }
+  if (!objectPath || !objectPath.startsWith(PAID_MEDIA_PREFIX)) return null;
+  return { objectPath, bucket };
+}
+
+/**
+ * The bytes of one seller object, fetched the one way both the delivery and the pre-charge check
+ * fetch them, with the download token and the bucket the rest of the delivery needs.
+ *
+ * A failed read is `MEDIA_DELIVERY_FAILED`: before a charge that means nothing was taken and the
+ * buyer can retry, after one it is the retryable delivery failure the route already answers.
+ */
+export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.fetch, bucket = '', objectPath }) {
+  let resolvedBucket = bucket;
+  if (!resolvedBucket) {
+    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+    if (!projectId) {
+      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502);
+    }
+    resolvedBucket = `${projectId}.appspot.com`;
+  }
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const res = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(resolvedBucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
+    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!res.ok) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
+  }
+  return { bucket: resolvedBucket, accessToken, bytes: Buffer.from(await res.arrayBuffer()) };
+}
+
+/**
+ * What the buyer may be handed, decided from the bytes rather than from the name they were uploaded
+ * under: a video rendition is copied as it is, an image is rebuilt from the segments a decoder
+ * needs, and anything else is refused with the normaliser's own reason.
+ *
+ * This is the single implementation: the delivery step and the pre-charge check both call it, so
+ * the check cannot say yes to bytes the delivery then refuses.
+ */
+export function deliverablePaidMediaBytes(bytes) {
+  const mediaType = sniffMediaType(bytes);
+  if (mediaType === 'mp4') return { mediaType, bytes };
+  const normalised = normaliseChatImage(bytes);
+  if (!normalised.ok) {
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأنه ليس صورة صالحة. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      // The normaliser's own code, so the buyer-facing reason and the log speak the same language as
+      // the delivery refusal rather than a second vocabulary invented for the check.
+      { reason: normalised.code || null }
+    );
+  }
+  return { mediaType: 'image/jpeg', bytes: normalised.bytes };
+}
+
+/**
+ * Whether the delivery step would hand this object over, asked before any coin moves.
+ *
+ * Same resolver, same fetch, same normaliser as the delivery, and it returns the bytes it approved
+ * so the delivery can hand those over instead of reading the object a second time. It holds no lock
+ * and takes no price: the caller runs it immediately before the charge, because the fetch is the
+ * slowest thing in the route and a lock held across it would let one slow object stall other buyers.
+ */
+export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '', chatId, sellerUid }) {
+  const resolved = resolvePaidMediaObject({ mediaUri, mediaStoragePath });
+  if (!resolved) return { checked: false };
+  // The caller has already refused a path outside the seller's own folder for this chat with the
+  // same rule the delivery enforces; this is the second half of that guard, on the bytes.
+  if (!chatId || !sellerUid || !resolved.objectPath.startsWith(`${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/`)) {
+    return { checked: false };
+  }
+  let source;
+  try {
+    source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket: resolved.bucket, objectPath: resolved.objectPath });
+  } catch (err) {
+    // A missing object is not this check's answer: the route's own existence check refuses it with
+    // its own code and its own sentence, and answering for it here would change that.
+    if (err?.details?.status === 404) return { checked: false, missing: true };
+    throw err;
+  }
+  const { mediaType, bytes } = deliverablePaidMediaBytes(source.bytes);
+  // The approved bytes go back with the answer, and the caller hands them to the delivery that
+  // follows this charge. Reading the object twice would let a seller overwrite it in between
+  // (`storage.rules` lets them update their own path at any time), so the buyer would be charged
+  // for one object and handed another - and it costs a second download on every unlock.
+  return { checked: true, mediaType, bytes, objectPath: resolved.objectPath };
+}
+
 /**
  * Delivers one paid image to its buyer.
  *
@@ -130,25 +238,20 @@ export async function deliverPaidMediaToChat({
   chatId,
   sellerUid,
   messageId,
-  objectSuffix = ''
+  objectSuffix = '',
+  // The bytes the pre-charge check approved for this very charge. Present on every image unlock the
+  // route charges for; absent on the video path, which the check skips, and on any caller that has
+  // not validated the object - both fall back to reading it here.
+  prefetched = null
 }) {
   const raw = String(mediaUri || '').trim();
-  let objectPath = String(mediaStoragePath || '').trim();
-  let bucket = '';
-  if (objectPath) {
-    bucket = parseStorageDownloadUrl(raw)?.bucket || '';
-  } else {
-    const parsed = parseStorageDownloadUrl(raw);
-    if (parsed) {
-      bucket = parsed.bucket;
-      objectPath = parsed.objectPath;
-    }
-  }
-  // Inline data URI: the bytes travel inside the document, there is no object to move.
-  if (!objectPath) return { delivered: false, mediaUri: raw };
-  // Legacy object already on the client-readable chat path: it predates the gated
-  // prefix, so copying gains nothing.
-  if (!objectPath.startsWith(PAID_MEDIA_PREFIX)) return { delivered: false, mediaUri: raw };
+  const resolved = resolvePaidMediaObject({ mediaUri: raw, mediaStoragePath });
+  // Inline data URI: the bytes travel inside the document, there is no object to move. A legacy
+  // object already on the client-readable chat path predates the gated prefix, so copying gains
+  // nothing. Both answer with the URI untouched.
+  if (!resolved) return { delivered: false, mediaUri: raw };
+  const { objectPath } = resolved;
+  let bucket = resolved.bucket;
   // The seller writes this path, so it is only trusted as far as its shape: the object has to sit
   // in the seller's own folder of this chat. Without the check a seller names another chat's paid
   // object here and the backend copies it to their own buyer, who then reads someone else's image.
@@ -169,26 +272,25 @@ export async function deliverPaidMediaToChat({
 
   const ext = objectPath.includes('.') ? objectPath.slice(objectPath.lastIndexOf('.')) : '';
   const toPath = `${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}${objectSuffix}${ext}`;
-  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
-
   // What the buyer is handed is decided from the bytes, not from the name the seller uploaded them
-  // under. An image is rebuilt from the segments a decoder needs before it is stored on the
-  // delivered path - no EXIF, no XMP, no ICC, nothing appended after the end of the file. A video
-  // rendition is copied: there is no video codec here to rebuild one with, and the app's own encoder
-  // is the only writer of that prefix. Anything that is neither is refused rather than handed over
-  // unexamined, which is the case that used to be a copy. imageNormalise.js says exactly what the
-  // rebuild does and does not cover.
-  const sourceRes = await fetchImpl(
-    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
-    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  if (!sourceRes.ok) {
-    // The charge is already committed, but the unlock is idempotent per buyer: a retry re-runs
-    // delivery without charging again, so this failure is recoverable.
-    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+  // under, and both halves come from the helpers the pre-charge check also calls: an image is
+  // rebuilt from the segments a decoder needs before it is stored on the delivered path - no EXIF,
+  // no XMP, no ICC, nothing appended after the end of the file - a video rendition is copied, and
+  // anything that is neither is refused rather than handed over unexamined.
+  let accessToken;
+  let mediaType;
+  let deliverableBytes;
+  if (prefetched) {
+    // Already fetched and normalised before the charge: the same bytes, not a second read of an
+    // object the seller may have replaced since.
+    accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+    ({ mediaType, bytes: deliverableBytes } = prefetched);
+  } else {
+    const source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket, objectPath });
+    bucket = source.bucket;
+    accessToken = source.accessToken;
+    ({ mediaType, bytes: deliverableBytes } = deliverablePaidMediaBytes(source.bytes));
   }
-  const sourceBytes = Buffer.from(await sourceRes.arrayBuffer());
-  const mediaType = sniffMediaType(sourceBytes);
 
   if (mediaType === 'mp4') {
     const copyRes = await fetchImpl(
@@ -199,19 +301,12 @@ export async function deliverPaidMediaToChat({
       throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
     }
   } else {
-    const normalised = normaliseChatImage(sourceBytes);
-    if (!normalised.ok) {
-      // Not retryable: the object is not an image this platform will deliver, whatever the buyer
-      // does. The refusal is its own code so the client can say so and offer the refund instead of
-      // telling the buyer to try again, and nothing further is charged.
-      throw new CallEngineError('MEDIA_NOT_DELIVERABLE', 'تعذر تسليم المحتوى لأنه ليس صورة صالحة. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.', 422);
-    }
     const uploadRes = await fetchImpl(
       `${GCS_UPLOAD_API}/b/${encodeURIComponent(bucket)}/o?uploadType=media&name=${encodeURIComponent(toPath)}`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'image/jpeg' },
-        body: normalised.bytes
+        body: deliverableBytes
       }
     );
     if (!uploadRes.ok) {

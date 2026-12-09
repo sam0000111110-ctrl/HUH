@@ -2,7 +2,7 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists, paidMediaDeliveryFailed, paidMediaUndeliveredCoins, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
+import { assertPaidMediaDeliverable, paidMediaObjectExists, paidMediaDeliveryFailed, paidMediaUndeliveredCoins, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { verifyChatMediaClearance } from '../chatMediaClearance.js';
@@ -501,6 +501,63 @@ export function createWalletRoutes({
         }
       }
 
+      // The object this call is about to charge for, refused here if the delivery step would refuse
+      // it. The fetch, the resolver and the normaliser are the delivery step's own three helpers, and
+      // the bytes it approves are handed to the delivery that follows the charge: a seller can
+      // overwrite their own object at any time (`storage.rules` lets them update that path), so a
+      // second read after the money moved could hand the buyer bytes nobody validated. Handing the
+      // bytes over also removes a second download on every unlock.
+      //
+      // It runs immediately before the charge and holds no lock: the fetch is the slowest thing in
+      // this route, and a lock held across it would let one slow object stall other buyers of the
+      // same item.
+      //
+      // Video documents are exempt. The normaliser is the image pipeline and the server has no video
+      // tooling, so a video whose object the delivery step cannot rebuild is still charged and then
+      // refunded by the per-stage rule: the buyer pays, then waits for coins to come back. The mp4
+      // structural row extends this gate to video; until it lands this refusal covers images only.
+      //
+      // It answers nothing itself. A stage-less reveal walks the stages, so a refusal can land after
+      // earlier stages were charged and delivered; the caller decides how to say that, because a
+      // failure report while the buyer's paid tiers are open reads as a bug.
+      const deliverabilityGate = async (objectPath, stage) => {
+        if (isVideoDoc(protectedDoc.fields)) return { ok: true, approved: { checked: false } };
+        try {
+          const approved = await assertPaidMediaDeliverable({
+            adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid
+          });
+          return { ok: true, approved };
+        } catch (deliverabilityError) {
+          const reason = deliverabilityError?.details?.reason || '';
+          if (deliverabilityError?.code === 'MEDIA_NOT_DELIVERABLE') {
+            return {
+              ok: false,
+              status: 422,
+              reason,
+              payload: {
+                error: 'MEDIA_NOT_DELIVERABLE',
+                message: 'المحتوى غير صالح للتسليم، ولم يُخصم منك شيء. اطلب من البائع رفعه من جديد.',
+                // The normaliser's own code. Omitted when it has none, rather than sent as null:
+                // a non-null field on the client throws on an explicit null.
+                ...(reason ? { reason } : {}),
+                stage
+              }
+            };
+          }
+          // The object could not be read at all: retryable, and nothing was charged for it.
+          return {
+            ok: false,
+            status: 502,
+            payload: {
+              error: 'MEDIA_DELIVERY_UNAVAILABLE',
+              message: 'تعذر فحص المحتوى الآن، ولم يُخصم منك شيء. جرّب بعد قليل.',
+              retryable: true,
+              stage
+            }
+          };
+        }
+      };
+
       if (tierPaths.length > 0) {
         const stageTarget = (stage) => Math.round((lockedPriceCoins * stage) / PAID_MEDIA_STAGES);
         // The schedule the server actually charges, published so the buyer's button says the price
@@ -514,6 +571,10 @@ export function createWalletRoutes({
           deliveredStage: stagesPaid
         });
         let chargedStages = Number(progress?.chargedStages || 0);
+        // What this request found already paid. Only a stage charged by this request makes a later
+        // refusal a partial success; a stage paid by an earlier request does not, or a tap that
+        // charged nothing would be answered as a success.
+        const stagesPaidAtEntry = chargedStages;
         if (requestedStage > 0 && (!Number.isInteger(requestedStage) || requestedStage > PAID_MEDIA_STAGES)) {
           return sendJson(res, 400, { error: 'INVALID_STAGE', message: 'مرحلة الفتح غير صالحة' });
         }
@@ -564,6 +625,31 @@ export function createWalletRoutes({
             chargedTotal: stageTarget(chargedStages),
             priceCoins: lockedPriceCoins
           })) return;
+          const gate = await deliverabilityGate(nextTierPath, nextStage);
+          if (!gate.ok) {
+            if (chargedStages > stagesPaidAtEntry) {
+              // This request already delivered stages, so a refusal here is a partial success, not a
+              // failed purchase: answering 422 would put "the unlock failed" on screen while the
+              // tiers the buyer just paid for are open in front of them. The truth is the state
+              // below - those stages paid, the next one refused and why - and a retry after a
+              // re-upload charges only the stages that have not arrived.
+              const summary = await activeLedger.getWalletSummary(user.uid, 5);
+              return sendJson(res, 200, {
+                ...summary,
+                duplicate,
+                stage: chargedStages,
+                chargedStages,
+                chargedTotal: stageTarget(chargedStages),
+                priceCoins: lockedPriceCoins,
+                unlocked: chargedStages >= PAID_MEDIA_STAGES,
+                refusedStage: nextStage,
+                ...(gate.reason ? { refusedReason: gate.reason } : {}),
+                ...priceView(chargedStages)
+              });
+            }
+            return sendJson(res, gate.status, gate.payload);
+          }
+          const prefetched = gate.approved;
           const delta = stageTarget(nextStage) - stageTarget(chargedStages);
           if (delta > 0) {
             const stageResult = await activeLedger.sendGiftAtomic({
@@ -593,7 +679,8 @@ export function createWalletRoutes({
                   chatId,
                   sellerUid,
                   messageId,
-                  objectSuffix: isFinalStage ? '' : `_t${nextStage}`
+                  objectSuffix: isFinalStage ? '' : `_t${nextStage}`,
+                  prefetched
                 })
               : { mediaUri };
           } catch (deliveryError) {
@@ -667,6 +754,9 @@ export function createWalletRoutes({
         });
       }
       if (await refuseRemovedContent()) return;
+      const gate = await deliverabilityGate(mediaStoragePath, 0);
+      if (!gate.ok) return sendJson(res, gate.status, gate.payload);
+      const prefetched = gate.approved;
       const unlockResult = await activeLedger.sendGiftAtomic({
         senderUid: user.uid,
         recipientUid: sellerUid,
@@ -691,7 +781,8 @@ export function createWalletRoutes({
               mediaStoragePath,
               chatId,
               sellerUid,
-              messageId
+              messageId,
+              prefetched
             })
           : { mediaUri };
       } catch (deliveryError) {

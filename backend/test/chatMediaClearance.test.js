@@ -5,6 +5,7 @@
 // no clearance document, no purchase. The flag off has to leave the unlock route exactly as it is,
 // which is the first test.
 import test from 'node:test';
+import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { resolveChatMediaReview, isChatMediaCleared } from '../src/chatMediaClearance.js';
@@ -92,6 +93,9 @@ async function setup({ flag = null, provider = null } = {}) {
     }[t] || null),
     firebaseAdminBridge: bridge,
     fetchImpl: async (url, init) => {
+      // The unlock route reads the seller's object before it charges, so a fixture that answers a
+      // bytes read with an empty body is answering "not a deliverable image".
+      if (String(url).includes('alt=media')) return new Response(JPEG_1X1, { status: 200 });
       if (init && init.method === 'DELETE') {
         deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
         return new Response('', { status: 200 });

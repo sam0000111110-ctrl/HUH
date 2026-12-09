@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { JPEG_1X1, fetchServingBytes } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { CallEngineError } from '../src/callEngine.js';
@@ -203,7 +204,11 @@ function startTestServer({ protectedDocs = {}, deliverImpl } = {}) {
   const { server, getLedger, realtimeEngine } = createCallServer({
     env,
     tokenVerifier: async (token) => tokens[token] || null,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    // The bytes read has to answer with a real image: the unlock route reads the seller's object
+    // before it charges, and an empty body is a refusal, not a fixture.
+    fetchImpl: async (url) => (String(url).includes('alt=media')
+      ? new Response(JPEG_1X1, { status: 200 })
+      : { ok: true, status: 200, json: async () => ({}) }),
     firebaseAdminBridge: adminBridge,
     paidMediaDeliverer: async (args) => {
       deliverCalls.push(args);
