@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryAppCopyStore, copyVersion, normalizeLang, validateCopyEntry } from '../src/appCopyStore.js';
 
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 function startServer({ copyStore = new MemoryAppCopyStore() } = {}) {
   const env = {
     LIVEKIT_URL: 'wss://test.livekit.local',
@@ -13,14 +15,19 @@ function startServer({ copyStore = new MemoryAppCopyStore() } = {}) {
     admin_tok: { uid: 'uidAdmin', name: 'Admin', isAdmin: true, adminRole: 'SUPER_ADMIN' },
     user_tok: { uid: 'uidUser', name: 'User', isAdmin: false }
   };
-  const { server } = createCallServer({
+  const ledger = new MemoryLedgerStore({});
+  seedLedgerAdminRolesSync(ledger, { uidAdmin: 'SUPER_ADMIN' });
+  const { server, getLedger } = createCallServer({
     env,
+    ledger,
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: { getDocument: async () => ({ exists: false, fields: {} }), setDocument: async () => ({ ok: true }) },
     appCopyStore: copyStore
   });
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, '127.0.0.1', async () => {
+      // The gate reads the admin role from the ledger; a token claim is only a mirror of it.
+      seedLedgerAdminRolesSync(await getLedger(), { uidAdmin: 'SUPER_ADMIN' });
       resolve({
         baseUrl: `http://127.0.0.1:${server.address().port}`,
         store: copyStore,

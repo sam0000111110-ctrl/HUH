@@ -394,6 +394,21 @@ function createStatefulPgHarness() {
       return { rowCount: 1, rows: [] };
     }
 
+    if (q.startsWith("SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION'")) {
+      // Nothing has adopted a role for this account yet in the fixture.
+      return { rowCount: 0, rows: [] };
+    }
+
+    if (q.startsWith("UPDATE users SET admin_role = $2, is_admin = TRUE, updated_at = NOW() WHERE uid = $1 AND COALESCE(admin_role, 'NONE') = 'NONE' RETURNING *")) {
+      // The one-time adoption of a configured admin role; it only fills a role that is still empty.
+      const [uid, role] = params;
+      const u = state.users.get(uid);
+      if (!u || String(u.admin_role || 'NONE') !== 'NONE') return { rowCount: 0, rows: [] };
+      u.admin_role = role;
+      u.is_admin = true;
+      return { rowCount: 1, rows: [{ ...u }] };
+    }
+
     // Users
     if (q.startsWith('INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)')) {
       const [uid, display_name, email, phone_number, referral_code, is_admin, admin_role] = params;
@@ -1410,6 +1425,10 @@ function createStatefulPgHarness() {
       w.total_points_spent = Math.max(0, w.total_points_spent - amount);
       return { rowCount: 1, rows: [{ ...w }] };
     }
+    if (q.startsWith('SELECT COALESCE(SUM(COALESCE(NULLIF(metadata->>\'withdrawableCoins\', \'\')::int, 0)), 0) AS unsettled FROM ledger_entries')) {
+      // No earnings in this fixture; the sign-in path asks for the unsettled total to build the view.
+      return { rowCount: 1, rows: [{ unsettled: 0 }] };
+    }
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }
 
@@ -1763,6 +1782,15 @@ test('WP-3 C2: Call governance config, sessions, alerts, and completions persist
     assert.equal(health.storageMode, 'postgres');
     assert.equal(health.callPersistenceMode, 'postgres');
     assert.equal(health.realtimeArchitecture, 'single-instance');
+
+    // Signing in is where a deployment's configured admin is adopted into the ledger, once; the
+    // admin routes below read the role from there rather than from the token.
+    const syncRes = await fetch(`${baseUrl1}/api/auth/sync`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u:admin_c2', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'admin_c2' })
+    });
+    assert.equal(syncRes.status, 200);
 
     const cfgRes = await fetch(`${baseUrl1}/api/admin/calls/config`, {
       method: 'PUT',

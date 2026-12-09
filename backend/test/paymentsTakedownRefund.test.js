@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore, PLATFORM_TREASURY_UID, giftIdBelongsToMedia } from '../src/ledgerStore.js';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const DAY = 86_400_000;
 
@@ -127,6 +128,7 @@ test('admin refund route: off by default (503), on for finance, never for a mode
       }[t] || null)
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    seedLedgerAdminRolesSync(await getLedger(), { mod_admin: 'MODERATION_ADMIN', fin_admin: 'FINANCE_ADMIN' });
     const base = `http://127.0.0.1:${server.address().port}`;
     const post = (tok) => fetch(`${base}/api/admin/paid-media/refund-buyers`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ messageId: 'm1' }) });
     try { return { mod: await post('u:mod_admin'), fin: await post('u:fin_admin'), user: await post('u:user'), getLedger }; } finally { await new Promise((r) => server.close(r)); }

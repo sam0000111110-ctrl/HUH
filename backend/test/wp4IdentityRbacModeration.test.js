@@ -12,6 +12,7 @@ import {
 import { RealtimeBroadcastAndMatchEngine } from '../src/realtimeEngine.js';
 import { ModerationService, MODERATION_STATUS } from '../src/moderationService.js';
 import { FirebaseAdminBridge } from '../src/firebaseAdminBridge.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 // A real 1x1 PNG: the sample route now refuses a payload that is not an image.
 const PNG_1X1 =
@@ -33,9 +34,14 @@ function startWp4Server({
   const bridgeCalls = [];
   const closedRooms = [];
   const ledger = new MemoryLedgerStore({
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on
+  // a token: the token claim is a mirror of this, not the source of it.
     nowProvider: () => nowMsRef.value,
     env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: 'wp4-test-bank-key' },
     ageVerificationProvider
+  });
+  seedLedgerAdminRolesSync(ledger, {
+    super_admin_1: 'SUPER_ADMIN'
   });
   const firebaseAdminBridge = new FirebaseAdminBridge({
     env: { FIREBASE_PROJECT_ID: 'ayer-wp4-test', ...extraEnv },
@@ -75,6 +81,14 @@ function startWp4Server({
     };
   };
 
+  // The gate reads the admin role from the ledger; ADMIN_UIDS and ADMIN_ROLE_MAP only name who may adopt one.
+  seedLedgerAdminRolesSync(ledger, {
+    super_admin_1: 'SUPER_ADMIN',
+    fin_admin: 'FINANCE_ADMIN',
+    mod_admin: 'MODERATION_ADMIN',
+    agency_mgr: 'AGENCY_MANAGER',
+    ops_ahmed: 'MODERATION_ADMIN'
+  });
   const { server, realtimeEngine, callEngine } = createCallServer({
     env,
     ledger,

@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import { DELIVERED_PAID_SCOPE } from '../src/mediaQuota.js';
 
@@ -13,7 +14,7 @@ async function boot() {
   const tokens = {
     mod_tok: { uid: 'mod_1', name: 'Mod', isAdmin: true, adminRole: 'MODERATION_ADMIN' }
   };
-  const { server } = createCallServer({
+  const { server, getLedger } = createCallServer({
     env: {
       LIVEKIT_URL: 'wss://livekit.test.invalid',
       LIVEKIT_API_KEY: 'lk_key',
@@ -29,6 +30,8 @@ async function boot() {
     }
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  // The gate reads the admin role from the ledger; the env map only names who may adopt one.
+  seedLedgerAdminRolesSync(await getLedger(), { mod_1: 'MODERATION_ADMIN' });
   return {
     ledger,
     baseUrl: `http://127.0.0.1:${server.address().port}`,

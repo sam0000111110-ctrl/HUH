@@ -12,11 +12,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const BANK_KEY = 'b'.repeat(64);
 
 function startServer() {
   const ledger = new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: BANK_KEY } });
+  // The gate reads the admin role from the ledger, so the fixture puts it there: a claim on a
+  // token is a mirror of this, not the source of it.
+  seedLedgerAdminRolesSync(ledger, {
+    agency_1: 'AGENCY_MANAGER',
+    fin_1: 'FINANCE_ADMIN',
+    super_1: 'SUPER_ADMIN',
+    mod_1: 'MODERATION_ADMIN'
+  });
   const env = {
     NODE_ENV: 'test',
     LIVEKIT_URL: 'wss://livekit.test.invalid',

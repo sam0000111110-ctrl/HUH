@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 function startServer() {
   const writes = [];
   const clears = [];
@@ -26,8 +28,12 @@ function startServer() {
     admin_tok: { uid: 'admin_1', name: 'Admin', email: 'a@huh.app', adminRole: 'SUPER_ADMIN' },
     target_tok: { uid: 'target_1', name: 'Target', email: 't@huh.app' }
   };
+  const ledger = new MemoryLedgerStore({});
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on the token.
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   const created = createCallServer({
     env: { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk', LIVEKIT_API_SECRET: 'lk-test' },
+    ledger,
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: adminBridge
   });

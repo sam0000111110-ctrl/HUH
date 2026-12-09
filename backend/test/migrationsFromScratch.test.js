@@ -63,6 +63,7 @@ test('a database built from the migrations alone runs the money routes', { skip,
       priceUsd: 2000 / COINS_PER_USD, purchaseToken: 'tok_fresh_fan', orderId: 'ord_fresh_fan', purchaseState: 1, acknowledged: true
     });
     await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN',
       reviewerUid: 'system_auth_claims', targetUid: 'fresh_host', isHost: true, hostCommissionPercent: 60, agentCommissionPercent: 5
     });
     for (let i = 0; i < 12; i += 1) {

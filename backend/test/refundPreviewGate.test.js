@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore, PostgresLedgerStore } from '../src/ledgerStore.js';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
@@ -79,7 +80,9 @@ function startServer() {
     fetchImpl
   });
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, '127.0.0.1', async () => {
+      // The gate reads the admin role from the ledger; a token claim is only a mirror of it.
+      seedLedgerAdminRolesSync(await getLedger(), { mod_admin: 'MODERATION_ADMIN', sup_admin: 'SUPER_ADMIN' });
       const addr = server.address();
       resolve({
         baseUrl: `http://127.0.0.1:${addr.port}`,

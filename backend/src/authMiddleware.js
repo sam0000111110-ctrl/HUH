@@ -140,7 +140,7 @@ async function fetchFirebaseCerts(fetchImpl = globalThis.fetch) {
   return cachedCerts;
 }
 
-function parseConfiguredAdminRoleMap(env) {
+export function parseConfiguredAdminRoleMap(env) {
   const map = new Map();
   const adminUids = String(env.ADMIN_UIDS || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (const uid of adminUids) {

@@ -9,6 +9,7 @@ import {
   DEFAULT_BADGE_LEVELS,
   MAX_BROADCAST_SESSION_SECONDS
 } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 function startTestServer() {
   const env = {
@@ -24,7 +25,11 @@ function startTestServer() {
     }
     return null;
   };
-  const { server, getLedger } = createCallServer({ env, tokenVerifier });
+  const ledger = new MemoryLedgerStore({});
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
+  // The gate reads the admin role from the ledger; a token claim is only a mirror of it.
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
+  const { server, getLedger } = createCallServer({ env, ledger, tokenVerifier });
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();

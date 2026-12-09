@@ -8,6 +8,7 @@
 process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 import {
   MemoryLedgerStore,
   COINS_PER_USD,
@@ -29,6 +30,7 @@ function clockStore(extraEnv = {}) {
     ...extraEnv
   };
   const store = new MemoryLedgerStore({ env, nowProvider: () => nowMs });
+  seedLedgerAdminRolesSync(store, { audit_admin: 'SUPER_ADMIN' });
   return { store, advance: (ms) => { nowMs += ms; } };
 }
 
@@ -49,6 +51,7 @@ async function hostWithEarnings(store, coins) {
   });
   const host = await adult(store, uid('phh'));
   await store.adminSetUserRolesAndCommission({
+    reviewerAdminRole: 'SUPER_ADMIN',
     reviewerUid: 'system_auth_claims', targetUid: host, isHost: true,
     hostCommissionPercent: 60, agentCommissionPercent: 5
   });

@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hasAdminPermission, ADMIN_PERMISSIONS, ADMIN_ROLES } from '../src/authMiddleware.js';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
 const as = (adminRole) => ({ uid: `who_${adminRole}`, adminRole });
@@ -46,6 +47,8 @@ async function startServer() {
     const role = token.startsWith('u:') ? token.slice(2) : null;
     return role ? { uid: `who_${role}`, name: role, email: `${role}@example.com`, adminRole: role } : null;
   };
+  // The gate reads the admin role from the ledger; the matrix used to hand it in on the token.
+  seedLedgerAdminRolesSync(ledger, Object.fromEntries(Object.values(ADMIN_ROLES).map((r) => [`who_${r}`, r])));
   const { server } = createCallServer({ env, ledger, tokenVerifier });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;

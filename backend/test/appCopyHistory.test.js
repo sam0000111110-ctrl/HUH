@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 import {
   MemoryAppCopyStore,
   PostgresAppCopyStore,
@@ -15,16 +16,19 @@ import {
 const ENV = {
   LIVEKIT_URL: 'wss://test.livekit.local',
   LIVEKIT_API_KEY: 'lk_test_key',
-  LIVEKIT_API_SECRET: 'lk-test'
+  LIVEKIT_API_SECRET: 'lk-test',
+  // The admin role comes from the ledger, which adopts the deployment's configured role map on the
+  // first authenticated request. A claim on the token is a mirror of that, not the source of it.
+  ADMIN_ROLE_MAP: 'uidAdmin:SUPER_ADMIN,uidMod:MODERATION_ADMIN'
 };
 
 function startServer({ copyStore = new MemoryAppCopyStore() } = {}) {
   const tokens = {
-    admin_tok: { uid: 'uidAdmin', name: 'Admin', isAdmin: true, adminRole: 'SUPER_ADMIN' },
-    mod_tok: { uid: 'uidMod', name: 'Mod', isAdmin: true, adminRole: 'MODERATION_ADMIN' },
+    admin_tok: { uid: 'uidAdmin', name: 'Admin', isAdmin: false },
+    mod_tok: { uid: 'uidMod', name: 'Mod', isAdmin: false },
     user_tok: { uid: 'uidUser', name: 'User', isAdmin: false }
   };
-  const { server } = createCallServer({
+  const { server, getLedger } = createCallServer({
     env: ENV,
     tokenVerifier: async (token) => tokens[token] || null,
     firebaseAdminBridge: {
@@ -34,7 +38,9 @@ function startServer({ copyStore = new MemoryAppCopyStore() } = {}) {
     appCopyStore: copyStore
   });
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, '127.0.0.1', async () => {
+      // The gate reads the admin role from the ledger; a token claim is only a mirror of it.
+      seedLedgerAdminRolesSync(await getLedger(), { uidAdmin: 'SUPER_ADMIN', uidMod: 'MODERATION_ADMIN' });
       resolve({
         baseUrl: `http://127.0.0.1:${server.address().port}`,
         store: copyStore,

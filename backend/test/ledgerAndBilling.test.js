@@ -6,6 +6,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 // This file pins exact purchase balances and gift splits, so it runs with the new
 // economy levers off (first-purchase bonus, rank gift discount). Each has its own test.
@@ -20,6 +21,11 @@ function startTestServer({
   customPlayBillingVerifier = null
 } = {}) {
   const ledger = new MemoryLedgerStore({ nowProvider: () => nowMsRef.value });
+  // Authority lives in the ledger, so the fixture puts the admin role there rather than on
+  // a token: the token claim is a mirror of this, not the source of it.
+  seedLedgerAdminRolesSync(ledger, {
+    admin_1: 'SUPER_ADMIN'
+  });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
     LIVEKIT_API_KEY: 'lk_key',
@@ -55,6 +61,7 @@ function startTestServer({
     }
     return null;
   };
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
   const { server } = createCallServer({ env, ledger, tokenVerifier, playBillingVerifier });
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
