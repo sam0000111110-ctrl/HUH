@@ -1700,6 +1700,8 @@ export function createCallServer({
           ? realtimeEngine.lastModerationSampleWithin(sampleStream.id, user.uid, intervalMs)
           : null;
         if (recentSample) {
+          // The frame arrived even though nothing was scored, so the watch row says so (H163).
+          if (sampleStream) realtimeEngine.noteModerationCachedFrame(sampleStream.id);
           return sendJson(res, 200, {
             cached: true,
             // This answer is this caller's own earlier verdict replayed, not a new sample: it did

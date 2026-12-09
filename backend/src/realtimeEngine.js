@@ -560,6 +560,10 @@ export class RealtimeBroadcastAndMatchEngine {
       // a frame, so the server counts what actually arrives instead of trusting that sampling
       // started. `moderationDegraded` is set by sweepUnsampledStreams and cleared by a sample.
       moderationSampleCount: 0,
+      // Frames that arrived and were answered from this caller's own last verdict. Separate from
+      // the sample count, because a replayed answer scored nothing, and separate from the unscored
+      // count, because that one means a provider never annotated it.
+      moderationCachedFrameCount: 0,
       lastModerationSampleAtMs: null,
       moderationDegraded: false,
       viewerUids: new Set([hostUid]),
@@ -716,6 +720,22 @@ export class RealtimeBroadcastAndMatchEngine {
    * whose frames are all answered by the local heuristic is a deployment with no provider key, which
    * is a different fault from a room that sends nothing at all.
    */
+  noteModerationCachedFrame(streamId) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') return false;
+    stream.moderationCachedFrameCount = (stream.moderationCachedFrameCount || 0) + 1;
+    stream.lastModerationFrameAtMs = this.now();
+    return true;
+  }
+
+  /**
+   * Records a frame the server answered from the caller's own last verdict instead of scoring it.
+   *
+   * A replayed answer is not a sample and not a scored frame, so it bumps neither of those counts -
+   * but a frame did arrive. Without this counter a room whose host posts every five seconds reads
+   * `framesReceived: 0, sampleCount: 1`, and an operator cannot tell "nothing arrived" from
+   * "everything arrived and was replayed" (H163).
+   */
   noteModerationUnscored(streamId, reason) {
     const stream = this.streams.get(String(streamId || ''));
     if (!stream || stream.status !== 'LIVE') return false;
@@ -777,7 +797,8 @@ export class RealtimeBroadcastAndMatchEngine {
         sampleCount: stream.moderationSampleCount || 0,
         // null means no frame arrived at all; a reason means frames arrived and were not scored.
         coverageReason: stream.moderationCoverageReason || null,
-        framesReceived: stream.moderationFrameCount || 0
+        framesReceived: stream.moderationFrameCount || 0,
+        cachedFrames: stream.moderationCachedFrameCount || 0
       });
     }
     return degraded;
@@ -804,6 +825,7 @@ export class RealtimeBroadcastAndMatchEngine {
         sampleCount: stream.moderationSampleCount || 0,
         coverageReason: stream.moderationCoverageReason || null,
         framesReceived: stream.moderationFrameCount || 0,
+        cachedFrames: stream.moderationCachedFrameCount || 0,
         sampled: last !== null,
         degraded: stream.moderationDegraded === true,
         msSinceLastSample: now - (last ?? stream.startedAtMs)

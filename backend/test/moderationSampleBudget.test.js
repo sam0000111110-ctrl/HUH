@@ -99,11 +99,22 @@ test('a second frame inside the interval answers from the last verdict and never
     assert.equal(second.json.coverageReason, 'interval_cached');
     assert.equal(provider.calls.length, 1, 'the provider is not called twice inside the interval');
 
+    // The frame did arrive, even though nothing was scored for it. Without its own counter the row
+    // reads `framesReceived: 0, sampleCount: 1`, which is also what a room that never sent a frame
+    // reads, and an operator cannot tell the two apart.
+    const watch = srv.realtimeEngine.getModerationWatchSnapshot();
+    assert.equal(watch[0].cachedFrames, 1, 'the replayed frame is counted as a frame');
+    assert.equal(watch[0].framesReceived, 0, 'a replayed frame is not an unscored frame');
+    assert.equal(watch[0].sampleCount, 1, 'a replayed frame is not a sample');
+
     // Past the interval the next frame is checked again.
     srv.nowMsRef.value += 46_000;
     const third = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZTM=' });
     assert.equal(third.status, 201);
     assert.equal(provider.calls.length, 2, 'a frame past the interval is checked');
+    const afterThird = srv.realtimeEngine.getModerationWatchSnapshot();
+    assert.equal(afterThird[0].cachedFrames, 1, 'a scored frame does not add to the cached count');
+    assert.equal(afterThird[0].sampleCount, 2);
   } finally {
     await srv.close();
   }
