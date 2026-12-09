@@ -44,6 +44,8 @@ export async function runContentPurge({
   limit = 50,
   dryRun = false,
   // A seam for the tests to count cleanups. Production always passes nothing and gets the real one.
+  // Whatever is passed has to return the same shape the real cleanup does - {deferredForUnknownReports,
+  // errors} - because the deferral and failure branches below read exactly those two fields.
   cleanupFn = cleanupContentForDeletedUser
 } = {}) {
   const summary = {
@@ -55,6 +57,8 @@ export async function runContentPurge({
     errors: 0,
     // Always present, so a clean sweep reports 0 rather than leaving the field out of the run log.
     accounts: 0,
+    // A deferral is counted here and never as an attempt: see the per-account path below.
+    deferrals: 0,
     needsHuman: 0,
     // Every row parked this sweep, by path, so the log a person reads names them.
     needsHumanRows: [],
@@ -136,12 +140,14 @@ export async function runContentPurge({
       if (priorAttempts >= MAX_ACCOUNT_RETRY_ATTEMPTS) {
         summary.needsHuman += 1;
         summary.needsHumanRows.push(row.path);
+        // Deliberately not gated on dryRun: a dry run still records that a row is parked, because the
+        // alternative is a dry run that looks clean while the real one stops purging. It changes a
+        // status and deletes nothing.
         await markNeedsHuman({
           adminBridge,
           path: row.path,
           attempts: priorAttempts,
-          lastError: String(row.fields.lastError || row.fields.error || ''),
-          dryRun
+          lastError: String(row.fields.lastError || row.fields.error || '')
         });
       } else {
         live.push(row);
@@ -152,8 +158,11 @@ export async function runContentPurge({
       summary.accounts += 1;
       const result = await cleanupFn({ adminBridge, fetchImpl, uid });
       if (result.deferredForUnknownReports > 0) {
+        // The same rule as the reports gate: the cleanup did not finish, it was told to wait. Charging
+        // that as an attempt parks a row after eight consecutive deferrals with the content still in
+        // place and no cleanup ever completing - the outage bug, one account at a time.
         summary.deferred += live.length;
-        for (const row of live) await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun });
+        summary.deferrals += live.length;
         continue;
       }
       if (result.errors > 0) {
@@ -263,10 +272,7 @@ async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = nu
  * The row has used its attempts. Keep it, and say why it stopped: a human reading the queue needs the
  * count and the last error, and nothing should quietly delete work that never finished.
  */
-async function markNeedsHuman({ adminBridge, path, attempts, lastError = '', dryRun = false }) {
-  // Deliberately not gated on dryRun: a dry run still records that a row is parked, because the
-  // alternative is a dry run that looks clean while the real one stops purging. It changes a status
-  // and deletes nothing.
+async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
   if (typeof adminBridge?.setDocument !== 'function') return;
   try {
     await adminBridge.setDocument({

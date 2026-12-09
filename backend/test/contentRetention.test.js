@@ -493,3 +493,46 @@ test('a dry run still records that a row is parked, on purpose', async () => {
   assert.equal(row.status, 'NEEDS_HUMAN', 'the status change is recorded even on a dry run');
   assert.ok(docs.has('messages/m3'), 'and nothing was deleted');
 });
+
+test('a per-account deferral is not an attempt either, however many sweeps it lasts', async () => {
+  const docs = baseDocs();
+  const path = 'content_purge_queue/ACCOUNT_CONTENT_RETRY_defer';
+  docs.set(path, {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 7
+  });
+  const bridge = fakeBridge({ docs });
+  const deferring = async () => ({ deferredForUnknownReports: 1, errors: 0 });
+  for (let sweep = 1; sweep <= 9; sweep += 1) {
+    const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), cleanupFn: deferring });
+    assert.equal(summary.needsHuman, 0, `sweep ${sweep} did not park the row`);
+    assert.equal(summary.deferrals, 1, `sweep ${sweep} counted the deferral in its own field`);
+  }
+  const row = docs.get(path);
+  assert.equal(row.status, 'PENDING', 'nine deferrals leave it queued, not parked');
+  assert.equal(row.attempts, 7, 'and the attempt count untouched');
+  assert.ok(docs.has('messages/m3'), 'the content is still there because no cleanup ever completed');
+});
+
+test('only a cleanup that ran and returned errors counts toward the cap', async () => {
+  const docs = baseDocs();
+  const path = 'content_purge_queue/ACCOUNT_CONTENT_RETRY_fail';
+  docs.set(path, {
+    kind: 'ACCOUNT_CONTENT_RETRY',
+    status: 'PENDING',
+    uid: USER,
+    reason: 'QUERY_FAILED',
+    attempts: 7
+  });
+  const bridge = fakeBridge({ docs });
+  const failing = async () => ({ deferredForUnknownReports: 0, errors: 2 });
+  const first = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), cleanupFn: failing });
+  assert.equal(first.needsHuman, 0, 'one failure is under the cap');
+  assert.equal(docs.get(path).attempts, 8, 'a cleanup that ran and failed is an attempt');
+  const second = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), cleanupFn: failing });
+  assert.equal(second.needsHuman, 1, 'and at the cap the row is parked');
+  assert.equal(docs.get(path).status, 'NEEDS_HUMAN');
+});
