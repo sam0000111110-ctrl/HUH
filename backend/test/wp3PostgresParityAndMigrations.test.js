@@ -455,7 +455,13 @@ function createStatefulPgHarness() {
       } else {
         const u = state.users.get(uid);
         if (!u.display_name && display_name) u.display_name = display_name;
-        if (email && email !== u.email) { u.email = email; u.email_verified = Boolean(email_verified); }
+        // Mirrors _ensureUserTx's CASE branch for branch, the empty branch included. This line used to
+        // read `if (email && email !== u.email)`, which was more careful than the SQL: the fake kept
+        // the address while Postgres erased it, so this suite stayed green while the database was
+        // wrong. A model that cannot fail the way the database can is worse than no model.
+        if (email === '') { /* not supplied: keep the stored address and its flag */ }
+        else if (email !== u.email) { u.email = email; u.email_verified = Boolean(email_verified); }
+        else { u.email_verified = u.email_verified || Boolean(email_verified); }
         if (phone_number && phone_number !== u.phone_number) { u.phone_number = phone_number; u.phone_verified = Boolean(phone_verified); }
       }
       return { rowCount: 1, rows: [] };

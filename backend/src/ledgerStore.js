@@ -4926,7 +4926,11 @@ export class PostgresLedgerStore {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (uid) DO UPDATE SET
          display_name = CASE WHEN users.deleted_at IS NOT NULL THEN users.display_name WHEN $10 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
-         email = CASE WHEN users.deleted_at IS NOT NULL THEN users.email WHEN EXCLUDED.email <> users.email THEN EXCLUDED.email ELSE users.email END,
+         -- An empty email in the request means "not supplied", not "erase the address": the account
+         -- gate and the money routes call this with a uid and nothing else, so without this branch
+         -- every one of those calls set email to '' on a user who has one (with email_verified still
+         -- true). The phone case below always had the guard; this one did not.
+         email = CASE WHEN users.deleted_at IS NOT NULL THEN users.email WHEN EXCLUDED.email = '' THEN users.email WHEN EXCLUDED.email <> users.email THEN EXCLUDED.email ELSE users.email END,
          -- The same rule as contactVerification.js, in SQL: a different value carries the incoming
          -- flag, the same value keeps the verified one it already had, and a deleted account keeps
          -- what it has.
