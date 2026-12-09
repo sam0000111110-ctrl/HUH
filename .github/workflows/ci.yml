@@ -178,10 +178,15 @@ jobs:
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js"
-      # dmRuleBypass.test.js gets its own step: it is the modified-client shape, not the app's, and
-      # node --test runs test files concurrently, so beside firestore.test.js its seeds are cleared
-      # mid-test by that suite's clearFirestore(). Same reason storage.test.js and rules3.test.js
-      # have their own steps.
+      # Two files get their own steps rather than joining the line above, for the reason the storage
+      # and rules3 steps below have theirs: node --test runs test files concurrently, and these seed
+      # documents that firestore.test.js's clearFirestore() deletes mid-test. ageVerificationRule passed
+      # beside it locally once and failed in CI - the concurrency was the difference, not the rules.
+      # ageVerificationRule.test.js is the payload the app really writes at signup, checked against
+      # the age-verification rule; dmRuleBypass.test.js is the modified-client shape, not the app's.
+      - name: Run the signup-payload rules test
+        run: |
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test ageVerificationRule.test.js"
       - name: Run the DM bypass rules tests
         run: |
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test dmRuleBypass.test.js"

@@ -91,6 +91,10 @@ class FirestoreChatService(private val context: Context) {
                     "subAgentsCount" to 0,
                     "profileVisibility" to "PUBLIC",
                     "directMessagePermission" to "EVERYONE",
+                    // The age-verification rule reads this field and fails closed on it, so a
+                    // brand-new account has to say "not locked" out loud. The ledger owns the lock
+                    // and mirrors it here; this is the value for an account that has none.
+                    "underageLocked" to false,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

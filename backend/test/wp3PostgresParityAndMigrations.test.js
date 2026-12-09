@@ -1409,6 +1409,11 @@ function createStatefulPgHarness() {
     if (q.includes('payout_requests_amount_coins_check') ||
         q.includes('payout_requests_usd_equivalent_cents_check') ||
         q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };
+    // Migration 036 adds the column that says the underage lock's Firestore mirror is still owed.
+    // Accepted rather than applied: harness user rows are snake_case plain objects handed back by
+    // SELECT *, and nothing in this file marks or clears a pending mirror. The real round trip is
+    // underageLockMirror.test.js against Postgres.
+    if (q.includes('ADD COLUMN IF NOT EXISTS underage_lock_pending_ms')) return { rowCount: 0, rows: [] };
     // Migration 035 adds the column that says a revocation mark is still owed: the ledger has the
     // revocation, the mirror the rules read does not. The harness accepts the ALTER rather than
     // applying it. It does not model the column's value: harness user rows are snake_case plain

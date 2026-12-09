@@ -572,10 +572,13 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isAuthenticated() &&
         isOwner(userId) &&
-        // A user document that never carried the field made this read throw, which fails the rule:
-        // the applicant was refused for a field nobody had written yet. Absent means not locked.
-        !(exists(/databases/$(database)/documents/users/$(userId)) &&
-          get(/databases/$(database)/documents/users/$(userId)).data.get('underageLocked', false) == true) &&
+        // Fail closed. The lock is written by the ledger and mirrored onto the user document; the
+        // applicant is allowed only when that document exists and says, in so many words, that this
+        // account is not locked. A missing field reads as locked, not as free, because the field
+        // exists to stop an account acting: an absent one is a mirror that has not landed, and the
+        // server retries it on the account's next authenticated request.
+        exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.get('underageLocked', true) == false &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'PENDING_REVIEW' &&
         request.resource.data.dob is string &&

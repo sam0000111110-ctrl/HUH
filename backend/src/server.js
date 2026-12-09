@@ -428,6 +428,47 @@ export function createCallServer({
     }
   }
 
+  // The underage lock lives in the ledger; the rules read `underageLocked` off the user document and
+  // fail closed, so a lock the mirror never received refuses a legitimate applicant instead of
+  // letting a locked one through. One retry inline, then a durable flag on the row so the account's
+  // next authenticated request lands it: a failed mirror is not a log line, it is someone who cannot
+  // submit.
+  const underageLockRetryAt = new Map();
+  const UNDERAGE_LOCK_RETRY_MIN_MS = 60_000;
+  let underageLockMirrorFailures = 0;
+
+  async function mirrorUnderageLock(uid, locked = true) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid || !adminBridge) return { ok: false, error: 'MIRROR_UNAVAILABLE' };
+    const isLocked = Boolean(locked);
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await adminBridge.setDocument({
+          path: `users/${safeUid}`,
+          fields: isLocked
+            ? { underageLocked: true, underageLockedReason: 'UNDERAGE_SUBMISSION', underageLockedAtMs: Date.now() }
+            : { underageLocked: false, underageLockedReason: null, underageLockedAtMs: null },
+          merge: true
+        });
+        await withLedger((l) => l.clearUnderageLockPending?.({ uid: safeUid }));
+        underageLockRetryAt.delete(safeUid);
+        return { ok: true };
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    underageLockMirrorFailures += 1;
+    metrics.inc('underage_lock_mirror_failures_total');
+    logger.warn('underage_lock_write_failed', {
+      uid: safeUid,
+      reason: String(lastError?.message || lastError),
+      failures: underageLockMirrorFailures
+    });
+    await withLedger((l) => l.markUnderageLockPending?.({ uid: safeUid, atMs: Date.now() }));
+    return { ok: false, error: String(lastError?.message || lastError) };
+  }
+
   async function syncEntitlementClaims(uid, { subscription, badgeLevel } = {}) {
     if (!adminBridge || !uid) return null;
     try {
@@ -1201,6 +1242,23 @@ export function createCallServer({
       const revocationGate = tokenRevocationEnabled ? await activeLedger.getUserGateStateReadOnly(user.uid) : null;
       const gateState = revocationGate
         || (freshGate ? await activeLedger.getUserGateState(user.uid) : await accountGate.get(user.uid));
+      // Two flags are retried here, both on the account's own next authenticated request, so the
+      // Firestore mirror converges without a sweep and without waiting for a status change. Each
+      // retry only ever runs when the ledger row says something is owed.
+      // accessRevokePendingMs is set by a mark that failed to land and by a clear that failed to
+      // land, so its retry runs for whatever the row says now: a re-activation owes a clear, a ban
+      // owes a write. underageLockPendingMs is set only by a mirror write that failed, in either
+      // direction, so its retry covers exactly those accounts and no others: a document that
+      // predates the field was never marked pending and is repaired by the submit route instead,
+      // which mirrors the ledger's answer before it responds.
+      if (gateState.user.underageLockPendingMs) {
+        const lastLockTry = underageLockRetryAt.get(gateState.user.uid) || 0;
+        if (Date.now() - lastLockTry >= UNDERAGE_LOCK_RETRY_MIN_MS) {
+          underageLockRetryAt.set(gateState.user.uid, Date.now());
+          metrics.inc('underage_lock_mirror_retries_total');
+          await mirrorUnderageLock(gateState.user.uid, gateState.user.underageLocked).catch(() => null);
+        }
+      }
       if (gateState.user.accessRevokePendingMs) {
         const lastTry = accessRevokeRetryAt.get(gateState.user.uid) || 0;
         if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
@@ -1531,15 +1589,32 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/age-verification/submit') {
         const body = await readJsonBody(req);
         const deviceId = req.headers['x-device-id'] || body.deviceId || null;
-        const sub = await activeLedger.submitAgeVerification({
-          uid: user.uid,
-          displayName: body.displayName || user.name || '',
-          email: body.email || user.email || '',
-          dob: body.dob,
-          acceptedTermsAt: body.acceptedTermsAt,
-          acceptedPrivacyAt: body.acceptedPrivacyAt,
-          deviceId
-        });
+        let sub;
+        try {
+          sub = await activeLedger.submitAgeVerification({
+            uid: user.uid,
+            displayName: body.displayName || user.name || '',
+            email: body.email || user.email || '',
+            dob: body.dob,
+            acceptedTermsAt: body.acceptedTermsAt,
+            acceptedPrivacyAt: body.acceptedPrivacyAt,
+            deviceId
+          });
+        } catch (err) {
+          // The submission under 18 is what sets the lock, and the lock has to reach the document the
+          // rules read before the answer goes back: the next thing this account does is try again,
+          // and a rule that has not heard about the lock would let it through.
+          if (err?.code === 'UNDERAGE_FORBIDDEN') await mirrorUnderageLock(user.uid);
+          throw err;
+        }
+        // A document that predates the field is refused by the age rule, and nothing else would ever
+        // give it one: the pending flag is only set by a failed mirror write, so the gate retry never
+        // runs for an account that was never locked. This route has just read the ledger's answer, so
+        // it writes that answer onto the document here, before the response. The app calls this route
+        // first and Firestore second, so the mirror lands before the client's own write, and an
+        // existing account is repaired by its first submission with no backfill.
+        const gate = await activeLedger.getUserGateState(user.uid);
+        await mirrorUnderageLock(user.uid, gate.user.underageLocked);
         if (sub.status === 'APPROVED') {
           await applyClaimsWrite(user.uid, { ageVerified: true });
         }

@@ -54,7 +54,7 @@ const EXPECT = {
   await t("users create: signup payload", () => setDoc(doc(db, "users", ALICE), {
     uid: ALICE, displayName: "Alice", ageVerified: false, ageVerificationStatus: "UNVERIFIED",
     isAdmin: false, isAgent: false, isHost: false, hostStatus: "NONE", subAgentsCount: 0,
-    profileVisibility: "PUBLIC", directMessagePermission: "EVERYONE",
+    profileVisibility: "PUBLIC", directMessagePermission: "EVERYONE", underageLocked: false,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   await t("users update: displayName+bio+country+updatedAt", () => setDoc(doc(db, "users", ALICE), {
     displayName: "Alice", bio: "hi", country: "EG", updatedAt: serverTimestamp() }, { merge: true }));
