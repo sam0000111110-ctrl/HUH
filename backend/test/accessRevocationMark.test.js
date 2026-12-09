@@ -88,6 +88,27 @@ test('a suspension writes it too, and re-activation clears it', async () => {
   }
 });
 
+// The deletion path, which nothing exercised: a deleted account keeps its profile document as the
+// referent reports and payout rows point at, so the mark has to be written there or a token the
+// person still holds keeps reading until it expires.
+test('a deletion writes the mark too, so a token it still holds is refused on its next snapshot', async () => {
+  const srv = await startServer();
+  try {
+    const res = await fetch(`${srv.baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer target_tok' }
+    });
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json().catch(() => ({}))));
+
+    const mark = srv.writes.find((w) => w.path === 'users/target_1' && w.fields?.accessRevokedReason === 'DELETED');
+    assert.ok(mark, 'the surviving profile document carries the DELETED mark');
+    assert.equal(typeof mark.fields.accessRevokedAtMs, 'number');
+    assert.equal(mark.merge, true, 'a merge, so the status and role the record keeps survive');
+  } finally {
+    await srv.close();
+  }
+});
+
 // The two claims writes that carry no status. Both used to reach markAccessRevoked with an empty
 // status, which deleted the mark: an admin approving a verification or editing a role for a banned
 // account erased the one field that stops a pre-ban token reading on.
