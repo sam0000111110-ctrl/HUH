@@ -280,7 +280,14 @@ export async function deliverPaidMediaToChat({
   let accessToken;
   let mediaType;
   let deliverableBytes;
-  if (prefetched) {
+  // The prefetched branch is taken only when it carries bytes. `assertPaidMediaDeliverable` answers
+  // `{ checked: false }` when there is nothing for it to check - a video document, an object whose
+  // path is not this seller's, an object that vanished between the existence probe and the check -
+  // and that answer is truthy but empty. Taking the branch on truthiness uploaded an undefined body
+  // as image/jpeg and reported a delivery that never happened: a charged unlock pointing at an empty
+  // object. Anything without bytes falls back to reading the object here, which is the path that
+  // worked before the check existed.
+  if (prefetched?.bytes) {
     // Already fetched and normalised before the charge: the same bytes, not a second read of an
     // object the seller may have replaced since.
     accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);

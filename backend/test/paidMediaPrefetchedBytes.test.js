@@ -1,0 +1,238 @@
+// The delivery is handed the bytes the pre-charge check approved, and only those.
+//
+// #819 added that handover so the buyer gets the bytes that were validated rather than a second read
+// of an object the seller can replace. The check also answers `{ checked: false }` when there is
+// nothing to check - a video document, a path outside the seller's folder - and `{ checked: false,
+// missing: true }` when the object vanished mid-request. Those answers are truthy and carry no
+// bytes, and taking the handover on truthiness uploaded an undefined body as image/jpeg and reported
+// a delivery that never happened: a charged unlock pointing at an empty object, four of them for a
+// staged video.
+//
+// These cases run the real deliverer through the route. The video fixture stubs nothing, which is
+// what the existing video tests do and why they could not see this: they inject their own
+// deliverer, so the real one never runs for a video document.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCallServer } from '../src/server.js';
+import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
+
+const CHAT = 'buyerA_seller';
+const BUCKET = 'bucket-1';
+const MSG = 'm1';
+const gatedUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2F${CHAT}%2Fseller%2F${MSG}.jpg?alt=media`;
+const videoTier = (stage) => `paid_media/${CHAT}/seller/${MSG}_v${stage}.mp4`;
+const MP4 = Buffer.concat([
+  Buffer.from([0, 0, 0, 16]), Buffer.from('ftypisom', 'latin1'),
+  Buffer.from([0, 0, 0, 8]), Buffer.from('moov', 'latin1')
+]);
+
+function fakeBridge({ docs = {} } = {}) {
+  const store = new Map(Object.entries(docs));
+  return {
+    store,
+    async getDocument({ path }) {
+      return store.has(path)
+        ? { configured: true, exists: true, fields: { ...store.get(path) } }
+        : { configured: true, exists: false, fields: {} };
+    },
+    async setDocument({ path, fields = {}, merge = true } = {}) {
+      const existing = merge ? { ...(store.get(path) || {}) } : {};
+      store.set(path, { ...existing, ...fields });
+      return { configured: true, ok: true };
+    },
+    getProjectId: () => 'demo-proj',
+    async getAccessTokenForScope() {
+      return 'storage-token';
+    }
+  };
+}
+
+function videoFixtures() {
+  return {
+    [`private_chats/${CHAT}/protected/${MSG}`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      mediaKind: 'video',
+      mediaUri: `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(videoTier(4))}?alt=media`,
+      mediaStoragePath: videoTier(4),
+      mediaTierPaths: [1, 2, 3, 4].map(videoTier),
+      mediaDurationMs: 8000,
+      mediaPriceCoins: 100
+    },
+    [`private_chats/${CHAT}/messages/${MSG}`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      hasPaidMedia: true,
+      isUnlocked: false
+    }
+  };
+}
+
+function imageFixtures() {
+  return {
+    [`private_chats/${CHAT}/protected/${MSG}`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      mediaUri: gatedUrl,
+      mediaStoragePath: `paid_media/${CHAT}/seller/${MSG}.jpg`,
+      mediaPriceCoins: 100
+    },
+    [`private_chats/${CHAT}/messages/${MSG}`]: {
+      senderId: 'seller',
+      recipientId: 'buyerA',
+      participantIds: ['buyerA', 'seller'],
+      hasPaidMedia: true,
+      isUnlocked: false
+    }
+  };
+}
+
+/** Every storage call the route and the real deliverer make, in order. */
+function recordingFetch({ objectBytes, objectStatus = 200, metaFor }) {
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    const href = String(url);
+    const method = opts.method || 'GET';
+    const call = { href, method, body: opts.body, headers: opts.headers || {} };
+    calls.push(call);
+    if (href.includes('/copyTo/')) return new Response('', { status: 200 });
+    if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
+    if (href.includes('alt=media')) {
+      if (objectStatus !== 200) return new Response('', { status: objectStatus });
+      return new Response(objectBytes, { status: 200 });
+    }
+    if (href.includes('/storage/v1/b/')) {
+      const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
+      return new Response(JSON.stringify(metaFor(objectPath)), { status: 200 });
+    }
+    return new Response('', { status: 200 });
+  };
+  return { fetchImpl, calls };
+}
+
+async function setup({ docs, fetchImpl, env = {} }) {
+  const bridge = fakeBridge({ docs });
+  const { server, getLedger } = createCallServer({
+    env: {
+      LIVEKIT_URL: 'wss://t.local',
+      LIVEKIT_API_KEY: 'k',
+      LIVEKIT_API_SECRET: 's-12345678901234567890',
+      PAID_MEDIA_ENABLED: 'true',
+      ...env
+    },
+    tokenVerifier: async (t) => ({
+      'u:buyerA': { uid: 'buyerA', name: 'B', email: 'b@huh.app', isAdmin: false },
+      'u:seller': { uid: 'seller', name: 'S', email: 's@huh.app', isAdmin: false }
+    }[t] || null),
+    firebaseAdminBridge: bridge,
+    fetchImpl
+  });
+  const ledger = await getLedger();
+  for (const uid of ['seller', 'buyerA']) {
+    await ledger.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1994-06-15', acceptedTermsAt: 10, acceptedPrivacyAt: 10 });
+    await ledger.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+  }
+  await ledger.creditPlayPurchase({
+    uid: 'buyerA', packageId: 'pkg', productId: 'ayer_coins_100', coinsCredited: 500, priceUsd: 1, purchaseToken: 'pt_buyerA'
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const unlock = (extra = {}) => fetch(`${base}/api/paid-media/unlock`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer u:buyerA' },
+    body: JSON.stringify({ chatId: CHAT, messageId: MSG, ...extra })
+  });
+  const balance = async (uid) => (await ledger.ensureUser({ uid })).wallet.pointsBalance;
+  const close = () => new Promise((r) => server.close(r));
+  return { bridge, unlock, balance, close };
+}
+
+test('a video unlock copies the seller object and never uploads an empty body', async () => {
+  // No deliverer stub: the route's own deliverer runs, which is the path that broke.
+  const { fetchImpl, calls } = recordingFetch({
+    objectBytes: MP4,
+    // inspectVideoTiers wants four objects that exist, are mp4, and grow stage by stage.
+    metaFor: (objectPath) => ({
+      size: String(1000 + (Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1) * 100)),
+      contentType: 'video/mp4'
+    })
+  });
+  const s = await setup({
+    docs: videoFixtures(),
+    fetchImpl,
+    env: { PAID_VIDEO_ENABLED: 'true' }
+  });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+
+    const copies = calls.filter((c) => c.href.includes('/copyTo/'));
+    const uploads = calls.filter((c) => c.href.includes('uploadType=media'));
+    assert.equal(copies.length, 1, 'the rendition is copied, not re-uploaded');
+    assert.ok(
+      decodeURIComponent(copies[0].href).includes(videoTier(1)),
+      'the copy is of the seller object for this stage'
+    );
+    assert.equal(uploads.length, 0, 'a video is never uploaded as an image');
+    for (const c of uploads) {
+      assert.notEqual(c.body, undefined, `no upload carries an undefined body: ${c.href}`);
+      assert.notEqual(c.body, '', `no upload carries an empty body: ${c.href}`);
+    }
+    assert.equal(await s.balance('buyerA'), start - 25, 'the first stage of four was charged once');
+  } finally {
+    await s.close();
+  }
+});
+
+test('an object that vanishes after the existence probe is not delivered from an empty handover', async () => {
+  // The probe answers 200, the bytes read answers 404: the check returns `missing` with no bytes.
+  // The delivery must read for itself and fail honestly rather than report a delivery of nothing.
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    const href = String(url);
+    calls.push({ href, method: opts.method || 'GET', body: opts.body });
+    if (href.includes('alt=media')) return new Response('', { status: 404 });
+    if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
+    return new Response('', { status: 200 });
+  };
+  const s = await setup({ docs: imageFixtures(), fetchImpl });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock();
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_DELIVERY_FAILED');
+    const reads = calls.filter((c) => c.href.includes('alt=media'));
+    assert.equal(reads.length, 2, 'the check read once and the delivery read again for itself');
+    assert.equal(calls.filter((c) => c.href.includes('uploadType=media')).length, 0, 'nothing was uploaded');
+    const message = s.bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`);
+    assert.notEqual(message?.isUnlocked, true, 'the message is not marked unlocked');
+  } finally {
+    await s.close();
+  }
+});
+
+test('an image unlock still uses the approved bytes and reads the object once', async () => {
+  const { fetchImpl, calls } = recordingFetch({ objectBytes: JPEG_1X1, metaFor: () => ({ size: '100' }) });
+  const s = await setup({ docs: imageFixtures(), fetchImpl });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock();
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`).isUnlocked, true);
+    const reads = calls.filter((c) => c.href.includes('alt=media'));
+    assert.equal(reads.length, 1, 'one read of the seller object, not two');
+    const uploads = calls.filter((c) => c.href.includes('uploadType=media'));
+    assert.equal(uploads.length, 1, 'the rebuilt image is uploaded once');
+    assert.ok(uploads[0].body && uploads[0].body.length > 0, 'and its body is the approved bytes');
+    assert.equal(await s.balance('buyerA'), start - 100);
+  } finally {
+    await s.close();
+  }
+});
