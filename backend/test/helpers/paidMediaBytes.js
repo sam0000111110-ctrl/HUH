@@ -23,3 +23,21 @@ export function fetchServingBytes(body = JPEG_1X1, { status = 200 } = {}) {
     return new Response('', { status: 200 });
   };
 }
+
+/**
+ * A minimal, structurally valid mp4: `ftyp`, then `mdat`, then `moov`. It lives here rather than in
+ * `src/` because nothing in production builds an mp4; a builder in the shipped tree is a thing a
+ * reader would take for a capability the server has.
+ */
+export function buildMinimalMp4({ mdatBytes = 64, moovBytes = 16 } = {}) {
+  const box = (type, payload) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + payload.length, 0);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, payload]);
+  };
+  const ftyp = box('ftyp', Buffer.from('isomisomiso2', 'latin1'));
+  const mdat = box('mdat', Buffer.alloc(mdatBytes));
+  const moov = box('moov', Buffer.alloc(moovBytes));
+  return Buffer.concat([ftyp, mdat, moov]);
+}

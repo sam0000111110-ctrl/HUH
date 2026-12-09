@@ -15,16 +15,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
+import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
 const MSG = 'm1';
 const gatedUrl = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2F${CHAT}%2Fseller%2F${MSG}.jpg?alt=media`;
 const videoTier = (stage) => `paid_media/${CHAT}/seller/${MSG}_v${stage}.mp4`;
-const MP4 = Buffer.concat([
-  Buffer.from([0, 0, 0, 16]), Buffer.from('ftypisom', 'latin1'),
-  Buffer.from([0, 0, 0, 8]), Buffer.from('moov', 'latin1')
-]);
+// A real container: the pre-charge check walks it, so a hand-made header that declares the wrong
+// size would be refused before the charge and this case would be testing the refusal instead.
+const MP4 = buildMinimalMp4();
 
 function fakeBridge({ docs = {} } = {}) {
   const store = new Map(Object.entries(docs));

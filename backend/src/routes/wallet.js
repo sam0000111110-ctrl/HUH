@@ -522,14 +522,19 @@ export function createWalletRoutes({
       // failure report while the buyer's paid tiers are open reads as a bug.
       const deliverabilityGate = async (objectPath, stage) => {
         // Only bytes are handed on. The check answers `{ checked: false }` when there is nothing to
-        // check - a video document, a path outside this seller's folder - and `{ checked: false,
-        // missing: true }` when the object vanished mid-request; neither carries bytes, and passing
-        // either to the delivery made it take its prefetched branch with nothing in it.
+        // check - a path outside this seller's folder - and `{ checked: false, missing: true }` when
+        // the object vanished mid-request; neither carries bytes, and passing either to the delivery
+        // made it take its prefetched branch with nothing in it.
+        //
+        // Video documents are checked here too: the delivery copies a rendition rather than
+        // rebuilding it, so the check on those bytes is the container walk in `mp4Structure.js`, and
+        // it is the same function the delivery runs. A video the delivery cannot hand over is
+        // refused before the money moves, which is the whole point of this gate.
         const handOn = (approved) => (approved?.bytes ? approved : null);
-        if (isVideoDoc(protectedDoc.fields)) return { ok: true, approved: null };
         try {
           const approved = await assertPaidMediaDeliverable({
-            adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid
+            adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid,
+            mediaKind: protectedDoc.fields.mediaKind
           });
           return { ok: true, approved: handOn(approved) };
         } catch (deliverabilityError) {
@@ -685,7 +690,8 @@ export function createWalletRoutes({
                   sellerUid,
                   messageId,
                   objectSuffix: isFinalStage ? '' : `_t${nextStage}`,
-                  prefetched
+                  prefetched,
+                  mediaKind: protectedDoc.fields.mediaKind
                 })
               : { mediaUri };
           } catch (deliveryError) {
@@ -787,7 +793,8 @@ export function createWalletRoutes({
               chatId,
               sellerUid,
               messageId,
-              prefetched
+              prefetched,
+              mediaKind: protectedDoc.fields.mediaKind
             })
           : { mediaUri };
       } catch (deliveryError) {
