@@ -84,25 +84,34 @@ test('a database built from the migrations alone runs the money routes', { skip,
     const requestId = created.request.id;
     assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS);
 
+    // A resend: the client re-POSTs the same payout request while one is open. It is refused and the
+    // reservation does not move. This has to be asked here, while the request is open - after a
+    // rejection there is nothing open to refuse, and the store is right to accept a new one.
+    const resend = await store.createPayoutRequest({ uid: 'fresh_host', amountCoins: MIN_PAYOUT_COINS, ...BANK })
+      .then(() => null, (err) => err);
+    assert.equal(resend?.code, 'ACTIVE_PAYOUT_EXISTS', 'a second request while one is open is refused');
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS, 'and reserves nothing more');
+
     const rejected = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin', requestId, decision: 'REJECTED' });
     assert.equal(rejected.request.status, 'REJECTED');
     const hostAfter = (await store.getWalletSummary('fresh_host')).wallet;
     assert.equal(hostAfter.reservedPayoutCoins, 0, 'the rejection released the reservation');
     assert.equal(hostAfter.hostEarningsCoins, hostBefore.hostEarningsCoins, 'and put the coins back');
 
-    // A resend: the client re-POSTs the same payout request while one is open. It is refused and the
-    // reservation does not move.
-    const resend = await store.createPayoutRequest({ uid: 'fresh_host', amountCoins: MIN_PAYOUT_COINS, ...BANK })
-      .then(() => null, (err) => err);
-    assert.equal(resend?.code, 'ACTIVE_PAYOUT_EXISTS', 'a second request while one is open is refused');
-    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'and reserves nothing');
-
     // Approve: the reservation is taken, then released by the decision.
     const second = await store.createPayoutRequest({ uid: 'fresh_host', amountCoins: MIN_PAYOUT_COINS, ...BANK });
     assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS);
+    // The 24-hour security hold is a real product rule: an approval before it ends is refused with
+    // PAYOUT_HOLD_ACTIVE. Age this one request past the hold rather than working around the rule.
+    await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, [second.request.id]);
     const approved = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin', requestId: second.request.id, decision: 'APPROVED' });
     assert.equal(approved.request.status, 'APPROVED');
-    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'the approval released the reservation');
+    // The approval is a decision, not a payment: the coins stay reserved until the payout is
+    // actually recorded as PAID, which is the only place the reservation is released.
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, MIN_PAYOUT_COINS, 'the approval keeps the coins reserved');
+    const paid = await store.reviewPayoutRequest({ reviewerUid: 'fresh_admin', requestId: second.request.id, decision: 'PAID', paymentReference: 'BANKREF-FRESH-1' });
+    assert.equal(paid.request.status, 'PAID');
+    assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'recording the payout released the reservation');
 
     // Every coin in the system, summed across every bucket of every wallet. A gift, an unlock and a
     // refund are internal moves, so the total must not change: a per-field assertion cannot see a
@@ -110,7 +119,7 @@ test('a database built from the migrations alone runs the money routes', { skip,
     // the file.
     const walletTotal = async () => {
       const res = await store.pool.query(
-        `SELECT COALESCE(SUM(coins), 0)::bigint AS coins,
+        `SELECT COALESCE(SUM(points_balance), 0)::bigint AS coins,
                 COALESCE(SUM(host_earnings_coins), 0)::bigint AS host,
                 COALESCE(SUM(sub_agents_earnings_coins), 0)::bigint AS agents,
                 COALESCE(SUM(reserved_payout_coins), 0)::bigint AS reserved,
@@ -131,11 +140,14 @@ test('a database built from the migrations alone runs the money routes', { skip,
     await store.sendGiftAtomic({ senderUid: 'fresh_fan', recipientUid: 'fresh_host', giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: 'fresh_gift_after' });
     const fanAfterGift = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostAfterGift = (await store.getWalletSummary('fresh_host')).wallet;
-    assert.equal(fanAfterGift.coins, fanBeforeGift.coins - 100, 'the sender paid the gift');
+    assert.equal(fanAfterGift.pointsBalance, fanBeforeGift.pointsBalance - 100, 'the sender paid the gift');
     // The exact share, not "more than before": a split that collapsed to one coin, or a platform cut
     // that swallowed the rest, used to stay green. The default commission is 50%, so 100 coins leaves
     // the host 50, and the economy config is what says so.
+    // The effective share is the host's own commission, which this test set to 60 above; the
+    // economy_config row is only the default for a host with none of their own.
     const hostPct = Number(
+      (await store.pool.query('SELECT host_commission_percent FROM users WHERE uid = $1', ['fresh_host'])).rows[0]?.host_commission_percent ??
       (await store.pool.query('SELECT host_commission_percent FROM economy_config WHERE id = 1')).rows[0]?.host_commission_percent ?? 50
     );
     assert.equal(
@@ -156,19 +168,24 @@ test('a database built from the migrations alone runs the money routes', { skip,
     });
     const fanAfterUnlock = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostAfterUnlock = (await store.getWalletSummary('fresh_host')).wallet;
-    assert.equal(fanAfterUnlock.coins, fanBeforeUnlock.coins - 50, 'the buyer paid the unlock');
+    assert.equal(fanAfterUnlock.pointsBalance, fanBeforeUnlock.pointsBalance - 50, 'the buyer paid the unlock');
     assert.equal(hostAfterUnlock.hostEarningsCoins, hostBeforeUnlock.hostEarningsCoins + 50, 'the seller got the whole price');
     assert.equal(await walletTotal(), totalBeforeUnlock, 'the unlock moved coins, it did not create or destroy any');
 
     // Refund decide: the buyer asks for the unlock back, an admin approves, and the coins return.
     const refundRequest = await store.requestPaidMediaRefund({ buyerUid: 'fresh_fan', messageId: MEDIA_MESSAGE, sellerUid: 'fresh_host' });
-    const refundId = refundRequest?.request?.id ?? refundRequest?.id;
-    assert.ok(refundId, 'the refund request has an id');
-    const decided = await store.decidePaidMediaRefund({ requestId: refundId, reviewerUid: 'fresh_admin', approve: true });
-    assert.equal(decided.request.status, 'APPROVED');
+    // The route returns {status, requestId} - PENDING when a human has to decide, REFUNDED when the
+    // verdict already settled it. Read what it returned rather than assuming a review is needed.
+    if (refundRequest.status === 'PENDING') {
+      assert.ok(refundRequest.requestId, 'the pending refund carries its request id');
+      const decided = await store.decidePaidMediaRefund({ requestId: refundRequest.requestId, reviewerUid: 'fresh_admin', approve: true });
+      assert.equal(decided.request.status, 'APPROVED');
+    } else {
+      assert.equal(refundRequest.status, 'REFUNDED', `the refund settled without a review: ${refundRequest.status}`);
+    }
     const fanAfterRefund = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostAfterRefund = (await store.getWalletSummary('fresh_host')).wallet;
-    assert.equal(fanAfterRefund.coins, fanAfterUnlock.coins + 50, 'the approved refund returned the coins');
+    assert.equal(fanAfterRefund.pointsBalance, fanAfterUnlock.pointsBalance + 50, 'the approved refund returned the coins');
     // The other half of a refund: paying the buyer from the platform while the seller keeps the
     // earnings is a real leak, and the balance assertion above cannot see it.
     assert.equal(
@@ -179,8 +196,12 @@ test('a database built from the migrations alone runs the money routes', { skip,
     assert.equal(await walletTotal(), totalBeforeUnlock, 'the refund moved coins back, it did not create any');
   } finally {
     if (store?.pool?.end && store.pool !== pool) await store.pool.end().catch(() => {});
-    await closePoolAndDropDatabase({ admin, pool, name });
-    await admin.end().catch(() => {});
+    // The admin client is closed early on purpose, so the drop runs on a fresh one. The teardown
+    // helper is what waits for the backends to go before dropping.
+    const closer = new pg.Client({ connectionString: URL_DB });
+    await closer.connect().catch(() => {});
+    await closePoolAndDropDatabase({ admin: closer, pool, name });
+    await closer.end().catch(() => {});
   }
 });
 
