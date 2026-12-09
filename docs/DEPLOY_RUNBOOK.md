@@ -72,6 +72,15 @@ The account gate caches the user row per process for 10 seconds (`backend/src/ac
 ### A ban's revocation mark is written a minute ahead of this server's clock
 
 The mark (`accessRevokedAtMs` on the user document) is compared by the Firestore rules with the token's own `auth_time`, which Google mints. The two clocks are never identical, so the mark is written a minute in the future: a server running behind Google would otherwise leave a token minted just before a ban readable, which fails in the security direction. The cost is that a token minted in the minute after a ban is refused as well, which is right for a revoked account, and re-activation clears the field so nobody stays locked out.
+### AUTH_REVOKE_ON_LOGOUT can go on at deploy, for the builds that carry the client half
+
+Off by default. With it on, a token minted before a sign-out is refused with `401 TOKEN_REVOKED`. The app already reads that code: `SessionRevocationInterceptor` is installed on the client builder (`app/src/main/java/com/example/util/SessionRevocationInterceptor.kt:68`), notices it once on every authenticated call without consuming the error body, and `SessionRevocationGuard` drops the stored session and signs in again once - and if a fresh sign-in is refused the same way inside two minutes it stops and tells the person instead of looping (`SessionRevocationWiringTest` drives the friends, call-backend and stream clients against a socket answering the server's own `401 TOKEN_REVOKED`). So the flag can go on at deploy.
+
+What it cannot do is reach back. A build already in users' hands that predates the release carrying the interceptor sees a `401` it does not know how to read: the call fails and the app still believes it is signed in until the next sign-in. Turn it on when the release carrying the interceptor is the one people are on, or accept that older builds show a raw failure on the next authenticated call.
+
+Two things to know before turning it on. The mark is written a minute before the sign-out, so a token minted in that minute is not revoked and keeps working until it expires - the price of not refusing a fresh sign-in when the server clock runs ahead of the signer, and a minute of coverage given up. And signing out on one device refuses every token the account holds, not only the one that signed out, so a second device that is still signed in is signed out too. That is the intent, but it is not what "sign out of this phone" reads like.
+
+One asymmetry worth knowing: `POST /api/auth/logout` sits after `assertAccountActive`, so a banned or suspended account cannot revoke its own token. That costs nothing today, because the status gate already refuses those tokens, and it means the route cannot be used to clear a mark either.
 
 ## 2. The database
 

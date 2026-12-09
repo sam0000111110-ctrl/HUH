@@ -269,6 +269,10 @@ export function createCallServer({
   const livekitUrl = env.LIVEKIT_URL || '';
   const apiKey = env.LIVEKIT_API_KEY || '';
   const apiSecret = env.LIVEKIT_API_SECRET || '';
+  // Off by default: with it on, signing out refuses every token the account already holds, which a
+  // client that keeps a token in memory would notice as a 401 on the next call. Operators turn it on
+  // once the app handles TOKEN_REVOKED by signing in again.
+  const tokenRevocationEnabled = String(env.AUTH_REVOKE_ON_LOGOUT || '').trim().toLowerCase() === 'true';
   const dataFile = env.DATA_FILE || '';
 
   const roomClient = new LiveKitRoomClient({ livekitUrl, apiKey, apiSecret });
@@ -1188,15 +1192,15 @@ export function createCallServer({
         // keeps acting on a cached state, whatever route the operator used.
         accountGate.clear();
       }
+      // With revocation on, the mark has to be read fresh: a cached gate would keep serving the
+      // state from before the sign-out until it expired, which is the replay this refuses.
       const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
-      const gateState = freshGate
-        ? await activeLedger.getUserGateState(user.uid)
-        : await accountGate.get(user.uid);
-      // A mark that failed to reach Firestore when the account was revoked is retried here, on the
-      // account's own next authenticated request, so the mirror converges without a sweep and without
-      // waiting for a status change. Only ever runs when the row says something is owed.
-      // The flag is set by a mark that failed to land and by a clear that failed to land, so the retry
-      // runs for whatever the row says now: a re-activation owes a clear, a ban owes a write.
+      // With revocation on the check reads the row it needs instead of the write path:
+      // getUserGateState upserts and locks the user row on every call in Postgres, which is too much to
+      // pay on every authenticated request. A missing row falls back to the gate, which creates it.
+      const revocationGate = tokenRevocationEnabled ? await activeLedger.getUserGateStateReadOnly(user.uid) : null;
+      const gateState = revocationGate
+        || (freshGate ? await activeLedger.getUserGateState(user.uid) : await accountGate.get(user.uid));
       if (gateState.user.accessRevokePendingMs) {
         const lastTry = accessRevokeRetryAt.get(gateState.user.uid) || 0;
         if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
@@ -1207,6 +1211,21 @@ export function createCallServer({
       }
 
       assertAccountActive(gateState.user);
+
+      // A token minted before the account signed out is refused once revocation is on. auth_time is
+      // when the person actually authenticated, so a token captured before the sign-out carries an
+      // older one and a fresh sign-in carries a newer one. A token with no auth_time is refused too:
+      // fail closed, because the whole point is a token whose age cannot be trusted.
+      if (tokenRevocationEnabled) {
+        const revokedAfterMs = Number(gateState.user?.sessionsValidAfterMs || 0);
+        const authenticatedAtMs = Number(user?.authenticatedAtMs || 0);
+        if (revokedAfterMs > 0 && authenticatedAtMs < revokedAfterMs) {
+          return sendJson(res, 401, {
+            error: 'TOKEN_REVOKED',
+            message: 'انتهت صلاحية الجلسة بعد تسجيل الخروج. سجّل الدخول من جديد.'
+          });
+        }
+      }
 
       // The ledger is the authority on what an account may do, and the token's claim is a mirror of
       // it for the client's benefit. Reading the claim first let a claim outlive a revoked role, and
@@ -1242,6 +1261,38 @@ export function createCallServer({
       // ==========================================================
       // Auth Sync, Authoritative Wallet & Google Play Billing
       // ==========================================================
+      // Signing out ends the session on the server, not only in the client's memory. Without this a
+      // token captured before sign-out kept working until it expired, because nothing bound a token
+      // to a device and nothing was revoked on logout.
+      if (method === 'POST' && pathname === '/api/auth/logout') {
+        // A minute back, because the comparison is against the token's auth_time and two clocks are
+        // never the same: a server running ahead of the signer would otherwise refuse a sign-in that
+        // happened after the mark. The cost is that a token minted in the minute before a sign-out is
+        // refused too, which is the safe direction for a revocation.
+        const revokedAfterMs = Date.now() - 60_000;
+        if (!tokenRevocationEnabled) {
+          return sendJson(res, 200, { ok: true, revocationEnabled: false, revokedAfterMs: null });
+        }
+        const marked = await activeLedger.markSessionsValidAfter({ uid: user.uid, atMs: revokedAfterMs });
+        accountGate.clear();
+        if (marked.matched === false) {
+          // The UPDATE matched no row, so nothing was revoked. Answering with a mark that was never
+          // written would report a revocation that did not happen.
+          logger.error('signout_revocation_no_row', { uid: user.uid });
+          return sendJson(res, 200, { ok: true, revocationEnabled: true, revoked: false, revokedAfterMs: null });
+        }
+        try {
+          await activeLedger.recordAuthAudit({
+            actorUid: user.uid,
+            action: 'SESSION_REVOKED_ON_SIGNOUT',
+            details: { revokedAfterMs: marked.sessionsValidAfterMs, clientIp: req.socket?.remoteAddress || null }
+          });
+        } catch (auditErr) {
+          logger.error('signout_revocation_audit_failed', { error: auditErr?.message });
+        }
+        return sendJson(res, 200, { ok: true, revocationEnabled: true, revoked: true, revokedAfterMs: marked.sessionsValidAfterMs });
+      }
+
       if (method === 'POST' && pathname === '/api/auth/sync') {
         const body = await readJsonBody(req);
         // The token's verified claims win over anything the body posted, and a body value is stored

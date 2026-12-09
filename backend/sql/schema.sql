@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
     status_updated_at BIGINT,
     status_updated_by TEXT,
     access_revoke_pending_ms BIGINT,
+    -- Set at sign-out (migration 038): a token whose auth_time is older is refused.
+    sessions_valid_after_ms BIGINT NOT NULL DEFAULT 0,
     underage_locked BOOLEAN NOT NULL DEFAULT FALSE,
     underage_locked_reason TEXT,
     underage_locked_at BIGINT,

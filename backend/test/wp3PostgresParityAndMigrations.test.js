@@ -1415,6 +1415,7 @@ function createStatefulPgHarness() {
     // objects handed back by SELECT *, and nothing in this file marks or clears a pending
     // revocation. The real round trip is accessRevokeConvergence.test.js against Postgres.
     if (q.includes('ADD COLUMN IF NOT EXISTS access_revoke_pending_ms')) return { rowCount: 0, rows: [] };
+    if (q.includes('ADD COLUMN IF NOT EXISTS sessions_valid_after_ms')) return { rowCount: 0, rows: [] };
     // Migration 031 gives a payout request the key the client minted for one attempt, so a resend of
     // a POST whose answer was lost answers with the request that exists instead of a 409. The harness
     // models payout rows as plain objects, so the column and its partial index are accepted rather
