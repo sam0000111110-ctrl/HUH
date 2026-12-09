@@ -164,7 +164,15 @@ data class WalletSummaryResponseDto(
      */
     val stagePrices: List<Int>? = null,
     val nextStagePriceCoins: Int? = null,
-    val deliveredStage: Int? = null
+    val deliveredStage: Int? = null,
+    /**
+     * True when this unlock was an idempotent replay: the stage was already paid for, so the server
+     * charged nothing and answered 200 with the wallet as it stands (backend/src/routes/wallet.js
+     * "Already paid for this stage"). The buyer must not be told coins were deducted.
+     */
+    val duplicate: Boolean = false,
+    /** How many stages the server holds as paid for this message, on a replay. */
+    val chargedStages: Int = 0
 )
 
 @Keep

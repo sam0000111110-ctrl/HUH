@@ -69,6 +69,7 @@ import com.example.ui.locale.AppLanguage
 import com.example.util.AppPreferencesStore
 import com.example.util.AyerNotificationManager
 import com.example.util.MediaImageHelper
+import com.example.util.PAID_MEDIA_STAGES
 import com.example.util.MediaRenditionHelper
 import com.example.util.StorageMediaHelper
 import com.example.util.FirestoreClients
@@ -3988,6 +3989,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      * recomputes it, and an absent entry means the price is not known yet, which shows no price
      * rather than a guess.
      */
+    /** The server's own paid-stage count per message, so the wipe jumps to it instead of guessing. */
+    private val _paidMediaPaidStages = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val paidMediaPaidStages: StateFlow<Map<String, Int>> = _paidMediaPaidStages.asStateFlow()
+
     private val _paidMediaStageContracts =
         MutableStateFlow<Map<String, com.example.data.repository.AyerRepository.PaidMediaStageContract>>(emptyMap())
     val paidMediaStageContracts: StateFlow<Map<String, com.example.data.repository.AyerRepository.PaidMediaStageContract>> =
@@ -4069,12 +4074,21 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             unlockRes.getOrNull()?.let { contract ->
                 // The server's own schedule for the next tap, kept for the bubble.
                 _paidMediaStageContracts.value = _paidMediaStageContracts.value + (messageId to contract)
+                val paid = contract.deliveredStage ?: contract.chargedStages
+                if (paid > 0) {
+                    _paidMediaPaidStages.value = _paidMediaPaidStages.value + (messageId to paid)
+                }
             }
             if (unlockRes.isSuccess) {
-                _uiNotice.value = if (stage != null && stage < 4) {
-                    msg(R.string.vm_unlock_points_deducted_continue, stageCost ?: price)
-                } else {
-                    msg(R.string.vm_unlock_success)
+                val contract = unlockRes.getOrNull()
+                // A replay of a stage already paid for charges nothing, so saying "coins deducted"
+                // would tell the buyer money moved when it did not (backend wallet.js duplicate).
+                if (contract?.duplicate != true) {
+                    _uiNotice.value = if (stage != null && stage < PAID_MEDIA_STAGES) {
+                        msg(R.string.vm_unlock_points_deducted_continue, stageCost ?: price)
+                    } else {
+                        msg(R.string.vm_unlock_success)
+                    }
                 }
             } else {
                 val failure = unlockRes.exceptionOrNull()
@@ -4082,7 +4096,27 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _paidMediaPriceOverrides.value =
                         _paidMediaPriceOverrides.value + (messageId to failure.newPriceCoins)
                 }
-                if (failure is AyerRepository.PaidMediaChargeWithoutDelivery &&
+                if (failure is AyerRepository.PaidMediaStageOutOfSequence) {
+                    // The client asked for a stage ahead of what the server has paid, so this tap
+                    // charged nothing: no notice, no refund affordance, nothing to apologise for.
+                    // The refusal publishes the same schedule a success does, so the price on
+                    // screen and the paid stage are written from it rather than left stale.
+                    _paidMediaStageContracts.value = _paidMediaStageContracts.value + (
+                        messageId to AyerRepository.PaidMediaStageContract(
+                            stagePrices = failure.stagePrices,
+                            nextStagePriceCoins = failure.nextStagePriceCoins,
+                            deliveredStage = failure.deliveredStage
+                        )
+                        )
+                    if (failure.deliveredStage > 0) {
+                        _paidMediaPaidStages.value =
+                            _paidMediaPaidStages.value + (messageId to failure.deliveredStage)
+                    }
+                    // Returning here is the point: the notice call below runs for every failure
+                    // and would show the buyer the server's "open the stages in order" on a gesture
+                    // that was already in order.
+                    return@launch
+                } else if (failure is AyerRepository.PaidMediaChargeWithoutDelivery &&
                     (failure.chargedStages > 0 || failure.chargedTotal > 0)
                 ) {
                     // Coins moved and the picture did not arrive. Keep the refund reachable for

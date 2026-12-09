@@ -127,6 +127,7 @@ fun PrivateChatScreen(
     val threadLoadState by viewModel.privateChatLoadState.collectAsStateWithLifecycle()
     // H33: the stage schedules the server published, keyed by message id.
     val paidMediaStageContracts by viewModel.paidMediaStageContracts.collectAsStateWithLifecycle()
+    val paidMediaPaidStages by viewModel.paidMediaPaidStages.collectAsStateWithLifecycle()
     val paidMediaChargedMessages by viewModel.paidMediaChargedMessages.collectAsStateWithLifecycle()
     val paidMediaPriceOverrides by viewModel.paidMediaPriceOverrides.collectAsStateWithLifecycle()
     val isDark = HuhTheme.colors.isDark
@@ -447,6 +448,7 @@ fun PrivateChatScreen(
                                 },
                                 // H33: the price of the next stage is the server's, not ours.
                                 paidMediaStageContract = paidMediaStageContracts[msg.id],
+                                serverPaidStage = paidMediaPaidStages[msg.id],
                                 // The bubble itself shows this only to the recipient.
                                 onReportMedia = { viewModel.reportPaidMediaMessage(friend.id, friend.name, msg.id) },
                                 onRequestRefund = { viewModel.requestPaidMediaRefund(friend.id, msg.id) }
