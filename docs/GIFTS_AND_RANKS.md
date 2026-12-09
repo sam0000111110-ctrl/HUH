@@ -47,6 +47,14 @@ so the public feed and a profile's gift history never depend on a later rename o
 account. The feed is what makes a gift public: the receiver's profile shows their recent
 gifts, and the feed shows the newest across the platform.
 
+`stream_id` on a gift event is the live room the server resolved the gift into, never a value
+the client chose: `POST /api/wallet/gift` refuses a `streamId` that is not a live stream with
+`409 STREAM_NOT_LIVE` before charging anything, and files the gift against that room's own id.
+A gift the client addresses to someone other than the room's host is still filed against the
+room, but it does not credit the host's diamond counter, because those coins never reached the
+host. Anything that reads a per-stream gift total reads this column, so the room it names is
+the room the gift was actually sent in.
+
 ## Ranks
 
 A rank is computed on the server from counters the server already owns, never from anything
