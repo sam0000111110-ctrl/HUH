@@ -245,3 +245,19 @@ test('an already-refunded record that is not this buyer\'s message fails closed'
     await s.close();
   }
 });
+
+test('a policy-violation refund records the removal in the audit log', async () => {
+  const s = await setup();
+  try {
+    const res = await s.decide({ requestId: s.requestId, approve: true, refundType: 'POLICY_VIOLATION' });
+    assert.equal(res.status, 200, `decide answered ${res.status}`);
+    const rows = await s.ledger.getAuditLogs({ action: 'MODERATION_CONTENT_TAKEN_DOWN' });
+    assert.equal(rows.length, 1, `the removal is in the audit log, got ${rows.length}`);
+    assert.equal(rows[0].actorUid, 'mod_1', 'naming the admin who made the decision');
+    assert.equal(rows[0].targetId, 'm1');
+    assert.equal(rows[0].details.source, 'REFUND_DECISION_POLICY_VIOLATION', 'and which lever removed it');
+    assert.equal(rows[0].details.refundRequestId, s.requestId, 'linked to the refund it came from');
+  } finally {
+    await s.close();
+  }
+});

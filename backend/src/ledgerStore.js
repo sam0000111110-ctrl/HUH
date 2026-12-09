@@ -923,10 +923,25 @@ export class MemoryLedgerStore {
    * the sample; this is the row that makes the removal itself visible in the audit log, which until
    * now never saw a takedown at all - only the decision that led to one.
    */
-  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {} } = {}) {
+  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {}, dedupeKey = null } = {}) {
+    // A row that cannot answer "by whom" is not worth writing: the column is nullable in Postgres
+    // and an empty string in memory, so the store refuses it rather than trusting every caller.
+    const actor = String(actorUid || '').trim();
+    if (!actor) {
+      throw new CallEngineError('AUDIT_ACTOR_REQUIRED', 'سجل إزالة المحتوى يحتاج فاعلاً', 500);
+    }
     return this._withLock(() => {
-      this._auditSync({ actorUid, action: 'MODERATION_CONTENT_TAKEN_DOWN', targetId, details });
-      return { ok: true };
+      const key = dedupeKey ? String(dedupeKey) : null;
+      if (key && this.auditLogs.some((e) => e.action === 'MODERATION_CONTENT_TAKEN_DOWN' && e.details?.dedupeKey === key)) {
+        return { ok: true, duplicate: true };
+      }
+      this._auditSync({
+        actorUid: actor,
+        action: 'MODERATION_CONTENT_TAKEN_DOWN',
+        targetId,
+        details: { ...details, dedupeKey: key }
+      });
+      return { ok: true, duplicate: false };
     });
   }
 
@@ -9040,11 +9055,29 @@ export class PostgresLedgerStore {
   }
 
   async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {} } = {}) {
+  }
+
+  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {}, dedupeKey = null } = {}) {
+    const actor = String(actorUid || '').trim();
+    if (!actor) {
+      throw new CallEngineError('AUDIT_ACTOR_REQUIRED', 'سجل إزالة المحتوى يحتاج فاعلاً', 500);
+    }
+    const key = dedupeKey ? String(dedupeKey) : null;
+    // Read-then-insert rather than a unique index: two simultaneous takedowns of the same message
+    // could still write two rows, and that is a duplicate line in an audit trail, not a second
+    // removal. The index would need a migration of its own for a case this narrow.
+    if (key) {
+      const seen = await this.pool.query(
+        `SELECT 1 FROM audit_logs WHERE action = 'MODERATION_CONTENT_TAKEN_DOWN' AND details->>'dedupeKey' = $1 LIMIT 1`,
+        [key]
+      );
+      if (seen.rowCount > 0) return { ok: true, duplicate: true };
+    }
     await this.pool.query(
       `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'MODERATION_CONTENT_TAKEN_DOWN',$2,$3)`,
-      [String(actorUid || ''), String(targetId || ''), JSON.stringify(details || {})]
+      [actor, String(targetId || ''), JSON.stringify({ ...(details || {}), dedupeKey: key })]
     );
-    return { ok: true };
+    return { ok: true, duplicate: false };
   }
 
   async getAuditLogs({ actorUid = null, action = null, targetId = null, limit = 100 } = {}) {

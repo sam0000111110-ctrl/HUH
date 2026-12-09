@@ -3402,11 +3402,10 @@ export function createCallServer({
               fetchImpl,
               chatId: resolved.chatId,
               messageId: resolved.messageId,
-              audit: (facts) => activeLedger.recordModerationTakedownAudit({
-                actorUid: user.uid,
-                targetId: String(resolved.messageId || ''),
-                details: { ...facts, reportId: resolved.id || null, source: 'REPORT_RESOLVED_REMOVE_MEDIA' }
-              })
+              ledger: activeLedger,
+              actorUid: user.uid,
+              source: 'REPORT_RESOLVED_REMOVE_MEDIA',
+              extraDetails: { reportId: resolved.id || null }
             });
             if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
               try {
@@ -3499,7 +3498,11 @@ export function createCallServer({
               adminBridge,
               fetchImpl,
               chatId: privateChatIdFor(pending.buyerUid, pending.sellerUid),
-              messageId: pending.messageId
+              messageId: pending.messageId,
+              ledger: activeLedger,
+              actorUid: user.uid,
+              source: 'REFUND_DECISION_POLICY_VIOLATION',
+              extraDetails: { refundRequestId: requestId }
             }).catch((err) => {
               if (err && err.code === 'MEDIA_NOT_FOUND') return { alreadyRemoved: true };
               throw err;
@@ -3583,11 +3586,9 @@ export function createCallServer({
             fetchImpl,
             chatId,
             messageId,
-            audit: (facts) => activeLedger.recordModerationTakedownAudit({
-              actorUid: user.uid,
-              targetId: String(messageId || ''),
-              details: { ...facts, source: 'ADMIN_PAID_MEDIA_TAKEDOWN' }
-            })
+            ledger: activeLedger,
+            actorUid: user.uid,
+            source: 'ADMIN_PAID_MEDIA_TAKEDOWN'
           });
           // Removing the content is moderation's call; moving the money is not. A moderator takes
           // the image down and the refund waits for someone who holds PAYOUTS_REVIEW.

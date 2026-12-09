@@ -26,7 +26,15 @@ export async function cascadeConfirmedChatMediaViolation({
 
   let removed = null;
   try {
-    removed = await takedownPaidMedia({ adminBridge, fetchImpl, chatId: chat, messageId: message });
+    removed = await takedownPaidMedia({
+      adminBridge,
+      fetchImpl,
+      chatId: chat,
+      messageId: message,
+      ledger,
+      actorUid,
+      source: 'CHAT_MEDIA_VIOLATION_CASCADE'
+    });
   } catch (err) {
     if (err && err.code === 'MEDIA_NOT_FOUND') {
       removed = { alreadyRemoved: true, sellerUid: '', removedObjects: [] };

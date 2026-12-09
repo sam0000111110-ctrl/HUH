@@ -21,7 +21,26 @@ export async function deleteStorageObject({ fetchImpl, accessToken, bucket, obje
  *
  * @returns {{ removedObjects: string[], tombstoned: boolean }} what actually happened.
  */
-export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fetch, chatId, messageId, audit = null }) {
+export async function takedownPaidMedia({
+  adminBridge,
+  fetchImpl = globalThis.fetch,
+  chatId,
+  messageId,
+  // Required, not optional. A hook each caller has to remember is a hook a caller forgets: this
+  // route removed content with no record for exactly that reason. A caller that cannot name the
+  // ledger and the actor cannot take content down here at all.
+  ledger = null,
+  actorUid = '',
+  source = 'ADMIN_TAKEDOWN',
+  extraDetails = {}
+}) {
+  if (!ledger || typeof ledger.recordModerationTakedownAudit !== 'function') {
+    throw new CallEngineError('TAKEDOWN_AUDIT_CONTEXT_REQUIRED', 'إزالة المحتوى تحتاج سجل تدقيق', 500);
+  }
+  const actor = String(actorUid || '').trim();
+  if (!actor) {
+    throw new CallEngineError('TAKEDOWN_ACTOR_REQUIRED', 'إزالة المحتوى تحتاج فاعلاً معروفاً', 500);
+  }
   const protectedRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
   const messageRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` });
   if (!protectedRes.exists && !messageRes.exists) {
@@ -108,9 +127,15 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
     });
     tombstoned = true;
   }
-  const facts = { removedObjects, tombstoned, sellerUid, chatId, messageId };
-  // The removal is the event the audit log was missing. Awaited, so a caller that reports success
-  // has the row; a failed write throws rather than leaving a silent takedown behind.
-  if (typeof audit === 'function') await audit(facts);
+  // The removal is the event the audit log was missing. Awaited before the caller is told the
+  // takedown succeeded, so a failure surfaces as a failed takedown rather than a silent one. The
+  // dedupe key makes a retry - which re-tombstones a message that still exists - write nothing new:
+  // one removal, one row.
+  await ledger.recordModerationTakedownAudit({
+    actorUid: actor,
+    targetId: String(messageId || ''),
+    dedupeKey: `takedown:${chatId}:${messageId}`,
+    details: { removedObjects, tombstoned, sellerUid, chatId, messageId, source, ...extraDetails }
+  });
   return { removedObjects, tombstoned, sellerUid };
 }

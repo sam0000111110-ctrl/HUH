@@ -38,7 +38,7 @@ function bridgeFor({ throwOnGet = false } = {}) {
 }
 
 function recorder() {
-  const calls = { deleted: [], swept: [] };
+  const calls = { deleted: [], swept: [], audits: [] };
   const fetchImpl = async (url, init = {}) => {
     if (String(init.method || 'GET').toUpperCase() === 'DELETE') {
       calls.deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
@@ -46,6 +46,10 @@ function recorder() {
     return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
   };
   const ledger = {
+    recordModerationTakedownAudit: async (args) => {
+      calls.audits.push(args);
+      return { ok: true };
+    },
     refundTakenDownPaidMedia: async (args) => {
       calls.swept.push(args);
       return { refunds: [{ refundedCoins: 500 }], skipped: [], owed: [], owedCoins: 0 };

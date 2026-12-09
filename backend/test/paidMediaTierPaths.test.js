@@ -1,3 +1,4 @@
+import { MemoryLedgerStore } from '../src/ledgerStore.js';
 // mediaTierPaths is client-written, so nothing may act on a path until its shape says it is the
 // seller's own object for this message.
 //
@@ -59,7 +60,7 @@ test('the deletion sweep never deletes an object the deleted user did not own', 
 
 test('the takedown sweep deletes only paths shaped as this seller\'s object for this message', async () => {
   const { deleted, fetchImpl } = fetchRecorder();
-  await takedownPaidMedia({ adminBridge: bridgeFor(), fetchImpl, chatId: 'attacker_victim', messageId: 'm1' });
+  await takedownPaidMedia({ adminBridge: bridgeFor(), fetchImpl, chatId: 'attacker_victim', messageId: 'm1', ledger: new MemoryLedgerStore({ env: { BANK_ENCRYPTION_KEY: 'b'.repeat(64) } }), actorUid: 'admin_1' });
   const asked = deleted.map((u) => u.split('/o/').pop());
   assert.equal(asked.some((p) => p.includes('theirPaidImage.jpg')), false, JSON.stringify(asked));
   assert.equal(asked.some((p) => p.startsWith('paid_media/attacker_victim/attacker/m1')), true);

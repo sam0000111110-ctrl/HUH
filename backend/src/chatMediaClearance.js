@@ -93,29 +93,16 @@ export async function resolveChatMediaReview({
         adminBridge, fetchImpl, ledger, chatId: ids.chatId, messageId: ids.messageId, actorUid,
         refundAllowed, refundSkipReason
       }).catch((err) => ({ removed: false, reason: 'CASCADE_FAILED', error: String(err?.message || err) }));
+      // The removal carries the audit row now, so a cascade that did not complete means the image
+      // may be gone with nothing written about it. Deleting the object and tombstoning the message
+      // here would finish a removal nobody recorded, so the review stops and the admin retries.
+      if (!cascade.removed) return { applied: false, reason: cascade.reason || 'TAKEDOWN_FAILED', ...ids, cascade };
     }
     const deleted = objectPath ? await removeUpload({ adminBridge, fetchImpl, bucket, objectPath }) : false;
     if (typeof adminBridge.setDocument === 'function') {
       await adminBridge
         .setDocument({ path: protectedPath, fields: { mediaRemovedByModeration: true } })
         .catch(() => {});
-    }
-    // The confirmation removed this image: takedown, tombstone and (with a ledger that may move
-    // money) the refunds. The audit log records the removal, not just the decision on the sample.
-    if (ledger && typeof ledger.recordModerationTakedownAudit === 'function') {
-      await ledger.recordModerationTakedownAudit({
-        actorUid: String(actorUid || ''),
-        targetId: String(ids.messageId || ''),
-        details: {
-          chatId: ids.chatId,
-          messageId: ids.messageId,
-          sellerUid: reviewSeller,
-          deletedObject: deleted,
-          tombstoned: true,
-          cascade: cascade ? { removed: Boolean(cascade.removed), reason: cascade.reason || null } : null,
-          source: 'MODERATION_SAMPLE_CHAT_MEDIA_CONFIRMED'
-        }
-      });
     }
     // A FLAGGED image was cleared to sell while it waited. A confirmed violation takes that back.
     if (typeof adminBridge.deleteDocument === 'function') {
