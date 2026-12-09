@@ -407,6 +407,9 @@
     <string name="tx_cat_match">रैंडम मैच</string>
     <string name="tx_cat_other">बैलेंस लेन-देन</string>
     <string name="age_status_banned">खाता स्थायी रूप से प्रतिबंधित</string>
+    <string name="age_status_deleted">यह खाता हटा दिया गया है</string>
+    <string name="age_greeting_deleted">यह खाता HUH से हटा दिया गया है और अब उपयोग नहीं किया जा सकता।</string>
+    <string name="age_deleted_body">यह खाता हटा दिया गया है। अगर यह गलती से हुआ है या आप इसे वापस चाहते हैं, तो सहायता से संपर्क करें, फिर साइन आउट करें।</string>
     <string name="age_status_suspended">खाता अस्थायी रूप से निलंबित</string>
     <string name="age_status_restricted">पहुँच प्रतिबंधित (18+ आवश्यक)</string>
     <string name="age_gate_title">आयु सत्यापन (18+) और कानूनी अनुपालन</string>

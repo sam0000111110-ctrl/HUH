@@ -407,6 +407,9 @@
     <string name="tx_cat_match">Rastgele eşleşme</string>
     <string name="tx_cat_other">Bakiye işlemi</string>
     <string name="age_status_banned">Hesap kalıcı olarak yasaklandı</string>
+    <string name="age_status_deleted">Bu hesap silindi</string>
+    <string name="age_greeting_deleted">Bu hesap HUH\'tan silindi ve artık kullanılamaz.</string>
+    <string name="age_deleted_body">Bu hesap silindi. Bir hata olduğunu düşünüyorsanız veya geri istiyorsanız destekle iletişime geçin, sonra çıkış yapın.</string>
     <string name="age_status_suspended">Hesap geçici olarak askıya alındı</string>
     <string name="age_status_restricted">Erişim kısıtlı (18+ gerekli)</string>
     <string name="age_gate_title">Yaş doğrulama (18+) ve yasal uyum</string>

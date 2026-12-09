@@ -359,6 +359,12 @@ open class AyerRepository(
 
     // The account's public profile link as the server built it. Null when the server configured no
     // public address, and then the profile shows no QR code and offers no link (H57).
+    // The sentence for a first-sync failure the account mapping has no state for. Without it the
+    // user was never told the sync failed and the app carried on with a token-built profile.
+    private val _syncNotice = MutableStateFlow<String?>(null)
+    val syncNotice = _syncNotice.asStateFlow()
+    fun clearSyncNotice() { _syncNotice.value = null }
+
     private val _profileShareUrl = MutableStateFlow<String?>(null)
     val profileShareUrl = _profileShareUrl.asStateFlow()
 
@@ -722,12 +728,24 @@ open class AyerRepository(
                     _profileShareUrl.value = body.profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 } else {
-                    handleSecurityErrorResponse(res) { context.getString(R.string.err_account_sync_failed) }
+                    // The error body can be read once, so the code and the sentence come from one read.
+                    val (code, sentence) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_account_sync_failed) }
+                    SecurityErrorState.forCode(code)?.let { applySecurityChange(it, sentence) }
+                    // A code the mapping knows already changed the profile and the gate says so.
+                    // Any other code used to end in silence; the user hears it instead.
+                    if (SecurityErrorState.forCode(code) == null) {
+                        Log.w("AyerRepository", "first sync refused: http=${res.code()} code=$code")
+                        _syncNotice.value = sentence
+                    }
                 }
                 val blocksRes = api.getBlocks(bearer)
                 if (blocksRes.isSuccessful && blocksRes.body() != null) {
                     _blockedUserIds.value = blocksRes.body()!!.blockedUsers.toSet()
                 }
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w("AyerRepository", "first sync failed", e)
+                _syncNotice.value = context.getString(R.string.err_account_sync_failed)
             }
         }
         runCatching {

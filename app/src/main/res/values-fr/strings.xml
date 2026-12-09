@@ -407,6 +407,9 @@
     <string name="tx_cat_match">Mise en relation aléatoire</string>
     <string name="tx_cat_other">Transaction de solde</string>
     <string name="age_status_banned">Compte banni définitivement</string>
+    <string name="age_status_deleted">Ce compte a été supprimé</string>
+    <string name="age_greeting_deleted">Ce compte a été supprimé de HUH et ne peut plus être utilisé.</string>
+    <string name="age_deleted_body">Ce compte a été supprimé. Si c\'est une erreur ou si vous voulez le récupérer, contactez le support, puis déconnectez-vous.</string>
     <string name="age_status_suspended">Compte suspendu temporairement</string>
     <string name="age_status_restricted">Accès restreint (18+ requis)</string>
     <string name="age_gate_title">Vérification d\'âge (18+) et conformité légale</string>
