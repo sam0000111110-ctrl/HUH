@@ -4180,18 +4180,23 @@ export function createCallServer({
     // Both sweeps end broadcasts inside the engine, so each ended stream gets its row here. The
     // actor is the engine's own named system actor for that path - `livekit_webhook` for a host who
     // left, `stream_heartbeat` for one that stopped publishing - never a person's uid.
-    for (const stream of endedStreams || []) {
+    // The actor is read off the engine's own stream record, not restated here: the serializer nulls
+    // `endedByUid` for a SYSTEM end, so a constant in this loop would be a second copy of a name the
+    // engine owns and the copy is what would land.
+    for (const ended of endedStreams || []) {
+      const raw = realtimeEngine.streams.get(ended?.id);
       await auditEngineStreamEnd({
-        stream,
-        actorUid: stream?.endedByUid || 'livekit_webhook',
+        stream: raw,
+        actorUid: raw?.endedByUid,
         endedRole: 'SYSTEM',
         path: 'SWEEP_PENDING_HOST_LEAVE'
       });
     }
-    for (const stream of silentHosts || []) {
+    for (const ended of silentHosts || []) {
+      const raw = realtimeEngine.streams.get(ended?.id);
       await auditEngineStreamEnd({
-        stream,
-        actorUid: stream?.endedByUid || 'stream_heartbeat',
+        stream: raw,
+        actorUid: raw?.endedByUid,
         endedRole: 'SYSTEM',
         path: 'SWEEP_SILENT_HOSTS'
       });
