@@ -150,7 +150,7 @@ async function approveAdult(ledger, uid) {
   await ledger.reviewAgeVerification({ reviewerUid: 'super_admin_1', targetUid: uid, decision: 'APPROVED' });
 }
 
-test('WP-4 B1: Server DOB calculation, Arabic/Persian digits, permanent underage account+device lock, IDV hook & universal +18 gate', async () => {
+test('WP-4 B1: Server DOB calculation, Arabic/Persian digits, recoverable underage lock, IDV hook & universal +18 gate', async () => {
   assert.equal(normalizeDigits('١٩٩٥-٠٨-١٤'), '1995-08-14');
   assert.equal(normalizeDigits('۲۰۱۲-۰۱-۰۵'), '2012-01-05');
 
@@ -236,17 +236,23 @@ test('WP-4 B1: Server DOB calculation, Arabic/Persian digits, permanent underage
     const underageAudits = await srv.ledger.getAuditLogs({ action: 'UNDERAGE_ATTEMPT_LOCKED', targetId: 'minor_uid' });
     assert.equal(underageAudits.length, 1);
 
-    // Retry by same UID OR different UID from same device is blocked with UNDERAGE_LOCKED
-    const sameUidRetry = await api(
+    // A corrected adult date is the way back, and it is the same person's account: the lock is not
+    // permanent and the correction carries no penalty (Sam, 20:29: "لو عدل السن صح يقدر يكمل تسجيل").
+    // This replaced an assertion that the same uid was refused with UNDERAGE_LOCKED - that was the
+    // bug, not the rule.
+    const sameUidCorrection = await api(
       srv.baseUrl,
       'POST',
       '/api/age-verification/submit',
       'u:minor_uid',
       { dob: '1990-01-01', ageYears: 36, acceptedTermsAt: refNow, acceptedPrivacyAt: refNow }
     );
-    assert.equal(sameUidRetry.status, 403);
-    assert.equal(sameUidRetry.json.error, 'UNDERAGE_LOCKED');
+    assert.equal(sameUidCorrection.status, 201, 'the corrected date continues the signup');
+    const correctedSummary = await api(srv.baseUrl, 'GET', '/api/wallet/summary', 'u:minor_uid');
+    assert.equal(correctedSummary.json.user.underageLocked, false, 'and the lock is gone');
 
+    // A different account on the same device is not blocked by someone else's birth-date error: the
+    // device lock belongs to an admin ban and to the report threshold, never to this.
     const sameDeviceAltUid = await api(
       srv.baseUrl,
       'POST',
@@ -255,8 +261,7 @@ test('WP-4 B1: Server DOB calculation, Arabic/Persian digits, permanent underage
       { dob: '1990-01-01', ageYears: 36, acceptedTermsAt: refNow, acceptedPrivacyAt: refNow },
       { 'X-Device-Id': 'device_minor_shared_1' }
     );
-    assert.equal(sameDeviceAltUid.status, 403);
-    assert.equal(sameDeviceAltUid.json.error, 'UNDERAGE_LOCKED');
+    assert.equal(sameDeviceAltUid.status, 201, 'a shared phone is not punished for another account');
 
     // 3. Adult Persian/Arabic DOB ignores client's tampered ageYears=12 and auto-approves via external IDV hook + syncs Firebase claim
     const adultAuto = await api(
@@ -871,9 +876,25 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
         s.status = status; s.reviewer_uid = reviewer_uid; s.details = `${s.details}${noteSuffix}`.trim(); s.reviewed_at = new Date().toISOString();
         return { rowCount: 1, rows: [{ ...s }] };
       }
+      // The correction clears the birth-date lock in the row that refused them, in the same
+      // transaction: the shim records the clear on the same user object the other queries read.
+      if (q.startsWith('UPDATE users SET underage_locked = FALSE')) {
+        const u = db.users.get(params[0]);
+        if (u) { u.underage_locked = false; u.underage_locked_reason = null; u.underage_locked_at = null; }
+        return { rowCount: u ? 1 : 0, rows: [] };
+      }
       if (q.startsWith('INSERT INTO audit_logs')) {
         db.audits.push({ actor_uid: params[0], action: params[1] || q, target_id: params[1] });
         return { rowCount: 1, rows: [] };
+      }
+      // The correction limiter counts refused attempts from the audit rows the refusal writes. This
+      // shim only has to answer the query shape; the real count runs against PostgreSQL in
+      // postgres-money, through the same SQL.
+      if (q.startsWith("SELECT created_at FROM audit_logs WHERE action = 'UNDERAGE_ATTEMPT_LOCKED'")) {
+        const rows = db.audits
+          .filter((a) => a.action === 'UNDERAGE_ATTEMPT_LOCKED')
+          .map((a) => ({ created_at: new Date(clock).toISOString() }));
+        return { rowCount: rows.length, rows };
       }
       // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
       // only has to keep the query order the store expects.
@@ -914,19 +935,25 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
     }
   });
 
-  // Underage lock + device lock in PG
+  // Underage refusal in PG, and the two halves of the correction rule on this store: a corrected adult
+  // date continues the signup, and a different account on the same device is not blocked by it.
   await assert.rejects(
     () => pgStore.submitAgeVerification({
       uid: 'pg_minor', dob: '٢٠١٢-٠١-٠١', acceptedTermsAt: clock, acceptedPrivacyAt: clock, deviceId: 'pg_dev_1'
     }),
     (err) => err.code === 'UNDERAGE_FORBIDDEN'
   );
-  await assert.rejects(
-    () => pgStore.submitAgeVerification({
-      uid: 'pg_alt_on_same_dev', dob: '1990-01-01', acceptedTermsAt: clock, acceptedPrivacyAt: clock, deviceId: 'pg_dev_1'
-    }),
-    (err) => err.code === 'UNDERAGE_LOCKED'
-  );
+  const corrected = await pgStore.submitAgeVerification({
+    uid: 'pg_minor', dob: '1990-01-01', acceptedTermsAt: clock, acceptedPrivacyAt: clock, deviceId: 'pg_dev_1'
+  });
+  // Accepted, which is itself the proof the lock cleared: the gate refuses a locked account before it
+  // ever reads the date, so a 201 here means the clear happened in the same transaction.
+  assert.equal(corrected.status, 'APPROVED', 'the corrected date is accepted on the Postgres path too');
+
+  const altOnSameDevice = await pgStore.submitAgeVerification({
+    uid: 'pg_alt_on_same_dev', dob: '1990-01-01', acceptedTermsAt: clock, acceptedPrivacyAt: clock, deviceId: 'pg_dev_1'
+  });
+  assert.equal(altOnSameDevice.status, 'APPROVED', 'a shared device is not locked by another account\u2019s typo');
 
   // Adult verified + host app + agency manager review in PG
   const adult = await pgStore.submitAgeVerification({
