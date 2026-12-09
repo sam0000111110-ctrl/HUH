@@ -1294,6 +1294,7 @@ function createStatefulPgHarness() {
     // accepted rather than applied.
     if (q.includes('daily_free_reward_cap_coins SET DEFAULT')) return { rowCount: 0, rows: [] };
 
+    if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 FOR UPDATE')) return { rowCount: 1, rows: [{ locked: 1 }] };
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
     // D5: the payout review reads the requester's account state before deciding. These harnesses
     // model no deleted accounts, so the answer here is "not deleted".
