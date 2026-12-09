@@ -15,7 +15,7 @@ const CALLER = 'friend_caller';
 const TARGET = 'friend_target';
 const CALLER_TOKEN = 'tok_caller';
 
-function fakeBridge({ seed = {}, pendingPaths = null } = {}) {
+function fakeBridge({ seed = {}, pendingPaths = null, countThrows = false } = {}) {
   const docs = new Map(Object.entries(seed));
   const writes = [];
   const queries = [];
@@ -33,16 +33,20 @@ function fakeBridge({ seed = {}, pendingPaths = null } = {}) {
       return { ok: true };
     }
   };
-  if (pendingPaths !== null) {
-    bridge.queryCollectionGroupPaths = async ({ collectionId, fieldPath, equalsValue }) => {
-      queries.push({ collectionId, fieldPath, equalsValue });
-      return { configured: true, paths: pendingPaths };
+  if (pendingPaths !== null || countThrows) {
+    // The count reads users/{uid}/friends, a single collection under the caller's own document. No
+    // collection group, so no composite index and no reading of every pending row in the database.
+    bridge.querySubcollectionPaths = async ({ parentPath, collectionId, fieldPath, equalsValue }) => {
+      queries.push({ parentPath, collectionId, fieldPath, equalsValue });
+      if (countThrows) throw new Error('Firestore query failed (400): FAILED_PRECONDITION');
+      const prefix = `${parentPath}/${collectionId}/`;
+      return { configured: true, paths: pendingPaths.filter((path) => String(path).startsWith(prefix)) };
     };
   }
   return bridge;
 }
 
-async function boot({ seed = {}, pendingPaths = null } = {}) {
+async function boot({ seed = {}, pendingPaths = null, countThrows = false } = {}) {
   const ledger = new MemoryLedgerStore({});
   for (const uid of [CALLER, TARGET]) {
     await ledger.creditPlayPurchase({
@@ -61,7 +65,8 @@ async function boot({ seed = {}, pendingPaths = null } = {}) {
       [`users/${CALLER}`]: { displayName: 'ريم', country: 'مصر' },
       ...seed
     },
-    pendingPaths
+    pendingPaths,
+    countThrows
   });
   const { server } = createCallServer({
     env: { LIVEKIT_URL: 'wss://t.local', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 's-12345678901234567890' },
@@ -94,8 +99,28 @@ test('the pending count reads this account\'s own outgoing rows, not everyone\'s
     ]
   });
   assert.equal(await countPendingOutgoing({ adminBridge: bridge, uid: CALLER }), 3);
-  assert.equal(await countPendingOutgoing({ adminBridge: {}, uid: CALLER }), null, 'no query support means no count');
-  assert.equal(await countPendingOutgoing({ adminBridge: bridge, uid: '' }), null);
+  // A count that cannot be made is an error, not a zero: the route refuses on it. Returning null here
+  // is what let a missing index turn the ceiling off without a word.
+  await assert.rejects(() => countPendingOutgoing({ adminBridge: {}, uid: CALLER }), /cannot count friend requests/);
+  await assert.rejects(() => countPendingOutgoing({ adminBridge: bridge, uid: '' }), /uid is required/);
+  await assert.rejects(
+    () => countPendingOutgoing({ adminBridge: fakeBridge({ countThrows: true }), uid: CALLER }),
+    /FAILED_PRECONDITION/
+  );
+});
+
+test('a count that cannot be made refuses the request instead of waving it through', async () => {
+  const s = await boot({ countThrows: true });
+  try {
+    const res = await s.post('/api/friends/requests', { targetUid: TARGET });
+    // This is the case that was broken: with .catch(() => null) the cap was skipped and the request
+    // was accepted. A ceiling that allows unlimited requests when its count breaks is the hole.
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error, 'FRIEND_REQUEST_CHECK_UNAVAILABLE');
+    assert.equal(s.bridge.writes.filter((w) => String(w.path).includes('/friends/')).length, 0, 'nothing was written');
+  } finally {
+    await s.close();
+  }
 });
 
 test('one request past the cap is refused and writes nothing', async () => {
@@ -107,8 +132,10 @@ test('one request past the cap is refused and writes nothing', async () => {
     assert.equal(res.body.details.pendingLimit, PENDING_LIMIT);
     assert.equal(s.bridge.writes.length, 0, 'a refused request writes neither copy');
     assert.equal(s.bridge.queries.length, 1);
+    // One query, scoped to the caller's own document: no collection group, so no composite index to
+    // be missing and no reading every pending row in the database to count one account's twenty.
     assert.deepEqual(s.bridge.queries[0], {
-      collectionId: 'friends', fieldPath: 'status', equalsValue: 'PENDING_OUTGOING'
+      parentPath: `users/${CALLER}`, collectionId: 'friends', fieldPath: 'status', equalsValue: 'PENDING_OUTGOING'
     });
   } finally {
     await s.close();

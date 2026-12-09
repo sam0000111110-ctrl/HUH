@@ -399,6 +399,53 @@ export class FirebaseAdminBridge {
    * is how that route finds the document a legacy client means: the sender's own latest message in
    * that chat, so the notification still describes a stored message and never the request body.
    */
+  /**
+   * Runs a single-collection query under one parent document, e.g. users/{uid}/friends.
+   *
+   * A collection-group query needs a composite index and reads every matching row in the database;
+   * this one needs neither and costs only the parent's own documents. The friend-request ceiling
+   * counts one account's pending rows, which is exactly this shape.
+   */
+  async querySubcollectionPaths({ parentPath, collectionId, fieldPath, equalsValue } = {}) {
+    if (!parentPath || !collectionId || !fieldPath) throw new Error('parentPath, collectionId and fieldPath are required');
+    if (typeof this.customTransport === 'function') {
+      return this.customTransport('firestore:querySubcollectionPaths', { parentPath, collectionId, fieldPath, equalsValue });
+    }
+    const projectId = this.getProjectId();
+    if (!projectId) return { configured: false, skipped: true, paths: [] };
+    const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
+    const cleanParent = String(parentPath).replace(/^\/+|\/+$/g, '');
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanParent}:runQuery`;
+    const res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath },
+              op: 'EQUAL',
+              value: { stringValue: String(equalsValue) }
+            }
+          },
+          select: { fields: [{ fieldPath }] }
+        }
+      })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore query failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const rows = await res.json().catch(() => []);
+    const marker = '/documents/';
+    const paths = (Array.isArray(rows) ? rows : [])
+      .map((r) => String(r?.document?.name || ''))
+      .filter((name) => name.includes(marker))
+      .map((name) => name.slice(name.indexOf(marker) + marker.length));
+    return { configured: true, paths };
+  }
+
   async queryRecentChatMessages({ chatId, senderUid, limit = 1 } = {}) {
     const cleanChat = String(chatId || '').replace(/^\/+|\/+$/g, '');
     const uid = String(senderUid || '');
