@@ -312,6 +312,44 @@ export function createWalletRoutes({
         });
       }
 
+      // A moderation removal is a marker on the documents, not always a missing object: a confirmed
+      // violation removes the declared path and marks the document, a staged upload has more than one
+      // object, and the retention job empties a message without deleting its payload. The object
+      // check below therefore finds something to sell and the charge lands for content the platform
+      // has already taken down. The markers are the authoritative answer, and a payload that
+      // disappears while this request is in flight counts the same way. Read as late as possible,
+      // immediately before the money moves, because a takedown can land mid-request.
+      const mediaWasRemoved = async () => {
+        const [messageRes, protectedRes] = await Promise.all([
+          adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
+          adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` })
+        ]);
+        if (!protectedRes?.exists) return true;
+        const marked = (doc) =>
+          // Only the marker. `deleted` is not in this predicate on purpose: nothing writes it on a
+          // message or a protected document - retention deletes the document instead, and the rules
+          // refuse a client that tries to set it - so a condition on it could never fire.
+          doc?.exists === true && doc.fields?.mediaRemovedByModeration === true;
+        return marked(messageRes) || marked(protectedRes);
+      };
+      // Answers the buyer and says whether it did. sendJson returns undefined, so its result cannot be
+      // used as the "refused" signal: a caller that returned it would fall through and charge a second
+      // time into a response that is already on the wire.
+      const refuseRemovedContent = async (extra = {}) => {
+        if (!(await mediaWasRemoved())) return false;
+        // A staged reveal can be tombstoned after a stage was paid, so the refusal carries the same
+        // stage numbers the missing-object refusal above carries: the buyer's app reads them to keep
+        // the refund path for the stage that did land, and without them it is told they paid nothing.
+        sendJson(res, 410, {
+          error: 'MEDIA_GONE',
+          message: extra.chargedStages > 0
+            ? 'المحتوى اتشال. مش هيتخصم منك باقي المراحل، والمراحل اللي دفعت ثمنها بتفضل معاك.'
+            : 'المحتوى اتشال، ولم يُخصم منك شيء.',
+          ...extra
+        });
+        return true;
+      };
+
       // Tiered reveal: when the seller uploaded staged renditions, the buyer pays in
       // PAID_MEDIA_STAGES steps and the backend delivers one sharper tier per step, so a
       // modified client can never hold more image than it paid for. Documents without
@@ -424,6 +462,11 @@ export function createWalletRoutes({
               priceCoins: lockedPriceCoins
             });
           }
+          if (await refuseRemovedContent({
+            chargedStages,
+            chargedTotal: stageTarget(chargedStages),
+            priceCoins: lockedPriceCoins
+          })) return;
           const delta = stageTarget(nextStage) - stageTarget(chargedStages);
           if (delta > 0) {
             const stageResult = await activeLedger.sendGiftAtomic({
@@ -527,6 +570,7 @@ export function createWalletRoutes({
           message: 'البائع حذف هذا المحتوى، لم يُخصم منك شيء.'
         });
       }
+      if (await refuseRemovedContent()) return;
       const unlockResult = await activeLedger.sendGiftAtomic({
         senderUid: user.uid,
         recipientUid: sellerUid,
