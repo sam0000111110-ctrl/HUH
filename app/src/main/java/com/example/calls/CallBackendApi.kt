@@ -1,6 +1,8 @@
 package com.example.calls
 
 import com.squareup.moshi.JsonClass
+import com.example.util.noticeRevokedSessions
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
@@ -226,6 +228,27 @@ interface CallBackendApi {
         }
 
         private fun build(normalized: String): CallBackendApi {
+            val client = clientFor()
+
+            return Retrofit.Builder()
+                .baseUrl(normalized)
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create())
+                .build()
+                .create(CallBackendApi::class.java)
+        }
+
+        /**
+         * The client this API talks through.
+         *
+         * The call routes carry the same session bearer as the platform client, so a revoked
+         * session has to be noticed here too - a call is exactly where a stale session would
+         * otherwise sit longest. [appCheck] is a parameter so a test can drive this exact chain
+         * without a Firebase verdict.
+         */
+        internal fun clientFor(
+            appCheck: Interceptor = com.example.util.AppCheckInterceptor()
+        ): OkHttpClient {
             // Never log Authorization headers or LiveKit tokens in OkHttp logs
             val logger = HttpLoggingInterceptor().apply {
                 // Request URLs carry stream ids, chat ids and admin paths; keep them
@@ -237,19 +260,13 @@ interface CallBackendApi {
                 }
                 redactHeader("Authorization")
             }
-            val client = OkHttpClient.Builder()
+            return OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
-                .addInterceptor(com.example.util.AppCheckInterceptor())
+                .addInterceptor(appCheck)
                 .addInterceptor(logger)
+                .noticeRevokedSessions()
                 .build()
-
-            return Retrofit.Builder()
-                .baseUrl(normalized)
-                .client(client)
-                .addConverterFactory(MoshiConverterFactory.create())
-                .build()
-                .create(CallBackendApi::class.java)
         }
     }
 }

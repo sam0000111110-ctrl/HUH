@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Ouvrir Google Play</string>
     <string name="vm_play_verify_nothing_added">Cet achat n\'a ajouté aucun point à votre solde.</string>
     <string name="vm_gift_already_sent">Ce cadeau a déjà été envoyé et aucun point supplémentaire n\'a été débité.</string>
+    <string name="session_revoked_signing_in_again">Ta session a pris fin. Reconnexion en cours.</string>
+    <string name="session_revoked_sign_in_again">Ta session a de nouveau pris fin juste après la connexion. Reconnecte-toi ; si cela continue, réessaie plus tard.</string>
 </resources>

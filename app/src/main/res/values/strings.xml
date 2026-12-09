@@ -1712,4 +1712,6 @@
     <string name="app_update_required_open_store">فتح Google Play</string>
     <string name="vm_play_verify_nothing_added">لم تُضف هذه العملية أي نقاط إلى رصيدك.</string>
     <string name="vm_gift_already_sent">تم إرسال هذه الهدية بالفعل، ولم تُخصم نقاط إضافية.</string>
+    <string name="session_revoked_signing_in_again">انتهت جلستك. جارٍ تسجيل الدخول مرة أخرى.</string>
+    <string name="session_revoked_sign_in_again">انتهت جلستك مرة أخرى بعد تسجيل الدخول مباشرة. سجّل الدخول من جديد، وإذا تكرر ذلك فجرّب لاحقاً.</string>
 </resources>

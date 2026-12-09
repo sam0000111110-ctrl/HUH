@@ -2,6 +2,7 @@ package com.example.calls
 
 import android.util.Log
 import com.example.BuildConfig
+import com.example.util.noticeRevokedSessions
 import com.google.firebase.auth.FirebaseAuth
 import com.squareup.moshi.JsonClass
 import kotlinx.coroutines.tasks.await
@@ -91,12 +92,7 @@ object StreamReconnectSource {
   private fun api(baseUrl: String): StreamBackendApi {
     val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
     clients[normalized]?.let { return it }
-    val client = okhttp3.OkHttpClient.Builder()
-      .connectTimeout(10, TimeUnit.SECONDS)
-      .readTimeout(15, TimeUnit.SECONDS)
-      // The backend enforces App Check on the routes it protects, so this call carries it too.
-      .addInterceptor(com.example.util.AppCheckInterceptor())
-      .build()
+    val client = clientFor()
     val built = Retrofit.Builder()
       .baseUrl(normalized)
       .client(client)
@@ -106,6 +102,24 @@ object StreamReconnectSource {
     clients[normalized] = built
     return built
   }
+
+  /**
+   * The client the token rejoin goes through.
+   *
+   * It carries the same session bearer as everything else, so a revoked session has to be noticed
+   * here too - a rejoin that quietly fails is the exact shape of the freeze this file exists to
+   * fix. [appCheck] is a parameter so a test can drive this exact chain without a verdict.
+   */
+  internal fun clientFor(
+    appCheck: okhttp3.Interceptor = com.example.util.AppCheckInterceptor()
+  ): okhttp3.OkHttpClient =
+    okhttp3.OkHttpClient.Builder()
+      .connectTimeout(10, TimeUnit.SECONDS)
+      .readTimeout(15, TimeUnit.SECONDS)
+      // The backend enforces App Check on the routes it protects, so this call carries it too.
+      .addInterceptor(appCheck)
+      .noticeRevokedSessions()
+      .build()
 
   suspend fun fetch(streamId: String): StreamTokenResult {
     if (streamId.isBlank()) return StreamTokenResult.Unavailable("blank stream id")

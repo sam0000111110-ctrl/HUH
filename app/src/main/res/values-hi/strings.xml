@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Google Play खोलें</string>
     <string name="vm_play_verify_nothing_added">इस खरीद से आपके बैलेंस में कोई पॉइंट नहीं जुड़ा।</string>
     <string name="vm_gift_already_sent">यह गिफ़्ट पहले ही भेजा जा चुका है और कोई अतिरिक्त पॉइंट नहीं काटा गया।</string>
+    <string name="session_revoked_signing_in_again">आपका सत्र समाप्त हो गया। दोबारा साइन इन किया जा रहा है।</string>
+    <string name="session_revoked_sign_in_again">साइन इन करने के तुरंत बाद आपका सत्र फिर समाप्त हो गया। दोबारा साइन इन करें; अगर ऐसा बार-बार हो, तो बाद में कोशिश करें।</string>
 </resources>

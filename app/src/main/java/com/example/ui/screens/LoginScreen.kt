@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,9 +90,14 @@ fun LoginScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
     val authUnavailableMessage = stringResource(R.string.login_error_auth_unavailable)
+    // Set when the server refused this device's session. Observed rather than read once: a refusal
+    // can land while this screen is already composed, and then the sentence has to appear on it.
+    val revocationNotice by com.example.data.SessionRevocationState.notice.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        if (credentialManager != null) {
+        // Suppressed only when a renewal was refused straight after a successful sign-in: signing
+        // in again automatically would produce the same answer for ever.
+        if (credentialManager != null && !com.example.data.SessionRevocationState.autoSignInSuppressed) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
@@ -262,6 +268,29 @@ fun LoginScreen(
                         }
                     }
 
+                    // Held in a local: a delegated property cannot be smart-cast, and the
+                    // stringResource below needs the non-null value.
+                    val noticeRes = revocationNotice
+                    if (noticeRes != null && errorMessage == null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            color = HuhTheme.colors.primary.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, HuhTheme.colors.primary.copy(alpha = 0.40f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(noticeRes),
+                                color = HuhTheme.colors.textPrimary,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .testTag("login_session_notice")
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(22.dp))
 
                     Button(
@@ -272,11 +301,13 @@ fun LoginScreen(
                             }
                             isLoading = true
                             errorMessage = null
+                            com.example.data.SessionRevocationState.onUserAskedToSignIn()
                             onGoogleSignInClicked(
                                 context = context,
                                 credentialManager = credentialManager,
                                 onAuthSuccess = {
                                     isLoading = false
+                                    com.example.data.SessionRevocationState.onSignInSucceeded()
                                     onAuthSuccess()
                                 },
                                 onAuthError = { msg ->
@@ -434,6 +465,7 @@ private fun attemptAutoSignIn(
                 FirebaseAuth.getInstance()
                     .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
                     .await()
+                com.example.data.SessionRevocationState.onSignInSucceeded()
                 onAuthSuccess()
             } else {
                 onUnauthenticated()

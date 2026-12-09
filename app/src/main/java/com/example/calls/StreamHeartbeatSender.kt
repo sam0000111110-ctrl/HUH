@@ -2,6 +2,7 @@ package com.example.calls
 
 import android.util.Log
 import com.example.BuildConfig
+import com.example.util.noticeRevokedSessions
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
 import retrofit2.Response
@@ -65,11 +66,7 @@ object StreamHeartbeatSender {
   private fun api(baseUrl: String): StreamHeartbeatApi {
     val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
     clients[normalized]?.let { return it }
-    val client = okhttp3.OkHttpClient.Builder()
-      .connectTimeout(5, TimeUnit.SECONDS)
-      .readTimeout(5, TimeUnit.SECONDS)
-      .addInterceptor(com.example.util.AppCheckInterceptor())
-      .build()
+    val client = clientFor()
     val built = Retrofit.Builder()
       .baseUrl(normalized)
       .client(client)
@@ -79,6 +76,24 @@ object StreamHeartbeatSender {
     clients[normalized] = built
     return built
   }
+
+  /**
+   * The client the beat goes through.
+   *
+   * The beat carries the host's session bearer, so a revoked session has to be noticed here too:
+   * the beat runs for the length of a broadcast, which is where a stale session would sit longest
+   * without anybody seeing an error. [appCheck] is a parameter so a test can drive this exact chain
+   * without a Firebase verdict.
+   */
+  internal fun clientFor(
+    appCheck: okhttp3.Interceptor = com.example.util.AppCheckInterceptor()
+  ): okhttp3.OkHttpClient =
+    okhttp3.OkHttpClient.Builder()
+      .connectTimeout(5, TimeUnit.SECONDS)
+      .readTimeout(5, TimeUnit.SECONDS)
+      .addInterceptor(appCheck)
+      .noticeRevokedSessions()
+      .build()
 
   suspend fun beat(streamId: String): StreamBeatResult {
     if (streamId.isBlank()) return StreamBeatResult.Unavailable("blank stream id")
