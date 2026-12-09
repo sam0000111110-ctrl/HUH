@@ -255,7 +255,9 @@ test('an object whose message is not there is skipped and counted, never deleted
   assert.deepEqual(writes, [], 'no phantom message documents');
   assert.deepEqual(calls.del, [], 'nothing deleted on a guess');
   assert.equal(summary.marked, 0);
-  assert.equal(summary.skippedUnknown, 1);
+  assert.equal(summary.skippedOrphanObject, 1, 'a path whose message is gone is an orphan');
+  assert.equal(summary.skippedNotChatMedia, 0, 'and not counted as something else');
+  assert.equal(summary.skippedUnreadable, 0);
 });
 
 test('a sweep that cannot read messages deletes nothing', async () => {
@@ -271,7 +273,37 @@ test('a sweep that cannot read messages deletes nothing', async () => {
     adminBridge: bridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
   });
   assert.deepEqual(calls.del, [], 'no reader, no deletion');
-  assert.equal(summary.skippedUnknown, 1);
+  assert.equal(summary.skippedUnreadable, 1, 'a missing document reader is a configuration fault, and says so');
+  assert.equal(summary.skippedOrphanObject, 0, 'not an orphan-heavy bucket');
+  assert.equal(summary.skippedNotChatMedia, 0);
+});
+
+test('a path that is not chat media is counted under its own name', async () => {
+  // private_chats/{chatId}/{uid}/{file} is the shape the sweep can identify. Anything else under the
+  // prefix is counted as what it is, so the three skip counters never stand in for each other.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/nested/m_1.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_2.jpg', 10, '2026-12-02T00:00:00Z'),
+      obj('private_chats/a_b/a/m_3.jpg', 10, '2026-12-03T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    getDocument: async ({ path }) => (path.startsWith('private_chats/a_b/messages/')
+      ? { exists: true, fields: { senderId: 'a' } }
+      : { exists: false, fields: {} }),
+    setDocument: async ({ path, fields }) => { writes.push({ path, fields }); return { configured: true, ok: true }; }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/m_2.jpg'], 'the nested path is not deleted');
+  assert.equal(summary.skippedNotChatMedia, 1, 'and it is counted as not chat media');
+  assert.equal(summary.skippedOrphanObject, 0);
+  assert.equal(summary.skippedUnreadable, 0);
 });
 
 test('a message with a paid offering behind it is skipped even before it is bought', async () => {
