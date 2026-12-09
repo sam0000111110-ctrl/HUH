@@ -104,13 +104,13 @@ test("the modified client's other shapes are all refused", async () => {
   }));
 });
 
-// Documented gap, not a waiver: these two writes are allowed today and these cases pin that, so the
-// change that closes either gap shows up here as a failure instead of as silence. The DM clause
-// covers the message create rule; the paid-media document and an unpaid message's mediaUri are
-// governed by their own rules, and closing them is separate work with its own row:
-//   unpaid message carries any mediaUri at all - todo-01M9DPZBE4GKCYNYV5PRCTH6F2
+// The DM clause covers the message create rule; the paid-media document is governed by its own rule,
+// and closing that gap is separate work with its own row:
 //   the paid-media document is written for a recipient who refuses messages - todo-01M9DQ2PV2AN6ZD6HRB0G3SCNT
-test("documented gap: the paid-media document and an unpaid mediaUri are not gated by the DM clause", async () => {
+// The other gap this case used to pin - an unpaid message carrying any mediaUri at all
+// (todo-01M9DPZBE4GKCYNYV5PRCTH6F2) - is closed: a message create now refuses mediaUri outright, so
+// the second half asserts the refusal, and the same message without the field still lands.
+test("documented gap: the paid-media document is not gated by the DM clause, and a message no longer carries a mediaUri", async () => {
   await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "NOBODY", profileVisibility: "PUBLIC" } });
   await assertSucceeds(db(SENDER).collection("private_chats").doc(`${SENDER}_${RECIPIENT}`)
     .collection("protected").doc("p1").set({
@@ -121,5 +121,6 @@ test("documented gap: the paid-media document and an unpaid mediaUri are not gat
     }));
 
   await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "EVERYONE" } });
-  await assertSucceeds(send(`${SENDER}_${RECIPIENT}`, msg({ mediaUri: "https://example.invalid/anything.jpg" })));
+  await assertFails(send(`${SENDER}_${RECIPIENT}`, msg({ mediaUri: "https://example.invalid/anything.jpg" })));
+  await assertSucceeds(send(`${SENDER}_${RECIPIENT}`, msg()));
 });
