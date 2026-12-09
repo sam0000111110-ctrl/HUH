@@ -147,6 +147,10 @@ test('a deleted object leaves its message honest, so the read refuses instead of
   const writes = [];
   const writingBridge = {
     ...bridge,
+    // The message exists and carries no paid media, which is the only case the sweep may mark.
+    getDocument: async ({ path }) => (path.startsWith('private_chats/a_b/messages/')
+      ? { exists: true, fields: { senderId: 'a' } }
+      : { exists: false, fields: {} }),
     setDocument: async ({ path, fields }) => {
       writes.push({ path, fields });
       return { configured: true, ok: true };
@@ -160,6 +164,87 @@ test('a deleted object leaves its message honest, so the read refuses instead of
   assert.deepEqual(writes, [
     { path: 'private_chats/a_b/messages/m_old', fields: { mediaRemovedByModeration: true } }
   ]);
+});
+
+test('a tier object marks the message it belongs to, not a document named after the tier', async () => {
+  // private_chats/{chatId}/{seller}/{messageId}_t1.jpg is the tier copy of message {messageId}. Taking
+  // everything before the first dot names a message {messageId}_t1, so the sweep deleted the copy,
+  // reported one mark, and wrote the flag on a document that does not exist while the real message
+  // kept handing out signed URLs.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/m_t1.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_new.jpg', 10, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    getDocument: async ({ path }) => (path === 'private_chats/a_b/messages/m'
+      ? { exists: true, fields: { senderId: 'a' } }
+      : { exists: false, fields: {} }),
+    setDocument: async ({ path, fields }) => { writes.push({ path, fields }); return { configured: true, ok: true }; }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/m_t1.jpg'], 'the tier copy is the oldest, so it is the one deleted');
+  assert.deepEqual(writes.map((w) => w.path), ['private_chats/a_b/messages/m'], 'the message, not {messageId}_t1');
+  assert.equal(summary.marked, 1);
+});
+
+test('a message with paid media behind it is skipped and counted, never marked', async () => {
+  // mediaRemovedByModeration is the client's "this was taken down by moderation" flag: it replaces the
+  // media and hides the refund link. A quota deletion is not a moderation decision, and the sweep
+  // leaves paid_media/ alone, so a paid buyer would lose the image and the way to ask for the coins
+  // back while the bytes were still there.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/m_paid.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_plain.jpg', 10, '2026-12-02T00:00:00Z'),
+      obj('private_chats/a_b/a/m_plain2.jpg', 10, '2026-12-03T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    getDocument: async ({ path }) => {
+      if (path === 'private_chats/a_b/messages/m_paid') return { exists: true, fields: { senderId: 'a', hasPaidMedia: true } };
+      if (path === 'private_chats/a_b/messages/m_plain') return { exists: true, fields: { senderId: 'a' } };
+      if (path === 'private_chats/a_b/messages/m_plain2') return { exists: true, fields: { senderId: 'a' } };
+      return { exists: false, fields: {} };
+    },
+    setDocument: async ({ path, fields }) => { writes.push({ path, fields }); return { configured: true, ok: true }; }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/m_plain.jpg'], 'the paid copy is left alone, the ordinary one goes');
+  assert.equal(summary.skippedPaidBacked, 1, 'the paid-backed object is counted, not implied');
+  assert.deepEqual(writes.map((w) => w.path), ['private_chats/a_b/messages/m_plain'], 'only the ordinary message is marked');
+});
+
+test('the sweep never writes a mark on a message document that does not exist', async () => {
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/m_gone.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_kept.jpg', 10, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    getDocument: async () => ({ exists: false, fields: {} }),
+    setDocument: async ({ path, fields }) => { writes.push({ path, fields }); return { configured: true, ok: true }; }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(writes, [], 'no phantom message documents');
+  assert.equal(summary.marked, 0);
 });
 
 test('deletion is off by default: the sweep flags an over-quota account and removes nothing', async () => {
