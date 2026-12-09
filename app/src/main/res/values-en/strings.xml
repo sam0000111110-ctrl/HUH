@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Open Google Play</string>
     <string name="vm_play_verify_nothing_added">This purchase added no coins to your balance.</string>
     <string name="vm_gift_already_sent">This gift was already sent, and no extra coins were charged.</string>
+    <string name="session_revoked_signing_in_again">Your session ended. Signing you in again.</string>
+    <string name="session_revoked_sign_in_again">Your session ended again right after signing in. Sign in again; if it keeps happening, try later.</string>
 </resources>

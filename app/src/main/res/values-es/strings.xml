@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Abrir Google Play</string>
     <string name="vm_play_verify_nothing_added">Esta compra no añadió puntos a tu saldo.</string>
     <string name="vm_gift_already_sent">Este regalo ya se envió y no se cobraron puntos adicionales.</string>
+    <string name="session_revoked_signing_in_again">Tu sesión terminó. Volvemos a iniciar sesión.</string>
+    <string name="session_revoked_sign_in_again">Tu sesión terminó otra vez justo después de iniciar sesión. Vuelve a iniciar sesión; si sigue pasando, inténtalo más tarde.</string>
 </resources>

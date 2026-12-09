@@ -1,7 +1,9 @@
 package com.example.data.remote
 
 import com.example.BuildConfig
+import com.example.util.noticeRevokedSessions
 import com.squareup.moshi.JsonClass
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
@@ -49,6 +51,26 @@ interface FriendsApi {
     companion object {
         fun create(baseUrl: String): FriendsApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+            val client = clientFor()
+            return Retrofit.Builder()
+                .baseUrl(normalized)
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create())
+                .build()
+                .create(FriendsApi::class.java)
+        }
+
+        /**
+         * The client this API talks through.
+         *
+         * These routes carry the same session bearer as the main platform client, so a revoked
+         * session has to be noticed here too - otherwise a refusal on the friends lane looks like an
+         * ordinary failure while the app still believes it is signed in. [appCheck] is a parameter
+         * so a test can drive this exact chain, interceptor order included, without a verdict.
+         */
+        internal fun clientFor(
+            appCheck: Interceptor = com.example.util.AppCheckInterceptor()
+        ): OkHttpClient {
             val logger = HttpLoggingInterceptor().apply {
                 level = if (BuildConfig.DEBUG) {
                     HttpLoggingInterceptor.Level.BASIC
@@ -57,18 +79,13 @@ interface FriendsApi {
                 }
                 redactHeader("Authorization")
             }
-            val client = OkHttpClient.Builder()
+            return OkHttpClient.Builder()
                 .connectTimeout(12, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
-                .addInterceptor(com.example.util.AppCheckInterceptor())
+                .addInterceptor(appCheck)
                 .addInterceptor(logger)
+                .noticeRevokedSessions()
                 .build()
-            return Retrofit.Builder()
-                .baseUrl(normalized)
-                .client(client)
-                .addConverterFactory(MoshiConverterFactory.create())
-                .build()
-                .create(FriendsApi::class.java)
         }
     }
 }

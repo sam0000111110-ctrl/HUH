@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Открыть Google Play</string>
     <string name="vm_play_verify_nothing_added">Эта покупка не добавила баллов на ваш баланс.</string>
     <string name="vm_gift_already_sent">Этот подарок уже отправлен, дополнительные баллы не списаны.</string>
+    <string name="session_revoked_signing_in_again">Сеанс завершён. Выполняется повторный вход.</string>
+    <string name="session_revoked_sign_in_again">Сеанс снова завершён сразу после входа. Войдите ещё раз; если это повторяется, попробуйте позже.</string>
 </resources>

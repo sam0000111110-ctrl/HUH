@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Buka Google Play</string>
     <string name="vm_play_verify_nothing_added">Pembelian ini tidak menambahkan poin ke saldo Anda.</string>
     <string name="vm_gift_already_sent">Hadiah ini sudah terkirim dan tidak ada poin tambahan yang dipotong.</string>
+    <string name="session_revoked_signing_in_again">Sesi kamu berakhir. Sedang masuk lagi.</string>
+    <string name="session_revoked_sign_in_again">Sesi kamu berakhir lagi tepat setelah masuk. Masuk lagi; jika terus terjadi, coba beberapa saat lagi.</string>
 </resources>

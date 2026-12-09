@@ -1711,4 +1711,6 @@
     <string name="app_update_required_open_store">Google Play öffnen</string>
     <string name="vm_play_verify_nothing_added">Dieser Kauf hat deinem Guthaben keine Punkte hinzugefügt.</string>
     <string name="vm_gift_already_sent">Dieses Geschenk wurde bereits gesendet, es wurden keine zusätzlichen Punkte abgebucht.</string>
+    <string name="session_revoked_signing_in_again">Deine Sitzung wurde beendet. Du wirst erneut angemeldet.</string>
+    <string name="session_revoked_sign_in_again">Deine Sitzung wurde direkt nach der Anmeldung erneut beendet. Melde dich erneut an; wenn das weiter passiert, versuche es später.</string>
 </resources>

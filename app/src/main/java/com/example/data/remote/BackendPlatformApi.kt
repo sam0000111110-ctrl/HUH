@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.example.calls.CallReliabilityConfigDto
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import com.example.util.noticeRevokedSessions
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.json.JSONObject
@@ -1461,6 +1462,9 @@ suspend fun setSubAgentCommission(
                 .readTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor(com.example.util.AppCheckInterceptor())
                 .addInterceptor(logger)
+                // One line, the same one the other four backend clients carry: a refusal on any of
+                // them reaches the same guard.
+                .noticeRevokedSessions()
                 .build()
 
             return Retrofit.Builder()
