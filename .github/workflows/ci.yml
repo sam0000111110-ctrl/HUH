@@ -464,6 +464,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Pinned like backend, firestore-rules and postgres-money: the citation checker is a node
+      # script, and "whatever the runner image ships" is not a version anyone chose.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - name: Merge-conflict markers
         run: |
           set -euo pipefail
@@ -473,10 +478,12 @@ jobs:
           fi
           echo "No conflict markers."
       # Every `path:line` in docs/ is a claim that the evidence sits where the row says it does, and
-      # it decays the moment a file moves. This resolves each one against this tree: the file exists,
-      # the line is inside it, the range is not blank, and when the row names a symbol the file
-      # defines, that symbol is inside the cited range. Thirteen citations had drifted by the time
-      # anyone counted, which is why it is a check rather than an edit.
+      # it decays the moment a file moves. This resolves each one against this tree - every markdown
+      # file under docs/, recursively - and fails when the file does not resolve, the line or the
+      # range end is outside it, or the range is blank. The symbol rule is behind --strict, and the
+      # job's own output states which populations were checked for content and which for existence.
+      # Thirteen citations had drifted by the time anyone counted, and 172 more were invisible until
+      # the walk went recursive and the extension list covered .kts, .xml, .sql and .pro.
       - name: Doc citations point where they say
         run: node scripts/check-doc-citations.mjs
       # A migration number is a claim on a shared namespace, and loadMigrations only ever sees the
