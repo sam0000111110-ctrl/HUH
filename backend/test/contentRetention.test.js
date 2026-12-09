@@ -509,7 +509,8 @@ test('a per-account deferral is not an attempt either, however many sweeps it la
   for (let sweep = 1; sweep <= 9; sweep += 1) {
     const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), cleanupFn: deferring });
     assert.equal(summary.needsHuman, 0, `sweep ${sweep} did not park the row`);
-    assert.equal(summary.deferrals, 1, `sweep ${sweep} counted the deferral in its own field`);
+    assert.equal(summary.deferred, 1, `sweep ${sweep} counted the deferral once, in the one field`);
+    assert.equal(summary.deferrals, undefined, `sweep ${sweep} has no second field to disagree with it`);
   }
   const row = docs.get(path);
   assert.equal(row.status, 'PENDING', 'nine deferrals leave it queued, not parked');
@@ -535,4 +536,21 @@ test('only a cleanup that ran and returned errors counts toward the cap', async 
   const second = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch(), cleanupFn: failing });
   assert.equal(second.needsHuman, 1, 'and at the cap the row is parked');
   assert.equal(docs.get(path).status, 'NEEDS_HUMAN');
+});
+
+test('a report-read outage does not charge attempts to an open report or a message media row either', async () => {
+  const docs = baseDocs();
+  const openPath = 'content_purge_queue/OPEN_REPORT_outage';
+  const mediaPath = 'content_purge_queue/MESSAGE_MEDIA_outage';
+  docs.set(openPath, { kind: 'OPEN_REPORT', status: 'PENDING', streamId: 'stream_gone', attempts: 8 });
+  docs.set(mediaPath, { kind: 'MESSAGE_MEDIA', status: 'PENDING', attempts: 8 });
+  const bridge = fakeBridge({ docs, failReports: true });
+  const summary = await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  for (const path of [openPath, mediaPath]) {
+    const row = docs.get(path);
+    assert.equal(row.status, 'PENDING', `${path} is still queued: the outage is not the row's fault`);
+    assert.equal(row.attempts, 8, `${path} keeps its count, because nothing was attempted`);
+  }
+  assert.equal(summary.deferred, 2, 'both rows are counted as deferred once');
+  assert.equal(summary.needsHuman, 0, 'and neither is parked');
 });

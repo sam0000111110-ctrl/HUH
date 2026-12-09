@@ -58,7 +58,6 @@ export async function runContentPurge({
     // Always present, so a clean sweep reports 0 rather than leaving the field out of the run log.
     accounts: 0,
     // A deferral is counted here and never as an attempt: see the per-account path below.
-    deferrals: 0,
     needsHuman: 0,
     // Every row parked this sweep, by path, so the log a person reads names them.
     needsHumanRows: [],
@@ -162,7 +161,6 @@ export async function runContentPurge({
         // that as an attempt parks a row after eight consecutive deferrals with the content still in
         // place and no cleanup ever completing - the outage bug, one account at a time.
         summary.deferred += live.length;
-        summary.deferrals += live.length;
         continue;
       }
       if (result.errors > 0) {
@@ -193,8 +191,9 @@ export async function runContentPurge({
     }
 
     if (!reports.ok) {
+      // Same rule as the account rows: the read that failed is the report state, so the row was never
+      // attempted. Counting it here parks an open report or a message's media on an outage.
       summary.deferred += 1;
-      await markAttempt({ adminBridge, path, attempts, dryRun });
       continue;
     }
     const streamId = String(fields.streamId || '');
