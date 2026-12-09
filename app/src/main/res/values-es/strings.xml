@@ -503,7 +503,7 @@
     <string name="agency_account_holder">Nombre completo del titular</string>
     <string name="agency_bank_name">Nombre del banco o cartera</string>
     <string name="agency_iban">IBAN o número de cuenta</string>
-    <string name="agency_err_min">El retiro mínimo es de 500 puntos.</string>
+    <string name="agency_err_min">El retiro mínimo es de %1$d puntos.</string>
     <string name="agency_err_insufficient">Tu saldo disponible no es suficiente.</string>
     <string name="agency_err_incomplete">Completa todos los datos de la cuenta bancaria.</string>
     <string name="agency_submitting">Enviando...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">Comisiones (%1$d)</string>
     <string name="agency_new_count">%1$d nuevos</string>
     <string name="agency_coins_points">%1$d puntos</string>
-    <string name="agency_usd_equiv">≈ $%1$s (retiro mínimo 500 puntos)</string>
+    <string name="agency_usd_equiv">≈ $%1$s USD</string>
     <string name="agency_withdrawable_line">Saldo disponible: %1$d puntos (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">Saldo retirable: %1$d puntos</string>
     <string name="agency_withdrawable_unknown">El saldo retirable no está disponible ahora</string>
@@ -1358,6 +1358,9 @@
     <string name="vm_unlock_points_deducted_continue">%1$s puntos descontados, sigue deslizando para ver la foto completa</string>
     <string name="vm_unlock_success">¡Puntos descontados y contenido desbloqueado!</string>
     <string name="vm_refund_request_failed">No se pudo enviar la solicitud de reembolso. Inténtalo de nuevo.</string>
+    <string name="vm_refund_pending_with_id">%1$s Id de la solicitud: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">Tus puntos ya volvieron, pero la copia entregada aún no se pudo retirar. %1$s</string>
+    <string name="agency_err_min_unknown">La plataforma fija el retiro mínimo.</string>
     <string name="report_reason_child_safety">Seguridad infantil: contenido con menores o explotación infantil</string>
     <string name="vm_report_sent_child_safety">Informe enviado al equipo de moderación como caso urgente de seguridad infantil</string>
     <string name="lb_title">Clasificación y creadores 🏆</string>

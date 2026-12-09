@@ -1598,7 +1598,24 @@ open class AyerRepository(
      * is the server's own (refunded, queued for review, or refused with a reason), because the
      * decision is the server's and the client must not reword it.
      */
-    suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<String> {
+    /**
+     * The server's answer to a refund request, not just its sentence.
+     *
+     * The ledger decides (REFUNDED, PENDING with a request id, or REFUSED with a reason) and, on a
+     * payout, reports whether the copies the buyer was handed could be withdrawn. Flattening all of
+     * that into one string lost the request id a buyer needs to quote and hid a refund that paid
+     * out while the file stayed reachable.
+     */
+    data class PaidMediaRefundOutcome(
+        val status: String,
+        val message: String,
+        val requestId: String? = null,
+        /** Null when the server reported nothing about the copies. */
+        val revocationComplete: Boolean? = null,
+        val revocationError: String? = null
+    )
+
+    suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<PaidMediaRefundOutcome> {
         if (!_featureFlags.value.paidMediaEnabled) {
             return Result.failure(AyerError(R.string.err_paid_content_paused))
         }
@@ -1614,9 +1631,18 @@ open class AyerRepository(
                 bearer,
                 PaidMediaRefundRequestDto(chatId = chatId, messageId = messageId)
             )
-            val sentence = res.body()?.message?.takeIf { it.isNotBlank() }
+            val body = res.body()
+            val sentence = body?.message?.takeIf { it.isNotBlank() }
             if (res.isSuccessful && sentence != null) {
-                Result.success(sentence)
+                Result.success(
+                    PaidMediaRefundOutcome(
+                        status = body.status.orEmpty(),
+                        message = sentence,
+                        requestId = body.requestId?.takeIf { it.isNotBlank() },
+                        revocationComplete = body.revocation?.complete,
+                        revocationError = body.revocation?.error?.takeIf { it.isNotBlank() }
+                    )
+                )
             } else {
                 // A 409 refusal carries the sentence in the error body, not the response body.
                 Result.failure(

@@ -503,7 +503,7 @@
     <string name="agency_account_holder">اسم صاحب الحساب الثلاثي</string>
     <string name="agency_bank_name">اسم البنك أو المحفظة</string>
     <string name="agency_iban">رقم الآيبان (IBAN) أو رقم الحساب</string>
-    <string name="agency_err_min">الحد الأدنى للسحب 500 نقطة.</string>
+    <string name="agency_err_min">الحد الأدنى للسحب %1$d نقطة.</string>
     <string name="agency_err_insufficient">رصيدك القابل للسحب غير كافٍ.</string>
     <string name="agency_err_incomplete">يرجى إكمال جميع بيانات الحساب البنكي.</string>
     <string name="agency_submitting">جاري الإرسال...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">العمولات (%1$d)</string>
     <string name="agency_new_count">%1$d جديد</string>
     <string name="agency_coins_points">%1$d نقطة</string>
-    <string name="agency_usd_equiv">≈ $%1$s دولار أمريكي (الحد الأدنى للسحب 500 نقطة)</string>
+    <string name="agency_usd_equiv">≈ $%1$s دولار أمريكي</string>
     <string name="agency_withdrawable_line">الرصيد القابل للسحب: %1$d نقطة (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">الرصيد القابل للسحب: %1$d نقطة</string>
     <string name="agency_withdrawable_unknown">الرصيد القابل للسحب غير متاح الآن</string>
@@ -1360,6 +1360,9 @@
     <string name="vm_unlock_points_deducted_continue">تم خصم %1$s نقطة - استمر في المسح لإظهار الصورة كاملة</string>
     <string name="vm_unlock_success">تم خصم النقاط وفتح المحتوى بنجاح!</string>
     <string name="vm_refund_request_failed">تعذر إرسال طلب الاسترداد. حاول تاني.</string>
+    <string name="vm_refund_pending_with_id">%1$s رقم الطلب: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">تم استرداد نقاطك، لكن النسخة المسلَّمة لم تُسحب بعد. %1$s</string>
+    <string name="agency_err_min_unknown">الحد الأدنى للسحب تحدده المنصة.</string>
     <string name="report_reason_child_safety">سلامة الأطفال: محتوى يخص قاصرين أو استغلال أطفال 🛡️</string>
     <string name="vm_report_sent_child_safety">تم إرسال البلاغ إلى فريق الإشراف كحالة سلامة أطفال بأولوية قصوى 🛡️</string>
     <string name="lb_title">لوحة المتصدرين وصُنّاع المحتوى 🏆</string>

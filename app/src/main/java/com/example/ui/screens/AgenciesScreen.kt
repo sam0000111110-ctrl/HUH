@@ -117,6 +117,15 @@ fun AgenciesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    // The minimum withdrawal is the server's number (GET /api/pricing, minPayoutCoins), not a
+    // constant in a string: an error that quotes a floor the server does not enforce is worse than
+    // no number at all.
+    val serverPricing by viewModel.serverPricing.collectAsStateWithLifecycle()
+    val minPayoutCoins = serverPricing?.minPayoutCoins
+    // The one floor the dialog uses: its error string, the amount it prefills and the check it
+    // applies on submit all come from this number, so they cannot name a minimum the payout route
+    // does not enforce. The bundled fallback covers a server that published no figure.
+    val payoutFloor = payoutFloorCoins(minPayoutCoins)
     DisposableEffect(Unit) {
         val activity = SecurityUtils.findActivity(context)
         ScreenCapture.acquire(activity)
@@ -685,7 +694,8 @@ fun AgenciesScreen(
                 }
             },
             confirmButton = {
-                val errMin = stringResource(R.string.agency_err_min)
+                val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
+                    ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
                 val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
@@ -833,7 +843,8 @@ fun AgenciesScreen(
                 }
             },
             confirmButton = {
-                val errMin = stringResource(R.string.agency_err_min)
+                val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
+                    ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
                 val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
@@ -939,7 +950,7 @@ fun AgenciesScreen(
     // Modal: Real Bank Payout Request. It only opens with a served availability: with no figure
     // there is nothing to request against, and the dialog would have to invent one.
     if (showBankPayoutModal && withdrawableCoins != null) {
-        var amountInput by remember { mutableStateOf(if (withdrawableCoins >= 500) "500" else withdrawableCoins.toString()) }
+        var amountInput by remember { mutableStateOf(if (withdrawableCoins >= payoutFloor) payoutFloor.toString() else withdrawableCoins.toString()) }
         var payoutMethod by remember { mutableStateOf("BANK_TRANSFER") }
         var accountHolder by remember { mutableStateOf(userProfile.name) }
         var bankName by remember { mutableStateOf("") }
@@ -1042,7 +1053,8 @@ fun AgenciesScreen(
                 }
             },
             confirmButton = {
-                val errMin = stringResource(R.string.agency_err_min)
+                val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
+                    ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
                 val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
@@ -1050,7 +1062,7 @@ fun AgenciesScreen(
                     onClick = {
                         val coins = amountInput.toIntOrNull() ?: 0
                         when {
-                            coins < 500 -> localError = errMin
+                            coins < payoutFloor -> localError = errMin
                             coins > withdrawableCoins -> localError = errInsufficient
                             accountHolder.isBlank() || bankName.isBlank() || ibanOrAccount.isBlank() -> {
                                 localError = errIncomplete

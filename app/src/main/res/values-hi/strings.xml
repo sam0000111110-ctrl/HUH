@@ -503,7 +503,7 @@
     <string name="agency_account_holder">खाताधारक का पूरा नाम</string>
     <string name="agency_bank_name">बैंक या वॉलेट का नाम</string>
     <string name="agency_iban">IBAN या खाता संख्या</string>
-    <string name="agency_err_min">न्यूनतम निकासी 500 पॉइंट है।</string>
+    <string name="agency_err_min">न्यूनतम निकासी %1$d पॉइंट है।</string>
     <string name="agency_err_insufficient">आपका निकालने योग्य बैलेंस पर्याप्त नहीं है।</string>
     <string name="agency_err_incomplete">कृपया बैंक खाते का पूरा विवरण भरें।</string>
     <string name="agency_submitting">भेजा जा रहा है...</string>
@@ -522,7 +522,7 @@
     <string name="agency_tab_commissions">कमीशन (%1$d)</string>
     <string name="agency_new_count">%1$d नए</string>
     <string name="agency_coins_points">%1$d पॉइंट</string>
-    <string name="agency_usd_equiv">≈ $%1$s (न्यूनतम निकासी 500 पॉइंट)</string>
+    <string name="agency_usd_equiv">≈ $%1$s USD</string>
     <string name="agency_withdrawable_line">निकालने योग्य बैलेंस: %1$d पॉइंट (≈ $%2$s)</string>
     <string name="agency_withdrawable_line_no_rate">निकालने योग्य शेष: %1$d पॉइंट</string>
     <string name="agency_withdrawable_unknown">निकालने योग्य शेष अभी उपलब्ध नहीं है</string>
@@ -1358,6 +1358,9 @@
     <string name="vm_unlock_points_deducted_continue">%1$s पॉइंट कटे, पूरी तस्वीर देखने के लिए खिसकाते रहें</string>
     <string name="vm_unlock_success">पॉइंट कटे और सामग्री खुल गई!</string>
     <string name="vm_refund_request_failed">रिफ़ंड अनुरोध नहीं भेजा जा सका। फिर से कोशिश करें।</string>
+    <string name="vm_refund_pending_with_id">%1$s अनुरोध आईडी: %2$s</string>
+    <string name="vm_refund_revocation_incomplete">तुम्हारे पॉइंट वापस आ गए, लेकिन दी गई कॉपी अभी हटाई नहीं जा सकी। %1$s</string>
+    <string name="agency_err_min_unknown">न्यूनतम निकासी प्लेटफ़ॉर्म तय करता है।</string>
     <string name="report_reason_child_safety">बाल सुरक्षा: नाबालिग से जुड़ी सामग्री या बाल शोषण</string>
     <string name="vm_report_sent_child_safety">रिपोर्ट बाल सुरक्षा के अत्यावश्यक मामले के रूप में मॉडरेशन टीम को भेजी गई</string>
     <string name="lb_title">लीडरबोर्ड और क्रिएटर 🏆</string>
