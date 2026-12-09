@@ -76,3 +76,45 @@ test('the received count is not limited by the size of the display log', async (
   const feed = await store.listGiftFeed({ limit: 50 });
   assert.equal(feed.length, 50);
 });
+
+test('the received count is lifetime, not the day it was received', async () => {
+  const { store, clock } = await makeStore();
+  await sendGift(store, 'gift_rose');
+  // The activity counters behind rank are keyed by day. A count read from one day's row would
+  // answer 1 here and would pass every case that keeps the gifts inside a single UTC day, so this
+  // gift is sent after the clock has stepped a day and a bit.
+  clock.value = BASE_MS + 25 * 60 * 60 * 1000;
+  await sendGift(store, 'gift_heart');
+
+  const profile = await store.getPublicProfile('recipient_1');
+  assert.equal(profile.giftsReceivedCount, 2);
+  assert.equal(profile.recentGifts.length, 2);
+});
+
+test('the received count and the recent gifts agree when a gift is not public', async () => {
+  const { store, clock } = await makeStore();
+  await sendGift(store, 'gift_rose');
+  await sendGift(store, 'gift_heart');
+  clock.value = BASE_MS + 1000;
+  // The two writes `sendGiftAtomic` makes for one gift (ledgerStore.js:2921-2930), with visibility
+  // off: the activity counter rank reads, and the event the feed reads. No route sets visibility
+  // today, and the point of the case is what the read side does once one does.
+  store._recordActivitySync({ uid: 'recipient_1', activityType: 'GIFT_RECEIVED', count: 1 });
+  store._recordGiftEventSync({
+    senderUid: 'sender_1',
+    recipientUid: 'recipient_1',
+    giftId: 'gift_crown',
+    giftName: 'Crown',
+    coinsCost: 500,
+    isPublic: false
+  });
+
+  const profile = await store.getPublicProfile('recipient_1');
+  // One number and one list, so one predicate: the count is the two gifts the list can show, not
+  // the three that were received.
+  assert.equal(profile.giftsReceivedCount, 2);
+  assert.equal(profile.recentGifts.length, 2);
+  assert.equal(profile.recentGifts.some((g) => g.giftId === 'gift_crown'), false);
+  const feed = await store.listGiftFeed({ limit: 10 });
+  assert.equal(feed.some((g) => g.giftId === 'gift_crown'), false);
+});
