@@ -60,6 +60,13 @@ enum class LiveDisconnectReason {
     NETWORK_LOST,
     /** The credential is no longer accepted; a fresh token is what a retry needs. */
     TOKEN_EXPIRED,
+    /**
+     * The server refused this participant: this account may not enter the room, or the account is
+     * closed. Distinct from [STREAM_ENDED], which is the broadcast itself ending - a screen that
+     * says "the stream ended" when the person was not allowed in sends them looking in the wrong
+     * place, and trying again cannot change it either way.
+     */
+    REFUSED,
     /** The host ended the broadcast. */
     HOST_ENDED,
     /** The server ended the broadcast, which is also what a moderation takedown does. */
@@ -144,10 +151,16 @@ object LiveConnectionRules {
         "STREAM_NOT_FOUND",
         "STREAM_ENDED",
         "CALL_NOT_FOUND",
-        "CALL_ALREADY_ENDED",
-        // 403s that cannot succeed by trying again: this caller may not enter the room, or the
-        // account is deleted, banned or suspended. A suspension can be lifted later, but not by
-        // pressing the button now, so the button should not be there.
+        "CALL_ALREADY_ENDED"
+    )
+
+    /**
+     * The 403s that cannot succeed by trying again: this caller may not enter the room, or the
+     * account is deleted, banned or suspended. A suspension can be lifted later, but not by pressing
+     * the button now, so the button should not be there - and the reason is [LiveDisconnectReason.REFUSED]
+     * rather than the stream ending, because nothing about the broadcast changed.
+     */
+    private val refusedCodes = setOf(
         "FORBIDDEN_ROOM_ACCESS",
         "ACCOUNT_DELETED",
         "ACCOUNT_BANNED",
@@ -163,15 +176,22 @@ object LiveConnectionRules {
      */
     fun classifyRetryFailure(failureCode: String?, serverEndedReason: String? = null): LiveDisconnectReason? {
         if (!serverEndedReason.isNullOrBlank()) return classifyDisconnect(null, serverEndedReason)
-        return if (isTerminalRetryCode(failureCode)) LiveDisconnectReason.STREAM_ENDED else null
+        val code = (failureCode ?: "").trim().uppercase()
+        return when {
+            code in streamGoneCodes -> LiveDisconnectReason.STREAM_ENDED
+            code in refusedCodes -> LiveDisconnectReason.REFUSED
+            else -> null
+        }
     }
 
     /**
      * Whether a server code means no further attempt can succeed. The manual retry and the automatic
      * ladder both ask this, so a permanent refusal stops both rather than only the button.
      */
-    fun isTerminalRetryCode(failureCode: String?): Boolean =
-        (failureCode ?: "").trim().uppercase() in streamGoneCodes
+    fun isTerminalRetryCode(failureCode: String?): Boolean {
+        val code = (failureCode ?: "").trim().uppercase()
+        return code in streamGoneCodes || code in refusedCodes
+    }
 
     /**
      * The key a rejoin closure needs, or null when this connection has no way back.

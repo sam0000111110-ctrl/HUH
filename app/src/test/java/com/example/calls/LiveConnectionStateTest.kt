@@ -104,6 +104,19 @@ class LiveConnectionStateTest {
     }
 
     @Test
+    fun `a refused connection says so, and keeps the server's code as the detail`() {
+        val refused = LiveConnectionRules.retryResult(false, "FORBIDDEN_ROOM_ACCESS", null, LiveConnectionRole.SUBSCRIBER)
+        val state = refused.state as LiveConnectionState.Disconnected
+        assertEquals(LiveDisconnectReason.REFUSED, state.reason)
+        assertEquals("the server's own code stays on the record", "FORBIDDEN_ROOM_ACCESS", state.detail)
+        assertFalse(state.canRetry)
+
+        // The call being over is not a refusal, and still reads as the stream having ended.
+        val ended = LiveConnectionRules.retryResult(false, "CALL_ALREADY_ENDED", null, LiveConnectionRole.SUBSCRIBER)
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, (ended.state as LiveConnectionState.Disconnected).reason)
+    }
+
+    @Test
     fun `the terminal codes are the ones a ladder must not retry`() {
         assertTrue(LiveConnectionRules.isTerminalRetryCode("STREAM_NOT_FOUND"))
         assertTrue(LiveConnectionRules.isTerminalRetryCode("forbidden_room_access"))
@@ -172,10 +185,12 @@ class LiveConnectionStateTest {
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("CALL_ALREADY_ENDED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(" stream_not_found "))
         // Refusals that a retry cannot get past: no room access, or an account the system closed.
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("FORBIDDEN_ROOM_ACCESS"))
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_SUSPENDED"))
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_BANNED"))
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_DELETED"))
+        // They are their own reason, because nothing about the broadcast changed - a screen that
+        // said "the stream ended" would send the person looking in the wrong place.
+        assertEquals(LiveDisconnectReason.REFUSED, LiveConnectionRules.classifyRetryFailure("FORBIDDEN_ROOM_ACCESS"))
+        assertEquals(LiveDisconnectReason.REFUSED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_SUSPENDED"))
+        assertEquals(LiveDisconnectReason.REFUSED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_BANNED"))
+        assertEquals(LiveDisconnectReason.REFUSED, LiveConnectionRules.classifyRetryFailure("ACCOUNT_DELETED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(null, "takedown"))
         // No code, an unknown code, and a message with no code at all: all worth another attempt.
         assertNull(LiveConnectionRules.classifyRetryFailure(null))
