@@ -65,6 +65,13 @@ class SecurityErrorStateTest {
     }
 
     @Test
+    fun `a deleted account is a terminal block state, not a generic failure`() {
+        val change = SecurityErrorState.forCode("ACCOUNT_DELETED")!!
+        assertEquals("DELETED", change.accountBlockState)
+        assertEquals(false, change.underageLocked)
+    }
+
+    @Test
     fun `a code the app does not know changes nothing`() {
         assertNull(SecurityErrorState.forCode("SOMETHING_ELSE"))
         assertNull(SecurityErrorState.forCode(""))

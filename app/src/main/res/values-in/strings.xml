@@ -407,6 +407,9 @@
     <string name="tx_cat_match">Pencocokan acak</string>
     <string name="tx_cat_other">Transaksi saldo</string>
     <string name="age_status_banned">Akun diblokir permanen</string>
+    <string name="age_status_deleted">Akun ini telah dihapus</string>
+    <string name="age_greeting_deleted">Akun ini telah dihapus dari HUH dan tidak bisa digunakan lagi.</string>
+    <string name="age_deleted_body">Akun ini telah dihapus. Jika ini kesalahan atau Anda ingin akun kembali, hubungi dukungan, lalu keluar.</string>
     <string name="age_status_suspended">Akun ditangguhkan sementara</string>
     <string name="age_status_restricted">Akses dibatasi (wajib 18+)</string>
     <string name="age_gate_title">Verifikasi usia (18+) dan kepatuhan hukum</string>

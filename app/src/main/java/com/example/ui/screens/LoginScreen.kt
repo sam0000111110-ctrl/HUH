@@ -485,7 +485,8 @@ private fun onGoogleSignInClicked(
             onAuthCancelled()
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: context.getString(R.string.login_error_google_failed))
+            // e.localizedMessage is English and can be internal Firebase text; it is logged above.
+            onAuthError(context.getString(R.string.login_error_google_failed))
         }
     }
 }

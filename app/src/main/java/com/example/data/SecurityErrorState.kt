@@ -38,6 +38,9 @@ internal object SecurityErrorState {
         "AGE_VERIFICATION_REQUIRED" -> Change(ageVerified = false)
         "ACCOUNT_BANNED" -> Change(accountBlockState = "BANNED", underageLocked = false)
         "ACCOUNT_SUSPENDED" -> Change(accountBlockState = "SUSPENDED", underageLocked = false)
+        // A deleted account is terminal, like a ban: the gate screen says so and offers sign-out,
+        // instead of letting the app carry on into the shell with a profile built from the token.
+        "ACCOUNT_DELETED" -> Change(accountBlockState = "DELETED", underageLocked = false)
         else -> null
     }
 }

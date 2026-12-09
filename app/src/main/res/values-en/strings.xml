@@ -407,6 +407,9 @@
     <string name="tx_cat_match">Random match</string>
     <string name="tx_cat_other">Balance transaction</string>
     <string name="age_status_banned">Account permanently banned</string>
+    <string name="age_status_deleted">This account was deleted</string>
+    <string name="age_greeting_deleted">This account was deleted from HUH and can no longer be used.</string>
+    <string name="age_deleted_body">This account was deleted. If that is a mistake or you want it back, contact support, then sign out.</string>
     <string name="age_status_suspended">Account temporarily suspended</string>
     <string name="age_status_restricted">Access restricted (18+ required)</string>
     <string name="age_gate_title">Age verification (18+) and legal compliance</string>

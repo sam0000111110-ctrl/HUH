@@ -1065,6 +1065,13 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         authSessionSyncJob = launch {
                             repository.syncAuthenticatedUser(firebaseUser)
+                            // The ONLY reader of repository.syncNotice. A first-sync failure whose code the
+                            // account mapping has no state for is reported through it; a second call
+                            // site of syncAuthenticatedUser that does not read it goes silent again.
+                            repository.syncNotice.value?.let { notice ->
+                                _uiNotice.value = notice
+                                repository.clearSyncNotice()
+                            }
                             launch {
                                 repository.observeRemoteUserDoc(firebaseUser.uid).collect { remoteDoc ->
                                     if (remoteDoc != null) {

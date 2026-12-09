@@ -407,6 +407,9 @@
     <string name="tx_cat_match">مطابقة عشوائية</string>
     <string name="tx_cat_other">معاملة رصيد</string>
     <string name="age_status_banned">الحساب محظور نهائياً</string>
+    <string name="age_status_deleted">تم حذف هذا الحساب</string>
+    <string name="age_greeting_deleted">تم حذف هذا الحساب من HUH. لا يمكن استخدامه بعد الآن.</string>
+    <string name="age_deleted_body">تم حذف هذا الحساب. إذا كان ذلك بالخطأ أو تريد استعادته، تواصل مع الدعم، ثم سجّل الخروج.</string>
     <string name="age_status_suspended">الحساب موقوف مؤقتاً</string>
     <string name="age_status_restricted">الوصول مقيد (+18 مطلوب)</string>
     <string name="age_gate_title">بوابة التحقق من العمر (+18) والامتثال القانوني</string>

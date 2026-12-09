@@ -70,6 +70,7 @@ fun AgeVerificationGateScreen(
     val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
     val isBanned = accountStatus == "BANNED"
     val isSuspended = accountStatus == "SUSPENDED"
+    val isDeleted = accountStatus == "DELETED"
     val isUnderageLocked = userProfile?.underageLocked == true ||
         userProfile?.ageVerificationStatus == "REJECTED_UNDERAGE" ||
         ageSubmission?.status == "REJECTED_UNDERAGE"
@@ -77,6 +78,7 @@ fun AgeVerificationGateScreen(
     val effectiveStatus = when {
         isBanned -> "BANNED"
         isSuspended -> "SUSPENDED"
+        isDeleted -> "DELETED"
         isUnderageLocked -> "UNDERAGE_LOCKED"
         userProfile?.ageVerified == true ||
             ageSubmission?.status in listOf("APPROVED", "VERIFIED") ||
@@ -100,18 +102,19 @@ fun AgeVerificationGateScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
 
     val headerIcon = when (effectiveStatus) {
-        "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" -> Icons.Default.Warning
+        "BANNED", "SUSPENDED", "DELETED", "UNDERAGE_LOCKED" -> Icons.Default.Warning
         "PENDING_REVIEW" -> Icons.Default.HourglassTop
         else -> Icons.Default.VerifiedUser
     }
     val headerTint = when (effectiveStatus) {
-        "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" -> HuhTheme.colors.error
+        "BANNED", "SUSPENDED", "DELETED", "UNDERAGE_LOCKED" -> HuhTheme.colors.error
         "PENDING_REVIEW" -> AyerGold
         else -> AyerCyan
     }
     val headerTitle = when (effectiveStatus) {
         "BANNED" -> stringResource(R.string.age_status_banned)
         "SUSPENDED" -> stringResource(R.string.age_status_suspended)
+        "DELETED" -> stringResource(R.string.age_status_deleted)
         "UNDERAGE_LOCKED" -> stringResource(R.string.age_status_restricted)
         else -> stringResource(R.string.age_gate_title)
     }
@@ -131,7 +134,7 @@ fun AgeVerificationGateScreen(
             colors = CardDefaults.cardColors(containerColor = HuhTheme.colors.surfaceElevated),
             border = BorderStroke(
                 1.dp,
-                if (effectiveStatus in listOf("BANNED", "SUSPENDED", "UNDERAGE_LOCKED")) {
+                if (effectiveStatus in listOf("BANNED", "SUSPENDED", "DELETED", "UNDERAGE_LOCKED")) {
                     HuhTheme.colors.error.copy(alpha = 0.55f)
                 } else {
                     AyerCyan.copy(alpha = 0.35f)
@@ -168,6 +171,7 @@ fun AgeVerificationGateScreen(
                 val displayName = userProfile?.name?.ifBlank { youLabel } ?: youLabel
                 Text(
                     text = when (effectiveStatus) {
+                        "DELETED" -> stringResource(R.string.age_greeting_deleted)
                         "BANNED", "SUSPENDED", "UNDERAGE_LOCKED" ->
                             stringResource(R.string.age_greeting_restricted, displayName)
                         else ->
@@ -180,7 +184,25 @@ fun AgeVerificationGateScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                if (effectiveStatus == "BANNED" || effectiveStatus == "SUSPENDED") {
+                if (effectiveStatus == "DELETED") {
+                    Surface(
+                        color = HuhTheme.colors.error.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, HuhTheme.colors.error.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("account_deleted_card")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.age_deleted_body),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HuhTheme.colors.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else if (effectiveStatus == "BANNED" || effectiveStatus == "SUSPENDED") {
                     Surface(
                         color = HuhTheme.colors.error.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(16.dp),

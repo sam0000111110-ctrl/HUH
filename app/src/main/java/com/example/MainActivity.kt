@@ -260,7 +260,7 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
             val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
             val canEnterMain = userProfile?.ageVerified == true &&
                 userProfile?.underageLocked != true &&
-                accountStatus !in setOf("SUSPENDED", "BANNED")
+                accountStatus !in setOf("SUSPENDED", "BANNED", "DELETED")
             // The flow starts with an empty profile, so "not loaded yet" is a blank uid. Without
             // this, a verified user saw the age-verification gate on every cold start until the
             // document arrived, and an offline start left them there with nothing to do.

@@ -78,7 +78,7 @@ val UserProfile.hasAnyAdminPrivilege: Boolean
     get() = effectiveAdminRole != AdminRoleScopes.NONE
 
 val UserProfile.isAccountBlocked: Boolean
-    get() = underageLocked || status.trim().uppercase() in setOf("SUSPENDED", "BANNED")
+    get() = underageLocked || status.trim().uppercase() in setOf("SUSPENDED", "BANNED", "DELETED")
 
 object AdminRoleScopes {
     const val NONE = "NONE"
