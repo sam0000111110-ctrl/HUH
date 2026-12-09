@@ -93,6 +93,9 @@ can ever buy (unlock fails 400). Cosmetic but confusing; the rules constant shou
 
 ## 5. Takedown, reports and moderation
 
+- **No automated check runs at launch, by decision.** The chat-image gate is on the upload path and ships off; the reasoning and the
+  launch position are in `docs/PRODUCTION_READINESS.md` item 10, with the evidence row in `docs/legal/evidence-notes.md`. What does run
+  is the byte pass at delivery (`backend/src/imageNormalise.js`).
 - **Reporting does not see the content.** `createModerationReport` takes a report type, a
   target user, a stream id and free text. There is no message id, no media reference, and
   no snapshot of the image. A buyer reporting a scam or illegal image gives moderators a

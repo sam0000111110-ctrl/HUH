@@ -20,6 +20,15 @@ function block(start) {
   throw new Error('unbalanced');
 }
 
+test('paid_media takes JPEG for images, because the delivery step refuses anything else', () => {
+  // A PNG was allowed here and then refused at delivery, after the charge was committed: the buyer
+  // paid for an image they would never receive. The rule now says what the pipeline accepts.
+  const b = block('match /paid_media/');
+  assert.match(b, /contentType == 'image\/jpeg'/);
+  assert.equal(/image\/\.\*/.test(b), false, 'no wildcard image type on the paid path');
+  assert.match(b, /contentType == 'video\/mp4'/, 'the paid video branch is untouched');
+});
+
 test('paid_media accepts mp4 up to 25 MB and is still unreadable by clients', () => {
   const b = block('match /paid_media/');
   assert.match(b, /allow read: if false;/);

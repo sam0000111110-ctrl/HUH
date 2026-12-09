@@ -7,6 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
+const CLEAN_JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+  'base64'
+);
+
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
 
@@ -49,7 +54,14 @@ function startServer() {
       PAID_MEDIA_ENABLED: 'true'
     },
     tokenVerifier: async (token) => tokens[token] || null,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    // The delivery step reads the object's bytes before it hands anything over, so this fake has to
+    // answer with a real image rather than an empty body: a 1x1 baseline JPEG.
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+      arrayBuffer: async () => CLEAN_JPEG.buffer.slice(CLEAN_JPEG.byteOffset, CLEAN_JPEG.byteOffset + CLEAN_JPEG.byteLength)
+    }),
     firebaseAdminBridge: adminBridge
   });
   return new Promise((resolve) => {

@@ -11,6 +11,7 @@
 // path before the gated prefix existed.
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
+import { normaliseChatImage, sniffMediaType } from './imageNormalise.js';
 
 export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
 export const PAID_MEDIA_PREFIX = 'paid_media/';
@@ -19,6 +20,7 @@ export const CHAT_MEDIA_PREFIX = 'private_chats/';
 // so a seller cannot delete the content out from under a paying buyer.
 export const DELIVERED_MEDIA_PREFIX = 'delivered_paid/';
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
+const GCS_UPLOAD_API = 'https://storage.googleapis.com/upload/storage/v1';
 
 /** Parses a Firebase Storage download URL into { bucket, objectPath }, or null. */
 /**
@@ -168,14 +170,53 @@ export async function deliverPaidMediaToChat({
   const ext = objectPath.includes('.') ? objectPath.slice(objectPath.lastIndexOf('.')) : '';
   const toPath = `${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}${objectSuffix}${ext}`;
   const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
-  const copyRes = await fetchImpl(
-    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
-    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
+
+  // What the buyer is handed is decided from the bytes, not from the name the seller uploaded them
+  // under. An image is rebuilt from the segments a decoder needs before it is stored on the
+  // delivered path - no EXIF, no XMP, no ICC, nothing appended after the end of the file. A video
+  // rendition is copied: there is no video codec here to rebuild one with, and the app's own encoder
+  // is the only writer of that prefix. Anything that is neither is refused rather than handed over
+  // unexamined, which is the case that used to be a copy. imageNormalise.js says exactly what the
+  // rebuild does and does not cover.
+  const sourceRes = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
+    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!copyRes.ok) {
-    // The charge is already committed, but the unlock is idempotent per buyer: a retry
-    // re-runs delivery without charging again, so this failure is recoverable.
+  if (!sourceRes.ok) {
+    // The charge is already committed, but the unlock is idempotent per buyer: a retry re-runs
+    // delivery without charging again, so this failure is recoverable.
     throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+  }
+  const sourceBytes = Buffer.from(await sourceRes.arrayBuffer());
+  const mediaType = sniffMediaType(sourceBytes);
+
+  if (mediaType === 'mp4') {
+    const copyRes = await fetchImpl(
+      `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
+      { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (!copyRes.ok) {
+      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+    }
+  } else {
+    const normalised = normaliseChatImage(sourceBytes);
+    if (!normalised.ok) {
+      // Not retryable: the object is not an image this platform will deliver, whatever the buyer
+      // does. The refusal is its own code so the client can say so and offer the refund instead of
+      // telling the buyer to try again, and nothing further is charged.
+      throw new CallEngineError('MEDIA_NOT_DELIVERABLE', 'تعذر تسليم المحتوى لأنه ليس صورة صالحة. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.', 422);
+    }
+    const uploadRes = await fetchImpl(
+      `${GCS_UPLOAD_API}/b/${encodeURIComponent(bucket)}/o?uploadType=media&name=${encodeURIComponent(toPath)}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'image/jpeg' },
+        body: normalised.bytes
+      }
+    );
+    if (!uploadRes.ok) {
+      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+    }
   }
 
   // A fresh download token on the copy; the original object's token never leaves the

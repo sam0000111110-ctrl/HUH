@@ -16,6 +16,23 @@ process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
 
 const BUCKET_URL = 'https://firebasestorage.googleapis.com/v0/b/huh-test.appspot.com/o/';
 
+// A real 1x1 baseline JPEG, and the same file with an EXIF segment carrying a payload - the shape
+// a metadata block takes on the way through, and the thing the rebuild removes.
+const CLEAN_JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+  'base64'
+);
+const EXIF_MARKER = 'EXIF-PAYLOAD-THAT-MUST-NOT-TRAVEL';
+const DIRTY_JPEG = (() => {
+  const payload = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), Buffer.from(EXIF_MARKER, 'latin1')]);
+  const header = Buffer.alloc(4);
+  header[0] = 0xff;
+  header[1] = 0xe1;
+  header.writeUInt16BE(payload.length + 2, 2);
+  return Buffer.concat([CLEAN_JPEG.subarray(0, 2), header, payload, CLEAN_JPEG.subarray(2)]);
+})();
+const MP4_BYTES = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypmp42', 'latin1'), Buffer.alloc(8)]);
+
 test('download URL parse/build round-trips bucket and object path', () => {
   const parsed = parseStorageDownloadUrl(`${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=tok1`);
   assert.deepEqual(parsed, { bucket: 'huh-test.appspot.com', objectPath: 'paid_media/c1/u1/m1.jpg' });
@@ -52,10 +69,14 @@ test('legacy chat-path objects are returned untouched (nothing to move)', async 
   assert.equal(fetchCalls, 0);
 });
 
-test('paid-prefix objects are copied into the chat path and re-tokened', async () => {
+test('a paid image is read, rebuilt without its metadata, uploaded, and re-tokened', async () => {
   const calls = [];
   const fetchImpl = async (url, opts = {}) => {
     calls.push({ url, method: opts.method || 'GET', body: opts.body });
+    if (opts.method === undefined || opts.method === 'GET') {
+      // The object as the seller uploaded it: a JPEG with an EXIF segment carrying a payload.
+      return { ok: true, arrayBuffer: async () => DIRTY_JPEG };
+    }
     return { ok: true, json: async () => ({}) };
   };
   const sellerUrl = `${BUCKET_URL}paid_media%2Fc1%2Fu1%2Fm1.jpg?alt=media&token=sellerTok`;
@@ -70,13 +91,52 @@ test('paid-prefix objects are copied into the chat path and re-tokened', async (
   assert.equal(delivered.bucket, 'huh-test.appspot.com');
   assert.equal(delivered.objectPath, `${DELIVERED_MEDIA_PREFIX}c1/m1.jpg`);
   assert.match(result.mediaUri, /token=[0-9a-f-]{36}$/);
-  // copyTo then a metadata PATCH, both against the GCS JSON API with the devstorage scope.
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].method, 'POST');
-  assert.match(calls[0].url, /storage\.googleapis\.com\/storage\/v1\/b\/huh-test\.appspot\.com\/o\/paid_media%2Fc1%2Fu1%2Fm1\.jpg\/copyTo\//);
-  assert.match(calls[0].url, /delivered_paid%2Fc1%2Fm1\.jpg$/);
-  assert.equal(calls[1].method, 'PATCH');
-  assert.match(calls[1].body, /firebaseStorageDownloadTokens/);
+  // Read the bytes, upload what survives the rebuild, then a metadata PATCH for the token.
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].method, 'GET');
+  assert.match(calls[0].url, /paid_media%2Fc1%2Fu1%2Fm1\.jpg\?alt=media$/);
+  assert.equal(calls[1].method, 'POST');
+  assert.match(calls[1].url, /storage\.googleapis\.com\/upload\/storage\/v1\/b\/huh-test\.appspot\.com\/o\?uploadType=media&name=delivered_paid%2Fc1%2Fm1\.jpg$/);
+  // What is uploaded is the rebuilt file: the EXIF payload is not in it.
+  assert.equal(Buffer.from(calls[1].body).includes(Buffer.from(EXIF_MARKER, 'latin1')), false);
+  assert.equal(Buffer.from(calls[1].body).subarray(-2).toString('hex'), 'ffd9');
+  assert.equal(calls[2].method, 'PATCH');
+  assert.match(calls[2].body, /firebaseStorageDownloadTokens/);
+});
+
+test('a paid video rendition is still copied: there is no video codec here to rebuild one with', async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push({ url, method: opts.method || 'GET' });
+    if ((opts.method || 'GET') === 'GET') return { ok: true, arrayBuffer: async () => MP4_BYTES };
+    return { ok: true, json: async () => ({}) };
+  };
+  const result = await deliverPaidMediaToChat({
+    adminBridge: { getAccessTokenForScope: async () => 'tok', getProjectId: () => 'huh-test' },
+    fetchImpl,
+    mediaUri: '',
+    mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`,
+    chatId: 'c1', sellerUid: 'u1', messageId: 'm2'
+  });
+  assert.equal(result.delivered, true);
+  assert.equal(calls.length, 3);
+  assert.match(calls[1].url, /copyTo\//);
+});
+
+test('an object that is not an image is refused, not delivered unexamined', async () => {
+  await assert.rejects(
+    deliverPaidMediaToChat({
+      adminBridge: { getAccessTokenForScope: async () => 'tok', getProjectId: () => 'huh-test' },
+      fetchImpl: async (url, opts = {}) => {
+        if ((opts.method || 'GET') === 'GET') return { ok: true, arrayBuffer: async () => Buffer.from('%PDF-1.7 not a picture') };
+        return { ok: true, json: async () => ({}) };
+      },
+      mediaUri: '',
+      mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m3.jpg`,
+      chatId: 'c1', sellerUid: 'u1', messageId: 'm3'
+    }),
+    (err) => err.code === 'MEDIA_NOT_DELIVERABLE'
+  );
 });
 
 test('mediaStoragePath from the protected doc selects the gated object even without a URL', async () => {
@@ -86,16 +146,20 @@ test('mediaStoragePath from the protected doc selects the gated object even with
       getAccessTokenForScope: async () => 'tok',
       getProjectId: () => 'huh-test'
     },
-    fetchImpl: async (url, opts = {}) => { calls.push({ url, method: opts.method || 'GET' }); return { ok: true }; },
+    fetchImpl: async (url, opts = {}) => {
+      calls.push({ url, method: opts.method || 'GET' });
+      if ((opts.method || 'GET') === 'GET') return { ok: true, arrayBuffer: async () => CLEAN_JPEG };
+      return { ok: true };
+    },
     mediaUri: '',
-    mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m9.png`,
+    mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m9.jpg`,
     chatId: 'c1', sellerUid: 'u1', messageId: 'm9'
   });
   assert.equal(result.delivered, true);
   const delivered = parseStorageDownloadUrl(result.mediaUri);
   assert.equal(delivered.bucket, 'huh-test.appspot.com');
-  assert.equal(delivered.objectPath, `${DELIVERED_MEDIA_PREFIX}c1/m9.png`);
-  assert.equal(calls.length, 2);
+  assert.equal(delivered.objectPath, `${DELIVERED_MEDIA_PREFIX}c1/m9.jpg`);
+  assert.equal(calls.length, 3);
 });
 
 test('a failed copy raises MEDIA_DELIVERY_FAILED so the client can retry the idempotent unlock', async () => {
