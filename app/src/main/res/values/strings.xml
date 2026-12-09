@@ -1693,5 +1693,5 @@
     </plurals>
     <string name="pchat_media_load_failed">تعذّر تحميل الصورة. أعد المحاولة</string>
     <string name="pchat_media_retry">إعادة المحاولة</string>
-    <string name="pchat_media_unavailable">هذه الوسائط غير متاحة الآن</string>
+    <string name="pchat_media_unavailable">تعذّر تحميل هذه الوسائط</string>
 </resources>
