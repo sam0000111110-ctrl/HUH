@@ -483,6 +483,7 @@ CREATE INDEX IF NOT EXISTS moderation_reports_open_low_trust_idx ON moderation_r
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_report_ref TEXT;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_reported_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_moderation_reports_priority ON moderation_reports (priority, created_at DESC) WHERE priority <> 'NORMAL';
+CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (target_user_id) WHERE report_type = 'MEDIA_QUOTA' AND status = 'PENDING_REVIEW';
 
 CREATE TABLE IF NOT EXISTS retention_purge_deletions (
     id BIGSERIAL PRIMARY KEY,
