@@ -43,9 +43,11 @@ async function requestPayout(ledger, iban, extra = {}) {
 async function confirmFirstDestination(ledger, iban) {
   const created = await requestPayout(ledger, iban);
   // Approve, then pay: PAID is only reachable from APPROVED, which is the order the owner set.
+  // Approve and pay are two people now, so the approval names fin_1 and the payment fin_2: the
+  // destination is confirmed once, by the first decision, which is the approver.
   await ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: created.request.id, decision: 'APPROVED' });
   await ledger.reviewPayoutRequest({
-    reviewerUid: 'fin_1',
+    reviewerUid: 'fin_2',
     requestId: created.request.id,
     decision: 'PAID',
     paymentReference: 'SWIFT-1'
@@ -180,7 +182,7 @@ test('the admin queue says whether the destination is the confirmed one', async 
   const firstView = before.find((r) => r.id === first.request.id);
   assert.equal(firstView.destinationVerified, false, 'a first payout shows the reviewer that nobody has confirmed this destination');
 
-  await ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: first.request.id, decision: 'APPROVED' });
+  await ledger.reviewPayoutRequest({ reviewerUid: 'fin_2', requestId: first.request.id, decision: 'APPROVED' });
   await ledger.reviewPayoutRequest({
     reviewerUid: 'fin_1', requestId: first.request.id, decision: 'PAID', paymentReference: 'SWIFT-1'
   });

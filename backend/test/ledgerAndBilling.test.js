@@ -24,14 +24,16 @@ function startTestServer({
   // Authority lives in the ledger, so the fixture puts the admin role there rather than on
   // a token: the token claim is a mirror of this, not the source of it.
   seedLedgerAdminRolesSync(ledger, {
-    admin_1: 'SUPER_ADMIN'
+    admin_1: 'SUPER_ADMIN',
+    // A second reviewer with the payout permission: the payment step refuses the admin who approved.
+    admin_2: 'FINANCE_ADMIN'
   });
   const env = {
     LIVEKIT_URL: 'wss://livekit.test.invalid',
     LIVEKIT_API_KEY: 'lk_key',
     LIVEKIT_API_SECRET: 'lk_secret_12345678901234567890',
     ANDROID_PACKAGE_NAME: 'com.aistudio.ayer.live',
-    ADMIN_UIDS: 'admin_1',
+    ADMIN_UIDS: 'admin_1,admin_2',
     // These suites drive the RTDN handler itself and post unsigned notifications on purpose;
     // the signature gate has its own test in rtdnOidc.test.js.
     ALLOW_UNAUTHENTICATED_RTDN: 'true',
@@ -57,7 +59,7 @@ function startTestServer({
   const tokenVerifier = async (token) => {
     if (token.startsWith('u:')) {
       const uid = token.slice(2);
-      return { uid, name: uid, email: `${uid}@example.com`, isAdmin: uid === 'admin_1' };
+      return { uid, name: uid, email: `${uid}@example.com`, isAdmin: uid === 'admin_1' || uid === 'admin_2' };
     }
     return null;
   };
@@ -367,7 +369,8 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     assert.equal(approved.status, 200);
     assert.equal(approved.json.request.status, 'APPROVED');
 
-    const paid = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p2.json.request.id}/review`, 'u:admin_1', {
+    // Approve and pay are two people: admin_1 approved above, admin_2 records the transfer.
+    const paid = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p2.json.request.id}/review`, 'u:admin_2', {
       decision: 'PAID',
       paymentReference: 'WIRE-2026-881'
     });

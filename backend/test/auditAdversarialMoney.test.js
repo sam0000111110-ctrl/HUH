@@ -150,7 +150,7 @@ test('payout: paying the same request twice moves the reserved coins once', { sk
   await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
   // Paying is only reachable from an approved request, so the approval happens first and the race
   // is over the payment itself.
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'APPROVED' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_y', requestId: request.id, decision: 'APPROVED' });
   const rs = await Promise.allSettled(Array.from({ length: 4 }, () =>
     store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'PAID', paymentReference: 'TX' })));
   const ok = rs.filter((x) => x.status === 'fulfilled');
@@ -381,7 +381,7 @@ test('payout: PAID without a bank reference is refused, and the request stays pa
   const earnings = w.hostEarningsCoins + w.subAgentsEarningsCoins;
   const { request } = await store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: 'SA4420000001234567891234' });
   await store.pool.query(`UPDATE payout_requests SET earliest_review_at = NOW() - interval '1 hour' WHERE id = $1`, [request.id]);
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_x', requestId: request.id, decision: 'APPROVED' });
+  await store.reviewPayoutRequest({ reviewerUid: 'admin_y', requestId: request.id, decision: 'APPROVED' });
 
   for (const reference of [undefined, null, '', '   ']) {
     await assert.rejects(

@@ -397,7 +397,8 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     });
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.json.request.status, 'APPROVED');
-    const paidRes = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${res2.json.request.id}/review`, 'u:admin_2', {
+    // admin_2 approved, so the transfer is recorded by admin_1: one person cannot sign both.
+    const paidRes = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${res2.json.request.id}/review`, 'u:admin_1', {
       decision: 'PAID',
       paymentReference: 'WIRE-A6-001'
     });

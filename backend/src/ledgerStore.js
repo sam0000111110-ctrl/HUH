@@ -1049,6 +1049,9 @@ export class MemoryLedgerStore {
       earliestReviewAtMs: reqItem.earliestReviewAtMs,
       status: reqItem.status,
       reviewerUid: reqItem.reviewerUid,
+      // Who made the approval decision, kept apart from reviewerUid, which every later decision
+      // overwrites. The two-person rule on PAID reads this.
+      approvedByUid: reqItem.approvedByUid || null,
       reviewerNote: reqItem.reviewerNote,
       paymentReference: reqItem.paymentReference,
       createdAtMs: reqItem.createdAtMs,
@@ -3304,6 +3307,37 @@ export class MemoryLedgerStore {
         throw new CallEngineError('PAYOUT_NOT_APPROVED', 'لا يمكن تسجيل السحب كمدفوع قبل اعتماده', 409);
       }
 
+      // Two people, or the control is one person signing twice. The reviewer who records the money
+      // as sent must not be the reviewer who approved it: the approval names its actor on the row
+      // (approvedByUid), so this reads a recorded fact rather than assuming the pair differs.
+      // A row approved before the field existed has no approvedByUid, and on an APPROVED row the last
+      // decision was the approval, so reviewerUid is the approver. Falling back to it closes the
+      // population this column is meant to protect instead of grandfathering it.
+      const approverUid = reqItem.approvedByUid || (reqItem.status === 'APPROVED' ? reqItem.reviewerUid : null);
+      // A PAID row that names no approver at all has broken provenance. Skipping the comparison
+      // because one side is missing is the same fail-open shape as the self-approval this rule
+      // exists to stop: absence read as permission. Paying it is exactly what the control is for, so
+      // the missing approver is a refusal of its own, checked before the comparison.
+      if (normalized === 'PAID' && !approverUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'طلب السحب لا يحمل اسم من اعتمده، فلا يمكن تأكيد صرفه: يلزم اعتماد مسجل باسم معتمده أولاً.',
+          409,
+          { approvedByUid: null }
+        );
+      }
+      if (normalized === 'PAID' && approverUid === reviewerUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
+          409,
+          // What the row holds, not the derived approver. A legacy row's approver comes from
+          // reviewerUid by inference, and an audit-shaped field must not name a person the record
+          // does not.
+          { approvedByUid: reqItem.approvedByUid || null }
+        );
+      }
+
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
 
       // An approval or a payment is a human confirming where this account's money goes. It becomes
@@ -3402,6 +3436,7 @@ export class MemoryLedgerStore {
       }
 
       reqItem.status = normalized;
+      if (normalized === 'APPROVED') reqItem.approvedByUid = reviewerUid;
       reqItem.reviewerUid = reviewerUid;
       reqItem.reviewerNote = note;
       reqItem.paymentReference = paymentReference || reqItem.paymentReference;
@@ -5392,6 +5427,7 @@ export class PostgresLedgerStore {
       ageYears: Number(r.age_years || 0),
       status: r.status,
       reviewerUid: r.reviewer_uid || null,
+      approvedByUid: r.approved_by || null,
       rejectionReason: r.rejection_reason || null,
       acceptedTermsAt: r.accepted_terms_at ? Number(r.accepted_terms_at) : null,
       acceptedPrivacyAt: r.accepted_privacy_at ? Number(r.accepted_privacy_at) : null,
@@ -7961,6 +7997,31 @@ export class PostgresLedgerStore {
         throw new CallEngineError('PAYOUT_NOT_APPROVED', 'لا يمكن تسجيل السحب كمدفوع قبل اعتماده', 409);
       }
 
+      // Same two-person rule as the memory store, read off the row inside this transaction.
+      // Same fallback as the memory store: an APPROVED row whose approved_by is null was approved by
+      // reviewer_uid, which is the last decision on it. Migration 037 backfills those rows, and this
+      // covers any that arrive another way.
+      const approverUid = reqRow.approved_by || (reqRow.status === 'APPROVED' ? reqRow.reviewer_uid : null);
+      // Same as the memory store: a PAID row with no approver anywhere has broken provenance, and
+      // absence is not permission. Refused before the comparison rather than skipped by it.
+      if (norm === 'PAID' && !approverUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'طلب السحب لا يحمل اسم من اعتمده، فلا يمكن تأكيد صرفه: يلزم اعتماد مسجل باسم معتمده أولاً.',
+          409,
+          { approvedByUid: null }
+        );
+      }
+      if (norm === 'PAID' && approverUid === reviewerUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
+          409,
+          // The row's own value, not the derived one.
+          { approvedByUid: reqRow.approved_by || null }
+        );
+      }
+
       // Same two rules as the memory store, read inside this transaction: the wallet's debt as it
       // stands now, and a bank reference that no other PAID request already claims.
       const debtRes = await c.query(`SELECT debt_coins FROM wallet_accounts WHERE uid = $1`, [reqRow.uid]);
@@ -8066,7 +8127,7 @@ export class PostgresLedgerStore {
       let upd;
       try {
         upd = await c.query(
-          `UPDATE payout_requests SET status=$1, reviewer_uid=$2, reviewer_note=$3, payment_reference=COALESCE($4, payment_reference), reviewed_at=NOW() WHERE id=$5 RETURNING *`,
+          `UPDATE payout_requests SET status=$1, reviewer_uid=$2, reviewer_note=$3, payment_reference=COALESCE($4, payment_reference), reviewed_at=NOW(), approved_by = CASE WHEN $1 = 'APPROVED' THEN $2 ELSE approved_by END WHERE id=$5 RETURNING *`,
           [norm, reviewerUid, note, paymentReference, requestId]
         );
       } catch (err) {

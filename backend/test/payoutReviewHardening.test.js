@@ -57,7 +57,7 @@ test('a refund that lands during review blocks the approval and the payment, and
   store.wallets.get(uid).debtCoins = 120;
 
   await assert.rejects(
-    () => store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId, decision: 'APPROVED' }),
+    () => store.reviewPayoutRequest({ reviewerUid: 'admin_c', requestId, decision: 'APPROVED' }),
     (e) => e.code === 'PAYOUT_BLOCKED_BY_DEBT' && e.details?.debtCoins === 120,
     'an approval over a debt is refused, and the refusal carries the debt'
   );
@@ -80,7 +80,7 @@ test('one bank reference cannot pay two requests', async () => {
   const { store, hosts, advance } = await storeWithHosts(2);
   advance();
   for (const h of hosts) {
-    await store.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: h.requestId, decision: 'APPROVED' });
+    await store.reviewPayoutRequest({ reviewerUid: 'admin_c', requestId: h.requestId, decision: 'APPROVED' });
   }
   const paid = await store.reviewPayoutRequest({
     reviewerUid: 'admin_b', requestId: hosts[0].requestId, decision: 'PAID', paymentReference: 'WIRE-DUPLICATE-1'

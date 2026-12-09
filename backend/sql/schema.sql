@@ -211,6 +211,7 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     refund_adjustments JSONB NOT NULL DEFAULT '[]'::jsonb,
     status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
     reviewer_uid TEXT,
+    approved_by TEXT,
     reviewer_note TEXT,
     payment_reference TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
