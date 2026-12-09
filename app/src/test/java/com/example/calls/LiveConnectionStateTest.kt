@@ -67,6 +67,8 @@ class LiveConnectionStateTest {
         assertEquals(LiveDisconnectReason.TOKEN_EXPIRED, LiveConnectionRules.classifyDisconnect(null, "TOKEN_EXPIRED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyDisconnect(null, "STREAM_ENDED"))
         assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.classifyDisconnect(null, "HOST_HEARTBEAT_LOST"))
+        // The system ended the broadcast, not the host, so it is not the host ending it.
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyDisconnect(null, "ACCOUNT_SUSPENDED"))
         // A reason this does not recognise is still the server saying the broadcast ended.
         assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.classifyDisconnect(null, "SOMETHING_NEW"))
     }
@@ -107,7 +109,8 @@ class LiveConnectionStateTest {
         val ended = LiveConnectionRules.serverEnded("STREAM_TAKEDOWN")
         assertEquals(LiveDisconnectReason.STREAM_ENDED, ended.reason)
         assertFalse(ended.canRetry)
-        assertEquals(LiveDisconnectReason.HOST_ENDED, LiveConnectionRules.serverEnded(null).reason)
+        // Nobody said why it ended, so it is not the host's doing.
+        assertEquals(LiveDisconnectReason.UNKNOWN, LiveConnectionRules.serverEnded(null).reason)
     }
 
     @Test
@@ -116,7 +119,7 @@ class LiveConnectionStateTest {
         assertTrue(success is LiveConnectionState.Connected)
         assertEquals(LiveConnectionRole.SUBSCRIBER, (success as LiveConnectionState.Connected).role)
 
-        val gone = LiveConnectionRules.retryOutcome(false, "NOT_IN_STREAM", null, LiveConnectionRole.PUBLISHER)
+        val gone = LiveConnectionRules.retryOutcome(false, "STREAM_NOT_FOUND", null, LiveConnectionRole.PUBLISHER)
         assertTrue(gone is LiveConnectionState.Disconnected)
         val goneState = gone as LiveConnectionState.Disconnected
         assertEquals(LiveDisconnectReason.STREAM_ENDED, goneState.reason)
@@ -133,11 +136,24 @@ class LiveConnectionStateTest {
 
     @Test
     fun `a retry refused because the stream is gone is terminal, not a failed connection`() {
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("NOT_IN_STREAM"))
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("the stream is no longer live"))
+        // Codes the server really sends, from server.js and the call engine.
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_NOT_FOUND"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_ENDED"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("CALL_ALREADY_ENDED"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(" stream_not_found "))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(null, "takedown"))
-        assertNull(LiveConnectionRules.classifyRetryFailure("socket closed"))
+        // No code, an unknown code, and a message with no code at all: all worth another attempt.
         assertNull(LiveConnectionRules.classifyRetryFailure(null))
+        assertNull(LiveConnectionRules.classifyRetryFailure(""))
+        assertNull(LiveConnectionRules.classifyRetryFailure("SOMETHING_NEW"))
+        assertNull(LiveConnectionRules.classifyRetryFailure("socket closed"))
+    }
+
+    @Test
+    fun `a refused retry that carries no code still offers the button`() {
+        val refused = LiveConnectionRules.retryOutcome(false, null, null, LiveConnectionRole.SUBSCRIBER)
+        val state = refused as LiveConnectionState.Disconnected
+        assertEquals(LiveDisconnectReason.NETWORK_LOST, state.reason)
+        assertTrue(state.canRetry)
     }
 }

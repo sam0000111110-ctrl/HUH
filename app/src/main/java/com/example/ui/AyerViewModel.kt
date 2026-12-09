@@ -2661,15 +2661,24 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // The recovery ladder's action, when `recoveryLadder` is on: a fresh token from the
             // server and a rejoin of the same room. With the flag off the engine never calls this.
             rejoin = { id ->
-                val creds = com.example.calls.CallReconnectSource.fetch(id)
-                if (creds == null) {
-                    false
-                } else {
-                    callLiveKitEngine.reconnectRoom(
-                        livekitUrl = creds.first,
-                        token = creds.second,
-                        enableVideo = enableVideo
-                    )
+                when (val creds = com.example.calls.CallReconnectSource.fetch(id)) {
+                    // The server's code travels with the refusal: it is what tells the engine that
+                    // the call is gone rather than that the network broke, so the screen can stop
+                    // offering a retry that can never work.
+                    is com.example.calls.CallReconnectResult.Refused ->
+                        com.example.calls.CallRejoinOutcome.Refused(creds.code)
+                    is com.example.calls.CallReconnectResult.Token -> {
+                        val joined = callLiveKitEngine.reconnectRoom(
+                            livekitUrl = creds.livekitUrl,
+                            token = creds.token,
+                            enableVideo = enableVideo
+                        )
+                        if (joined) {
+                            com.example.calls.CallRejoinOutcome.Joined
+                        } else {
+                            com.example.calls.CallRejoinOutcome.Refused(null)
+                        }
+                    }
                 }
             },
             onDisconnected = { reason ->

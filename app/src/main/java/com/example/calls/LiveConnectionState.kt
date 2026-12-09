@@ -36,6 +36,20 @@ sealed interface LiveConnectionState {
 /** Whether this participant publishes into the room (host) or only watches it (viewer). */
 enum class LiveConnectionRole { PUBLISHER, SUBSCRIBER }
 
+/**
+ * What a rejoin closure came back with.
+ *
+ * A refusal carries the server's own error code, because the code is what says whether the thing
+ * being rejoined still exists or the failure is worth another attempt. A boolean could not say that,
+ * so every refused retry read as a broken connection.
+ */
+sealed interface CallRejoinOutcome {
+    object Joined : CallRejoinOutcome
+
+    /** [code] is the server's error code, or null when the attempt never reached the server. */
+    data class Refused(val code: String?) : CallRejoinOutcome
+}
+
 /** Why a room is not connected. A screen can say each of these in words a person understands. */
 enum class LiveDisconnectReason {
     /** The join itself failed. */
@@ -92,12 +106,21 @@ object LiveConnectionRules {
     }
 
     /**
-     * The server's own end reason, in the app's terms. Order matters: `STREAM_ENDED` and
-     * `HOST_HEARTBEAT_LOST` both contain "ended", so the specific ones are checked first.
+     * The server's own end reason, in the app's terms.
+     *
+     * Order matters. The last branch is generic, keying on "host" and "ended", and reasons that are
+     * not the host's doing contain "ended" as well: `STREAM_ENDED` itself, and `ACCOUNT_SUSPENDED`,
+     * where the system ended the broadcast rather than the host. So every specific reason is
+     * recognised above that branch.
      */
     private fun serverReason(server: String): LiveDisconnectReason? = when {
+        // The client's own placeholder for "the stream is over and nobody said why". The host is not
+        // to blame for an end that was never explained, so this is not HOST_ENDED.
+        server == "ended" -> LiveDisconnectReason.UNKNOWN
         server.contains("takedown") || server.contains("moderation") || server.contains("removed") ->
             LiveDisconnectReason.STREAM_ENDED
+        // A suspended account is the system ending the broadcast, which is the takedown event.
+        server.contains("suspend") -> LiveDisconnectReason.STREAM_ENDED
         server.contains("stream_ended") || server.contains("stream ended") || server.contains("no longer live") ->
             LiveDisconnectReason.STREAM_ENDED
         server.contains("network") || server.contains("connection") ->
@@ -111,19 +134,30 @@ object LiveConnectionRules {
         else -> null
     }
 
-    /** Words a token route uses when the stream itself is gone, not the connection. */
-    private val streamGoneHints = listOf("not_in_stream", "stream_not_found", "stream_ended", "not live", "no longer live", "not_active")
+    /**
+     * The server's own codes for "the thing you asked to rejoin is gone", from
+     * `backend/src/server.js` and the call engine. Exact codes, never words inside a message: the
+     * message beside a code is prose for a person to read, and matching prose is how a refusal for
+     * an unrelated reason reads as a dead stream.
+     */
+    private val streamGoneCodes = setOf(
+        "STREAM_NOT_FOUND",
+        "STREAM_ENDED",
+        "CALL_NOT_FOUND",
+        "CALL_ALREADY_ENDED"
+    )
 
     /**
-     * Why a retry came back empty-handed. A stream that ended is terminal: it must not read as a
-     * connection that failed, or the screen tells a viewer their network broke when the stream is
-     * gone. Null means the failure is worth retrying.
+     * Why a retry came back empty-handed. [failureCode] is the server's own error code, when it sent
+     * one. A stream that ended is terminal: it must not read as a connection that failed, or the
+     * screen tells a viewer their network broke and offers a button that can never work. Null means
+     * the failure is worth retrying, which covers both a code this does not know and an attempt that
+     * never reached the server.
      */
-    fun classifyRetryFailure(message: String?, serverEndedReason: String? = null): LiveDisconnectReason? {
+    fun classifyRetryFailure(failureCode: String?, serverEndedReason: String? = null): LiveDisconnectReason? {
         if (!serverEndedReason.isNullOrBlank()) return classifyDisconnect(null, serverEndedReason)
-        val text = (message ?: "").lowercase()
-        if (text.isBlank()) return null
-        return if (streamGoneHints.any { text.contains(it) }) LiveDisconnectReason.STREAM_ENDED else null
+        val code = (failureCode ?: "").trim().uppercase()
+        return if (code in streamGoneCodes) LiveDisconnectReason.STREAM_ENDED else null
     }
 
     /**
@@ -159,17 +193,17 @@ object LiveConnectionRules {
         detail = reason
     )
 
-    /** The state after one [CallLiveKitEngine.retry] attempt. */
+    /** The state after one [CallLiveKitEngine.retry] attempt, given the server's code on a refusal. */
     fun retryOutcome(
         ok: Boolean,
-        failureMessage: String?,
+        failureCode: String?,
         serverEndedReason: String?,
         role: LiveConnectionRole
     ): LiveConnectionState {
         if (ok) return LiveConnectionState.Connected(role)
-        val terminal = classifyRetryFailure(failureMessage, serverEndedReason)
+        val terminal = classifyRetryFailure(failureCode, serverEndedReason)
         return if (terminal != null) {
-            LiveConnectionState.Disconnected(terminal, canRetry = false, detail = "the stream is no longer live")
+            LiveConnectionState.Disconnected(terminal, canRetry = false, detail = failureCode)
         } else {
             LiveConnectionState.Disconnected(LiveDisconnectReason.NETWORK_LOST, canRetry = true, detail = "retry failed")
         }
