@@ -5274,9 +5274,17 @@ export class MemoryLedgerStore {
    * who sees the purchase, the price and the reason. Outside the window or over the cap it is
    * refused with the sentence the buyer will read. One pending request per (image, buyer).
    */
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
     return this._withLock(() => {
       const purchase = this._paidMediaPurchaseSync({ buyerUid, messageId, sellerUid });
+      // What a failed delivery refunds is the stages that were charged and never arrived, not the
+      // whole purchase: a buyer holding stage 1 must not be handed stage 1's coins back as well.
+      // The figure comes from the record the unlock route wrote; `purchase.paid` caps it, so a stale
+      // or wrong number can never refund more than the buyer actually paid.
+      const owed = Number(undeliveredCoins);
+      const refundable = deliveryFailed && Number.isFinite(owed) && owed > 0
+        ? Math.min(owed, purchase.paid)
+        : purchase.paid;
       const nowMs = this.now();
       const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
       const refundsInWindow = this.ledger.filter((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff).length;
@@ -5311,7 +5319,7 @@ export class MemoryLedgerStore {
       }
       if (verdict.auto) {
         const out = this._refundOneBuyerSync({
-          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+          buyerUid, paid: refundable, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
         });
         if (!out.ok) {
           return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
@@ -5326,7 +5334,7 @@ export class MemoryLedgerStore {
         messageId,
         buyerUid,
         sellerUid: purchase.seller,
-        coins: purchase.paid,
+        coins: refundable,
         paidAtMs: purchase.paidAtMs,
         status: 'PENDING',
         createdAtMs: nowMs,
@@ -10366,9 +10374,14 @@ export class PostgresLedgerStore {
     return { paid, paidAtMs: paidAtMs ?? this.now(), seller, alreadyRefunded: dup.rowCount > 0 };
   }
 
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
     return this._withTx(async (c) => {
       const purchase = await this._paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid });
+      // Same arithmetic as the memory store: refund what was not delivered, capped at what was paid.
+      const owed = Number(undeliveredCoins);
+      const refundable = deliveryFailed && Number.isFinite(owed) && owed > 0
+        ? Math.min(owed, purchase.paid)
+        : purchase.paid;
       const nowMs = this.now();
       const refundsInWindow = Number((await c.query(
         `SELECT COUNT(*)::int AS n FROM ledger_entries
@@ -10401,7 +10414,7 @@ export class PostgresLedgerStore {
       }
       if (verdict.auto) {
         const out = await this._refundOneBuyerTx(c, {
-          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+          buyerUid, paid: refundable, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
         });
         if (!out.ok) {
           return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
@@ -10419,7 +10432,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO media_refund_requests (id, message_id, buyer_uid, seller_uid, coins, paid_at, status)
          VALUES ($1,$2,$3,$4,$5,$6,'PENDING')`,
-        [id, messageId, buyerUid, purchase.seller, purchase.paid, new Date(purchase.paidAtMs).toISOString()]
+        [id, messageId, buyerUid, purchase.seller, refundable, new Date(purchase.paidAtMs).toISOString()]
       );
       return { messageId, status: 'PENDING', requestId: id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
     });

@@ -237,6 +237,25 @@ export async function deliverPaidMediaToChat({
 }
 
 /**
+ * What the unlock route recorded as charged and never delivered, in coins.
+ *
+ * 0 means nothing is owed: every stage arrived, or no delivery was ever charged. The refund pays
+ * this figure rather than the whole purchase, because a stage the buyer already holds is not a
+ * failed delivery and its coins are not owed back.
+ */
+export async function paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid }) {
+  const buyer = String(buyerUid || '').trim();
+  if (!buyer || !adminBridge || typeof adminBridge.getDocument !== 'function') return 0;
+  try {
+    const res = await adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` });
+    const coins = Number(res?.fields?.undeliveredCoins || 0);
+    return Number.isFinite(coins) && coins > 0 ? coins : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Whether the buyer got nothing for their coins: the chat message is gone or was tombstoned by
  * moderation, or the protected payload is gone with it. This is the server's own answer, never a
  * claim from the client, and it is what turns a refund request from "an admin decides" into

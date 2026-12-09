@@ -129,7 +129,9 @@ test('a staged delivery that fails reports the stage whose money moved, not the 
     assert.notEqual(message.isUnlocked, true, 'nothing is marked unlocked for a tier that never arrived');
     const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/m1_buyerA`);
     assert.equal(unlockDoc.undeliveredStage, 2);
-    assert.equal(unlockDoc.undeliveredCoins, stageTarget(2));
+    // The stage's own coins, not the total charged through stage 2. Stage 1 was delivered, so it is
+    // not owed back; recording the cumulative figure made the automatic refund pay for it twice.
+    assert.equal(unlockDoc.undeliveredCoins, stageTarget(2) - stageTarget(1));
     assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(2));
   } finally {
     await s.close();
@@ -199,6 +201,51 @@ test('a failed delivery refunds nobody until the buyer asks', async () => {
     // The marker is there for a refund to read, and nothing has acted on it.
     assert.equal(s.bridge.store.get(`private_chats/${CHAT}/unlocks/m1_buyerA`).undeliveredCoins, PRICE);
     assert.equal(s.bridge.store.get(`private_chats/${CHAT}/messages/m1`).isUnlocked, false);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a staged refund pays only the stage that never arrived', async () => {
+  const s = await setup({ tiered: true, failCalls: [2] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(2), 'two stages were charged');
+    const res = await s.refund();
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'REFUNDED');
+    assert.equal(body.reason, 'DELIVERY_FAILED');
+    // Stage 1 arrived and stays paid for. The refund is stage 2's delta, not the cumulative
+    // stageTarget(2) it used to be.
+    assert.equal(body.refund.refundedCoins, stageTarget(2) - stageTarget(1));
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(1), 'the buyer keeps the stage they received and its price');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a stage that arrives on a retry stops being owed', async () => {
+  const s = await setup({ tiered: true, failCalls: [2] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    const unlockDoc = () => s.bridge.store.get(`private_chats/${CHAT}/unlocks/m1_buyerA`);
+    assert.equal(unlockDoc().undeliveredCoins, stageTarget(2) - stageTarget(1), 'stage 2 is owed after the failure');
+    assert.deepEqual(unlockDoc().undeliveredStages, [2]);
+
+    // The retry delivers stage 2 (and the rest), charging only the stages that were not paid for.
+    const retry = await s.unlock();
+    const body = await retry.json();
+    assert.equal(retry.status, 200, JSON.stringify(body));
+    assert.equal(unlockDoc().undeliveredCoins, 0, 'nothing is owed once the stage arrives');
+    assert.deepEqual(unlockDoc().undeliveredStages, []);
+    assert.equal(await s.balance('buyerA'), s.startBalance - PRICE);
+
+    // And the refund affordance is gone: nothing failed to deliver, so no automatic refund.
+    const res = await s.refund();
+    const refundBody = await res.json();
+    assert.notEqual(refundBody.reason, 'DELIVERY_FAILED');
+    assert.equal(await s.balance('buyerA'), s.startBalance - PRICE, 'a delivered purchase is not refunded as a failed delivery');
   } finally {
     await s.close();
   }
