@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { resolveVerifiedContact } from './contactVerification.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -679,7 +680,7 @@ export class MemoryLedgerStore {
     return run;
   }
 
-  _ensureUserSync({ uid, displayName = '', email = '', phoneNumber = '' }) {
+  _ensureUserSync({ uid, displayName = '', email = '', phoneNumber = '', phoneVerified = false, emailVerified = false }) {
     const safeUid = String(uid || '').trim();
     if (!safeUid) {
       throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
@@ -691,7 +692,11 @@ export class MemoryLedgerStore {
         uid: safeUid,
         displayName: isTreasury ? 'خزينة المنصة' : (displayName || 'مستخدم HUH'),
         email: email || '',
+        // The flags travel with the values: only a token claim sets one true, and a screen that
+        // shows a number has to read the flag to know whether it was proved.
+        emailVerified: Boolean(emailVerified && email),
         phoneNumber: sanitizePhoneNumber(phoneNumber),
+        phoneVerified: Boolean(phoneVerified && sanitizePhoneNumber(phoneNumber)),
         photoUrl: null,
         bio: '',
         country: '',
@@ -741,9 +746,24 @@ export class MemoryLedgerStore {
       if (!user.deletedAt) {
         const nextName = String(displayName || '').trim();
         if (nextName) user.displayName = nextName;
-        if (email && !user.email) user.email = email;
-        const safePhone = sanitizePhoneNumber(phoneNumber);
-        if (safePhone) user.phoneNumber = safePhone;
+        // One rule per field (contactVerification.js): a different value replaces the stored one and
+        // carries the incoming flag rather than the stored one, and only a verified claim raises it.
+        const nextEmail = resolveVerifiedContact({
+          storedValue: user.email,
+          storedVerified: user.emailVerified === true,
+          incomingValue: email,
+          incomingVerified: emailVerified === true
+        });
+        user.email = nextEmail.value;
+        user.emailVerified = nextEmail.verified;
+        const nextPhone = resolveVerifiedContact({
+          storedValue: user.phoneNumber,
+          storedVerified: user.phoneVerified === true,
+          incomingValue: sanitizePhoneNumber(phoneNumber),
+          incomingVerified: phoneVerified === true
+        });
+        user.phoneNumber = nextPhone.value;
+        user.phoneVerified = nextPhone.verified;
       }
     }
 
@@ -1304,6 +1324,9 @@ export class MemoryLedgerStore {
           uid: user.uid,
           displayName: user.displayName,
           phoneNumber: user.phoneNumber || '',
+          // A super admin reading this list has to be able to tell a proved number from a typed one.
+          phoneVerified: user.phoneVerified === true,
+          emailVerified: user.emailVerified === true,
           totalBroadcastSeconds: stats?.totalBroadcastSeconds || 0,
           totalViews: stats?.totalViews || 0,
           currentLevel: stats?.currentLevel || 0
@@ -4890,7 +4913,7 @@ export class PostgresLedgerStore {
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [String(key)]);
   }
 
-  async _ensureUserTx(client, { uid, displayName = '', email = '', phoneNumber = '' }) {
+  async _ensureUserTx(client, { uid, displayName = '', email = '', phoneNumber = '', phoneVerified = false, emailVerified = false }) {
     const safeUid = String(uid || '').trim();
     if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
     const isTreasury = safeUid === PLATFORM_TREASURY_UID;
@@ -4899,18 +4922,33 @@ export class PostgresLedgerStore {
     // one never overwrites a real name - the insert still falls back to the default for a new row.
     const providedName = isTreasury ? 'خزينة المنصة' : String(displayName || '').trim();
     await client.query(
-      `INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (uid, display_name, email, email_verified, phone_number, phone_verified, referral_code, is_admin, admin_role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (uid) DO UPDATE SET
-         display_name = CASE WHEN users.deleted_at IS NOT NULL THEN users.display_name WHEN $8 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
-         email = CASE WHEN users.deleted_at IS NOT NULL THEN users.email WHEN users.email = '' THEN EXCLUDED.email ELSE users.email END,
+         display_name = CASE WHEN users.deleted_at IS NOT NULL THEN users.display_name WHEN $10 <> '' THEN EXCLUDED.display_name ELSE users.display_name END,
+         email = CASE WHEN users.deleted_at IS NOT NULL THEN users.email WHEN EXCLUDED.email <> users.email THEN EXCLUDED.email ELSE users.email END,
+         -- The same rule as contactVerification.js, in SQL: a different value carries the incoming
+         -- flag, the same value keeps the verified one it already had, and a deleted account keeps
+         -- what it has.
+         email_verified = CASE
+           WHEN users.deleted_at IS NOT NULL THEN users.email_verified
+           WHEN EXCLUDED.email = '' THEN users.email_verified
+           WHEN EXCLUDED.email <> users.email THEN EXCLUDED.email_verified
+           ELSE (users.email_verified OR EXCLUDED.email_verified) END,
          phone_number = CASE WHEN users.deleted_at IS NOT NULL THEN users.phone_number WHEN EXCLUDED.phone_number <> '' THEN EXCLUDED.phone_number ELSE users.phone_number END,
+         phone_verified = CASE
+           WHEN users.deleted_at IS NOT NULL THEN users.phone_verified
+           WHEN EXCLUDED.phone_number = '' THEN users.phone_verified
+           WHEN EXCLUDED.phone_number <> users.phone_number THEN EXCLUDED.phone_verified
+           ELSE (users.phone_verified OR EXCLUDED.phone_verified) END,
          updated_at = NOW()`,
       [
         safeUid,
         providedName || 'مستخدم HUH',
         email || '',
+        Boolean(emailVerified && email),
         sanitizePhoneNumber(phoneNumber),
+        Boolean(phoneVerified && sanitizePhoneNumber(phoneNumber)),
         generateReferralCode(safeUid),
         isTreasury,
         isTreasury ? 'SUPER_ADMIN' : 'NONE',
@@ -5005,7 +5043,9 @@ export class PostgresLedgerStore {
       uid: r.uid,
       displayName: r.display_name,
       email: r.email,
+      emailVerified: r.email_verified === true,
       phoneNumber: r.phone_number || '',
+      phoneVerified: r.phone_verified === true,
       photoUrl: r.photo_url,
       bio: r.bio,
       country: r.country,
@@ -5751,7 +5791,7 @@ export class PostgresLedgerStore {
   async listBadgeUsers({ phoneOnly = true } = {}) {
     return this._withTx(async (c) => {
       const res = await c.query(
-        `SELECT u.uid, u.display_name, u.phone_number,
+        `SELECT u.uid, u.display_name, u.phone_number, u.phone_verified, u.email_verified,
                 COALESCE(s.total_broadcast_seconds, 0) AS tbs,
                 COALESCE(s.total_views, 0) AS tv,
                 COALESCE(s.current_level, 0) AS lvl
@@ -5766,6 +5806,9 @@ export class PostgresLedgerStore {
         uid: r.uid,
         displayName: r.display_name,
         phoneNumber: r.phone_number || '',
+        // A super admin reading this list has to be able to tell a proved number from a typed one.
+        phoneVerified: r.phone_verified === true,
+        emailVerified: r.email_verified === true,
         totalBroadcastSeconds: Number(r.tbs),
         totalViews: Number(r.tv),
         currentLevel: Number(r.lvl)

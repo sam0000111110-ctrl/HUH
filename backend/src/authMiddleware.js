@@ -259,7 +259,12 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
     // When the user actually authenticated, not when this token was minted for them. A payout IBAN
     // reveal requires this to be recent.
     authenticatedAtMs: Number.isFinite(Number(payload.auth_time)) ? Number(payload.auth_time) * 1000 : null,
-    claimAgeVerified: typeof payload.ageVerified === 'boolean' ? payload.ageVerified : null
+    claimAgeVerified: typeof payload.ageVerified === 'boolean' ? payload.ageVerified : null,
+    // A contact detail is proof only where the token says so: Firebase puts phone_number on the
+    // token only for a number it verified, and email_verified only after the address was confirmed.
+    phoneNumber: typeof payload.phone_number === 'string' ? payload.phone_number : null,
+    phoneVerified: typeof payload.phone_number === 'string' && payload.phone_number.trim() !== '',
+    emailVerified: payload.email_verified === true
   };
 }
 
