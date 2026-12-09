@@ -848,8 +848,11 @@ export function createCallServer({
           } catch {
             return sendJson(res, 401, { error: 'UNAUTHORIZED_WEBHOOK', message: 'Invalid LiveKit webhook signature' });
           }
-        } else if (env.NODE_ENV === 'production') {
-          // Never accept an unsigned webhook in production, even if the secret went missing.
+        } else {
+          // No secret means no way to tell a LiveKit event from anyone's POST, and this route ends
+          // broadcasts and evicts viewers on request: it is refused in every environment, not only
+          // where NODE_ENV happens to say production. A NODE_ENV string comparison is not a guard -
+          // the RTDN route above was tightened for the same reason.
           return sendJson(res, 503, { error: 'WEBHOOK_NOT_CONFIGURED', message: 'LiveKit webhook secret is not configured' });
         }
         let body;
