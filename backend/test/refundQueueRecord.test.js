@@ -19,13 +19,14 @@ async function approve(store, uid) {
   await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
 }
 
-function startServer() {
+function startServer(extraEnv = {}) {
   const env = {
     LIVEKIT_URL: 'wss://test.livekit.local',
     LIVEKIT_API_KEY: 'lk_test_key',
     LIVEKIT_API_SECRET: 'lk-test',
     PAID_MEDIA_ENABLED: 'true',
-    ADMIN_ROLE_MAP: 'mod_admin:MODERATION_ADMIN,sup_admin:SUPER_ADMIN'
+    ADMIN_ROLE_MAP: 'mod_admin:MODERATION_ADMIN,sup_admin:SUPER_ADMIN',
+    ...extraEnv
   };
   const documents = [];
   const store = new Map(Object.entries({
@@ -125,7 +126,8 @@ async function queuedChatMediaSample(ledger) {
 const refundRows = (ledger) => ledger.ledger.filter((e) => e.referenceId === MSG && /REFUND/.test(String(e.entryType)));
 
 test('a skipped refund is written to the refund queue, with the reason, so approving it is a queue item', async () => {
-  const srv = await startServer(); // PAID_MEDIA_TAKEDOWN_REFUND_ENABLED unset, which is off
+  // The lever on, so the skip is about the caller's permission rather than the deployment's switch.
+  const srv = await startServer({ PAID_MEDIA_TAKEDOWN_REFUND_ENABLED: 'true' });
   try {
     const ledger = await srv.getLedger();
     await seedPurchase(ledger);
@@ -240,4 +242,26 @@ test('a buyer already in the queue is reported by id rather than skipped silentl
   assert.equal(out.createdCount, 0, 'the pending row is found, not duplicated');
   assert.deepEqual(out.existingRequestIds, ['refund_pending_9'], 'the existing request is named');
   assert.equal(seen.some((entry) => /INSERT INTO media_refund_requests/.test(entry.sql)), false, 'no second row is written');
+});
+
+test('with the refund lever off the debt is still queued, and nothing is paid', async () => {
+  const srv = await startServer(); // PAID_MEDIA_TAKEDOWN_REFUND_ENABLED unset, which is off
+  try {
+    const ledger = await srv.getLedger();
+    await seedPurchase(ledger);
+    const sample = await queuedChatMediaSample(ledger);
+
+    const res = await api(srv.baseUrl, 'POST', `/api/admin/moderation/samples/${sample.id}/review`, 'u:sup_admin', { decision: 'CONFIRMED' });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.equal(res.json.refundSkipped, 'PAID_MEDIA_REFUND_DISABLED', 'the lever is what stopped it, and the answer says so');
+    assert.equal(refundRows(ledger).length, 0, 'the lever off pays nobody automatically');
+
+    // The lever stops the money, not the record: the buyer is owed and a human decides later.
+    const queue = await api(srv.baseUrl, 'GET', '/api/admin/paid-media/refunds?status=PENDING', 'u:sup_admin');
+    assert.equal(queue.json.rows.length, 1, 'the debt is in the queue, not only in the response');
+    assert.equal(queue.json.rows[0].note, 'PAID_MEDIA_REFUND_DISABLED', 'the row says why it is there');
+    assert.equal(res.json.cascade.refundQueued, 1);
+  } finally {
+    await srv.close();
+  }
 });

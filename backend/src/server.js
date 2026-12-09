@@ -3530,7 +3530,17 @@ export function createCallServer({
               // says so and carries the amount rather than leaving it in a log.
               ledger: activeLedger,
               actorUid: user.uid,
-              refundAllowed: hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)
+              // Two separate reasons not to pay, and the answer says which one it is: the lever is
+              // off for the whole deployment, or this caller may not move money. With the lever off
+              // no takedown refund runs automatically anywhere. A delivery-failure refund still
+              // runs: the lever is about taking content down, not about a purchase that never
+              // arrived, and a switch that silently covered both would stop a refund nobody asked
+              // to stop.
+              refundAllowed: featureFlags.takedownRefundEnabled
+                && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW),
+              refundSkipReason: featureFlags.takedownRefundEnabled
+                ? 'PAYOUTS_REVIEW_REQUIRED'
+                : 'PAID_MEDIA_REFUND_DISABLED'
             }).catch((err) => {
               const message = String(err?.message || err);
               logger.warn('chat_media_review_resolve_failed', {
