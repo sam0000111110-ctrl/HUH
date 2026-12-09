@@ -673,6 +673,11 @@ export class MemoryLedgerStore {
     // runtime and both stores keep the same shape.
     this.giftCatalog = new Map(DEFAULT_GIFT_CATALOG.map((g) => [g.giftId, { ...g }]));
     this.giftEvents = [];
+    // uid -> how many gifts this account received that the feed may show, which is `giftEvents`
+    // without the 5000-row trim. It exists so the count and the list read the same predicate: the
+    // activity counter that rank reads is incremented for every gift, visible or not, and the first
+    // caller that records a private gift would have made the count and the list disagree again.
+    this.giftReceivedPublicCounts = new Map();
     this.rankTiers = DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
     this.rankWeights = { ...DEFAULT_RANK_WEIGHTS };
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
@@ -1192,6 +1197,12 @@ export class MemoryLedgerStore {
     };
     this.giftEvents.push(event);
     if (this.giftEvents.length > 5000) this.giftEvents.splice(0, this.giftEvents.length - 5000);
+    // Counted here, with the same predicate the list filters on and outside the trim: a gift that
+    // the feed may show is one this counter counted, whatever has since fallen off the log.
+    if (event.isPublic) {
+      const uid = event.recipientUid;
+      this.giftReceivedPublicCounts.set(uid, (this.giftReceivedPublicCounts.get(uid) || 0) + 1);
+    }
     return event;
   }
 
@@ -1350,11 +1361,14 @@ export class MemoryLedgerStore {
           progress: rank.progress,
           nextTier: rank.nextTier
         },
-        // Counted from the activity counter, not from the list below it: `giftEvents` is capped at
-        // 5000 rows, so counting it answered 5000 for an account that had received more. The counter
-        // is written in the same block that records the event and is never trimmed, and it is what
-        // the rank already reads.
-        giftsReceivedCount: inputs.giftsReceived,
+        // The same question the list below answers, without the 5000-row cap: `giftEvents` is
+        // trimmed, so counting it answered 5000 for an account that had received more, and the
+        // activity counter is the wrong counter - it is incremented for every gift whatever its
+        // visibility, because rank reads it and a private gift is still a gift that was sent. This
+        // is `giftReceivedPublicCounts`, which `_recordGiftEventSync` increments under the list's own
+        // predicate and never trims, so the number and the list agree by construction and Postgres's
+        // `COUNT(*) ... AND is_public` is the same answer.
+        giftsReceivedCount: this.giftReceivedPublicCounts.get(uid) || 0,
         recentGifts: this._newestGiftEventsFirst(received, 10).map((e) => ({
           giftId: e.giftId,
           giftName: e.giftName,
