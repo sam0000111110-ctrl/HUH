@@ -1696,4 +1696,7 @@
     <string name="pchat_media_load_failed">Impossible de charger cette image. Réessayez</string>
     <string name="pchat_media_retry">Réessayer</string>
     <string name="pchat_media_unavailable">Ce média n\'a pas pu être chargé</string>
+    <string name="app_update_required_title">Mise à jour requise</string>
+    <string name="app_update_required_body">Cette version est plus ancienne que celle prise en charge par l\'application. Mettez à jour depuis Google Play pour continuer.</string>
+    <string name="app_update_required_open_store">Ouvrir Google Play</string>
 </resources>

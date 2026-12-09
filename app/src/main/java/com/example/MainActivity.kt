@@ -13,12 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.calls.IncomingCallBus
+import com.example.data.remote.BackendPlatformApi
 import com.example.ui.AyerViewModel
 import com.example.ui.MainScreen
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.ProvideAppLanguage
 import com.example.ui.screens.AgeVerificationGateScreen
+import com.example.ui.screens.AppUpdateRequiredScreen
 import com.example.ui.screens.ScreenCapture
+import com.example.ui.screens.requiresUpdate
 import com.example.ui.screens.LoginScreen
 import com.example.ui.submitAgeVerification
 import com.example.ui.theme.AyerTheme
@@ -145,7 +148,25 @@ class MainActivity : ComponentActivity() {
 
             AyerTheme(darkTheme = useDark) {
                 ProvideAppLanguage(language = appLanguage) {
-                    AppRootContent(firebaseAuth = firebaseAuth)
+                    // The published version floor is read before anything else renders, so a build
+                    // below it is stopped at the login screen too. Gating only the signed-in screens
+                    // would let an outdated build sign in and then meet 401s it cannot act on.
+                    // The answer is computed from the version code compiled into this build and the
+                    // number the server published on this launch; nothing is stored, so a build that
+                    // was allowed yesterday cannot ride a cached yes.
+                    var updateRequired by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        updateRequired = requiresUpdate(
+                            installedVersionCode = com.example.BuildConfig.VERSION_CODE,
+                            publishedMinSupportedVersionCode =
+                                BackendPlatformApi.publishedMinSupportedVersionCodeAtLaunch()
+                        )
+                    }
+                    if (updateRequired) {
+                        AppUpdateRequiredScreen()
+                    } else {
+                        AppRootContent(firebaseAuth = firebaseAuth)
+                    }
                 }
             }
         }

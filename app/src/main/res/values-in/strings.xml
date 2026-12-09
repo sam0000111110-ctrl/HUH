@@ -1696,4 +1696,7 @@
     <string name="pchat_media_load_failed">Gambar gagal dimuat. Coba lagi</string>
     <string name="pchat_media_retry">Coba lagi</string>
     <string name="pchat_media_unavailable">Media ini gagal dimuat</string>
+    <string name="app_update_required_title">Pembaruan diperlukan</string>
+    <string name="app_update_required_body">Versi ini lebih lama daripada versi yang didukung aplikasi. Perbarui dari Google Play untuk melanjutkan.</string>
+    <string name="app_update_required_open_store">Buka Google Play</string>
 </resources>
