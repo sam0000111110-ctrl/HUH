@@ -3071,6 +3071,30 @@ export function createCallServer({
           return sendJson(res, 200, result);
         }
 
+        // Where a payout can be sent. A change is an admin action and not a request field: it needs
+        // the payout-review permission, a reason that is stored, and it leaves a row naming the
+        // actor, the account and both destinations in masked form. A payout request that names a
+        // different destination is refused, so the only way to move the money elsewhere is here.
+        const payoutDestinationMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-destination$/);
+        if (method === 'POST' && payoutDestinationMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
+          const body = await readJsonBody(req);
+          const result = await activeLedger.setConfirmedPayoutDestination({
+            actorUid: user.uid,
+            uid: decodeURIComponent(payoutDestinationMatch[1]),
+            bankAccountHolder: body.bankAccountHolder,
+            bankName: body.bankName,
+            ibanOrAccount: body.ibanOrAccount,
+            reason: body.reason
+          });
+          logger.warn('security_event', {
+            event: 'ADMIN_PAYOUT_DESTINATION_CHANGED',
+            actorUid: user.uid,
+            targetUid: result.uid
+          });
+          return sendJson(res, 200, result);
+        }
+
         // The identity line under a ban (H48). An operator acts on a uid they typed, and a uid
         // alone identifies nobody: without this, a suspension aimed at the wrong account looks
         // exactly like the right one. Read-only, five fields, no email or phone.

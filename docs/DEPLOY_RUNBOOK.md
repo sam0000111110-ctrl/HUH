@@ -309,3 +309,18 @@ The ancestry check proves the base, not the merge: a rebase that resolves a conf
 - Backups and restore: `docs/BACKUP_AND_RESTORE.md`.
 - The release build itself: `docs/RELEASE_BUILD_CONFIG.md`.
 - What to check on a device after the build: `docs/RELEASE_DEVICE_CHECKS.md`.
+
+## Payout destination changes
+
+A payout request cannot name a different holder, bank or account number than the one the account
+confirmed. The confirmed destination is recorded when a reviewer approves or pays a request, and
+`POST /api/admin/users/:uid/payout-destination` changes it; that route needs `PAYOUTS_REVIEW` (not
+merely an admin role), a reason, which is stored, and it writes an audit row naming the actor, the
+account and both destinations in masked form. A request that names a different destination answers
+`409 PAYOUT_DESTINATION_CHANGED` and leaves a `PAYOUT_DESTINATION_CHANGE_REFUSED` row, so an attempt
+to redirect a payout is visible afterwards instead of looking like a typo.
+
+Known gap, not a closed one: there is no holder-side verification-code flow for a destination
+change. A code to the holder's own verified phone is the stronger control and it does not exist for
+payouts in this service, so today the admin action above is the control. Until it exists, a
+compromised admin session can move a destination; the audit row is what makes that visible.

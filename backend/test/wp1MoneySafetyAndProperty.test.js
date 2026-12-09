@@ -924,6 +924,27 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         const r = db.payouts.find((p) => p.id === params[0]);
         return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
       }
+      // Same as the WP-3 harness: no destination is confirmed in these fixtures, and the write
+      // handlers exist for the approval and admin paths.
+      if (q.startsWith('SELECT * FROM payout_destinations WHERE uid = $1')) {
+        const row = db.destinations?.get(params[0]);
+        return row ? { rowCount: 1, rows: [{ ...row }] } : { rowCount: 0, rows: [] };
+      }
+      if (q.includes('INSERT INTO payout_destinations')) {
+        const [uid, holder, bank, encrypted, masked, by] = params;
+        const row = {
+          uid,
+          bank_account_holder: holder,
+          bank_name: bank,
+          iban_encrypted: encrypted,
+          iban_masked: masked,
+          confirmed_at: new Date().toISOString(),
+          confirmed_by: by
+        };
+        if (!db.destinations) db.destinations = new Map();
+        db.destinations.set(uid, row);
+        return { rowCount: 1, rows: q.includes('RETURNING *') ? [{ ...row }] : [] };
+      }
       if (q === 'SELECT * FROM payout_requests' || q.startsWith('SELECT * FROM payout_requests ORDER BY created_at')) {
         return { rowCount: db.payouts.length, rows: db.payouts.map((p) => ({ ...p })) };
       }
