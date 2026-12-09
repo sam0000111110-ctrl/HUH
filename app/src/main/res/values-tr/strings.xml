@@ -1690,4 +1690,6 @@
         <item quantity="many">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
         <item quantity="other">Kazancının %1$d puanı ücretsiz puanla ödenen hediyelerden geliyor. Yalnızca harcanabilir, çekilemez.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Görsel yüklenemedi. Tekrar deneyin</string>
+    <string name="pchat_media_retry">Tekrar dene</string>
 </resources>

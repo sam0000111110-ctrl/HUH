@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d pontos dos teus ganhos vem de presentes pagos com pontos gratuitos. Só podem ser gastos, não levantados.</item>
         <item quantity="other">%1$d pontos dos teus ganhos vem de presentes pagos com pontos gratuitos. Só podem ser gastos, não levantados.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Não foi possível carregar a imagem. Tente novamente</string>
+    <string name="pchat_media_retry">Tentar novamente</string>
 </resources>

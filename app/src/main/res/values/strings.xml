@@ -1691,4 +1691,6 @@
         <item quantity="many">من إجمالي أرباحك، %1$d نقطة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
         <item quantity="other">من إجمالي أرباحك، %1$d نقطة من هدايا مدفوعة بنقاط مجانية، للاستهلاك فقط وغير قابلة للسحب.</item>
     </plurals>
+    <string name="pchat_media_load_failed">تعذّر تحميل الصورة. أعد المحاولة</string>
+    <string name="pchat_media_retry">إعادة المحاولة</string>
 </resources>

@@ -1690,4 +1690,6 @@
         <item quantity="many">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
         <item quantity="other">%1$d poin dari penghasilanmu berasal dari hadiah yang dibayar dengan poin gratis. Hanya bisa dipakai, tidak bisa ditarik.</item>
     </plurals>
+    <string name="pchat_media_load_failed">Gambar gagal dimuat. Coba lagi</string>
+    <string name="pchat_media_retry">Coba lagi</string>
 </resources>
