@@ -100,6 +100,23 @@ export async function resolveChatMediaReview({
         .setDocument({ path: protectedPath, fields: { mediaRemovedByModeration: true } })
         .catch(() => {});
     }
+    // The confirmation removed this image: takedown, tombstone and (with a ledger that may move
+    // money) the refunds. The audit log records the removal, not just the decision on the sample.
+    if (ledger && typeof ledger.recordModerationTakedownAudit === 'function') {
+      await ledger.recordModerationTakedownAudit({
+        actorUid: String(actorUid || ''),
+        targetId: String(ids.messageId || ''),
+        details: {
+          chatId: ids.chatId,
+          messageId: ids.messageId,
+          sellerUid: reviewSeller,
+          deletedObject: deleted,
+          tombstoned: true,
+          cascade: cascade ? { removed: Boolean(cascade.removed), reason: cascade.reason || null } : null,
+          source: 'MODERATION_SAMPLE_CHAT_MEDIA_CONFIRMED'
+        }
+      });
+    }
     // A FLAGGED image was cleared to sell while it waited. A confirmed violation takes that back.
     if (typeof adminBridge.deleteDocument === 'function') {
       await adminBridge.deleteDocument({ path: clearancePath(ids.chatId, ids.messageId) }).catch(() => {});

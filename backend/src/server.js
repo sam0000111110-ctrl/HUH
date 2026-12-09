@@ -3401,7 +3401,12 @@ export function createCallServer({
               adminBridge,
               fetchImpl,
               chatId: resolved.chatId,
-              messageId: resolved.messageId
+              messageId: resolved.messageId,
+              audit: (facts) => activeLedger.recordModerationTakedownAudit({
+                actorUid: user.uid,
+                targetId: String(resolved.messageId || ''),
+                details: { ...facts, reportId: resolved.id || null, source: 'REPORT_RESOLVED_REMOVE_MEDIA' }
+              })
             });
             if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {
               try {
@@ -3573,7 +3578,17 @@ export function createCallServer({
           if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
             return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
           }
-          const result = await takedownPaidMedia({ adminBridge, fetchImpl, chatId, messageId });
+          const result = await takedownPaidMedia({
+            adminBridge,
+            fetchImpl,
+            chatId,
+            messageId,
+            audit: (facts) => activeLedger.recordModerationTakedownAudit({
+              actorUid: user.uid,
+              targetId: String(messageId || ''),
+              details: { ...facts, source: 'ADMIN_PAID_MEDIA_TAKEDOWN' }
+            })
+          });
           // Removing the content is moderation's call; moving the money is not. A moderator takes
           // the image down and the refund waits for someone who holds PAYOUTS_REVIEW.
           if (featureFlags.takedownRefundEnabled && !hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)) {

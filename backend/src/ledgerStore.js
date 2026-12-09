@@ -919,6 +919,18 @@ export class MemoryLedgerStore {
   }
 
   /**
+   * Records that a moderation decision removed content. The decision itself lives on the report or
+   * the sample; this is the row that makes the removal itself visible in the audit log, which until
+   * now never saw a takedown at all - only the decision that led to one.
+   */
+  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {} } = {}) {
+    return this._withLock(() => {
+      this._auditSync({ actorUid, action: 'MODERATION_CONTENT_TAKEN_DOWN', targetId, details });
+      return { ok: true };
+    });
+  }
+
+  /**
    * Records a refused admin authentication in the audit log. A key caller that names an
    * operator the role map does not know leaves a row here before the 403 reaches them, so a
    * misconfigured or probing client is visible afterwards instead of only in a request log.
@@ -9025,6 +9037,14 @@ export class PostgresLedgerStore {
       );
       return { uid, destination: view(after.rows[0]) };
     });
+  }
+
+  async recordModerationTakedownAudit({ actorUid = '', targetId = '', details = {} } = {}) {
+    await this.pool.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'MODERATION_CONTENT_TAKEN_DOWN',$2,$3)`,
+      [String(actorUid || ''), String(targetId || ''), JSON.stringify(details || {})]
+    );
+    return { ok: true };
   }
 
   async getAuditLogs({ actorUid = null, action = null, targetId = null, limit = 100 } = {}) {

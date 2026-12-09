@@ -21,7 +21,7 @@ export async function deleteStorageObject({ fetchImpl, accessToken, bucket, obje
  *
  * @returns {{ removedObjects: string[], tombstoned: boolean }} what actually happened.
  */
-export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fetch, chatId, messageId }) {
+export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fetch, chatId, messageId, audit = null }) {
   const protectedRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
   const messageRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` });
   if (!protectedRes.exists && !messageRes.exists) {
@@ -108,5 +108,9 @@ export async function takedownPaidMedia({ adminBridge, fetchImpl = globalThis.fe
     });
     tombstoned = true;
   }
+  const facts = { removedObjects, tombstoned, sellerUid, chatId, messageId };
+  // The removal is the event the audit log was missing. Awaited, so a caller that reports success
+  // has the row; a failed write throws rather than leaving a silent takedown behind.
+  if (typeof audit === 'function') await audit(facts);
   return { removedObjects, tombstoned, sellerUid };
 }
