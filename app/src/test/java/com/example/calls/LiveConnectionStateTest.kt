@@ -1,6 +1,7 @@
 package com.example.calls
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,5 +58,27 @@ class LiveConnectionStateTest {
         assertTrue(LiveConnectionRules.CONNECT_TIMEOUT_MS in 5_000L..60_000L)
         val state = LiveConnectionState.Connecting(LiveConnectionRules.CONNECT_TIMEOUT_MS)
         assertTrue(state.timesOutAtMs > 0L)
+    }
+}
+
+    @Test
+    fun `a retry refused because the stream is gone is terminal, not a failed connection`() {
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("NOT_IN_STREAM"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("the stream is no longer live"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_NOT_FOUND"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(null, "takedown"))
+        assertNull(LiveConnectionRules.classifyRetryFailure("socket closed"))
+        assertNull(LiveConnectionRules.classifyRetryFailure(null))
+    }
+
+
+    @Test
+    fun `a retry refused because the stream is gone is terminal, not a failed connection`() {
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("NOT_IN_STREAM"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("the stream is no longer live"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_NOT_FOUND"))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(null, "takedown"))
+        assertNull(LiveConnectionRules.classifyRetryFailure("socket closed"))
+        assertNull(LiveConnectionRules.classifyRetryFailure(null))
     }
 }

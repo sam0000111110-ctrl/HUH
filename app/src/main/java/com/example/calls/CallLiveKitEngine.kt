@@ -409,22 +409,38 @@ class CallLiveKitEngine(private val appContext: Context) {
      * it without tracking a second flag.
      */
     suspend fun retry(): Boolean {
-        val rejoin = lastRejoin ?: return false
+        // No rejoin closure means this connection was never given a way back. Nothing was attempted,
+        // so this is not a failed retry and the state is left exactly as it was.
+        val rejoin = lastRejoin ?: run {
+            Log.i(TAG, "retry skipped: this connection has no rejoin closure")
+            return false
+        }
         if (_connectionState.value is LiveConnectionState.Connected) return true
         reconnectAttempts += 1
         _connectionState.value = LiveConnectionState.Reconnecting(reconnectAttempts)
+        var failure: Throwable? = null
         val ok = try {
             rejoin(lastRejoinKey)
         } catch (t: Throwable) {
+            failure = t
             Log.w(TAG, "retry failed: ${t.message}")
             false
         }
-        _connectionState.value = if (ok) {
-            _isConnected.value = true
-            reconnectAttempts = 0
-            LiveConnectionState.Connected(connectionRole)
-        } else {
-            LiveConnectionState.Disconnected(
+        // A refused token for a stream that is over is the stream ending, not the network failing.
+        // That holds whether or not noteServerStreamEnded was ever called on this connection.
+        val terminal = if (ok) null else LiveConnectionRules.classifyRetryFailure(failure?.message, serverEndReason)
+        _connectionState.value = when {
+            ok -> {
+                _isConnected.value = true
+                reconnectAttempts = 0
+                LiveConnectionState.Connected(connectionRole)
+            }
+            terminal != null -> LiveConnectionState.Disconnected(
+                terminal,
+                canRetry = false,
+                detail = "the stream is no longer live"
+            )
+            else -> LiveConnectionState.Disconnected(
                 LiveDisconnectReason.NETWORK_LOST,
                 canRetry = true,
                 detail = "retry failed"

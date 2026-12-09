@@ -93,6 +93,21 @@ object LiveConnectionRules {
         }
     }
 
+    /** Words a token route uses when the stream itself is gone, not the connection. */
+    private val streamGoneHints = listOf("not_in_stream", "stream_not_found", "stream_ended", "not live", "no longer live", "not_active")
+
+    /**
+     * Why a retry came back empty-handed. A stream that ended is terminal: it must not read as a
+     * connection that failed, or the screen tells a viewer their network broke when the stream is
+     * gone. Null means the failure is worth retrying.
+     */
+    fun classifyRetryFailure(message: String?, serverEndedReason: String? = null): LiveDisconnectReason? {
+        if (!serverEndedReason.isNullOrBlank()) return classifyDisconnect(null, serverEndedReason)
+        val text = (message ?: "").lowercase()
+        if (text.isBlank()) return null
+        return if (streamGoneHints.any { text.contains(it) }) LiveDisconnectReason.STREAM_ENDED else null
+    }
+
     /** Whether a screen should offer a retry for a state. */
     fun canRetry(state: LiveConnectionState): Boolean = when (state) {
         is LiveConnectionState.Disconnected -> state.canRetry
