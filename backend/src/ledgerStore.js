@@ -1272,7 +1272,9 @@ export class MemoryLedgerStore {
       for (const [uid, user] of this.users) {
         if (uid === PLATFORM_TREASURY_UID) continue;
         if (user.deletedAt) continue;
-        if (String(user.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') continue;
+        // Only an account explicitly ACTIVE is ranked. An unrecorded status is not a pass, which is
+        // also what the Postgres statement does with `u.status = 'ACTIVE'`.
+        if (String(user.status || '').toUpperCase() !== 'ACTIVE') continue;
         if (String(user.profileVisibility || 'PUBLIC').toUpperCase() === 'PRIVATE') continue;
         const score = computeRankScore(this._rankInputsFor(uid), this.rankWeights);
         if (score <= 0) continue;
@@ -3621,7 +3623,9 @@ export class MemoryLedgerStore {
       });
       const normalized = status;
       const nowMs = this.now();
-      const prevStatus = user.status || 'ACTIVE';
+      // An account whose status was never recorded is not ACTIVE: the audit row says unknown
+      // rather than filling in the status the change is meant to be measured against.
+      const prevStatus = user.status ? String(user.status).toUpperCase() : null;
       user.status = normalized;
       user.statusReason = normalized === 'ACTIVE' ? null : (String(reason || '').trim() || 'إجراء إداري');
       user.statusUpdatedAtMs = nowMs;
@@ -4146,7 +4150,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  async resolveModerationReport({ reviewerUid, reportId, status = 'RESOLVED', actionTaken = 'WARNING' }) {
+  async resolveModerationReport({ reviewerUid, reportId, status, actionTaken }) {
     return this._withLock(() => {
       const rep = this.moderationReports.get(reportId);
       if (!rep) {
@@ -8367,7 +8371,9 @@ export class PostgresLedgerStore {
       });
       const normalized = status;
       const nowMs = this.now();
-      const prevStatus = user.status || 'ACTIVE';
+      // An account whose status was never recorded is not ACTIVE: the audit row says unknown
+      // rather than filling in the status the change is meant to be measured against.
+      const prevStatus = user.status ? String(user.status).toUpperCase() : null;
       const nextReason = normalized === 'ACTIVE' ? null : (String(reason || '').trim() || 'إجراء إداري');
 
       const res = await c.query(
@@ -8952,7 +8958,7 @@ export class PostgresLedgerStore {
     return res.rows.map((r) => this._mapModerationReport(r));
   }
 
-  async resolveModerationReport({ reviewerUid, reportId, status = 'RESOLVED', actionTaken = 'WARNING' }) {
+  async resolveModerationReport({ reviewerUid, reportId, status, actionTaken }) {
     return this._withTx(async (c) => {
       const existing = await c.query(`SELECT * FROM moderation_reports WHERE id = $1 FOR UPDATE`, [reportId]);
       if (existing.rowCount === 0) throw new CallEngineError('REPORT_NOT_FOUND', 'البلاغ غير موجود', 404);

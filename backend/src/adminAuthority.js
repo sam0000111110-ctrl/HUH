@@ -41,7 +41,7 @@ export const MODERATION_REPORT_ACTIONS = new Set([
 ]);
 export const BAN_OR_SUSPEND_ACTIONS = new Set(['SUSPEND_USER', 'BAN_USER']);
 
-export function normalizeModerationResolution({ status = 'RESOLVED', actionTaken = 'WARNING' } = {}) {
+export function normalizeModerationResolution({ status, actionTaken } = {}) {
   const nextStatus = String(status || '').trim().toUpperCase();
   const nextAction = String(actionTaken || '').trim().toUpperCase();
   if (!MODERATION_REPORT_STATUSES.has(nextStatus)) {
