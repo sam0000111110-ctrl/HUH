@@ -1180,6 +1180,25 @@ function createStatefulPgHarness() {
       }
       return { rowCount: row ? 1 : 0, rows: row ? [{ ...row }] : [] };
     }
+    // `includes`, not `startsWith`: the migrator sends a whole migration file as one query, so the
+    // 041 text arrives with its own comments and its CREATE INDEX after the DELETE.
+    if (q.includes('DELETE FROM audit_logs a USING audit_logs b')) {
+      // Migration 041 clears duplicate STREAM_ENDED rows before it builds the unique index: for each
+      // dedupe key the earliest row survives. Same rule here, over the fixture's own rows.
+      const seen = new Set();
+      const kept = [];
+      for (const row of state.auditLogs || []) {
+        if (row.action !== 'STREAM_ENDED') { kept.push(row); continue; }
+        const key = row.details?.dedupeKey;
+        if (key === undefined || key === null) { kept.push(row); continue; }
+        if (seen.has(key)) continue;
+        seen.add(key);
+        kept.push(row);
+      }
+      const removed = (state.auditLogs || []).length - kept.length;
+      state.auditLogs = kept;
+      return { rowCount: removed, rows: [] };
+    }
     if (q.startsWith('INSERT INTO audit_logs')) {
       let actor_uid, action, target_id, details = {};
       if (q.includes("VALUES ($1,'UPDATE_ECONOMY_CONFIG','economy_config',$2)")) {

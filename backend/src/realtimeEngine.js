@@ -62,6 +62,15 @@ export function normalizeShareBaseUrl(raw) {
 /** How long after a broadcast ends a late gift still reaches the host's diamond count. */
 const STREAM_GIFT_DISPLAY_GRACE_MS = 60_000;
 
+/**
+ * How long the engine waits for a listener to finish before going on without it.
+ *
+ * The listener writes an audit row, and the webhook path answers LiveKit only after it returns. A
+ * listener that throws is already harmless; one that never settles would hold that answer open
+ * until LiveKit gives up and retries. Bounded, a stuck writer can cost the row, never the answer.
+ */
+const STREAM_ENDED_LISTENER_TIMEOUT_MS = 2_000;
+
 export class RealtimeBroadcastAndMatchEngine {
   constructor({
     livekitUrl = '',
@@ -74,6 +83,11 @@ export class RealtimeBroadcastAndMatchEngine {
     roomCloser = async () => ({ ok: true }),
     nowProvider = () => Date.now(),
     sessionRecorder = null,
+    // Told once, after the engine ends a broadcast on its own initiative - a LiveKit webhook, or a
+    // host's previous broadcast being replaced by a new one. Those ends happen inside the engine and
+    // return nothing a route could write a trail from, so this is how the caller learns of them:
+    // `onStreamEnded({ stream, path })`, best effort, never allowed to fail the ending.
+    onStreamEnded = null,
     shareBaseUrl = ''
   } = {}) {
     this.livekitUrl = livekitUrl;
@@ -84,6 +98,7 @@ export class RealtimeBroadcastAndMatchEngine {
     this.roomCloser = roomCloser;
     this.now = nowProvider;
     this.sessionRecorder = sessionRecorder;
+    this.onStreamEnded = onStreamEnded;
 
     this.matchQueue = new Map(); // uid -> queue entry
     this.activeMatches = new Map(); // matchId -> match object
@@ -539,7 +554,20 @@ export class RealtimeBroadcastAndMatchEngine {
       if (s.hostUid === hostUid && s.status === 'LIVE') {
         s.status = 'ENDED';
         s.endedAtMs = this.now();
-        Promise.resolve(this.roomCloser(s.roomName)).catch(() => {});
+        // This end used to leave the record blank: no role, no actor, no reason, so nothing
+        // downstream could say who ended it. It is the engine replacing a broadcast, and the record
+        // says exactly that rather than naming a person who did nothing.
+        s.endedByRole = 'SYSTEM';
+        s.endedByUid = 'stream_replaced';
+        s.endReason = 'REPLACED_BY_NEW_BROADCAST';
+        Promise.resolve(this.roomCloser(s.roomName, {
+          streamId: s.id,
+          endedByRole: s.endedByRole,
+          endedByUid: s.endedByUid
+        })).catch(() => {});
+        // startBroadcast is synchronous, so the listener is not awaited: the record is already
+        // ENDED and the room already told to close, and a listener must not change this call's answer.
+        Promise.resolve(this._notifyStreamEnded(s, 'START_BROADCAST_REPLACED')).catch(() => {});
       }
     }
 
@@ -1028,6 +1056,34 @@ export class RealtimeBroadcastAndMatchEngine {
   }
 
   /**
+   * Tells the caller an ending happened that it could not see from a return value: a webhook event,
+   * or a host's previous broadcast replaced. Best effort - a listener that throws must never turn a
+   * closed room into a failed one - and silent when nothing is listening.
+   */
+  async _notifyStreamEnded(stream, path) {
+    if (typeof this.onStreamEnded !== 'function') return;
+    // The raw record, not the serialized one: the serializer nulls `endedByUid` on a SYSTEM end for
+    // the payload every viewer of the room can read, and the trail needs the actor the engine knows.
+    const raw = stream?.id ? this.streams.get(stream.id) : null;
+    if (!raw || raw.status !== 'ENDED') return;
+    let timer = null;
+    try {
+      await Promise.race([
+        Promise.resolve(this.onStreamEnded({ stream: raw, path })),
+        // Not unref'd: this timer is what lets a caller stop waiting on a listener that never
+        // settles, so it has to be able to fire. It is cleared the moment the listener answers.
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, STREAM_ENDED_LISTENER_TIMEOUT_MS);
+        })
+      ]);
+    } catch {
+      // The room is already closed; a listener's failure is its own problem.
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
    * Closes one LiveKit room and says whether anything is still live. Shared by every stream end
    * path so they all answer the same shape: a close that failed is never reported as a close.
    *
@@ -1184,7 +1240,8 @@ export class RealtimeBroadcastAndMatchEngine {
     for (const stream of this.streams.values()) {
       if (stream.roomName === roomName && stream.status === 'LIVE') {
         if (eventName === 'room_finished') {
-          await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_ROOM_FINISHED' });
+          const finished = await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_ROOM_FINISHED' });
+          await this._notifyStreamEnded(finished?.stream, 'WEBHOOK_ROOM_FINISHED');
           return true;
         }
         if (eventName === 'participant_left' && participantIdentity) {
@@ -1198,7 +1255,8 @@ export class RealtimeBroadcastAndMatchEngine {
                 stream.hostPendingLeaveAtMs = this.now();
               }
             } else {
-              await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_HOST_LEFT' });
+              const hostLeft = await this.endBroadcast({ streamId: stream.id, actorUid: 'livekit_webhook', systemOverride: true, reason: 'WEBHOOK_HOST_LEFT' });
+              await this._notifyStreamEnded(hostLeft?.stream, 'WEBHOOK_HOST_LEFT');
             }
           } else {
             stream.viewerUids.delete(participantIdentity);
