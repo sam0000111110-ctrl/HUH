@@ -43,7 +43,33 @@ export function chatMessageForObject(name) {
   if (prefix !== 'private_chats' || !chatId || !uid) return null;
   const dot = String(file).indexOf('.');
   if (dot <= 0) return null;
-  return { chatId, messageId: String(file).slice(0, dot) };
+  // A tier copy is named after the message plus its tier (`{messageId}_t1.jpg`), so the message is
+  // still `{messageId}`: without stripping the suffix the sweep writes the flag on a document called
+  // `{messageId}_t1` that nothing reads, while the real message keeps handing out URLs to bytes that
+  // are gone. Same suffix rule as the revocation sweep's `messageBoundPath`.
+  const messageId = String(file).slice(0, dot).replace(/_t[1-3]$/, '');
+  if (!messageId) return null;
+  return { chatId, messageId };
+}
+
+/**
+ * Whether a message's media came out of the paid flow, and whether the message exists at all.
+ *
+ * The record of a paid offering is the protected document, and the flag the client renders from is
+ * on the message itself; either one means these bytes are a purchase, not spare storage. The unlock
+ * document (`unlocks/{messageId}_{buyer}`) names its buyer in the id, and a sweep working from an
+ * object path has no buyer to name, so the two reads here are what the same message carries.
+ */
+async function paidBackedMessage(adminBridge, chatId, messageId) {
+  const doc = await adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` });
+  const fields = doc?.fields || {};
+  const exists = doc?.exists === true;
+  const paidFlags = ['hasPaidMedia', 'isUnlocked', 'unlockRevoked'];
+  if (exists && (paidFlags.some((flag) => fields[flag] === true) || Number(fields.mediaPriceCoins) > 0)) {
+    return { exists, paidBacked: true };
+  }
+  const offering = await adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` });
+  return { exists, paidBacked: offering?.exists === true };
 }
 
 /** Objects and bytes per account, with the objects kept so a deletion plan can be made. */
@@ -122,7 +148,7 @@ export async function runMediaQuotaSweep({
   maxDeletesPerAccount = 200,
   now = () => Date.now()
 } = {}) {
-  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, flagged: 0, flaggedUids: [], errors: [] };
+  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, skippedPaidBacked: 0, skippedUnknown: 0, flagged: 0, flaggedUids: [], errors: [] };
   const bucket = typeof adminBridge?.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   if (!bucket) return { ...empty, reason: 'NO_STORAGE_BUCKET' };
   let accessToken;
@@ -149,6 +175,8 @@ export async function runMediaQuotaSweep({
   let deletedBytes = 0;
   let flagged = 0;
   let marked = 0;
+  let skippedPaidBacked = 0;
+  let skippedUnknown = 0;
   const flaggedUids = [];
   const errors = [];
 
@@ -160,6 +188,33 @@ export async function runMediaQuotaSweep({
     let accountDeleted = 0;
     let accountBytes = 0;
     for (const item of targets) {
+      const target = chatMessageForObject(item.name);
+      // Read before writing, and before deleting: a paid message must not be marked (the flag is the
+      // client's "moderation took this down", and it hides the refund link while the paid copy the
+      // buyer paid for is still in delivered_paid/), and a flag written on a message that does not
+      // exist creates a phantom document. A read that fails keeps the object: an unchecked delete is
+      // the thing this pass exists to avoid.
+      let state;
+      try {
+        state = target && typeof adminBridge?.getDocument === 'function'
+          ? await paidBackedMessage(adminBridge, target.chatId, target.messageId)
+          : { exists: false, paidBacked: false };
+      } catch (err) {
+        errors.push({ name: item.name, error: err?.message || 'MESSAGE_READ_FAILED' });
+        continue;
+      }
+      if (state.paidBacked) {
+        skippedPaidBacked += 1;
+        continue;
+      }
+      // A sweep must never delete what it cannot identify. A path under a chat's message tree whose
+      // message is not there is either a leftover or an id this pass reads wrong, and deleting on a
+      // guess is the one mistake that cannot be undone. It is counted, so an unexpected number of
+      // them is visible instead of silent.
+      if (!state.exists) {
+        skippedUnknown += 1;
+        continue;
+      }
       try {
         const res = await fetchImpl(
           `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(item.name)}`,
@@ -172,7 +227,6 @@ export async function runMediaQuotaSweep({
           // The bytes are gone, so the message that points at them must stop claiming they are there:
           // the media route refuses on this flag, and without it the message keeps handing out signed
           // URLs that 404. Deletion is off by default; this is the precondition for turning it on.
-          const target = chatMessageForObject(item.name);
           if (target && typeof adminBridge.setDocument === 'function') {
             try {
               await adminBridge.setDocument({
@@ -220,6 +274,8 @@ export async function runMediaQuotaSweep({
     deleted,
     deletedBytes,
     marked,
+    skippedPaidBacked,
+    skippedUnknown,
     deleteEnabled,
     flagged,
     flaggedUids,
