@@ -1109,9 +1109,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                                         runCatching {
                                             _profileVisibility.value = com.example.data.model.ProfileVisibilityOption.valueOf(snap.profileVisibility)
                                         }
-                                        runCatching {
-                                            _directMessagePermission.value = com.example.data.model.DirectMessagePermission.valueOf(snap.directMessagePermission)
-                                        }
+                                        // parseOrNull, not valueOf: valueOf throws on a stored value
+                                        // that is not one of the four, and the runCatching here
+                                        // swallowed the throw, so the toggle kept whatever it already
+                                        // showed. storedDirectMessagePermission decides what it shows.
+                                        _directMessagePermission.value =
+                                            com.example.data.model.storedDirectMessagePermission(snap.directMessagePermission)
                                         _showOnlineStatus.value = snap.showOnlineStatus
                                         _hideLocationInMatch.value = snap.hideLocationInMatch
                                     }
@@ -3917,21 +3920,34 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             else -> msg(R.string.vm_call_log_label_incomplete, callLabel)
         }
         val myUid = currentUserUid()
-        val msg = PrivateChatMessage(
-            senderId = myUid.ifBlank { "me" },
-            text = statusSummary,
-            callLogRecordId = callId,
-            callLogIsVideo = isVideo,
-            callLogStatus = status,
-            callLogDurationSeconds = durationSeconds,
-            timestamp = System.currentTimeMillis()
-        )
-        val currentMap = _privateChatMessages.value.toMutableMap()
-        val currentList = currentMap[friendId] ?: emptyList()
-        currentMap[friendId] = currentList + msg
-        _privateChatMessages.value = currentMap
         viewModelScope.launch {
-            repository.sendPrivateMessage(friendId, msg)
+            // A call log is a private message, so it goes through the same gate every other send
+            // uses. It used to be appended to the local list first and sent without the gate, with
+            // the result dropped: a call log could appear in a chat whose permission excludes the
+            // caller, and once the server refused the write it stayed on screen until the next sync.
+            val gateAllowed = verifyPrivateMessageAllowed(friendId)
+            val callLogMessage = PrivateChatMessage(
+                senderId = myUid.ifBlank { "me" },
+                text = statusSummary,
+                callLogRecordId = callId,
+                callLogIsVideo = isVideo,
+                callLogStatus = status,
+                callLogDurationSeconds = durationSeconds,
+                timestamp = System.currentTimeMillis()
+            )
+            val sent: Result<PrivateChatMessage>? =
+                if (gateAllowed) repository.sendPrivateMessage(friendId, callLogMessage) else null
+            when (planCallLogAppend(gateAllowed = gateAllowed, sendSucceeded = sent?.isSuccess)) {
+                CallLogPlan.REFUSED_BY_GATE -> Unit
+                CallLogPlan.SEND_FAILED ->
+                    _uiNotice.value = noticeFor(sent?.exceptionOrNull(), R.string.vm_message_send_failed)
+                CallLogPlan.APPEND -> {
+                    val currentMap = _privateChatMessages.value.toMutableMap()
+                    val currentList = currentMap[friendId] ?: emptyList()
+                    currentMap[friendId] = currentList + callLogMessage
+                    _privateChatMessages.value = currentMap
+                }
+            }
         }
     }
 
