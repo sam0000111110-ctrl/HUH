@@ -4067,6 +4067,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val paidMediaChargedMessages = _paidMediaChargedMessages.asStateFlow()
 
     /**
+     * Messages whose paid content the seller deleted.
+     *
+     * The server refuses the unlock with a 410 and writes nothing on the message, so the live
+     * listener never changes it and the bubble would offer the unlock for ever. The refusal is the
+     * only signal there will ever be, so it is remembered here for the rest of the session.
+     */
+    private val _paidMediaGoneMessages = MutableStateFlow<Set<String>>(emptySet())
+    val paidMediaGoneMessages = _paidMediaGoneMessages.asStateFlow()
+
+    /**
      * The server's price for a message whose seller moved it after the bubble drew the old one. The
      * bubble shows this instead, and the retry sends it, so the buyer is never stuck refusing a
      * price that no longer exists.
@@ -4085,6 +4095,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         if (!(paidMediaEnabledForTesting ?: featureFlags.value.paidMediaEnabled)) {
             _uiNotice.value = msg(R.string.vm_paid_content_paused)
+            onResult?.invoke(false)
+            return
+        }
+        // The seller deleted this content and the server said so once. Nothing on the message will
+        // ever change, so a second tap cannot succeed: it repeats the sentence without spending
+        // another charge attempt on a refusal that is already known.
+        if (_paidMediaGoneMessages.value.contains(messageId)) {
+            _uiNotice.value = msg(R.string.chat_media_removed_by_seller)
             onResult?.invoke(false)
             return
         }
@@ -4168,6 +4186,22 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     // Returning here is the point: the notice call below runs for every failure
                     // and would show the buyer the server's "open the stages in order" on a gesture
                     // that was already in order.
+                    return@launch
+                } else if (failure is AyerRepository.PaidMediaGone) {
+                    // The seller deleted the content. The bubble stops offering the unlock, and a
+                    // buyer who already paid for earlier stages keeps the refund path and a balance
+                    // that matches the server.
+                    _paidMediaGoneMessages.value = _paidMediaGoneMessages.value + messageId
+                    if (failure.chargedStages > 0 || failure.chargedTotal > 0) {
+                        _paidMediaChargedMessages.value = _paidMediaChargedMessages.value + messageId
+                        val refresh = walletRefreshCall
+                        if (refresh != null) refresh() else repository.refreshWalletFromBackend()
+                    }
+                    // The server's own sentence is Arabic whatever the phone is set to, and this is
+                    // not a failed payment to apologise for: the app says it in the reader's
+                    // language. Returning here is the point - the generic spend notice below would
+                    // replace it with the server's text.
+                    _uiNotice.value = msg(R.string.chat_media_removed_by_seller)
                     return@launch
                 } else if (failure is AyerRepository.PaidMediaChargeWithoutDelivery &&
                     (failure.chargedStages > 0 || failure.chargedTotal > 0)

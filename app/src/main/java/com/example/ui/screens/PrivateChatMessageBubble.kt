@@ -139,7 +139,11 @@ fun ChatMessageBubble(
     // still locked, so isUnlocked alone would hide the refund from the only person who needs it.
     buyerCharged: Boolean = false,
     // The server's price when the seller moved it after this bubble drew the old one.
-    priceCoinsOverride: Int? = null
+    priceCoinsOverride: Int? = null,
+    // The seller deleted this content: the server refuses every unlock with a 410 and never
+    // changes the message, so the bubble shows it as gone instead of offering an unlock that
+    // cannot succeed.
+    mediaGone: Boolean = false
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -295,7 +299,7 @@ fun ChatMessageBubble(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                } else if (message.mediaKind == "video" && !message.mediaRemovedByModeration) {
+                } else if (message.mediaKind == "video" && !message.mediaRemovedByModeration && !mediaGone) {
                     Spacer(modifier = Modifier.height(6.dp))
                     PaidVideoBubble(
                         message = message,
@@ -306,8 +310,9 @@ fun ChatMessageBubble(
                         nextStagePriceCoins = paidMediaStageContract?.nextStagePriceCoins,
                         deliveredStage = paidMediaStageContract?.deliveredStage
                     )
-                } else if (message.mediaRemovedByModeration) {
-                    // Moderation took this image down; nobody sees a dead image.
+                } else if (message.mediaRemovedByModeration || mediaGone) {
+                    // Moderation took this image down, or the seller deleted it; nobody sees a dead
+                    // image and nobody is offered an unlock that cannot succeed.
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
@@ -318,7 +323,13 @@ fun ChatMessageBubble(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(R.string.chat_media_removed_by_moderation),
+                            text = stringResource(
+                                if (message.mediaRemovedByModeration) {
+                                    R.string.chat_media_removed_by_moderation
+                                } else {
+                                    R.string.chat_media_removed_by_seller
+                                }
+                            ),
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold

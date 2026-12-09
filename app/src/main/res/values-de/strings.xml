@@ -1678,6 +1678,7 @@
     <string name="host_apply_code_kept" formatted="false">Der Code ist gueltig, aber dieses Konto ist bereits einem Unteragenten zugeordnet, daher hat sich nichts geaendert.</string>
     <string name="vm_moderation_sampling_not_started">Die Stream-Prüfung hat noch nicht begonnen: Der Stream läuft, aber die Bilder werden nicht geprüft. Sie startet automatisch, sobald die Kamera an ist.</string>
     <string name="chat_media_removed_by_moderation">Dieser Inhalt wurde von der Moderation entfernt 🛡️</string>
+    <string name="chat_media_removed_by_seller">Der Verkäufer hat diesen Inhalt gelöscht. Es wurde nichts berechnet.</string>
     <string name="chat_media_unlock_revoked">Dieser Inhalt ist nicht mehr verfügbar.</string>
     <string name="up_settings_subtitle">Präferenzen &amp; App-Einstellungen</string>
     <string name="livestream_follow">Folgen</string>

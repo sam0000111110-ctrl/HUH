@@ -1678,6 +1678,7 @@
     <string name="host_apply_code_kept" formatted="false">कोड सही है, लेकिन यह खाता पहले से किसी सब-एजेंट के अंतर्गत है, इसलिए कुछ नहीं बदला।</string>
     <string name="vm_moderation_sampling_not_started">स्ट्रीम जाँच अभी शुरू नहीं हुई है: स्ट्रीम लाइव है और फ़्रेम की जाँच नहीं हो रही। कैमरा चालू होते ही जाँच अपने आप शुरू हो जाएगी।</string>
     <string name="chat_media_removed_by_moderation">यह सामग्री मॉडरेशन द्वारा हटा दी गई है 🛡️</string>
+    <string name="chat_media_removed_by_seller">विक्रेता ने यह सामग्री हटा दी है। आपसे कुछ भी नहीं लिया गया।</string>
     <string name="chat_media_unlock_revoked">यह सामग्री अब उपलब्ध नहीं है।</string>
     <string name="up_settings_subtitle">प्राथमिकताएँ और ऐप सेटिंग्स</string>
     <string name="livestream_follow">फ़ॉलो करें</string>

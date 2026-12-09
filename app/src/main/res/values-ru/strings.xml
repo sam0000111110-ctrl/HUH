@@ -1678,6 +1678,7 @@
     <string name="host_apply_code_kept" formatted="false">Код верный, но этот аккаунт уже закреплен за субагентом, поэтому ничего не изменилось.</string>
     <string name="vm_moderation_sampling_not_started">Проверка трансляции ещё не началась: трансляция идёт, а кадры не проверяются. Она начнётся автоматически, когда включится камера.</string>
     <string name="chat_media_removed_by_moderation">Этот контент удалён модерацией 🛡️</string>
+    <string name="chat_media_removed_by_seller">Продавец удалил этот контент. Плата не взималась.</string>
     <string name="chat_media_unlock_revoked">Этот контент больше не доступен.</string>
     <string name="up_settings_subtitle">Предпочтения и настройки приложения</string>
     <string name="livestream_follow">Подписаться</string>

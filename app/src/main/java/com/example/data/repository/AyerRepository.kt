@@ -1535,6 +1535,20 @@ open class AyerRepository(
     ) : IllegalStateException(message)
 
     /**
+     * The seller deleted the content behind a paid message.
+     *
+     * The server refuses the unlock with a 410 and writes nothing on the message, so nothing on the
+     * device ever changes: without this the bubble keeps offering the unlock for ever and every tap
+     * repeats the same refusal. [chargedStages] and [chargedTotal] carry the stages already paid
+     * for before the deletion, so a buyer of a staged image keeps the refund path.
+     */
+    class PaidMediaGone(
+        message: String,
+        val chargedStages: Int = 0,
+        val chargedTotal: Int = 0
+    ) : IllegalStateException(message)
+
+    /**
      * The seller moved the price after the buyer's screen drew it. The refusal carries the price the
      * server will charge, and the buyer decides again on that number instead of retrying forever
      * against a price that no longer exists.
@@ -2822,6 +2836,11 @@ internal fun paidMediaUnlockFailure(
         AyerRepository.PaidMediaStageOutOfSequence(
             message, chargedStages, priceCoins, stagePrices, nextStagePriceCoins
         )
+    // The seller deleted the content. Classified before the charge branches because it is a
+    // different thing to tell the buyer than "you paid and nothing arrived", and because the same
+    // message must never be offered for unlock again.
+    code.equals("MEDIA_GONE", ignoreCase = true) ->
+        AyerRepository.PaidMediaGone(message, chargedStages, chargedTotal)
     // Two shapes on the wire: a staged image reports the stage it charged, and a single-charge
     // image reports the whole price with chargedStages 0. Both mean the coins left, so both must
     // reach the buyer as a charge that landed.
