@@ -193,6 +193,18 @@ export const DAILY_BONUS_COINS = 10;
 export const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /** How long a rejected age submission must wait before the account may submit again. */
 export const AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How many refused birth-date corrections an account may make in a day.
+ *
+ * The birth date is self-declared and nothing verifies it, so a permanent lock only catches the
+ * honest typo: anyone willing to lie types an adult date on the first attempt. The correction is
+ * therefore open and carries no penalty - not a lock, not a device rule, not a wait after the first
+ * mistake. What is bounded is repetition: a correction that fails again counts, and past the cap the
+ * account waits out the window instead of trying dates as fast as the rate limiter allows.
+ */
+export const AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW = 5;
+export const AGE_CORRECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** How many reports one account may file in a day, and how many of those may be urgent. */
 export const MODERATION_REPORTS_PER_DAY = 20;
 // No cap on urgent reports: a safety report is never refused. Kept named so the triage allowance
@@ -2956,6 +2968,29 @@ export class MemoryLedgerStore {
    * one the later write replaces the earlier and nothing says a submission was replaced. The database
    * twin settles this in the row itself; this is the memory half of the same rule.
    */
+  /**
+   * A correction is free, but not unlimited: see AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW.
+   *
+   * Attempts are counted from the audit rows the refusal already writes, so the bound needs no new
+   * storage and the same rows explain it after the fact.
+   */
+  _assertUnderageCorrectionAllowed(uid, nowMs) {
+    const windowStart = nowMs - AGE_CORRECTION_WINDOW_MS;
+    const attempts = this.auditLogs
+      .filter((e) => e.action === 'UNDERAGE_ATTEMPT_LOCKED'
+        && e.targetId === uid
+        && Number(e.createdAtMs || 0) > windowStart)
+      .map((e) => Number(e.createdAtMs || 0))
+      .sort((a, b) => a - b);
+    if (attempts.length < AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW) return;
+    throw new CallEngineError(
+      'AGE_CORRECTION_RATE_LIMITED',
+      'تم تكرار محاولات تصحيح تاريخ الميلاد. يمكنك المحاولة مرة أخرى بعد انتهاء فترة الانتظار.',
+      429,
+      { nextAvailableAtMs: attempts[0] + AGE_CORRECTION_WINDOW_MS }
+    );
+  }
+
   _assertAgeSubmissionAllowed(uid, nowMs) {
     const existing = this.ageVerifications.get(uid);
     if (!existing) return;
@@ -2980,18 +3015,28 @@ export class MemoryLedgerStore {
 
   async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPrivacyAt, deviceId = null }) {
     const nowMs = this.now();
-    const deviceHash = hashDeviceId(deviceId);
+    // `deviceId` stays in the signature because callers pass it, and it is deliberately unused: a
+    // birth-date error never touches a device. The device lock belongs to an admin ban and to the
+    // report threshold, so the age path neither writes one nor is refused by one.
+    void deviceId;
 
     const preCheck = await this._withLock(() => {
       const { user } = this._ensureUserSync({ uid, displayName, email });
       assertAccountActive(user);
-      if (user.underageLocked || (deviceHash && this.underageDeviceLocks.has(deviceHash))) {
+      // The birth-date lock is neither permanent nor a device rule. An account locked for an underage
+      // submission may correct the date, and no device is locked for a birth-date error - the device
+      // lock belongs to an admin ban and to the report threshold, never to this. A lock set for any
+      // other reason is still a wall.
+      const lockedForAge = Boolean(user.underageLocked)
+        && String(user.underageLockedReason || '') === 'UNDERAGE_SUBMISSION';
+      if (user.underageLocked && !lockedForAge) {
         throw new CallEngineError(
           'UNDERAGE_LOCKED',
-          'عذراً، هذا الحساب أو الجهاز مقيد نهائياً لعدم استيفاء شرط العمر (+18 سنة).',
+          'عذراً، هذا الحساب مقيد لعدم استيفاء شرط العمر (+18 سنة).',
           403
         );
       }
+      if (lockedForAge) this._assertUnderageCorrectionAllowed(uid, nowMs);
       const ageCheck = computeExactAgeFromDob(dob, nowMs);
       if (!ageCheck.isAdult) {
         user.underageLocked = true;
@@ -3003,14 +3048,6 @@ export class MemoryLedgerStore {
         user.ageYears = ageCheck.ageYears;
         user.updatedAtMs = nowMs;
 
-        if (deviceHash) {
-          this.underageDeviceLocks.set(deviceHash, {
-            uid,
-            dobSubmitted: ageCheck.normalizedDob,
-            reason: 'UNDERAGE_SUBMISSION',
-            lockedAtMs: nowMs
-          });
-        }
         this.ageVerifications.set(uid, {
           uid,
           displayName: user.displayName,
@@ -3029,9 +3066,23 @@ export class MemoryLedgerStore {
           actorUid: uid,
           action: 'UNDERAGE_ATTEMPT_LOCKED',
           targetId: uid,
-          details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: Boolean(deviceHash) }
+          details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: false }
         });
         return { underageLockedNow: true, ageYears: ageCheck.ageYears };
+      }
+      // A corrected date that makes the person 18 or over clears the birth-date lock: they continue
+      // signup from here, on the same path as anyone else, and nothing about the mistake stays on the
+      // account except the audit trail.
+      if (lockedForAge) {
+        user.underageLocked = false;
+        user.underageLockedReason = null;
+        user.underageLockedAtMs = null;
+        this._auditSync({
+          actorUid: uid,
+          action: 'UNDERAGE_LOCK_CLEARED_BY_CORRECTION',
+          targetId: uid,
+          details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears }
+        });
       }
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
         throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
@@ -3043,7 +3094,7 @@ export class MemoryLedgerStore {
     if (preCheck.underageLockedNow) {
       throw new CallEngineError(
         'UNDERAGE_FORBIDDEN',
-        'التطبيق مخصص للبالغين (+18) فقط. تم تقييد الحساب والجهاز.',
+        'التطبيق مخصص للبالغين (+18) فقط. إذا كان تاريخ الميلاد غير صحيح يمكنك تصحيحه ثم المحاولة مرة أخرى.',
         403,
         { underageLocked: true, ageYears: preCheck.ageYears }
       );
@@ -7867,7 +7918,10 @@ export class PostgresLedgerStore {
 
   async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPrivacyAt, deviceId = null }) {
     const nowMs = this.now();
-    const deviceHash = hashDeviceId(deviceId);
+    // `deviceId` stays in the signature because callers pass it, and it is deliberately unused: a
+    // birth-date error never touches a device. The device lock belongs to an admin ban and to the
+    // report threshold, so the age path neither writes one nor is refused by one.
+    void deviceId;
 
     const preCheck = await this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid, displayName, email });
@@ -7876,17 +7930,34 @@ export class PostgresLedgerStore {
       // in a later transaction, so the decision that matters is re-asserted there, on the row itself.
       await c.query(`SELECT 1 FROM users WHERE uid = $1 FOR UPDATE`, [uid]);
       assertAccountActive(user);
-      let deviceLocked = false;
-      if (deviceHash) {
-        const lockRes = await c.query(`SELECT 1 FROM underage_device_locks WHERE device_hash = $1`, [deviceHash]);
-        deviceLocked = lockRes.rowCount > 0;
-      }
-      if (user.underageLocked || deviceLocked) {
+      // Same rule as the memory store: the birth-date lock is neither permanent nor a device rule. A
+      // lock set for an underage submission may be corrected, and the device lock - which belongs to
+      // an admin ban and to the report threshold - is not consulted on this path at all.
+      const lockedForAge = Boolean(user.underageLocked)
+        && String(user.underageLockedReason || '') === 'UNDERAGE_SUBMISSION';
+      if (user.underageLocked && !lockedForAge) {
         throw new CallEngineError(
           'UNDERAGE_LOCKED',
-          'عذراً، هذا الحساب أو الجهاز مقيد نهائياً لعدم استيفاء شرط العمر (+18 سنة).',
+          'عذراً، هذا الحساب مقيد لعدم استيفاء شرط العمر (+18 سنة).',
           403
         );
+      }
+      if (lockedForAge) {
+        const attemptsRes = await c.query(
+          `SELECT created_at FROM audit_logs
+           WHERE action = 'UNDERAGE_ATTEMPT_LOCKED' AND target_id = $1 AND created_at > NOW() - ($2::bigint * INTERVAL '1 millisecond')
+           ORDER BY created_at ASC`,
+          [uid, AGE_CORRECTION_WINDOW_MS]
+        );
+        if (attemptsRes.rowCount >= AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW) {
+          const oldestMs = new Date(attemptsRes.rows[0].created_at).getTime();
+          throw new CallEngineError(
+            'AGE_CORRECTION_RATE_LIMITED',
+            'تم تكرار محاولات تصحيح تاريخ الميلاد. يمكنك المحاولة مرة أخرى بعد انتهاء فترة الانتظار.',
+            429,
+            { nextAvailableAtMs: oldestMs + AGE_CORRECTION_WINDOW_MS }
+          );
+        }
       }
 
       const ageCheck = computeExactAgeFromDob(dob, nowMs);
@@ -7904,14 +7975,6 @@ export class PostgresLedgerStore {
            WHERE uid = $4`,
           [nowMs, ageCheck.normalizedDob, ageCheck.ageYears, uid]
         );
-        if (deviceHash) {
-          await c.query(
-            `INSERT INTO underage_device_locks (device_hash, uid, dob_submitted, reason)
-             VALUES ($1,$2,$3,'UNDERAGE_SUBMISSION')
-             ON CONFLICT (device_hash) DO NOTHING`,
-            [deviceHash, uid, ageCheck.normalizedDob]
-          );
-        }
         await c.query(
           `INSERT INTO age_verifications (uid, display_name, email, dob, age_years, status, reviewer_uid, rejection_reason, accepted_terms_at, accepted_privacy_at, reviewed_at)
            VALUES ($1,$2,$3,$4,$5,'REJECTED_UNDERAGE','system_age_gate','العمر المحسوب أقل من 18 عاماً',$6,$7,NOW())
@@ -7927,9 +7990,25 @@ export class PostgresLedgerStore {
         await c.query(
           `INSERT INTO audit_logs (actor_uid, action, target_id, details)
            VALUES ($1,'UNDERAGE_ATTEMPT_LOCKED',$2,$3)`,
-          [uid, uid, JSON.stringify({ dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: Boolean(deviceHash) })]
+          [uid, uid, JSON.stringify({ dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: false })]
         );
         return { underageLockedNow: true, ageYears: ageCheck.ageYears };
+      }
+
+      // A corrected date that makes the person 18 or over clears the birth-date lock, in the same
+      // transaction that would otherwise have refused them, so the correction cannot half-apply.
+      if (lockedForAge) {
+        await c.query(
+          `UPDATE users
+           SET underage_locked = FALSE, underage_locked_reason = NULL, underage_locked_at = NULL, updated_at = NOW()
+           WHERE uid = $1`,
+          [uid]
+        );
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details)
+           VALUES ($1,'UNDERAGE_LOCK_CLEARED_BY_CORRECTION',$2,$3)`,
+          [uid, uid, JSON.stringify({ dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears })]
+        );
       }
 
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
@@ -7968,7 +8047,7 @@ export class PostgresLedgerStore {
     if (preCheck.underageLockedNow) {
       throw new CallEngineError(
         'UNDERAGE_FORBIDDEN',
-        'التطبيق مخصص للبالغين (+18) فقط. تم تقييد الحساب والجهاز.',
+        'التطبيق مخصص للبالغين (+18) فقط. إذا كان تاريخ الميلاد غير صحيح يمكنك تصحيحه ثم المحاولة مرة أخرى.',
         403,
         { underageLocked: true, ageYears: preCheck.ageYears }
       );

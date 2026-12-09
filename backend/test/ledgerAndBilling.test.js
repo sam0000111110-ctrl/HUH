@@ -278,7 +278,9 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     assert.equal(giftA.json.recipientEarningsAdded + giftB.json.recipientEarningsAdded, 600);
     assert.equal(giftA.json.agentCommissionAdded + giftB.json.agentCommissionAdded, 240);
 
-    // Underage user is permanently locked on underage DOB submission (WP-4 B1)
+    // An underage DOB is refused, and the refusal is not permanent: the corrected date continues the
+    // signup (Sam, 20:29). This assertion used to expect UNDERAGE_LOCKED on the retry, which was the
+    // bug - a corrected date was refused before it was ever read.
     const underage = await api(srv.baseUrl, 'POST', '/api/age-verification/submit', 'u:host_underage', {
       dob: '2012-01-01',
       ageYears: 14,
@@ -294,8 +296,7 @@ test('Atomic gift splits host earnings and parent agency commission and supports
       acceptedTermsAt: 1000,
       acceptedPrivacyAt: 1000
     });
-    assert.equal(underageRetry.status, 403);
-    assert.equal(underageRetry.json.error, 'UNDERAGE_LOCKED');
+    assert.equal(underageRetry.status, 201, 'the corrected date is accepted');
 
     // host_1 must verify +18 age before payout
     const payoutBeforeVerify = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:host_1', {
@@ -314,7 +315,10 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     });
     const pendingAge = await api(srv.baseUrl, 'GET', '/api/admin/age-verifications?status=PENDING_REVIEW', 'u:admin_1');
     assert.equal(pendingAge.status, 200);
-    assert.equal(pendingAge.json.submissions.length, 1);
+    // host_underage's corrected submission is also pending now, which is the point of the row above;
+    // what this line is about is host_1's own submission reaching the review queue.
+    const hostOnePending = pendingAge.json.submissions.filter((s) => (s.uid || s.targetUid) === 'host_1');
+    assert.equal(hostOnePending.length, 1);
 
     const approveAge = await api(srv.baseUrl, 'POST', '/api/admin/age-verifications/host_1/review', 'u:admin_1', {
       decision: 'APPROVED'
