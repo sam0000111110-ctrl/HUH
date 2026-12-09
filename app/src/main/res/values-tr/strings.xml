@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">Transfer edildi</string>
     <string name="agency_status_rejected">Reddedildi (iade edildi)</string>
     <string name="agency_status_cancelled">İptal edildi</string>
+    <string name="agency_status_unknown">Bilinmiyor</string>
     <string name="agency_status_pending">İncelemede</string>
     <string name="agency_active_hosts">Aktif sunucular</string>
     <string name="agency_monthly_income">Aylık ajans geliri</string>

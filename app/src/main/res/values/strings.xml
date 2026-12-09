@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">تم التحويل</string>
     <string name="agency_status_rejected">مرفوض (مُسترد)</string>
     <string name="agency_status_cancelled">ملغي</string>
+    <string name="agency_status_unknown">غير معروف</string>
     <string name="agency_status_pending">قيد المراجعة</string>
     <string name="agency_active_hosts">مضيفين نشطين</string>
     <string name="agency_monthly_income">دخل الوكالة الشهري</string>

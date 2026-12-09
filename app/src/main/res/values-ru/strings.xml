@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">Переведено</string>
     <string name="agency_status_rejected">Отклонено (возвращено)</string>
     <string name="agency_status_cancelled">Отменено</string>
+    <string name="agency_status_unknown">Неизвестно</string>
     <string name="agency_status_pending">На проверке</string>
     <string name="agency_active_hosts">Активные ведущие</string>
     <string name="agency_monthly_income">Месячный доход агентства</string>

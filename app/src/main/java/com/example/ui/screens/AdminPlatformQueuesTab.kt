@@ -356,9 +356,9 @@ fun AdminPlatformQueuesTab(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(stringResource(R.string.admq_payout_beneficiary, req.bankAccountHolder, req.bankName), color = Color.White, fontSize = 12.sp)
                                 Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.payoutMethod), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
-                                if (req.status == "PENDING_REVIEW" || req.status == "APPROVED") {
+                                if (canCancelPayout(req.status)) {
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    if (req.status == "PENDING_REVIEW") {
+                                    if (isAwaitingPayoutReview(req.status)) {
                                         // Two steps, and the row has to show them. The server
                                         // refuses PAID while a request is still PENDING_REVIEW
                                         // (409 PAYOUT_NOT_APPROVED), so approving is the only way

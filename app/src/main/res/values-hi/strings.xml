@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">स्थानांतरित</string>
     <string name="agency_status_rejected">अस्वीकृत (वापस)</string>
     <string name="agency_status_cancelled">रद्द किया गया</string>
+    <string name="agency_status_unknown">अज्ञात</string>
     <string name="agency_status_pending">समीक्षा में</string>
     <string name="agency_active_hosts">सक्रिय होस्ट</string>
     <string name="agency_monthly_income">मासिक एजेंसी आय</string>
