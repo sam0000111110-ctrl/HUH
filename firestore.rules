@@ -68,8 +68,15 @@ service cloud.firestore {
         (permission == null ||
          permission == 'EVERYONE' ||
          (permission == 'FRIENDS_ONLY' && isAcceptedFriend) ||
-         // The claim the app already reads for this state: `userProfile.ageVerified`, written by the
-         // server as the `ageVerified` custom claim (server.js, applyClaimsWrite).
+         // Age-verified lives in three copies and this rule reads the last one. The ledger is the
+         // record the review writes. The app gates its send button on `userProfile.ageVerified`, a
+         // local Room copy fed from the backend payload (AyerRepository.kt:567), the submission
+         // result (:873) and the Firestore user document (:660). The token claim this rule reads
+         // (server.js, applyClaimsWrite) is a third copy, refreshed only when the token refreshes.
+         // The consequence is a window, and it fails closed: right after approval the app allows the
+         // message while this rule refuses it, until the token refreshes and the claim catches up.
+         // That friction is accepted; the two copies are not the same fact, and a comment claiming a
+         // single source would hide it.
          (permission == 'VERIFIED_VIP_ONLY' && request.auth.token.get('ageVerified', false) == true));
     }
 
