@@ -577,6 +577,7 @@ export function createCallServer({
     readJsonBody,
     assertAdminPermission,
     permission: ADMIN_PERMISSIONS.APP_COPY_WRITE,
+    historyPermission: ADMIN_PERMISSIONS.AUDIT_LOGS_READ,
     copyStore
   });
   // Route tables are built once: each entry is "METHOD /path" -> handler.
@@ -828,7 +829,10 @@ export function createCallServer({
       // strings, so this route has to work before authentication.
       // The copy bundle is read on every app start and changes rarely: revalidate
       // rather than re-download.
-      const appCopyReadHandler = appCopyRoutes[`GET ${pathname}`];
+      // Only the public copy route: this block runs before authentication, and the same table also
+      // holds the admin routes (the history read). Matching any GET in it would hand an admin route
+      // to a caller with no user at all.
+      const appCopyReadHandler = pathname === '/api/config/copy' ? appCopyRoutes[`GET ${pathname}`] : null;
       if (method === 'GET' && appCopyReadHandler) {
         res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         return await appCopyReadHandler({ req, res, parsedUrl });

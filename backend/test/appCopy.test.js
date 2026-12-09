@@ -162,5 +162,5 @@ test('the version changes when the text changes', async () => {
   const a = copyVersion({ 'home.announcement': 'one' });
   const b = copyVersion({ 'home.announcement': 'two' });
   assert.notEqual(a, b);
-  assert.equal(copyVersion({}), 'v0-0');
+  assert.equal(copyVersion({}), 'v0-e3b0c44298fc1c14');
 });

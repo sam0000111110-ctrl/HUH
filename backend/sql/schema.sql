@@ -416,6 +416,20 @@ CREATE TABLE IF NOT EXISTS app_copy_overrides (
 );
 CREATE INDEX IF NOT EXISTS app_copy_overrides_lang_idx ON app_copy_overrides (lang);
 
+-- Who changed the copy, and what it said before (see migrations/031_app_copy_history.sql).
+CREATE TABLE IF NOT EXISTS app_copy_history (
+    id BIGSERIAL PRIMARY KEY,
+    copy_key TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('UPSERT', 'DELETE')),
+    old_text TEXT,
+    new_text TEXT,
+    actor_uid TEXT,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS app_copy_history_key_lang_idx ON app_copy_history (copy_key, lang, changed_at DESC);
+
 CREATE TABLE IF NOT EXISTS gift_catalog (
     gift_id TEXT PRIMARY KEY,
     name_ar TEXT NOT NULL,
