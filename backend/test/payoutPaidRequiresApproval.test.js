@@ -52,7 +52,7 @@ test('PAID straight from PENDING_REVIEW is refused, and nothing moves', async ()
   assert.equal(after.hostEarningsCoins, before.hostEarningsCoins);
   const request = store.payoutRequests.get(requestId);
   assert.equal(request.status, 'PENDING_REVIEW', 'the request is still waiting for a decision');
-  assert.equal(store.ledger.filter((e) => e.referenceId === requestId && e.entryType === 'WITHDRAWAL_PAID').length, 0);
+  assert.equal(store.ledger.filter((e) => e.uid === 'host_1' && e.entryType === 'WITHDRAWAL').length, 0, 'no withdrawal entry was written');
 });
 
 test('approve then pay still works', async () => {

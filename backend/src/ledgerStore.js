@@ -3310,12 +3310,16 @@ export class MemoryLedgerStore {
       // Two people, or the control is one person signing twice. The reviewer who records the money
       // as sent must not be the reviewer who approved it: the approval names its actor on the row
       // (approvedByUid), so this reads a recorded fact rather than assuming the pair differs.
-      if (normalized === 'PAID' && reqItem.approvedByUid && reqItem.approvedByUid === reviewerUid) {
+      // A row approved before the field existed has no approvedByUid, and on an APPROVED row the last
+      // decision was the approval, so reviewerUid is the approver. Falling back to it closes the
+      // population this column is meant to protect instead of grandfathering it.
+      const approverUid = reqItem.approvedByUid || (reqItem.status === 'APPROVED' ? reqItem.reviewerUid : null);
+      if (normalized === 'PAID' && approverUid && approverUid === reviewerUid) {
         throw new CallEngineError(
           'PAYOUT_TWO_PERSON_REQUIRED',
           'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
           409,
-          { approvedByUid: reqItem.approvedByUid }
+          { approvedByUid: approverUid }
         );
       }
 
@@ -7979,12 +7983,16 @@ export class PostgresLedgerStore {
       }
 
       // Same two-person rule as the memory store, read off the row inside this transaction.
-      if (norm === 'PAID' && reqRow.approved_by && reqRow.approved_by === reviewerUid) {
+      // Same fallback as the memory store: an APPROVED row whose approved_by is null was approved by
+      // reviewer_uid, which is the last decision on it. Migration 037 backfills those rows, and this
+      // covers any that arrive another way.
+      const approverUid = reqRow.approved_by || (reqRow.status === 'APPROVED' ? reqRow.reviewer_uid : null);
+      if (norm === 'PAID' && approverUid && approverUid === reviewerUid) {
         throw new CallEngineError(
           'PAYOUT_TWO_PERSON_REQUIRED',
           'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
           409,
-          { approvedByUid: reqRow.approved_by }
+          { approvedByUid: approverUid }
         );
       }
 
