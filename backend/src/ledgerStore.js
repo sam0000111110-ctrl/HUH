@@ -4057,14 +4057,7 @@ export class MemoryLedgerStore {
    */
   async refundTakenDownPaidMedia({ messageId, sellerUid = null, actorUid = 'system' }) {
     return this._withLock(() => {
-      const buyers = new Map();
-      for (const e of this.ledger) {
-        if (e.entryType !== 'GIFT_SENT' || !giftIdBelongsToMedia(e.metadata?.giftId, messageId)) continue;
-        if (sellerUid && e.metadata?.recipientUid !== sellerUid) continue;
-        const rec = buyers.get(e.uid) || { paid: 0, sellerUid: e.metadata?.recipientUid || sellerUid };
-        rec.paid += Math.abs(Number(e.delta) || 0);
-        buyers.set(e.uid, rec);
-      }
+      const buyers = this._takedownRefundBuyersSync({ messageId, sellerUid });
       const refunds = [];
       const skipped = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
@@ -4090,6 +4083,60 @@ export class MemoryLedgerStore {
    * the refund was started. The seller pays first out of host earnings and never goes below zero;
    * the platform absorbs whatever the seller can no longer cover and records it as such.
    */
+  /**
+   * Every buyer of one paid image and what each paid, read straight from the GIFT_SENT rows.
+   * Read-only: the sweep and the preview have to answer with the same buyer list, so they read it
+   * in one place instead of two loops that can drift apart.
+   */
+  _takedownRefundBuyersSync({ messageId, sellerUid = null }) {
+    const buyers = new Map();
+    for (const e of this.ledger) {
+      if (e.entryType !== 'GIFT_SENT' || !giftIdBelongsToMedia(e.metadata?.giftId, messageId)) continue;
+      if (sellerUid && e.metadata?.recipientUid !== sellerUid) continue;
+      const rec = buyers.get(e.uid) || { paid: 0, sellerUid: e.metadata?.recipientUid || sellerUid };
+      rec.paid += Math.abs(Number(e.delta) || 0);
+      buyers.set(e.uid, rec);
+    }
+    return buyers;
+  }
+
+  /**
+   * What `refundTakenDownPaidMedia` would do right now, without doing any of it: no ledger entry,
+   * no balance change, no idempotency key - so a caller can ask twice and read the same answer, and
+   * a permission that is missing can be shown the money instead of a number in a log.
+   *
+   * It answers for the TAKEDOWN cause only, which is the one this preview is for: that cause skips
+   * the one-refund-per-30-days cap, so the buyer list here is the whole list. A buyer whose refund
+   * is already in the ledger is reported as `alreadyRefunded` and is not counted as still to pay.
+   */
+  async previewTakenDownPaidMedia({ messageId, sellerUid = null } = {}) {
+    return this._withLock(() => {
+      const buyers = this._takedownRefundBuyersSync({ messageId, sellerUid });
+      const rows = [];
+      for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
+        const existing = this._existingMediaRefundSync({ buyerUid, messageId });
+        const payable = !existing && paid > 0 && Boolean(seller);
+        rows.push({
+          buyerUid,
+          sellerUid: seller || null,
+          paidCoins: paid,
+          alreadyRefunded: Boolean(existing),
+          refundedCoins: existing ? existing.refundedCoins : 0,
+          wouldRefundCoins: payable ? paid : 0
+        });
+      }
+      const payable = rows.filter((row) => row.wouldRefundCoins > 0);
+      return {
+        messageId,
+        buyers: rows,
+        wouldRefundBuyers: payable.length,
+        wouldRefundCoins: payable.reduce((total, row) => total + row.wouldRefundCoins, 0),
+        alreadyRefundedBuyers: rows.filter((row) => row.alreadyRefunded).length,
+        alreadyRefundedCoins: rows.reduce((total, row) => total + row.refundedCoins, 0)
+      };
+    });
+  }
+
   /**
    * The free/paid split of one buyer's purchase of one message, read back from the GIFT_SENT rows.
    * A row written before provenance existed carries neither field. There are no such rows in
@@ -8499,20 +8546,7 @@ export class PostgresLedgerStore {
 
   async refundTakenDownPaidMedia({ messageId, sellerUid = null, actorUid = 'system' }) {
     return this._withTx(async (c) => {
-      const rows = await c.query(
-        `SELECT uid, delta, metadata FROM ledger_entries
-         WHERE entry_type = 'GIFT_SENT' AND starts_with(COALESCE(metadata->>'giftId', ''), $1)`,
-        [`media_${messageId}`]
-      );
-      const buyers = new Map();
-      for (const r of rows.rows) {
-        const meta = typeof r.metadata === 'string' ? JSON.parse(r.metadata) : (r.metadata || {});
-        if (!giftIdBelongsToMedia(meta.giftId, messageId)) continue;
-        if (sellerUid && meta.recipientUid !== sellerUid) continue;
-        const rec = buyers.get(r.uid) || { paid: 0, sellerUid: meta.recipientUid || sellerUid };
-        rec.paid += Math.abs(Number(r.delta) || 0);
-        buyers.set(r.uid, rec);
-      }
+      const buyers = await this._takedownRefundBuyersTx(c, { messageId, sellerUid });
       const refunds = [];
       const skipped = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
@@ -8528,6 +8562,57 @@ export class PostgresLedgerStore {
       const recovered = refunds.filter((r) => r.buyerDeleted === true);
       const recoveredCoins = recovered.reduce((total, row) => total + (Number(row.recoveredCoins) || 0), 0);
       return { messageId, refunds, recovered, recoveredCoins, skipped, owed: skipped, owedCoins };
+    });
+  }
+
+  /** Postgres twin of `_takedownRefundBuyersSync`: every buyer of one paid image and what each paid. */
+  async _takedownRefundBuyersTx(c, { messageId, sellerUid = null }) {
+    const rows = await c.query(
+      `SELECT uid, delta, metadata FROM ledger_entries
+       WHERE entry_type = 'GIFT_SENT' AND starts_with(COALESCE(metadata->>'giftId', ''), $1)`,
+      [`media_${messageId}`]
+    );
+    const buyers = new Map();
+    for (const r of rows.rows) {
+      const meta = typeof r.metadata === 'string' ? JSON.parse(r.metadata) : (r.metadata || {});
+      if (!giftIdBelongsToMedia(meta.giftId, messageId)) continue;
+      if (sellerUid && meta.recipientUid !== sellerUid) continue;
+      const rec = buyers.get(r.uid) || { paid: 0, sellerUid: meta.recipientUid || sellerUid };
+      rec.paid += Math.abs(Number(r.delta) || 0);
+      buyers.set(r.uid, rec);
+    }
+    return buyers;
+  }
+
+  /**
+   * Postgres half of `previewTakenDownPaidMedia`: the same read-only answer, so the two stores
+   * cannot disagree about what a confirmation would pay. No INSERT, no UPDATE, no idempotency key.
+   */
+  async previewTakenDownPaidMedia({ messageId, sellerUid = null } = {}) {
+    return this._withTx(async (c) => {
+      const buyers = await this._takedownRefundBuyersTx(c, { messageId, sellerUid });
+      const rows = [];
+      for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
+        const existing = await this._existingMediaRefundTx(c, { buyerUid, messageId });
+        const payable = !existing && paid > 0 && Boolean(seller);
+        rows.push({
+          buyerUid,
+          sellerUid: seller || null,
+          paidCoins: paid,
+          alreadyRefunded: Boolean(existing),
+          refundedCoins: existing ? existing.refundedCoins : 0,
+          wouldRefundCoins: payable ? paid : 0
+        });
+      }
+      const payable = rows.filter((row) => row.wouldRefundCoins > 0);
+      return {
+        messageId,
+        buyers: rows,
+        wouldRefundBuyers: payable.length,
+        wouldRefundCoins: payable.reduce((total, row) => total + row.wouldRefundCoins, 0),
+        alreadyRefundedBuyers: rows.filter((row) => row.alreadyRefunded).length,
+        alreadyRefundedCoins: rows.reduce((total, row) => total + row.refundedCoins, 0)
+      };
     });
   }
 

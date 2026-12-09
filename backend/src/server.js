@@ -3466,6 +3466,22 @@ export function createCallServer({
           return sendJson(res, 200, result);
         }
 
+        // What confirming a violation on this image would refund, before any money moves. Read-only
+        // in both stores - no ledger entry, no idempotency key - so asking twice is safe and the
+        // answer can be shown to the person who has to approve the refund.
+        if (method === 'GET' && pathname === '/api/admin/paid-media/refund-preview') {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
+          const messageId = String(parsedUrl.searchParams.get('messageId') || '').trim();
+          if (!messageId || messageId.includes('/')) {
+            return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف الرسالة مطلوب' });
+          }
+          const preview = await activeLedger.previewTakenDownPaidMedia({
+            messageId,
+            sellerUid: String(parsedUrl.searchParams.get('sellerUid') || '').trim() || null
+          });
+          return sendJson(res, 200, preview);
+        }
+
         if (method === 'GET' && pathname === '/api/admin/moderation/samples') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.MODERATION_SAMPLES);
           const status = parsedUrl.searchParams.get('status') || 'QUEUE';
@@ -3508,9 +3524,13 @@ export function createCallServer({
               details: updatedSample.details || '',
               decision: body.decision,
               sellerUid: updatedSample.userUid || '',
-              // The confirmation is the whole event: takedown, tombstone and every buyer refunded.
+              // The confirmation is the whole event: takedown, tombstone and every buyer refunded -
+              // but only for a caller who may move money. A moderator confirms the violation and the
+              // image goes; the refund waits for someone who holds PAYOUTS_REVIEW, and the answer
+              // says so and carries the amount rather than leaving it in a log.
               ledger: activeLedger,
-              actorUid: user.uid
+              actorUid: user.uid,
+              refundAllowed: hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW)
             }).catch((err) => {
               const message = String(err?.message || err);
               logger.warn('chat_media_review_resolve_failed', {
@@ -3525,6 +3545,11 @@ export function createCallServer({
           }
           return sendJson(res, 200, {
             sample: updatedSample,
+            // A skipped refund is a fact about the response, not a line in a log: the caller sees
+            // the reason and the money that would have moved, so approving it is one decision later.
+            ...(chatMediaReview?.cascade?.refundSkipped
+              ? { refundSkipped: chatMediaReview.cascade.refundSkipped, refundPreview: chatMediaReview.cascade.refundPreview }
+              : {}),
             ...(chatMediaReview?.cascade ? { cascade: chatMediaReview.cascade } : {}),
             ...(chatMediaReview ? { chatMediaReview } : {})
           });
