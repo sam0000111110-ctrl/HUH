@@ -104,19 +104,52 @@ test('a database built from the migrations alone runs the money routes', { skip,
     assert.equal(approved.request.status, 'APPROVED');
     assert.equal((await store.getWalletSummary('fresh_host')).wallet.reservedPayoutCoins, 0, 'the approval released the reservation');
 
+    // Every coin in the system, summed across every bucket of every wallet. A gift, an unlock and a
+    // refund are internal moves, so the total must not change: a per-field assertion cannot see a
+    // coin created on one side without leaving the other, and this can. It is the cheapest guard in
+    // the file.
+    const walletTotal = async () => {
+      const res = await store.pool.query(
+        `SELECT COALESCE(SUM(coins), 0)::bigint AS coins,
+                COALESCE(SUM(host_earnings_coins), 0)::bigint AS host,
+                COALESCE(SUM(sub_agents_earnings_coins), 0)::bigint AS agents,
+                COALESCE(SUM(reserved_payout_coins), 0)::bigint AS reserved,
+                COALESCE(SUM(platform_revenue_coins), 0)::bigint AS platform,
+                COALESCE(SUM(held_coins), 0)::bigint AS held,
+                COALESCE(SUM(debt_coins), 0)::bigint AS debt
+         FROM wallet_accounts`
+      );
+      const row = res.rows[0] || {};
+      return ['coins', 'host', 'agents', 'reserved', 'platform', 'held', 'debt']
+        .reduce((total, key) => total + Number(row[key] || 0), 0);
+    };
+
     // Gift send: the sender pays and the host earns.
     const fanBeforeGift = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostBeforeGift = (await store.getWalletSummary('fresh_host')).wallet;
+    const totalBeforeGift = await walletTotal();
     await store.sendGiftAtomic({ senderUid: 'fresh_fan', recipientUid: 'fresh_host', giftId: 'gift_diamond', coinsCost: 100, idempotencyKey: 'fresh_gift_after' });
     const fanAfterGift = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostAfterGift = (await store.getWalletSummary('fresh_host')).wallet;
     assert.equal(fanAfterGift.coins, fanBeforeGift.coins - 100, 'the sender paid the gift');
-    assert.ok(hostAfterGift.hostEarningsCoins > hostBeforeGift.hostEarningsCoins, 'the host earned from it');
+    // The exact share, not "more than before": a split that collapsed to one coin, or a platform cut
+    // that swallowed the rest, used to stay green. The default commission is 50%, so 100 coins leaves
+    // the host 50, and the economy config is what says so.
+    const hostPct = Number(
+      (await store.pool.query('SELECT host_commission_percent FROM economy_config WHERE id = 1')).rows[0]?.host_commission_percent ?? 50
+    );
+    assert.equal(
+      hostAfterGift.hostEarningsCoins - hostBeforeGift.hostEarningsCoins,
+      Math.floor((100 * hostPct) / 100),
+      `the host earned its share of the 100-coin gift at ${hostPct}%`
+    );
+    assert.equal(await walletTotal(), totalBeforeGift, 'the gift moved coins, it did not create or destroy any');
 
     // Paid-media unlock: the whole price goes to the seller, with no platform or agent cut.
     const MEDIA_MESSAGE = 'fresh_media_message';
     const fanBeforeUnlock = (await store.getWalletSummary('fresh_fan')).wallet;
     const hostBeforeUnlock = (await store.getWalletSummary('fresh_host')).wallet;
+    const totalBeforeUnlock = await walletTotal();
     await store.sendGiftAtomic({
       senderUid: 'fresh_fan', recipientUid: 'fresh_host', giftId: `media_${MEDIA_MESSAGE}`, coinsCost: 50,
       idempotencyKey: 'fresh_unlock_1', allowMediaUnlock: true
@@ -125,6 +158,7 @@ test('a database built from the migrations alone runs the money routes', { skip,
     const hostAfterUnlock = (await store.getWalletSummary('fresh_host')).wallet;
     assert.equal(fanAfterUnlock.coins, fanBeforeUnlock.coins - 50, 'the buyer paid the unlock');
     assert.equal(hostAfterUnlock.hostEarningsCoins, hostBeforeUnlock.hostEarningsCoins + 50, 'the seller got the whole price');
+    assert.equal(await walletTotal(), totalBeforeUnlock, 'the unlock moved coins, it did not create or destroy any');
 
     // Refund decide: the buyer asks for the unlock back, an admin approves, and the coins return.
     const refundRequest = await store.requestPaidMediaRefund({ buyerUid: 'fresh_fan', messageId: MEDIA_MESSAGE, sellerUid: 'fresh_host' });
@@ -133,7 +167,16 @@ test('a database built from the migrations alone runs the money routes', { skip,
     const decided = await store.decidePaidMediaRefund({ requestId: refundId, reviewerUid: 'fresh_admin', approve: true });
     assert.equal(decided.request.status, 'APPROVED');
     const fanAfterRefund = (await store.getWalletSummary('fresh_fan')).wallet;
+    const hostAfterRefund = (await store.getWalletSummary('fresh_host')).wallet;
     assert.equal(fanAfterRefund.coins, fanAfterUnlock.coins + 50, 'the approved refund returned the coins');
+    // The other half of a refund: paying the buyer from the platform while the seller keeps the
+    // earnings is a real leak, and the balance assertion above cannot see it.
+    assert.equal(
+      hostAfterRefund.hostEarningsCoins,
+      hostBeforeUnlock.hostEarningsCoins,
+      'the refund took the seller\'s earnings back down with it'
+    );
+    assert.equal(await walletTotal(), totalBeforeUnlock, 'the refund moved coins back, it did not create any');
   } finally {
     if (store?.pool?.end && store.pool !== pool) await store.pool.end().catch(() => {});
     await closePoolAndDropDatabase({ admin, pool, name });
