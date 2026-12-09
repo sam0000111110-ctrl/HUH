@@ -160,6 +160,19 @@ class CallLiveKitEngine(private val appContext: Context) {
                                     plan = CallRecoveryPlan(config.recovery, config.stateMachine.rejoinWindowMs),
                                     maxAttempts = config.recovery.maxAttempts,
                                     rejoin = rejoin,
+                                    // The state and the caller are told the same thing at the same
+                                    // moment: a terminal refusal leaves a terminal state, not a
+                                    // Reconnecting one the ladder has already given up on.
+                                    onTerminal = { code ->
+                                        val result = LiveConnectionRules.retryResult(
+                                            ok = false,
+                                            failureCode = code,
+                                            serverEndedReason = serverEndReason,
+                                            role = connectionRole
+                                        )
+                                        _isConnected.value = result.isConnected
+                                        _connectionState.value = result.state
+                                    },
                                     onExhausted = { reason -> onDisconnected(reason) }
                                 ).also { reconnectController = it }
                                 controller.start(scope, callId)

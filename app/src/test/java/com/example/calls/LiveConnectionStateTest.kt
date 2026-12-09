@@ -94,6 +94,16 @@ class LiveConnectionStateTest {
     }
 
     @Test
+    fun `a terminal refusal leaves a terminal state, not a reconnecting one`() {
+        // What the ladder publishes when it stops on a terminal code, built the same way the engine
+        // builds it, so a screen cannot be left on "trying" after the ladder gave up.
+        val result = LiveConnectionRules.retryResult(false, "CALL_ALREADY_ENDED", null, LiveConnectionRole.SUBSCRIBER)
+        assertTrue(result.state is LiveConnectionState.Disconnected)
+        assertFalse(result.isConnected)
+        assertFalse(LiveConnectionRules.canRetry(result.state))
+    }
+
+    @Test
     fun `the terminal codes are the ones a ladder must not retry`() {
         assertTrue(LiveConnectionRules.isTerminalRetryCode("STREAM_NOT_FOUND"))
         assertTrue(LiveConnectionRules.isTerminalRetryCode("forbidden_room_access"))

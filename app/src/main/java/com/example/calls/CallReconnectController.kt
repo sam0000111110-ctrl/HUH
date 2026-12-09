@@ -26,6 +26,12 @@ class CallReconnectController(
   private val maxAttempts: Int,
   private val rejoin: suspend (callId: String) -> CallRejoinOutcome,
   private val onExhausted: (reason: String) -> Unit,
+  /**
+   * Called with the server's code when a refusal is terminal, before the ladder reports exhaustion.
+   * The caller publishes the state from it, so the screen and the call end learn the same thing at
+   * the same moment instead of the state still saying "trying" after the ladder gave up.
+   */
+  private val onTerminal: (code: String?) -> Unit = {},
   private val clock: () -> Long = System::currentTimeMillis,
   private val tickMs: Long = 1_000L,
   private val delayFn: suspend (Long) -> Unit = { delay(it) },
@@ -77,6 +83,7 @@ class CallReconnectController(
               if (LiveConnectionRules.isTerminalRetryCode(code)) {
                 log("recovery stopped for $callId: the server refused with $code")
                 job = null
+                onTerminal(code)
                 onExhausted(REASON_TERMINAL)
                 return@launch
               }

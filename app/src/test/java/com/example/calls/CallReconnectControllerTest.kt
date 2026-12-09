@@ -134,11 +134,13 @@ class CallReconnectControllerTest {
     var now = 0L
     var attempts = 0
     val exhausted = mutableListOf<String>()
+    val terminals = mutableListOf<String?>()
     val controller = CallReconnectController(
       plan = plan(circuitBreakerFailures = 5),
       maxAttempts = 5,
       rejoin = { attempts += 1; CallRejoinOutcome.Refused("FORBIDDEN_ROOM_ACCESS") },
       onExhausted = { exhausted += it },
+      onTerminal = { terminals += it },
       clock = { now },
       tickMs = 1000,
       delayFn = { ms -> now += ms },
@@ -149,6 +151,7 @@ class CallReconnectControllerTest {
     advanceUntilIdle()
 
     assertEquals("the first refusal is the last attempt", 1, attempts)
+    assertEquals("the state is told the code before the ladder ends", listOf("FORBIDDEN_ROOM_ACCESS"), terminals)
     assertEquals(listOf(CallReconnectController.REASON_TERMINAL), exhausted)
   }
 
