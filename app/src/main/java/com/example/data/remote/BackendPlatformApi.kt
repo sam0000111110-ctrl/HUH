@@ -444,12 +444,6 @@ data class ServerGiftDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
-data class ServerGiftsListResponseDto(
-    val gifts: List<ServerGiftDto> = emptyList()
-)
-
-@Keep
-@JsonClass(generateAdapter = true)
 data class EconomyConfigDto(
     val hostCommissionPercent: Int = 50,
     val agentCommissionPercent: Int = 20,
@@ -1042,11 +1036,6 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Query("limit") limit: Int = 50
     ): Response<WalletSummaryResponseDto>
-
-    @GET("api/wallet/gifts")
-    suspend fun getServerGiftCatalog(
-        @Header("Authorization") bearerToken: String
-    ): Response<ServerGiftsListResponseDto>
 
     @POST("api/wallet/daily-bonus")
     suspend fun claimDailyBonus(

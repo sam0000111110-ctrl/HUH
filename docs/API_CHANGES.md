@@ -59,6 +59,7 @@
 ### نقاط النهاية والعقود الجديدة/المحدثة
 1. **كتالوج الهدايا المرجعي في الخادم (`GET /api/wallet/gifts` و`POST /api/wallet/gift`) — (A5)**
    - **جديد `GET /api/wallet/gifts`:** يرجع كتالوج الهدايا الرسمي ومبالغه المعتمدة من الخادم (`SERVER_GIFT_CATALOG`).
+   - **محدث:** حُذف `GET /api/wallet/gifts` قبل الإطلاق: لم يكن هناك تطبيق أقدم يستدعيه، وكان يعيد الأسعار بدون خصم الرتبة بينما الشحن يخصمها. الكتالوج الحالي `GET /api/gifts`.
    - **محدث `POST /api/wallet/gift`:** يتجاهل الخادم `coinsCost` القادم من العميل ما لم يطابق سعر الكتالوج؛ ويرفض `400 UNKNOWN_GIFT_ID` أو `400 GIFT_PRICE_MISMATCH`. كما يُقيَّد `POST /api/wallet/spend` بقائمة `ALLOWED_CLIENT_SPEND_ENTRY_TYPES` (`MATCH_SPEND`, `CALL_MINUTE_CHARGE`, `BOOST_PROFILE`) ويرفض `GIFT_SENT`.
 2. **تقسيم العمولات وإيرادات المنصة + إعدادات الاقتصاد العالمية (A2 & R-4)**
    - **جديد `GET /api/admin/economy/config` و`PUT /api/admin/economy/config` (أدمن فقط):** إدارة نسب العمولة العالمية للمضيف والوكيل بحيث `hostCommissionPercent ∈ [10, 75]` و`agentCommissionPercent ∈ [5, 50]` و`host + agent <= 85` (بقاء `platform >= 15%`).
