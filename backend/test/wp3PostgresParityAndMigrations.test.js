@@ -1414,6 +1414,17 @@ function createStatefulPgHarness() {
     // SELECT *, and nothing in this file marks or clears a pending mirror. The real round trip is
     // underageLockMirror.test.js against Postgres.
     if (q.includes('ADD COLUMN IF NOT EXISTS underage_lock_pending_ms')) return { rowCount: 0, rows: [] };
+    // Migration 040 adds the report threshold's device record, the device ban and the appeal. The
+    // harness models none of those tables, so the DDL is accepted rather than applied; the threshold,
+    // the pair-shaped device mark and the appeal are covered against real Postgres in
+    // reportThresholdBan.test.js.
+    if (q.includes('moderation_device_bans') || q.includes('moderation_appeals') || q.includes('CREATE TABLE IF NOT EXISTS user_devices')) {
+      return { rowCount: 0, rows: [] };
+    }
+    // The threshold count, run on every report filing now: this harness holds no report rows, so the
+    // count is zero and no ban follows.
+    if (q.includes('count(DISTINCT reporter_uid)')) return { rowCount: 1, rows: [{ n: 0 }] };
+    if (q.includes('INSERT INTO user_devices')) return { rowCount: 1, rows: [] };
     // Migration 035 adds the column that says a revocation mark is still owed: the ledger has the
     // revocation, the mirror the rules read does not. The harness accepts the ALTER rather than
     // applying it. It does not model the column's value: harness user rows are snake_case plain

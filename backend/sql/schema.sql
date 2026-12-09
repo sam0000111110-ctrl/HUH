@@ -565,3 +565,45 @@ ALTER TABLE ledger_holds
 -- fresh database built from it must match a freshly migrated one, and backend/test/schemaDrift.test.js
 -- fails when the two disagree.
 -- =====================================================================
+
+-- 040: the report threshold, the device record it needs, the ban it applies, and the appeal that
+-- is the only way back. The comments in migrations/040 carry the reasoning.
+CREATE INDEX IF NOT EXISTS idx_moderation_reports_target_created
+    ON moderation_reports (target_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_devices (
+    device_hash TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    last_seen_ms BIGINT NOT NULL,
+    PRIMARY KEY (device_hash, uid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_devices_uid ON user_devices (uid);
+
+CREATE TABLE IF NOT EXISTS moderation_device_bans (
+    device_hash TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    report_id TEXT,
+    banned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    lifted_at TIMESTAMPTZ,
+    lifted_by TEXT,
+    PRIMARY KEY (device_hash, uid)
+);
+
+CREATE TABLE IF NOT EXISTS moderation_appeals (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'REPORT_THRESHOLD_BAN',
+    statement TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    decided_at TIMESTAMPTZ,
+    decided_by TEXT,
+    decision_note TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_moderation_appeals_status ON moderation_appeals (status, created_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_moderation_appeals_open_per_uid
+    ON moderation_appeals (uid) WHERE status = 'PENDING';
