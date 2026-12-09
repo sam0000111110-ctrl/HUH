@@ -66,6 +66,10 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 `ADMIN_API_KEY` with `x-admin-key` and `x-admin-actor-uid` is a shared secret plus an allowlist, not a session, and the configured map is an allowlist rather than a rank: it says which uid the key may name, while the ledger says what that uid is. So before `ALLOW_ADMIN_API_KEY_IN_PROD=true`, the actor uid must already hold an admin role in the ledger, one of two ways: it signs in once through the app while `ADMIN_UIDS`/`ADMIN_ROLE_MAP` names it, which adopts that role a single time and leaves an audit row, or an existing super admin sets the role on the account. Until then every key request is refused with `403`, correct secret and allowed IP included, and a role taken away in the ledger takes the key's access away with it.
 
+### A deletion is refused within one gate TTL, not instantly, across instances
+
+The account gate caches the user row per process for 10 seconds (`backend/src/accountGate.js`). The delete route clears that cache in the process that served it, so the deleting instance refuses the very next request. A second instance can still answer `200` on `/api/auth/sync` for up to 10 seconds after a deletion, because its own cache is warm. This is accepted, not fixed: the window is bounded, it closes on its own, and the first money call is refused either way. Making it zero across instances is a different change - a revoked-at value the gate compares on read, the shape #770 uses - and would be its own decision.
+
 ## 2. The database
 
 `backend/migrations/` is the authoritative schema: a deploy applies those files in order, and nothing else. `backend/sql/schema.sql` is the parity reference - one file that describes the same database - and it is not what a deploy runs. The two must match: `backend/test/schemaDrift.test.js` fails when a table, column or index exists in one and not the other, so drift shows up in review instead of on a fresh database.
