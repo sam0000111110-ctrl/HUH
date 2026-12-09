@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
+import { objectPathFromDownloadUrl } from './signedMediaUrl.js';
 
 /**
  * Why a sample is not coverage. A sample that no provider annotated still carries a verdict, and
@@ -33,6 +34,82 @@ const LIKELIHOOD_SCORE = Object.freeze({
   LIKELY: 0.78,
   VERY_LIKELY: 0.96
 });
+
+// What a frame may be. The sampler sends JPEG, and the other two are what a browser or an older
+// client could send; anything else is not an image the provider can annotate.
+const IMAGE_SIGNATURES = [
+  { name: 'jpeg', test: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  {
+    name: 'png',
+    test: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  },
+  {
+    name: 'webp',
+    test: (b) =>
+      b.length > 12 &&
+      b.subarray(0, 4).toString('latin1') === 'RIFF' &&
+      b.subarray(8, 12).toString('latin1') === 'WEBP'
+  }
+];
+
+/**
+ * Bounds what the server will look at before it looks at it.
+ *
+ * The route authenticates the caller, not the content: an `imageUrl` from the body is fetched by the
+ * provider from wherever it points, and a base64 string is decoded and sent as an image whatever it
+ * actually is. So a URL has to be an object in the app's own bucket - a caller cannot make our
+ * moderation budget fetch a page of their choosing - and an uploaded payload has to be a real image
+ * within a size ceiling. The real fix is a frame captured server-side (LiveKit egress), which is the
+ * follow-up this rule holds the line until.
+ */
+export function assertSampleImagePayload({
+  imageUrl = null,
+  imageBase64 = null,
+  bucket = '',
+  env = process.env,
+  maxBytes = 1_048_576
+} = {}) {
+  const url = String(imageUrl || '').trim();
+  if (url) {
+    // The bucket is the server's own storage bucket, passed by the caller that knows it (the admin
+    // bridge) or taken from the environment - never anything the client supplied.
+    const projectId = String(env.FIREBASE_PROJECT_ID || '').trim();
+    const ownBucket = String(bucket || env.FIREBASE_STORAGE_BUCKET || (projectId ? `${projectId}.appspot.com` : '')).trim();
+    // Both shapes the app's own objects come in: a Firebase download URL and a virtual-hosted
+    // signed GCS URL (what the chat-media gate signs for the provider). Anything else, including
+    // another project's bucket, returns '' and is refused.
+    const objectPath = objectPathFromDownloadUrl(url, ownBucket);
+    if (!ownBucket || !objectPath) {
+      throw new CallEngineError(
+        'IMAGE_URL_NOT_ALLOWED',
+        'عنوان الصورة يجب أن يكون ملفاً داخل مساحة تخزين التطبيق نفسها',
+        400
+      );
+    }
+  }
+  const raw = String(imageBase64 || '').trim();
+  if (!raw) return { byteLength: 0, kind: null };
+  const payload = raw.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, '');
+  if (!payload || !/^[A-Za-z0-9+/=\s]+$/.test(payload)) {
+    throw new CallEngineError('INVALID_IMAGE_PAYLOAD', 'محتوى الصورة ليس ترميز base64 صالحاً', 400);
+  }
+  const bytes = Buffer.from(payload, 'base64');
+  if (bytes.length === 0) {
+    throw new CallEngineError('INVALID_IMAGE_PAYLOAD', 'محتوى الصورة فارغ', 400);
+  }
+  if (bytes.length > maxBytes) {
+    throw new CallEngineError(
+      'INVALID_IMAGE_PAYLOAD',
+      `حجم الصورة يتجاوز الحد المسموح (${maxBytes} بايت)`,
+      400
+    );
+  }
+  const kind = IMAGE_SIGNATURES.find((sig) => sig.test(bytes))?.name || null;
+  if (!kind) {
+    throw new CallEngineError('INVALID_IMAGE_PAYLOAD', 'المحتوى ليس صورة JPEG أو PNG أو WebP', 400);
+  }
+  return { byteLength: bytes.length, kind };
+}
 
 const PROHIBITED_TEXT_SIGNALS = [
   'nude', 'nudity', 'porn', 'xxx', 'explicit_nsfw', 'sexual_act',
@@ -293,6 +370,12 @@ export class ModerationService {
       Number(env.MODERATION_DAILY_MAX_SAMPLES_PER_ACCOUNT ?? 200)
     );
     this.sampleIntervalSeconds = Math.max(10, Number(env.MODERATION_SAMPLE_INTERVAL_SEC ?? 45));
+    // A frame the app sends is a downscaled JPEG well under this. The ceiling is the service's own,
+    // not the route's body limit, so a larger body limit later cannot silently widen it.
+    this.maxImageBytes = Math.max(1024, Number(env.MODERATION_SAMPLE_MAX_IMAGE_BYTES ?? 1_048_576));
+    // The bucket a frame URL has to live in. Callers that know the deployment's bucket (the admin
+    // bridge) pass it per call; this is the fallback for anything else.
+    this.defaultImageBucket = String(env.FIREBASE_STORAGE_BUCKET || '').trim();
   }
 
   async evaluateAndRecordSample({
@@ -304,6 +387,8 @@ export class ModerationService {
     imageUrl = null,
     textContent = '',
     clientSignalHint = null,
+    // The server's own storage bucket, for the URL rule below. Supplied by the caller that knows it.
+    imageBucket = null,
     allowTermination = false,
     // Extra facts for the queue row: ids and verdicts the admin screen needs. Never an image, a URL
     // or a payload, which is why anything that looks like one is dropped instead of shown.
@@ -312,6 +397,17 @@ export class ModerationService {
     if (!userUid) {
       throw new CallEngineError('MISSING_UID', 'معرف المستخدم مطلوب للفحص الآلي', 400);
     }
+
+    // What the caller supplied, bounded before anything is fetched or decoded: a URL outside the
+    // app's own bucket and a payload that is not a real image are both refused here, before the
+    // budget is touched and before the provider sees anything.
+    assertSampleImagePayload({
+      imageUrl,
+      imageBase64,
+      bucket: imageBucket || this.defaultImageBucket,
+      env: this.env,
+      maxBytes: this.maxImageBytes
+    });
 
     const nowMs = this.now();
     const dayKey = new Date(nowMs).toISOString().slice(0, 10);

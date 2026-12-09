@@ -9,6 +9,10 @@ import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
+// A real 1x1 PNG: the sample route now refuses a payload that is not an image.
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+
 const BASE_ENV = {
   LIVEKIT_URL: 'wss://livekit.test.invalid',
   LIVEKIT_API_KEY: 'lk_key',
@@ -85,13 +89,13 @@ test('a second frame inside the interval answers from the last verdict and never
   const srv = await boot({ moderationProvider: provider });
   try {
     const streamId = goLive(srv.realtimeEngine, 'host_1');
-    const first = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    const first = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(first.status, 201);
     assert.equal(provider.calls.length, 1, 'the first frame is checked');
 
     // Same stream, 5 seconds later: the published interval is 45 seconds.
     srv.nowMsRef.value += 5_000;
-    const second = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZTI=' });
+    const second = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(second.status, 200);
     assert.equal(second.json.cached, true, 'the answer is the last verdict, not a new sample');
     assert.equal(second.json.sample.status, first.json.sample.status);
@@ -109,7 +113,7 @@ test('a second frame inside the interval answers from the last verdict and never
 
     // Past the interval the next frame is checked again.
     srv.nowMsRef.value += 46_000;
-    const third = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZTM=' });
+    const third = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(third.status, 201);
     assert.equal(provider.calls.length, 2, 'a frame past the interval is checked');
     const afterThird = srv.realtimeEngine.getModerationWatchSnapshot();
@@ -151,15 +155,15 @@ test('an account past its own daily allowance falls back, and another account st
   });
   try {
     const streamId = goLive(srv.realtimeEngine, 'host_1');
-    const first = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZnJhbWVfMQ==' });
+    const first = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(first.status, 201);
     srv.nowMsRef.value += 46_000;
-    const second = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZnJhbWVfMg==' });
+    const second = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(second.status, 201);
     assert.equal(provider.calls.length, 2);
 
     srv.nowMsRef.value += 46_000;
-    const third = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZnJhbWVfMw==' });
+    const third = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(third.status, 201);
     assert.equal(provider.calls.length, 2, 'the account past its allowance does not reach the provider');
     assert.equal(third.json.fallbackReason, 'ACCOUNT_MODERATION_SAMPLE_CAP_REACHED');
@@ -168,7 +172,7 @@ test('an account past its own daily allowance falls back, and another account st
 
     // The point of the per-account allowance: the next account is unaffected.
     const otherStream = goLive(srv.realtimeEngine, 'host_2');
-    const other = await postSample(srv, 'host_2', { streamId: otherStream, imageBase64: 'ZnJhbWVfNA==' });
+    const other = await postSample(srv, 'host_2', { streamId: otherStream, imageBase64: PNG_1X1 });
     assert.equal(other.status, 201);
     assert.equal(other.json.fallbackReason, null);
     assert.equal(other.json.sample.status, 'CLEAN');
@@ -220,7 +224,7 @@ test('a frame the local heuristic scored is not coverage, and the room says why'
   try {
     const streamId = goLive(srv.realtimeEngine, 'host_1');
     srv.nowMsRef.value += 60_000;
-    const frame = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    const frame = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(frame.status, 201);
     assert.equal(frame.json.countedAsCoverage, false);
     assert.equal(frame.json.coverageReason, 'unverified_key_unset');
@@ -257,7 +261,7 @@ test('a real provider annotation clears the reason and counts the room as sample
   const srv = await boot({ moderationProvider: provider });
   try {
     const streamId = goLive(srv.realtimeEngine, 'host_1');
-    const res = await postSample(srv, 'host_1', { streamId, imageBase64: 'ZmFrZV9mcmFtZQ==' });
+    const res = await postSample(srv, 'host_1', { streamId, imageBase64: PNG_1X1 });
     assert.equal(res.status, 201);
     assert.equal(res.json.countedAsCoverage, true);
     assert.equal(res.json.coverageReason, null);

@@ -1724,6 +1724,8 @@ export function createCallServer({
           sampleType: body.sampleType || 'STREAM_FRAME',
           imageBase64: body.imageBase64 || null,
           imageUrl: body.imageUrl || null,
+          // The URL rule compares against the deployment's own bucket, not anything in the body.
+          imageBucket: typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : null,
           textContent: body.textContent || '',
           clientSignalHint: body.clientSignalHint || null,
           // Only the host's own sampler can end the broadcast on a verdict. A viewer's sample is
