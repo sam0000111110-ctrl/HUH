@@ -230,6 +230,26 @@ jobs:
       - name: Unit tests
         if: steps.app_changed.outputs.changed == 'true'
         run: ./gradlew :app:testDebugUnitTest --no-daemon --build-cache
+      # The step above proves the task ran, not which tests it ran. Gradle prints nothing for a
+      # passing test at this log level, and the JUnit XML it writes under app/build/test-results is
+      # thrown away with the runner, so "the suite is green" and "this test executed and held" read
+      # the same in the log - and a class that compiled and ran zero tests reads the same as both.
+      # These two steps separate them: the artifact keeps the XML after the log rotates, and the
+      # report names every class that ran and fails when a class ran nothing or a required class has
+      # no result at all. Both run on failure too, because a red is exactly when the evidence matters.
+      - name: Unit test results (artifact, kept even when a test fails)
+        if: always() && steps.app_changed.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest
+          if-no-files-found: warn
+      - name: Which unit tests ran
+        if: always() && steps.app_changed.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/unit-test-report.py app/build/test-results/testDebugUnitTest \
+            --require com.example.ui.screens.AccountDeletedGateTest
       # Room exports the schema from the entities during the build. If that regenerated file
       # differs from the committed one, the entities changed and nobody re-exported, so every
       # future migration would be written against a stale baseline.
