@@ -131,6 +131,28 @@ class AyerDatabaseMigrationTest {
         )
     }
 
+    /**
+     * The comparison is only meaningful if the JSON came from the committed schema directory: a
+     * copy under `build/` is regenerated from the current entities, so it would declare columns no
+     * migration creates and fail a migration that is correct.
+     */
+    @Test
+    fun theSchemasComeFromTheCommittedDirectory() {
+        val root = schemaRoot()
+        val versions = schemaVersionsOnDisk()
+        println("Room schemas read from $root: versions $versions")
+
+        assertTrue(
+            "the migration test read its schemas from $root, which is not the committed " +
+                "app/schemas/$SCHEMA_DIR",
+            root.invariantSeparatorsPath.endsWith("app/schemas/$SCHEMA_DIR"),
+        )
+        assertTrue(
+            "no Room schema JSON was found under $root; versions found: $versions",
+            versions.isNotEmpty(),
+        )
+    }
+
     /** Builds the `from` database from its exported schema, migrates it, and hands over the result. */
     private fun withMigratedDatabase(
         migration: Migration,
@@ -179,7 +201,13 @@ class AyerDatabaseMigrationTest {
             for (field in entity.getJSONArray("fields").objects()) {
                 val column = field.getString("columnName")
                 val found = actual[column]
-                    ?: throw AssertionError("$context: column $table.$column is missing after the migration")
+                    ?: throw AssertionError(
+                        "$context: column $table.$column is missing after the migration; " +
+                            "the schema under ${schemaRoot()} declares " +
+                            "${entity.getJSONArray("fields").objects().map { it.getString("columnName") }} " +
+                            "and the migrated database has ${actual.keys}. A schema file rewritten " +
+                            "by the build against an unchanged @Database version reads exactly like this",
+                    )
                 assertEquals(
                     "$context: column $table.$column has the wrong type",
                     field.getString("affinity").uppercase(),
