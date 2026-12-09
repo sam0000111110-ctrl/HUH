@@ -628,6 +628,10 @@ test('WP-4 B4: Automated moderation sampling auto-stops violating stream, enforc
     assert.equal(sample1.json.streamEnded, false);
     assert.ok(srv.realtimeEngine.getStream(streamId1));
 
+    // Frames for one stream are paced by the server now (45s), so the second frame has to be a
+    // later one; the verdicts and the spend are what this test is about.
+    srv.nowMsRef.value += 46_000;
+
     // Sample 2: BLOCKED -> auto-terminates Stream 1 + creates AUTO_MODERATION_BLOCK report ($0.004 spent)
     nextVerdict = MODERATION_STATUS.BLOCKED;
     const sample2 = await api(srv.baseUrl, 'POST', '/api/moderation/samples', 'u:stream_host_1', {
@@ -706,6 +710,7 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
     underageDeviceLocks: new Map(),
     moderationSamples: new Map(),
     moderationDailyUsage: new Map(),
+    moderationDailyUsageByUser: new Map(),
     audits: []
   };
 
@@ -808,6 +813,10 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
         if (host_commission_percent !== null) u.host_commission_percent = host_commission_percent;
         return { rowCount: 1, rows: [{ ...u }] };
       }
+      if (q.startsWith('SELECT * FROM moderation_daily_usage_by_user WHERE day_key = $1 AND user_uid = $2')) {
+        const r = db.moderationDailyUsageByUser.get(`${params[0]}:${params[1]}`);
+        return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
+      }
       if (q.startsWith('SELECT * FROM moderation_daily_usage WHERE day_key = $1')) {
         const r = db.moderationDailyUsage.get(params[0]);
         return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
@@ -817,6 +826,14 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
         const row = { id, stream_id, user_uid, sample_type, provider, status, risk_score, labels_json, estimated_cost_usd, action_taken, details, reviewer_uid: null, created_at: new Date().toISOString(), reviewed_at: null };
         db.moderationSamples.set(id, row);
         return { rowCount: 1, rows: [{ ...row }] };
+      }
+      if (q.startsWith('INSERT INTO moderation_daily_usage_by_user')) {
+        const [day_key, user_uid, cost] = params;
+        const key = `${day_key}:${user_uid}`;
+        const cur = db.moderationDailyUsageByUser.get(key) || { day_key, user_uid, sample_count: 0, estimated_cost_usd: 0 };
+        cur.sample_count += 1; cur.estimated_cost_usd += Number(cost || 0);
+        db.moderationDailyUsageByUser.set(key, cur);
+        return { rowCount: 1, rows: [] };
       }
       if (q.startsWith('INSERT INTO moderation_daily_usage')) {
         const [day_key, cost] = params;

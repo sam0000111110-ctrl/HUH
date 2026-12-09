@@ -197,6 +197,7 @@ function createStatefulPgHarness() {
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS status') ||
       q.includes('CREATE TABLE IF NOT EXISTS underage_device_locks') ||
       q.includes('CREATE TABLE IF NOT EXISTS moderation_samples') ||
+      q.includes('CREATE TABLE IF NOT EXISTS moderation_daily_usage_by_user') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS chat_id') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS message_id') ||
       q.includes('ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS priority') ||

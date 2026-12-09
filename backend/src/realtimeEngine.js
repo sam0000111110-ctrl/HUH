@@ -560,6 +560,10 @@ export class RealtimeBroadcastAndMatchEngine {
       // a frame, so the server counts what actually arrives instead of trusting that sampling
       // started. `moderationDegraded` is set by sweepUnsampledStreams and cleared by a sample.
       moderationSampleCount: 0,
+      // Frames that arrived and were answered from this caller's own last verdict. Separate from
+      // the sample count, because a replayed answer scored nothing, and separate from the unscored
+      // count, because that one means a provider never annotated it.
+      moderationCachedFrameCount: 0,
       lastModerationSampleAtMs: null,
       moderationDegraded: false,
       viewerUids: new Set([hostUid]),
@@ -680,14 +684,85 @@ export class RealtimeBroadcastAndMatchEngine {
    * never sends one runs unmoderated while every screen implies it is covered, and nothing told
    * anyone. This is the fact the watch below reads.
    */
-  noteModerationSample(streamId) {
+  noteModerationSample(streamId, uid = null, sample = null) {
     const stream = this.streams.get(String(streamId || ''));
     if (!stream || stream.status !== 'LIVE') return false;
+    const callerUid = String(uid || '');
     stream.moderationSampleCount = (stream.moderationSampleCount || 0) + 1;
     stream.lastModerationSampleAtMs = this.now();
+    // A provider annotated this one, so whatever the last unscored frame said no longer applies.
+    stream.moderationCoverageReason = null;
+    if (sample && sample.id && callerUid) {
+      // The slot a frame inside the interval is answered from belongs to the caller that sent it.
+      // One per caller, never one per stream: answering the host with a viewer's verdict means the
+      // host's own content is never inspected while the room reads as covered.
+      if (!(stream.lastModerationSampleByUid instanceof Map)) {
+        stream.lastModerationSampleByUid = new Map();
+      }
+      stream.lastModerationSampleByUid.set(callerUid, {
+        id: sample.id,
+        status: sample.status,
+        labels: Array.isArray(sample.labels) ? [...sample.labels] : [],
+        provider: sample.provider,
+        atMs: stream.lastModerationSampleAtMs
+      });
+    }
     // Sampling resumed: the room is checked again, so a later silence is a new episode.
     stream.moderationDegraded = false;
     return true;
+  }
+
+  /**
+   * Records a frame that arrived but was not scored by a provider, and why (H163).
+   *
+   * The frame still counts as traffic - the host's sampler is working - but it is not coverage, so
+   * it must not clear the unsampled flag. What it does do is give the sweep something to say: a room
+   * whose frames are all answered by the local heuristic is a deployment with no provider key, which
+   * is a different fault from a room that sends nothing at all.
+   */
+  noteModerationCachedFrame(streamId) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') return false;
+    stream.moderationCachedFrameCount = (stream.moderationCachedFrameCount || 0) + 1;
+    stream.lastModerationFrameAtMs = this.now();
+    return true;
+  }
+
+  /**
+   * Records a frame the server answered from the caller's own last verdict instead of scoring it.
+   *
+   * A replayed answer is not a sample and not a scored frame, so it bumps neither of those counts -
+   * but a frame did arrive. Without this counter a room whose host posts every five seconds reads
+   * `framesReceived: 0, sampleCount: 1`, and an operator cannot tell "nothing arrived" from
+   * "everything arrived and was replayed" (H163).
+   */
+  noteModerationUnscored(streamId, reason) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') return false;
+    stream.moderationFrameCount = (stream.moderationFrameCount || 0) + 1;
+    stream.lastModerationFrameAtMs = this.now();
+    stream.moderationCoverageReason = String(reason || 'unscored');
+    return true;
+  }
+
+  /**
+   * The last sample a provider actually scored, when it is still inside [intervalMs].
+   *
+   * The sampling interval is published to the client, so until the server holds it too the only
+   * pacing a stream's frames get is the client's own timer - and a caller that ignores it can spend
+   * the shared daily budget as fast as the route accepts frames.
+   */
+  lastModerationSampleWithin(streamId, uid, intervalMs) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || !(stream.lastModerationSampleByUid instanceof Map)) return null;
+    const slot = stream.lastModerationSampleByUid.get(String(uid || ''));
+    if (!slot) return null;
+    const atMs = Number(slot.atMs);
+    const age = this.now() - atMs;
+    if (!Number.isFinite(age) || age < 0) return null;
+    if (age >= Math.max(0, Number(intervalMs) || 0)) return null;
+    const { id, status, labels, provider } = slot;
+    return { atMs, sample: { id, status, labels: [...labels], provider } };
   }
 
   /**
@@ -719,7 +794,11 @@ export class RealtimeBroadcastAndMatchEngine {
           ? stream.lastModerationSampleAtMs
           : null,
         unsampledForMs: now - last,
-        sampleCount: stream.moderationSampleCount || 0
+        sampleCount: stream.moderationSampleCount || 0,
+        // null means no frame arrived at all; a reason means frames arrived and were not scored.
+        coverageReason: stream.moderationCoverageReason || null,
+        framesReceived: stream.moderationFrameCount || 0,
+        cachedFrames: stream.moderationCachedFrameCount || 0
       });
     }
     return degraded;
@@ -744,6 +823,9 @@ export class RealtimeBroadcastAndMatchEngine {
         startedAtMs: stream.startedAtMs,
         lastSampleAtMs: last,
         sampleCount: stream.moderationSampleCount || 0,
+        coverageReason: stream.moderationCoverageReason || null,
+        framesReceived: stream.moderationFrameCount || 0,
+        cachedFrames: stream.moderationCachedFrameCount || 0,
         sampled: last !== null,
         degraded: stream.moderationDegraded === true,
         msSinceLastSample: now - (last ?? stream.startedAtMs)
