@@ -26,22 +26,35 @@ test('a gate read that passes no email keeps the stored one, verified', { skip, 
     await admin.query(`CREATE DATABASE ${name}`);
     pool = new pg.Pool({ connectionString: freshUrl.toString(), max: 4 });
     await runMigrations(pool);
-    // DIAGNOSTIC (temporary): record every statement that touches users, with its parameters, and
-    // the row at each step, so the CI log shows what the database actually ran instead of what the
-    // source reads like.
+    // DIAGNOSTIC (temporary): record every statement that touches users, with its parameters, on both
+    // the pool and the transaction clients, so the CI log shows what the database actually ran.
     const logged = [];
+    const note = (text, params) => {
+      if (/users/i.test(String(text))) logged.push({ sql: String(text).replace(/\s+/g, ' ').slice(0, 1200), params });
+    };
     const loggedPool = {
-      query: async (text, params) => {
-        const res = await pool.query(text, params);
-        if (/\busers\b/i.test(String(text))) logged.push({ sql: String(text).replace(/\s+/g, ' ').slice(0, 600), params });
-        return res;
+      query: async (text, params) => { const r = await pool.query(text, params); note(text, params); return r; },
+      connect: async () => {
+        const c = await pool.connect();
+        return {
+          query: async (text, params) => { const r = await c.query(text, params); note(text, params); return r; },
+          release: () => c.release()
+        };
       },
       end: () => pool.end()
     };
     const store = new PostgresLedgerStore({ pool: loggedPool, env: { NODE_ENV: 'test' } });
+    const dump = async (label) => {
+      const r = await pool.query('SELECT email, email_verified, deleted_at, phone_number, updated_at FROM users WHERE uid = $1', ['email_user']);
+      console.log('DIAG', label, JSON.stringify(r.rows[0] || null));
+    };
+    const trig = await pool.query("SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relname='users' AND NOT t.tgisinternal");
+    console.log('DIAG version', JSON.stringify((await pool.query('SELECT version()')).rows[0]));
+    console.log('DIAG users triggers', JSON.stringify(trig.rows));
 
     await store.ensureUser({ uid: 'email_user', displayName: 'E', email: 'kept@example.com', emailVerified: true });
     const before = await pool.query('SELECT email, email_verified FROM users WHERE uid = $1', ['email_user']);
+    await dump('after ensureUser');
     assert.equal(before.rows[0].email, 'kept@example.com');
     assert.equal(before.rows[0].email_verified, true);
 
@@ -49,10 +62,9 @@ test('a gate read that passes no email keeps the stored one, verified', { skip, 
     // supplies an email.
     await store.getUserGateState('email_user');
     const afterGate = await pool.query('SELECT email, email_verified FROM users WHERE uid = $1', ['email_user']);
-    if (afterGate.rows[0].email !== 'kept@example.com') {
-      console.log('DIAG row after gate:', JSON.stringify(afterGate.rows[0]));
-      for (const entry of logged) console.log('DIAG sql:', entry.sql, 'params:', JSON.stringify(entry.params));
-    }
+    await dump('after gate read');
+    for (const entry of logged) console.log('DIAG sql:', entry.sql, '|| params:', JSON.stringify(entry.params));
+    logged.length = 0;
     assert.equal(afterGate.rows[0].email, 'kept@example.com', 'the gate read must not erase the address');
     assert.equal(afterGate.rows[0].email_verified, true, 'and must not leave a verified flag on an empty value');
 
