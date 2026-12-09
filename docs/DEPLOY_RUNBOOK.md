@@ -69,6 +69,9 @@ One more is required in effect: a moderation provider. The server refuses produc
 ### A deletion is refused within one gate TTL, not instantly, across instances
 
 The account gate caches the user row per process for 10 seconds (`backend/src/accountGate.js`). The delete route clears that cache in the process that served it, so the deleting instance refuses the very next request. A second instance can still answer `200` on `/api/auth/sync` for up to 10 seconds after a deletion, because its own cache is warm. This is accepted, not fixed: the window is bounded, it closes on its own, and the first money call is refused either way. Making it zero across instances is a different change - a revoked-at value the gate compares on read, the shape #770 uses - and would be its own decision.
+### A ban's revocation mark is written a minute ahead of this server's clock
+
+The mark (`accessRevokedAtMs` on the user document) is compared by the Firestore rules with the token's own `auth_time`, which Google mints. The two clocks are never identical, so the mark is written a minute in the future: a server running behind Google would otherwise leave a token minted just before a ban readable, which fails in the security direction. The cost is that a token minted in the minute after a ban is refused as well, which is right for a revoked account, and re-activation clears the field so nobody stays locked out.
 
 ## 2. The database
 
