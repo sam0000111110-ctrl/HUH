@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     display_name TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL DEFAULT '',
     phone_number TEXT NOT NULL DEFAULT '',
+    phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     photo_url TEXT,
     bio TEXT NOT NULL DEFAULT '',
     country TEXT NOT NULL DEFAULT '',

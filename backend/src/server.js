@@ -1156,11 +1156,18 @@ export function createCallServer({
       // ==========================================================
       if (method === 'POST' && pathname === '/api/auth/sync') {
         const body = await readJsonBody(req);
+        // The token's verified claims win over anything the body posted, and a body value is stored
+        // with its flag false: the phone and the email used to be whatever the client said, and a
+        // super admin's badge list showed a typed number as if it were proved.
+        const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
+        const verifiedEmail = user.emailVerified === true && user.email ? user.email : '';
         await activeLedger.ensureUser({
           uid: user.uid,
           displayName: body.displayName || user.name || '',
-          email: body.email || user.email || '',
-          phoneNumber: body.phoneNumber || ''
+          email: verifiedEmail || body.email || user.email || '',
+          emailVerified: Boolean(verifiedEmail),
+          phoneNumber: verifiedPhone || body.phoneNumber || '',
+          phoneVerified: Boolean(verifiedPhone)
         });
         const summary = await activeLedger.getWalletSummary(user.uid, 50);
         // The ledger is the authority on what an account may do and the token's claim is a mirror of

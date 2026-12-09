@@ -224,6 +224,8 @@ function createStatefulPgHarness() {
     }
     if (
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number') ||
+      q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified') ||
+      q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified') ||
       q.includes('CREATE TABLE IF NOT EXISTS badge_levels') ||
       q.includes('CREATE TABLE IF NOT EXISTS broadcaster_stats') ||
       q.includes('CREATE TABLE IF NOT EXISTS broadcast_sessions')
@@ -410,13 +412,14 @@ function createStatefulPgHarness() {
     }
 
     // Users
-    if (q.startsWith('INSERT INTO users (uid, display_name, email, phone_number, referral_code, is_admin, admin_role)')) {
-      const [uid, display_name, email, phone_number, referral_code, is_admin, admin_role] = params;
+    if (q.startsWith('INSERT INTO users (uid, display_name, email, email_verified, phone_number, phone_verified, referral_code, is_admin, admin_role)')) {
+      const [uid, display_name, email, email_verified, phone_number, phone_verified, referral_code, is_admin, admin_role] = params;
       if (!state.users.has(uid)) {
         state.users.set(uid, {
           uid,
           display_name,
           email,
+          email_verified: Boolean(email_verified),
           photo_url: null,
           bio: '',
           country: '',
@@ -441,6 +444,7 @@ function createStatefulPgHarness() {
           agency_id: '',
           agency_name: '',
           phone_number: phone_number || '',
+          phone_verified: Boolean(phone_verified),
           referral_code,
           profile_visibility: 'PUBLIC',
           direct_message_permission: 'EVERYONE',
@@ -451,8 +455,8 @@ function createStatefulPgHarness() {
       } else {
         const u = state.users.get(uid);
         if (!u.display_name && display_name) u.display_name = display_name;
-        if (!u.email && email) u.email = email;
-        if (phone_number) u.phone_number = phone_number;
+        if (email && email !== u.email) { u.email = email; u.email_verified = Boolean(email_verified); }
+        if (phone_number && phone_number !== u.phone_number) { u.phone_number = phone_number; u.phone_verified = Boolean(phone_verified); }
       }
       return { rowCount: 1, rows: [] };
     }
