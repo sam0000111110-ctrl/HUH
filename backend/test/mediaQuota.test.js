@@ -132,6 +132,36 @@ test('flagging twice leaves one open report, and deletion off leaves the objects
   assert.deepEqual(calls.del, [], 'nothing deleted while deletion is off');
 });
 
+test('a deleted object leaves its message honest, so the read refuses instead of signing a dead URL', async () => {
+  // The media route signs the object path without asking Storage whether the object is still there,
+  // so a message whose bytes the sweep deleted would keep handing out URLs that 404. The takedown
+  // path already marks the message; the sweep has to mark it the same way, and this is the
+  // precondition for turning MEDIA_QUOTA_DELETE on at all.
+  const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+  const { fetchImpl, calls } = fakeBucket({
+    objects: [
+      obj('private_chats/a_b/a/m_old.jpg', 10, '2026-12-01T00:00:00Z'),
+      obj('private_chats/a_b/a/m_new.jpg', 10, '2026-12-02T00:00:00Z')
+    ]
+  });
+  const writes = [];
+  const writingBridge = {
+    ...bridge,
+    setDocument: async ({ path, fields }) => {
+      writes.push({ path, fields });
+      return { configured: true, ok: true };
+    }
+  };
+  const summary = await runMediaQuotaSweep({
+    adminBridge: writingBridge, ledger: store, fetchImpl, maxObjects: 1, maxBytes: 1e9, deleteEnabled: true
+  });
+  assert.deepEqual(calls.del, ['private_chats/a_b/a/m_old.jpg'], 'the oldest object is the one deleted');
+  assert.equal(summary.marked, 1, 'one message was marked');
+  assert.deepEqual(writes, [
+    { path: 'private_chats/a_b/messages/m_old', fields: { mediaRemovedByModeration: true } }
+  ]);
+});
+
 test('deletion is off by default: the sweep flags an over-quota account and removes nothing', async () => {
   const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
   const { fetchImpl, calls } = fakeBucket({

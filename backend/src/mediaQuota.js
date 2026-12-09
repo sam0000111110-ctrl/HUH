@@ -27,6 +27,25 @@ export function accountForObject(name) {
   return chatId && uid ? uid : '';
 }
 
+/**
+ * The message a chat media object belongs to, or null.
+ *
+ * The file is named after the message (`private_chats/{chatId}/{uid}/{messageId}.{ext}`), which is
+ * what `chatScopedMediaPath` relies on to stop one message being pointed at another's bytes, so the
+ * path names the message without a query. `paid_media/` is deliberately not here: those bytes are
+ * released by the paid flow and the protected document is its record, so a quota deletion of paid
+ * media is a refund question and not this pass's to answer.
+ */
+export function chatMessageForObject(name) {
+  const parts = String(name || '').split('/');
+  if (parts.length !== 4) return null;
+  const [prefix, chatId, uid, file] = parts;
+  if (prefix !== 'private_chats' || !chatId || !uid) return null;
+  const dot = String(file).indexOf('.');
+  if (dot <= 0) return null;
+  return { chatId, messageId: String(file).slice(0, dot) };
+}
+
 /** Objects and bytes per account, with the objects kept so a deletion plan can be made. */
 export function tallyByAccount(items) {
   const accounts = new Map();
@@ -103,7 +122,7 @@ export async function runMediaQuotaSweep({
   maxDeletesPerAccount = 200,
   now = () => Date.now()
 } = {}) {
-  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, flagged: 0, flaggedUids: [], errors: [] };
+  const empty = { ok: false, accounts: 0, overQuota: 0, deleted: 0, deletedBytes: 0, marked: 0, flagged: 0, flaggedUids: [], errors: [] };
   const bucket = typeof adminBridge?.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
   if (!bucket) return { ...empty, reason: 'NO_STORAGE_BUCKET' };
   let accessToken;
@@ -129,6 +148,7 @@ export async function runMediaQuotaSweep({
   let deleted = 0;
   let deletedBytes = 0;
   let flagged = 0;
+  let marked = 0;
   const flaggedUids = [];
   const errors = [];
 
@@ -149,6 +169,21 @@ export async function runMediaQuotaSweep({
         if (res.ok || res.status === 404) {
           accountDeleted += 1;
           accountBytes += item.bytes;
+          // The bytes are gone, so the message that points at them must stop claiming they are there:
+          // the media route refuses on this flag, and without it the message keeps handing out signed
+          // URLs that 404. Deletion is off by default; this is the precondition for turning it on.
+          const target = chatMessageForObject(item.name);
+          if (target && typeof adminBridge.setDocument === 'function') {
+            try {
+              await adminBridge.setDocument({
+                path: `private_chats/${target.chatId}/messages/${target.messageId}`,
+                fields: { mediaRemovedByModeration: true }
+              });
+              marked += 1;
+            } catch (err) {
+              errors.push({ name: item.name, error: err?.message || 'MARK_FAILED' });
+            }
+          }
         } else {
           errors.push({ name: item.name, status: res.status });
         }
@@ -184,6 +219,7 @@ export async function runMediaQuotaSweep({
     overQuota,
     deleted,
     deletedBytes,
+    marked,
     deleteEnabled,
     flagged,
     flaggedUids,
