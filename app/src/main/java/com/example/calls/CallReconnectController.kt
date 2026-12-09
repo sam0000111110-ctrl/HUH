@@ -24,8 +24,14 @@ import kotlinx.coroutines.launch
 class CallReconnectController(
   private val plan: CallRecoveryPlan,
   private val maxAttempts: Int,
-  private val rejoin: suspend (callId: String) -> Boolean,
+  private val rejoin: suspend (callId: String) -> CallRejoinOutcome,
   private val onExhausted: (reason: String) -> Unit,
+  /**
+   * Called with the server's code when a refusal is terminal, before the ladder reports exhaustion.
+   * The caller publishes the state from it, so the screen and the call end learn the same thing at
+   * the same moment instead of the state still saying "trying" after the ladder gave up.
+   */
+  private val onTerminal: (code: String?) -> Unit = {},
   private val clock: () -> Long = System::currentTimeMillis,
   private val tickMs: Long = 1_000L,
   private val delayFn: suspend (Long) -> Unit = { delay(it) },
@@ -60,15 +66,25 @@ class CallReconnectController(
               if (attempts >= maxAttempts.coerceAtLeast(1)) continue
               attempts += 1
               log("recovery attempt $attempts for $callId at step $step")
-              val rejoined = try {
+              val outcome = try {
                 rejoin(callId)
               } catch (t: Throwable) {
                 // A rejoin that throws is a failed attempt, never a failed call.
                 log("rejoin threw for $callId: ${t.message}")
-                false
+                CallRejoinOutcome.Refused(null)
               }
-              if (rejoined) {
+              if (outcome is CallRejoinOutcome.Joined) {
                 job = null
+                return@launch
+              }
+              // A refusal the server will repeat is not worth the rest of the attempts: the ladder
+              // stops on the first terminal code instead of spending its budget on it.
+              val code = (outcome as CallRejoinOutcome.Refused).code
+              if (LiveConnectionRules.isTerminalRetryCode(code)) {
+                log("recovery stopped for $callId: the server refused with $code")
+                job = null
+                onTerminal(code)
+                onExhausted(REASON_TERMINAL)
                 return@launch
               }
               failures += 1
@@ -107,5 +123,11 @@ class CallReconnectController(
      * of a call can be explained afterwards without guessing.
      */
     const val REASON_EXHAUSTED = "RECOVERY_EXHAUSTED"
+
+    /**
+     * The reason reported when the server refused in a way another attempt cannot get past, such as
+     * a room this account may not enter or a call that has already ended.
+     */
+    const val REASON_TERMINAL = "RECOVERY_TERMINAL_REFUSAL"
   }
 }

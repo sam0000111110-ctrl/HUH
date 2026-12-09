@@ -4,6 +4,8 @@ import android.util.Log
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
+import retrofit2.Response
 
 /**
  * A fresh LiveKit token for a call this device is already on.
@@ -14,30 +16,53 @@ import kotlinx.coroutines.tasks.await
  * too; nothing called either. This is the caller, used only by the recovery ladder
  * (`recoveryLadder` on).
  *
- * Returns null on any failure, and never throws: a call must not fail because a token could not be
- * fetched. The ladder counts null as a failed attempt.
+ * A refusal keeps the server's own error code. The code is the difference between "the call is over,
+ * stop offering a retry" and "the network failed, try again", and the message beside it is prose for
+ * a person, so nothing here reads the prose. Never throws: a call must not fail because a token
+ * could not be fetched.
  */
 object CallReconnectSource {
   private const val TAG = "CallReconnectSource"
 
-  suspend fun fetch(callId: String): Pair<String, String>? {
-    if (callId.isBlank()) return null
+  suspend fun fetch(callId: String): CallReconnectResult {
+    if (callId.isBlank()) return CallReconnectResult.Refused(null)
     val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
     val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
-    if (!allowed) return null
+    if (!allowed) return CallReconnectResult.Refused(null)
     return try {
       val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-      if (idToken.isNullOrBlank()) return null
+      if (idToken.isNullOrBlank()) return CallReconnectResult.Refused(null)
       val response = CallBackendApi.create(baseUrl).getReconnectToken("Bearer $idToken", callId)
       val body = response.body()
       if (!response.isSuccessful || body == null) {
-        Log.w(TAG, "reconnect token refused for $callId: http-${response.code()}")
-        return null
+        val code = errorCode(response)
+        Log.w(TAG, "reconnect token refused for $callId: http-${response.code()} ${code ?: "no code"}")
+        return CallReconnectResult.Refused(code)
       }
-      body.livekitUrl to body.token
+      CallReconnectResult.Token(body.livekitUrl, body.token)
     } catch (t: Throwable) {
       Log.w(TAG, "reconnect token failed for $callId: ${t.message}")
-      null
+      CallReconnectResult.Refused(null)
     }
   }
+
+  /**
+   * The server's error code from a refused answer, or null when it sent none. `server.js` answers a
+   * refusal as `{ "error": "STREAM_NOT_FOUND", "message": "..." }`, so the code is read from the
+   * field that carries it and never guessed from the text.
+   */
+  private fun errorCode(response: Response<*>): String? {
+    val raw = runCatching { response.errorBody()?.string().orEmpty() }.getOrDefault("")
+    if (raw.isBlank()) return null
+    val code = runCatching { JSONObject(raw).optString("error") }.getOrNull().orEmpty()
+    return code.trim().uppercase().takeIf { it.isNotEmpty() }
+  }
+}
+
+/** What a token fetch came back with: a way back, or the server's code for why not. */
+sealed interface CallReconnectResult {
+  data class Token(val livekitUrl: String, val token: String) : CallReconnectResult
+
+  /** [code] is the server's error code, or null when the request never reached it. */
+  data class Refused(val code: String?) : CallReconnectResult
 }

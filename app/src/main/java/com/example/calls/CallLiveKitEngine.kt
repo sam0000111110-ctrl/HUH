@@ -62,6 +62,20 @@ class CallLiveKitEngine(private val appContext: Context) {
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
+    /**
+     * The one state a screen renders. `isConnected` stays for the callers that already read it,
+     * but a boolean cannot say why a room ended or whether a retry can work, and a viewer whose
+     * token expired had nothing at all to read.
+     */
+    private val _connectionState = MutableStateFlow<LiveConnectionState>(LiveConnectionState.Idle)
+    val connectionState: StateFlow<LiveConnectionState> = _connectionState.asStateFlow()
+    private var connectionRole = LiveConnectionRole.SUBSCRIBER
+    private var lastRejoin: (suspend (String) -> CallRejoinOutcome)? = null
+    private var lastRejoinKey = ""
+    private var serverEndReason: String? = null
+    private var connectTimeoutJob: Job? = null
+    private var reconnectAttempts = 0
+
     fun initRenderer(renderer: TextureViewRenderer) {
         try {
             room?.initVideoRenderer(renderer)
@@ -89,14 +103,36 @@ class CallLiveKitEngine(private val appContext: Context) {
          * What to do when the SDK's own reconnect gives up: fetch a fresh token and rejoin. Only
          * used when `recoveryLadder` is on; with the flag off this is never called and the call
          * path is exactly what it was. Null means "this caller has no way to rejoin".
+         *
+         * A refusal comes back as [CallRejoinOutcome.Refused] carrying the server's error code, so a
+         * stream that no longer exists is not reported as a connection that failed.
          */
-        rejoin: (suspend (String) -> Boolean)? = null
+        rejoin: (suspend (String) -> CallRejoinOutcome)? = null
     ): Boolean {
         if (livekitUrl.isBlank() || token.isBlank()) {
             return false
         }
 
         disconnect()
+        // What a screen reads from here on: connecting, then connected or an honest disconnect.
+        connectionRole = if (publishMedia) LiveConnectionRole.PUBLISHER else LiveConnectionRole.SUBSCRIBER
+        // A rejoin closure with no key can fetch nothing, so it is not a way back: keeping it would
+        // let retry() report a network failure and offer a button that can never succeed.
+        val key = LiveConnectionRules.rejoinKey(callId, rejoin != null, CallRecoveryRuntime.isEnabled())
+        lastRejoin = if (key != null) rejoin else null
+        lastRejoinKey = key ?: ""
+        serverEndReason = null
+        reconnectAttempts = 0
+        _connectionState.value = LiveConnectionState.Connecting(
+            System.currentTimeMillis() + LiveConnectionRules.CONNECT_TIMEOUT_MS
+        )
+        connectTimeoutJob?.cancel()
+        connectTimeoutJob = scope.launch {
+            delay(LiveConnectionRules.CONNECT_TIMEOUT_MS)
+            if (_connectionState.value is LiveConnectionState.Connecting) {
+                _connectionState.value = LiveConnectionRules.connectTimedOut(lastRejoin != null)
+            }
+        }
 
         return try {
             val createdRoom = LiveKit.create(
@@ -112,6 +148,8 @@ class CallLiveKitEngine(private val appContext: Context) {
                 createdRoom.events.events.collect { event ->
                     when (event) {
                         is RoomEvent.Reconnecting -> {
+                            reconnectAttempts += 1
+                            _connectionState.value = LiveConnectionState.Reconnecting(reconnectAttempts)
                             // The ladder only observes and logs while the flag is off.
                             telemetryCallId?.let { CallRecoveryRuntime.start(it) }
                             // With the flag on it also acts: the stages become rejoin attempts, so a
@@ -122,6 +160,19 @@ class CallLiveKitEngine(private val appContext: Context) {
                                     plan = CallRecoveryPlan(config.recovery, config.stateMachine.rejoinWindowMs),
                                     maxAttempts = config.recovery.maxAttempts,
                                     rejoin = rejoin,
+                                    // The state and the caller are told the same thing at the same
+                                    // moment: a terminal refusal leaves a terminal state, not a
+                                    // Reconnecting one the ladder has already given up on.
+                                    onTerminal = { code ->
+                                        val result = LiveConnectionRules.retryResult(
+                                            ok = false,
+                                            failureCode = code,
+                                            serverEndedReason = serverEndReason,
+                                            role = connectionRole
+                                        )
+                                        _isConnected.value = result.isConnected
+                                        _connectionState.value = result.state
+                                    },
                                     onExhausted = { reason -> onDisconnected(reason) }
                                 ).also { reconnectController = it }
                                 controller.start(scope, callId)
@@ -131,12 +182,20 @@ class CallLiveKitEngine(private val appContext: Context) {
                         is RoomEvent.Reconnected -> {
                             reconnectController?.cancel()
                             CallRecoveryRuntime.noteReconnected()
+                            reconnectAttempts = 0
+                            _connectionState.value = LiveConnectionState.Connected(connectionRole)
                             onReconnected()
                         }
                         is RoomEvent.Disconnected -> {
                             reconnectController?.cancel()
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
+                            // A stream the server ended is not retried: the room is gone on purpose.
+                            _connectionState.value = LiveConnectionRules.disconnected(
+                                event.error?.message,
+                                serverEndReason,
+                                lastRejoin != null
+                            )
                             onDisconnected(event.error?.message)
                         }
                         is RoomEvent.ParticipantDisconnected -> {
@@ -185,6 +244,9 @@ class CallLiveKitEngine(private val appContext: Context) {
 
             createdRoom.connect(url = livekitUrl, token = token)
             _isConnected.value = true
+            connectTimeoutJob?.cancel()
+            connectTimeoutJob = null
+            _connectionState.value = LiveConnectionState.Connected(connectionRole)
 
             if (publishMedia) {
                 createdRoom.localParticipant.setMicrophoneEnabled(true)
@@ -293,6 +355,11 @@ class CallLiveKitEngine(private val appContext: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
             disconnect()
+            _connectionState.value = LiveConnectionState.Disconnected(
+                LiveDisconnectReason.CONNECT_FAILED,
+                canRetry = lastRejoin != null,
+                detail = t.message
+            )
             onDisconnected(t.message)
             false
         }
@@ -314,6 +381,8 @@ class CallLiveKitEngine(private val appContext: Context) {
         return try {
             current.connect(url = livekitUrl, token = token)
             _isConnected.value = true
+            reconnectAttempts = 0
+            _connectionState.value = LiveConnectionState.Connected(connectionRole)
             current.localParticipant.setMicrophoneEnabled(true)
             current.localParticipant.setCameraEnabled(enableVideo)
             val publication = current.localParticipant.getTrackPublication(Track.Source.CAMERA)
@@ -321,8 +390,84 @@ class CallLiveKitEngine(private val appContext: Context) {
             true
         } catch (t: Throwable) {
             Log.w(TAG, "rejoin failed: ${t.message}")
+            _connectionState.value = LiveConnectionState.Disconnected(
+                LiveConnectionRules.classifyDisconnect(t.message),
+                canRetry = lastRejoin != null,
+                detail = t.message
+            )
             false
         }
+    }
+
+    /**
+     * The server says this stream is over: a moderator ended it, or the host did. There is nothing
+     * to retry, and the screen must leave the room instead of holding a frozen frame.
+     *
+     * This is the app's end of the takedown fix: a moderation confirmation now really closes the
+     * LiveKit room, so the SDK also reports the disconnect on its own, and this call covers the
+     * case where the app learns from an answer first.
+     */
+    fun noteServerStreamEnded(reason: String? = null) {
+        serverEndReason = reason ?: "ended"
+        // Both sources of truth move together. Leaving the boolean true while the state says
+        // Disconnected is exactly the drift this type exists to remove, even though nothing in the
+        // app reads the boolean today.
+        _isConnected.value = false
+        _connectionState.value = LiveConnectionRules.serverEnded(serverEndReason)
+    }
+
+    /**
+     * Try the room again on a fresh token.
+     *
+     * The `rejoin` closure the caller passed to [connect] is what fetches one, so a screen needs
+     * nothing but this call; false means there is no way back and the state stays disconnected. A
+     * refusal that carries the server's code for a stream or call that is gone leaves a state that
+     * is not retryable, so the screen stops offering a button that cannot work. The state moves to
+     * [LiveConnectionState.Reconnecting] while the attempt runs, so a screen can show it without
+     * tracking a second flag.
+     */
+    suspend fun retry(): Boolean {
+        // No rejoin closure means this connection was never given a way back. Nothing was attempted,
+        // so this is not a failed retry and the state is left exactly as it was.
+        val rejoin = lastRejoin ?: run {
+            Log.i(TAG, "retry skipped: this connection has no rejoin closure")
+            return false
+        }
+        if (_connectionState.value is LiveConnectionState.Connected) return true
+        reconnectAttempts += 1
+        _connectionState.value = LiveConnectionState.Reconnecting(reconnectAttempts)
+        // The server's own code on a refusal, when it sent one. A closure that throws or never
+        // reaches the server leaves this null, which is a failure worth retrying.
+        var refusedCode: String? = null
+        val ok = try {
+            when (val outcome = rejoin(lastRejoinKey)) {
+                is CallRejoinOutcome.Joined -> true
+                is CallRejoinOutcome.Refused -> {
+                    refusedCode = outcome.code
+                    false
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "retry failed: ${t.message}")
+            false
+        }
+        // A refused token for a stream that is over is the stream ending, not the network failing.
+        // That holds whether or not noteServerStreamEnded was ever called on this connection.
+        // Both sources of truth are decided together and written in the same order
+        // noteServerStreamEnded uses on the way out. A failed retry that ran after a successful
+        // connect used to leave the boolean true while the state said disconnected.
+        val result = LiveConnectionRules.retryResult(
+            ok = ok,
+            failureCode = refusedCode,
+            serverEndedReason = serverEndReason,
+            role = connectionRole
+        )
+        _isConnected.value = result.isConnected
+        _connectionState.value = result.state
+        if (ok) {
+            reconnectAttempts = 0
+        }
+        return ok
     }
 
     suspend fun setMicrophoneMuted(muted: Boolean) {
@@ -387,6 +532,10 @@ class CallLiveKitEngine(private val appContext: Context) {
     }
 
     fun disconnect() {
+        connectTimeoutJob?.cancel()
+        connectTimeoutJob = null
+        serverEndReason = null
+        _connectionState.value = LiveConnectionState.Idle
         eventJob?.cancel()
         eventJob = null
         reconnectController?.cancel()
