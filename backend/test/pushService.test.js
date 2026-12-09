@@ -620,6 +620,55 @@ test('the composite index the fallback query needs is declared', async () => {
   assert.ok(match, 'messages: senderId ASC + timestamp DESC must be declared, or the fallback query fails in production');
 });
 
+test('a phone whose clock runs two minutes fast still gets its notification', async () => {
+  // The client stamps the message with its own device clock. #704 put the recency window on both
+  // branches with a 60 second future tolerance, so a device a minute or two ahead was refused on
+  // every notification it sent, and the field symptom is "notifications stopped" with 409s in the
+  // log. Two minutes fast is ordinary skew and must notify; the replay guard still needs a ceiling.
+  const ahead = Date.now() + 2 * 60 * 1000;
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_ahead': { senderId: 'alice', recipientId: 'bob', text: 'hi', timestamp: ahead }
+    }
+  });
+  try {
+    const byId = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_ahead'
+    });
+    assert.equal(byId.status, 200, 'a clock two minutes fast is skew, not a replay');
+    assert.equal(byId.json.notified, true);
+    const byFallback = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', text: 'hi'
+    });
+    assert.equal(byFallback.status, 200, 'the id-less path accepts the same skew');
+    assert.equal(byFallback.json.notified, true);
+    assert.equal(srv.pushService.calls.chat.length, 2, 'both paths rang the phone');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a message dated more than five minutes in the future is still refused', async () => {
+  // The other side of the tolerance: a timestamp far enough ahead is not a clock, it is a replay
+  // being staged, and it stays refused.
+  const future = Date.now() + 6 * 60 * 1000;
+  const srv = await startServer({
+    documents: {
+      'private_chats/alice_bob/messages/m_future': { senderId: 'alice', recipientId: 'bob', text: 'hi', timestamp: future }
+    }
+  });
+  try {
+    const res = await api(srv.baseUrl, 'POST', '/api/push/chat-notify', 'u:alice', {
+      recipientUid: 'bob', chatId: 'alice_bob', messageId: 'm_future'
+    });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error, 'MESSAGE_TOO_OLD');
+    assert.equal(srv.pushService.calls.chat.length, 0, 'nothing is pushed');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('one stored message rings the phone once, however many times it is pushed at', async () => {
   const srv = await startServer({
     documents: {

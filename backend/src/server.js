@@ -2670,8 +2670,14 @@ export function createCallServer({
         // One recency window for both branches. It used to guard only the id-less fallback, so a
         // client that always sends a message id skipped it and could re-push an old message.
         const CHAT_NOTIFY_RECENCY_WINDOW_MS = 2 * 60 * 1000;
+        // How far a sender's clock may run ahead before its timestamp stops being credible. The client
+        // stamps the message with its own device clock, and a single minute of tolerance refused every
+        // notification from a phone a minute or two fast, which reads in the field as notifications
+        // being broken. Five minutes covers ordinary skew; past that the timestamp is a replay being
+        // staged, and it stays refused.
+        const CHAT_NOTIFY_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
         const nowMs = Date.now();
-        const isStale = (sentAtMs) => !(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_RECENCY_WINDOW_MS || sentAtMs - nowMs > 60_000;
+        const isStale = (sentAtMs) => !(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_RECENCY_WINDOW_MS || sentAtMs - nowMs > CHAT_NOTIFY_FUTURE_TOLERANCE_MS;
         const messageId = String(body.messageId || '').trim();
         let storedMessage = null;
         if (messageId) {
