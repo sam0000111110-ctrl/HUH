@@ -68,6 +68,11 @@
       "collectionGroup": "unlocks",
       "queryScope": "COLLECTION_GROUP",
       "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [{ "fieldPath": "unlockRevokePendingState", "order": "ASCENDING" }]
     }
   ],
   "fieldOverrides": []
