@@ -45,46 +45,168 @@ function backendSources() {
     .map((file) => ({ file: `backend/src/${file}`, text: readFileSync(join(dir, file), 'utf8') }));
 }
 
+/** The argument-list ranges of every `querySubcollectionPaths(...)` call in one file. */
+function subcollectionRanges(text) {
+  const ranges = [];
+  const needle = 'querySubcollectionPaths(';
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(needle, from);
+    if (at === -1) break;
+    let depth = 1;
+    let i = at + needle.length;
+    for (; i < text.length && depth > 0; i += 1) {
+      if (text[i] === '(') depth += 1;
+      else if (text[i] === ')') depth -= 1;
+    }
+    ranges.push([at, i]);
+    from = i;
+  }
+  return ranges;
+}
+
 /**
- * Every collection-group query in backend/src, with the file and line it came from.
+ * A value written as a literal in any of the three quoting styles, or as a CONSTANT name.
+ *
+ * One fragment for every field, so no field can be left single-quote-only: `orderByFieldPath` and
+ * `orderDirection` were, and a double-quoted pair then read as a two-field query that matched the
+ * single-field index - a green guard over a query that would answer FAILED_PRECONDITION.
+ *
+ * Four capture groups per value: single, double, template literal, then the constant name. The
+ * backreference form the first version used tied the second literal's quote to the first one's, so
+ * mixed quoting inside one call did not parse at all.
+ */
+const valuePattern = (constantSuffix) => `(?:'([^']*)'|"([^"]*)"|\`([^\`]*)\`|([A-Z][A-Z0-9_]*${constantSuffix}))`;
+
+/** The literal or the constant's value, or null when a constant name is not declared anywhere. */
+function valueOf(m, base, constants) {
+  const literal = m[base] ?? m[base + 1] ?? m[base + 2];
+  if (literal !== undefined) return literal;
+  const constant = m[base + 3];
+  return constant ? constants.get(constant) : null;
+}
+
+/**
+ * Every collection-group query in the given sources, with the file and line it came from.
  * A `collectionId`/`fieldPath` pair handed to querySubcollectionPaths is skipped: it reads one
  * account's own subcollection, which Firestore serves from the automatic indexes.
  */
-function backendCollectionGroupQueries() {
-  const sources = backendSources();
+function backendCollectionGroupQueries(sources = backendSources()) {
   const texts = sources.map((s) => s.text);
   const collections = constantMap(texts, /const\s+([A-Z][A-Z0-9_]*_COLLECTION)\s*=\s*'([^']+)'/g);
   const fields = constantMap(texts, /const\s+([A-Z][A-Z0-9_]*_FIELD)\s*=\s*'([^']+)'/g);
-  const pair = /collectionId:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_COLLECTION))\s*,\s*fieldPath:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_FIELD))/g;
+  const pair = new RegExp(
+    `collectionId:\\s*${valuePattern('_COLLECTION')}\\s*,\\s*fieldPath:\\s*${valuePattern('_FIELD')}`,
+    'g'
+  );
+  const orderBy = new RegExp(`orderByFieldPath:\\s*${valuePattern('_FIELD')}`);
+  const direction = new RegExp(`orderDirection:\\s*${valuePattern('')}`);
   const out = [];
   for (const { file, text } of sources) {
     const lineOf = (index) => text.slice(0, index).split('\n').length;
+    const subcollection = subcollectionRanges(text);
     for (const m of text.matchAll(pair)) {
       const where = `${file}:${lineOf(m.index)}`;
-      const collection = m[1] || collections.get(m[2]);
-      const field = m[3] || fields.get(m[4]);
-      assert.ok(collection, `unknown collection constant ${m[2]} in ${where}`);
-      assert.ok(field, `unknown field constant ${m[4]} in ${where}`);
-      const before = text.slice(Math.max(0, m.index - 400), m.index);
-      if (before.includes('querySubcollectionPaths(')) continue;
-      const after = text.slice(m.index, m.index + 500);
-      const orderMatch = after.match(/orderByFieldPath:\s*(?:'([^']+)'|([A-Z][A-Z0-9_]*_FIELD))/);
-      if (orderMatch && !orderMatch[1] && !fields.get(orderMatch[2])) {
-        assert.fail(`unknown order constant ${orderMatch[2]} in ${where}`);
+      const collectionName = m[4];
+      const fieldName = m[8];
+      const collection = valueOf(m, 1, collections);
+      const field = valueOf(m, 5, fields);
+      assert.ok(collection, `unknown collection constant ${collectionName} in ${where}`);
+      assert.ok(field, `unknown field constant ${fieldName} in ${where}`);
+      // The pair is a subcollection read only when it sits inside a querySubcollectionPaths(...)
+      // call, so the call's own argument list is what is checked, not a window of characters
+      // around it: an unrelated call in the same window used to skip a real collection-group query.
+      if (subcollection.some(([start, end]) => m.index >= start && m.index < end)) continue;
+      // The order belongs to the same call, so the window stops at the next pair rather than after
+      // a fixed number of characters: a fixed window reached into the call below and hid a missing
+      // composite index by reading its neighbour's order.
+      const nextPair = text.indexOf('collectionId:', m.index + 1);
+      const after = text.slice(m.index, nextPair === -1 ? text.length : nextPair);
+      const orderMatch = after.match(orderBy);
+      const orderValue = orderMatch ? valueOf(orderMatch, 1, fields) : null;
+      if (orderMatch && !orderValue) {
+        assert.fail(`unknown order constant ${orderMatch[4]} in ${where}`);
       }
-      const directionMatch = after.match(/orderDirection:\s*'([A-Z]+)'/);
+      const directionMatch = after.match(direction);
+      const directionValue = directionMatch ? valueOf(directionMatch, 1, new Map()) : null;
       out.push({
         collection,
         collectionGroup: collection,
         field,
-        order: orderMatch ? orderMatch[1] || fields.get(orderMatch[2]) : null,
-        direction: directionMatch ? directionMatch[1] : 'ASCENDING',
+        order: orderValue,
+        direction: directionValue ? String(directionValue).toUpperCase() : 'ASCENDING',
         scope: 'COLLECTION_GROUP',
         where
       });
     }
   }
   return out;
+}
+
+/**
+ * Every `collectionId:` in backend/src, matched or not.
+ *
+ * The parser can only fail on a shape it understands. A query written in a style it does not
+ * understand is not reported at all, so the count is what makes the guard fail closed: every
+ * occurrence must either be parsed as a query or be one of the named exceptions below. A new style
+ * then fails as "unparsed" instead of passing as "nothing to see".
+ */
+const COLLECTION_ID_EXCEPTIONS = [
+  {
+    where: 'backend/src/contentRetention.js',
+    line: 'collectionId: failure.collectionId,',
+    why: 'not a query: this writes the failed collection\'s name into a retry row so the scrub can finish later'
+  },
+  {
+    where: 'backend/src/accountDocuments.js',
+    line: 'collectionId: `users/${safeUid}/${sub}`,',
+    why: 'listDocuments over one account\'s own subcollection: no fieldPath, served by the automatic indexes'
+  },
+  {
+    where: 'backend/src/friendCleanup.js',
+    line: 'collectionId: `users/${safeUid}/friends`,',
+    why: 'listDocuments over one account\'s own subcollection: no fieldPath, served by the automatic indexes'
+  },
+  {
+    where: 'backend/src/firebaseAdminBridge.js',
+    line: "return this.customTransport('firestore:listDocuments', { collectionId: collection, fieldPaths, pageSize, pageToken });",
+    why: 'the bridge\'s own listDocuments call, fieldPaths plural: a document listing, not a query'
+  },
+  {
+    where: 'backend/src/identityScrub.js',
+    line: 'collectionId: IDENTITY_SCRUB_COLLECTION,',
+    why: 'the same listDocuments shape as the bridge call, fieldPaths plural'
+  },
+  {
+    where: 'backend/src/firebaseAdminBridge.js',
+    line: "from: [{ collectionId: 'messages' }],",
+    why: 'a raw structuredQuery inside one chat document (COLLECTION scope), served by messages [senderId ASC, timestamp DESC]'
+  },
+  {
+    where: 'backend/src/contentRetention.js',
+    line: '*             queryFailures: Array<{ collectionId: string, fieldPath: string, reason: string, error: string }> }}',
+    why: 'a JSDoc type, not a query'
+  }
+];
+
+function collectionIdAudit(sources = backendSources()) {
+  const texts = sources.map((s) => s.text);
+  const pair = new RegExp(
+    `collectionId:\\s*${valuePattern('_COLLECTION')}\\s*,\\s*fieldPath:\\s*${valuePattern('_FIELD')}`,
+    'g'
+  );
+  const matched = [];
+  const unparsed = [];
+  for (const { file, text } of sources) {
+    const lines = text.split('\n');
+    const matchedLines = new Set([...text.matchAll(pair)].map((m) => text.slice(0, m.index).split('\n').length));
+    for (const m of text.matchAll(/collectionId:/g)) {
+      const line = text.slice(0, m.index).split('\n').length;
+      if (matchedLines.has(line)) matched.push(`${file}:${line}`);
+      else unparsed.push({ where: file, line: lines[line - 1].trim(), at: `${file}:${line}` });
+    }
+  }
+  return { total: matched.length + unparsed.length, matched, unparsed };
 }
 
 function kotlinFiles(dir = join(repo, 'app', 'src')) {
@@ -200,4 +322,59 @@ test('the indexes file is wired into firebase.json', () => {
   const block = (firebase.firestore || []).find((f) => f.database === '(default)') || (firebase.firestore || [])[0];
   assert.ok(block, 'firebase.json has no firestore block');
   assert.equal(block.indexes, 'firestore.indexes.json');
+});
+
+test('every collectionId in backend/src is a parsed query or a named exception', () => {
+  const audit = collectionIdAudit();
+  assert.ok(audit.total >= 17, `expected to find the collectionId sites, found ${audit.total}`);
+  const unexpected = audit.unparsed.filter(
+    (site) => !COLLECTION_ID_EXCEPTIONS.some((exception) => exception.where === site.where && exception.line === site.line)
+  );
+  assert.deepEqual(
+    unexpected.map((site) => `${site.at} ${site.line}`),
+    [],
+    'a collectionId the guard cannot read is a query it is not checking: parse it, or name it as an exception with the reason it needs no composite index'
+  );
+  // The exceptions are a closed list: one that no longer matches a real line is a stale reason, and
+  // the next reader would trust it.
+  for (const exception of COLLECTION_ID_EXCEPTIONS) {
+    assert.ok(
+      audit.unparsed.some((site) => site.where === exception.where && site.line === exception.line),
+      `the exception for ${exception.where} no longer matches a line in the source`
+    );
+  }
+});
+
+test('the guard reads any quoting style, and fails closed on one it does not', () => {
+  const sources = [{
+    file: 'backend/src/probe.js',
+    text: [
+      'const PROBE_COLLECTION = \'unindexed\';',
+      'const PROBE_FIELD = \'firstField\';',
+      "queryCollectionGroup({ collectionId: 'unindexed', fieldPath: 'firstField', orderByFieldPath: 'createdAt', orderDirection: 'DESC' });",
+      'queryCollectionGroup({ collectionId: "unindexed", fieldPath: "secondField", orderByFieldPath: "createdAt", orderDirection: "DESC" });',
+      'queryCollectionGroup({ collectionId: `unindexed`, fieldPath: `thirdField`, orderByFieldPath: `createdAt`, orderDirection: `DESC` });'
+    ].join('\n')
+  }];
+  const queries = backendCollectionGroupQueries(sources);
+  assert.equal(queries.length, 3, 'all three quoting styles are read');
+  assert.deepEqual(queries.map((q) => q.field), ['firstField', 'secondField', 'thirdField']);
+  // A two-field query is not a one-field query: each of these needs a composite index that does not
+  // exist, and the single-field index must not satisfy it.
+  const missing = missingIndexes(queries);
+  assert.equal(missing.length, 3, `every quoting style is checked against the index file: ${JSON.stringify(missing)}`);
+  for (const query of queries) {
+    assert.equal(query.order, 'createdAt');
+    assert.equal(query.direction, 'DESC');
+  }
+
+  // A style the parser does not understand must be caught by the count, not pass as nothing to see.
+  const withUnknown = [{
+    file: 'backend/src/probe.js',
+    text: `${sources[0].text}\nqueryCollectionGroup({ collectionId: someCollectionVariable, fieldPath: 'fourthField' });`
+  }];
+  const audit = collectionIdAudit(withUnknown);
+  assert.equal(audit.total, 4);
+  assert.equal(audit.unparsed.length, 1, 'the unparsed site is reported instead of being skipped');
+  assert.match(audit.unparsed[0].line, /someCollectionVariable/);
 });
