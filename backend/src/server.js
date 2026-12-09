@@ -603,6 +603,10 @@ export function createCallServer({
   // person filing a real report will never come near it, and it is what makes "never refuse an
   // urgent report" safe to keep.
   const reportsLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_REPORTS_PER_MINUTE) || 10 });
+  // One stored message, one notification. The push service bounds how often a pair is notified, but
+  // nothing tied a notification to a specific message, so the same stored message could be pushed in
+  // a loop. The key is the message; the window is long because a message is never new twice.
+  const chatNotifyDedupe = new RateLimiter({ limit: 1, windowMs: 12 * 60 * 60 * 1000, maxKeys: 100000 });
   const moneyLimiter = createMoneyRateLimiter(env);
   const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
@@ -2586,7 +2590,11 @@ export function createCallServer({
         // the text still comes from a stored document the sender wrote. Two limits keep that from
         // becoming a replay: the sender must have a message in this chat at all, and that message
         // must be recent, so an old one cannot be re-pushed as a stream of notifications.
-        const CHAT_NOTIFY_FALLBACK_WINDOW_MS = 2 * 60 * 1000;
+        // One recency window for both branches. It used to guard only the id-less fallback, so a
+        // client that always sends a message id skipped it and could re-push an old message.
+        const CHAT_NOTIFY_RECENCY_WINDOW_MS = 2 * 60 * 1000;
+        const nowMs = Date.now();
+        const isStale = (sentAtMs) => !(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_RECENCY_WINDOW_MS || sentAtMs - nowMs > 60_000;
         const messageId = String(body.messageId || '').trim();
         let storedMessage = null;
         if (messageId) {
@@ -2599,6 +2607,7 @@ export function createCallServer({
               message: 'الرسالة غير موجودة'
             });
           }
+
         } else {
           // A failed lookup is not an empty chat. Firestore answers FAILED_PRECONDITION when the
           // composite index this query needs is missing, and folding that into "not found" made a
@@ -2625,9 +2634,7 @@ export function createCallServer({
               message: 'لا توجد رسالة حديثة لهذا المرسل في هذه المحادثة'
             });
           }
-          const sentAtMs = Number(candidate.fields?.timestamp || 0);
-          const nowMs = Date.now();
-          if (!(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_FALLBACK_WINDOW_MS || sentAtMs - nowMs > 60_000) {
+          if (isStale(Number(candidate.fields?.timestamp || 0))) {
             return sendJson(res, 409, {
               error: 'MESSAGE_TOO_OLD',
               message: 'آخر رسالة في هذه المحادثة ليست حديثة'
@@ -2640,6 +2647,21 @@ export function createCallServer({
             error: 'NOT_MESSAGE_SENDER',
             message: 'لا يمكن إرسال إشعار عن رسالة ليست لك'
           });
+        }
+        // The same recency window the fallback branch enforces, now on both branches: an old stored
+        // message cannot be re-pushed as a stream of notifications just because the client knows its
+        // id. It runs after the sender check, so a message that is not yours is still a plain 403.
+        if (isStale(Number(storedMessage.fields?.timestamp || 0))) {
+          return sendJson(res, 409, {
+            error: 'MESSAGE_TOO_OLD',
+            message: 'الرسالة قديمة ولا يمكن إرسال إشعار عنها'
+          });
+        }
+        // One notification per stored message, whatever the client sends at it. Idempotent on
+        // purpose: a repeat is not an error, it just does not ring the phone again.
+        const notifyKey = `chat_notify:${chatId}:${messageId || String(storedMessage.id || storedMessage.name || '') || String(storedMessage.fields?.timestamp || '')}`;
+        if (!chatNotifyDedupe.check(notifyKey).allowed) {
+          return sendJson(res, 200, { notified: false, reason: 'DUPLICATE_NOTIFICATION' });
         }
         const result = await push.notifyChatMessage({
           senderUid: user.uid,
