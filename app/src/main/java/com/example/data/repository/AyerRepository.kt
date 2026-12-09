@@ -1498,6 +1498,20 @@ open class AyerRepository(
         val newPriceCoins: Int
     ) : IllegalStateException(message)
 
+    /**
+     * The server refused a stage because the client asked out of order (409 STAGE_SEQUENCE).
+     *
+     * Nothing was charged on this tap. The body's `chargedStages` is the count already paid for the
+     * earlier stages, not a new charge, which is why this must be read before the charged branch:
+     * treating it as a charge without delivery told the buyer their coins had moved and offered a
+     * refund for a tap that charged nothing.
+     */
+    class PaidMediaStageOutOfSequence(
+        message: String,
+        val deliveredStage: Int,
+        val priceCoins: Int
+    ) : IllegalStateException(message)
+
     data class PaidMediaStageContract(
         val stagePrices: List<Int>? = null,
         val nextStagePriceCoins: Int? = null,
@@ -1548,16 +1562,14 @@ open class AyerRepository(
                 // that no longer exists and is refused for ever.
                 val newPriceCoins = body?.optInt("priceCoins", 0) ?: 0
                 Result.failure(
-                    when {
-                        code.equals("PRICE_CHANGED", ignoreCase = true) && newPriceCoins > 0 ->
-                            PaidMediaPriceChanged(message, newPriceCoins)
-                        // Two shapes on the wire: a staged image reports the stage it charged, and a
-                        // single-charge image reports the whole price with chargedStages 0. Both
-                        // mean the coins left, so both must reach the buyer as a charge that landed.
-                        chargedStages > 0 || chargedTotal > 0 ->
-                            PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
-                        else -> spendFailure(code, message) { context.getString(R.string.err_paid_content_payment_failed) }
-                    }
+                    paidMediaUnlockFailure(
+                        code = code,
+                        message = message,
+                        chargedStages = chargedStages,
+                        chargedTotal = chargedTotal,
+                        priceCoins = newPriceCoins,
+                        fallback = { context.getString(R.string.err_paid_content_payment_failed) }
+                    )
                 )
             }
         } catch (t: Throwable) {
@@ -2680,3 +2692,30 @@ internal fun nonWithdrawableEarningsTotal(
     subAgentsEarningsWithdrawableCoins: Int
 ): Int = (hostEarningsCoins - hostEarningsWithdrawableCoins).coerceAtLeast(0) +
     (subAgentsEarningsCoins - subAgentsEarningsWithdrawableCoins).coerceAtLeast(0)
+
+/**
+ * What a refused paid-media unlock means, from the body the server sent.
+ *
+ * The order matters. A price change is its own decision for the buyer. A stage-sequence refusal is
+ * a client-side ordering mistake: it carries `chargedStages` as the count already paid, and reading
+ * it as a fresh charge turns a refusal that charged nothing into "coins moved and the picture did
+ * not arrive", refund affordance included. Only after those two does a non-zero charge mean the
+ * server really did take coins and fail to deliver.
+ */
+internal fun paidMediaUnlockFailure(
+    code: String,
+    message: String,
+    chargedStages: Int,
+    chargedTotal: Int,
+    priceCoins: Int,
+    fallback: () -> String
+): Throwable = when {
+    code.equals("PRICE_CHANGED", ignoreCase = true) && priceCoins > 0 ->
+        AyerRepository.PaidMediaPriceChanged(message, priceCoins)
+    // Two shapes on the wire: a staged image reports the stage it charged, and a single-charge
+    // image reports the whole price with chargedStages 0. Both mean the coins left, so both must
+    // reach the buyer as a charge that landed.
+    chargedStages > 0 || chargedTotal > 0 ->
+        AyerRepository.PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
+    else -> spendFailure(code, message, fallback)
+}
