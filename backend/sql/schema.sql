@@ -381,6 +381,11 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- One stream end is one row: the writer inserts ON CONFLICT DO NOTHING against this (041).
+CREATE UNIQUE INDEX IF NOT EXISTS audit_logs_stream_ended_dedupe_key
+    ON audit_logs ((details->>'dedupeKey'))
+    WHERE action = 'STREAM_ENDED';
+
 -- WP5: broadcast badges (see migrations/005_broadcast_badges.sql)
 CREATE TABLE IF NOT EXISTS badge_levels (
     level INT PRIMARY KEY CHECK (level BETWEEN 1 AND 20),

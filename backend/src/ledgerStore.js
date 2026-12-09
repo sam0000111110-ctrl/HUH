@@ -6181,18 +6181,18 @@ export class PostgresLedgerStore {
     }
     return this._withTx(async (c) => {
       const key = dedupeKey ? String(dedupeKey) : `stream-ended:${target}`;
-      // Read-then-insert, as the takedown row does: two simultaneous ends of one stream could
-      // write two lines, which is a duplicate in a trail and not a second end.
-      const seen = await c.query(
-        `SELECT 1 FROM audit_logs WHERE action = 'STREAM_ENDED' AND details->>'dedupeKey' = $1 LIMIT 1`,
-        [key]
-      );
-      if (seen.rowCount > 0) return { ok: true, duplicate: true };
-      await c.query(
-        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'STREAM_ENDED',$2,$3)`,
+      // One insert, and the partial unique index (migration 041) decides what a duplicate is. A
+      // read-then-insert let two processes ending the same stream both see nothing and both write,
+      // so the trail could carry two lines for one end; the conflict is now resolved by the
+      // database, which is the only place it can be resolved once two transactions are involved.
+      const inserted = await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details)
+         VALUES ($1,'STREAM_ENDED',$2,$3)
+         ON CONFLICT ((details->>'dedupeKey')) WHERE action = 'STREAM_ENDED' DO NOTHING
+         RETURNING id`,
         [actor, target, JSON.stringify({ ...(details || {}), dedupeKey: key })]
       );
-      return { ok: true, duplicate: false };
+      return { ok: true, duplicate: inserted.rowCount === 0 };
     });
   }
 

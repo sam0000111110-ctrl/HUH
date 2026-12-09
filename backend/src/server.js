@@ -302,6 +302,18 @@ export function createCallServer({
     // one is a dead link in someone else's chat. Unset means the app offers no share action.
     shareBaseUrl: env.PUBLIC_SHARE_BASE_URL,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName),
+    // An end the engine performs on its own - a LiveKit webhook, or a host's previous broadcast
+    // replaced - returns nothing a route could write a trail from, so the engine says so here and
+    // the row is written by the same writer every other engine end uses. The ledger's dedupe key
+    // keeps one stream end to one row when a route ending races this.
+    onStreamEnded: async ({ stream, path }) => {
+      await auditEngineStreamEnd({
+        stream,
+        actorUid: stream?.endedByUid || 'system',
+        endedRole: stream?.endedByRole || 'SYSTEM',
+        path
+      });
+    },
     sessionRecorder: async (session) => {
       const store = await getLedger();
       const recorded = await store.recordBroadcastSession(session);
