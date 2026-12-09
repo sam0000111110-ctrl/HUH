@@ -216,11 +216,13 @@ export class LocalHeuristicModerationProvider {
         details: 'LOCAL_HEURISTIC_UNVERIFIED_EXTERNAL_KEY_UNSET'
       };
     }
+    // Nothing arrived to look at: no image and no prohibited text. Saying CLEAN here would put a
+    // verdict on a row that scored nothing, which is what makes an unchecked room read as checked.
     return {
       verdict: MODERATION_STATUS.CLEAN,
       riskScore: 0,
       labels: [],
-      details: 'LOCAL_HEURISTIC_CLEAN'
+      details: 'NO_IMAGE_PAYLOAD'
     };
   }
 }
@@ -268,6 +270,13 @@ export class ModerationService {
     this.provider = resolveModerationProvider({ env, fetchImpl, customProvider: provider });
     this.dailyBudgetUsd = Math.max(0, Number(env.MODERATION_DAILY_BUDGET_USD ?? 5));
     this.dailyMaxSamples = Math.max(1, Number(env.MODERATION_DAILY_MAX_SAMPLES ?? 3300));
+    // The cap above is one number for the whole day and every account shares it, so one account
+    // sending frames as fast as the route accepts them could spend it and leave every other live
+    // room unchecked for the rest of the day. Each account gets its own share as well.
+    this.dailyMaxSamplesPerAccount = Math.max(
+      1,
+      Number(env.MODERATION_DAILY_MAX_SAMPLES_PER_ACCOUNT ?? 200)
+    );
     this.sampleIntervalSeconds = Math.max(10, Number(env.MODERATION_SAMPLE_INTERVAL_SEC ?? 45));
   }
 
@@ -298,6 +307,11 @@ export class ModerationService {
       usage.sampleCount >= this.dailyMaxSamples ||
       (this.dailyBudgetUsd > 0 && estimatedCost > 0 && usage.estimatedCostUsd + estimatedCost > this.dailyBudgetUsd);
 
+    // The per-account share of the same cap. Counted only for samples a provider actually scored
+    // (see countedAsCoverage below), so an account cannot spend its allowance with empty frames.
+    const accountUsage = await ledger.getModerationDailyUsageForUser(dayKey, userUid);
+    const accountCapReached = accountUsage.sampleCount >= this.dailyMaxSamplesPerAccount;
+
     // Text the caller typed is never scored. The caller decides what it says, so a sample that
     // carried it could have any verdict its author wanted - including BLOCKED, which ends the
     // broadcast of whoever it named. A supplied text signal that matches a prohibited term can at
@@ -311,10 +325,12 @@ export class ModerationService {
     let billedCost = estimatedCost;
     let fallbackReason = null;
 
-    if (budgetExceeded) {
+    if (budgetExceeded || accountCapReached) {
       providerName = 'manual_fallback';
       billedCost = 0;
-      fallbackReason = 'DAILY_MODERATION_BUDGET_OR_SAMPLE_CAP_REACHED';
+      fallbackReason = budgetExceeded
+        ? 'DAILY_MODERATION_BUDGET_OR_SAMPLE_CAP_REACHED'
+        : 'ACCOUNT_MODERATION_SAMPLE_CAP_REACHED';
       result = {
         verdict: MODERATION_STATUS.PENDING_MANUAL_REVIEW,
         riskScore: 0.5,
@@ -341,6 +357,16 @@ export class ModerationService {
         };
       }
     }
+
+    // A sample is coverage only when a provider actually annotated something. A budget fallback, a
+    // provider error and a frame that carried no payload all reach the record as a verdict-shaped
+    // row, and counting one of them as coverage is how a room nothing is checking reads as checked.
+    const countedAsCoverage = Boolean(
+      !fallbackReason &&
+        providerName !== 'manual_fallback' &&
+        (imageBase64 || imageUrl) &&
+        String(result.details || '') !== 'NO_IMAGE_PAYLOAD'
+    );
 
     let status = result.verdict || MODERATION_STATUS.PENDING_MANUAL_REVIEW;
     const sampleId = `mod_${crypto.randomUUID()}`;
@@ -373,7 +399,7 @@ export class ModerationService {
       actionTaken,
       details: `${String(result.details || '')}${textDowngraded ? ';CALLER_TEXT_NOT_SCORED' : ''}${safeContext(sampleContext)}`.replace(/^;/, ''),
       dayKey,
-      incrementUsage: !budgetExceeded && !fallbackReason
+      incrementUsage: countedAsCoverage
     });
 
     return {
@@ -381,7 +407,9 @@ export class ModerationService {
       shouldTerminateStream,
       shouldQueueManualReview: status !== MODERATION_STATUS.CLEAN,
       fallbackReason,
+      countedAsCoverage,
       dailyUsage: await ledger.getModerationDailyUsage(dayKey),
+      accountDailyUsage: await ledger.getModerationDailyUsageForUser(dayKey, userUid),
       sampleIntervalSeconds: this.sampleIntervalSeconds
     };
   }

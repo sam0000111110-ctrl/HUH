@@ -657,6 +657,7 @@ export class MemoryLedgerStore {
     this.refundPolicy = paidMediaRefundPolicy(env);
     this.moderationSamples = new Map();
     this.moderationDailyUsage = new Map(); // dayKey -> { dayKey, sampleCount, estimatedCostUsd }
+    this.moderationDailyUsageByUser = new Map(); // `${dayKey}:${uid}` -> { dayKey, userUid, sampleCount, estimatedCostUsd }
     this.blocks = new Map(); // blockerUid -> Set<blockedUid>
     this.auditLogs = [];
     this.economyConfig = { ...DEFAULT_ECONOMY_CONFIG };
@@ -3818,6 +3819,19 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * One account's share of the daily moderation sample cap.
+   *
+   * The global counter answers "how much of today's budget is gone"; this one answers "how much of
+   * it did this account take", which is the question that stops one account from spending all of it.
+   */
+  async getModerationDailyUsageForUser(dayKey, userUid) {
+    return this._withLock(() => {
+      const usage = this.moderationDailyUsageByUser.get(`${dayKey}:${userUid}`);
+      return usage ? { ...usage } : { dayKey, userUid, sampleCount: 0, estimatedCostUsd: 0 };
+    });
+  }
+
   async createModerationSample({
     id,
     streamId = null,
@@ -3859,6 +3873,19 @@ export class MemoryLedgerStore {
           dayKey,
           sampleCount: prev.sampleCount + 1,
           estimatedCostUsd: Number((prev.estimatedCostUsd + sample.estimatedCostUsd).toFixed(6))
+        });
+        const userKey = `${dayKey}:${userUid}`;
+        const prevUser = this.moderationDailyUsageByUser.get(userKey) || {
+          dayKey,
+          userUid,
+          sampleCount: 0,
+          estimatedCostUsd: 0
+        };
+        this.moderationDailyUsageByUser.set(userKey, {
+          dayKey,
+          userUid,
+          sampleCount: prevUser.sampleCount + 1,
+          estimatedCostUsd: Number((prevUser.estimatedCostUsd + sample.estimatedCostUsd).toFixed(6))
         });
       }
 
@@ -8219,6 +8246,23 @@ export class PostgresLedgerStore {
     };
   }
 
+  async getModerationDailyUsageForUser(dayKey, userUid) {
+    const res = await this.pool.query(
+      `SELECT * FROM moderation_daily_usage_by_user WHERE day_key = $1 AND user_uid = $2`,
+      [dayKey, userUid]
+    );
+    if (res.rowCount === 0) {
+      return { dayKey, userUid, sampleCount: 0, estimatedCostUsd: 0 };
+    }
+    const r = res.rows[0];
+    return {
+      dayKey: r.day_key,
+      userUid: r.user_uid,
+      sampleCount: Number(r.sample_count || 0),
+      estimatedCostUsd: Number(r.estimated_cost_usd || 0)
+    };
+  }
+
   async createModerationSample({
     id,
     streamId = null,
@@ -8264,6 +8308,15 @@ export class PostgresLedgerStore {
              estimated_cost_usd = moderation_daily_usage.estimated_cost_usd + EXCLUDED.estimated_cost_usd,
              updated_at = NOW()`,
           [dayKey, Number(estimatedCostUsd || 0)]
+        );
+        await c.query(
+          `INSERT INTO moderation_daily_usage_by_user (day_key, user_uid, sample_count, estimated_cost_usd)
+           VALUES ($1, $2, 1, $3)
+           ON CONFLICT (day_key, user_uid) DO UPDATE SET
+             sample_count = moderation_daily_usage_by_user.sample_count + 1,
+             estimated_cost_usd = moderation_daily_usage_by_user.estimated_cost_usd + EXCLUDED.estimated_cost_usd,
+             updated_at = NOW()`,
+          [dayKey, userUid, Number(estimatedCostUsd || 0)]
         );
       }
       return this._mapModerationSample(res.rows[0]);

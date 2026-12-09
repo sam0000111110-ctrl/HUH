@@ -680,14 +680,43 @@ export class RealtimeBroadcastAndMatchEngine {
    * never sends one runs unmoderated while every screen implies it is covered, and nothing told
    * anyone. This is the fact the watch below reads.
    */
-  noteModerationSample(streamId) {
+  noteModerationSample(streamId, sample = null) {
     const stream = this.streams.get(String(streamId || ''));
     if (!stream || stream.status !== 'LIVE') return false;
     stream.moderationSampleCount = (stream.moderationSampleCount || 0) + 1;
     stream.lastModerationSampleAtMs = this.now();
+    if (sample && sample.id) {
+      // The last verdict is what a frame inside the interval is answered with, so it has to be
+      // here rather than only in the ledger row.
+      stream.lastModerationSample = {
+        id: sample.id,
+        status: sample.status,
+        labels: Array.isArray(sample.labels) ? [...sample.labels] : [],
+        provider: sample.provider,
+        atMs: stream.lastModerationSampleAtMs
+      };
+    }
     // Sampling resumed: the room is checked again, so a later silence is a new episode.
     stream.moderationDegraded = false;
     return true;
+  }
+
+  /**
+   * The last sample a provider actually scored, when it is still inside [intervalMs].
+   *
+   * The sampling interval is published to the client, so until the server holds it too the only
+   * pacing a stream's frames get is the client's own timer - and a caller that ignores it can spend
+   * the shared daily budget as fast as the route accepts frames.
+   */
+  lastModerationSampleWithin(streamId, intervalMs) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || !stream.lastModerationSample) return null;
+    const atMs = Number(stream.lastModerationSample.atMs);
+    const age = this.now() - atMs;
+    if (!Number.isFinite(age) || age < 0) return null;
+    if (age >= Math.max(0, Number(intervalMs) || 0)) return null;
+    const { id, status, labels, provider } = stream.lastModerationSample;
+    return { atMs, sample: { id, status, labels: [...labels], provider } };
   }
 
   /**

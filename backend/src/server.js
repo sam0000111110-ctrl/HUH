@@ -1681,6 +1681,23 @@ export function createCallServer({
         if (sampleStream && !callerIsHost && !callerIsViewer) {
           return sendJson(res, 403, { error: 'NOT_IN_STREAM', message: 'لا يمكنك إرسال عينة لبث لا تشارك فيه' });
         }
+        // The sampling interval is published to the client, so the only thing pacing a stream's
+        // frames was the client's own timer. The server paces it too: a frame inside the interval
+        // answers with the verdict from the last one and never reaches the provider.
+        const intervalMs = Math.max(10, Number(modService.sampleIntervalSeconds) || 45) * 1000;
+        const recentSample = sampleStream
+          ? realtimeEngine.lastModerationSampleWithin(sampleStream.id, intervalMs)
+          : null;
+        if (recentSample) {
+          return sendJson(res, 200, {
+            cached: true,
+            sample: recentSample.sample,
+            shouldTerminateStream: false,
+            shouldQueueManualReview: false,
+            streamEnded: false,
+            sampleIntervalSeconds: modService.sampleIntervalSeconds
+          });
+        }
         const sampleResult = await modService.evaluateAndRecordSample({
           ledger: activeLedger,
           userUid: user.uid,
@@ -1696,7 +1713,12 @@ export function createCallServer({
         });
         // The server counts the frames that actually arrive, so a room whose host never publishes
         // one shows up here as unsampled instead of only on the device (H63).
-        if (sampleStream) realtimeEngine.noteModerationSample(sampleStream.id);
+        // Only a sample a provider actually scored is coverage: a budget fallback or an empty frame
+        // still produces a verdict-shaped row, and counting one here would clear the unsampled flag
+        // on a room nothing is checking (H63).
+        if (sampleStream && sampleResult.countedAsCoverage) {
+          realtimeEngine.noteModerationSample(sampleStream.id, sampleResult.sample);
+        }
         let streamEnded = false;
         if (sampleResult.shouldTerminateStream && sampleStream) {
           await activeLedger.createModerationReport({

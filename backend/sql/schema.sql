@@ -337,6 +337,16 @@ CREATE TABLE IF NOT EXISTS moderation_daily_usage (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Per-account half of the same daily cap: one account cannot spend the whole day's allowance.
+CREATE TABLE IF NOT EXISTS moderation_daily_usage_by_user (
+    day_key TEXT NOT NULL,
+    user_uid TEXT NOT NULL,
+    sample_count INT NOT NULL DEFAULT 0 CHECK (sample_count >= 0),
+    estimated_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (estimated_cost_usd >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (day_key, user_uid)
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGSERIAL PRIMARY KEY,
     actor_uid TEXT NOT NULL,
