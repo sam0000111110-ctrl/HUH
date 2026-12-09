@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Préférence d\'alertes de sécurité mise à jour</string>
     <string name="vm_play_verify_bonus">Vérifié avec Google Play : +%1$s points, plus un bonus de premier achat de +%2$s points 🎉</string>
     <string name="vm_play_verify_added">Vérifié avec Google Play et +%1$s points ajoutés à ton portefeuille 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play vérifié : +%1$s pièces, dont %2$s pour un solde impayé.</string>
+    <string name="vm_play_verify_already_credited">Google Play vérifié. Cet achat était déjà crédité ; aucune pièce n\'a été ajoutée.</string>
     <string name="vm_vip_granted">Adhésion VIP activée : +%1$s points et un boost gratuit de 24 heures 👑</string>
     <string name="vm_subscription_play_pending">L\'abonnement a été reçu, mais Google ne le considère pas encore comme payé, donc aucun point n\'a été ajouté.</string>
     <string name="vm_call_ended_low_balance">L\'appel s\'est terminé faute de solde. Recharge des points et lance un nouvel appel.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Mise à jour requise</string>
     <string name="app_update_required_body">Cette version est plus ancienne que celle prise en charge par l\'application. Mettez à jour depuis Google Play pour continuer.</string>
     <string name="app_update_required_open_store">Ouvrir Google Play</string>
+    <string name="vm_play_verify_nothing_added">Cet achat n\'a ajouté aucun point à votre solde.</string>
 </resources>

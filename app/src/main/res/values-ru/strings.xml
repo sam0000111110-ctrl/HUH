@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Настройка оповещений безопасности обновлена</string>
     <string name="vm_play_verify_bonus">Подтверждено через Google Play: +%1$s баллов и бонус за первую покупку +%2$s баллов 🎉</string>
     <string name="vm_play_verify_added">Подтверждено через Google Play, +%1$s баллов добавлено в кошелёк 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play подтверждён: +%1$s баллов, из них %2$s в счёт задолженности.</string>
+    <string name="vm_play_verify_already_credited">Google Play подтверждён. Эта покупка уже зачислена; новых баллов не добавлено.</string>
     <string name="vm_vip_granted">VIP-подписка активирована: +%1$s баллов и бесплатное продвижение на 24 часа 👑</string>
     <string name="vm_subscription_play_pending">Подписка получена, но Google пока не считает её оплаченной, поэтому баллы не начислены.</string>
     <string name="vm_call_ended_low_balance">Звонок завершился: баланс закончился. Пополните баллы и начните новый звонок.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Требуется обновление</string>
     <string name="app_update_required_body">Эта версия старше поддерживаемой версии приложения. Обновите приложение в Google Play, чтобы продолжить.</string>
     <string name="app_update_required_open_store">Открыть Google Play</string>
+    <string name="vm_play_verify_nothing_added">Эта покупка не добавила баллов на ваш баланс.</string>
 </resources>

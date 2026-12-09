@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">सुरक्षा अलर्ट प्राथमिकता अपडेट हुई</string>
     <string name="vm_play_verify_bonus">Google Play से सत्यापित: +%1$s पॉइंट, साथ में पहली खरीद बोनस +%2$s पॉइंट 🎉</string>
     <string name="vm_play_verify_added">Google Play से सत्यापित और आपके वॉलेट में +%1$s पॉइंट जोड़े गए 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play सत्यापित: +%1$s पॉइंट, जिनमें से %2$s बकाया राशि में गए।</string>
+    <string name="vm_play_verify_already_credited">Google Play सत्यापित। यह खरीद पहले ही जोड़ी जा चुकी है; कोई नए पॉइंट नहीं जोड़े गए।</string>
     <string name="vm_vip_granted">VIP सदस्यता सक्रिय: +%1$s पॉइंट और 24 घंटे का मुफ़्त बूस्ट 👑</string>
     <string name="vm_subscription_play_pending">सदस्यता प्राप्त हुई, लेकिन Google इसे अभी भुगतान नहीं मानता, इसलिए कोई पॉइंट नहीं जोड़ा गया।</string>
     <string name="vm_call_ended_low_balance">कॉल समाप्त हुई क्योंकि आपका बैलेंस खत्म हो गया। पॉइंट भरें और नई कॉल शुरू करें।</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">अपडेट आवश्यक है</string>
     <string name="app_update_required_body">यह बिल्ड ऐप के समर्थित संस्करण से पुराना है। जारी रखने के लिए Google Play से अपडेट करें।</string>
     <string name="app_update_required_open_store">Google Play खोलें</string>
+    <string name="vm_play_verify_nothing_added">इस खरीद से आपके बैलेंस में कोई पॉइंट नहीं जुड़ा।</string>
 </resources>

@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Einstellung für Sicherheitswarnungen aktualisiert</string>
     <string name="vm_play_verify_bonus">Mit Google Play bestätigt: +%1$s Punkte, dazu ein Bonus für den ersten Kauf von +%2$s Punkten 🎉</string>
     <string name="vm_play_verify_added">Mit Google Play bestätigt und +%1$s Punkte zur Wallet hinzugefügt 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play bestätigt: +%1$s Punkte, davon %2$s für einen offenen Saldo.</string>
+    <string name="vm_play_verify_already_credited">Google Play bestätigt. Dieser Kauf wurde bereits gutgeschrieben; es kamen keine neuen Punkte hinzu.</string>
     <string name="vm_vip_granted">VIP-Mitgliedschaft aktiviert: +%1$s Punkte und ein kostenloser 24-Stunden-Boost 👑</string>
     <string name="vm_subscription_play_pending">Das Abo ist eingegangen, aber Google wertet es noch nicht als bezahlt, daher wurden keine Punkte gutgeschrieben.</string>
     <string name="vm_call_ended_low_balance">Der Anruf wurde beendet, weil dein Guthaben aufgebraucht ist. Lade Punkte auf und starte einen neuen Anruf.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Update erforderlich</string>
     <string name="app_update_required_body">Diese Version ist älter als die vom App unterstützte Version. Aktualisiere über Google Play, um fortzufahren.</string>
     <string name="app_update_required_open_store">Google Play öffnen</string>
+    <string name="vm_play_verify_nothing_added">Dieser Kauf hat deinem Guthaben keine Punkte hinzugefügt.</string>
 </resources>

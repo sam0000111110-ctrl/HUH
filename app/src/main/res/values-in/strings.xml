@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Preferensi peringatan keamanan diperbarui</string>
     <string name="vm_play_verify_bonus">Terverifikasi dengan Google Play: +%1$s poin, plus bonus pembelian pertama +%2$s poin 🎉</string>
     <string name="vm_play_verify_added">Terverifikasi dengan Google Play dan +%1$s poin ditambahkan ke dompet Anda 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play terverifikasi: +%1$s poin, %2$s di antaranya melunasi saldo tertunggak.</string>
+    <string name="vm_play_verify_already_credited">Google Play terverifikasi. Pembelian ini sudah dikreditkan; tidak ada poin baru yang ditambahkan.</string>
     <string name="vm_vip_granted">Keanggotaan VIP aktif: +%1$s poin dan boost gratis 24 jam 👑</string>
     <string name="vm_subscription_play_pending">Langganan diterima, tetapi Google belum menganggapnya dibayar, jadi tidak ada poin yang ditambahkan.</string>
     <string name="vm_call_ended_low_balance">Panggilan berakhir karena saldo Anda habis. Isi poin dan mulai panggilan baru.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Pembaruan diperlukan</string>
     <string name="app_update_required_body">Versi ini lebih lama daripada versi yang didukung aplikasi. Perbarui dari Google Play untuk melanjutkan.</string>
     <string name="app_update_required_open_store">Buka Google Play</string>
+    <string name="vm_play_verify_nothing_added">Pembelian ini tidak menambahkan poin ke saldo Anda.</string>
 </resources>

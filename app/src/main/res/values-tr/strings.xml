@@ -1290,6 +1290,8 @@
     <string name="vm_security_alerts_pref_updated">Güvenlik uyarısı tercihi güncellendi</string>
     <string name="vm_play_verify_bonus">Google Play ile doğrulandı: +%1$s puan, ayrıca ilk alım bonusu +%2$s puan 🎉</string>
     <string name="vm_play_verify_added">Google Play ile doğrulandı ve cüzdanınıza +%1$s puan eklendi 🎉</string>
+    <string name="vm_play_verify_debt_settled">Google Play doğrulandı: +%1$s puan, bunun %2$s kadarı borç bakiyesine sayıldı.</string>
+    <string name="vm_play_verify_already_credited">Google Play doğrulandı. Bu satın alma zaten hesaba geçmiş; yeni puan eklenmedi.</string>
     <string name="vm_vip_granted">VIP üyelik etkinleştirildi: +%1$s puan ve 24 saat ücretsiz öne çıkarma 👑</string>
     <string name="vm_subscription_play_pending">Abonelik alındı, ancak Google henüz ödenmiş saymıyor, bu yüzden puan eklenmedi.</string>
     <string name="vm_call_ended_low_balance">Bakiyeniz bittiği için arama sona erdi. Puan yükleyip yeni bir arama başlatın.</string>
@@ -1699,4 +1701,5 @@
     <string name="app_update_required_title">Güncelleme gerekli</string>
     <string name="app_update_required_body">Bu sürüm, uygulamanın desteklediği sürümden eski. Devam etmek için Google Play\'den güncelleyin.</string>
     <string name="app_update_required_open_store">Google Play\'i aç</string>
+    <string name="vm_play_verify_nothing_added">Bu satın alma bakiyenize puan eklemedi.</string>
 </resources>

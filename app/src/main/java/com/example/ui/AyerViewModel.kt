@@ -745,10 +745,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         val credit = res.getOrNull()
                         val credited = credit?.creditedCoins ?: 0
                         val bonus = credit?.firstPurchaseBonusCoins ?: 0
-                        _uiNotice.value = if (bonus > 0) {
-                            msg(R.string.vm_play_verify_bonus, credited, bonus)
-                        } else {
-                            msg(R.string.vm_play_verify_added, credited)
+                        val debtSettled = credit?.debtSettled ?: 0
+                        _uiNotice.value = when (
+                            com.example.ui.screens.playCreditNotice(
+                                creditedCoins = credited,
+                                firstPurchaseBonusCoins = bonus,
+                                alreadyCredited = credit?.alreadyCredited == true,
+                                duplicate = credit?.duplicate == true,
+                                debtSettled = debtSettled
+                            )
+                        ) {
+                            com.example.ui.screens.PlayCreditNotice.ALREADY_CREDITED ->
+                                msg(R.string.vm_play_verify_already_credited)
+                            com.example.ui.screens.PlayCreditNotice.DEBT_SETTLED ->
+                                msg(R.string.vm_play_verify_debt_settled, credited, debtSettled)
+                            com.example.ui.screens.PlayCreditNotice.BONUS ->
+                                msg(R.string.vm_play_verify_bonus, credited, bonus)
+                            com.example.ui.screens.PlayCreditNotice.ADDED ->
+                                msg(R.string.vm_play_verify_added, credited)
+                            com.example.ui.screens.PlayCreditNotice.NOTHING_ADDED ->
+                                msg(R.string.vm_play_verify_nothing_added)
                         }
                     } else {
                         _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_purchase_confirm_failed)
