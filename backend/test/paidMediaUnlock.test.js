@@ -395,3 +395,36 @@ test('the same document with its own path still unlocks', async () => {
     await srv.close();
   }
 });
+
+test('a path that walks out of its own folder is refused', async () => {
+  const srv = await startTestServer({
+    protectedDocs: {
+      [protectedPath()]: {
+        senderId: 'uidSeller1',
+        recipientId: 'uidBuyer1',
+        participantIds: ['uidBuyer1', 'uidSeller1'],
+        mediaUri: 'data:image/jpeg;base64,AAAA',
+        // Right prefix, right chat, right seller, and then a walk out of the folder into a message
+        // that is not this one.
+        mediaStoragePath: 'private_chats/uidBuyer1_uidSeller1/uidSeller1/../uidSeller1/msg_other.jpg',
+        mediaPriceCoins: 30
+      }
+    }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 40);
+    await fundAdult(ledger, 'uidSeller1', 5);
+
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', {
+      chatId: CHAT_ID,
+      messageId: 'msg_paid_1'
+    });
+    assert.equal(res.status, 400, JSON.stringify(res.json));
+    assert.equal(res.json.error, 'INVALID_MEDIA');
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 5);
+    assert.equal(buyer.wallet.pointsBalance, 40, 'a refused path costs the buyer nothing');
+  } finally {
+    await srv.close();
+  }
+});

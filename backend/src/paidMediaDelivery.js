@@ -35,6 +35,11 @@ function ownedUnderPrefix({ prefix, chatId, senderUid, messageId, objectPath } =
   const message = String(messageId || '').trim();
   const raw = String(objectPath || '').trim().replace(/^\/+/, '');
   if (!chat || !sender || !message || !raw.startsWith(prefix)) return false;
+  // The folder rule below already refuses a walk-out, because the chat and the seller have to be
+  // exact segments and the file has to start with the message id. Say it out loud anyway: a path
+  // that means to leave the folder it names is refused on sight, not by arithmetic that happens to
+  // come out right.
+  if (raw.split('/').some((segment) => segment === '.' || segment === '..')) return false;
   const rest = raw.slice(prefix.length).split('/');
   if (rest.length !== 3) return false;
   const [chatPart, senderPart, file] = rest;
