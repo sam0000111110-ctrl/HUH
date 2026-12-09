@@ -49,6 +49,15 @@ export async function cascadeConfirmedChatMediaViolation({
       ? await ledger.previewTakenDownPaidMedia({ messageId: message, sellerUid: removed?.sellerUid || null })
         .catch(() => null)
       : null;
+    // The response is not a record. What the caller was not allowed to pay goes in the refund queue
+    // a human already reads, so approving it later is a queue item and the reason travels with it.
+    const queued = typeof ledger.queueTakedownRefundRequests === 'function'
+      ? await ledger.queueTakedownRefundRequests({
+        messageId: message,
+        sellerUid: removed?.sellerUid || null,
+        note: refundSkipReason
+      }).catch(() => null)
+      : null;
     return {
       ...removal,
       refundSkipped: refundSkipReason,
@@ -59,6 +68,8 @@ export async function cascadeConfirmedChatMediaViolation({
       // owed, not zero: answering 0 next to a preview that names them would contradict itself.
       owedBuyers: refundPreview ? refundPreview.wouldRefundBuyers : 0,
       owedCoins: refundPreview ? refundPreview.wouldRefundCoins : 0,
+      refundQueued: queued ? queued.createdCount : 0,
+      refundRequestIds: queued ? queued.created.map((row) => row.id) : [],
       sweep: null
     };
   }

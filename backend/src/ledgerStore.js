@@ -4138,6 +4138,51 @@ export class MemoryLedgerStore {
   }
 
   /**
+   * Puts a skipped takedown refund in the queue a human already reads, one PENDING row per buyer.
+   *
+   * A refund the caller was not allowed to pay used to exist only in the response body: the buyer
+   * was owed coins, the image was gone, and the only statement of it was a field in a request the
+   * moderator may never open again. The row is what makes approving later a queue item instead of
+   * somebody's memory. Idempotent per (message, buyer): a second confirmation finds the pending row
+   * instead of adding another, and a buyer already refunded is skipped.
+   */
+  async queueTakedownRefundRequests({ messageId, sellerUid = null, note = 'TAKEDOWN_REFUND_SKIPPED' } = {}) {
+    return this._withLock(() => {
+      const buyers = this._takedownRefundBuyersSync({ messageId, sellerUid });
+      const created = [];
+      const existing = [];
+      for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
+        if (!(paid > 0) || !seller) continue;
+        if (this._existingMediaRefundSync({ buyerUid, messageId })) continue;
+        const pending = Array.from(this.paidMediaRefundRequests.values())
+          .find((r) => r.messageId === messageId && r.buyerUid === buyerUid && r.status === 'PENDING');
+        if (pending) {
+          existing.push(pending.id);
+          continue;
+        }
+        const purchase = this._paidMediaPurchaseSync({ buyerUid, messageId, sellerUid: seller });
+        const request = {
+          id: `refund_${crypto.randomUUID()}`,
+          messageId,
+          buyerUid,
+          sellerUid: seller,
+          coins: paid,
+          paidAtMs: purchase.paidAtMs,
+          status: 'PENDING',
+          createdAtMs: this.now(),
+          decidedAtMs: null,
+          reviewerUid: null,
+          note: String(note || '')
+        };
+        this.paidMediaRefundRequests.set(request.id, request);
+        created.push(request);
+      }
+      return { messageId, created, existingRequestIds: existing, createdCount: created.length };
+    });
+  }
+
+  /**
+   * The free/paid split of one buyer's purchase of one message, read back from the GIFT_SENT rows.  /**
    * The free/paid split of one buyer's purchase of one message, read back from the GIFT_SENT rows.
    * A row written before provenance existed carries neither field. There are no such rows in
    * practice, because there are no users yet. The default counts them as paid on purpose: it makes
@@ -8565,7 +8610,45 @@ export class PostgresLedgerStore {
     });
   }
 
-  /** Postgres twin of `_takedownRefundBuyersSync`: every buyer of one paid image and what each paid. */
+  /** Postgres half of `queueTakedownRefundRequests`: one PENDING row per buyer, never two. */
+  async queueTakedownRefundRequests({ messageId, sellerUid = null, note = 'TAKEDOWN_REFUND_SKIPPED' } = {}) {
+    return this._withTx(async (c) => {
+      const buyers = await this._takedownRefundBuyersTx(c, { messageId, sellerUid });
+      const created = [];
+      const existing = [];
+      for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
+        if (!(paid > 0) || !seller) continue;
+        if (await this._existingMediaRefundTx(c, { buyerUid, messageId })) continue;
+        // A pending request for this buyer is found and named, not silently skipped: the caller
+        // reports the queue state, and the memory half answers the same way.
+        const pending = await c.query(
+          `SELECT id FROM media_refund_requests WHERE message_id = $1 AND buyer_uid = $2 AND status = 'PENDING' LIMIT 1`,
+          [messageId, buyerUid]
+        );
+        if (pending.rowCount > 0) {
+          existing.push(pending.rows[0].id);
+          continue;
+        }
+        const purchase = await this._paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid: seller });
+        const id = `refund_${crypto.randomUUID()}`;
+        // The partial unique index on (message_id, buyer_uid) WHERE status = 'PENDING' is the
+        // decision, not a read-then-write: two confirmations landing together cannot both queue.
+        const res = await c.query(
+          `INSERT INTO media_refund_requests (id, message_id, buyer_uid, seller_uid, coins, paid_at, status, note)
+           VALUES ($1,$2,$3,$4,$5,$6,'PENDING',$7)
+           ON CONFLICT (message_id, buyer_uid) WHERE status = 'PENDING' DO NOTHING
+           RETURNING id`,
+          [id, messageId, buyerUid, seller, paid, new Date(purchase.paidAtMs).toISOString(), String(note || '')]
+        );
+        // The same shape the memory half returns (a request with an id), because the caller maps .id
+        // over these and a bare string here would put null in the response.
+        if (res.rowCount > 0) created.push({ id: res.rows[0].id });
+      }
+      return { messageId, created, existingRequestIds: existing, createdCount: created.length };
+    });
+  }
+
+  /** Postgres twin of `_takedownRefundBuyersSync`: every buyer of one paid image and what each paid. */  /** Postgres twin of `_takedownRefundBuyersSync`: every buyer of one paid image and what each paid. */
   async _takedownRefundBuyersTx(c, { messageId, sellerUid = null }) {
     const rows = await c.query(
       `SELECT uid, delta, metadata FROM ledger_entries
