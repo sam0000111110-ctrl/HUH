@@ -1780,6 +1780,8 @@ export function createCallServer({
           streamEnd = await endStreamForModeration({
             streamId: sampleStream.id,
             actorUid: 'system_moderation',
+            isAdmin: true,
+            allowUntracked: true,
             reason: 'AUTOMATED_MODERATION_BLOCKED'
           });
           streamEnded = streamEnd.streamEnded;
@@ -3314,6 +3316,8 @@ export function createCallServer({
             ? await endStreamForModeration({
               streamId: resolved.streamId,
               actorUid: user.uid,
+              isAdmin: true,
+              allowUntracked: true,
               reason: 'ADMIN_MODERATION'
             })
             : null;
@@ -3546,6 +3550,8 @@ export function createCallServer({
             ? await endStreamForModeration({
               streamId: updatedSample.streamId,
               actorUid: user.uid,
+              isAdmin: true,
+              allowUntracked: true,
               reason: 'ADMIN_CONFIRMED_MODERATION_VIOLATION'
             })
             : null;

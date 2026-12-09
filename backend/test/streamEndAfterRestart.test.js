@@ -66,6 +66,8 @@ test('a confirmation after a restart still closes the room by name', async () =>
   const ended = await realtimeEngine.endBroadcastForModeration({
     streamId: stream.id,
     actorUid: 'admin_1',
+    isAdmin: true,
+    allowUntracked: true,
     reason: 'ADMIN_MODERATION'
   });
   assert.deepEqual(closedRooms, [`huh_live_${stream.id}`], 'the room is closed by the name derived from the id');
@@ -82,6 +84,8 @@ test('a stream this process still holds ends the way it always did', async () =>
   const ended = await realtimeEngine.endBroadcastForModeration({
     streamId: stream.id,
     actorUid: 'admin_1',
+    isAdmin: true,
+    allowUntracked: true,
     reason: 'ADMIN_MODERATION'
   });
   assert.deepEqual(closedRooms, [stream.roomName]);
@@ -94,14 +98,14 @@ test('a room that is already gone counts as ended, and a failed close does not',
   const gone = startEngine({ closer: () => ({ ok: false, status: 404, error: 'room not found' }) });
   const streamA = liveStream(gone.realtimeEngine);
   gone.realtimeEngine.streams.clear();
-  const endedA = await gone.realtimeEngine.endBroadcastForModeration({ streamId: streamA.id, actorUid: 'admin_1' });
+  const endedA = await gone.realtimeEngine.endBroadcastForModeration({ streamId: streamA.id, actorUid: 'admin_1', isAdmin: true, allowUntracked: true });
   assert.equal(endedA.streamEnded, true, 'nothing is live when LiveKit says the room does not exist');
   assert.equal(endedA.roomCloseError, undefined);
 
   const failed = startEngine({ closer: () => ({ ok: false, status: 500, error: 'livekit unavailable' }) });
   const streamB = liveStream(failed.realtimeEngine);
   failed.realtimeEngine.streams.clear();
-  const endedB = await failed.realtimeEngine.endBroadcastForModeration({ streamId: streamB.id, actorUid: 'admin_1' });
+  const endedB = await failed.realtimeEngine.endBroadcastForModeration({ streamId: streamB.id, actorUid: 'admin_1', isAdmin: true, allowUntracked: true });
   assert.equal(endedB.streamEnded, false, 'a close that failed leaves the room possibly live, and the answer says so');
   assert.equal(endedB.roomCloseError, 'livekit unavailable');
 });
@@ -197,6 +201,93 @@ test('a host cannot close a room this process has no record of', async () => {
     const res = await post(srv.baseUrl, `/api/streams/${streamId}/end`, 'host_tok');
     assert.equal(res.status, 404, 'with no record there is nothing to check the host against');
     assert.deepEqual(srv.closedRooms, [], 'and nothing is closed on an unverified claim');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the tracked-ENDED case still reaches the room', async () => {
+  const { realtimeEngine, closedRooms } = startEngine();
+  const stream = liveStream(realtimeEngine);
+  // An earlier failed close left the record ENDED while the room stayed up. endBroadcast returns
+  // without touching the closer here, which is why this path used to report success over a live room.
+  realtimeEngine.streams.get(stream.id).status = 'ENDED';
+  closedRooms.length = 0;
+
+  const ended = await realtimeEngine.endBroadcastForModeration({
+    streamId: stream.id,
+    actorUid: 'admin_1',
+    isAdmin: true,
+    allowUntracked: true
+  });
+  assert.deepEqual(closedRooms, [stream.roomName], 'the room is closed even though the record already ended');
+  assert.equal(ended.streamEnded, true);
+  assert.equal(ended.tracked, true);
+});
+
+async function adult(ledger, uid) {
+  await ledger.ensureUser({ uid, displayName: uid, email: `${uid}@huh.app` });
+  await ledger.submitAgeVerification({
+    uid,
+    displayName: uid,
+    email: `${uid}@huh.app`,
+    dob: '1995-03-15',
+    acceptedTermsAt: 1000,
+    acceptedPrivacyAt: 1000
+  });
+  await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: uid, decision: 'APPROVED' });
+}
+
+const EMERGENCY_TOKENS = {
+  admin_tok: { uid: 'admin_1', name: 'Admin', isAdmin: true },
+  host_tok: { uid: 'host_1', name: 'Host', isAdmin: false },
+  viewer_tok: { uid: 'viewer_1', name: 'Viewer', isAdmin: false }
+};
+
+test('the emergency stop closes the room and records what happened', async () => {
+  const srv = await startServer({ customTokens: EMERGENCY_TOKENS });
+  try {
+    const ledger = await srv.getLedger();
+    await ledger.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'a@huh.app' });
+    await adult(ledger, 'host_1');
+    await adult(ledger, 'viewer_1');
+    const created = await post(srv.baseUrl, '/api/streams', 'host_tok');
+    const streamId = created.json.stream.id;
+    const joined = await post(srv.baseUrl, `/api/streams/${streamId}/join`, 'viewer_tok');
+    assert.equal(joined.status, 200);
+    srv.closedRooms.length = 0;
+
+    const res = await post(srv.baseUrl, `/api/streams/${streamId}/emergency-stop`, 'viewer_tok');
+    assert.equal(res.status, 200);
+    assert.deepEqual(srv.closedRooms, [`huh_live_${streamId}`], 'the room is closed');
+    assert.equal(res.json.streamEnded, true);
+    assert.equal(res.json.sample.actionTaken, 'STREAM_EMERGENCY_STOPPED');
+    assert.equal(res.json.report.details, 'EMERGENCY_STOP_TRIGGERED');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('an emergency stop whose room close failed says so in the record, not just the response', async () => {
+  const srv = await startServer({
+    closer: () => ({ ok: false, status: 500, error: 'livekit unavailable' }),
+    customTokens: EMERGENCY_TOKENS
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await ledger.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'a@huh.app' });
+    await adult(ledger, 'host_1');
+    await adult(ledger, 'viewer_1');
+    const created = await post(srv.baseUrl, '/api/streams', 'host_tok');
+    const streamId = created.json.stream.id;
+    await post(srv.baseUrl, `/api/streams/${streamId}/join`, 'viewer_tok');
+
+    const res = await post(srv.baseUrl, `/api/streams/${streamId}/emergency-stop`, 'viewer_tok');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.ok, false);
+    assert.equal(res.json.streamEnded, false);
+    assert.equal(res.json.sample.actionTaken, 'STREAM_EMERGENCY_STOP_FAILED');
+    assert.match(res.json.report.details, /^EMERGENCY_STOP_ROOM_STILL_LIVE:/, 'the queue row does not claim a stop that did not happen');
   } finally {
     await srv.close();
   }

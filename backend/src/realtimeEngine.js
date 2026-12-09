@@ -940,8 +940,8 @@ export class RealtimeBroadcastAndMatchEngine {
   async endBroadcastForModeration({
     streamId,
     actorUid,
-    isAdmin = true,
-    allowUntracked = true,
+    isAdmin = false,
+    allowUntracked = false,
     reason = 'ADMIN_MODERATION'
   }) {
     const tracked = this.streams.get(streamId);
