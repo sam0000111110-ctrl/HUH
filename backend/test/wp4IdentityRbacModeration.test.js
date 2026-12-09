@@ -13,6 +13,10 @@ import { RealtimeBroadcastAndMatchEngine } from '../src/realtimeEngine.js';
 import { ModerationService, MODERATION_STATUS } from '../src/moderationService.js';
 import { FirebaseAdminBridge } from '../src/firebaseAdminBridge.js';
 
+// A real 1x1 PNG: the sample route now refuses a payload that is not an image.
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+
 // This file pins exact purchase balances and gift splits, so it runs with the new
 // economy levers off (first-purchase bonus, rank gift discount). Each has its own test.
 // The bonus itself is covered by firstPurchaseBonus.test.js.
@@ -621,7 +625,7 @@ test('WP-4 B4: Automated moderation sampling auto-stops violating stream, enforc
     const sample1 = await api(srv.baseUrl, 'POST', '/api/moderation/samples', 'u:stream_host_1', {
       streamId: streamId1,
       sampleType: 'STREAM_FRAME',
-      imageBase64: 'ZmFrZV9mcmFtZQ=='
+      imageBase64: PNG_1X1
     });
     assert.equal(sample1.status, 201);
     assert.equal(sample1.json.sample.status, 'FLAGGED');
@@ -637,7 +641,7 @@ test('WP-4 B4: Automated moderation sampling auto-stops violating stream, enforc
     const sample2 = await api(srv.baseUrl, 'POST', '/api/moderation/samples', 'u:stream_host_1', {
       streamId: streamId1,
       sampleType: 'STREAM_FRAME',
-      imageBase64: 'ZmFrZV9uc2Z3'
+      imageBase64: PNG_1X1
     });
     assert.equal(sample2.status, 201);
     assert.equal(sample2.json.sample.status, 'BLOCKED');

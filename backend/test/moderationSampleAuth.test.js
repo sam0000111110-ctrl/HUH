@@ -8,6 +8,10 @@ import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MODERATION_STATUS } from '../src/moderationService.js';
 
+// A real 1x1 PNG: the sample route now refuses a payload that is not an image.
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+
 async function approveAdult(ledger, uid) {
   await ledger.submitAgeVerification({
     uid, displayName: uid, email: `${uid}@example.com`, dob: '1990-01-01', acceptedTermsAt: 1, acceptedPrivacyAt: 1
@@ -64,7 +68,7 @@ test('a stranger cannot file a sample against a broadcast it is not in', async (
     const refused = await s.api('POST', '/api/moderation/samples', 'stranger_1', {
       streamId,
       textContent: 'csam porn',
-      imageBase64: 'AAAA'
+      imageBase64: PNG_1X1
     });
     assert.equal(refused.status, 403);
     assert.equal(refused.json.error, 'NOT_IN_STREAM');
@@ -84,7 +88,7 @@ test('text the caller typed is never scored and cannot end a broadcast', async (
       streamId,
       textContent: 'csam',
       clientSignalHint: 'porn',
-      imageBase64: 'AAAA'
+      imageBase64: PNG_1X1
     });
     assert.equal(res.status, 201);
     // The provider never saw the caller's text...
@@ -107,7 +111,7 @@ test("a viewer's BLOCKED sample is recorded but does not end the host's broadcas
     const joined = await s.api('POST', `/api/streams/${streamId}/join`, 'viewer_3', {});
     assert.equal(joined.status, 200);
 
-    const res = await s.api('POST', '/api/moderation/samples', 'viewer_3', { streamId, imageBase64: 'AAAA' });
+    const res = await s.api('POST', '/api/moderation/samples', 'viewer_3', { streamId, imageBase64: PNG_1X1 });
     assert.equal(res.status, 201);
     assert.equal(res.json.streamEnded, false);
   } finally { await s.close(); }
@@ -120,7 +124,7 @@ test("the host's own BLOCKED sample still ends the broadcast", async () => {
     const created = await s.api('POST', '/api/streams', 'host_4', { title: 'بث' });
     const streamId = created.json.stream.id;
 
-    const res = await s.api('POST', '/api/moderation/samples', 'host_4', { streamId, imageBase64: 'AAAA' });
+    const res = await s.api('POST', '/api/moderation/samples', 'host_4', { streamId, imageBase64: PNG_1X1 });
     assert.equal(res.status, 201);
     assert.equal(res.json.sample.status, MODERATION_STATUS.BLOCKED);
     assert.equal(res.json.streamEnded, true);

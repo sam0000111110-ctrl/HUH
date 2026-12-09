@@ -260,6 +260,8 @@ export async function verifyChatMediaUpload({
     streamId: null,
     sampleType: 'CHAT_MEDIA',
     imageUrl: providerUrl,
+    // The signed URL above was built for this bucket; the sample gate checks the URL against it.
+    imageBucket: bucket,
     allowTermination: false,
     sampleContext: `chat=${id};message=${msg};stage=UPLOAD`
   });
