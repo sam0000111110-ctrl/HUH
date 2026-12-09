@@ -1696,4 +1696,7 @@
     <string name="pchat_media_load_failed">Не удалось загрузить изображение. Повторите попытку</string>
     <string name="pchat_media_retry">Повторить</string>
     <string name="pchat_media_unavailable">Не удалось загрузить этот файл</string>
+    <string name="app_update_required_title">Требуется обновление</string>
+    <string name="app_update_required_body">Эта версия старше поддерживаемой версии приложения. Обновите приложение в Google Play, чтобы продолжить.</string>
+    <string name="app_update_required_open_store">Открыть Google Play</string>
 </resources>

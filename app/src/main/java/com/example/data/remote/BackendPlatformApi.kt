@@ -975,6 +975,19 @@ data class AdminLiveHostsResponseDto(
     val hosts: List<AdminLiveHostDto> = emptyList()
 )
 
+/**
+ * `GET /api/pricing`, read once at launch for the one field that decides whether this build may run.
+ *
+ * Deliberately separate from [PricingDto]: the launch read happens before there is an account or a
+ * repository behind it, and it must not depend on the price table parsing, or a malformed price
+ * would decide whether the version floor is enforced. Moshi ignores the fields this class does not
+ * name, so both classes read the same route.
+ */
+@JsonClass(generateAdapter = true)
+data class LaunchPricingDto(
+    val minSupportedVersionCode: Int = 0
+)
+
 interface BackendPlatformApi {
     @GET("api/config/flags")
     suspend fun getFeatureFlags(): Response<FeatureFlagsDto>
@@ -1054,6 +1067,13 @@ suspend fun setSubAgentCommission(
     /** The prices the server will charge, for the UI to display. Public, no auth needed. */
     @GET("api/pricing")
     suspend fun getPricing(): Response<PricingDto>
+
+    /**
+     * The same public payload, read before sign-in for `minSupportedVersionCode` alone. The floor
+     * has to be known while the login screen is up, which is before any repository exists.
+     */
+    @GET("api/pricing")
+    suspend fun getLaunchPricing(): Response<LaunchPricingDto>
 
     /** Profile boost: the server price and when the current one runs out. */
     @GET("api/boost/status")
@@ -1395,6 +1415,22 @@ suspend fun setSubAgentCommission(
     ): Response<ReviewModerationSampleResponseDto>
 
     companion object {
+        /**
+         * The minimum version code the server publishes, or null when it publishes none or the call
+         * cannot be made. Null means no gate: the client never invents a floor, and a failed fetch
+         * must not lock a user out of a build that may be perfectly current.
+         */
+        suspend fun publishedMinSupportedVersionCodeAtLaunch(): Int? {
+            val url = com.example.BuildConfig.CALL_BACKEND_URL.trim()
+            val isAllowedScheme = url.startsWith("https://") ||
+                (com.example.BuildConfig.DEBUG && url.startsWith("http://"))
+            if (!isAllowedScheme) return null
+            val api = runCatching { create(url) }.getOrNull() ?: return null
+            val res = runCatching { api.getLaunchPricing() }.getOrNull() ?: return null
+            if (!res.isSuccessful) return null
+            return res.body()?.minSupportedVersionCode?.takeIf { it > 0 }
+        }
+
         fun create(baseUrl: String): BackendPlatformApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
             val logger = HttpLoggingInterceptor().apply {

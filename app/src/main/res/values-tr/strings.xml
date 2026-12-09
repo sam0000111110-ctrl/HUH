@@ -1696,4 +1696,7 @@
     <string name="pchat_media_load_failed">Görsel yüklenemedi. Tekrar deneyin</string>
     <string name="pchat_media_retry">Tekrar dene</string>
     <string name="pchat_media_unavailable">Bu medya yüklenemedi</string>
+    <string name="app_update_required_title">Güncelleme gerekli</string>
+    <string name="app_update_required_body">Bu sürüm, uygulamanın desteklediği sürümden eski. Devam etmek için Google Play\'den güncelleyin.</string>
+    <string name="app_update_required_open_store">Google Play\'i aç</string>
 </resources>

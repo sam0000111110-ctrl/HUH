@@ -1696,4 +1696,7 @@
     <string name="pchat_media_load_failed">छवि लोड नहीं हो सकी। फिर कोशिश करें</string>
     <string name="pchat_media_retry">फिर कोशिश करें</string>
     <string name="pchat_media_unavailable">यह मीडिया लोड नहीं हो सका</string>
+    <string name="app_update_required_title">अपडेट आवश्यक है</string>
+    <string name="app_update_required_body">यह बिल्ड ऐप के समर्थित संस्करण से पुराना है। जारी रखने के लिए Google Play से अपडेट करें।</string>
+    <string name="app_update_required_open_store">Google Play खोलें</string>
 </resources>

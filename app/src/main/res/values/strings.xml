@@ -1697,4 +1697,7 @@
     <string name="pchat_media_load_failed">تعذّر تحميل الصورة. أعد المحاولة</string>
     <string name="pchat_media_retry">إعادة المحاولة</string>
     <string name="pchat_media_unavailable">تعذّر تحميل هذه الوسائط</string>
+    <string name="app_update_required_title">التطبيق يحتاج تحديثاً</string>
+    <string name="app_update_required_body">هذه النسخة أقدم من النسخة التي يدعمها التطبيق. حدّث التطبيق من Google Play للمتابعة.</string>
+    <string name="app_update_required_open_store">فتح Google Play</string>
 </resources>
