@@ -3314,12 +3314,27 @@ export class MemoryLedgerStore {
       // decision was the approval, so reviewerUid is the approver. Falling back to it closes the
       // population this column is meant to protect instead of grandfathering it.
       const approverUid = reqItem.approvedByUid || (reqItem.status === 'APPROVED' ? reqItem.reviewerUid : null);
-      if (normalized === 'PAID' && approverUid && approverUid === reviewerUid) {
+      // A PAID row that names no approver at all has broken provenance. Skipping the comparison
+      // because one side is missing is the same fail-open shape as the self-approval this rule
+      // exists to stop: absence read as permission. Paying it is exactly what the control is for, so
+      // the missing approver is a refusal of its own, checked before the comparison.
+      if (normalized === 'PAID' && !approverUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'طلب السحب لا يحمل اسم من اعتمده، فلا يمكن تأكيد صرفه: يلزم اعتماد مسجل باسم معتمده أولاً.',
+          409,
+          { approvedByUid: null }
+        );
+      }
+      if (normalized === 'PAID' && approverUid === reviewerUid) {
         throw new CallEngineError(
           'PAYOUT_TWO_PERSON_REQUIRED',
           'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
           409,
-          { approvedByUid: approverUid }
+          // What the row holds, not the derived approver. A legacy row's approver comes from
+          // reviewerUid by inference, and an audit-shaped field must not name a person the record
+          // does not.
+          { approvedByUid: reqItem.approvedByUid || null }
         );
       }
 
@@ -7987,12 +8002,23 @@ export class PostgresLedgerStore {
       // reviewer_uid, which is the last decision on it. Migration 037 backfills those rows, and this
       // covers any that arrive another way.
       const approverUid = reqRow.approved_by || (reqRow.status === 'APPROVED' ? reqRow.reviewer_uid : null);
-      if (norm === 'PAID' && approverUid && approverUid === reviewerUid) {
+      // Same as the memory store: a PAID row with no approver anywhere has broken provenance, and
+      // absence is not permission. Refused before the comparison rather than skipped by it.
+      if (norm === 'PAID' && !approverUid) {
+        throw new CallEngineError(
+          'PAYOUT_TWO_PERSON_REQUIRED',
+          'طلب السحب لا يحمل اسم من اعتمده، فلا يمكن تأكيد صرفه: يلزم اعتماد مسجل باسم معتمده أولاً.',
+          409,
+          { approvedByUid: null }
+        );
+      }
+      if (norm === 'PAID' && approverUid === reviewerUid) {
         throw new CallEngineError(
           'PAYOUT_TWO_PERSON_REQUIRED',
           'لا يمكن اعتماد طلب السحب وتأكيد صرفه من نفس المراجع: يلزم مراجع آخر لتأكيد التحويل.',
           409,
-          { approvedByUid: approverUid }
+          // The row's own value, not the derived one.
+          { approvedByUid: reqRow.approved_by || null }
         );
       }
 

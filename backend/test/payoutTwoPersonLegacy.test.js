@@ -46,12 +46,18 @@ test('a row approved before the column existed is not payable by its own approve
   assert.equal(after.reservedPayoutCoins, before.reservedPayoutCoins, 'and no money moved');
 });
 
-test('re-approving such a row names an approver, so the original approver still cannot pay', async () => {
+test('a second approval is a duplicate that changes nothing, so admin_1 still cannot pay', async () => {
   const { store, requestId, advance } = await storeWithHost();
   advance();
   await store.reviewPayoutRequest({ reviewerUid: 'admin_1', requestId, decision: 'APPROVED' });
   store.payoutRequests.get(requestId).approvedByUid = null;
-  await store.reviewPayoutRequest({ reviewerUid: 'admin_2', requestId, decision: 'APPROVED' });
+  const second = await store.reviewPayoutRequest({ reviewerUid: 'admin_2', requestId, decision: 'APPROVED' });
+  assert.equal(second.duplicate, true, 'the second approval takes the duplicate path');
+  // What makes this case mean something: the row still names admin_1. The refusal below comes from
+  // admin_1 being the approver, not from admin_2 having replaced it.
+  const row = store.payoutRequests.get(requestId);
+  assert.equal(row.reviewerUid, 'admin_1', 'the row still names admin_1 as its last decision');
+  assert.equal(row.approvedByUid, null, 'and the duplicate approval recorded no approver of its own');
   await assert.rejects(
     () => store.reviewPayoutRequest({ reviewerUid: 'admin_1', requestId, decision: 'PAID', paymentReference: 'LEGACY-2' }),
     (e) => e.code === 'PAYOUT_TWO_PERSON_REQUIRED'

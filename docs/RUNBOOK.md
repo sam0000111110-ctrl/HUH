@@ -126,6 +126,11 @@ request stays APPROVED and unpaid. The fix is a second person with the payout pe
 the transfer. Retrying as the same admin is refused again by design, and there is no flag, override
 or env setting that bypasses it.
 
+An APPROVED request that records no approver at all - no `approved_by`, and no `reviewer_uid` to fall
+back to - is refused with the same 409. Missing provenance is not permission: paying it would be the
+single-person path the control exists to close. The operator approves the request again (that records
+who approved it), and a different reviewer confirms the transfer.
+
 ## Payout bank details (who sees what)
 
 The full IBAN or account number on a payout request is Finance Admin only. The super admin and the
