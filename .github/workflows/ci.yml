@@ -472,6 +472,13 @@ jobs:
             exit 1
           fi
           echo "No conflict markers."
+      # Every `path:line` in docs/ is a claim that the evidence sits where the row says it does, and
+      # it decays the moment a file moves. This resolves each one against this tree: the file exists,
+      # the line is inside it, the range is not blank, and when the row names a symbol the file
+      # defines, that symbol is inside the cited range. Thirteen citations had drifted by the time
+      # anyone counted, which is why it is a check rather than an edit.
+      - name: Doc citations point where they say
+        run: node scripts/check-doc-citations.mjs
       # A migration number is a claim on a shared namespace, and loadMigrations only ever sees the
       # branch's own tree: a branch that reuses a number main already took merges cleanly and then
       # breaks the migration main already shipped. Three of those happened in one day, each caught
