@@ -528,8 +528,23 @@ export function createCallServer({
   };
 
   const save = () => persistCallMutation({ calls: Array.from(callEngine.calls.values()), config: callEngine.getConfig() });
-  const terminateAllUserRealtimeSessions = async ({ uid, activeLedger, reason = 'ACCOUNT_SUSPENDED' }) => {
+  const terminateAllUserRealtimeSessions = async ({ uid, activeLedger, reason = 'ACCOUNT_SUSPENDED', actorUid = null }) => {
     const rtResult = await realtimeEngine.terminateUserSessions({ uid, reason });
+    // A suspension ends the account's broadcast inside the engine, which writes no row. The actor is
+    // the admin whose request did the suspending when the caller has one; when nothing performed
+    // this but the account's own state change (a deletion, a ban the gate enforced), the row names
+    // the system. It is never the host's uid: the host did not end this room.
+    const endingActor = String(actorUid || '').trim();
+    for (const endedId of rtResult?.endedStreamIds || []) {
+      const endedStream = realtimeEngine.streams.get(endedId);
+      if (!endedStream) continue;
+      await auditEngineStreamEnd({
+        stream: endedStream,
+        actorUid: endingActor || 'system',
+        endedRole: endingActor ? 'ADMIN' : 'SYSTEM',
+        path: 'TERMINATE_USER_SESSIONS'
+      });
+    }
     if (rtResult?.waitingHoldId) {
       await releaseHoldSafely(activeLedger, rtResult.waitingHoldId, reason).catch(() => {});
     }
@@ -2425,10 +2440,22 @@ export function createCallServer({
 
       const streamLeaveMatch = pathname.match(/^\/api\/streams\/([^/]+)\/leave$/);
       if (method === 'POST' && streamLeaveMatch) {
-        return sendJson(res, 200, await realtimeEngine.leaveBroadcast({
+        const left = await realtimeEngine.leaveBroadcast({
           streamId: decodeURIComponent(streamLeaveMatch[1]),
           viewerUid: user.uid
-        }));
+        });
+        // A host leaving is an ending: the engine closes the broadcast from inside `leaveBroadcast`,
+        // so the row is written here, and the actor is the host's own uid because that is who ended
+        // it. A viewer leaving returns a live stream and writes nothing.
+        if (left?.stream?.status === 'ENDED' && left.stream.endedByRole === 'HOST') {
+          await auditEngineStreamEnd({
+            stream: left.stream,
+            actorUid: user.uid,
+            endedRole: 'HOST',
+            path: 'LEAVE_BROADCAST'
+          });
+        }
+        return sendJson(res, 200, left);
       }
 
       const streamEmergencyStopMatch = pathname.match(/^\/api\/streams\/([^/]+)\/emergency-stop$/);
@@ -3239,7 +3266,9 @@ export function createCallServer({
             terminatedSessions = await terminateAllUserRealtimeSessions({
               uid: targetUid,
               activeLedger,
-              reason: `ADMIN_STATUS_${result.user.status}`
+              reason: `ADMIN_STATUS_${result.user.status}`,
+              // The admin whose request suspended the account: the row says a person did this.
+              actorUid: user.uid
             });
           }
           const claimsSync = await applyClaimsWrite(targetUid, {
@@ -3488,7 +3517,8 @@ export function createCallServer({
             await terminateAllUserRealtimeSessions({
               uid: resolved.targetUserId,
               activeLedger,
-              reason: `MODERATION_${newStatus}`
+              reason: `MODERATION_${newStatus}`,
+              actorUid: user.uid
             });
             claimsSync = await applyClaimsWrite(resolved.targetUserId, {
               status: newStatus,
@@ -3932,6 +3962,39 @@ export function createCallServer({
   }
 
   /**
+   * The audit row for a stream the engine ended on its own: the host leaving, a sweep, or a
+   * suspension. Those paths do not go through `endStreamForModeration`, so nothing wrote a row for
+   * them and "who stopped this room" had no answer for the endings that happen most. The row is
+   * written here from what the engine returned, with the same key, so one stream end stays one row
+   * when an engine ending and a route ending race on the same stream.
+   *
+   * A failed write is logged, never thrown: the room is already closed by this point, and turning
+   * that into an error would tell the caller the stream may still be live.
+   */
+  async function auditEngineStreamEnd({ stream, actorUid, endedRole, path }) {
+    const id = String(stream?.id || '').trim();
+    if (!id || stream?.status !== 'ENDED') return null;
+    const ledger = await getLedger();
+    try {
+      return await ledger.recordStreamEndedAudit({
+        actorUid: String(actorUid || '').trim() || 'system',
+        streamId: id,
+        details: {
+          reason: stream.endReason || null,
+          endedRole: endedRole || stream.endedByRole || 'SYSTEM',
+          endedHostUid: stream.hostUid || null,
+          tracked: true,
+          roomEnded: true,
+          path
+        }
+      });
+    } catch (err) {
+      console.error('[ayer-calls-backend] stream end audit failed', path, err?.code || err?.message);
+      return null;
+    }
+  }
+
+  /**
    * Charges due call minutes to the CALLER only, from the authoritative acceptedAt
    * clock. Runs from the runtime sweeper. A failed write is retried on the next
    * tick with the same idempotency key; an unaffordable minute ends the call.
@@ -4114,6 +4177,25 @@ export function createCallServer({
     // nothing is pushed here: the host is told on its next beat (410 with the reason), which is the
     // moment the app can show it, instead of adding a push type nothing sends yet.
     const silentHosts = await realtimeEngine.sweepSilentHosts();
+    // Both sweeps end broadcasts inside the engine, so each ended stream gets its row here. The
+    // actor is the engine's own named system actor for that path - `livekit_webhook` for a host who
+    // left, `stream_heartbeat` for one that stopped publishing - never a person's uid.
+    for (const stream of endedStreams || []) {
+      await auditEngineStreamEnd({
+        stream,
+        actorUid: stream?.endedByUid || 'livekit_webhook',
+        endedRole: 'SYSTEM',
+        path: 'SWEEP_PENDING_HOST_LEAVE'
+      });
+    }
+    for (const stream of silentHosts || []) {
+      await auditEngineStreamEnd({
+        stream,
+        actorUid: stream?.endedByUid || 'stream_heartbeat',
+        endedRole: 'SYSTEM',
+        path: 'SWEEP_SILENT_HOSTS'
+      });
+    }
     await sweepCallState();
     // Per-call timers charge each minute; the sweep only catches minutes a timer missed.
     billingScheduler.sync();
