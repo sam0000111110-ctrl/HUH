@@ -3682,7 +3682,15 @@ export class MemoryLedgerStore {
       const rows = Array.from(this.moderationReports.values())
         .filter((r) => !target || target === 'ALL' || r.status === target)
         .map((r) => ({ ...r }));
-      return pageInMemory(rows, { limit, cursor, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id });
+      // Low-trust reports first: the flag exists so a moderator sees the shape of a flood before the
+      // ordinary queue, and a list that ignores it makes the field decorative.
+      return pageInMemory(rows, {
+        limit,
+        cursor,
+        tsOf: (r) => r.createdAtMs,
+        idOf: (r) => r.id,
+        tierOf: (r) => (r.lowTrust ? 0 : 1)
+      });
     });
   }
 
@@ -7998,14 +8006,29 @@ export class PostgresLedgerStore {
       where.push(`status = $${params.length}`);
     }
     if (cursor) {
+      // The cursor carries the band as well as the timestamp, because the order is low-trust first
+      // and then newest: a keyset on (created_at, id) alone would skip or repeat rows at the band
+      // boundary.
+      // A cursor minted before this change carries no band; it keeps the plain timestamp keyset
+      // instead of being read as band 0, which would match every row on every page.
+      const cursorTier = cursor.tier === null || cursor.tier === undefined ? null : Number(cursor.tier);
+      if (cursorTier !== null) {
+        params.push(cursorTier);
+      }
+      const tierIdx = params.length;
       params.push(new Date(cursor.ts).toISOString());
       const tsIdx = params.length;
       params.push(String(cursor.id));
-      where.push(`(created_at, id) < ($${tsIdx}::timestamptz, $${params.length})`);
+      const idIdx = params.length;
+      where.push(
+        cursorTier === null
+          ? `(created_at, id) < ($${tsIdx}::timestamptz, $${idIdx})`
+          : `((CASE WHEN low_trust THEN 0 ELSE 1 END) > $${tierIdx} OR ((CASE WHEN low_trust THEN 0 ELSE 1 END) = $${tierIdx} AND (created_at, id) < ($${tsIdx}::timestamptz, $${idIdx})))`
+      );
     }
     params.push(Math.max(1, Math.min(200, Number(limit) || ADMIN_PAGE_DEFAULT)));
     const res = await this.pool.query(
-      `SELECT * FROM moderation_reports ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`,
+      `SELECT * FROM moderation_reports ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY low_trust DESC, created_at DESC, id DESC LIMIT $${params.length}`,
       params
     );
     return res.rows.map((r) => this._mapModerationReport(r));

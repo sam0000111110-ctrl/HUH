@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { decodeAdminCursor, nextAdminCursor } from '../src/adminPaging.js';
 
 // Pinned as a value rather than imported, so this file tests the rule's behaviour and not a mirror
 // of the constant.
@@ -197,4 +198,34 @@ test('a flood of reports hits the per-minute limit, whatever the type', async ()
   } finally {
     await srv.close();
   }
+});
+
+test('the queue lists low-trust reports first, and paging across that band keeps every row once', async () => {
+  let now = 1_760_000_000_000;
+  const ledger = new MemoryLedgerStore({ nowProvider: () => now, env: {} });
+  const oldest = await file(ledger, { targetUserId: 't_a' });
+  now += 1000;
+  // A safety report filed by an account that had spent its allowance: still filed, ordered first.
+  const lowTrust = await ledger.createModerationReport({
+    reportType: 'CHILD_SAFETY', reporterUid: 'reporter_1', reason: 'CHILD_SAFETY',
+    targetUserId: 't_b', lowTrust: true
+  });
+  now += 1000;
+  const newest = await file(ledger, { targetUserId: 't_c' });
+
+  const seen = [];
+  let cursor = null;
+  for (let i = 0; i < 6; i += 1) {
+    const page = await ledger.listModerationReports('PENDING_REVIEW', { limit: 1, cursor });
+    if (!page.length) break;
+    seen.push(...page.map((r) => r.id));
+    const encoded = nextAdminCursor(page, {
+      limit: 1, tsOf: (r) => r.createdAtMs, idOf: (r) => r.id, tierOf: (r) => (r.lowTrust ? 0 : 1)
+    });
+    // The route decodes the cursor before the store sees it, and the decoded cursor carries the band.
+    cursor = encoded ? decodeAdminCursor(encoded) : null;
+    if (!cursor) break;
+  }
+  assert.deepEqual(seen, [lowTrust.id, newest.id, oldest.id], 'low-trust first, then newest first');
+  assert.equal(new Set(seen).size, 3, 'each report appears exactly once across the pages');
 });
