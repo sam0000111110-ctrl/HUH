@@ -204,3 +204,49 @@ test('a buyer who never bought that message has nothing to refund', async () => 
   assert.equal(r.status, 'REFUSED');
   assert.equal(r.reason, 'NOTHING_TO_REFUND');
 });
+
+test('the monthly cap counts purchases, not refund instalments', () => {
+  const nowMs = 1_800_000_000_000;
+  const base = { paidCoins: 100, paidAtMs: nowMs - 1_000, nowMs, perBuyerPerMonth: 1 };
+  // A second purchase in the same month is refused: the cap still bounds something real.
+  assert.equal(refundEligibility({ ...base, refundsInWindow: 1 }).reason, 'MONTHLY_LIMIT');
+  // The rest of a purchase that already took the slot is not a new refund.
+  const topUp = refundEligibility({ ...base, refundsInWindow: 1, purchaseAlreadyRefunded: true });
+  assert.equal(topUp.eligible, true);
+  assert.equal(topUp.reason, 'NEEDS_REVIEW');
+});
+
+test('the verdict and the money-side backstop count the cap the same way', async () => {
+  // Two a month. One purchase is refunded for a missing stage and then topped up, which writes a
+  // second refund entry on the same purchase; a second purchase's first refund must still pay.
+  // The old backstop counted entries, so the top-up's own row made the second purchase look like a
+  // third refund and the route answered MONTHLY_LIMIT after the verdict said eligible.
+  const two = await setup({ PAID_MEDIA_REFUNDS_PER_MONTH: '2' });
+  await two.fund('buyerA', 1000);
+  await two.unlock('buyerA', 'm1', 100);
+  await two.unlock('buyerA', 'm2', 100);
+  const stage = await two.store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true, undeliveredCoins: 40 });
+  assert.equal(stage.status, 'REFUNDED');
+  assert.equal(stage.refund.refundedCoins, 40);
+  const topUp = await two.store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true, undeliveredCoins: 60 });
+  assert.equal(topUp.status, 'REFUNDED', JSON.stringify(topUp));
+  assert.equal(topUp.refund.refundedCoins, 60, 'the rest of the same purchase');
+  const other = await two.store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm2', deliveryFailed: true });
+  assert.equal(other.status, 'REFUNDED', JSON.stringify(other));
+  // Both purchases fully refunded: 1000 funded, 200 spent on two unlocks, 200 back.
+  assert.equal((await two.w('buyerA')).pointsBalance, 1000, 'both purchases refunded, the top-up took no second slot');
+
+  // One a month. The second purchase is refused, and the money layer refuses it with the same
+  // reason when a caller reaches it without a verdict - the admin path does exactly that.
+  const one = await setup();
+  await one.fund('buyerA', 1000);
+  await one.unlock('buyerA', 'm1', 100);
+  await one.unlock('buyerA', 'm2', 100);
+  assert.equal((await one.store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true })).status, 'REFUNDED');
+  const refused = await one.store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm2', deliveryFailed: true });
+  assert.equal(refused.status, 'REFUSED');
+  assert.equal(refused.reason, 'MONTHLY_LIMIT', 'the verdict layer');
+  const backstop = one.store._refundOneBuyerSync({ buyerUid: 'buyerA', paid: 100, seller: 'seller', messageId: 'm2' });
+  assert.equal(backstop.ok, false);
+  assert.equal(backstop.reason, 'MONTHLY_LIMIT', 'the money layer, with no verdict above it');
+});

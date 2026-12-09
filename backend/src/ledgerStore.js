@@ -5123,6 +5123,22 @@ export class MemoryLedgerStore {
     return this._mediaRefundStateSync({ buyerUid, messageId }).refunded;
   }
 
+  /**
+   * How many distinct purchases this buyer has had refunded inside the policy window.
+   *
+   * The verdict and the money-side backstop both read the cap from here, so the two layers cannot
+   * disagree about it: two refunds on one purchase are one purchase inside the cap.
+   */
+  _refundedPurchasesInWindowSync({ buyerUid, nowMs = this.now() }) {
+    const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
+    const purchases = new Set();
+    for (const e of this.ledger) {
+      if (e.uid !== buyerUid || !REFUND_ENTRY_TYPES.has(e.entryType) || e.createdAtMs <= cutoff) continue;
+      purchases.add(e.referenceId);
+    }
+    return purchases.size;
+  }
+
   _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED' }) {
     // `paid` is the cumulative total this purchase should have refunded once this call is done, not
     // the coins to move now. A buyer who was refunded part of a purchase - the stage that never
@@ -5160,14 +5176,17 @@ export class MemoryLedgerStore {
     // an admin running the sweep twice would eat real earnings.
     if (buyerDeleted) this.idempotencyKeys.add(key);
     const nowMs = this.now();
-    const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
     // The cap stops a buyer farming refunds; it does not apply to content the platform removed,
     // because that refund is not the buyer's move and leaving it capped charges them for something
     // that no longer exists. It also counts purchases, not instalments of one: a purchase that
     // already had a refund this month is inside the cap, and refusing its top-up would leave a
     // buyer who was made whole for one stage short of the rest.
+    // The backstop stays: the admin path reaches this layer with no verdict, and this is its only
+    // bound. It counts the same way the verdict does - distinct purchases - so raising the cap
+    // cannot make the two layers disagree about the same refund.
     const topUp = this._refundedSoFarSync({ buyerUid, messageId }) > 0;
-    if (!topUp && cause !== 'TAKEDOWN' && this.ledger.some((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff)) {
+    if (!topUp && cause !== 'TAKEDOWN'
+      && this._refundedPurchasesInWindowSync({ buyerUid, nowMs }) >= this.refundPolicy.perBuyerPerMonth) {
       return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
     const sellerState = this._ensureUserSync({ uid: seller });
@@ -5350,14 +5369,18 @@ export class MemoryLedgerStore {
       // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
       const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
       const nowMs = this.now();
-      const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
-      const refundsInWindow = this.ledger.filter((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff).length;
+      // Distinct purchases, not refund entries: two refunds on one purchase are one purchase inside
+      // the cap, which is what lets the second one complete the first.
+      const refundsInWindow = this._refundedPurchasesInWindowSync({ buyerUid, nowMs });
       const verdict = refundEligibility({
         paidCoins: purchase.paid,
         paidAtMs: purchase.paidAtMs,
         nowMs,
         refundsInWindow,
         alreadyRefunded: fullyRefunded,
+        // This purchase already took (or was decided on) the month's slot, so asking for the rest of
+        // it is not a second refund.
+        purchaseAlreadyRefunded: refundedSoFar > 0 || refundState.closed,
         windowHours: this.refundPolicy.windowHours,
         perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
         deliveryFailed
@@ -10142,6 +10165,16 @@ export class PostgresLedgerStore {
     return (await this._mediaRefundStateTx(c, { buyerUid, messageId })).refunded;
   }
 
+  /** Postgres half of `_refundedPurchasesInWindowSync`: distinct purchases, same cap rule. */
+  async _refundedPurchasesInWindowTx(c, { buyerUid, nowMs = this.now() }) {
+    const res = await c.query(
+      `SELECT COUNT(DISTINCT (reference_id, uid))::int AS n FROM ledger_entries
+       WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2`,
+      [buyerUid, new Date(nowMs - this.refundPolicy.monthDays * 86_400_000).toISOString()]
+    );
+    return Number(res.rows[0]?.n || 0);
+  }
+
   async _existingMediaRefundTx(c, { buyerUid, messageId }) {
     const res = await c.query(
       `SELECT entry_type, delta, reference_id, metadata FROM ledger_entries
@@ -10316,13 +10349,11 @@ export class PostgresLedgerStore {
     }
     // Same rule as the memory half: the cap is about buyer-initiated refunds, not about content the
     // platform removed, and it counts purchases rather than instalments of one.
+    // Same backstop as the memory half, counting the same way the verdict does.
     const topUp = await this._refundedSoFarTx(c, { buyerUid, messageId }) > 0;
-    if (!topUp && cause !== 'TAKEDOWN') {
-      const recent = await c.query(
-        `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2 LIMIT 1`,
-        [buyerUid, new Date(this.now() - this.refundPolicy.monthDays * 86_400_000).toISOString()]
-      );
-      if (recent.rowCount > 0) return { ok: false, reason: 'MONTHLY_LIMIT' };
+    if (!topUp && cause !== 'TAKEDOWN'
+      && await this._refundedPurchasesInWindowTx(c, { buyerUid }) >= this.refundPolicy.perBuyerPerMonth) {
+      return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
 
     await this._ensureUserTx(c, { uid: seller });
@@ -10494,17 +10525,15 @@ export class PostgresLedgerStore {
       // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
       const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
       const nowMs = this.now();
-      const refundsInWindow = Number((await c.query(
-        `SELECT COUNT(*)::int AS n FROM ledger_entries
-         WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2`,
-        [buyerUid, new Date(nowMs - this.refundPolicy.monthDays * 86_400_000).toISOString()]
-      )).rows[0]?.n || 0);
+      // Distinct purchases, not refund entries, same as the memory half.
+      const refundsInWindow = await this._refundedPurchasesInWindowTx(c, { buyerUid, nowMs });
       const verdict = refundEligibility({
         paidCoins: purchase.paid,
         paidAtMs: purchase.paidAtMs,
         nowMs,
         refundsInWindow,
         alreadyRefunded: fullyRefunded,
+        purchaseAlreadyRefunded: refundedSoFar > 0 || refundState.closed,
         windowHours: this.refundPolicy.windowHours,
         perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
         deliveryFailed

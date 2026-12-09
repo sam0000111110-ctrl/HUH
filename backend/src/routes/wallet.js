@@ -158,7 +158,11 @@ export function createWalletRoutes({
       // stages that arrived are the buyer's, and handing their coins back as a failed delivery
       // would pay twice for content they have.
       const undeliveredCoins = await paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid: user.uid });
-      if (deliveryFailed && undeliveredCoins === null) {
+      // Either read coming back null means the answer depends on a document nobody could read, so
+      // there is no honest verdict: the money stays put and the buyer is told to retry. When the
+      // delivery is fine the record is not part of the decision, and a failed read of it changes
+      // nothing.
+      if (deliveryFailed === null || (deliveryFailed === true && undeliveredCoins === null)) {
         // The record could not be read, so nobody knows what is still owed. Paying a guessed number,
         // or queueing an admin to decide on one nobody has, is worse than the money staying put: the
         // buyer is told to retry, and the retry reads the record again.

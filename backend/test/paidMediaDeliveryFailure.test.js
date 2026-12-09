@@ -306,7 +306,9 @@ test('a refund whose purchase record cannot be read is answered as retryable and
     assert.equal(res.status, 503, JSON.stringify(body));
     assert.equal(body.error, 'REFUND_RETRY_LATER');
     assert.equal(body.retryable, true);
-    assert.equal(reads, 3, 'one read for the delivery check, then the record read and its single retry');
+    // The delivery check answers from the message marker before it reaches the record, so both
+    // reads here are the record read and its single retry.
+    assert.equal(reads, 2, 'the record read is retried once before the buyer is told to try again');
     assert.equal(await s.balance('buyerA'), paid, 'no guessed figure is paid out');
     const pending = await s.ledger.listPaidMediaRefundRequests('PENDING');
     assert.equal(pending.rows.length, 0, 'and no admin is asked to decide on a number nobody has');
@@ -328,6 +330,57 @@ test('a stage that took no coins is not recorded as owed', async () => {
     // And the refund that follows is for the stage that did take coins, not for the free one.
     const body = await (await s.refund()).json();
     assert.notEqual(body.status, 'REFUNDED');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a buyer refunded for a missing stage is not refused the rest when the image is taken down', async () => {
+  const s = await setup({ tiered: true, failCalls: [2] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    const first = await (await s.refund()).json();
+    assert.equal(first.status, 'REFUNDED');
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(1));
+
+    // The image is removed. The buyer asks again for the rest of what they are owed: a purchase
+    // already inside the month's cap must not be refused the remainder as a second refund.
+    const message = s.bridge.store.get(`private_chats/${CHAT}/messages/m1`);
+    s.bridge.store.set(`private_chats/${CHAT}/messages/m1`, { ...message, mediaRemovedByModeration: true });
+    const rest = await s.refund();
+    const body = await rest.json();
+    assert.equal(rest.status, 200, JSON.stringify(body));
+    assert.equal(body.status, 'REFUNDED', JSON.stringify(body));
+    assert.notEqual(body.reason, 'MONTHLY_LIMIT');
+    assert.equal(body.refund.refundedCoins, stageTarget(1), 'the rest of the outlay, not the whole purchase again');
+    assert.equal(await s.balance('buyerA'), s.startBalance, 'the buyer is whole');
+
+    // And asking a third time pays nothing.
+    const third = await (await s.refund()).json();
+    assert.equal(third.status, 'ALREADY_REFUNDED');
+    assert.equal(await s.balance('buyerA'), s.startBalance);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a refund whose delivery check cannot be read is answered as retryable and queues nothing', async () => {
+  const s = await setup({ tiered: false, failCalls: [1] });
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    const paid = await s.balance('buyerA');
+    const real = s.bridge.getDocument;
+    s.bridge.getDocument = async ({ path }) => {
+      if (path.includes('/messages/') || path.includes('/protected/')) throw new Error('firestore unavailable');
+      return real({ path });
+    };
+    const res = await s.refund();
+    const body = await res.json();
+    assert.equal(res.status, 503, JSON.stringify(body));
+    assert.equal(body.retryable, true);
+    assert.equal(await s.balance('buyerA'), paid, 'no refund on a verdict nobody could read');
+    const pending = await s.ledger.listPaidMediaRefundRequests('PENDING');
+    assert.equal(pending.rows.length, 0, 'and nothing queued for an admin');
   } finally {
     await s.close();
   }
