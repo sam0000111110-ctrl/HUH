@@ -163,9 +163,15 @@ object LiveConnectionRules {
      */
     fun classifyRetryFailure(failureCode: String?, serverEndedReason: String? = null): LiveDisconnectReason? {
         if (!serverEndedReason.isNullOrBlank()) return classifyDisconnect(null, serverEndedReason)
-        val code = (failureCode ?: "").trim().uppercase()
-        return if (code in streamGoneCodes) LiveDisconnectReason.STREAM_ENDED else null
+        return if (isTerminalRetryCode(failureCode)) LiveDisconnectReason.STREAM_ENDED else null
     }
+
+    /**
+     * Whether a server code means no further attempt can succeed. The manual retry and the automatic
+     * ladder both ask this, so a permanent refusal stops both rather than only the button.
+     */
+    fun isTerminalRetryCode(failureCode: String?): Boolean =
+        (failureCode ?: "").trim().uppercase() in streamGoneCodes
 
     /**
      * The key a rejoin closure needs, or null when this connection has no way back.
@@ -173,9 +179,12 @@ object LiveConnectionRules {
      * A closure without a key fetches nothing, so a retry built on it would report a network failure
      * and offer a button that can never succeed. No key means no retry, and that is decided here
      * rather than discovered by a person tapping it.
+     *
+     * [ladderEnabled] is the `recoveryLadder` flag. With it off no closure is kept at all, so the
+     * flag-off path is what it was: no rejoin, no token fetched, and `canRetry` false.
      */
-    fun rejoinKey(callId: String?, hasRejoin: Boolean): String? =
-        if (!hasRejoin) null else callId?.takeIf { it.isNotBlank() }
+    fun rejoinKey(callId: String?, hasRejoin: Boolean, ladderEnabled: Boolean): String? =
+        if (!hasRejoin || !ladderEnabled) null else callId?.takeIf { it.isNotBlank() }
 
     /** The state the SDK's own disconnect event leaves behind. */
     fun disconnected(

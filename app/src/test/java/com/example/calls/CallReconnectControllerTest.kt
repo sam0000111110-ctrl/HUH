@@ -44,7 +44,10 @@ class CallReconnectControllerTest {
     val controller = CallReconnectController(
       plan = plan(),
       maxAttempts = 3,
-      rejoin = { attempts += 1; attempts >= 2 },
+      rejoin = {
+        attempts += 1
+        if (attempts >= 2) CallRejoinOutcome.Joined else CallRejoinOutcome.Refused(null)
+      },
       onExhausted = { exhausted += it },
       clock = { now },
       tickMs = 1000,
@@ -67,7 +70,7 @@ class CallReconnectControllerTest {
     val controller = CallReconnectController(
       plan = plan(circuitBreakerFailures = 2),
       maxAttempts = 5,
-      rejoin = { attempts += 1; false },
+      rejoin = { attempts += 1; CallRejoinOutcome.Refused(null) },
       onExhausted = { exhausted += it },
       clock = { now },
       tickMs = 1000,
@@ -89,7 +92,7 @@ class CallReconnectControllerTest {
     val controller = CallReconnectController(
       plan = plan(circuitBreakerFailures = 5),
       maxAttempts = 2,
-      rejoin = { attempts += 1; false },
+      rejoin = { attempts += 1; CallRejoinOutcome.Refused(null) },
       onExhausted = {},
       clock = { now },
       tickMs = 1000,
@@ -127,13 +130,36 @@ class CallReconnectControllerTest {
   }
 
   @Test
+  fun `a terminal refusal ends the ladder on the first attempt`() = runTest {
+    var now = 0L
+    var attempts = 0
+    val exhausted = mutableListOf<String>()
+    val controller = CallReconnectController(
+      plan = plan(circuitBreakerFailures = 5),
+      maxAttempts = 5,
+      rejoin = { attempts += 1; CallRejoinOutcome.Refused("FORBIDDEN_ROOM_ACCESS") },
+      onExhausted = { exhausted += it },
+      clock = { now },
+      tickMs = 1000,
+      delayFn = { ms -> now += ms },
+      log = {}
+    )
+
+    controller.start(this, "call_1")
+    advanceUntilIdle()
+
+    assertEquals("the first refusal is the last attempt", 1, attempts)
+    assertEquals(listOf(CallReconnectController.REASON_TERMINAL), exhausted)
+  }
+
+  @Test
   fun `cancelling stops every further attempt`() = runTest {
     var now = 0L
     var attempts = 0
     val controller = CallReconnectController(
       plan = plan(),
       maxAttempts = 5,
-      rejoin = { attempts += 1; false },
+      rejoin = { attempts += 1; CallRejoinOutcome.Refused(null) },
       onExhausted = {},
       clock = { now },
       tickMs = 1000,
@@ -155,7 +181,7 @@ class CallReconnectControllerTest {
     val controller = CallReconnectController(
       plan = plan(),
       maxAttempts = 3,
-      rejoin = { attempts += 1; false },
+      rejoin = { attempts += 1; CallRejoinOutcome.Refused(null) },
       onExhausted = {},
       // A clock that refuses to be read: if anything started, this fails loudly instead of looping.
       clock = { throw IllegalStateException("the controller must not run for a blank call id") },

@@ -118,7 +118,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         connectionRole = if (publishMedia) LiveConnectionRole.PUBLISHER else LiveConnectionRole.SUBSCRIBER
         // A rejoin closure with no key can fetch nothing, so it is not a way back: keeping it would
         // let retry() report a network failure and offer a button that can never succeed.
-        val key = LiveConnectionRules.rejoinKey(callId, rejoin != null)
+        val key = LiveConnectionRules.rejoinKey(callId, rejoin != null, CallRecoveryRuntime.isEnabled())
         lastRejoin = if (key != null) rejoin else null
         lastRejoinKey = key ?: ""
         serverEndReason = null
@@ -159,7 +159,7 @@ class CallLiveKitEngine(private val appContext: Context) {
                                 val controller = reconnectController ?: CallReconnectController(
                                     plan = CallRecoveryPlan(config.recovery, config.stateMachine.rejoinWindowMs),
                                     maxAttempts = config.recovery.maxAttempts,
-                                    rejoin = { id -> rejoin(id) is CallRejoinOutcome.Joined },
+                                    rejoin = rejoin,
                                     onExhausted = { reason -> onDisconnected(reason) }
                                 ).also { reconnectController = it }
                                 controller.start(scope, callId)

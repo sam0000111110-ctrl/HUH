@@ -75,11 +75,31 @@ class LiveConnectionStateTest {
 
     @Test
     fun `a rejoin closure with no key is not a way back`() {
-        assertNull(LiveConnectionRules.rejoinKey(null, hasRejoin = true))
-        assertNull(LiveConnectionRules.rejoinKey("", hasRejoin = true))
-        assertNull(LiveConnectionRules.rejoinKey("   ", hasRejoin = true))
-        assertNull(LiveConnectionRules.rejoinKey("call-1", hasRejoin = false))
-        assertEquals("call-1", LiveConnectionRules.rejoinKey("call-1", hasRejoin = true))
+        assertNull(LiveConnectionRules.rejoinKey(null, hasRejoin = true, ladderEnabled = true))
+        assertNull(LiveConnectionRules.rejoinKey("", hasRejoin = true, ladderEnabled = true))
+        assertNull(LiveConnectionRules.rejoinKey("   ", hasRejoin = true, ladderEnabled = true))
+        assertNull(LiveConnectionRules.rejoinKey("call-1", hasRejoin = false, ladderEnabled = true))
+        assertEquals("call-1", LiveConnectionRules.rejoinKey("call-1", hasRejoin = true, ladderEnabled = true))
+    }
+
+    @Test
+    fun `with the recovery ladder off a network disconnect is not retryable`() {
+        // Flag off keeps no closure at all, so retry() returns at its guard and no token is fetched,
+        // and a plain network loss is not offered as retryable.
+        val key = LiveConnectionRules.rejoinKey("call-1", hasRejoin = true, ladderEnabled = false)
+        assertNull(key)
+        val state = LiveConnectionRules.disconnected("socket closed", null, hasRejoin = key != null)
+        assertEquals(LiveDisconnectReason.NETWORK_LOST, state.reason)
+        assertFalse(LiveConnectionRules.canRetry(state))
+    }
+
+    @Test
+    fun `the terminal codes are the ones a ladder must not retry`() {
+        assertTrue(LiveConnectionRules.isTerminalRetryCode("STREAM_NOT_FOUND"))
+        assertTrue(LiveConnectionRules.isTerminalRetryCode("forbidden_room_access"))
+        assertTrue(LiveConnectionRules.isTerminalRetryCode("CALL_ALREADY_ENDED"))
+        assertFalse(LiveConnectionRules.isTerminalRetryCode(null))
+        assertFalse(LiveConnectionRules.isTerminalRetryCode("SOMETHING_NEW"))
     }
 
     @Test
