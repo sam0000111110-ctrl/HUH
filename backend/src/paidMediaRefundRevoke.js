@@ -115,7 +115,8 @@ export async function revokeRefundedPaidMedia({
   chatId = null,
   messageId,
   buyerUid = null,
-  sellerUid = null
+  sellerUid = null,
+  now = () => Date.now()
 } = {}) {
   const message = String(messageId || '').trim();
   if (!message || message.includes('/')) return { revoked: false, complete: false, reason: 'INVALID_MESSAGE_ID' };
@@ -231,7 +232,7 @@ export async function revokeRefundedPaidMedia({
           // This call was an attempt, so it takes its place at the back of the sweep's queue. The
           // field is written here rather than left to the sweep because a document without it is not
           // in an ordered query at all.
-          [UNLOCK_REVOKE_ATTEMPT_FIELD]: Date.now()
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: now()
         },
         merge: true
       });
@@ -271,7 +272,8 @@ export async function retryPendingPaidMediaRevocations({
   adminBridge,
   fetchImpl = globalThis.fetch,
   chatId,
-  messageId
+  messageId,
+  now = () => Date.now()
 } = {}) {
   const message = String(messageId || '').trim();
   const chat = String(chatId || '').trim();
@@ -340,7 +342,7 @@ export async function retryPendingPaidMediaRevocations({
         fields: {
           unlockRevokePendingPaths: complete ? [] : [...new Set(failedObjects)],
           unlockRevokePendingState: complete ? UNLOCK_REVOKE_CLEARED : UNLOCK_REVOKE_PENDING,
-          [UNLOCK_REVOKE_ATTEMPT_FIELD]: Date.now()
+          [UNLOCK_REVOKE_ATTEMPT_FIELD]: now()
         },
         merge: true
       })
@@ -407,7 +409,10 @@ export async function sweepPendingPaidMediaRevocations({
       adminBridge,
       fetchImpl,
       chatId: parts[1],
-      messageId: parts[3]
+      messageId: parts[3],
+      // One clock for the whole pass: the retry's own stamp and the sweep's must not disagree, or a
+      // test that pins the clock orders by a value it did not choose.
+      now
     }).catch((err) => ({ retried: 0, removedObjects: [], failedObjects: [], complete: false, error: String((err && err.message) || err) }));
     // Stamped after the retry, success or failure: this is what moves a failed message to the back
     // of the queue instead of letting it hold the front. The stamp is fairness, not the obligation,

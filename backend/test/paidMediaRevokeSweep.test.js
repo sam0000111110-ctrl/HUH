@@ -156,7 +156,9 @@ test('a message whose copy will not delete goes to the back of the queue instead
     extraDocs: docs,
     pendingQuery: (args) => orderedPendingPaths(h.docs, args)
   });
-  let clock = 1_000;
+  // One clock value per pass, so every stamp a pass writes is the same number: the sweep's and the
+  // retry's alike.
+  let clock = 2_000;
   const attempted = [];
   const stamps = [];
   const summaries = [];
@@ -164,10 +166,11 @@ test('a message whose copy will not delete goes to the back of the queue instead
     const beforeDeletes = h.deletes.length;
     const beforeWrites = h.writes.length;
     const summary = await sweepPendingPaidMediaRevocations({
-      adminBridge: h.adminBridge, fetchImpl: h.fetchImpl, batchSize: 1, now: () => (clock += 1_000)
+      adminBridge: h.adminBridge, fetchImpl: h.fetchImpl, batchSize: 1, now: () => clock
     });
     summaries.push(summary);
     attempted.push(...h.deletes.slice(beforeDeletes).map((objectPath) => objectPath.split('/').pop().replace(/\.jpg$/, '')));
+    clock += 1_000;
     stamps.push([...new Set(h.writes.slice(beforeWrites)
       .filter((w) => w.fields && w.fields.unlockRevokeLastAttemptMs !== undefined)
       .map((w) => w.path.split('/').pop()))]);
@@ -177,6 +180,12 @@ test('a message whose copy will not delete goes to the back of the queue instead
   assert.deepEqual(stamps, [['m1'], ['m2'], ['m3']], 'every attempt stamps the message it attempted');
   assert.equal(h.docs.get(`private_chats/${chat}/messages/m1`).unlockRevokeLastAttemptMs, 2_000, 'the failed message carries the time of its attempt, so it sorts behind the rest');
   assert.equal(h.queries[0].orderByFieldPath, 'unlockRevokeLastAttemptMs', 'the query asks for the queue order');
+  // One clock for the pass: the sweep's stamp and the retry's own stamp are the same value. A real
+  // clock in the retry would order the queue by a number the test did not choose.
+  const stampValues = h.writes
+    .filter((w) => w.fields && w.fields.unlockRevokeLastAttemptMs !== undefined)
+    .map((w) => w.fields.unlockRevokeLastAttemptMs);
+  assert.deepEqual([...new Set(stampValues)].sort(), [2_000, 3_000, 4_000], 'every stamp comes from the injected clock');
   assert.equal(summaries[0].failed, 1, 'the failing copy is counted on the pass that fails');
   assert.equal(summaries[0].stillPending, 1, 'and its message stays on the list');
   assert.equal(h.docs.get(`private_chats/${chat}/messages/m1`).unlockRevokePendingState, UNLOCK_REVOKE_PENDING, 'the failure stays pending, never dropped');
