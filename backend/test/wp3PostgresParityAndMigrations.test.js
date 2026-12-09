@@ -910,6 +910,35 @@ function createStatefulPgHarness() {
       return { rowCount: 1, rows: [{ ...p }] };
     }
 
+    // The migrator's pre-migration repair: a table probe, then the duplicate reconciliation that has
+    // to happen before 029's unique index can be created.
+    if (q.includes("SELECT to_regclass('public.moderation_reports') AS name")) {
+      return { rowCount: 1, rows: [{ name: 'moderation_reports' }] };
+    }
+    if (q.startsWith('WITH ranked AS') && q.includes('PARTITION BY report_type, target_user_id')) {
+      const open = Array.from(state.moderationReports.values())
+        .filter((row) => row.status === 'PENDING_REVIEW' && row.target_user_id)
+        .sort(
+          (a, b) =>
+            String(b.created_at || '').localeCompare(String(a.created_at || '')) ||
+            String(b.id).localeCompare(String(a.id))
+        );
+      const seen = new Set();
+      const targets = [];
+      for (const row of open) {
+        const key = `${row.report_type}|${row.target_user_id}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          continue;
+        }
+        row.status = 'DISMISSED';
+        row.reviewed_at = row.reviewed_at || new Date().toISOString();
+        row.details = `${row.details || ''} | auto-repaired at boot: duplicate open report for this target, the newest row was kept`;
+        targets.push({ report_type: row.report_type, target_user_id: row.target_user_id });
+      }
+      return { rowCount: targets.length, rows: targets };
+    }
+
     // Moderation & Blocks
     if (q.startsWith('INSERT INTO moderation_reports')) {
       const [id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority] = params;
