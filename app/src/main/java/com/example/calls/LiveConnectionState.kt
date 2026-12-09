@@ -146,9 +146,14 @@ object LiveConnectionRules {
      * `backend/src/server.js` and the call engine. Exact codes, never words inside a message: the
      * message beside a code is prose for a person to read, and matching prose is how a refusal for
      * an unrelated reason reads as a dead stream.
+     *
+     * `STREAM_NOT_FOUND` is deliberately not here. Streams are never persisted - `realtimeEngine`
+     * keeps them in a map with no load path - so after any restart every live stream answers 404,
+     * and a 404 from the stream surface says nothing about whether the stream is over. It becomes
+     * terminal only when that surface has a record that survives a restart; until then a 404 there
+     * has to stay retryable rather than tell a viewer their stream ended.
      */
     private val streamGoneCodes = setOf(
-        "STREAM_NOT_FOUND",
         "STREAM_ENDED",
         "CALL_NOT_FOUND",
         "CALL_ALREADY_ENDED"

@@ -118,8 +118,10 @@ class LiveConnectionStateTest {
 
     @Test
     fun `the terminal codes are the ones a ladder must not retry`() {
-        assertTrue(LiveConnectionRules.isTerminalRetryCode("STREAM_NOT_FOUND"))
+        assertTrue(LiveConnectionRules.isTerminalRetryCode("STREAM_ENDED"))
         assertTrue(LiveConnectionRules.isTerminalRetryCode("forbidden_room_access"))
+        // A stream 404 is not proof the stream is gone: streams are never persisted.
+        assertFalse(LiveConnectionRules.isTerminalRetryCode("STREAM_NOT_FOUND"))
         assertTrue(LiveConnectionRules.isTerminalRetryCode("CALL_ALREADY_ENDED"))
         assertFalse(LiveConnectionRules.isTerminalRetryCode(null))
         assertFalse(LiveConnectionRules.isTerminalRetryCode("SOMETHING_NEW"))
@@ -162,7 +164,7 @@ class LiveConnectionStateTest {
         assertTrue(success is LiveConnectionState.Connected)
         assertEquals(LiveConnectionRole.SUBSCRIBER, (success as LiveConnectionState.Connected).role)
 
-        val gone = LiveConnectionRules.retryOutcome(false, "STREAM_NOT_FOUND", null, LiveConnectionRole.PUBLISHER)
+        val gone = LiveConnectionRules.retryOutcome(false, "STREAM_ENDED", null, LiveConnectionRole.PUBLISHER)
         assertTrue(gone is LiveConnectionState.Disconnected)
         val goneState = gone as LiveConnectionState.Disconnected
         assertEquals(LiveDisconnectReason.STREAM_ENDED, goneState.reason)
@@ -180,10 +182,11 @@ class LiveConnectionStateTest {
     @Test
     fun `a retry refused because the stream is gone is terminal, not a failed connection`() {
         // Codes the server really sends, from server.js and the call engine.
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_NOT_FOUND"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("STREAM_ENDED"))
         assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure("CALL_ALREADY_ENDED"))
-        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(" stream_not_found "))
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, LiveConnectionRules.classifyRetryFailure(" call_already_ended "))
+        // Streams are not persisted, so a 404 from the stream surface after a restart proves nothing.
+        assertNull(LiveConnectionRules.classifyRetryFailure("STREAM_NOT_FOUND"))
         // Refusals that a retry cannot get past: no room access, or an account the system closed.
         // They are their own reason, because nothing about the broadcast changed - a screen that
         // said "the stream ended" would send the person looking in the wrong place.
@@ -207,7 +210,7 @@ class LiveConnectionStateTest {
         assertFalse(failed.isConnected)
         assertTrue(failed.state is LiveConnectionState.Disconnected)
 
-        val gone = LiveConnectionRules.retryResult(false, "STREAM_NOT_FOUND", null, LiveConnectionRole.PUBLISHER)
+        val gone = LiveConnectionRules.retryResult(false, "STREAM_ENDED", null, LiveConnectionRole.PUBLISHER)
         assertFalse(gone.isConnected)
         assertFalse(LiveConnectionRules.canRetry(gone.state))
 
