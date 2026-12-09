@@ -10,7 +10,7 @@ process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { PostgresLedgerStore } from '../src/ledgerStore.js';
+import { MemoryLedgerStore, PostgresLedgerStore } from '../src/ledgerStore.js';
 import { loadMigrations, runMigrations } from '../src/migrator.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
@@ -55,5 +55,35 @@ test('two submissions at the same instant leave one pending row', { skip, timeou
     if (pool) await pool.end().catch(() => {});
     await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});
     await admin.end().catch(() => {});
+  }
+});
+
+// The memory store is the other half of the same rule. It pre-checks inside its lock, then awaits the
+// provider, then writes in a second lock pass, so two submissions that both pass the pre-check both
+// write and the second replaces the first, silently. The database keeps one pending row; so must this.
+test('the memory store keeps one pending submission when two arrive at the same instant', async () => {
+  let arrivals = 0;
+  let release;
+  const bothArrived = new Promise((resolve) => { release = resolve; });
+  const timer = setTimeout(() => release(), 5000);
+  const provider = {
+    async verify() {
+      arrivals += 1;
+      if (arrivals >= 2) release();
+      await bothArrived;
+      return { status: 'PENDING_REVIEW', provider: 'test_idv' };
+    }
+  };
+  const store = new MemoryLedgerStore({ env: { NODE_ENV: 'test' }, ageVerificationProvider: provider });
+  try {
+    const results = await Promise.allSettled([submit(store, 'race_mem'), submit(store, 'race_mem')]);
+    const accepted = results.filter((r) => r.status === 'fulfilled');
+    const refused = results.filter((r) => r.status === 'rejected');
+    assert.equal(accepted.length, 1, 'exactly one submission is accepted');
+    assert.equal(refused.length, 1, 'the other is refused, not written over the first');
+    assert.equal(refused[0].reason.code, 'AGE_VERIFICATION_PENDING');
+    assert.equal(store.ageVerifications.get('race_mem').status, 'PENDING_REVIEW', 'one pending row, and it is the accepted one');
+  } finally {
+    clearTimeout(timer);
   }
 });

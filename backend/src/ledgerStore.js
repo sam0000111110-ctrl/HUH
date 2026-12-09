@@ -2598,6 +2598,39 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * One open submission per account, and a cooldown after a rejection. A resubmission used to
+   * overwrite the row and set the account back to PENDING_REVIEW, which wiped an approval and let
+   * a rejected applicant resubmit in a loop until a reviewer approved out of fatigue.
+   *
+   * It is called twice on purpose: once before the provider call, which answers a request that
+   * arrives after a submission already exists, and once inside the write, which answers two requests
+   * that arrived together. Both pass the first check before either has written, so without the second
+   * one the later write replaces the earlier and nothing says a submission was replaced. The database
+   * twin settles this in the row itself; this is the memory half of the same rule.
+   */
+  _assertAgeSubmissionAllowed(uid, nowMs) {
+    const existing = this.ageVerifications.get(uid);
+    if (!existing) return;
+    const existingStatus = String(existing.status || '').toUpperCase();
+    if (existingStatus === 'PENDING_REVIEW') {
+      throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
+        submittedAtMs: Number(existing.submittedAtMs || 0)
+      });
+    }
+    if (existingStatus === 'APPROVED') {
+      throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
+    }
+    if (existingStatus === 'REJECTED') {
+      const nextAvailableAtMs = Number(existing.reviewedAtMs || 0) + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
+      if (nextAvailableAtMs > nowMs) {
+        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+          nextAvailableAtMs
+        });
+      }
+    }
+  }
+
   async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPrivacyAt, deviceId = null }) {
     const nowMs = this.now();
     const deviceHash = hashDeviceId(deviceId);
@@ -2656,29 +2689,7 @@ export class MemoryLedgerStore {
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
         throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
       }
-      // One open submission per account, and a cooldown after a rejection. A resubmission used to
-      // overwrite the row and set the account back to PENDING_REVIEW, which wiped an approval and let
-      // a rejected applicant resubmit in a loop until a reviewer approved out of fatigue.
-      const existing = this.ageVerifications.get(uid);
-      if (existing) {
-        const existingStatus = String(existing.status || '').toUpperCase();
-        if (existingStatus === 'PENDING_REVIEW') {
-          throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
-            submittedAtMs: Number(existing.submittedAtMs || 0)
-          });
-        }
-        if (existingStatus === 'APPROVED') {
-          throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
-        }
-        if (existingStatus === 'REJECTED') {
-          const nextAvailableAtMs = Number(existing.reviewedAtMs || 0) + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
-          if (nextAvailableAtMs > nowMs) {
-            throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
-              nextAvailableAtMs
-            });
-          }
-        }
-      }
+      this._assertAgeSubmissionAllowed(uid, nowMs);
       return { underageLockedNow: false, ageCheck };
     });
 
@@ -2709,6 +2720,9 @@ export class MemoryLedgerStore {
     }
 
     return this._withLock(() => {
+      // The provider call above is an await: another submission may have written while this one was
+      // waiting. Re-check inside the lock, so the second submission is refused instead of replacing it.
+      this._assertAgeSubmissionAllowed(uid, this.now());
       const { user } = this._ensureUserSync({ uid, displayName, email });
       user.dob = ageCheck.normalizedDob;
       user.ageYears = ageCheck.ageYears;
