@@ -427,13 +427,41 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --quiet origin main
-          # Compared as integers, so 001 and 01 are the same claim even though the repo pads to
-          # three digits everywhere today. A guard that trusts the padding is a lint, not a guard.
+          # A migration number is the digits before the first underscore. A file that does not start
+          # with digits is not a number this step can compare, and arithmetic on it fails inside a
+          # subshell where that failure would be swallowed - the step would print "no collisions"
+          # and exit 0 on input it could not read. It is refused by name instead. `loadMigrations`
+          # refuses such a file too; this is the same rule, one step earlier.
+          migration_number() {
+            local name="$1"
+            local prefix="${name%%_*}"
+            case "$prefix" in
+              ''|*[!0-9]*)
+                echo "::error file=backend/migrations/$name::migration file $name has no numeric prefix, so its number cannot be compared with main's"
+                return 1
+                ;;
+            esac
+            # Compared as integers, so 001 and 01 are the same claim even though the repo pads to
+            # three digits everywhere today. A guard that trusts the padding is a lint, not a guard.
+            echo $((10#$prefix))
+          }
           collide=0
+          main_numbers=$(git ls-tree --name-only origin/main -- backend/migrations/ | while read -r other; do
+            other_name=$(basename "$other")
+            case "$other_name" in
+              *.sql) ;;
+              *) continue ;;
+            esac
+            other_number=$(migration_number "$other_name") || exit 3
+            echo "$other_number $other_name"
+          done) || { echo "::error::could not read the migration numbers on main"; exit 1; }
           for path in backend/migrations/*.sql; do
             name=$(basename "$path")
-            number=$((10#${name%%_*}))
-            taken=$(git ls-tree --name-only origin/main -- backend/migrations/ | while read -r other; do basename "$other"; done | while read -r other; do other_number=$((10#${other%%_*})); if [ "$other_number" = "$number" ] && [ "$other" != "$name" ]; then echo "$other"; fi; done)
+            number=$(migration_number "$name") || exit 1
+            taken=$(printf '%s\n' "$main_numbers" | while read -r other_number other_name; do
+              [ -n "$other_number" ] || continue
+              if [ "$other_number" = "$number" ] && [ "$other_name" != "$name" ]; then echo "$other_name"; fi
+            done)
             if [ -n "$taken" ]; then
               echo "::error file=$path::migration number $number is already taken on main by $taken - renumber this file before merging"
               collide=1
