@@ -321,3 +321,77 @@ test('paid media unlock is refused while the feature flag is off', async () => {
     await srv.close();
   }
 });
+
+test('a legacy document that names another seller\'s object is refused before the charge', async () => {
+  const srv = await startTestServer({
+    protectedDocs: {
+      [protectedPath()]: {
+        senderId: 'uidSeller1',
+        recipientId: 'uidBuyer1',
+        participantIds: ['uidBuyer1', 'uidSeller1'],
+        mediaUri: 'data:image/jpeg;base64,AAAA',
+        // The document a seller can write names an object in someone else's folder. It exists, so
+        // the old flow charged the buyer and then failed the copy, leaving the coins with the seller.
+        mediaStoragePath: 'private_chats/uidBuyer1_uidSeller1/uidStranger1/msg_paid_1.jpg',
+        mediaPriceCoins: 30
+      }
+    }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 40);
+    await fundAdult(ledger, 'uidSeller1', 5);
+
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', {
+      chatId: CHAT_ID,
+      messageId: 'msg_paid_1'
+    });
+    assert.equal(res.status, 400, JSON.stringify(res.json));
+    assert.equal(res.json.error, 'INVALID_MEDIA');
+
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 5);
+    assert.equal(buyer.wallet.pointsBalance, 40, 'a refused path costs the buyer nothing');
+    assert.equal(
+      srv.documents.filter((d) => d.path.includes('/messages/')).length,
+      0,
+      'nothing is delivered for a path that is not the seller\'s own'
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the same document with its own path still unlocks', async () => {
+  const srv = await startTestServer({
+    protectedDocs: {
+      [protectedPath()]: {
+        senderId: 'uidSeller1',
+        recipientId: 'uidBuyer1',
+        participantIds: ['uidBuyer1', 'uidSeller1'],
+        mediaUri: 'data:image/jpeg;base64,AAAA',
+        mediaStoragePath: 'private_chats/uidBuyer1_uidSeller1/uidSeller1/msg_paid_1.jpg',
+        mediaPriceCoins: 30
+      }
+    }
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 40);
+    await fundAdult(ledger, 'uidSeller1', 5);
+
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', {
+      chatId: CHAT_ID,
+      messageId: 'msg_paid_1'
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 5);
+    assert.equal(buyer.wallet.pointsBalance, 10, 'the buyer pays the document price once');
+    assert.equal(
+      srv.documents.filter((d) => d.path.includes('/messages/')).length,
+      1,
+      'the image is delivered'
+    );
+  } finally {
+    await srv.close();
+  }
+});
