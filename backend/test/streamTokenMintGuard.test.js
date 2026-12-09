@@ -85,15 +85,58 @@ test('a mint loop is bounded by its own budget, and every mint leaves a row', as
       statuses.push(res.status);
     }
     console.log('MINT STATUSES:', JSON.stringify(statuses));
-    assert.deepEqual(statuses.slice(0, 6), [200, 200, 200, 200, 200, 200], 'six mints a minute are allowed');
+    // The join above minted one token already, and it draws on the same budget, so five are left.
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429, 429, 429], 'six mints a minute are allowed across both routes');
+
+    const audits = await ledger.getAuditLogs({ action: 'STREAM_TOKEN_MINTED' });
+    assert.equal(audits.length, 5, 'each mint on the token route left one row');
+    assert.equal(audits[0].actorUid, 'viewer_1');
+    assert.equal(audits[0].targetId, streamId);
+  } finally {
+    await srv.close();
+  }
+});
+
+// The same budget, on the other route that mints the same token. Joining mints a participant token
+// too, so a viewer looping join minted as freely as a viewer looping refresh did before this change.
+test('joining draws on the same budget, so the loop is bounded on both routes', async () => {
+  const srv = await startTestServer({ customTokens: TOKENS });
+  try {
+    const ledger = await srv.getLedger();
+    await ledger.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'a@huh.app' });
+    await approvedViewer(ledger, 'viewer_1');
+    const started = srv.realtimeEngine.startBroadcast({ hostUid: 'host_1', hostName: 'Host', title: 'live' });
+    const streamId = started.stream.id;
+
+    const statuses = [];
+    for (let i = 0; i < 8; i += 1) {
+      const res = await apiFetch(srv.baseUrl, `/api/streams/${streamId}/join`, { method: 'POST', token: 'viewer_tok' });
+      statuses.push(res.status);
+    }
+    assert.deepEqual(statuses.slice(0, 6), [200, 200, 200, 200, 200, 200], 'six mints a minute are allowed, whichever route asks');
     assert.equal(statuses[6], 429, 'the seventh inside a minute is refused');
     assert.equal(statuses[7], 429);
 
-    const audits = await ledger.getAuditLogs({ action: 'STREAM_TOKEN_MINTED' });
-    console.log('AUDIT ROWS:', audits.length, JSON.stringify(audits[0] || null));
-    assert.equal(audits.length, 6, 'each mint that happened left one row');
-    assert.equal(audits[0].actorUid, 'viewer_1');
-    assert.equal(audits[0].targetId, streamId);
+    // One budget, not two: what the joins spent is what the token route has left.
+    const fresh = await startTestServer({ customTokens: TOKENS });
+    try {
+      const ledger2 = await fresh.getLedger();
+      await ledger2.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'a@huh.app' });
+      await approvedViewer(ledger2, 'viewer_1');
+      const s2 = fresh.realtimeEngine.startBroadcast({ hostUid: 'host_1', hostName: 'Host', title: 'live' }).stream.id;
+      for (let i = 0; i < 3; i += 1) {
+        const j = await apiFetch(fresh.baseUrl, `/api/streams/${s2}/join`, { method: 'POST', token: 'viewer_tok' });
+        assert.equal(j.status, 200);
+      }
+      const after = [];
+      for (let i = 0; i < 5; i += 1) {
+        const res = await apiFetch(fresh.baseUrl, `/api/streams/${s2}/token`, { method: 'POST', token: 'viewer_tok' });
+        after.push(res.status);
+      }
+      assert.deepEqual(after, [200, 200, 200, 429, 429], 'three joins left three mints: one shared budget, not six each');
+    } finally {
+      await fresh.close();
+    }
   } finally {
     await srv.close();
   }

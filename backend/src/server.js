@@ -607,7 +607,9 @@ export function createCallServer({
   // A stream token is minted when the hour a participant token lasts is up, so a handful a minute is
   // already generous. Without its own budget a viewer could loop the route and mint an unbounded
   // number of one-hour tokens for their own identity, which the general 300/min budget does not
-  // bound in any useful way.
+  // bound in any useful way. The budget is per process: RateLimiter keeps its counts in memory, so
+  // on the single-container deploy it is exact, but a scaled-out backend would make it 6/min per
+  // instance rather than 6/min in total.
   const streamTokenLimiter = new RateLimiter({ limit: Number(env.RATE_LIMIT_STREAM_TOKEN_PER_MINUTE) || 6 });
   // One stored message, one notification. The push service bounds how often a pair is notified, but
   // nothing tied a notification to a specific message, so the same stored message could be pushed in
@@ -2262,6 +2264,20 @@ export function createCallServer({
       const streamJoinMatch = pathname.match(/^\/api\/streams\/([^/]+)\/join$/);
       if (method === 'POST' && streamJoinMatch) {
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+        // Joining mints the same participant token the refresh route mints, so it draws on the same
+        // per-user budget: a limit on one of two routes that mint the same thing is not a limit. A
+        // viewer who joins, drops and rejoins a few times a minute never comes near six; a loop does.
+        const joinVerdict = streamTokenLimiter.check(user.uid);
+        if (!joinVerdict.allowed) {
+          metrics.inc('stream_token_rate_limited_total');
+          res.setHeader('Retry-After', String(joinVerdict.retryAfterSec));
+          throw new CallEngineError(
+            'STREAM_TOKEN_RATE_LIMITED',
+            'طلبات كتير لتجديد توكن البث. استنى شوية وحاول تاني.',
+            429,
+            { retryAfterSec: joinVerdict.retryAfterSec }
+          );
+        }
         const blockedUids = await activeLedger.getBlockedUsers(user.uid);
         const joined = realtimeEngine.joinBroadcast({
           streamId: decodeURIComponent(streamJoinMatch[1]),
