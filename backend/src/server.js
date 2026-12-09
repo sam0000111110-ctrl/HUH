@@ -799,8 +799,10 @@ export function createCallServer({
             economyConfig,
             dailyBonusCoins: DAILY_BONUS_COINS,
             coinsPerUsd: COINS_PER_USD,
-            // The published floor for the app version. The economy config wins over this one; this
-            // is what a host sets without a database change.
+            // The published floor for the app version, from MIN_SUPPORTED_VERSION_CODE alone. It is
+            // read at boot, so changing it needs a restart. The economy config does not carry this
+            // number: moving it there needs a column on that table plus a field in the admin route,
+            // and until both exist a config value would be a lever that does nothing.
             minSupportedVersionCode: env.MIN_SUPPORTED_VERSION_CODE
           }),
           // The app shows the subscription card from this, so the price and the allowance it
