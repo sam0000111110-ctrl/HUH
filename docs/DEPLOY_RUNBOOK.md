@@ -294,6 +294,8 @@ Last check, on a phone: sign in, open Live, and post one message in a stream cha
 
 Run it before any push, and always before a force-push. A branch cut before another merge carries a tree without that work, and merging it reverts it; the only other warning is someone else's files appearing in `git diff --stat origin/main`, which is easy to skim past. The script only checks and refuses - it does not rebase, build or install a hook.
 
+The ancestry check proves the base, not the merge: a rebase that resolves a conflict by taking your side of a shared file drops the other side while the script still passes. **In a conflict, never take your own side of a shared file - take main's side and re-apply your change on top of it.** That makes the "I resolved it and it looked fine" state impossible, and it costs nothing. After any rebase that touched a conflict, run the whole backend suite (`cd backend && npm test`) before pushing. On 9 December it was the suite that caught two near-reverts of other agents' merged work, not the script.
+
 ## What this runbook does not cover
 
 - Provider wiring itself: `docs/PROVIDER_SETUP.md` covers Play Console, Firebase, Postgres, LiveKit and the legal pages in the order they are needed.

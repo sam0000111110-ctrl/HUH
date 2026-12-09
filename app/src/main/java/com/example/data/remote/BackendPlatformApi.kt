@@ -250,8 +250,10 @@ data class PaidMediaRefundRequestDto(
  * to be told the file may still be reachable.
  */
 data class PaidMediaRefundRevocationDto(
-    val revoked: Boolean = false,
-    val complete: Boolean = false,
+    // Null means the server did not say. A default of false would turn an omitted field into the
+    // claim "the copy was not withdrawn", the opposite of what a half-sent answer can support.
+    val revoked: Boolean? = null,
+    val complete: Boolean? = null,
     val error: String? = null
 )
 
@@ -262,7 +264,10 @@ data class PaidMediaRefundResponseDto(
     val reason: String? = null,
     val message: String? = null,
     val requestId: String? = null,
-    val revocation: PaidMediaRefundRevocationDto? = null
+    val revocation: PaidMediaRefundRevocationDto? = null,
+    // Set only when the refund had already happened: the amount that went back, so the app can say
+    // what was returned instead of only that the request was refused.
+    val refundedCoins: Int? = null
 )
 
 data class SendGiftRequestDto(

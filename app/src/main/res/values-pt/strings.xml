@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s pontos descontados, continue revelando para ver a foto inteira</string>
     <string name="vm_unlock_success">Pontos descontados e conteúdo desbloqueado!</string>
     <string name="vm_refund_request_failed">Não foi possível enviar o pedido de reembolso. Tenta de novo.</string>
+    <string name="vm_refund_already_returned">Este conteúdo já foi reembolsado e %1$d pontos voltaram ao seu saldo.</string>
+    <string name="vm_refund_done_fallback">Suas moedas foram reembolsadas.</string>
+    <string name="vm_refund_review_fallback">Seu pedido aguarda análise. A resposta chega depois dela.</string>
+    <string name="vm_refund_received_fallback">Seu pedido de reembolso foi recebido.</string>
     <string name="vm_refund_pending_with_id">%1$s ID da solicitação: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Suas moedas voltaram, mas a cópia entregue ainda não pôde ser removida. %1$s</string>
     <string name="agency_err_min_unknown">A plataforma define o saque mínimo.</string>

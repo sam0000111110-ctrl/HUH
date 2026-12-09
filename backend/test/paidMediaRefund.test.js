@@ -181,15 +181,19 @@ test('one refund per buyer per month, counted across messages', async () => {
   assert.equal((await w('buyerA')).pointsBalance, 900);
 });
 
-test('a moderation takedown already refunded it: the buyer request is refused instead of paying twice', async () => {
+test('a moderation takedown already refunded it: the buyer request is answered with that refund, not paid twice', async () => {
   const { store, fund, unlock, w } = await setup();
   await fund('buyerA', 500);
   await unlock('buyerA', 'm1', 100);
   await store.refundTakenDownPaidMedia({ messageId: 'm1', sellerUid: 'seller' });
   assert.equal((await w('buyerA')).pointsBalance, 500);
   const r = await store.requestPaidMediaRefund({ buyerUid: 'buyerA', messageId: 'm1', deliveryFailed: true });
-  assert.equal(r.status, 'REFUSED');
+  // The answer changed on 9 December: a refund that already happened is reported with its amount
+  // rather than refused, because a resend of the request that did it must not read as a failure.
+  // What has not changed is the money - one refund, and the balance is the same before and after.
+  assert.equal(r.status, 'ALREADY_REFUNDED');
   assert.equal(r.reason, 'ALREADY_REFUNDED');
+  assert.equal(r.refundedCoins, 100);
   assert.equal((await w('buyerA')).pointsBalance, 500);
 });
 

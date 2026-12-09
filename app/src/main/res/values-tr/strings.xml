@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s puan düşüldü, fotoğrafın tamamı için kaydırmaya devam edin</string>
     <string name="vm_unlock_success">Puan düşüldü ve içerik açıldı!</string>
     <string name="vm_refund_request_failed">İade isteği gönderilemedi. Tekrar dene.</string>
+    <string name="vm_refund_already_returned">Bu içeriğin ücreti zaten iade edildi, %1$d puan bakiyenize geri döndü.</string>
+    <string name="vm_refund_done_fallback">Jetonların iade edildi.</string>
+    <string name="vm_refund_review_fallback">Talebin incelemeyi bekliyor. Yanıt incelemeden sonra gelecek.</string>
+    <string name="vm_refund_received_fallback">İade talebin alındı.</string>
     <string name="vm_refund_pending_with_id">%1$s Talep no: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Puanların geri geldi, ancak teslim edilen kopya henüz geri çekilemedi. %1$s</string>
     <string name="agency_err_min_unknown">Minimum çekimi platform belirler.</string>

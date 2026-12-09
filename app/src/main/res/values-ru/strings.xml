@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">Списано %1$s баллов, продолжайте открывать фото</string>
     <string name="vm_unlock_success">Баллы списаны, контент открыт!</string>
     <string name="vm_refund_request_failed">Не удалось отправить запрос на возврат. Попробуй ещё раз.</string>
+    <string name="vm_refund_already_returned">Этот контент уже возвращён, %1$d баллов вернулись на ваш баланс.</string>
+    <string name="vm_refund_done_fallback">Ваши монеты возвращены.</string>
+    <string name="vm_refund_review_fallback">Ваш запрос ожидает проверки. Ответ придёт после неё.</string>
+    <string name="vm_refund_received_fallback">Ваш запрос на возврат получен.</string>
     <string name="vm_refund_pending_with_id">%1$s Номер запроса: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Баллы возвращены, но доставленную копию пока не удалось отозвать. %1$s</string>
     <string name="agency_err_min_unknown">Минимальную сумму вывода задаёт платформа.</string>

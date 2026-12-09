@@ -1364,6 +1364,10 @@
     <string name="vm_unlock_points_deducted_continue">%1$s Punkte abgezogen, weiter aufdecken für das ganze Foto</string>
     <string name="vm_unlock_success">Punkte abgezogen, der Inhalt ist freigeschaltet!</string>
     <string name="vm_refund_request_failed">Die Rückerstattung konnte nicht angefragt werden. Versuch es erneut.</string>
+    <string name="vm_refund_already_returned">Dieser Inhalt wurde bereits erstattet, %1$d Punkte sind zurück auf deinem Guthaben.</string>
+    <string name="vm_refund_done_fallback">Deine Coins wurden erstattet.</string>
+    <string name="vm_refund_review_fallback">Deine Anfrage wartet auf Prüfung. Die Antwort kommt danach.</string>
+    <string name="vm_refund_received_fallback">Deine Erstattungsanfrage ist eingegangen.</string>
     <string name="vm_refund_pending_with_id">%1$s Anfrage-ID: %2$s</string>
     <string name="vm_refund_revocation_incomplete">Deine Punkte sind zurück, aber die gelieferte Kopie konnte noch nicht entfernt werden. %1$s</string>
     <string name="agency_err_min_unknown">Die Mindestauszahlung legt die Plattform fest.</string>
