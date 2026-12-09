@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- allowBackup is false today, so nothing is captured. These exclusions are what makes that
+     guarantee independent of the flag: the app writes real content into its cache (paid video,
+     voice notes, the image cache), and cache lives under the file domain, not the database or
+     sharedpref ones. Anyone flipping allowBackup must not hand that content to a backup. -->
 <full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
     <exclude domain="database" path="." />
     <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>
