@@ -8,10 +8,14 @@
 //   1. The file exists (resolved repo-relative, or by a unique path suffix, because the docs cite
 //      `ui/screens/AgenciesScreen.kt` as well as `app/src/main/java/com/example/ui/...`).
 //   2. The line is inside the file.
-//   3. At least one of the identifiers the same line puts in backticks appears in the cited range.
-//      That is what "points at the line it means" reduces to mechanically: the row names a symbol,
-//      and the line it cites has to contain that symbol. A citation whose row names no identifier
-//      only has to point at a non-blank line, which is the weakest claim a citation can make.
+//   3. (--strict only) At least one of the identifiers the same line puts in backticks, and that the
+//      cited file defines, appears in the cited range. That is what "points at the line it means"
+//      reduces to mechanically: the row names a symbol, and the line it cites contains it.
+//
+// The default is rules 1 and 2 plus "the range is not blank", and the summary line says so, because
+// the difference is what the hygiene job actually guarantees: a citation that drifts onto a real but
+// wrong line passes the default. 245 of the 402 fail rule 3 today, so the rule stays behind --strict
+// and the numbers are printed rather than implied.
 //
 // It does not judge whether the row's prose is true. It judges that the evidence the row points at
 // is where the row says it is.
@@ -102,6 +106,10 @@ const docFiles = fs.existsSync(DOCS_DIR)
 const problems = [];
 let checked = 0;
 let historical = 0;
+// Two populations, because the check they get is not the same: a row that names a symbol the cited
+// file defines is the only kind whose drift the symbol rule can see.
+let symbolRows = 0;
+let proseRows = 0;
 
 for (const doc of docFiles) {
   if (FROZEN.has(doc.split(path.sep).join('/'))) continue;
@@ -136,7 +144,10 @@ for (const doc of docFiles) {
       // Only a symbol this file actually defines can be asked of this file's lines. A row that
       // names an Android string resource, or a symbol from another file, is asking nothing of this
       // range, and a checker that failed those would be wrong 300 times and ignored.
-      const wanted = STRICT ? identifiersOn(line).filter((token) => whole.includes(token)) : [];
+      const named = identifiersOn(line).filter((token) => whole.includes(token));
+      if (named.length > 0) symbolRows += 1;
+      else proseRows += 1;
+      const wanted = STRICT ? named : [];
       if (wanted.length === 0) {
         if (range.trim() === '') problems.push(`${at} cites ${cited}: ${resolved.file}:${start} is blank`);
         continue;
@@ -156,7 +167,13 @@ if (problems.length > 0) {
   console.error(`\n${problems.length} of ${checked} citations do not point where the doc says they do.`);
   process.exit(1);
 }
+// The summary is the honest description of what just passed, not a cheer: how many citations could
+// have been checked for content, and how many were only checked for existing.
 console.log(
-  `${checked} citations resolve to the symbol their row names` +
-  (historical > 0 ? `, and ${historical} are marked as pointing at code that was deleted.` : '.')
+  `${checked} citations checked: ${symbolRows} sit in a row that names a symbol the cited file defines, ` +
+  `${proseRows} name none. ` +
+  (STRICT
+    ? 'Symbol rule on: every one of the first group has its symbol inside the cited range.'
+    : 'Default mode, symbol rule off: each file resolves, each line is inside its file, and no range is blank.') +
+  (historical > 0 ? ` ${historical} are marked as pointing at code that was deleted.` : '')
 );
