@@ -725,6 +725,7 @@ export class MemoryLedgerStore {
         adminRole: isTreasury ? 'SUPER_ADMIN' : 'NONE',
         status: 'ACTIVE',
         statusReason: null,
+        accessRevokePendingMs: null,
         statusUpdatedAtMs: null,
         statusUpdatedBy: null,
         underageLocked: false,
@@ -1516,6 +1517,32 @@ export class MemoryLedgerStore {
       if (!user) return null;
       const wallet = this.wallets.get(safeUid) || null;
       return { user: { ...user }, wallet: wallet ? { ...wallet } : null };
+    });
+  }
+
+  /**
+   * The revocation mark could not be written to Firestore. The ledger is the authority and the ban
+   * stands, but the mirror the rules read is missing, so the row carries a flag until it lands: the
+   * account's next authenticated request retries it. A column, not process memory, so a restart
+   * cannot lose it.
+   */
+  async markAccessRevokePending({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: safeUid });
+      user.accessRevokePendingMs = Number(atMs);
+      return { uid: safeUid, accessRevokePendingMs: user.accessRevokePendingMs };
+    });
+  }
+
+  async clearAccessRevokePending({ uid } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: safeUid });
+      user.accessRevokePendingMs = null;
+      return { uid: safeUid, accessRevokePendingMs: null };
     });
   }
 
@@ -5294,6 +5321,7 @@ export class PostgresLedgerStore {
       adminRole,
       status: r.status || 'ACTIVE',
       statusReason: r.status_reason || null,
+      accessRevokePendingMs: r.access_revoke_pending_ms == null ? null : Number(r.access_revoke_pending_ms),
       statusUpdatedAtMs: r.status_updated_at ? Number(r.status_updated_at) : null,
       statusUpdatedBy: r.status_updated_by || null,
       underageLocked: Boolean(r.underage_locked),
@@ -6108,6 +6136,20 @@ export class PostgresLedgerStore {
       user: this._mapUser(userRes.rows[0]),
       wallet: walletRes.rowCount ? this._mapWallet(walletRes.rows[0]) : null
     };
+  }
+
+  async markAccessRevokePending({ uid, atMs = Date.now() } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    await this.pool.query('UPDATE users SET access_revoke_pending_ms = $2 WHERE uid = $1', [safeUid, Number(atMs)]);
+    return { uid: safeUid, accessRevokePendingMs: Number(atMs) };
+  }
+
+  async clearAccessRevokePending({ uid } = {}) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    await this.pool.query('UPDATE users SET access_revoke_pending_ms = NULL WHERE uid = $1', [safeUid]);
+    return { uid: safeUid, accessRevokePendingMs: null };
   }
 
   async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
