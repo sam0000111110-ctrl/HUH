@@ -42,7 +42,10 @@ async function start({ providerCalls = [], verdict = MODERATION_STATUS.CLEAN } =
     const uid = token.slice(2);
     return { uid, name: uid, email: `${uid}@example.com`, isAdmin: false };
   };
-  const { server, getLedger } = createCallServer({ env, tokenVerifier, moderationProvider: provider });
+  const { server, getLedger, realtimeEngine } = createCallServer({ env, tokenVerifier, moderationProvider: provider });
+  // A fake LiveKit host: the closer has to answer like a reachable room or "the stream ended" is
+  // really "the close could not be confirmed".
+  realtimeEngine.roomCloser = async () => ({ ok: true });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const ledger = await getLedger();
