@@ -106,6 +106,7 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import com.example.util.PAID_MEDIA_STAGES
 import com.example.util.PaidMediaStageGate
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
@@ -128,6 +129,8 @@ fun ChatMessageBubble(
     loadUnlockProgress: (suspend () -> Float?)? = null,
     /** H33: the server's published stage schedule for this message, when it has one. */
     paidMediaStageContract: com.example.data.repository.AyerRepository.PaidMediaStageContract? = null,
+    /** The server's own paid-stage count for this message, so the wipe jumps to it directly. */
+    serverPaidStage: Int? = null,
     onReportMedia: (() -> Unit)? = null,
     // A buyer asking for their coins back; the server decides and sends the sentence.
     onRequestRefund: (() -> Unit)? = null,
@@ -139,6 +142,7 @@ fun ChatMessageBubble(
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
+    val bubbleScope = rememberCoroutineScope()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -334,13 +338,22 @@ fun ChatMessageBubble(
                         // Only a confirmed charge moves this forward: marking the stage on the
                         // gesture is what left a failed unlock unretryable (H35).
                         val stageGate = remember { PaidMediaStageGate() }
+                        // The refusal body carries the server's paid stage, so the snap does not
+                        // have to wait for a second read.
+                        LaunchedEffect(serverPaidStage) {
+                            val paid = serverPaidStage ?: return@LaunchedEffect
+                            if (paid > stageGate.paidStage) {
+                                stageGate.confirmPaidStage(paid)
+                                scratchProgress = stageGate.revealedFraction()
+                            }
+                        }
                         if (!message.isUnlocked && !isMe) {
                             LaunchedEffect(message.id) {
                                 if (loadUnlockProgress != null) {
                                     loadUnlockProgress()?.let { paid ->
                                         if (paid > scratchProgress) {
                                             scratchProgress = paid
-                                            stageGate.confirmPaidStage((paid * 4).toInt())
+                                            stageGate.confirmPaidStage((paid * PAID_MEDIA_STAGES).toInt())
                                         }
                                     }
                                 }
@@ -457,7 +470,8 @@ fun ChatMessageBubble(
                                                 ) { change, _ ->
                                                     change.consume()
                                                     scratchProgress = (scratchProgress + 0.05f).coerceAtMost(1f)
-                                                    val wanted = (scratchProgress * 4).toInt().coerceIn(1, 4)
+                                                    val wanted = (scratchProgress * PAID_MEDIA_STAGES).toInt()
+                                                        .coerceIn(1, PAID_MEDIA_STAGES)
                                                     if (scratchProgress >= wanted * 0.25f && !message.isUnlocked) {
                                                         val stage = stageGate.nextRequestableStage(wanted)
                                                         if (stageGate.shouldRequest(stage)) {
@@ -468,6 +482,20 @@ fun ChatMessageBubble(
                                                                     // cannot keep opening an unpaid quarter and the next gesture
                                                                     // retries that stage.
                                                                     scratchProgress = stageGate.revealedFraction()
+                                                                    // A refusal can also mean this screen's idea of what is paid
+                                                                    // is behind the server's - a stage paid from another device,
+                                                                    // or a sequence refusal that charged nothing. Re-read the
+                                                                    // server's count, or the next gesture asks for the same stage
+                                                                    // and is refused again with nothing to show the buyer.
+                                                                    bubbleScope.launch {
+                                                                        loadUnlockProgress?.invoke()?.let { paid ->
+                                                                            val paidStage = (paid * PAID_MEDIA_STAGES).toInt()
+                                                                            if (paidStage > stageGate.paidStage) {
+                                                                                stageGate.confirmPaidStage(paidStage)
+                                                                                scratchProgress = stageGate.revealedFraction()
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }

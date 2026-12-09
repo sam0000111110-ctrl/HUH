@@ -14,7 +14,14 @@ package com.example.util
  * that gesture so one drag cannot hammer the charge endpoint, and the reveal snaps back to the
  * confirmed stage so the next gesture retries the unpaid slice.
  */
-class PaidMediaStageGate(private val stages: Int = 4) {
+/**
+ * How many stages a paid image is revealed in. The server owns this number
+ * (backend/src/routes/wallet.js, PAID_MEDIA_STAGES): if it changes there, the wipe, the gate and the
+ * stage arithmetic here have to change with it, so they all read this one constant.
+ */
+const val PAID_MEDIA_STAGES = 4
+
+class PaidMediaStageGate(private val stages: Int = PAID_MEDIA_STAGES) {
 
     /** Stages the server has confirmed as paid, 0..[stages]. */
     var paidStage: Int = 0
