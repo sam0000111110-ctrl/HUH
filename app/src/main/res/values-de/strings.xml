@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">Überwiesen</string>
     <string name="agency_status_rejected">Abgelehnt (zurückerstattet)</string>
     <string name="agency_status_cancelled">Storniert</string>
+    <string name="agency_status_unknown">Unbekannt</string>
     <string name="agency_status_pending">In Prüfung</string>
     <string name="agency_active_hosts">Aktive Hosts</string>
     <string name="agency_monthly_income">Monatliche Agentur-Einnahmen</string>

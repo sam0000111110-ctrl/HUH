@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">Transferred</string>
     <string name="agency_status_rejected">Rejected (refunded)</string>
     <string name="agency_status_cancelled">Cancelled</string>
+    <string name="agency_status_unknown">Unknown</string>
     <string name="agency_status_pending">Under review</string>
     <string name="agency_active_hosts">Active hosts</string>
     <string name="agency_monthly_income">Agency monthly income</string>

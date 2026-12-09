@@ -271,7 +271,7 @@ fun CallAdminDashboardScreen(
                     }
                 ) {
                     val pendingTotal = ageQueue.size +
-                        payoutsQueue.count { it.status == "PENDING_REVIEW" } +
+                        payoutsQueue.count { isAwaitingPayoutReview(it.status) } +
                         reportsQueue.size +
                         hostApplicationsQueue.size +
                         moderationSamplesQueue.size

@@ -420,7 +420,11 @@ data class PayoutRequestDto(
     val bankName: String = "",
     val ibanOrAccount: String = "",
     val ibanMasked: String = "",
-    val status: String = "PENDING_REVIEW",
+    // Empty when the payload carried no status. It must not default to a state that offers an
+    // action: "PENDING_REVIEW" here meant a renamed or dropped key made every row look cancelable,
+    // and the card then offered a cancel the server refuses with 409. Empty is unknown, and both
+    // rules built on it (canCancelPayout, isAwaitingPayoutReview) answer no to unknown.
+    val status: String = "",
     val reviewerNote: String? = null,
     val paymentReference: String? = null,
     val createdAtMs: Long = 0L,
@@ -696,7 +700,8 @@ data class ModerationSampleDto(
     val userUid: String = "",
     val sampleType: String = "STREAM_FRAME",
     val provider: String = "",
-    val status: String = "CLEAN",
+    // Empty when the payload carried no status, so a missing field is not reported as clean.
+    val status: String = "",
     val riskScore: Double = 0.0,
     val labels: List<String> = emptyList(),
     val estimatedCostUsd: Double = 0.0,
@@ -796,8 +801,10 @@ data class ModerationReportsListResponseDto(
 @Keep
 @JsonClass(generateAdapter = true)
 data class ResolveReportRequestDto(
-    val status: String = "RESOLVED",
-    val actionTaken: String = "WARNING"
+    // No defaults: a caller that forgot to name the outcome used to resolve the report as RESOLVED
+    // by omission. The compiler now asks for both.
+    val status: String,
+    val actionTaken: String
 )
 
 @Keep

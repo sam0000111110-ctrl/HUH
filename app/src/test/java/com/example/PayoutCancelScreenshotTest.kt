@@ -102,6 +102,16 @@ class PayoutCancelScreenshotTest {
   // The cancel path writes this state itself: the server sets the row to CANCELLED and the list
   // returns it, so the row has to come back with no action on it and a label that says cancelled
   // rather than the "under review" fallback.
+  // A status the app cannot read: the row has to say so rather than claim it is under review, and
+  // it must offer nothing. If the when ever falls back to the pending label again, this fails.
+  @Test
+  fun an_unknown_status_says_unknown_and_offers_no_action() = shot(
+    "",
+    "unknown",
+    expectCancel = false,
+    labelRes = R.string.agency_status_unknown
+  )
+
   @Test
   fun cancelled_has_no_cancel_action() = shot(
     "CANCELLED",

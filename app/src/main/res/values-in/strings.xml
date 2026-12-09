@@ -515,6 +515,7 @@
     <string name="agency_status_transferred">Ditransfer</string>
     <string name="agency_status_rejected">Ditolak (dikembalikan)</string>
     <string name="agency_status_cancelled">Dibatalkan</string>
+    <string name="agency_status_unknown">Tidak diketahui</string>
     <string name="agency_status_pending">Sedang ditinjau</string>
     <string name="agency_active_hosts">Host aktif</string>
     <string name="agency_monthly_income">Pemasukan agensi bulanan</string>

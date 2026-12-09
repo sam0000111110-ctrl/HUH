@@ -1157,7 +1157,11 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto, 
         // The state this screen can now produce itself. Without this branch a host cancels a
         // request and the row underneath keeps saying it is still under review.
         "CANCELLED" -> stringResource(R.string.agency_status_cancelled) to Color(0xFF9E9E9E)
-        else -> stringResource(R.string.agency_status_pending) to AyerGold
+        "PENDING_REVIEW" -> stringResource(R.string.agency_status_pending) to AyerGold
+        // Anything the app does not recognise reads as unknown, never as "under review": status
+        // can now decode empty, so a renamed or dropped key would otherwise tell a host their
+        // money is still being reviewed, for ever, with no action to take on it.
+        else -> stringResource(R.string.agency_status_unknown) to Color(0xFF9E9E9E)
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1222,7 +1226,7 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto, 
             // only ever produce an error. A caller that passes no handler gets no button either: a
             // cancel that does nothing when tapped is worse than no cancel at all.
             val cancel = onCancel
-            if ((payout.status == "PENDING_REVIEW" || payout.status == "APPROVED") && cancel != null) {
+            if (canCancelPayout(payout.status) && cancel != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 TextButton(
                     onClick = { cancel(payout) },
