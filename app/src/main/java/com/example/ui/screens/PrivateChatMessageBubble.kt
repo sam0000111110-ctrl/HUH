@@ -111,7 +111,7 @@ import com.example.util.PAID_MEDIA_STAGES
 import com.example.util.PaidMediaStageGate
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
-import com.example.util.isDeliveredPaidUri
+import com.example.util.recipientMayRenderMedia
 import com.example.util.showsRevokedPaidMedia
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -276,8 +276,12 @@ fun ChatMessageBubble(
                 // already on the device. Only what the server delivered after charging
                 // (delivered_paid/, one tier per paid stage) is rendered now; with nothing
                 // delivered there is no model at all, so there is nothing to hide.
+                // One gate, in PaidMediaGate: the sender sees their own, a recipient sees only what
+                // the server delivered after charging (or an older message they were charged for),
+                // and a mediaUri with no delivery behind it - a free image written by a modified
+                // client, a data URI - is no model at all.
                 val paidImageModel: Any? = mediaModel?.takeIf {
-                    isMe || message.isUnlocked || isDeliveredPaidUri(message.mediaUri)
+                    recipientMayRenderMedia(isMe, message.isUnlocked, message.mediaUri)
                 }
                 if (paidRevoked) {
                     // The unlock was revoked after a refund. One neutral placeholder, and no
