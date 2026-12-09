@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">Не удалось подключиться к комнате стрима.</string>
     <string name="vm_comment_send_failed">Не удалось отправить комментарий.</string>
     <string name="vm_payout_request_failed">Не удалось отправить запрос на выплату.</string>
+    <string name="vm_payout_already_submitted">Этот вывод %1$d баллов уже зарегистрирован и находится на проверке. Дополнительная сумма не зарезервирована.</string>
     <string name="vm_badge_levels_save_failed">Не удалось сохранить уровни значков.</string>
     <string name="vm_sub_agent_add_failed">Не удалось добавить субагента.</string>
     <string name="vm_emergency_stop_failed">Не удалось выполнить экстренную остановку.</string>

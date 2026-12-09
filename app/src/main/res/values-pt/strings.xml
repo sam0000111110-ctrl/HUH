@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">Não foi possível conectar à sala da transmissão.</string>
     <string name="vm_comment_send_failed">Não foi possível enviar o comentário.</string>
     <string name="vm_payout_request_failed">Não foi possível enviar a solicitação de saque.</string>
+    <string name="vm_payout_already_submitted">Este saque de %1$d pontos já está registrado e em análise. Nenhum valor extra foi reservado.</string>
     <string name="vm_badge_levels_save_failed">Não foi possível salvar os níveis de selos.</string>
     <string name="vm_sub_agent_add_failed">Não foi possível adicionar o subagente.</string>
     <string name="vm_emergency_stop_failed">Não foi possível executar a parada de emergência.</string>

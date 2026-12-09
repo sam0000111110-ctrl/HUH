@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">Die Verbindung zum Stream-Raum ist fehlgeschlagen.</string>
     <string name="vm_comment_send_failed">Der Kommentar konnte nicht gesendet werden.</string>
     <string name="vm_payout_request_failed">Die Auszahlungsanfrage konnte nicht gesendet werden.</string>
+    <string name="vm_payout_already_submitted">Diese Auszahlung über %1$d Punkte ist bereits erfasst und in Prüfung. Es wurde kein zusätzlicher Betrag reserviert.</string>
     <string name="vm_badge_levels_save_failed">Die Abzeichen-Stufen konnten nicht gespeichert werden.</string>
     <string name="vm_sub_agent_add_failed">Der Unteragent konnte nicht hinzugefügt werden.</string>
     <string name="vm_emergency_stop_failed">Der Notstopp konnte nicht ausgeführt werden.</string>

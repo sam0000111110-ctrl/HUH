@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">Yayın odasına bağlanılamadı.</string>
     <string name="vm_comment_send_failed">Yorum gönderilemedi.</string>
     <string name="vm_payout_request_failed">Ödeme talebi gönderilemedi.</string>
+    <string name="vm_payout_already_submitted">Bu %1$d puanlık çekim zaten kaydedildi ve incelemede. Ek tutar ayrılmadı.</string>
     <string name="vm_badge_levels_save_failed">Rozet seviyeleri kaydedilemedi.</string>
     <string name="vm_sub_agent_add_failed">Alt temsilci eklenemedi.</string>
     <string name="vm_emergency_stop_failed">Acil durdurma çalıştırılamadı.</string>

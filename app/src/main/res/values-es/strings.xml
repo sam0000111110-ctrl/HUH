@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">No se pudo conectar con la sala del directo.</string>
     <string name="vm_comment_send_failed">No se pudo enviar el comentario.</string>
     <string name="vm_payout_request_failed">No se pudo enviar la solicitud de pago.</string>
+    <string name="vm_payout_already_submitted">Esta retirada de %1$d puntos ya está registrada y en revisión. No se reservó ningún importe adicional.</string>
     <string name="vm_badge_levels_save_failed">No se pudieron guardar los niveles de insignias.</string>
     <string name="vm_sub_agent_add_failed">No se pudo añadir el subagente.</string>
     <string name="vm_emergency_stop_failed">No se pudo ejecutar la parada de emergencia.</string>

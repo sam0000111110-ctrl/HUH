@@ -1162,6 +1162,7 @@
     <string name="vm_stream_room_connect_failed">Impossible de rejoindre la salle du direct.</string>
     <string name="vm_comment_send_failed">Le commentaire n\'a pas pu être envoyé.</string>
     <string name="vm_payout_request_failed">La demande de retrait n\'a pas pu être envoyée.</string>
+    <string name="vm_payout_already_submitted">Ce retrait de %1$d points est déjà enregistré et en cours d\'examen. Aucun montant supplémentaire n\'a été réservé.</string>
     <string name="vm_badge_levels_save_failed">Impossible d\'enregistrer les niveaux de badges.</string>
     <string name="vm_sub_agent_add_failed">Impossible d\'ajouter le sous-agent.</string>
     <string name="vm_emergency_stop_failed">Impossible d\'exécuter l\'arrêt d\'urgence.</string>

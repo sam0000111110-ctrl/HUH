@@ -395,7 +395,10 @@ data class CreatePayoutRequestDto(
     val payoutMethod: String = "BANK_TRANSFER",
     val bankAccountHolder: String,
     val bankName: String,
-    val ibanOrAccount: String
+    val ibanOrAccount: String,
+    // Minted for one tap. The transport can resend this POST when a connection drops after the
+    // server committed; the same key makes the resend answer with the request that exists.
+    val idempotencyKey: String = ""
 )
 
 @Keep
@@ -414,7 +417,10 @@ data class PayoutRequestDto(
     val status: String = "PENDING_REVIEW",
     val reviewerNote: String? = null,
     val paymentReference: String? = null,
-    val createdAtMs: Long = 0L
+    val createdAtMs: Long = 0L,
+    // Set from the response envelope, not from the row: this answer came from a resend of a
+    // request the server already had.
+    val duplicate: Boolean = false
 )
 
 @Keep
@@ -529,7 +535,9 @@ data class UpdateBadgeLevelsRequestDto(
 @JsonClass(generateAdapter = true)
 data class CreatePayoutResponseDto(
     val request: PayoutRequestDto,
-    val wallet: BackendWalletDto
+    val wallet: BackendWalletDto,
+    // True when the server answered a resend with the request it already had, instead of a 409.
+    val duplicate: Boolean = false
 )
 
 @Keep
