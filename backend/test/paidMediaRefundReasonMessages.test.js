@@ -16,9 +16,11 @@ function body(startMarker, endMarker) {
 }
 
 test('every reason the one-buyer refund can return has a buyer-facing sentence, in both stores', () => {
-  const memory = body('  _refundOneBuyerSync({', '\n  }\n');
+  // The path is two functions per store - the target arithmetic, then the money - so the scan runs
+  // from the first to the next purchase read, which covers both.
+  const memory = body('  _refundOneBuyerSync({', '  _paidMediaPurchaseSync({ buyerUid, messageId, sellerUid = null }) {');
   const eligibility = fs.readFileSync(new URL('../src/paidMediaRefund.js', import.meta.url), 'utf8');
-  const postgres = body('  async _refundOneBuyerTx(c, {', '\n  }\n');
+  const postgres = body('  async _refundOneBuyerTx(c, {', '  async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {');
   const reasons = new Set();
   for (const text of [memory, postgres]) {
     for (const m of text.matchAll(/ok:\s*false,\s*reason:\s*'([A-Z_]+)'/g)) reasons.add(m[1]);

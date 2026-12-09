@@ -47,6 +47,7 @@ export function refundEligibility({
   nowMs,
   refundsInWindow = 0,
   alreadyRefunded = false,
+  purchaseAlreadyRefunded = false,
   windowHours = PAID_MEDIA_REFUND_WINDOW_HOURS_DEFAULT,
   perBuyerPerMonth = PAID_MEDIA_REFUNDS_PER_MONTH_DEFAULT,
   deliveryFailed = false
@@ -54,7 +55,12 @@ export function refundEligibility({
   const paid = Number(paidCoins) || 0;
   if (alreadyRefunded) return { eligible: false, auto: false, reason: 'ALREADY_REFUNDED' };
   if (paid <= 0) return { eligible: false, auto: false, reason: 'NOTHING_TO_REFUND' };
-  if (Number(refundsInWindow) >= perBuyerPerMonth) return { eligible: false, auto: false, reason: 'MONTHLY_LIMIT' };
+  // The cap counts purchases, not refund instalments: a purchase already refunded this month is
+  // inside the cap, and completing it with the rest of what it is owed does not take a second slot.
+  // A buyer asking for money they are owed is not asking for a new refund.
+  if (!purchaseAlreadyRefunded && Number(refundsInWindow) >= perBuyerPerMonth) {
+    return { eligible: false, auto: false, reason: 'MONTHLY_LIMIT' };
+  }
   const ageMs = Math.max(0, Number(nowMs) - Number(paidAtMs || 0));
   if (ageMs > windowHours * 3_600_000) return { eligible: false, auto: false, reason: 'WINDOW_CLOSED' };
   return { eligible: true, auto: Boolean(deliveryFailed), reason: deliveryFailed ? 'DELIVERY_FAILED' : 'NEEDS_REVIEW' };

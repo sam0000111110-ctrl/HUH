@@ -237,6 +237,32 @@ export async function deliverPaidMediaToChat({
 }
 
 /**
+ * What the unlock route recorded as charged and never delivered, in coins.
+ *
+ * 0 means nothing is owed: every stage arrived, or no delivery was ever charged. The refund pays
+ * this figure rather than the whole purchase, because a stage the buyer already holds is not a
+ * failed delivery and its coins are not owed back.
+ */
+export async function paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid }) {
+  const buyer = String(buyerUid || '').trim();
+  if (!buyer || !adminBridge || typeof adminBridge.getDocument !== 'function') return 0;
+  // Two reads, not one. A single failed read used to come back as zero owed, which told the refund
+  // path the buyer was owed nothing: the wrong number, delivered with confidence. The retry is what
+  // a transient failure needs; if it also fails the answer is null, and the caller tells the buyer
+  // to try again rather than paying, or queueing an admin decision on, a figure nobody has.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` });
+      const coins = Number(res?.fields?.undeliveredCoins || 0);
+      return Number.isFinite(coins) && coins > 0 ? coins : 0;
+    } catch {
+      // Fall through to the second read.
+    }
+  }
+  return null;
+}
+
+/**
  * Whether the buyer got nothing for their coins: the chat message is gone or was tombstoned by
  * moderation, or the protected payload is gone with it. This is the server's own answer, never a
  * claim from the client, and it is what turns a refund request from "an admin decides" into
@@ -245,31 +271,35 @@ export async function deliverPaidMediaToChat({
  */
 export async function paidMediaDeliveryFailed({ adminBridge, chatId, messageId, buyerUid = null }) {
   if (!adminBridge || typeof adminBridge.getDocument !== 'function') return false;
-  try {
-    const buyer = String(buyerUid || '').trim();
-    const [messageRes, protectedRes, unlockRes] = await Promise.all([
-      adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
-      adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` }),
-      // A charge that never delivered is a failed delivery even though both documents are still
-      // there: the buyer paid and has nothing to open. The unlock route records it, because the
-      // retry has to stay free and chargedStages cannot be used for this.
-      buyer
-        ? adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` }).catch(() => null)
-        : Promise.resolve(null)
-    ]);
-    const undeliveredCoins = Number(unlockRes?.fields?.undeliveredCoins || 0);
-    if (unlockRes?.exists && undeliveredCoins > 0) return true;
-    const fields = messageRes?.fields || {};
-    if (messageRes?.exists && (fields.mediaRemovedByModeration === true || fields.deleted === true)) return true;
-    // The moderation paths that never run a takedown (a confirmed violation, an upload blocked at
-    // sample time) mark the removal on the seller's protected document, which is the one their
-    // screen reads. Reading the marker only on the message would make a removal through those
-    // paths invisible here, and the buyer whose image is gone would wait for a human.
-    const protectedFields = protectedRes?.fields || {};
-    if (protectedRes?.exists && (protectedFields.mediaRemovedByModeration === true || protectedFields.deleted === true)) return true;
-    if (!messageRes?.exists && !protectedRes?.exists) return true;
-    return false;
-  } catch {
-    return false;
+  const buyer = String(buyerUid || '').trim();
+  // Two reads, then null, for the same reason the owed figure gets two reads: a failed read used to
+  // answer "the delivery is fine", which queued a request for the whole purchase in front of an
+  // admin instead of telling the buyer to retry. Nothing is paid or queued on a read nobody has.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const [messageRes, protectedRes] = await Promise.all([
+        adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
+        adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` })
+      ]);
+      const fields = messageRes?.fields || {};
+      if (messageRes?.exists && (fields.mediaRemovedByModeration === true || fields.deleted === true)) return true;
+      // The moderation paths that never run a takedown (a confirmed violation, an upload blocked at
+      // sample time) mark the removal on the seller's protected document, which is the one their
+      // screen reads. Reading the marker only on the message would make a removal through those
+      // paths invisible here, and the buyer whose image is gone would wait for a human.
+      const protectedFields = protectedRes?.fields || {};
+      if (protectedRes?.exists && (protectedFields.mediaRemovedByModeration === true || protectedFields.deleted === true)) return true;
+      if (!messageRes?.exists && !protectedRes?.exists) return true;
+      // Nothing else says the delivery failed, so the answer is the stage record, and this read is
+      // the one that must not fail quietly: it is the only place a charged-but-undelivered stage is
+      // recorded, and a buyer paid for nothing is the case this whole path exists for.
+      if (!buyer) return false;
+      const unlockRes = await adminBridge.getDocument({ path: `private_chats/${chatId}/unlocks/${messageId}_${buyer}` });
+      const undeliveredCoins = Number(unlockRes?.fields?.undeliveredCoins || 0);
+      return Boolean(unlockRes?.exists && undeliveredCoins > 0);
+    } catch {
+      // Fall through to the second read.
+    }
   }
+  return null;
 }

@@ -2,7 +2,7 @@ import { SERVER_GIFT_CATALOG } from '../ledgerStore.js';
 import { CallEngineError } from '../callEngine.js';
 import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
-import { paidMediaObjectExists, paidMediaDeliveryFailed, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
+import { paidMediaObjectExists, paidMediaDeliveryFailed, paidMediaUndeliveredCoins, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { verifyChatMediaClearance } from '../chatMediaClearance.js';
@@ -21,6 +21,73 @@ export const clientKey = (uid, key) => `c:${uid}:${String(key).trim()}`;
 // could farm the daily bonus across accounts. Presence and a plausible shape are required, and
 // nothing here depends on what the id is made of or where the client got it.
 const DEVICE_ID_PATTERN = /^[0-9a-f]{16,128}$/i;
+
+/**
+ * What a failed delivery still owes the buyer, stage by stage.
+ *
+ * `undeliveredStages` names the stages that were charged and never arrived, and `undeliveredCoins`
+ * is the sum of what those stages actually took - not the cumulative charge through the last one.
+ * The difference is money. A stage-1-delivered, stage-2-failed purchase used to record
+ * `stageTarget(2)`, the total charged through stage 2, and the automatic refund is that number, so
+ * the buyer was handed back stage 1's coins for an image they already had.
+ */
+function undeliveredRecord(fields = {}) {
+  const stages = Array.isArray(fields.undeliveredStages)
+    ? fields.undeliveredStages.map((s) => Number(s)).filter((s) => Number.isInteger(s) && s >= 0)
+    : [];
+  const coins = Number(fields.undeliveredCoins || 0);
+  return { stages, coins: Number.isFinite(coins) && coins > 0 ? coins : 0 };
+}
+
+/**
+ * Records one charged-but-undelivered stage, added to whatever is already owed.
+ *
+ * A second failure must not erase the first: the refund reads this record, and a single overwrite
+ * kept only the last stage that broke. A stage recorded twice is not owed twice - the retry that
+ * failed again charged nothing - so its coins are not added a second time.
+ */
+async function recordUndeliveredStage({ adminBridge, path, fields = {}, stage, coins }) {
+  // A stage that took nothing is owed nothing: recording it would add a zero to the owed total and
+  // name a stage the buyer is not out of pocket for.
+  if (!(Number(coins) > 0)) return;
+  const doc = await adminBridge.getDocument({ path }).catch(() => null);
+  const before = undeliveredRecord(doc?.exists ? doc.fields : {});
+  const already = before.stages.includes(stage);
+  await adminBridge.setDocument({
+    path,
+    fields: {
+      ...fields,
+      undeliveredStage: stage,
+      undeliveredStages: already ? before.stages : [...before.stages, stage],
+      undeliveredAtMs: Date.now(),
+      undeliveredCoins: already ? before.coins : before.coins + Math.max(0, Number(coins) || 0)
+    }
+  }).catch(() => {});
+}
+
+/**
+ * A stage arrived: it stops being owed, and the record goes back to what is still missing.
+ *
+ * This is the other half of the arithmetic. Without it a stage that failed and then delivered on a
+ * retry would leave its coins in the owed total, and the next refund would pay for content the
+ * buyer has.
+ */
+async function settleUndeliveredStage({ adminBridge, path, fields = {}, stage, coins }) {
+  const doc = await adminBridge.getDocument({ path }).catch(() => null);
+  const before = undeliveredRecord(doc?.exists ? doc.fields : {});
+  const wasOwed = before.stages.includes(stage);
+  const stages = before.stages.filter((s) => s !== stage);
+  await adminBridge.setDocument({
+    path,
+    fields: {
+      ...fields,
+      undeliveredStage: stages.length ? stages[stages.length - 1] : null,
+      undeliveredStages: stages,
+      undeliveredAtMs: stages.length ? (doc?.fields?.undeliveredAtMs ?? Date.now()) : null,
+      undeliveredCoins: wasOwed ? Math.max(0, before.coins - Math.max(0, Number(coins) || 0)) : before.coins
+    }
+  }).catch(() => {});
+}
 
 /** The request's device id, or a 400 explaining what is missing. Sends the refusal itself. */
 function requireDeviceId(req, res, sendJson) {
@@ -87,7 +154,25 @@ export function createWalletRoutes({
         throw new CallEngineError('INVALID_REQUEST', 'معرّف المحادثة والرسالة مطلوبان', 400);
       }
       const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId, buyerUid: user.uid });
-      const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed });
+      // The refund pays what the delivery record says is still owed, not the whole purchase: the
+      // stages that arrived are the buyer's, and handing their coins back as a failed delivery
+      // would pay twice for content they have.
+      const undeliveredCoins = await paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid: user.uid });
+      // Either read coming back null means the answer depends on a document nobody could read, so
+      // there is no honest verdict: the money stays put and the buyer is told to retry. When the
+      // delivery is fine the record is not part of the decision, and a failed read of it changes
+      // nothing.
+      if (deliveryFailed === null || (deliveryFailed === true && undeliveredCoins === null)) {
+        // The record could not be read, so nobody knows what is still owed. Paying a guessed number,
+        // or queueing an admin to decide on one nobody has, is worse than the money staying put: the
+        // buyer is told to retry, and the retry reads the record again.
+        return sendJson(res, 503, {
+          error: 'REFUND_RETRY_LATER',
+          message: 'تعذر قراءة سجل الشراء الآن. حاول الاسترداد مرة أخرى بعد قليل.',
+          retryable: true
+        });
+      }
+      const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed, undeliveredCoins });
       if (result.status === 'REFUNDED') {
         // The money is back; the copies the buyer was handed have to go too, or the refund hides a
         // bubble while the file stays one URL away. Reported in the response, never thrown: the
@@ -520,17 +605,15 @@ export function createWalletRoutes({
             // retry that sees requestedStage <= chargedStages takes the duplicate path and answers
             // 200 without ever delivering the missing tier. The marker is what tells a refund that
             // this stage was charged and never arrived.
-            await adminBridge.setDocument({
+            // `delta` is what this stage took, not the total charged through it. Recording the
+            // total made the automatic refund return the earlier, delivered stages' coins too.
+            await recordUndeliveredStage({
+              adminBridge,
               path: unlockDocPath,
-              fields: {
-                buyerUid: user.uid,
-                sellerUid,
-                messageId,
-                undeliveredStage: nextStage,
-                undeliveredAtMs: Date.now(),
-                undeliveredCoins: stageTarget(nextStage)
-              }
-            }).catch(() => {});
+              fields: { buyerUid: user.uid, sellerUid, messageId },
+              stage: nextStage,
+              coins: delta
+            });
             return sendJson(res, 502, {
               error: 'MEDIA_DELIVERY_FAILED',
               message: 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.',
@@ -545,7 +628,10 @@ export function createWalletRoutes({
             path: `private_chats/${chatId}/messages/${messageId}`,
             fields: { mediaUri: delivery.mediaUri, isUnlocked: isFinalStage, deliveredStage: chargedStages }
           });
-          await adminBridge.setDocument({
+          // The stage arrived, so nothing is owed for it any more - but only for it: a stage that
+          // failed earlier and is still missing stays on the record.
+          await settleUndeliveredStage({
+            adminBridge,
             path: unlockDocPath,
             fields: {
               buyerUid: user.uid,
@@ -554,12 +640,10 @@ export function createWalletRoutes({
               lockedPriceCoins,
               chargedStages,
               chargedTotal: stageTarget(chargedStages),
-              // The stage arrived, so nothing is owed for it any more.
-              undeliveredStage: null,
-              undeliveredAtMs: null,
-              undeliveredCoins: 0,
               updatedAtMs: Date.now()
-            }
+            },
+            stage: nextStage,
+            coins: delta
           });
         }
         const summary = await activeLedger.getWalletSummary(user.uid, 5);
@@ -614,18 +698,14 @@ export function createWalletRoutes({
         // This path has no stages: the whole price was charged in one entry. chargedStages is 0
         // because no stage model applies here, and chargedTotal is the coins that actually left
         // the buyer's balance, which is the number a refund has to be based on.
-        await adminBridge.setDocument({
+        await recordUndeliveredStage({
+          adminBridge,
           path: unlockDocPath,
-          fields: {
-            buyerUid: user.uid,
-            sellerUid,
-            messageId,
-            lockedPriceCoins,
-            undeliveredStage: 0,
-            undeliveredAtMs: Date.now(),
-            undeliveredCoins: lockedPriceCoins
-          }
-        }).catch(() => {});
+          fields: { buyerUid: user.uid, sellerUid, messageId, lockedPriceCoins },
+          // Stage 0 is this path's name for "no stages": the whole price left in one entry.
+          stage: 0,
+          coins: lockedPriceCoins
+        });
         return sendJson(res, 502, {
           error: 'MEDIA_DELIVERY_FAILED',
           message: 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.',
@@ -642,10 +722,12 @@ export function createWalletRoutes({
       if (progress) {
         // A retry that delivered has nothing owed against it. No document is created here for a
         // purchase that never failed.
-        await adminBridge.setDocument({
+        await settleUndeliveredStage({
+          adminBridge,
           path: unlockDocPath,
-          fields: { undeliveredStage: null, undeliveredAtMs: null, undeliveredCoins: 0 }
-        }).catch(() => {});
+          stage: 0,
+          coins: lockedPriceCoins
+        });
       }
       const summary = await activeLedger.getWalletSummary(user.uid, 5);
       return sendJson(res, 200, {

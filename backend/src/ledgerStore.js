@@ -4871,7 +4871,11 @@ export class MemoryLedgerStore {
       const existing = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
         if (!(paid > 0) || !seller) continue;
-        if (this._existingMediaRefundSync({ buyerUid, messageId })) continue;
+        // Only a buyer who has had the whole purchase back is skipped. One who was refunded a
+        // missing stage still needs the rest, and the request is what pays it. A closed purchase is
+        // skipped as well: its entry exists and nothing on it can be paid.
+        const state = this._mediaRefundStateSync({ buyerUid, messageId, target: paid });
+        if (state.closed || state.refunded >= paid) continue;
         const pending = Array.from(this.paidMediaRefundRequests.values())
           .find((r) => r.messageId === messageId && r.buyerUid === buyerUid && r.status === 'PENDING');
         if (pending) {
@@ -5072,17 +5076,18 @@ export class MemoryLedgerStore {
   }
 
   _existingMediaRefundSync({ buyerUid, messageId }) {
-    const key = `media_refund_${messageId}_${buyerUid}`;
-    const entry = this.ledger.find((e) => e.idempotencyKey === key
-      && e.uid === buyerUid
+    const entries = this.ledger.filter((e) => e.uid === buyerUid
       && REFUND_ENTRY_TYPES.has(e.entryType)
       && e.referenceId === messageId);
-    if (!entry) return null;
+    if (entries.length === 0) return null;
+    const entry = entries[entries.length - 1];
     const metadata = entry.metadata || {};
     return {
       buyerUid,
       sellerUid: metadata.sellerUid || null,
-      refundedCoins: Math.abs(Number(entry.delta) || 0),
+      // Every refund this purchase has had, not only the last entry: a partial refund for a stage
+      // that never arrived and a later takedown of the same image are both the buyer's money back.
+      refundedCoins: this._refundedSoFarSync({ buyerUid, messageId }),
       recoveredFromSeller: Number(metadata.recoveredFromSeller) || 0,
       absorbedByPlatform: Number(metadata.absorbedByPlatform) || 0,
       referenceId: entry.referenceId,
@@ -5090,12 +5095,70 @@ export class MemoryLedgerStore {
     };
   }
 
+  /**
+   * What has gone back for one purchase, and whether anything is still payable on it.
+   *
+   * `refunded` sums every refund entry for the message and buyer, not just the last one. `closed`
+   * covers the one case a sum cannot see: a takedown for a buyer whose account is gone writes its
+   * entry with a zero credit, so the purchase is decided and nothing can be paid, even though no
+   * coins moved.
+   */
+  _mediaRefundStateSync({ buyerUid, messageId, target = null }) {
+    let refunded = 0;
+    let entries = 0;
+    for (const e of this.ledger) {
+      if (e.uid !== buyerUid || !REFUND_ENTRY_TYPES.has(e.entryType)) continue;
+      if (e.referenceId !== messageId) continue;
+      entries += 1;
+      refunded += Math.abs(Number(e.delta) || 0);
+    }
+    // This store records a decision that credits nobody - a takedown for a buyer whose account is
+    // gone - by writing the key and no ledger row, so the key is what says the target is decided.
+    const keyed = Number(target) > 0 && this.idempotencyKeys.has(`media_refund_${messageId}_${buyerUid}_${target}`);
+    return { entries, refunded, closed: keyed || (entries > 0 && refunded === 0) };
+  }
+
+  /** Every coin this buyer has had back for this message, across however many refund entries. */
+  _refundedSoFarSync({ buyerUid, messageId }) {
+    return this._mediaRefundStateSync({ buyerUid, messageId }).refunded;
+  }
+
+  /**
+   * How many distinct purchases this buyer has had refunded inside the policy window.
+   *
+   * The verdict and the money-side backstop both read the cap from here, so the two layers cannot
+   * disagree about it: two refunds on one purchase are one purchase inside the cap.
+   */
+  _refundedPurchasesInWindowSync({ buyerUid, nowMs = this.now() }) {
+    const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
+    const purchases = new Set();
+    for (const e of this.ledger) {
+      if (e.uid !== buyerUid || !REFUND_ENTRY_TYPES.has(e.entryType) || e.createdAtMs <= cutoff) continue;
+      purchases.add(e.referenceId);
+    }
+    return purchases.size;
+  }
+
   _refundOneBuyerSync({ buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED' }) {
+    // `paid` is the cumulative total this purchase should have refunded once this call is done, not
+    // the coins to move now. A buyer who was refunded part of a purchase - the stage that never
+    // arrived - is topped up to the rest when the image is later removed, and the difference is what
+    // this call pays. The key carries that target, so a retried sweep computes the same key and pays
+    // nothing twice, while a larger target is a key that has not been paid.
+    const target = Number(paid) || 0;
+    const key = `media_refund_${messageId}_${buyerUid}_${target}`;
+    if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
+    if (target <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    const payable = target - this._refundedSoFarSync({ buyerUid, messageId });
+    if (payable <= 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
+    return this._payOneBuyerRefundSync({ buyerUid, amount: payable, seller, messageId, actorUid, cause, key, target });
+  }
+
+  /** The money side of one refund, once the caller has decided what is still owed. */
+  _payOneBuyerRefundSync({ buyerUid, amount, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED', key, target }) {
+    const paid = amount;
     // A caller that forgets the cause gets the capped buyer path, never the takedown one: an
     // uncapped refund is the expensive mistake, and the sweep that means TAKEDOWN passes it.
-    const key = `media_refund_${messageId}_${buyerUid}`;
-    if (this.idempotencyKeys.has(key)) return { ok: false, reason: 'ALREADY_REFUNDED' };
-    if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
     // Coins paid back to a deleted account are coins nobody can spend: the wallet belongs to a
     // person who is gone, and crediting it would leave the ledger owing money to a row that no
     // longer answers. The refund is refused instead of paid into it.
@@ -5113,11 +5176,17 @@ export class MemoryLedgerStore {
     // an admin running the sweep twice would eat real earnings.
     if (buyerDeleted) this.idempotencyKeys.add(key);
     const nowMs = this.now();
-    const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
     // The cap stops a buyer farming refunds; it does not apply to content the platform removed,
     // because that refund is not the buyer's move and leaving it capped charges them for something
-    // that no longer exists.
-    if (cause !== 'TAKEDOWN' && this.ledger.some((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff)) {
+    // that no longer exists. It also counts purchases, not instalments of one: a purchase that
+    // already had a refund this month is inside the cap, and refusing its top-up would leave a
+    // buyer who was made whole for one stage short of the rest.
+    // The backstop stays: the admin path reaches this layer with no verdict, and this is its only
+    // bound. It counts the same way the verdict does - distinct purchases - so raising the cap
+    // cannot make the two layers disagree about the same refund.
+    const topUp = this._refundedSoFarSync({ buyerUid, messageId }) > 0;
+    if (!topUp && cause !== 'TAKEDOWN'
+      && this._refundedPurchasesInWindowSync({ buyerUid, nowMs }) >= this.refundPolicy.perBuyerPerMonth) {
       return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
     const sellerState = this._ensureUserSync({ uid: seller });
@@ -5224,7 +5293,7 @@ export class MemoryLedgerStore {
       actorUid,
       action: cause === 'TAKEDOWN' ? 'PAID_MEDIA_TAKEDOWN_REFUND' : 'PAID_MEDIA_BUYER_REFUND',
       targetId: buyerUid,
-      details: { messageId, sellerUid: seller, refunded: buyerDeleted ? 0 : paid, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause, buyerDeleted }
+      details: { messageId, sellerUid: seller, refunded: buyerDeleted ? 0 : paid, refundTarget: target, recoveredFromSeller: recovered, absorbedByPlatform: absorbed, cause, buyerDeleted }
     });
     return {
       ok: true,
@@ -5262,7 +5331,11 @@ export class MemoryLedgerStore {
       paid,
       paidAtMs: paidAtMs ?? this.now(),
       seller,
-      alreadyRefunded: this.idempotencyKeys.has(`media_refund_${messageId}_${buyerUid}`)
+      // Anything back at all is not the same as everything back: a buyer refunded one missing stage
+      // is still owed the rest, so this compares sums rather than looking for a dedupe key. A closed
+      // purchase - an entry with no credit - counts as refunded, because nothing can be paid on it.
+      alreadyRefunded: paid > 0 && (this._refundedSoFarSync({ buyerUid, messageId }) >= paid
+        || this._mediaRefundStateSync({ buyerUid, messageId, target: paid }).closed)
     };
   }
 
@@ -5274,18 +5347,40 @@ export class MemoryLedgerStore {
    * who sees the purchase, the price and the reason. Outside the window or over the cap it is
    * refused with the sentence the buyer will read. One pending request per (image, buyer).
    */
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
     return this._withLock(() => {
       const purchase = this._paidMediaPurchaseSync({ buyerUid, messageId, sellerUid });
+      // What a failed delivery refunds is the stages that were charged and never arrived, not the
+      // whole purchase: a buyer holding stage 1 must not be handed stage 1's coins back as well.
+      // The figure comes from the record the unlock route wrote; `purchase.paid` caps it, so a stale
+      // or wrong number can never refund more than the buyer actually paid.
+      // It is capped by what is still unrefunded rather than by the price alone, so a buyer who was
+      // already refunded one stage is topped up to the rest and never paid twice for a stage.
+      const refundedSoFar = this._refundedSoFarSync({ buyerUid, messageId });
+      const owedCoins = Number(undeliveredCoins);
+      const owed = deliveryFailed && Number.isFinite(owedCoins) && owedCoins > 0
+        ? Math.min(owedCoins, Math.max(0, purchase.paid - refundedSoFar))
+        : null;
+      // The target is the cumulative total this request brings the purchase to, and it is also the
+      // dedupe key: the stages that never arrived on top of what already went back, or the whole
+      // purchase when nothing failed.
+      const refundTarget = owed === null ? purchase.paid : refundedSoFar + owed;
+      const refundState = this._mediaRefundStateSync({ buyerUid, messageId, target: refundTarget });
+      // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
+      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
       const nowMs = this.now();
-      const cutoff = nowMs - this.refundPolicy.monthDays * 86_400_000;
-      const refundsInWindow = this.ledger.filter((e) => e.uid === buyerUid && REFUND_ENTRY_TYPES.has(e.entryType) && e.createdAtMs > cutoff).length;
+      // Distinct purchases, not refund entries: two refunds on one purchase are one purchase inside
+      // the cap, which is what lets the second one complete the first.
+      const refundsInWindow = this._refundedPurchasesInWindowSync({ buyerUid, nowMs });
       const verdict = refundEligibility({
         paidCoins: purchase.paid,
         paidAtMs: purchase.paidAtMs,
         nowMs,
         refundsInWindow,
-        alreadyRefunded: purchase.alreadyRefunded,
+        alreadyRefunded: fullyRefunded,
+        // This purchase already took (or was decided on) the month's slot, so asking for the rest of
+        // it is not a second refund.
+        purchaseAlreadyRefunded: refundedSoFar > 0 || refundState.closed,
         windowHours: this.refundPolicy.windowHours,
         perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
         deliveryFailed
@@ -5311,7 +5406,7 @@ export class MemoryLedgerStore {
       }
       if (verdict.auto) {
         const out = this._refundOneBuyerSync({
-          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+          buyerUid, paid: refundTarget, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
         });
         if (!out.ok) {
           return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
@@ -5326,7 +5421,8 @@ export class MemoryLedgerStore {
         messageId,
         buyerUid,
         sellerUid: purchase.seller,
-        coins: purchase.paid,
+        // The cumulative target, not a delta: the decision pays what is still owed when it runs.
+        coins: refundTarget,
         paidAtMs: purchase.paidAtMs,
         status: 'PENDING',
         createdAtMs: nowMs,
@@ -9928,7 +10024,10 @@ export class PostgresLedgerStore {
       const existing = [];
       for (const [buyerUid, { paid, sellerUid: seller }] of buyers) {
         if (!(paid > 0) || !seller) continue;
-        if (await this._existingMediaRefundTx(c, { buyerUid, messageId })) continue;
+        // Same rule as the memory half: only a buyer with the whole purchase back, or a purchase
+        // with nothing payable left on it, is skipped.
+        const state = await this._mediaRefundStateTx(c, { buyerUid, messageId });
+        if (state.closed || state.refunded >= paid) continue;
         // A pending request for this buyer is found and named, not silently skipped: the caller
         // reports the queue state, and the memory half answers the same way.
         const pending = await c.query(
@@ -10049,21 +10148,48 @@ export class PostgresLedgerStore {
     return this._withTx((c) => this._existingMediaRefundTx(c, { buyerUid, messageId }));
   }
 
+  /** Postgres half of `_mediaRefundStateSync`: the sum, and whether anything is still payable. */
+  async _mediaRefundStateTx(c, { buyerUid, messageId }) {
+    const res = await c.query(
+      `SELECT COUNT(*)::int AS entries, COALESCE(SUM(ABS(delta)), 0)::int AS refunded FROM ledger_entries
+       WHERE uid = $1 AND reference_id = $2 AND entry_type IN ('MEDIA_REFUND','MEDIA_TAKEDOWN_REFUND')`,
+      [buyerUid, messageId]
+    );
+    const entries = Number(res.rows[0]?.entries || 0);
+    const refunded = Number(res.rows[0]?.refunded || 0);
+    return { entries, refunded, closed: entries > 0 && refunded === 0 };
+  }
+
+  /** Postgres half of `_refundedSoFarSync`: every coin this buyer has had back for this message. */
+  async _refundedSoFarTx(c, { buyerUid, messageId }) {
+    return (await this._mediaRefundStateTx(c, { buyerUid, messageId })).refunded;
+  }
+
+  /** Postgres half of `_refundedPurchasesInWindowSync`: distinct purchases, same cap rule. */
+  async _refundedPurchasesInWindowTx(c, { buyerUid, nowMs = this.now() }) {
+    const res = await c.query(
+      `SELECT COUNT(DISTINCT (reference_id, uid))::int AS n FROM ledger_entries
+       WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2`,
+      [buyerUid, new Date(nowMs - this.refundPolicy.monthDays * 86_400_000).toISOString()]
+    );
+    return Number(res.rows[0]?.n || 0);
+  }
+
   async _existingMediaRefundTx(c, { buyerUid, messageId }) {
-    const key = `media_refund_${messageId}_${buyerUid}`;
     const res = await c.query(
       `SELECT entry_type, delta, reference_id, metadata FROM ledger_entries
-       WHERE idempotency_key = $1 AND uid = $2 AND reference_id = $3 LIMIT 1`,
-      [key, buyerUid, messageId]
+       WHERE uid = $1 AND reference_id = $2 AND entry_type IN ('MEDIA_REFUND','MEDIA_TAKEDOWN_REFUND')
+       ORDER BY created_at ASC`,
+      [buyerUid, messageId]
     );
     if (res.rowCount === 0) return null;
-    const row = res.rows[0];
-    if (!REFUND_ENTRY_TYPES.has(row.entry_type)) return null;
+    const row = res.rows[res.rowCount - 1];
     const metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : (row.metadata || {});
     return {
       buyerUid,
       sellerUid: metadata.sellerUid || null,
-      refundedCoins: Math.abs(Number(row.delta) || 0),
+      // Every refund this purchase has had, not only the last row, same as the memory half.
+      refundedCoins: res.rows.reduce((total, r) => total + Math.abs(Number(r.delta) || 0), 0),
       recoveredFromSeller: Number(metadata.recoveredFromSeller) || 0,
       absorbedByPlatform: Number(metadata.absorbedByPlatform) || 0,
       referenceId: row.reference_id,
@@ -10177,10 +10303,22 @@ export class PostgresLedgerStore {
   }
 
   async _refundOneBuyerTx(c, { buyerUid, paid, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED' }) {
-    const key = `media_refund_${messageId}_${buyerUid}`;
+    // Same target arithmetic as the memory half: `paid` is the cumulative total this purchase should
+    // have refunded once this call is done, and only the difference moves. The key carries the
+    // target, so a retried sweep computes the same key and pays nothing twice.
+    const target = Number(paid) || 0;
+    const key = `media_refund_${messageId}_${buyerUid}_${target}`;
     const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [key]);
     if (dup.rowCount > 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
-    if (paid <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    if (target <= 0 || !seller) return { ok: false, reason: 'NOTHING_TO_REFUND' };
+    const payable = target - await this._refundedSoFarTx(c, { buyerUid, messageId });
+    if (payable <= 0) return { ok: false, reason: 'ALREADY_REFUNDED' };
+    return this._payOneBuyerRefundTx(c, { buyerUid, amount: payable, seller, messageId, actorUid, cause, key, target });
+  }
+
+  /** Postgres half of `_payOneBuyerRefundSync`: the money side, once the caller knows what is owed. */
+  async _payOneBuyerRefundTx(c, { buyerUid, amount, seller, messageId, actorUid = 'system', cause = 'BUYER_APPROVED', key, target }) {
+    const paid = amount;
     // Coins paid back to a deleted account are coins nobody can spend, so the refund is refused
     // rather than credited into a wallet whose owner is gone.
     const buyerRow = await c.query(`SELECT deleted_at FROM users WHERE uid = $1`, [buyerUid]);
@@ -10210,13 +10348,12 @@ export class PostgresLedgerStore {
       );
     }
     // Same rule as the memory half: the cap is about buyer-initiated refunds, not about content the
-    // platform removed.
-    if (cause !== 'TAKEDOWN') {
-      const recent = await c.query(
-        `SELECT 1 FROM ledger_entries WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2 LIMIT 1`,
-        [buyerUid, new Date(this.now() - this.refundPolicy.monthDays * 86_400_000).toISOString()]
-      );
-      if (recent.rowCount > 0) return { ok: false, reason: 'MONTHLY_LIMIT' };
+    // platform removed, and it counts purchases rather than instalments of one.
+    // Same backstop as the memory half, counting the same way the verdict does.
+    const topUp = await this._refundedSoFarTx(c, { buyerUid, messageId }) > 0;
+    if (!topUp && cause !== 'TAKEDOWN'
+      && await this._refundedPurchasesInWindowTx(c, { buyerUid }) >= this.refundPolicy.perBuyerPerMonth) {
+      return { ok: false, reason: 'MONTHLY_LIMIT' };
     }
 
     await this._ensureUserTx(c, { uid: seller });
@@ -10362,25 +10499,41 @@ export class PostgresLedgerStore {
       if (paidAtMs === null || at < paidAtMs) paidAtMs = at;
       seller = seller || meta.recipientUid || null;
     }
-    const dup = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key = $1`, [`media_refund_${messageId}_${buyerUid}`]);
-    return { paid, paidAtMs: paidAtMs ?? this.now(), seller, alreadyRefunded: dup.rowCount > 0 };
+    return {
+      paid,
+      paidAtMs: paidAtMs ?? this.now(),
+      seller,
+      // Same rule as the memory half: anything back is not everything back, and a purchase closed
+      // by an entry with no credit has nothing payable left on it.
+      alreadyRefunded: paid > 0 && (await this._refundedSoFarTx(c, { buyerUid, messageId }) >= paid
+        || (await this._mediaRefundStateTx(c, { buyerUid, messageId })).closed)
+    };
   }
 
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
     return this._withTx(async (c) => {
       const purchase = await this._paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid });
+      // Same arithmetic as the memory store: refund what was not delivered, capped at what is still
+      // unrefunded, and hand the cumulative target to the refund path.
+      const refundedSoFar = await this._refundedSoFarTx(c, { buyerUid, messageId });
+      const owedCoins = Number(undeliveredCoins);
+      const owed = deliveryFailed && Number.isFinite(owedCoins) && owedCoins > 0
+        ? Math.min(owedCoins, Math.max(0, purchase.paid - refundedSoFar))
+        : null;
+      const refundTarget = owed === null ? purchase.paid : refundedSoFar + owed;
+      const refundState = await this._mediaRefundStateTx(c, { buyerUid, messageId });
+      // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
+      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
       const nowMs = this.now();
-      const refundsInWindow = Number((await c.query(
-        `SELECT COUNT(*)::int AS n FROM ledger_entries
-         WHERE uid = $1 AND entry_type IN ('MEDIA_TAKEDOWN_REFUND','MEDIA_REFUND') AND created_at > $2`,
-        [buyerUid, new Date(nowMs - this.refundPolicy.monthDays * 86_400_000).toISOString()]
-      )).rows[0]?.n || 0);
+      // Distinct purchases, not refund entries, same as the memory half.
+      const refundsInWindow = await this._refundedPurchasesInWindowTx(c, { buyerUid, nowMs });
       const verdict = refundEligibility({
         paidCoins: purchase.paid,
         paidAtMs: purchase.paidAtMs,
         nowMs,
         refundsInWindow,
-        alreadyRefunded: purchase.alreadyRefunded,
+        alreadyRefunded: fullyRefunded,
+        purchaseAlreadyRefunded: refundedSoFar > 0 || refundState.closed,
         windowHours: this.refundPolicy.windowHours,
         perBuyerPerMonth: this.refundPolicy.perBuyerPerMonth,
         deliveryFailed
@@ -10401,7 +10554,7 @@ export class PostgresLedgerStore {
       }
       if (verdict.auto) {
         const out = await this._refundOneBuyerTx(c, {
-          buyerUid, paid: purchase.paid, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
+          buyerUid, paid: refundTarget, seller: purchase.seller, messageId, actorUid: buyerUid, cause: 'BUYER_AUTO'
         });
         if (!out.ok) {
           return { messageId, status: 'REFUSED', reason: out.reason, message: PAID_MEDIA_REFUND_MESSAGES[out.reason] };
@@ -10419,7 +10572,8 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO media_refund_requests (id, message_id, buyer_uid, seller_uid, coins, paid_at, status)
          VALUES ($1,$2,$3,$4,$5,$6,'PENDING')`,
-        [id, messageId, buyerUid, purchase.seller, purchase.paid, new Date(purchase.paidAtMs).toISOString()]
+        // The cumulative target, not a delta: the decision pays what is still owed when it runs.
+        [id, messageId, buyerUid, purchase.seller, refundTarget, new Date(purchase.paidAtMs).toISOString()]
       );
       return { messageId, status: 'PENDING', requestId: id, message: PAID_MEDIA_REFUND_MESSAGES.NEEDS_REVIEW };
     });
