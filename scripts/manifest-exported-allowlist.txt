@@ -1,0 +1,10 @@
+# Components allowed to be exported in the release manifest, each with the reason it must be.
+# One per line: fully qualified name | why another app is allowed to start it.
+# The list is what the merged release manifest actually contains today, read from the first run of
+# this guard. Anything not here fails the build, so a new dependency has to be justified in a diff.
+com.example.MainActivity | the launcher entry point; the only component the app exports itself
+com.google.firebase.auth.internal.GenericIdpActivity | Firebase Auth opens it to finish a federated sign-in redirect
+com.google.firebase.auth.internal.RecaptchaActivity | Firebase Auth opens it to complete a reCAPTCHA challenge
+androidx.profileinstaller.ProfileInstallReceiver | AndroidX profile installer; the system triggers it to install a baseline profile
+com.google.firebase.iid.FirebaseInstanceIdReceiver | FCM delivers pushes here; the manifest guards it with a signature permission
+com.google.android.gms.auth.api.signin.RevocationBoundService | Play services calls it when the user revokes this app's Google access

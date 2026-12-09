@@ -233,6 +233,22 @@ jobs:
       # Room exports the schema from the entities during the build. If that regenerated file
       # differs from the committed one, the entities changed and nobody re-exported, so every
       # future migration would be written against a stale baseline.
+      # Libraries merge their own components into the release manifest - Firebase, Play Services
+      # and LiveKit all do - so the source manifest is not the answer to "what can another app
+      # start?". This reads the merged file and fails on an exported component that nobody put on
+      # the allowlist with a reason. A separate step from the unit tests on purpose: a manifest
+      # change should not read as a Kotlin failure.
+      - name: Exported components in the merged manifest are all justified
+        if: steps.app_changed.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          ./gradlew :app:processReleaseManifest --no-daemon --build-cache
+          merged=$(find app/build/intermediates/merged_manifests/release -name AndroidManifest.xml -print -quit 2>/dev/null || true)
+          if [ -z "$merged" ]; then
+            echo "No merged release manifest was produced, so the guard cannot run." >&2
+            exit 1
+          fi
+          python3 scripts/manifest-exported-guard.py "$merged" scripts/manifest-exported-allowlist.txt
       - name: Room schema is committed and current
         if: steps.app_changed.outputs.changed == 'true'
         run: |
