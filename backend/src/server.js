@@ -3608,7 +3608,12 @@ export function createCallServer({
             status: body.status,
             actionTaken: body.actionTaken
           });
-          if (resolved.chatId && resolved.messageId && body.actionTaken === 'REMOVE_MEDIA') {
+          // Every side effect below branches on the decision the store recorded, never on the string
+          // the request sent. The store normalises the action, so a client's "ban_user" is BAN_USER
+          // by the time it comes back here; branching on the body's spelling meant the ledger banned
+          // the account while the token was never revoked and no claims were written.
+          const actionTaken = resolved.actionTaken;
+          if (resolved.chatId && resolved.messageId && actionTaken === 'REMOVE_MEDIA') {
             const removed = await takedownPaidMedia({
               adminBridge,
               fetchImpl,
@@ -3630,7 +3635,7 @@ export function createCallServer({
           }
           // A resolution that ends the stream has to end the room, including one this process no
           // longer tracks after a restart, and the answer says whether it did.
-          const streamEnd = resolved.streamId && (body.actionTaken === 'END_STREAM' || body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')
+          const streamEnd = resolved.streamId && (actionTaken === 'END_STREAM' || actionTaken === 'SUSPEND_USER' || actionTaken === 'BAN_USER')
             ? await endStreamForModeration({
               streamId: resolved.streamId,
               actorUid: user.uid,
@@ -3640,8 +3645,8 @@ export function createCallServer({
             })
             : null;
           let claimsSync = null;
-          if (resolved.targetUserId && (body.actionTaken === 'SUSPEND_USER' || body.actionTaken === 'BAN_USER')) {
-            const newStatus = body.actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
+          if (resolved.targetUserId && (actionTaken === 'SUSPEND_USER' || actionTaken === 'BAN_USER')) {
+            const newStatus = actionTaken === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
             await terminateAllUserRealtimeSessions({
               uid: resolved.targetUserId,
               activeLedger,
