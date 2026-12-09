@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     status_reason TEXT,
     status_updated_at BIGINT,
     status_updated_by TEXT,
+    access_revoke_pending_ms BIGINT,
     underage_locked BOOLEAN NOT NULL DEFAULT FALSE,
     underage_locked_reason TEXT,
     underage_locked_at BIGINT,

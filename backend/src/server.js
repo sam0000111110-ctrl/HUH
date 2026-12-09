@@ -350,6 +350,27 @@ export function createCallServer({
   // How far ahead of this server's clock the revocation mark is written. See markAccessRevoked.
   const ACCESS_REVOKE_TOLERANCE_MS = 60_000;
 
+  // Counted, not just logged: a mark that never lands is a listener that keeps receiving, and one
+  // warn line in a busy log is how that goes unnoticed.
+  let accessRevocationFailures = 0;
+  // A retry is a Firestore write, and while the bridge is down every request would make another one.
+  // The cap is per account and lives in this process: at most one attempt a minute, so an outage costs
+  // one write per account per minute instead of one per request. A restart forgets the window, which
+  // is the behaviour we want after a deploy: the next request tries at once.
+  const accessRevokeRetryAt = new Map();
+  const ACCESS_REVOKE_RETRY_MIN_MS = 60_000;
+
+  // markAccessRevoked runs outside a request, so it cannot close over the handler's ledger binding: it
+  // asks for it. A ledger that cannot be reached only means the flag is not written this time.
+  const withLedger = async (fn) => {
+    try {
+      return await fn(await getLedger());
+    } catch (err) {
+      logger.warn('access_revocation_flag_unavailable', { reason: String(err?.message || err) });
+      return null;
+    }
+  };
+
   async function markAccessRevoked(uid, status) {
     if (!adminBridge || !uid) return null;
     const normalized = String(status || '').trim().toUpperCase();
@@ -360,25 +381,45 @@ export function createCallServer({
     if (normalized === '') return null;
     try {
       if (normalized === 'ACTIVE') {
-        return await adminBridge.deleteDocumentFields({
+        const cleared = await adminBridge.deleteDocumentFields({
           path: `users/${uid}`,
           fieldPaths: ['accessRevokedAtMs', 'accessRevokedReason']
         });
+        // Nothing is owed once the mark is gone. A re-activation whose clear failed has to leave the
+        // flag behind too, or the mirror keeps a mark that nothing is owed for and no retry ever
+        // clears it: the account stays out of its own private chats until some later status change.
+        await withLedger((l) => l.clearAccessRevokePending?.({ uid }));
+        accessRevokeRetryAt.delete(uid);
+        return cleared;
       }
       // A minute ahead of this server's clock, not now. The rules compare this number with Google's
       // auth_time, and the two clocks are never the same: a mark written at Date.now() on a server
       // running behind Google leaves a token minted just before the ban readable, which fails in the
       // security direction. A future mark refuses more, which is right for a revoked account, and
       // re-activation clears the field so nobody stays locked out.
-      return await adminBridge.setDocument({
+      const written = await adminBridge.setDocument({
         path: `users/${uid}`,
         fields: { accessRevokedAtMs: Date.now() + ACCESS_REVOKE_TOLERANCE_MS, accessRevokedReason: normalized },
         merge: true
       });
+      // The mirror is up to date again, so nothing is owed. Best effort: a failure here only means the
+      // next request retries a write that already succeeded.
+      await withLedger((l) => l.clearAccessRevokePending?.({ uid }));
+      accessRevokeRetryAt.delete(uid);
+      return written;
     } catch (err) {
       // A failed mark must never fail the moderation action itself: the token claim and the token
       // revocation above still apply, and the next status change writes the field again.
-      logger.warn('access_revocation_write_failed', { uid, reason: String(err?.message || err) });
+      accessRevocationFailures += 1;
+      logger.warn('access_revocation_write_failed', {
+        uid,
+        reason: String(err?.message || err),
+        failures: accessRevocationFailures
+      });
+      // The ledger says revoked and the mirror the rules read does not: leave a durable flag on the
+      // row so the account's next authenticated request lands the mark instead of waiting for the
+      // next status change, which may never come.
+      await withLedger((l) => l.markAccessRevokePending?.({ uid, atMs: Date.now() }));
       return { ok: false, error: String(err?.message || err) };
     }
   }
@@ -1136,6 +1177,20 @@ export function createCallServer({
       const gateState = freshGate
         ? await activeLedger.getUserGateState(user.uid)
         : await accountGate.get(user.uid);
+      // A mark that failed to reach Firestore when the account was revoked is retried here, on the
+      // account's own next authenticated request, so the mirror converges without a sweep and without
+      // waiting for a status change. Only ever runs when the row says something is owed.
+      // The flag is set by a mark that failed to land and by a clear that failed to land, so the retry
+      // runs for whatever the row says now: a re-activation owes a clear, a ban owes a write.
+      if (gateState.user.accessRevokePendingMs) {
+        const lastTry = accessRevokeRetryAt.get(gateState.user.uid) || 0;
+        if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
+          accessRevokeRetryAt.set(gateState.user.uid, Date.now());
+          metrics.inc('access_revocation_retries_total');
+          await markAccessRevoked(gateState.user.uid, gateState.user.status).catch(() => null);
+        }
+      }
+
       assertAccountActive(gateState.user);
 
       // The ledger is the authority on what an account may do, and the token's claim is a mirror of

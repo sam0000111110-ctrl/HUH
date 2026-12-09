@@ -1405,6 +1405,12 @@ function createStatefulPgHarness() {
     if (q.includes('payout_requests_amount_coins_check') ||
         q.includes('payout_requests_usd_equivalent_cents_check') ||
         q.includes('ADD COLUMN IF NOT EXISTS refund_adjustments')) return { rowCount: 0, rows: [] };
+    // Migration 035 adds the column that says a revocation mark is still owed: the ledger has the
+    // revocation, the mirror the rules read does not. The harness accepts the ALTER rather than
+    // applying it. It does not model the column's value: harness user rows are snake_case plain
+    // objects handed back by SELECT *, and nothing in this file marks or clears a pending
+    // revocation. The real round trip is accessRevokeConvergence.test.js against Postgres.
+    if (q.includes('ADD COLUMN IF NOT EXISTS access_revoke_pending_ms')) return { rowCount: 0, rows: [] };
     // Migration 031 gives a payout request the key the client minted for one attempt, so a resend of
     // a POST whose answer was lost answers with the request that exists instead of a 409. The harness
     // models payout rows as plain objects, so the column and its partial index are accepted rather
