@@ -66,7 +66,7 @@ function fakeFetch({ failStorage = false, sink = [] } = {}) {
 async function deleteAccount({ docs, fetchImpl, adminBridge }) {
   const env = { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk_test_key', LIVEKIT_API_SECRET: 'lk-test' };
   const bridge = adminBridge || fakeBridge({ docs });
-  const { server, realtimeEngine } = createCallServer({
+  const { server, realtimeEngine, getLedger } = createCallServer({
     env,
     tokenVerifier: async (token) => (token === 'writer_tok' ? { uid: USER, name: 'W', email: 'w@huh.app', isAdmin: false } : null),
     firebaseAdminBridge: bridge,
@@ -81,7 +81,7 @@ async function deleteAccount({ docs, fetchImpl, adminBridge }) {
       headers: { Authorization: 'Bearer writer_tok' }
     });
     const json = await res.json();
-    return { status: res.status, json, bridge };
+    return { status: res.status, json, bridge, ledger: await getLedger() };
   } finally {
     await new Promise((r) => server.close(r));
   }
@@ -312,6 +312,16 @@ test('a collection-group query that fails is reported as a failure, not read as 
   assert.ok(!docs.has('calls/call1'));
   assert.ok(!docs.has(`unlocks/m1_${USER}`));
   assert.equal(cleanup.errors, 1);
+
+  // The failure is finishable, not only visible: the account is queued for another pass and the row
+  // names the collection that did not run.
+  const retryRows = [...docs.entries()]
+    .filter(([path, fields]) => path.startsWith('content_purge_queue/') && fields.kind === 'ACCOUNT_CONTENT_RETRY');
+  assert.equal(retryRows.length, 1, 'the failed collection must be queued');
+  assert.equal(retryRows[0][1].uid, USER);
+  assert.equal(retryRows[0][1].collectionId, 'streams');
+  assert.equal(retryRows[0][1].fieldPath, 'hostUid');
+  assert.equal(retryRows[0][1].reason, 'QUERY_FAILED');
 });
 
 test('a query that answers with no documents is an empty result, not a failure', async () => {
@@ -329,4 +339,18 @@ test('a query that answers with no documents is an empty result, not a failure',
   assert.equal(cleanup.removedMessages, 0);
   assert.equal(cleanup.removedDocuments, 0);
   assert.ok(docs.has('streams/s9'), 'another account\'s stream is untouched');
+});
+
+test('the audit row carries the query failures, not just the response body', async () => {
+  const docs = baseDocs();
+  const sink = [];
+  const bridge = fakeBridge({ docs, failQuery: 'streams' });
+  const { json, ledger } = await deleteAccount({ docs, fetchImpl: fakeFetch({ sink }), adminBridge: bridge });
+  assert.equal(json.contentCleanup.queryFailed, true);
+
+  const rows = await ledger.getAuditLogs({ action: 'ACCOUNT_CONTENT_CLEANUP', targetId: USER });
+  assert.equal(rows.length, 1, 'one audit row for the deletion');
+  assert.equal(rows[0].details.queryFailed, true, 'the row says the scrub did not finish');
+  assert.deepEqual(rows[0].details.queryFailures.map((f) => f.collectionId), ['streams']);
+  assert.equal(rows[0].details.queryFailures[0].reason, 'QUERY_FAILED');
 });

@@ -235,6 +235,25 @@ export async function cleanupContentForDeletedUser({ adminBridge, fetchImpl = gl
     }
   }
 
+  // A failed query leaves documents in Firestore that this pass never saw, so the scrub is not
+  // finished. Queue the account for another pass, one row per collection, so the failure is
+  // finishable instead of merely visible: the account row is already deleted and anonymised, and
+  // nothing else would ever look at those documents again.
+  for (const failure of result.queryFailures) {
+    const queued = await enqueue({
+      adminBridge,
+      kind: PURGE_KIND_ACCOUNT_RETRY,
+      key: `${uid}:${failure.collectionId}:${failure.fieldPath}`,
+      fields: {
+        uid,
+        reason: 'QUERY_FAILED',
+        collectionId: failure.collectionId,
+        fieldPath: failure.fieldPath
+      }
+    });
+    if (queued) result.queuedForRetry += 1;
+    else result.errors += 1;
+  }
   result.queryFailed = result.queryFailures.length > 0;
   return result;
 }
