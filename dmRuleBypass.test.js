@@ -6,6 +6,7 @@
 // equal, and canReceiveDirectMessage then read the sender's own document.
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
 const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 let testEnv;
@@ -104,23 +105,96 @@ test("the modified client's other shapes are all refused", async () => {
   }));
 });
 
-// The DM clause covers the message create rule; the paid-media document is governed by its own rule,
-// and closing that gap is separate work with its own row:
-//   the paid-media document is written for a recipient who refuses messages - todo-01M9DQ2PV2AN6ZD6HRB0G3SCNT
+// The DM clause now covers the paid-media document as well as the message, and this is the case
+// that holds it: sendPrivateMessage writes the payload first and the message second, so with the
+// clause only on the message a refused message left its payload stored for a recipient who will
+// never receive anything. The assertion is the document, read back with the rules off, not the
+// client's error: an error alone says the write failed, not that nothing was stored.
 // The other gap this case used to pin - an unpaid message carrying any mediaUri at all
 // (todo-01M9DPZBE4GKCYNYV5PRCTH6F2) - is closed: a message create now refuses mediaUri outright, so
-// the second half asserts the refusal, and the same message without the field still lands.
-test("documented gap: the paid-media document is not gated by the DM clause, and a message no longer carries a mediaUri", async () => {
-  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "NOBODY", profileVisibility: "PUBLIC" } });
-  await assertSucceeds(db(SENDER).collection("private_chats").doc(`${SENDER}_${RECIPIENT}`)
-    .collection("protected").doc("p1").set({
-      senderId: SENDER, recipientId: RECIPIENT, participantIds: [SENDER, RECIPIENT],
-      mediaUri: "https://firebasestorage.googleapis.com/v0/b/demo-no-project/o/paid_media%2F" +
-        `${SENDER}_${RECIPIENT}` + "%2F" + SENDER + "%2Fp1.jpg",
-      mediaPriceCoins: 10,
-    }));
+// the last part asserts the refusal, and the same message without the field still lands.
+test("a refused message leaves no paid-media document behind, and an accepted one still writes its payload", async () => {
+  const chat = `${SENDER}_${RECIPIENT}`;
+  const sendAt = (id, payload) =>
+    db(SENDER).collection("private_chats").doc(chat).collection("messages").doc(id).set(payload);
+  const protectedDoc = (id) => db(SENDER).collection("private_chats").doc(chat).collection("protected").doc(id);
+  const payload = (id) => ({
+    senderId: SENDER, recipientId: RECIPIENT, participantIds: [SENDER, RECIPIENT],
+    mediaUri: "https://firebasestorage.googleapis.com/v0/b/demo-no-project/o/paid_media%2F" +
+      chat + "%2F" + SENDER + "%2F" + id + ".jpg",
+    mediaPriceCoins: 10,
+  });
 
-  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "EVERYONE" } });
-  await assertFails(send(`${SENDER}_${RECIPIENT}`, msg({ mediaUri: "https://example.invalid/anything.jpg" })));
-  await assertSucceeds(send(`${SENDER}_${RECIPIENT}`, msg()));
+  // The recipient refuses this sender. The writes go in the app's order, payload first.
+  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "NOBODY", profileVisibility: "PUBLIC" } });
+  let payloadRefused = false;
+  try { await protectedDoc("p1").set(payload("p1")); } catch { payloadRefused = true; }
+  let messageRefused = false;
+  try { await sendAt("m1", msg({ hasPaidMedia: true, mediaPriceCoins: 10 })); } catch { messageRefused = true; }
+  assert.strictEqual(messageRefused, true, "the message create must be refused for a recipient who refuses this sender");
+  // The point of the case: the document itself is absent, read back with the rules off. The read
+  // is written into a closure because withSecurityRulesDisabled resolves to void, not to the
+  // callback's value - returning it would make this assertion pass on undefined.
+  let stored = true;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const snap = await ctx.firestore().collection("private_chats").doc(chat).collection("protected").doc("p1").get();
+    stored = snap.exists;
+  });
+  assert.strictEqual(stored, false, "a refused message must leave no protected payload document");
+  assert.strictEqual(payloadRefused, true, "the payload write must be refused for a recipient who refuses this sender");
+
+  // The case that must not break when the write is gated: an accepted message still stores its
+  // payload, and the recipient still reads the message.
+  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "EVERYONE", profileVisibility: "PUBLIC" } });
+  await assertSucceeds(protectedDoc("p2").set(payload("p2")));
+  await assertSucceeds(sendAt("m1", msg({ hasPaidMedia: true, mediaPriceCoins: 10 })));
+  const delivered = await db(RECIPIENT).collection("private_chats").doc(chat).collection("messages").doc("m1").get();
+  assert.strictEqual(delivered.exists, true, "the recipient must still read an accepted message");
+
+  await assertFails(sendAt("m2", msg({ mediaUri: "https://example.invalid/anything.jpg" })));
+  await assertSucceeds(sendAt("m3", msg()));
 });
+
+// The permission clause is one of the four things the payload rule now reads, and it is not the
+// only one a refused message needs: the message create also refuses a shape it can never accept, and
+// a payload stored for one of those is the same orphan. Each case below is a shape the message rule
+// refuses at firestore.rules:364-365 or a field it types, asserted the same way - the document is
+// read back with the rules off and has to be absent.
+test("the shapes a message create refuses leave no payload either", async () => {
+  const chat = `${SENDER}_${RECIPIENT}`;
+  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "EVERYONE", profileVisibility: "PUBLIC" } });
+
+  const attempt = async (label, docId, payloadOver, chatId = chat) => {
+    let landed = false;
+    try {
+      await db(SENDER).collection("private_chats").doc(chatId).collection("protected").doc(docId).set({
+        senderId: SENDER, recipientId: RECIPIENT, participantIds: [SENDER, RECIPIENT],
+        mediaUri: "https://firebasestorage.googleapis.com/v0/b/demo-no-project/o/paid_media%2F" +
+          chatId + "%2F" + SENDER + "%2F" + docId + ".jpg",
+        mediaPriceCoins: 10, ...payloadOver,
+      });
+      landed = true;
+    } catch { /* refused, which is the point of the case */ }
+    let stored = true;
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await ctx.firestore().collection("private_chats").doc(chatId).collection("protected").doc(docId).get();
+      stored = snap.exists;
+    });
+    assert.strictEqual(landed, false, `${label}: the payload write must be refused`);
+    assert.strictEqual(stored, false, `${label}: no protected payload document may be stored`);
+  };
+
+  // The list does not name the recipient the document names: the pair is not this payload's
+  // conversation. This is the shape that isolates `recipientId in participantIds`, and the message
+  // create refuses it too, through hasAll.
+  await attempt("recipient not in participantIds", "x1", { participantIds: [SENDER, SENDER] });
+  // A third person in participantIds, which is the read authorization for every message: the message
+  // create refuses it, so the payload may not be stored for it either.
+  await attempt("third participant", "x2", { participantIds: [SENDER, RECIPIENT, VICTIM] });
+  // A self-chat: the message create refuses senderId == recipientId outright, and the payload used to
+  // land for it.
+  await attempt("self-chat", "x3", { recipientId: SENDER, participantIds: [SENDER, SENDER] }, `${SENDER}_${SENDER}`);
+  // A recipientId that is not a string, refused before any lookup could be made with it.
+  await attempt("non-string recipient", "x4", { recipientId: 12345, participantIds: [SENDER, 12345] });
+});
+
