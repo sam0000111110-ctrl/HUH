@@ -599,6 +599,29 @@ fun ChatMessageBubble(
                             .clickable { onRequestRefund() }
                     )
                 }
+                // The seller's own paid listing, when the backend recorded that a delivery did not
+                // arrive. The count lives on the protected document, which only the sender can read,
+                // so this line exists in the seller's copy of the chat and nowhere else - a buyer's
+                // bubble carries zero and never reaches here. It says what the file did not do, not
+                // who failed to receive it: the count is per chat, a chat is one buyer, and naming
+                // or counting buyers would be per-buyer detail on a surface that cannot answer for
+                // it. No digits, no stage, no reason - the backend cannot tell a replaced object
+                // from a transient storage failure. Nor when the content is gone: `mediaGone` puts
+                // the removed box in place of the media, and a delivery line under a file that no
+                // longer exists would be a second sentence about a thing that is not there.
+                if (isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration &&
+                    !mediaGone && message.deliveryFailureCount > 0
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.pchat_delivery_failed),
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .testTag("pchat_delivery_failed")
+                    )
+                }
             }
         }
     }
