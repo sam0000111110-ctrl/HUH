@@ -80,6 +80,10 @@ const cardFor = async (store, primary, sub) =>
 test('memory: a sub-agent keeps the commission the ledger paid after its last host moves', async () => {
   const store = await memoryStore();
   const { primary, host, fan, sub1, sub2 } = await build(store);
+  // The raw membership rate is a string on purpose. The card normalizes it with Number(), and a
+  // fixture where the raw value already equals the normalized one cannot tell which of the two the
+  // card read - the assertion would pass even with the normalization removed.
+  store.agencyMemberships.get(sub1).commissionPercent = '20';
   for (let i = 0; i < 3; i++) {
     await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_${i}` });
   }
@@ -143,6 +147,9 @@ test('memory: an agent sees the hosts it recruited itself', async () => {
   // Two things the month figure must not follow, so that the equality below cannot pass for a card
   // that reports the wallet balance: money paid out (a withdrawal leaves the month's revenue alone
   // and lowers the balance) and money that arrived last month (in the balance, not in this month).
+  // Fixture note: this writes into store.ledger and the wallet directly, because there is no public
+  // call that places a row in a past month under a fixed clock. It pins the ledger entry shape as
+  // part of this test; a change to that shape breaks this fixture before it breaks the card.
   const withdrawn = Math.floor(earnedThisMonth / 2);
   const { wallet: hostWallet } = store._ensureUserSync({ uid: host });
   hostWallet.hostEarningsCoins -= withdrawn;
@@ -191,6 +198,8 @@ test('postgres: an agent sees the hosts it recruited itself', { skip }, async ()
   const earnedThisMonth = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
   // Same two divergences as the memory half: a withdrawal (balance down, this month's revenue
   // unchanged) and a row from last month (in the balance, not in this month's revenue).
+  // Fixture note: these rows carry balance_after 0 and metadata '{}'. That is enough for the
+  // queries this test exercises and it is not a faithful production row - do not copy the shape.
   const withdrawn = Math.floor(earnedThisMonth / 2);
   await store.pool.query(
     `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins - $2,
