@@ -116,6 +116,14 @@ export const MAX_GIFT_FEED_PAGE = 100;
 // is the dev/test path, and an unbounded map would grow for the life of the process.
 export const MAX_TRACKED_STREAM_TOTALS = 2000;
 const TOP_GIFTS_IN_STREAM_TOTALS = 5;
+// One definition of what the public may see, shared by the feed and the per-stream totals so the two
+// cannot drift: a gift the sender made private is in neither, or in both. Nothing writes
+// `is_public = false` today, which is exactly why a second, quietly different rule could sit in the
+// totals and only show up the day a private gift exists - and then the totals would publish coins the
+// sender hid while the feed kept them back. The SQL constant and the predicate are the same rule for
+// the two stores; every reader of gift_events that answers a public question uses one of them.
+const GIFT_EVENT_PUBLIC_SQL = 'is_public';
+const isPublicGiftEvent = (event) => Boolean(event?.isPublic);
 export const BADGE_ADMIN_USERS_LIMIT = 500;
 
 export const DEFAULT_BADGE_LEVELS = Object.freeze([
@@ -1387,14 +1395,17 @@ export class MemoryLedgerStore {
     if (this.giftEvents.length > 5000) this.giftEvents.splice(0, this.giftEvents.length - 5000);
     // Counted here, with the same predicate the list filters on and outside the trim: a gift that
     // the feed may show is one this counter counted, whatever has since fallen off the log.
-    if (event.isPublic) {
+    if (isPublicGiftEvent(event)) {
       const uid = event.recipientUid;
       this.giftReceivedPublicCounts.set(uid, (this.giftReceivedPublicCounts.get(uid) || 0) + 1);
     }
     // Counted here too, outside the trim and for every gift whatever its visibility, because this is
     // what a catalog drop reports and what Postgres's `COUNT(*) ... GROUP BY gift_id` answers.
     this.giftEventCountsByGiftId.set(giftId, (this.giftEventCountsByGiftId.get(giftId) || 0) + 1);
-    if (streamId) this._addStreamGiftTotalsSync(String(streamId), event);
+    // The per-stream total answers a public question, so it aggregates exactly what the feed would
+    // show: a private gift moves neither, which is the only way the two can agree by construction
+    // rather than by two filters that happen to match today.
+    if (streamId && isPublicGiftEvent(event)) this._addStreamGiftTotalsSync(String(streamId), event);
     return event;
   }
 
@@ -1507,7 +1518,7 @@ export class MemoryLedgerStore {
       // A first page is bounded exactly as it was; a paging caller may ask for more.
       const safeLimit = Math.max(1, Math.min(cursor ? MAX_GIFT_FEED_PAGE : MAX_GIFT_FEED_LIMIT, Number(limit) || 20));
       const streamKey = String(streamId || '').trim();
-      const pool = this.giftEvents.filter((e) => e.isPublic && (!streamKey || e.streamId === streamKey));
+      const pool = this.giftEvents.filter((e) => isPublicGiftEvent(e) && (!streamKey || e.streamId === streamKey));
       const ordered = this._newestGiftEventsFirst(pool, pool.length);
       // The cursor names the last row of the previous page. Continuing after that row rather than
       // after its instant keeps ties whole: two gifts recorded in the same millisecond are paged,
@@ -7029,7 +7040,7 @@ export class PostgresLedgerStore {
       const res = await c.query(
         `SELECT id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, created_at
          FROM gift_events
-         WHERE is_public
+         WHERE ${GIFT_EVENT_PUBLIC_SQL}
            AND ($1::text IS NULL OR stream_id = $1)
            AND ($2::bigint IS NULL OR (created_at, id) < (to_timestamp($2::double precision/1000), $3::text))
          ORDER BY created_at DESC, id DESC LIMIT $4`,
@@ -7081,7 +7092,7 @@ export class PostgresLedgerStore {
                   COUNT(DISTINCT sender_uid)::int AS unique_senders,
                   MIN(created_at) AS first_at,
                   MAX(created_at) AS last_at
-             FROM gift_events WHERE stream_id = $1`,
+             FROM gift_events WHERE ${GIFT_EVENT_PUBLIC_SQL} AND stream_id = $1`,
           [key]
         ),
         c.query(
@@ -7089,7 +7100,7 @@ export class PostgresLedgerStore {
                   (ARRAY_AGG(gift_name ORDER BY created_at DESC))[1] AS gift_name,
                   COUNT(*)::int AS gift_count,
                   COALESCE(SUM(coins_cost), 0)::bigint AS coins
-             FROM gift_events WHERE stream_id = $1
+             FROM gift_events WHERE ${GIFT_EVENT_PUBLIC_SQL} AND stream_id = $1
             GROUP BY gift_id
             ORDER BY coins DESC, gift_count DESC, gift_id ASC
             LIMIT $2`,
@@ -7100,7 +7111,7 @@ export class PostgresLedgerStore {
                   (ARRAY_AGG(recipient_name ORDER BY created_at DESC))[1] AS recipient_name,
                   COUNT(*)::int AS gift_count,
                   COALESCE(SUM(coins_cost), 0)::bigint AS coins
-             FROM gift_events WHERE stream_id = $1
+             FROM gift_events WHERE ${GIFT_EVENT_PUBLIC_SQL} AND stream_id = $1
             GROUP BY recipient_uid
             ORDER BY coins DESC, recipient_uid ASC`,
           [key]
