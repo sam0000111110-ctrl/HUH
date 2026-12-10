@@ -469,14 +469,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # A marker in a tracked file is an unfinished merge, and the resolved half of a conflict looks
+      # exactly like the unresolved one. This step used to grep for two of the four markers and skip
+      # markdown, which is how a head carrying a conflict block in docs/account-deletion.md reached a
+      # green run: the citation checker reads citations, not markers, and the grep that did read
+      # markers was pointed away from the file the markers were in. Every tracked text file is read
+      # now, code included, the four markers are checked as a block so a markdown `=======` heading is
+      # not a false positive, and scripts/test/check-conflict-markers.test.mjs plants a marker to
+      # prove the check refuses one.
       - name: Merge-conflict markers
-        run: |
-          set -euo pipefail
-          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md' ':!*.mdx'; then
-            echo "::error::Unresolved merge conflict markers found."
-            exit 1
-          fi
-          echo "No conflict markers."
+        run: node scripts/check-conflict-markers.mjs
       # Every `path:line` in docs/ is a claim that the evidence sits where the row says it does, and
       # it decays the moment a file moves. This resolves each one against this tree - every markdown
       # file under docs/, recursively - and fails when the file does not resolve, the line or the
