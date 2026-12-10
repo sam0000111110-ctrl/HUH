@@ -6488,11 +6488,13 @@ export class PostgresLedgerStore {
     // inserted. Moving first meant a repeated key credited the treasury again while the ledger
     // kept one row: the drift was invisible until a reconciliation ran.
     const ins = await client.query(
-      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-       VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,$4,$5,$6,$7,$8)
+      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+       VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING entry_uuid`,
-      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata)]
+      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata),
+        this.now()
+      ]
     );
     if (ins.rowCount === 0) {
       return Number(platWallet.platformRevenueCoins || 0);
@@ -7669,8 +7671,8 @@ export class PostgresLedgerStore {
       );
       const updatedWallet = this._mapWallet(upd.rows[0]);
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'SUBSCRIPTION_GRANT','POINTS',$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'SUBSCRIPTION_GRANT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
         [
           crypto.randomUUID(),
           uid,
@@ -7679,7 +7681,8 @@ export class PostgresLedgerStore {
           `sub_grant_${grantKey}`,
           orderId || purchaseToken,
           `نقاط العضوية الشهرية (+${coins} نقطة)`,
-          JSON.stringify({ planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until, paidCoins: coins })
+          JSON.stringify({ planId: plan.planId, productId: plan.productId, orderId, purchaseToken, activeUntilMs: until, paidCoins: coins }),
+          this.now()
         ]
       );
       await c.query(
@@ -7699,8 +7702,8 @@ export class PostgresLedgerStore {
       );
       if (plan.includesMonthlyBoost) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'SUBSCRIPTION_BOOST','POINTS',0,$3,$4,$5,$6,$7)`,
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'SUBSCRIPTION_BOOST','POINTS',0,$3,$4,$5,$6,$7, to_timestamp($8::double precision/1000))`,
           [
             crypto.randomUUID(),
             uid,
@@ -7708,7 +7711,8 @@ export class PostgresLedgerStore {
             `sub_boost_${grantKey}`,
             orderId || purchaseToken,
             'تعزيز مجاني ضمن العضوية (24 ساعة)',
-            JSON.stringify({ planId: plan.planId, purchaseToken, orderId })
+            JSON.stringify({ planId: plan.planId, purchaseToken, orderId }),
+            this.now()
           ]
         );
       }
@@ -7796,9 +7800,11 @@ export class PostgresLedgerStore {
           );
           const after = this._mapWallet(upd.rows[0]);
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'SUBSCRIPTION_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), uid, -deducted, after.pointsBalance, key, purchaseToken, `استرداد اشتراك (-${coins} نقطة)`, JSON.stringify({ purchaseToken, reason, coins, deducted, clawedPaid, clawedFree, debt })]
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+             VALUES ($1,$2,'SUBSCRIPTION_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+            [crypto.randomUUID(), uid, -deducted, after.pointsBalance, key, purchaseToken, `استرداد اشتراك (-${coins} نقطة)`, JSON.stringify({ purchaseToken, reason, coins, deducted, clawedPaid, clawedFree, debt }),
+              this.now()
+            ]
           );
           coinsClawedBack += coins;
           addedDebt += debt;
@@ -7980,8 +7986,8 @@ export class PostgresLedgerStore {
         const transferId = `cointx_${crypto.randomUUID()}`;
         const usdCents = Math.floor((amount * 100) / rate);
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'COIN_TRANSFER_DEBIT',$3,$4,$5,$6,$7,$8,$9)`,
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'COIN_TRANSFER_DEBIT',$3,$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
           [
             crypto.randomUUID(),
             uid,
@@ -7991,7 +7997,8 @@ export class PostgresLedgerStore {
             `coin-transfer-debit:${uid}:${key}`,
             transferId,
             'تحويل أرباح إلى المنصة',
-            JSON.stringify({ rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromAgency })
+            JSON.stringify({ rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromAgency }),
+            this.now()
           ]
         );
         await this._creditPlatformRevenueTx(c, {
@@ -8163,16 +8170,20 @@ export class PostgresLedgerStore {
 
       if (debtSettled > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'PURCHASE_DEBT_SETTLEMENT','DEBT',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), uid, -debtSettled, updatedWallet.debtCoins, `debt_settle_${purchaseToken}`, orderId || purchaseToken, `سداد مديونية سابقة من شحن Google Play (-${debtSettled} نقطة دين)`, JSON.stringify({ purchaseToken, debtSettled })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'PURCHASE_DEBT_SETTLEMENT','DEBT',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), uid, -debtSettled, updatedWallet.debtCoins, `debt_settle_${purchaseToken}`, orderId || purchaseToken, `سداد مديونية سابقة من شحن Google Play (-${debtSettled} نقطة دين)`, JSON.stringify({ purchaseToken, debtSettled }),
+            this.now()
+          ]
         );
       }
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'PURCHASE','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, coinsToCredit, updatedWallet.pointsBalance, `iap_${purchaseToken}`, orderId || purchaseToken, debtSettled > 0 ? `شحن Google Play (+${coins} نقطة، سدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})` : `شحن Google Play (+${coins} نقطة)`, JSON.stringify({ packageId, productId, verificationSource, debtSettled, paidCoins: coinsToCredit })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'PURCHASE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), uid, coinsToCredit, updatedWallet.pointsBalance, `iap_${purchaseToken}`, orderId || purchaseToken, debtSettled > 0 ? `شحن Google Play (+${coins} نقطة، سدد منها ${debtSettled} دين، والمضاف ${coinsToCredit})` : `شحن Google Play (+${coins} نقطة)`, JSON.stringify({ packageId, productId, verificationSource, debtSettled, paidCoins: coinsToCredit }),
+          this.now()
+        ]
       );
 
       if (firstPurchaseBonusCoins > 0) {
@@ -8188,8 +8199,8 @@ export class PostgresLedgerStore {
         );
         updatedWallet = this._mapWallet(bonusUpd.rows[0]);
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'FIRST_PURCHASE_BONUS','POINTS',$3,$4,$5,$6,$7,$8)`,
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'FIRST_PURCHASE_BONUS','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
           [
             crypto.randomUUID(),
             uid,
@@ -8198,7 +8209,8 @@ export class PostgresLedgerStore {
             `iap_bonus_${purchaseToken}`,
             orderId || purchaseToken,
             `مكافأة أول شحنة (+${firstPurchaseBonusCoins} نقطة، ${this.firstPurchaseBonusPercent}%)`,
-            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins })
+            JSON.stringify({ purchaseToken, packageId, percent: this.firstPurchaseBonusPercent, freeCoins: firstPurchaseBonusCoins }),
+            this.now()
           ]
         );
       }
@@ -8267,9 +8279,11 @@ export class PostgresLedgerStore {
       );
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'HOLD_RESERVE','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, -holdAmount, updatedWallet.pointsBalance, `hold_res_${key}`, holdId, `حجز مؤقت (${purpose}) (-${holdAmount} نقطة)`, JSON.stringify({ holdId, purpose, referenceId, freeCoins: freeHeld })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'HOLD_RESERVE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), uid, -holdAmount, updatedWallet.pointsBalance, `hold_res_${key}`, holdId, `حجز مؤقت (${purpose}) (-${holdAmount} نقطة)`, JSON.stringify({ holdId, purpose, referenceId, freeCoins: freeHeld }),
+          this.now()
+        ]
       );
 
       return { hold: this._mapHold(ins.rows[0]), wallet: updatedWallet, duplicate: false };
@@ -8338,16 +8352,20 @@ export class PostgresLedgerStore {
 
       if (toRelease > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId, freeCoins: freeOfReleased })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId, freeCoins: freeOfReleased }),
+            this.now()
+          ]
         );
       }
       if (toCapture > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,$3,'HELD_POINTS',$4,$5,$6,$7,$8,$9)`,
-          [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose, freeCoins: freeOfCaptured })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,$3,'HELD_POINTS',$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
+          [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }),
+            this.now()
+          ]
         );
         if (creditPlatformRevenue) {
           await this._creditPlatformRevenueTx(c, {
@@ -8386,8 +8404,8 @@ export class PostgresLedgerStore {
         [safeAmount, uid]
       );
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'MATCH_REFUND','POINTS',$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'MATCH_REFUND','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
         [
           crypto.randomUUID(),
           uid,
@@ -8396,7 +8414,8 @@ export class PostgresLedgerStore {
           key,
           matchId,
           description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
-          JSON.stringify({ matchId, reason, freeCoins: safeAmount })
+          JSON.stringify({ matchId, reason, freeCoins: safeAmount }),
+          this.now()
         ]
       );
       // Clamp the reversal to what the treasury actually holds; wallet_accounts.platform_revenue_coins
@@ -8427,10 +8446,12 @@ export class PostgresLedgerStore {
           [PLATFORM_TREASURY_UID]
         );
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8)`,
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
           [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_absorbed`, matchId,
-            `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`, JSON.stringify({ uid, matchId, reason, absorbedByPlatform: absorbed })]
+            `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`, JSON.stringify({ uid, matchId, reason, absorbedByPlatform: absorbed }),
+            this.now()
+            ]
         );
       }
       return { wallet: this._mapWallet(upd.rows[0]), duplicate: false, absorbedByPlatform: absorbed };
@@ -8462,11 +8483,13 @@ export class PostgresLedgerStore {
       // untouched and reports the duplicate; a hold short of its own release throws, as captureHold
       // does for the same corruption, instead of clamping to zero.
       const ins = await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8)
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
          ON CONFLICT (idempotency_key) DO NOTHING
          RETURNING entry_uuid`,
-        [crypto.randomUUID(), hold.uid, remaining, preWallet.pointsBalance + remaining, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason, freeCoins: freeRestored })]
+        [crypto.randomUUID(), hold.uid, remaining, preWallet.pointsBalance + remaining, relKey, holdId, `استرجاع حجز غير مستخدم (${reason}) (+${remaining} نقطة)`, JSON.stringify({ holdId, reason, freeCoins: freeRestored }),
+          this.now()
+        ]
       );
       if (ins.rowCount === 0) {
         const { wallet } = await this._ensureUserTx(c, { uid: hold.uid });
@@ -8538,9 +8561,11 @@ export class PostgresLedgerStore {
       const updatedWallet = this._mapWallet(upd.rows[0]);
       const safeDescription = sanitizeSpendDescription(entryType, description);
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
-        [crypto.randomUUID(), uid, entryType, -spendAmount, updatedWallet.pointsBalance, key, referenceId, safeDescription, JSON.stringify({ ...metadata, freeCoins: freeSpent, paidCoins: spendAmount - freeSpent })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
+        [crypto.randomUUID(), uid, entryType, -spendAmount, updatedWallet.pointsBalance, key, referenceId, safeDescription, JSON.stringify({ ...metadata, freeCoins: freeSpent, paidCoins: spendAmount - freeSpent }),
+          this.now()
+        ]
       );
 
       await this._creditPlatformRevenueTx(c, {
@@ -8625,9 +8650,11 @@ export class PostgresLedgerStore {
       }
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, description, metadata)
-         VALUES ($1,$2,'DAILY_FREE','POINTS',$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), uid, DAILY_BONUS_COINS, updatedWallet.pointsBalance, `daily_${uid}_${dayKey}_${nowMs}`, `مكافأة الدخول اليومي (+${DAILY_BONUS_COINS} نقطة)`, JSON.stringify({ dayKey, freeCoins: DAILY_BONUS_COINS })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, description, metadata, created_at)
+         VALUES ($1,$2,'DAILY_FREE','POINTS',$3,$4,$5,$6,$7, to_timestamp($8::double precision/1000))`,
+        [crypto.randomUUID(), uid, DAILY_BONUS_COINS, updatedWallet.pointsBalance, `daily_${uid}_${dayKey}_${nowMs}`, `مكافأة الدخول اليومي (+${DAILY_BONUS_COINS} نقطة)`, JSON.stringify({ dayKey, freeCoins: DAILY_BONUS_COINS }),
+          this.now()
+        ]
       );
       return { wallet: updatedWallet, creditedCoins: DAILY_BONUS_COINS };
     });
@@ -8713,9 +8740,11 @@ export class PostgresLedgerStore {
       );
       const updatedWallet = this._mapWallet(upd.rows[0]);
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'MISSION_REWARD','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, rewardCoins, updatedWallet.pointsBalance, idempotencyKey, cleanId, `مكافأة مهمة يومية موثقة (${cleanId}) (+${rewardCoins} نقطة)`, JSON.stringify({ dayKey, missionId: cleanId, freeCoins: rewardCoins })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'MISSION_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), uid, rewardCoins, updatedWallet.pointsBalance, idempotencyKey, cleanId, `مكافأة مهمة يومية موثقة (${cleanId}) (+${rewardCoins} نقطة)`, JSON.stringify({ dayKey, missionId: cleanId, freeCoins: rewardCoins }),
+          this.now()
+        ]
       );
       return { wallet: updatedWallet, creditedCoins: rewardCoins };
     });
@@ -9000,14 +9029,18 @@ export class PostgresLedgerStore {
       );
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins }),
+          this.now()
+        ]
       );
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'GIFT_RECEIVE','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'GIFT_RECEIVE','HOST_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`, streamId || senderUid, `أرباح هدية ${authoritativeGiftName} (+${hostShare} نقطة أرباح)`, JSON.stringify({ senderUid, giftId: catalogGift.giftId, streamId, withdrawableCoins: hostWithdrawable }),
+          this.now()
+        ]
       );
 
       if (agent && agentShare > 0) {
@@ -9024,8 +9057,8 @@ export class PostgresLedgerStore {
             primarySplit ? primarySplit.agentWithdrawable : agentWithdrawable]
         );
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
           [crypto.randomUUID(), parentUid, primarySplit ? primarySplit.agentShare : agentShare,
             Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid,
             `عمولة وكالة على هدية مضيف (+${primarySplit ? primarySplit.agentShare : agentShare} نقطة)`,
@@ -9039,7 +9072,9 @@ export class PostgresLedgerStore {
               clipped: split.clipped,
               primaryCutPercent: primarySplit ? readPrimaryCutPercent(primary.user.primaryCutPercent) : null,
               withdrawableCoins: primarySplit ? primarySplit.agentWithdrawable : agentWithdrawable
-            })]
+            }),
+            this.now()
+            ]
         );
         if (primarySplit && primarySplit.primaryShare > 0) {
           const pUpd = await c.query(
@@ -9047,8 +9082,8 @@ export class PostgresLedgerStore {
             [primarySplit.primaryShare, primaryUid, primarySplit.primaryWithdrawable]
           );
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+             VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
             [crypto.randomUUID(), primaryUid, primarySplit.primaryShare, Number(pUpd.rows[0].sub_agents_earnings_coins),
               `${key}_agp`, recipientUid, `حصة الوكيل الأول من عمولة وكيل تابع (+${primarySplit.primaryShare} نقطة)`,
               JSON.stringify({
@@ -9059,7 +9094,9 @@ export class PostgresLedgerStore {
                 agentUid: parentUid,
                 primaryCutPercent: readPrimaryCutPercent(primary.user.primaryCutPercent),
                 withdrawableCoins: primarySplit.primaryWithdrawable
-              })]
+              }),
+              this.now()
+              ]
           );
         }
       }
@@ -9518,9 +9555,11 @@ export class PostgresLedgerStore {
       );
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'WITHDRAWAL_RESERVE','RESERVED_PAYOUT',$3,$4,$5,$6,$7,$8)`,
-        [crypto.randomUUID(), uid, coins, updatedWallet.reservedPayoutCoins, `payout_req_${reqId}`, reqId, `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`, JSON.stringify({ fromSubAgentsCoins: fromSub, fromHostCoins: rem, withdrawableCoins: coins })]
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'WITHDRAWAL_RESERVE','RESERVED_PAYOUT',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), uid, coins, updatedWallet.reservedPayoutCoins, `payout_req_${reqId}`, reqId, `طلب سحب أرباح قيد المراجعة (-${coins} نقطة أرباح)`, JSON.stringify({ fromSubAgentsCoins: fromSub, fromHostCoins: rem, withdrawableCoins: coins }),
+          this.now()
+        ]
       );
 
       await c.query(
@@ -9826,16 +9865,20 @@ export class PostgresLedgerStore {
         const wAfter = this._mapWallet(wUpd.rows[0]);
         if (fromSub > 0) {
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), reqRow.uid, fromSub, wAfter.subAgentsEarningsCoins, `payout_refund_ag_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${fromSub} نقطة)`, JSON.stringify({ withdrawableCoins: fromSub })]
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+             VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+            [crypto.randomUUID(), reqRow.uid, fromSub, wAfter.subAgentsEarningsCoins, `payout_refund_ag_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح الوكالة (+${fromSub} نقطة)`, JSON.stringify({ withdrawableCoins: fromSub }),
+              this.now()
+            ]
           );
         }
         if (fromHost > 0) {
           await c.query(
-            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-             VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-            [crypto.randomUUID(), reqRow.uid, fromHost, wAfter.hostEarningsCoins, `payout_refund_host_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${fromHost} نقطة)`, JSON.stringify({ withdrawableCoins: fromHost })]
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+             VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+            [crypto.randomUUID(), reqRow.uid, fromHost, wAfter.hostEarningsCoins, `payout_refund_host_${requestId}`, requestId, `استرداد طلب سحب مرفوض إلى أرباح المضيف (+${fromHost} نقطة)`, JSON.stringify({ withdrawableCoins: fromHost }),
+              this.now()
+            ]
           );
         }
       } else if (norm === 'PAID') {
@@ -9848,9 +9891,11 @@ export class PostgresLedgerStore {
         );
         const wAfter = this._mapWallet(wUpd.rows[0]);
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description)
-           VALUES ($1,$2,'WITHDRAWAL','RESERVED_PAYOUT',$3,$4,$5,$6,$7)`,
-          [crypto.randomUUID(), reqRow.uid, -amountCoins, wAfter.reservedPayoutCoins, `payout_paid_${requestId}`, paymentReference || requestId, `صرف أرباح معتمد (${amountCoins} نقطة)`]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, created_at)
+           VALUES ($1,$2,'WITHDRAWAL','RESERVED_PAYOUT',$3,$4,$5,$6,$7, to_timestamp($8::double precision/1000))`,
+          [crypto.randomUUID(), reqRow.uid, -amountCoins, wAfter.reservedPayoutCoins, `payout_paid_${requestId}`, paymentReference || requestId, `صرف أرباح معتمد (${amountCoins} نقطة)`,
+            this.now()
+          ]
         );
       }
 
@@ -9923,16 +9968,20 @@ export class PostgresLedgerStore {
 
       if (backToSubAgents > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), uid, backToSubAgents, wAfter.subAgentsEarningsCoins, `payout_cancel_ag_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), uid, backToSubAgents, wAfter.subAgentsEarningsCoins, `payout_cancel_ag_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents }),
+            this.now()
+          ]
         );
       }
       if (backToHost > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), uid, backToHost, wAfter.hostEarningsCoins, `payout_cancel_host_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), uid, backToHost, wAfter.hostEarningsCoins, `payout_cancel_host_${requestId}`, requestId, `إلغاء طلب سحب من صاحبه: عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost }),
+            this.now()
+          ]
         );
       }
 
@@ -10314,7 +10363,7 @@ export class PostgresLedgerStore {
            JOIN ledger_entries l ON l.uid = a.uid
            WHERE l.delta > 0 AND l.bucket IN ('HOST_EARNINGS','AGENCY_EARNINGS')
              AND l.entry_type <> 'WITHDRAWAL_REFUND'
-             AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+             AND l.created_at >= (date_trunc('month', to_timestamp($2::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            GROUP BY a.sub_agent_uid
          ),
          month_commission AS (
@@ -10322,7 +10371,7 @@ export class PostgresLedgerStore {
                   COUNT(*)::int AS entries
            FROM ledger_entries l
            WHERE l.entry_type = 'AGENT_COMMISSION' AND l.uid = ANY($1::text[])
-             AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+             AND l.created_at >= (date_trunc('month', to_timestamp($2::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            GROUP BY l.uid
          )
          SELECT s.uid AS sub_agent_uid, h.hosts_count,
@@ -10338,7 +10387,7 @@ export class PostgresLedgerStore {
          LEFT JOIN month_commission k ON k.sub_agent_uid = s.uid`,
         // The caller is in the list on purpose: its own attributed hosts are the figures the card
         // list cannot show, and one query answers both.
-        [[...subs.rows.map((r) => r.uid), uid]]
+        [[...subs.rows.map((r) => r.uid), uid], this.now()]
       );
       const bySubAgent = new Map(figures.rows.map((r) => [r.sub_agent_uid, r]));
       // A membership row with no rate has no commission figure: 0 would be a number somebody could
@@ -11488,16 +11537,20 @@ export class PostgresLedgerStore {
       const wAfterMin = this._mapWallet(wUpd.rows[0]);
       if (backToSubAgents > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), uid, backToSubAgents, wAfterMin.subAgentsEarningsCoins, `payout_minreject_ag_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), uid, backToSubAgents, wAfterMin.subAgentsEarningsCoins, `payout_minreject_ag_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح الوكالة (+${backToSubAgents} نقطة)`, JSON.stringify({ withdrawableCoins: backToSubAgents }),
+            this.now()
+          ]
         );
       }
       if (backToHost > 0) {
         await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), uid, backToHost, wAfterMin.hostEarningsCoins, `payout_minreject_host_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost })]
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'WITHDRAWAL_REFUND','HOST_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), uid, backToHost, wAfterMin.hostEarningsCoins, `payout_minreject_host_${request.id}`, request.id, `رفض تلقائي: المبلغ أقل من الحد الأدنى بعد استرداد، عودة أرباح المضيف (+${backToHost} نقطة)`, JSON.stringify({ withdrawableCoins: backToHost }),
+            this.now()
+          ]
         );
       }
     } else {
@@ -11568,8 +11621,8 @@ export class PostgresLedgerStore {
       // move a coin.
       const markerWallet = await c.query(`SELECT points_balance FROM wallet_accounts WHERE uid = $1`, [buyerUid]);
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'MEDIA_TAKEDOWN_REFUND','POINTS',0,$3,$4,$5,$6,$7)
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'MEDIA_TAKEDOWN_REFUND','POINTS',0,$3,$4,$5,$6,$7, to_timestamp($8::double precision/1000))
          ON CONFLICT (idempotency_key) DO NOTHING`,
         [
           crypto.randomUUID(),
@@ -11578,7 +11631,8 @@ export class PostgresLedgerStore {
           key,
           messageId,
           'استرداد محتوى مدفوع أُزيل الإشراف (صاحب الحساب محذوف، لم يُضف رصيد)',
-          JSON.stringify({ messageId, sellerUid: seller, cause, buyerDeleted: true, marker: true })
+          JSON.stringify({ messageId, sellerUid: seller, cause, buyerDeleted: true, marker: true }),
+          this.now()
         ]
       );
     }
@@ -11638,8 +11692,8 @@ export class PostgresLedgerStore {
         [paid, provenance.freePart, buyerUid]
       );
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,$3,'POINTS',$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
         [crypto.randomUUID(), buyerUid, entryType, paid, Number(bUpd.rows[0].points_balance), key, messageId,
           `${label} (+${paid} نقطة)`,
           JSON.stringify({
@@ -11648,7 +11702,9 @@ export class PostgresLedgerStore {
             recoveredFromNonWithdrawable: fromNonWithdrawable, recoveredFromWithdrawable: fromWithdrawableEarnings,
             recoveredFromReservation: reservation.taken,
             payoutRequestId: reservation.request?.id || null
-          })]
+          }),
+          this.now()
+          ]
       );
     }
     if (recovered > 0) {
@@ -11661,8 +11717,8 @@ export class PostgresLedgerStore {
         [fromEarningsBuckets, fromWithdrawableEarnings, seller]
       );
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'MEDIA_TAKEDOWN_CLAWBACK','HOST_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'MEDIA_TAKEDOWN_CLAWBACK','HOST_EARNINGS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
         [crypto.randomUUID(), seller, -recovered, Number(sUpd.rows[0].host_earnings_coins), `${key}_seller`, messageId,
           `استرداد أرباح محتوى مدفوع (-${recovered} نقطة)`,
           JSON.stringify({
@@ -11671,7 +11727,9 @@ export class PostgresLedgerStore {
             recoveredFromReservation: reservation.taken,
             payoutRequestId: reservation.request?.id || null,
             payoutRequestStatusAfter: reservation.request?.status || null
-          })]
+          }),
+          this.now()
+          ]
       );
     }
     if (absorbed > 0) {
@@ -11681,10 +11739,12 @@ export class PostgresLedgerStore {
         [PLATFORM_TREASURY_UID]
       );
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
         [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_platform`, messageId,
-          `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`, JSON.stringify({ messageId, buyerUid, sellerUid: seller, cause })]
+          `المنصة تحملت فرق استرداد محتوى مدفوع (${absorbed} نقطة)`, JSON.stringify({ messageId, buyerUid, sellerUid: seller, cause }),
+          this.now()
+          ]
       );
     }
     if (buyerDeleted && recovered > 0) {
@@ -11944,8 +12004,8 @@ export class PostgresLedgerStore {
       const updatedWallet = this._mapWallet(upd.rows[0]);
 
       await c.query(
-        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
-         VALUES ($1,$2,'REFUND_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'REFUND_CLAWBACK','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
         [
           crypto.randomUUID(),
           tx.uid,
@@ -11954,7 +12014,8 @@ export class PostgresLedgerStore {
           `clawback_${purchaseToken}`,
           purchaseToken,
           `استرداد مشتريات Google Play (-${coinsToClawback} نقطة)`,
-          JSON.stringify({ purchaseToken, reason, coinsToClawback, deductedFromBalance, clawedPaid, clawedFree, addedDebt, totalDebtCoins: updatedWallet.debtCoins })
+          JSON.stringify({ purchaseToken, reason, coinsToClawback, deductedFromBalance, clawedPaid, clawedFree, addedDebt, totalDebtCoins: updatedWallet.debtCoins }),
+          this.now()
         ]
       );
 
