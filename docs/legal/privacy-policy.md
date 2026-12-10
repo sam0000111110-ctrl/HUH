@@ -16,7 +16,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 | What | Where it comes from | Why we have it |
 |---|---|---|
 | Name, email address, profile photo, account id | Your Google account, through Firebase Authentication | Create and secure your account, show your profile |
-| Date of birth, gender, country | You, when you confirm you are 18 and in your profile | Apply the 18+ rule, show your profile, matching choices |
+| Date of birth, country | You, when you confirm you are 18 and in your profile | Apply the 18+ rule, show your profile, matching choices |
 | Phone number (optional) | You, in your profile | Your account record, and so our administrators can identify you in the admin screens. It is not shown on your public profile |
 | Bio and profile settings: who can see your profile, who can message you | You | Your profile and your privacy choices |
 | Your 18+ declaration: the date of birth you entered and when you accepted these documents | You | Show that you confirmed your age and accepted the terms and this policy |
