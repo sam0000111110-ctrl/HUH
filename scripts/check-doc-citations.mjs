@@ -571,6 +571,42 @@ if (BASE) {
   for (const line of drift) problems.push(line);
 }
 
+// Where a symbol is, given a file and the names a row uses: every line outside a comment that carries
+// all of them. This is the whole of the symbol-first migration in one function - the checker renders
+// the number from the symbol, a row names its enclosing function when a symbol sits on more than one
+// line, and a bare number only survives where it carries its line text beside it. `--fix` calls it
+// today; `--resolve` calls it from the command line so the migration can ask the question without a
+// citation, and it is deliberately not a method on anything.
+function linesCarrying(file, wanted) {
+  const fileLines = linesOf(file);
+  const last = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
+  const hits = [];
+  fileLines.forEach((line, i) => {
+    if (i + 1 > last) return;
+    if (COMMENT_LINE.test(line)) return;
+    if (wanted.every((token) => containsWord(line, token))) hits.push(i + 1);
+  });
+  return { hits, last };
+}
+
+const RESOLVE_AT = process.argv.indexOf('--resolve');
+if (RESOLVE_AT >= 0) {
+  const cited = process.argv[RESOLVE_AT + 1] || '';
+  const tokens = (process.argv[RESOLVE_AT + 2] || '').split(',').map((t) => t.trim()).filter(Boolean);
+  const resolved = resolve(cited);
+  if (resolved.error) {
+    console.error(`${cited}: ${resolved.error}`);
+    process.exit(2);
+  }
+  const { hits, last } = linesCarrying(resolved.file, tokens);
+  console.log(
+    `${resolved.file} has ${last} lines; ${tokens.join(', ') || '(no identifiers given)'} ` +
+      `${hits.length === 0 ? 'sit on no line outside a comment' : `sit on ${hits.length} line${hits.length === 1 ? '' : 's'}`}`
+  );
+  for (const n of hits.slice(0, 20)) console.log(`${n}: ${linesOf(resolved.file)[n - 1].trim().slice(0, 140)}`);
+  process.exit(0);
+}
+
 if (process.argv.includes('--fix')) {
   const repaired = [];
   const refused = [];
@@ -603,12 +639,7 @@ if (process.argv.includes('--fix')) {
         continue;
       }
       const fileLines = linesOf(failure.file);
-      const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
-      const candidates = [];
-      fileLines.forEach((line, i) => {
-        if (COMMENT_LINE.test(line)) return;
-        if (failure.wanted.every((token) => containsWord(line, token))) candidates.push(i + 1);
-      });
+      const { hits: candidates, last: lastLine } = linesCarrying(failure.file, failure.wanted);
       if (candidates.length === 0) {
         refused.push({ failure, why: `no line outside a comment in ${failure.file} carries ${failure.wanted.join(', ')} - the symbol is gone, and moving the address would be a guess` });
         continue;
