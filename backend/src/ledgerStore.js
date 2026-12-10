@@ -4511,28 +4511,33 @@ export class MemoryLedgerStore {
         }
       }
 
+      let nextPrimaryCut = null;
       if (primaryCutPercent !== undefined) {
         const cut = Number(primaryCutPercent);
         if (!Number.isInteger(cut) || cut < 0 || cut > MAX_PRIMARY_CUT_PERCENT) {
           throw new CallEngineError('INVALID_PRIMARY_CUT',
             `حصة الوكيل الأول يجب أن تكون بين 0% و ${MAX_PRIMARY_CUT_PERCENT}%`, 400);
         }
-        user.primaryCutPercent = cut;
+        nextPrimaryCut = cut;
       }
-
       // The role is validated before anything is written: an unknown role used to throw after
       // isHost and the commission fields had already been applied, so a refused call left the
       // account changed - the same shape as the rate that stayed applied, in the same method.
+      // The bare boolean is the second refusal here, and it threw after those same writes.
       let upperRole = null;
       if (adminRole !== undefined) {
         upperRole = String(adminRole || 'NONE').trim().toUpperCase();
         if (!VALID_ADMIN_ROLES.has(upperRole)) {
           throw new CallEngineError('INVALID_ADMIN_ROLE', 'الدور الإداري غير معروف', 400);
         }
+      } else if (isAdmin === true && (!user.adminRole || user.adminRole === 'NONE')) {
+        // The boolean can take a role away; it cannot grant one, so an admin needs an explicit role.
+        throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
       }
       // Only now, after every refusal above has had its chance to throw.
       if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
       if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
+      if (nextPrimaryCut !== null) user.primaryCutPercent = nextPrimaryCut;
       if (typeof isAgent === 'boolean') user.isAgent = isAgent;
       if (typeof isHost === 'boolean') {
         user.isHost = isHost;
@@ -4542,11 +4547,6 @@ export class MemoryLedgerStore {
         user.adminRole = upperRole;
         user.isAdmin = upperRole !== 'NONE';
       } else if (typeof isAdmin === 'boolean') {
-        // The boolean can take a role away; it cannot grant one. Promoting on a bare boolean is the
-        // same fail-open as reading an unknown role as SUPER_ADMIN, so an admin needs an explicit role.
-        if (isAdmin && (!user.adminRole || user.adminRole === 'NONE')) {
-          throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
-        }
         user.isAdmin = isAdmin;
         user.adminRole = isAdmin ? user.adminRole : 'NONE';
       }
