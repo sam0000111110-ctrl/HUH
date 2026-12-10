@@ -1404,6 +1404,13 @@ function createStatefulPgHarness() {
     // D5: the payout review reads the requester's account state before deciding. These harnesses
     // model no deleted accounts, so the answer here is "not deleted".
     if (q.startsWith('SELECT deleted_at FROM users WHERE uid = $1')) return { rowCount: 1, rows: [{ deleted_at: null }] };
+    // The coin-transfer switch the payout store reads before it creates a request. The harness has
+    // no way to turn it on, so this answers the off state, which is the state every account starts
+    // in; the pair that proves the refusal runs on the memory store and on real Postgres.
+    if (q.startsWith('SELECT coin_transfer_enabled FROM users WHERE uid = $1')) {
+      const u = state.users.get(params[0]);
+      return { rowCount: 1, rows: [{ coin_transfer_enabled: u?.coin_transfer_enabled === true }] };
+    }
 
     // H137: the gift path asks whether either side blocked the other, before anything moves. This
     // harness keeps no block rows, so the answer is "nobody blocked anybody".
@@ -1514,6 +1521,13 @@ function createStatefulPgHarness() {
     if (q.startsWith('SELECT COALESCE(SUM(COALESCE(NULLIF(metadata->>\'withdrawableCoins\', \'\')::int, 0)), 0) AS unsettled FROM ledger_entries')) {
       // No earnings in this fixture; the sign-in path asks for the unsettled total to build the view.
       return { rowCount: 1, rows: [{ unsettled: 0 }] };
+    }
+    // Migration 042 adds the coin-transfer switch, its own nullable rate and the transfer rows. The
+    // migrator sends a whole migration file as one query, so this keys on the table it creates
+    // rather than on the first statement, and on nothing a runtime query would contain.
+    if (q.includes('CREATE TABLE IF NOT EXISTS coin_transfers')) {
+      state.coinTransfers = [];
+      return { rowCount: 0, rows: [] };
     }
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }

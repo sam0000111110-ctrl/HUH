@@ -275,6 +275,11 @@ function racingStore({ constraint, winnerRow = null, winnerAfterFirstRead = fals
         const found = winnerRow && (!winnerAfterFirstRead || keyReads > 1);
         return found ? { rowCount: 1, rows: [winnerRow] } : { rowCount: 0, rows: [] };
       }
+      // The payout store reads the coin-transfer switch before it creates a request. These fixtures
+      // have no switch set, which is the state every account starts in.
+      if (text.startsWith('SELECT coin_transfer_enabled FROM users WHERE uid = $1')) {
+        return { rowCount: 1, rows: [{ coin_transfer_enabled: false }] };
+      }
       if (text.includes('FROM wallet_accounts WHERE uid = $1')) {
         return {
           rowCount: 1,
