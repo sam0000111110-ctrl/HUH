@@ -480,12 +480,21 @@ jobs:
       # Every `path:line` in docs/ is a claim that the evidence sits where the row says it does, and
       # it decays the moment a file moves. This resolves each one against this tree - every markdown
       # file under docs/, recursively - and fails when the file does not resolve, the line or the
-      # range end is outside it, or the range is blank. The symbol rule is behind --strict, and the
-      # job's own output states which populations were checked for content and which for existence.
+      # range end is outside it, or the range is blank. The symbol rule is on by default over a
+      # +/-2 line window, with docs/citation-baseline.txt as a ratchet for the citations that fail it
+      # today, and the job's own output states what it could not check.
       # Thirteen citations had drifted by the time anyone counted, and 172 more were invisible until
       # the walk went recursive and the extension list covered .kts, .xml, .sql and .pro.
       - name: Doc citations point where they say
         run: node scripts/check-doc-citations.mjs
+      # The checker's own test. A checker nobody tests is how a citation that names the wrong symbol
+      # passed for weeks.
+      #
+      # The glob is not decoration. `node --test scripts/test/` reads the directory as a module path
+      # on Node 22 and fails with `Cannot find module .../scripts/test` before a single case runs, so
+      # the job that was meant to prove the checker was proving only that node starts.
+      - name: Citation checker test
+        run: node --test "scripts/test/*.test.mjs"
       # A migration number is a claim on a shared namespace, and loadMigrations only ever sees the
       # branch's own tree: a branch that reuses a number main already took merges cleanly and then
       # breaks the migration main already shipped. Three of those happened in one day, each caught
