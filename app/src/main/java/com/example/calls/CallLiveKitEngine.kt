@@ -443,6 +443,12 @@ class CallLiveKitEngine(private val appContext: Context) {
                     false
                 }
             }
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // The retry runs in the caller's scope, so a cancelled screen reaches this catch. That
+            // is not a failed rejoin: answering false here turns the cancellation into a
+            // disconnected state, which is the invented refusal `CallReconnectSource` no longer
+            // makes one frame below.
+            throw c
         } catch (t: Throwable) {
             Log.w(TAG, "retry failed: ${t.message}")
             false

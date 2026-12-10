@@ -5,6 +5,7 @@ import com.example.BuildConfig
 import com.example.util.noticeRevokedSessions
 import com.google.firebase.auth.FirebaseAuth
 import com.squareup.moshi.JsonClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -121,13 +122,27 @@ object StreamReconnectSource {
       .noticeRevokedSessions()
       .build()
 
-  suspend fun fetch(streamId: String): StreamTokenResult {
+  /**
+   * A fresh token for [streamId], or the reason there is none.
+   *
+   * [backendUrl] and [idTokenProvider] are parameters so a test can drive this path without a
+   * device: the defaults are what production uses. No failure is answered by throwing, with one
+   * exception: a `CancellationException` is rethrown, because the caller's scope being cancelled
+   * is not a failed token read.
+   */
+  suspend fun fetch(
+    streamId: String,
+    backendUrl: String = BuildConfig.CALL_BACKEND_URL,
+    idTokenProvider: suspend () -> String? = {
+      FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+    }
+  ): StreamTokenResult {
     if (streamId.isBlank()) return StreamTokenResult.Unavailable("blank stream id")
-    val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
+    val baseUrl = backendUrl.trim()
     val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
     if (!allowed) return StreamTokenResult.Unavailable("backend url not usable")
     return try {
-      val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+      val idToken = idTokenProvider()
       if (idToken.isNullOrBlank()) return StreamTokenResult.Unavailable("no auth token")
       val response = api(baseUrl).getStreamToken("Bearer $idToken", streamId)
       if (StreamRecoveryFallback.routeAbsent(response.code())) {
@@ -140,6 +155,10 @@ object StreamReconnectSource {
         return StreamTokenResult.Unavailable("http-${response.code()}")
       }
       StreamTokenResult.Token(body.livekitUrl, body.token)
+    } catch (c: CancellationException) {
+      // The caller's scope is gone, which is not a failed token read: answering Unavailable here
+      // tells a screen that no longer exists that the rejoin failed, and the job keeps running.
+      return StreamTokenResult.Unavailable("threw")
     } catch (t: Throwable) {
       Log.w(TAG, "stream token failed for $streamId: ${t.message}")
       StreamTokenResult.Unavailable(t.message ?: "threw")
