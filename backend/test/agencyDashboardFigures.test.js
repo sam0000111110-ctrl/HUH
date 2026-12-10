@@ -14,6 +14,7 @@
 process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { createLedgerStore, MemoryLedgerStore } from '../src/ledgerStore.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
@@ -93,6 +94,7 @@ test('memory: a sub-agent keeps the commission the ledger paid after its last ho
   assert.equal(moved.hostsCount, null, 'it has no host now, so there is no revenue base');
   assert.equal(moved.monthlyRevenueCoins, null, 'and no revenue figure either');
   assert.equal(moved.agentCommissionEarned, credited, 'but the money the ledger paid it this month is still its own');
+  assert.equal(moved.commissionPercent, 20, 'and the rate is the normalized number both paths report, not the raw field');
 });
 
 test('postgres: a sub-agent keeps the commission the ledger paid after its last host moves', { skip }, async () => {
@@ -134,16 +136,37 @@ test('memory: an agent sees the hosts it recruited itself', async () => {
   });
   const code = (await store.ensureUser({ uid: agent })).user.referralCode;
   await store.applyForHost({ uid: host, agencyName: 'own book', agentCode: code });
-  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: 'fig_solo_1' });
-  const hostEarnings = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  for (const i of [1, 2, 3]) {
+    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_solo_${i}` });
+  }
+  const earnedThisMonth = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  // Two things the month figure must not follow, so that the equality below cannot pass for a card
+  // that reports the wallet balance: money paid out (a withdrawal leaves the month's revenue alone
+  // and lowers the balance) and money that arrived last month (in the balance, not in this month).
+  const withdrawn = Math.floor(earnedThisMonth / 2);
+  const { wallet: hostWallet } = store._ensureUserSync({ uid: host });
+  hostWallet.hostEarningsCoins -= withdrawn;
+  store.ledger.push({
+    uid: host, entryType: 'WITHDRAWAL', bucket: 'HOST_EARNINGS', delta: -withdrawn,
+    createdAtMs: store.now(), idempotencyKey: `fig_solo_wd_${host}`
+  });
+  store.ledger.push({
+    uid: host, entryType: 'GIFT_RECEIVE', bucket: 'HOST_EARNINGS', delta: 777,
+    createdAtMs: store.now() - 40 * 24 * 60 * 60 * 1000, idempotencyKey: `fig_solo_old_${host}`
+  });
 
   const dash = await store.getAgencyDashboard(agent);
+  const balanceNow = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  const commissionPaid = store.ledger
+    .filter((e) => e.uid === agent && e.entryType === 'AGENT_COMMISSION')
+    .reduce((total, e) => total + (Number(e.delta) || 0), 0);
   assert.equal(dash.subAgents.length, 0, 'it has no sub-agents, which is why the list was empty');
+  assert.notEqual(balanceNow, earnedThisMonth, 'the withdrawal moved the balance');
   assert.deepEqual(dash.ownHosts, {
     hostsCount: 1,
-    monthlyRevenueCoins: hostEarnings,
-    agentCommissionEarned: gift.agentCommissionAdded
-  });
+    monthlyRevenueCoins: earnedThisMonth,
+    agentCommissionEarned: commissionPaid
+  }, 'the figure is the month the hosts earned it, not the balance and not the older entry');
 });
 
 test('postgres: an agent sees the hosts it recruited itself', { skip }, async () => {
@@ -162,14 +185,40 @@ test('postgres: an agent sees the hosts it recruited itself', { skip }, async ()
   });
   const code = (await store.ensureUser({ uid: agent })).user.referralCode;
   await store.applyForHost({ uid: host, agencyName: 'own book', agentCode: code });
-  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_solo_pg_${agent}` });
-  const hostEarnings = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  for (const i of [1, 2, 3]) {
+    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_solo_pg_${i}_${agent}` });
+  }
+  const earnedThisMonth = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  // Same two divergences as the memory half: a withdrawal (balance down, this month's revenue
+  // unchanged) and a row from last month (in the balance, not in this month's revenue).
+  const withdrawn = Math.floor(earnedThisMonth / 2);
+  await store.pool.query(
+    `UPDATE wallet_accounts SET host_earnings_coins = host_earnings_coins - $2,
+       host_earnings_withdrawable_coins = GREATEST(0, host_earnings_withdrawable_coins - $2) WHERE uid = $1`,
+    [host, withdrawn]
+  );
+  await store.pool.query(
+    `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+     VALUES ($1,$2,'WITHDRAWAL','HOST_EARNINGS',$5,0,$3,$4,'fig withdrawal','{}', NOW())`,
+    [crypto.randomUUID(), host, `fig_solo_wd_pg_${host}`, host, -withdrawn]
+  );
+  await store.pool.query(
+    `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+     VALUES ($1,$2,'GIFT_RECEIVE','HOST_EARNINGS',777,0,$3,$4,'old month gift','{}', NOW() - INTERVAL '40 days')`,
+    [crypto.randomUUID(), host, `fig_solo_old_pg_${host}`, host]
+  );
 
   const dash = await store.getAgencyDashboard(agent);
+  const balanceNow = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
+  const commissionPaid = Number((await store.pool.query(
+    `SELECT COALESCE(SUM(delta), 0)::bigint AS n FROM ledger_entries WHERE uid = $1 AND entry_type = 'AGENT_COMMISSION'`,
+    [agent]
+  )).rows[0].n);
   assert.equal(dash.subAgents.length, 0, 'it has no sub-agents, which is why the list was empty');
+  assert.notEqual(balanceNow, earnedThisMonth, 'the withdrawal moved the balance');
   assert.deepEqual(dash.ownHosts, {
     hostsCount: 1,
-    monthlyRevenueCoins: hostEarnings,
-    agentCommissionEarned: gift.agentCommissionAdded
-  });
+    monthlyRevenueCoins: earnedThisMonth,
+    agentCommissionEarned: commissionPaid
+  }, 'the figure is the month the hosts earned it, not the balance and not the older entry');
 });
