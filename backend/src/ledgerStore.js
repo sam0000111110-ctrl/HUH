@@ -10443,7 +10443,10 @@ export class PostgresLedgerStore {
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
         || primaryCutPercent !== undefined || typeof isHost === 'boolean' || agencyName !== undefined;
       if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
-        const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
+        // Read, never create: an unknown reviewer is not a scope problem, and the ensure here
+        // answered FORBIDDEN_AGENCY_SCOPE for a uid that has no row at all. Same lookup and same
+        // code as the memory store.
+        const reviewer = this._mapUser(await requireUserRowTx(c, reviewerUid));
         if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
           throw new CallEngineError(
             'FORBIDDEN_AGENCY_SCOPE',
@@ -12462,6 +12465,18 @@ function adminTargetRow(store, uid) {
  * first touch, which is why that one is resolved by `adminTargetRow` and created in the write
  * phase - but a reviewer is never something this call brings into existence.
  */
+// The Postgres half of requireUserRow: the reviewer is the authenticated caller, and a call that
+// reads it must not bring it into existence. The twin used _ensureUserTx here, so the same refused
+// call answered FORBIDDEN_AGENCY_SCOPE on this store and wrote a users row that only the rollback
+// took back - a refusal that depends on a rollback is not the same thing as a refusal.
+async function requireUserRowTx(client, uid) {
+  const safeUid = String(uid || '').trim();
+  if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+  const res = await client.query(`SELECT * FROM users WHERE uid = $1`, [safeUid]);
+  if (res.rowCount === 0) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+  return res.rows[0];
+}
+
 function requireUserRow(users, uid) {
   const safeUid = String(uid || '').trim();
   if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
