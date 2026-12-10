@@ -98,6 +98,7 @@ import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
 import com.example.data.model.LiveStreamRoom
 import com.example.calls.LiveConnectionState
+import com.example.calls.LiveConnectionRules
 import com.example.data.model.StreamMessage
 import com.example.data.model.StreamViewer
 import com.example.data.model.effectiveAdminRole
@@ -337,6 +338,14 @@ fun LiveRoomViewer(
     var isFrontCamera by remember { mutableStateOf(true) }
 
     val activeVideoTrack = if (isHost) localVideoTrack ?: remoteVideoTrack else remoteVideoTrack ?: localVideoTrack
+    // Whether the card covers the video area is a rule, not this screen's guess from the track: a
+    // host whose room dropped still holds a local track, and that is exactly the case where the
+    // card has to appear.
+    val showConnectionCard = LiveConnectionRules.streamShowsConnectionCard(
+        connectionState,
+        activeVideoTrack != null,
+        isStreaming
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Real LiveKit Broadcast Video Canvas
@@ -349,21 +358,22 @@ fun LiveRoomViewer(
                     )
                 )
         ) {
-            if (activeVideoTrack != null && liveKitEngine != null && isStreaming) {
+            if (showConnectionCard) {
+                // Connecting, reconnecting and disconnected are three different things a person has
+                // to be able to tell apart, and the reason comes from the engine rather than from
+                // this screen's own idea of whether a stream should be up. This branch comes first
+                // so a track that outlived its room cannot win the screen.
+                StreamConnectionCard(
+                    state = connectionState,
+                    onRetry = onRetryConnection,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else if (activeVideoTrack != null && liveKitEngine != null && isStreaming) {
                 LiveKitVideoRenderer(
                     videoTrack = activeVideoTrack,
                     engine = liveKitEngine,
                     modifier = Modifier.fillMaxSize(),
                     isMirror = isHost && isFrontCamera
-                )
-            } else if (isStreaming) {
-                // Connecting, reconnecting and disconnected are three different things a viewer has
-                // to be able to tell apart, and the reason comes from the engine rather than from
-                // this screen's own idea of whether a stream should be up.
-                StreamConnectionCard(
-                    state = connectionState,
-                    onRetry = onRetryConnection,
-                    modifier = Modifier.align(Alignment.Center)
                 )
             }
 

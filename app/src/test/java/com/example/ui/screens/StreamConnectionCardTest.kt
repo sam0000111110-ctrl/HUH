@@ -18,11 +18,15 @@ import org.robolectric.annotation.Config
 /**
  * The stream card renders the engine's connection state and nothing else.
  *
- * The screen used to decide this from its own `isStreaming` flag plus the presence of a video track,
- * which is also what a dead connection looks like, so a viewer whose token expired sat on
+ * What the card says used to be chosen by the screen from its own `isStreaming` flag, which cannot
+ * tell a room that is connecting from one that is gone, so a viewer whose token expired sat on
  * "connecting" for ever. These tests fail if the card goes back to a source of its own: a state that
  * says the session expired would render the connecting copy, and a state that says the room is still
  * worth another attempt would render no button.
+ *
+ * They say nothing about the screen's own gate over the video area - whether the card is composed at
+ * all. That is `LiveConnectionRules.streamShowsConnectionCard`, pinned in `LiveConnectionStateTest`,
+ * and it is the rule that keeps a host's leftover camera track from covering a dead room.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])

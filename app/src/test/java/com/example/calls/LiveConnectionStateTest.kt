@@ -257,4 +257,52 @@ class LiveConnectionStateTest {
             )
         )
     }
+
+    @Test
+    fun `a dropped room shows the card even while a local track is still attached`() {
+        // The case that was broken for hosts and not for viewers: the room drops, the engine has
+        // told everyone it is gone, and a camera track is still attached. The screen used to draw
+        // the picture and never compose the card, so the badge read LIVE over a dead room. This
+        // assertion is false against that code and true against the rule.
+        val dropped = LiveConnectionRules.disconnected("room closed", null, hasRejoin = false)
+        assertTrue(
+            "a track must not outvote a disconnected room",
+            LiveConnectionRules.streamShowsConnectionCard(dropped, hasVideoTrack = true, isStreaming = true)
+        )
+
+        // Reconnecting is said out loud for the same reason, track or no track.
+        assertTrue(
+            LiveConnectionRules.streamShowsConnectionCard(
+                LiveConnectionState.Reconnecting(attempt = 1),
+                hasVideoTrack = true,
+                isStreaming = true
+            )
+        )
+
+        // A connected room draws the picture, not the card, and a stopped stream is the paused
+        // overlay's business rather than the card's.
+        assertFalse(
+            LiveConnectionRules.streamShowsConnectionCard(
+                LiveConnectionState.Connected(LiveConnectionRole.SUBSCRIBER),
+                hasVideoTrack = true,
+                isStreaming = true
+            )
+        )
+        assertFalse(
+            LiveConnectionRules.streamShowsConnectionCard(dropped, hasVideoTrack = true, isStreaming = false)
+        )
+
+        // Before anything is attempted, a picture that is already up is not covered by a card, and
+        // with no picture there is nothing else to draw.
+        assertFalse(
+            LiveConnectionRules.streamShowsConnectionCard(
+                LiveConnectionState.Idle, hasVideoTrack = true, isStreaming = true
+            )
+        )
+        assertTrue(
+            LiveConnectionRules.streamShowsConnectionCard(
+                LiveConnectionState.Idle, hasVideoTrack = false, isStreaming = true
+            )
+        )
+    }
 }

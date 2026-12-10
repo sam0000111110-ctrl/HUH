@@ -190,6 +190,10 @@ class CallLiveKitEngine(private val appContext: Context) {
                             reconnectController?.cancel()
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
+                            // The local one too: a camera track outliving the room it belonged to
+                            // is a picture of a connection that no longer exists, and the stream
+                            // screen would draw it instead of the card that says so.
+                            _localVideoTrack.value = null
                             // A stream the server ended is not retried: the room is gone on purpose.
                             _connectionState.value = LiveConnectionRules.disconnected(
                                 event.error?.message,
