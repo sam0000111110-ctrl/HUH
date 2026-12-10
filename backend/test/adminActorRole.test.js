@@ -1,8 +1,13 @@
 // H21: the admin key path took the caller's role from the x-admin-actor-role header, and an
 // unknown or missing value fell through to SUPER_ADMIN. Anyone holding the key could therefore
-// name any uid, send no role, and act as the highest role there is. The role now comes only from
-// the configured map, and an actor the map does not name is refused instead of being granted
+// name any uid, send no role, and act as the highest role there is. The configured map now decides
+// who the key may act as at all, and an actor it does not name is refused instead of being granted
 // everything or quietly downgraded to a no-op.
+//
+// H235: and the map decides only that. The middleware answers with the actor's identity and no role,
+// exactly as it does for a token, so the actor's authority is the ledger row the account gate reads -
+// which the last test here proves end to end: the key works while the ledger holds the role and is
+// refused once the role is taken away.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { authenticateRequest, ADMIN_ROLES } from '../src/authMiddleware.js';
@@ -29,14 +34,16 @@ function adminReq({ actorUid = 'ops_mod', role, key = KEY } = {}) {
   return { headers, socket: { remoteAddress: '203.0.113.9' } };
 }
 
-test('a mapped actor gets exactly its mapped role', async () => {
+test('a mapped actor is identified, and carries no role from the map', async () => {
   const mod = await authenticateRequest(adminReq({ actorUid: 'ops_mod' }), env());
-  assert.equal(mod.adminRole, ADMIN_ROLES.MODERATION_ADMIN);
-  assert.equal(mod.isAdmin, true);
-  assert.equal(mod.uid, 'ops_mod');
+  assert.equal(mod.uid, 'ops_mod', 'the key still acts as the actor it names');
+  assert.equal(mod.authMethod, 'admin_api_key');
+  assert.equal(mod.adminRole, ADMIN_ROLES.NONE, 'the map names who, the ledger says what');
+  assert.equal(mod.isAdmin, false);
 
   const fin = await authenticateRequest(adminReq({ actorUid: 'ops_fin' }), env());
-  assert.equal(fin.adminRole, ADMIN_ROLES.FINANCE_ADMIN);
+  assert.equal(fin.uid, 'ops_fin');
+  assert.equal(fin.adminRole, ADMIN_ROLES.NONE);
 });
 
 test('an unmapped actor is refused with a 403, never granted a role', async () => {
@@ -52,9 +59,9 @@ test('an unmapped actor is refused with a 403, never granted a role', async () =
 });
 
 test('the role header cannot promote anyone, and its absence cannot either', async () => {
-  // A mapped actor asking for more than its mapping gets its mapping.
+  // A mapped actor asking for a role gets nothing from the header or the map.
   const promoted = await authenticateRequest(adminReq({ actorUid: 'ops_mod', role: 'SUPER_ADMIN' }), env());
-  assert.equal(promoted.adminRole, ADMIN_ROLES.MODERATION_ADMIN);
+  assert.equal(promoted.adminRole, ADMIN_ROLES.NONE);
 
   // An unmapped actor cannot talk its way in by naming a role.
   await assert.rejects(
@@ -68,7 +75,7 @@ test('the role header cannot promote anyone, and its absence cannot either', asy
     (err) => err.code === 'ADMIN_ACTOR_ROLE_UNMAPPED'
   );
   const mapped = await authenticateRequest(adminReq({ actorUid: 'ops_fin', role: undefined }), env());
-  assert.notEqual(mapped.adminRole, ADMIN_ROLES.SUPER_ADMIN);
+  assert.equal(mapped.adminRole, ADMIN_ROLES.NONE);
 });
 
 test('the key path is still refused in production unless it is explicitly allowed', async () => {
@@ -80,7 +87,8 @@ test('the key path is still refused in production unless it is explicitly allowe
     adminReq({ actorUid: 'ops_mod' }),
     env({ NODE_ENV: 'production', ALLOW_ADMIN_API_KEY_IN_PROD: 'true' })
   );
-  assert.equal(allowed.adminRole, ADMIN_ROLES.MODERATION_ADMIN);
+  assert.equal(allowed.uid, 'ops_mod');
+  assert.equal(allowed.adminRole, ADMIN_ROLES.NONE, 'the role is the ledger row, never the middleware');
 });
 
 test('a refused actor leaves an audit row behind', async () => {
