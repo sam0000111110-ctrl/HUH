@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Nama dan nomor pengguna terdaftar dengan jam siaran, tayangan, dan level lencana muncul di sini.</string>
     <string name="admq_no_badge">Tanpa lencana</string>
     <string name="admq_phone_line">Telepon: %1$s</string>
-    <string name="admq_phone_unverified">Belum diverifikasi</string>
+        <string name="admq_phone_verified">Terverifikasi</string>
+<string name="admq_phone_unverified">Belum diverifikasi</string>
     <string name="admq_broadcast_line">Jam siaran: %1$s • Tayangan: %2$s</string>
     <string name="admq_badge_levels_title">Level lencana siaran (langsung berlaku, tanpa pembaruan aplikasi)</string>
     <string name="admq_badge_levels_body">Atur jam siaran dan total tayangan untuk setiap level. Ambang harus meningkat.</string>

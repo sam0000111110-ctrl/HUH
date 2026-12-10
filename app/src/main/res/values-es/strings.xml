@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Aquí aparecen nombres y teléfonos de usuarios registrados con su horario de emisión, vistas y nivel de insignia.</string>
     <string name="admq_no_badge">Sin insignia</string>
     <string name="admq_phone_line">Teléfono: %1$s</string>
-    <string name="admq_phone_unverified">Sin verificar</string>
+        <string name="admq_phone_verified">Verificado</string>
+<string name="admq_phone_unverified">Sin verificar</string>
     <string name="admq_broadcast_line">Horas de emisión: %1$s • Vistas: %2$s</string>
     <string name="admq_badge_levels_title">Niveles de insignia (se aplican al instante, sin actualizar la app)</string>
     <string name="admq_badge_levels_body">Define las horas de emisión y vistas totales por nivel. Los umbrales deben ser crecientes.</string>

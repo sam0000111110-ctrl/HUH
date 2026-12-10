@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Nomes e telefones de usuários registrados com horas de transmissão, visualizações e nível de selo aparecem aqui.</string>
     <string name="admq_no_badge">Sem selo</string>
     <string name="admq_phone_line">Telefone: %1$s</string>
-    <string name="admq_phone_unverified">Não verificado</string>
+        <string name="admq_phone_verified">Verificado</string>
+<string name="admq_phone_unverified">Não verificado</string>
     <string name="admq_broadcast_line">Horas de transmissão: %1$s • Visualizações: %2$s</string>
     <string name="admq_badge_levels_title">Níveis de selo (aplicados na hora, sem atualizar o app)</string>
     <string name="admq_badge_levels_body">Defina as horas de transmissão e visualizações totais por nível. Os limites devem ser crescentes.</string>

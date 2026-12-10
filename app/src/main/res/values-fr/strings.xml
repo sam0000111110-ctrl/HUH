@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Les noms et numéros des utilisateurs inscrits apparaissent ici avec leurs heures de diffusion, vues et niveau de badge.</string>
     <string name="admq_no_badge">Aucun badge</string>
     <string name="admq_phone_line">Téléphone : %1$s</string>
-    <string name="admq_phone_unverified">Non vérifié</string>
+        <string name="admq_phone_verified">Vérifié</string>
+<string name="admq_phone_unverified">Non vérifié</string>
     <string name="admq_broadcast_line">Heures de diffusion : %1$s • Vues : %2$s</string>
     <string name="admq_badge_levels_title">Niveaux de badge (appliqués immédiatement, sans mise à jour)</string>
     <string name="admq_badge_levels_body">Définissez les heures de diffusion et vues totales par niveau. Les seuils doivent être croissants.</string>

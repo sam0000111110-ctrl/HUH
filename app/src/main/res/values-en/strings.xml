@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Names and phone numbers of users registered with a phone, with their broadcast hours, views and badge level.</string>
     <string name="admq_no_badge">No badge</string>
     <string name="admq_phone_line">Phone: %1$s</string>
-    <string name="admq_phone_unverified">Unverified</string>
+        <string name="admq_phone_verified">Verified</string>
+<string name="admq_phone_unverified">Unverified</string>
     <string name="admq_broadcast_line">Broadcast hours: %1$s • Views: %2$s</string>
     <string name="admq_badge_levels_title">Stream badge levels (applied instantly, no app update)</string>
     <string name="admq_badge_levels_body">Set the broadcast hours and total views required for each level. Thresholds must increase.</string>

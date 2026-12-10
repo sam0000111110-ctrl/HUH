@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">Namen und Telefonnummern registrierter Nutzer mit Sendezeiten, Aufrufen und Abzeichenstufe erscheinen hier.</string>
     <string name="admq_no_badge">Kein Abzeichen</string>
     <string name="admq_phone_line">Telefon: %1$s</string>
-    <string name="admq_phone_unverified">Nicht bestätigt</string>
+        <string name="admq_phone_verified">Bestätigt</string>
+<string name="admq_phone_unverified">Nicht bestätigt</string>
     <string name="admq_broadcast_line">Sendezeiten: %1$s • Aufrufe: %2$s</string>
     <string name="admq_badge_levels_title">Stream-Abzeichenstufen (sofort wirksam, kein App-Update)</string>
     <string name="admq_badge_levels_body">Lege Sendezeiten und Gesamtaufrufe je Stufe fest. Die Schwellen müssen steigen.</string>

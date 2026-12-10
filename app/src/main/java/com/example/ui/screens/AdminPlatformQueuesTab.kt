@@ -915,7 +915,7 @@ fun AdminPlatformQueuesTab(
                                 Text(
                                     stringResource(R.string.admq_phone_line, bu.phoneNumber) + " · " +
                                         stringResource(
-                                            if (phoneMark == BadgePhoneMark.VERIFIED) R.string.profile_verified
+                                            if (phoneMark == BadgePhoneMark.VERIFIED) R.string.admq_phone_verified
                                             else R.string.admq_phone_unverified
                                         ),
                                     color = if (phoneMark == BadgePhoneMark.VERIFIED) AyerCyan else AyerGold,

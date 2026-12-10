@@ -617,7 +617,8 @@
     <string name="admq_badges_empty_body">تظهر هنا أسماء وأرقام هواتف المستخدمين المسجلين برقم هاتف مع ساعات بثهم ومشاهداتهم ومستوى شارتهم.</string>
     <string name="admq_no_badge">بدون شارة</string>
     <string name="admq_phone_line">الهاتف: %1$s</string>
-    <string name="admq_phone_unverified">غير موثق</string>
+        <string name="admq_phone_verified">موثق</string>
+<string name="admq_phone_unverified">غير موثق</string>
     <string name="admq_broadcast_line">ساعات البث: %1$s • المشاهدات: %2$s</string>
     <string name="admq_badge_levels_title">مستويات شارات البث (تُطبَّق فوراً بدون تحديث التطبيق)</string>
     <string name="admq_badge_levels_body">حدد ساعات البث وإجمالي المشاهدات المطلوبة لكل مستوى. يجب أن تكون الحدود تصاعدية.</string>
