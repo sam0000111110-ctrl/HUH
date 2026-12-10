@@ -87,10 +87,14 @@ test('a video document whose object is a JPEG is refused as not-a-video, never a
     () => deliverablePaidMediaBytes(Buffer.from('nope', 'utf8'), { mediaKind: 'video' }),
     (err) => err.details?.reason === 'VIDEO_NOT_MP4'
   );
-  // And an image document still gets the image vocabulary, so the two do not collapse.
+  // And an image document still gets the image vocabulary, so the two do not collapse. The reason is
+  // named rather than excluded: `!== 'VIDEO_NOT_MP4'` passed for any other answer at all, including
+  // none, so it could not tell the image path's own refusal from a path that stopped giving one.
+  // The image path throws with `reason: normalised.code`, and `normaliseChatImage` answers
+  // NOT_A_JPEG for these bytes.
   assert.throws(
     () => deliverablePaidMediaBytes(Buffer.from('nope', 'utf8')),
-    (err) => err.details?.reason !== 'VIDEO_NOT_MP4'
+    (err) => err.details?.reason === 'NOT_A_JPEG'
   );
 });
 
