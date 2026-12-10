@@ -120,6 +120,10 @@ const baseline = new Set(
 const seenInBaseline = new Set();
 let baselinedFailures = 0;
 const failingKeys = [];
+// Every failure, with what a repair needs: which doc line it sits on, the address as written, the
+// symbol the row names, and where that symbol is in the file the citation resolved to. Only `--fix`
+// reads this; the check itself is unchanged by it.
+const failures = [];
 // How many citations each entry excuses. One entry excusing three identical claims is a review
 // question, not a detail: copying an excused row multiplies the excused citations silently.
 const excusedPerKey = new Map();
@@ -325,16 +329,29 @@ for (const doc of docFiles) {
       if (!hit) {
         strictFailures += 1;
         failingKeys.push(key);
+        const from = Math.max(1, start - WINDOW);
+        const to = Math.min(lastLine, end + WINDOW);
+        const message = `${at} cites ${cited}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`;
+        failures.push({
+          doc,
+          index,
+          column: match.index,
+          cited,
+          rawPath,
+          file: resolved.file,
+          start,
+          end,
+          wanted,
+          key,
+          baselined: baseline.has(key),
+          message
+        });
         if (baseline.has(key)) {
           baselinedFailures += 1;
           seenInBaseline.add(key);
           excusedPerKey.set(key, (excusedPerKey.get(key) || 0) + 1);
         } else {
-          const from = Math.max(1, start - WINDOW);
-          const to = Math.min(lastLine, end + WINDOW);
-          problems.push(
-            `${at} cites ${cited}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`
-          );
+          problems.push(message);
         }
       }
     }
@@ -358,6 +375,97 @@ for (const file of outsideDocs) {
   try {
     for (const _ of fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(CITATION)) outsideCitations += 1;
   } catch { /* unreadable file is not a citation */ }
+}
+
+// `--fix` repairs the one failure it can prove: a citation whose symbol is now somewhere else in
+// the same file, at exactly one address. It rewrites the address and nothing else - the row's words,
+// its identifiers and the doc's line count stay as they were, so the claim the row makes is the claim
+// it made before. Everything else is refused and named: a symbol that is gone, a symbol that is in
+// two places, a doc that is frozen, an entry the baseline already excuses. Refusing is the point -
+// a repair tool that guesses is how a citation gets pointed at a plausible wrong line.
+if (process.argv.includes('--fix')) {
+  const repaired = [];
+  const refused = [];
+  // A citation the baseline already excuses is not this pass's business: repairing it would leave an
+  // entry that no longer fails, which the ratchet refuses. Counted separately so a run on a tree that
+  // still carries debt exits zero for the debt and one only for what it could not prove.
+  const skipped = [];
+  const byDoc = new Map();
+  for (const failure of failures) {
+    if (!byDoc.has(failure.doc)) byDoc.set(failure.doc, []);
+    byDoc.get(failure.doc).push(failure);
+  }
+  for (const [doc, list] of byDoc) {
+    if (FROZEN.has(doc.split(path.sep).join('/'))) {
+      for (const failure of list) refused.push({ failure, why: 'frozen doc: its citations are evidence about the tree the audit ran against' });
+      continue;
+    }
+    const docLines = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
+    // Right to left, so an earlier address on the same line keeps its column after a later one moved.
+    for (const failure of [...list].sort((a, b) => b.index - a.index || b.column - a.column)) {
+      if (failure.baselined) {
+        skipped.push({ failure, why: `listed in docs/citation-baseline.txt: repairing it would leave an entry that no longer fails, so it is fixed by hand with its entry deleted` });
+        continue;
+      }
+      const fileLines = linesOf(failure.file);
+      const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
+      const candidates = [];
+      fileLines.forEach((line, i) => {
+        if (COMMENT_LINE.test(line)) return;
+        if (failure.wanted.every((token) => containsWord(line, token))) candidates.push(i + 1);
+      });
+      if (candidates.length === 0) {
+        refused.push({ failure, why: `no line outside a comment in ${failure.file} carries ${failure.wanted.join(', ')} - the symbol is gone, and moving the address would be a guess` });
+        continue;
+      }
+      if (candidates.length > 1) {
+        refused.push({ failure, why: `${failure.file} carries ${failure.wanted.join(', ')} on ${candidates.length} lines (${candidates.slice(0, 5).join(', ')}${candidates.length > 5 ? ', ...' : ''}) - a repair has to be one address, not a choice` });
+        continue;
+      }
+      const newStart = candidates[0];
+      const span = failure.end - failure.start;
+      const newEnd = newStart + span;
+      if (newEnd > lastLine) {
+        refused.push({ failure, why: `the symbol is at ${failure.file}:${newStart}, and the range would end at ${newEnd} with ${lastLine} lines in the file` });
+        continue;
+      }
+      const newRange = fileLines.slice(newStart - 1, newEnd).join('\n');
+      if (newRange.trim() === '') {
+        refused.push({ failure, why: `${failure.file}:${newStart} is blank` });
+        continue;
+      }
+      const written = span > 0 ? `${failure.rawPath}:${newStart}-${newEnd}` : `${failure.rawPath}:${newStart}`;
+      const line = docLines[failure.index];
+      const oldLine = line;
+      const newLine = line.slice(0, failure.column) + written + line.slice(failure.column + failure.cited.length);
+      docLines[failure.index] = newLine;
+      repaired.push({ failure, written, oldLine, newLine, newStart });
+    }
+    fs.writeFileSync(path.join(ROOT, doc), docLines.join('\n'));
+  }
+  for (const { failure, written, oldLine, newLine } of repaired) {
+    console.log(`${failure.doc}:${failure.index + 1} ${failure.cited} -> ${written} (symbol at ${failure.file}:${failure.start === failure.end ? failure.start : `${failure.start}-${failure.end}`} -> ${written.split(':').slice(1).join(':')})`);
+    console.log(`  old  ${oldLine}`);
+    console.log(`  new  ${newLine}`);
+  }
+  for (const { failure, why } of refused) {
+    console.error(`${failure.doc}:${failure.index + 1} ${failure.cited} not repaired: ${why}`);
+  }
+  // The docs this pass does not open, named rather than implied, because a fix that quietly edited
+  // an audit record would falsify it about the tree it names.
+  for (const doc of [...FROZEN].sort()) {
+    if (!files.includes(doc)) continue;
+    const held = fs.readFileSync(path.join(ROOT, doc), 'utf8').match(CITATION) || [];
+    console.log(`${doc}: frozen, not read or edited (${held.length} citations)`);
+  }
+  // The repaired citations are no longer problems; what is left is what this pass could not prove.
+  const stillFailing = new Set(refused.map(({ failure }) => failure.message));
+  for (const message of problems) {
+    if (repaired.some(({ failure }) => failure.message === message)) continue;
+    console.error(message);
+  }
+  console.error(`\n--fix: ${repaired.length} repaired, ${refused.length} refused, ${skipped.length} skipped as already excused by the baseline, of ${failures.length} failing citations. docs/citation-baseline.txt was not touched.`);
+  process.exit(refused.length > 0 ? 1 : 0);
 }
 
 if (process.argv.includes('--write-baseline')) {

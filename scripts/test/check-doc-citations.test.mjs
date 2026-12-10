@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const CHECKER = path.resolve(new URL('../check-doc-citations.mjs', import.meta.url).pathname);
 
@@ -53,17 +53,14 @@ function fixture({ baseline, docs = {}, files = {}, git = false } = {}) {
 }
 
 function run(root, args = []) {
-  try {
-    const out = execFileSync('node', [CHECKER, ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...process.env, DOC_CITATIONS_ROOT: root },
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-    return { code: 0, stdout: out, stderr: '' };
-  } catch (e) {
-    return { code: e.status, stdout: e.stdout || '', stderr: e.stderr || '' };
-  }
+  // Both streams on a passing run too: `--fix` writes its summary to stderr and its old/new lines to
+  // stdout, and a helper that only captured stderr when the exit code was non-zero could not see it.
+  const result = spawnSync('node', [CHECKER, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, DOC_CITATIONS_ROOT: root }
+  });
+  return { code: result.status, stdout: result.stdout || '', stderr: result.stderr || '' };
 }
 
 const KEY = 'docs/note.md|src/thing.js:1|doTheThing';
@@ -177,3 +174,67 @@ test('a symbol that appears only in a comment inside the window does not count',
 function stdoutOf(root) {
   return run(root).stdout;
 }
+
+// `--fix` is the half that repairs, and a repair tool is only worth having if it refuses. These four
+// cases are the ones it must not get wrong: the address it writes has to be the line the symbol is
+// on now, and everything it cannot prove has to come back unchanged.
+test('--fix repairs a citation whose symbol moved down the file, and the checker then passes', () => {
+  const root = fixture({ baseline: '# empty\n' });
+  const before = fs.readFileSync(path.join(root, 'docs', 'citation-baseline.txt'), 'utf8');
+  const { code, stdout } = run(root, ['--fix']);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /docs\/note\.md:1 src\/thing\.js:1 -> src\/thing\.js:10/);
+  // The doc's words are untouched; only the address moved.
+  assert.equal(
+    fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'),
+    'The rule lives in `doTheThing` (`src/thing.js:10`).\n'
+  );
+  // The repair is only a repair if the check now passes on it.
+  assert.equal(run(root).code, 0);
+  // And the baseline is not the fix's business: it is a hand-edited ratchet.
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'citation-baseline.txt'), 'utf8'), before);
+});
+
+test('--fix does not invent an address when the named symbol is not in the file at all', () => {
+  // The symbol rule does not check this citation - no identifier the row names is in the file, so
+  // there is nothing to compare - and a repair pass must not turn that silence into an address.
+  const root = fixture({ baseline: '# empty\n', files: { 'src/thing.js': 'export function somethingElse() {}\n' } });
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 0, stderr);
+  assert.match(stderr, /--fix: 0 repaired, 0 refused/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix refuses a citation whose symbol is on two lines, rather than pick one', () => {
+  const root = fixture({
+    baseline: '# empty\n',
+    files: { 'src/thing.js': `${THING}export function doTheThingAgain() { doTheThing(); }\n` }
+  });
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /carries doTheThing on 2 lines/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix does not open a frozen doc, and says which ones it left alone', () => {
+  const root = fixture({
+    baseline: '# empty\n',
+    docs: { 'AUDIT_2026-12-06.md': 'The rule lives in `doTheThing` (`src/thing.js:1`).\n' }
+  });
+  const frozen = fs.readFileSync(path.join(root, 'docs', 'AUDIT_2026-12-06.md'), 'utf8');
+  const { code, stdout } = run(root, ['--fix']);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /docs\/AUDIT_2026-12-06\.md: frozen, not read or edited \(1 citations\)/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'AUDIT_2026-12-06.md'), 'utf8'), frozen);
+});
+
+test('--fix leaves a citation the baseline already excuses for the hand that owns the entry', () => {
+  const root = fixture({ baseline: `${KEY}\n` });
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 0, stderr);
+  assert.match(stderr, /1 skipped as already excused by the baseline/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
