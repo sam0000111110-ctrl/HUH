@@ -206,7 +206,7 @@ function fakeBridge(docs) {
   };
 }
 
-async function setup({ makeBytes, ignoreRange = false, shiftRange = 0, omitContentRange = false, shortRange = false, shortFallback = false, metaPad = 0, allRangesStatus = 0 }) {
+async function setup({ makeBytes, ignoreRange = false, shiftRange = 0, omitContentRange = false, shortRange = false, shortFallback = false, metaPad = 0, allRangesStatus = 0, copyStatus = 0, metaGeneration = '17', objectGeneration = '17' }) {
   const docs = {
     [`private_chats/${CHAT}/protected/${MSG}`]: {
       senderId: 'seller',
@@ -234,7 +234,15 @@ async function setup({ makeBytes, ignoreRange = false, shiftRange = 0, omitConte
     const href = String(url);
     const range = (opts.headers || {}).Range || null;
     calls.push({ href, method: opts.method || 'GET', range });
-    if (href.includes('/copyTo/')) return new Response('', { status: 200 });
+    if (href.includes('/copyTo/')) {
+      // What the storage API does with a precondition, modelled rather than assumed: a copy that
+      // names a generation the object no longer has is refused, and a copy that names none takes
+      // whatever is at the path now - which is the hole the pin closes, so a fake that ignored the
+      // parameter would make the replaced-object test pass without the fix.
+      const asked = /[?&]ifSourceGenerationMatch=([^&]+)/.exec(href)?.[1] || null;
+      if (asked && asked !== objectGeneration) return new Response('', { status: 412 });
+      return new Response('', { status: copyStatus || 200 });
+    }
     if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
     const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
     const bytes = makeBytes(Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1));
@@ -265,7 +273,7 @@ async function setup({ makeBytes, ignoreRange = false, shiftRange = 0, omitConte
     if (href.includes('/storage/v1/b/')) {
       // A length the object does not have, which is what a replaced upload looks like between the
       // metadata call and the reads.
-      return new Response(JSON.stringify({ size: String(bytes.length + metaPad), contentType: 'video/mp4' }), { status: 200 });
+      return new Response(JSON.stringify({ size: String(bytes.length + metaPad), contentType: 'video/mp4', generation: metaGeneration }), { status: 200 });
     }
     return new Response('', { status: 200 });
   };
@@ -388,7 +396,7 @@ test('and the head read keeps the status on the refusal too', async () => {
   const fetchImpl = async (url) => {
     const href = String(url);
     if (href.includes('alt=media')) return new Response('', { status: 416 });
-    return new Response(JSON.stringify({ size: String(bytes.length), contentType: 'video/mp4' }), { status: 200 });
+    return new Response(JSON.stringify({ size: String(bytes.length), contentType: 'video/mp4', generation: '17' }), { status: 200 });
   };
   const err = await assertVideoDeliverableByRange({
     adminBridge: fakeBridge({}),
@@ -418,7 +426,7 @@ test('a 416 is kept on the refusal, so a log can tell it from a mangled range', 
         headers: { 'Content-Range': `bytes ${at}-${at + body.length - 1}/${bytes.length}` }
       });
     }
-    return new Response(JSON.stringify({ size: String(bytes.length + 4096), contentType: 'video/mp4' }), { status: 200 });
+    return new Response(JSON.stringify({ size: String(bytes.length + 4096), contentType: 'video/mp4', generation: '17' }), { status: 200 });
   };
   const err = await assertVideoDeliverableByRange({
     adminBridge: fakeBridge({}),
@@ -537,6 +545,100 @@ test('and the fallback still delivers a rendition that is fine', async () => {
     assert.equal(res.status, 200, JSON.stringify(body));
     assert.equal(await s.balance('buyerA'), start - 25);
     assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 1);
+  } finally {
+    await s.close();
+  }
+});
+
+// --- the copy is pinned to the object the walk approved ---
+//
+// The gate reads headers and the delivery copies the object, so between the two the seller's own
+// write to `paid_media/...` can replace the bytes. The copy names the generation the metadata call
+// reported, and these are the three things that has to be true of it: it is pinned, a replaced
+// object fails the copy and lands on the existing recording path, and the seller's count moves once
+// per stage rather than once per attempt.
+
+test('a rendition replaced after the walk fails the copy, is recorded as owed, and counts once', async () => {
+  // 412 is the storage API's answer when the source is no longer the generation named, which is what
+  // a replaced object looks like at copy time.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), metaGeneration: '17', objectGeneration: '18' });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    // The buyer's sentence is the existing one: this head adds no new words for a failure they can
+    // already meet by any other copy failure.
+    assert.equal(body.error, 'MEDIA_DELIVERY_FAILED');
+    // Charged, and the stage is recorded as owed - the path a refund pays.
+    assert.equal(await s.balance('buyerA'), start - 25, 'the stage was charged');
+    const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/${MSG}_buyerA`);
+    assert.deepEqual(unlockDoc?.undeliveredStages, [1], 'the stage is recorded as charged and not delivered');
+    // Nothing was handed over: the message never became unlocked, and no delivered copy exists.
+    const message = s.bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`);
+    assert.notEqual(message?.isUnlocked, true);
+    assert.equal(s.calls.filter((c) => c.href.includes('uploadType=media')).length, 0);
+    // The seller's record: a count and a clock, nothing per buyer.
+    const protectedDoc = s.bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`);
+    assert.equal(protectedDoc.deliveryFailureCount, 1);
+    assert.equal(typeof protectedDoc.lastDeliveryFailureAtMs, 'number');
+    // The rest of the seller's payload is untouched by the counter write.
+    assert.equal(protectedDoc.mediaTierPaths.length, 4);
+    assert.equal(protectedDoc.mediaPriceCoins, 100);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a retry of the same failed stage does not move the seller count again', async () => {
+  // The write is buyer-triggered, so the bound is the stage: a buyer who keeps retrying a broken
+  // rendition moves the count once, not once per tap.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), metaGeneration: '17', objectGeneration: '18' });
+  try {
+    const first = await s.unlock({ stage: 1 });
+    assert.equal(first.status, 502);
+    const second = await s.unlock({ stage: 1 });
+    assert.equal(second.status, 502);
+    const protectedDoc = s.bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`);
+    assert.equal(protectedDoc.deliveryFailureCount, 1, 'the same stage retried is the same failure');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a delivered stage leaves the seller count alone', async () => {
+  const s = await setup({ makeBytes: (stage) => rendition(stage) });
+  try {
+    const res = await s.unlock({ stage: 1 });
+    assert.equal(res.status, 200);
+    const protectedDoc = s.bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`);
+    assert.equal(protectedDoc.deliveryFailureCount, undefined);
+    assert.equal(protectedDoc.lastDeliveryFailureAtMs, undefined);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a metadata answer with no generation refuses before the charge, so nothing is owed', async () => {
+  // The pin's whole value is that the copy names the object the walk approved. A metadata answer
+  // that carries no generation cannot be pinned, so the gate refuses and the buyer is never charged:
+  // the alternative is a charge, a copy of whatever is at the path now, and a stage recorded as owed.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), metaGeneration: '' });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    // The gate's pre-charge answer: the same retryable refusal any unreadable object gets, because
+    // nothing was charged and the buyer can simply try again.
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(body.retryable, true);
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+    const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/${MSG}_buyerA`);
+    assert.equal(unlockDoc?.undeliveredStages, undefined, 'no stage is owed, because none was charged');
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`).deliveryFailureCount, undefined,
+      'the seller count does not move for a failure before the charge');
   } finally {
     await s.close();
   }

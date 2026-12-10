@@ -46,7 +46,7 @@ function undeliveredRecord(fields = {}) {
  * kept only the last stage that broke. A stage recorded twice is not owed twice - the retry that
  * failed again charged nothing - so its coins are not added a second time.
  */
-async function recordUndeliveredStage({ adminBridge, path, fields = {}, stage, coins }) {
+async function recordUndeliveredStage({ adminBridge, path, fields = {}, stage, coins, chatId = '' }) {
   // A stage that took nothing is owed nothing: recording it would add a zero to the owed total and
   // name a stage the buyer is not out of pocket for.
   if (!(Number(coins) > 0)) return;
@@ -62,6 +62,40 @@ async function recordUndeliveredStage({ adminBridge, path, fields = {}, stage, c
       undeliveredAtMs: Date.now(),
       undeliveredCoins: already ? before.coins : before.coins + Math.max(0, Number(coins) || 0)
     }
+  }).catch(() => {});
+  // The seller's own record moves once per stage, not once per attempt: a stage this buyer was
+  // already owed is the same failure retried, and a retry that fails again charged nothing.
+  if (!already) {
+    await recordSellerDeliveryFailure({ adminBridge, chatId, messageId: fields.messageId });
+  }
+}
+
+/**
+ * One delivery failure on the seller's record: a count and when it last happened.
+ *
+ * The write is buyer-triggered, so it is bounded by the unit the buyer's own document already
+ * dedupes on - the stage. It moves only when `recordUndeliveredStage` adds a stage the buyer was not
+ * already owed, which is at most four times per purchase for a staged reveal and once for a
+ * whole-price unlock, however many times a buyer retries a stage that keeps failing.
+ *
+ * Nothing per buyer travels with it: no uid, no stage, no timestamp of a particular attempt. The
+ * detail of which stage a particular buyer is owed lives on their own unlock document, which only
+ * they can read. This is a count and a clock, so the seller learns their file is not reaching buyers
+ * without learning who tried to buy it or how often one of them tried.
+ */
+async function recordSellerDeliveryFailure({ adminBridge, chatId, messageId }) {
+  if (!chatId || !messageId) return;
+  const path = `private_chats/${chatId}/protected/${messageId}`;
+  const doc = await adminBridge.getDocument({ path }).catch(() => null);
+  // A document that is gone is not a record to move: a deleted or taken-down listing has no seller
+  // screen to show this on, and inventing the document here would re-create it with only these two
+  // fields, which is a paid payload with no media in it.
+  if (!doc?.exists) return;
+  const before = Number(doc.fields?.deliveryFailureCount);
+  const count = (Number.isFinite(before) && before > 0 ? Math.floor(before) : 0) + 1;
+  await adminBridge.setDocument({
+    path,
+    fields: { deliveryFailureCount: count, lastDeliveryFailureAtMs: Date.now() }
   }).catch(() => {});
 }
 
@@ -722,6 +756,7 @@ export function createWalletRoutes({
             await recordUndeliveredStage({
               adminBridge,
               path: unlockDocPath,
+              chatId,
               fields: { buyerUid: user.uid, sellerUid, messageId },
               stage: nextStage,
               coins: delta
@@ -819,6 +854,7 @@ export function createWalletRoutes({
         await recordUndeliveredStage({
           adminBridge,
           path: unlockDocPath,
+          chatId,
           fields: { buyerUid: user.uid, sellerUid, messageId, lockedPriceCoins },
           // Stage 0 is this path's name for "no stages": the whole price left in one entry.
           stage: 0,

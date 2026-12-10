@@ -85,7 +85,7 @@ function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) 
         const m = objectMeta[path];
         const size = typeof m === 'object' ? m.size : m;
         const contentType = typeof m === 'object' ? m.contentType : 'video/mp4';
-        return { ok: true, status: 200, json: async () => ({ size: String(size), contentType }) };
+        return { ok: true, status: 200, json: async () => ({ size: String(size), contentType, generation: '17' }) };
       }
       return { ok: true, status: 200, json: async () => ({}) };
     },
