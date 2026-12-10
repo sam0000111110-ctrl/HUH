@@ -227,6 +227,19 @@ export const AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
  */
 export const AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW = 5;
 export const AGE_CORRECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// A provider call is the one part of the age path that costs money per attempt, so it is bounded on
+// its own clocks rather than on the correction limit's day. Two windows, because they answer
+// different questions. The short one is forgiving: a person correcting a wrong date after an outage
+// retries by hand a few times in a few minutes, and ten in ten minutes is far past that. The day one
+// is absolute: whatever a loop does, one account cannot cost more than thirty paid calls a day. The
+// price of a call is the operator's to fill in when a provider is chosen; this file only bounds the
+// count.
+export const AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW = 10;
+export const AGE_PROVIDER_ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
+export const AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY = 30;
+export const AGE_PROVIDER_ATTEMPT_DAY_MS = 24 * 60 * 60 * 1000;
+
 /** How many reports one account may file in a day, and how many of those may be urgent. */
 export const MODERATION_REPORTS_PER_DAY = 20;
 // No cap on urgent reports: a safety report is never refused. Kept named so the triage allowance
@@ -3666,6 +3679,39 @@ export class MemoryLedgerStore {
     );
   }
 
+  // Kept apart from the correction limit above, which counts the refusals an under-18 submission
+  // leaves behind: a retry that gets past the pre-check writes none of those, so that limit never
+  // sees it. This one counts every provider call, and the row is written before the call, so a
+  // provider that throws is still counted - a row written after the call would leave the loop open.
+  _ageProviderAttemptTimes(uid, windowStart) {
+    return this.auditLogs
+      .filter((e) => e.action === 'AGE_PROVIDER_ATTEMPT'
+        && e.targetId === uid
+        && Number(e.createdAtMs || 0) > windowStart)
+      .map((e) => Number(e.createdAtMs || 0))
+      .sort((a, b) => a - b);
+  }
+
+  // Two windows: short and forgiving, then long and absolute. When both are full the answer is the
+  // later of the two times, so a client is never told to come back at a moment that refuses it again.
+  _assertAgeProviderAttemptAllowed(uid, nowMs) {
+    const shortAttempts = this._ageProviderAttemptTimes(uid, nowMs - AGE_PROVIDER_ATTEMPT_WINDOW_MS);
+    const dayAttempts = this._ageProviderAttemptTimes(uid, nowMs - AGE_PROVIDER_ATTEMPT_DAY_MS);
+    const shortFull = shortAttempts.length >= AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW;
+    const dayFull = dayAttempts.length >= AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY;
+    if (!shortFull && !dayFull) return;
+    const nextAvailableAtMs = Math.max(
+      shortFull ? shortAttempts[0] + AGE_PROVIDER_ATTEMPT_WINDOW_MS : 0,
+      dayFull ? dayAttempts[0] + AGE_PROVIDER_ATTEMPT_DAY_MS : 0
+    );
+    throw new CallEngineError(
+      'AGE_VERIFICATION_RATE_LIMITED',
+      'تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد قليل.',
+      429,
+      { nextAvailableAtMs }
+    );
+  }
+
   _assertAgeSubmissionAllowed(uid, nowMs) {
     const existing = this.ageVerifications.get(uid);
     if (!existing) return;
@@ -3694,6 +3740,26 @@ export class MemoryLedgerStore {
     // birth-date error never touches a device. The device lock belongs to an admin ban and to the
     // report threshold, so the age path neither writes one nor is refused by one.
     void deviceId;
+
+    // The ban is the more important fact and costs nothing to establish, so it comes first: a banned
+    // account hears ACCOUNT_BANNED, never a rate limit it should not be able to probe. This only
+    // reads; phase 1 still runs the same check on the row it reads, and creates nothing here.
+    const knownUser = this.users.get(String(uid || '').trim());
+    if (knownUser) assertAccountActive(knownUser);
+
+    // The submission rules and the date itself are read before the paid-call bound, so a user inside
+    // the resubmit cooldown - whose wait can be most of a day - hears the cooldown and not a provider
+    // 429 whose time is at most ten minutes out. Both are read-only, so neither can move the clear.
+    // A corrected date on a locked account carries REJECTED_UNDERAGE, which this rule ignores, so the
+    // correction path is not caught by the cooldown.
+    this._assertAgeSubmissionAllowed(uid, nowMs);
+    computeExactAgeFromDob(dob, nowMs);
+
+    // Before phase 1, so a rate-limited attempt clears nothing: the lock stays exactly as it was and
+    // the only partial state this path can leave is the provider throw below, which is deliberate.
+    if (this.ageVerificationProvider && typeof this.ageVerificationProvider.verify === 'function') {
+      this._assertAgeProviderAttemptAllowed(uid, nowMs);
+    }
 
     const preCheck = await this._withLock(() => {
       const { user } = this._ensureUserSync({ uid, displayName, email });
@@ -3778,11 +3844,31 @@ export class MemoryLedgerStore {
     const { ageCheck } = preCheck;
     let providerOutcome = { status: 'PENDING_REVIEW', provider: 'manual_admin_review', rejectionReason: null };
     if (this.ageVerificationProvider && typeof this.ageVerificationProvider.verify === 'function') {
-      const ext = await this.ageVerificationProvider.verify({
-        uid,
-        dob: ageCheck.normalizedDob,
-        ageYears: ageCheck.ageYears
+      // Written before the call, so an attempt that throws is counted and the bound above advances.
+      this._auditSync({
+        actorUid: uid,
+        action: 'AGE_PROVIDER_ATTEMPT',
+        targetId: uid,
+        details: { ageYears: ageCheck.ageYears }
       });
+      let ext;
+      try {
+        ext = await this.ageVerificationProvider.verify({
+          uid,
+          dob: ageCheck.normalizedDob,
+          ageYears: ageCheck.ageYears
+        });
+      } catch (providerError) {
+        // A provider that is down is not the applicant's mistake. The code says so, so the client can
+        // say verification is unavailable instead of refusing the person as underage. The provider's
+        // own words stay on this side: they are not the client's to read.
+        console.error(`[ledger] age verification provider failed for ${uid}: ${providerError?.message || providerError}`);
+        throw new CallEngineError(
+          'AGE_VERIFICATION_UNAVAILABLE',
+          'تعذر إكمال التحقق من العمر الآن. يمكنك المحاولة مرة أخرى بعد قليل.',
+          503
+        );
+      }
       if (ext?.status) {
         providerOutcome = {
           status: String(ext.status).toUpperCase(),
@@ -9428,12 +9514,88 @@ export class PostgresLedgerStore {
     });
   }
 
+  // One open submission per account, no resubmission after an approval, and a cooldown after a
+  // rejection. It takes the runner so the same rule can be read before phase 1 (the pool) and
+  // re-asserted inside the transaction that writes (the client), with one copy of it.
+  async _assertAgeSubmissionAllowedVia(query, uid, nowMs) {
+    const priorRes = await query(
+      `SELECT status, submitted_at, reviewed_at FROM age_verifications WHERE uid = $1`,
+      [uid]
+    );
+    if (priorRes.rowCount === 0) return;
+    const prior = priorRes.rows[0];
+    const priorStatus = String(prior.status || '').toUpperCase();
+    if (priorStatus === 'PENDING_REVIEW') {
+      throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
+        submittedAtMs: prior.submitted_at ? new Date(prior.submitted_at).getTime() : null
+      });
+    }
+    if (priorStatus === 'APPROVED') {
+      throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
+    }
+    if (priorStatus === 'REJECTED') {
+      const reviewedAtMs = prior.reviewed_at ? new Date(prior.reviewed_at).getTime() : 0;
+      const nextAvailableAtMs = reviewedAtMs + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
+      if (nextAvailableAtMs > nowMs) {
+        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+          nextAvailableAtMs
+        });
+      }
+    }
+  }
+
+  async _ageProviderAttemptTimes(uid, windowMs) {
+    const res = await this.pool.query(
+      `SELECT created_at FROM audit_logs
+       WHERE action = 'AGE_PROVIDER_ATTEMPT' AND target_id = $1 AND created_at > NOW() - ($2::bigint * INTERVAL '1 millisecond')
+       ORDER BY created_at ASC`,
+      [uid, windowMs]
+    );
+    return res.rows.map((r) => new Date(r.created_at).getTime());
+  }
+
+  // The memory store's twin: short and forgiving, then long and absolute. Both windows are counted in
+  // the database's own clock, so the bound cannot drift with the process's.
+  async _assertAgeProviderAttemptAllowed(uid) {
+    const shortAttempts = await this._ageProviderAttemptTimes(uid, AGE_PROVIDER_ATTEMPT_WINDOW_MS);
+    const dayAttempts = await this._ageProviderAttemptTimes(uid, AGE_PROVIDER_ATTEMPT_DAY_MS);
+    const shortFull = shortAttempts.length >= AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW;
+    const dayFull = dayAttempts.length >= AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY;
+    if (!shortFull && !dayFull) return;
+    const nextAvailableAtMs = Math.max(
+      shortFull ? shortAttempts[0] + AGE_PROVIDER_ATTEMPT_WINDOW_MS : 0,
+      dayFull ? dayAttempts[0] + AGE_PROVIDER_ATTEMPT_DAY_MS : 0
+    );
+    throw new CallEngineError(
+      'AGE_VERIFICATION_RATE_LIMITED',
+      'تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد قليل.',
+      429,
+      { nextAvailableAtMs }
+    );
+  }
+
   async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPrivacyAt, deviceId = null }) {
     const nowMs = this.now();
     // `deviceId` stays in the signature because callers pass it, and it is deliberately unused: a
     // birth-date error never touches a device. The device lock belongs to an admin ban and to the
     // report threshold, so the age path neither writes one nor is refused by one.
     void deviceId;
+
+    // The ban is the more important fact and costs nothing to establish, so it comes first: a banned
+    // account hears ACCOUNT_BANNED, never a rate limit it should not be able to probe. A row that
+    // does not exist yet is left to phase 1, which creates it and runs the same check.
+    const knownUser = await this.pool.query('SELECT * FROM users WHERE uid = $1', [uid]);
+    if (knownUser.rowCount > 0) assertAccountActive(this._mapUser(knownUser.rows[0]));
+
+    // The submission rules and the date itself are read before the paid-call bound: see the memory
+    // store's twin for why, and neither writes, so neither can move the clear.
+    await this._assertAgeSubmissionAllowedVia((sql, params) => this.pool.query(sql, params), uid, nowMs);
+    computeExactAgeFromDob(dob, nowMs);
+
+    // Before phase 1, so a rate-limited attempt clears nothing. Same rule as the memory store's.
+    if (this.ageVerificationProvider && typeof this.ageVerificationProvider.verify === 'function') {
+      await this._assertAgeProviderAttemptAllowed(uid);
+    }
 
     const preCheck = await this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid, displayName, email });
@@ -9526,33 +9688,8 @@ export class PostgresLedgerStore {
       if (!acceptedTermsAt || !acceptedPrivacyAt) {
         throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
       }
-      // The same rule as the memory store, in the transaction the Postgres path runs: one open
-      // submission per account, no resubmission after an approval, and a cooldown after a rejection.
-      const priorRes = await c.query(
-        `SELECT status, submitted_at, reviewed_at FROM age_verifications WHERE uid = $1`,
-        [uid]
-      );
-      if (priorRes.rowCount > 0) {
-        const prior = priorRes.rows[0];
-        const priorStatus = String(prior.status || '').toUpperCase();
-        if (priorStatus === 'PENDING_REVIEW') {
-          throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
-            submittedAtMs: prior.submitted_at ? new Date(prior.submitted_at).getTime() : null
-          });
-        }
-        if (priorStatus === 'APPROVED') {
-          throw new CallEngineError('AGE_ALREADY_VERIFIED', 'هذا الحساب موثّق بالفعل.', 409);
-        }
-        if (priorStatus === 'REJECTED') {
-          const reviewedAtMs = prior.reviewed_at ? new Date(prior.reviewed_at).getTime() : 0;
-          const nextAvailableAtMs = reviewedAtMs + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
-          if (nextAvailableAtMs > nowMs) {
-            throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
-              nextAvailableAtMs
-            });
-          }
-        }
-      }
+      // The same rule as the memory store, in the transaction the Postgres path runs.
+      await this._assertAgeSubmissionAllowedVia((sql, params) => c.query(sql, params), uid, nowMs);
       return { underageLockedNow: false, ageCheck };
     });
 
@@ -9568,11 +9705,29 @@ export class PostgresLedgerStore {
     const { ageCheck } = preCheck;
     let providerOutcome = { status: 'PENDING_REVIEW', provider: 'manual_admin_review', rejectionReason: null };
     if (this.ageVerificationProvider && typeof this.ageVerificationProvider.verify === 'function') {
-      const ext = await this.ageVerificationProvider.verify({
-        uid,
-        dob: ageCheck.normalizedDob,
-        ageYears: ageCheck.ageYears
-      });
+      // Written before the call, so an attempt that throws is counted and the bound above advances.
+      await this.pool.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGE_PROVIDER_ATTEMPT',$2,$3)`,
+        [uid, uid, JSON.stringify({ ageYears: ageCheck.ageYears })]
+      );
+      let ext;
+      try {
+        ext = await this.ageVerificationProvider.verify({
+          uid,
+          dob: ageCheck.normalizedDob,
+          ageYears: ageCheck.ageYears
+        });
+      } catch (providerError) {
+        // A provider that is down is not the applicant's mistake. The code says so, so the client can
+        // say verification is unavailable instead of refusing the person as underage. The provider's
+        // own words stay on this side: they are not the client's to read.
+        console.error(`[ledger] age verification provider failed for ${uid}: ${providerError?.message || providerError}`);
+        throw new CallEngineError(
+          'AGE_VERIFICATION_UNAVAILABLE',
+          'تعذر إكمال التحقق من العمر الآن. يمكنك المحاولة مرة أخرى بعد قليل.',
+          503
+        );
+      }
       if (ext?.status) {
         providerOutcome = {
           status: String(ext.status).toUpperCase(),

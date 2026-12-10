@@ -39,11 +39,12 @@ function fakeFirestore({ failWrites = false } = {}) {
   };
 }
 
-async function startServer({ bridge = fakeFirestore(), databaseUrl = null } = {}) {
+async function startServer({ bridge = fakeFirestore(), databaseUrl = null, ageVerificationProvider = null } = {}) {
   const { server, getLedger } = createCallServer({
     env: databaseUrl ? { ...env, DATABASE_URL: databaseUrl } : env,
     tokenVerifier: async (token) => tokens[token] || null,
-    firebaseAdminBridge: bridge
+    firebaseAdminBridge: bridge,
+    ageVerificationProvider
   });
   const ledger = await getLedger();
   await ledger.ensureUser({ uid: 'minor_1', displayName: 'Minor', email: 'm@huh.app' });
@@ -199,6 +200,42 @@ test('a user document that predates the field gets it on the first submission', 
     assert.equal(doc.underageLocked, false, 'and it says, in so many words, that this account is not locked');
   } finally {
     delete tokens.adult_tok;
+    await srv.close();
+  }
+});
+
+// The lock is cleared in phase 1, before the provider is called, and that order is deliberate: a
+// provider outage must not leave the account locked out with nothing able to unlock it. The cost of
+// that order is that a provider throw leaves the ledger unlocked and the document still locked, so
+// the failure has to carry the clear to the document too. This pins both halves.
+test('a provider that throws after the clear answers 503 and mirrors the clear', async () => {
+  const provider = { async verify() { throw new Error('idv upstream 502'); } };
+  const srv = await startServer({ ageVerificationProvider: provider });
+  try {
+    const locked = await api(srv.baseUrl, '/api/age-verification/submit', {
+      method: 'POST', token: 'minor_tok', body: underageSubmission()
+    });
+    assert.equal(locked.status, 403, JSON.stringify(locked.json));
+    assert.equal(srv.bridge.store.get('users/minor_1').underageLocked, true);
+
+    const now = Date.now();
+    const failed = await api(srv.baseUrl, '/api/age-verification/submit', {
+      method: 'POST',
+      token: 'minor_tok',
+      body: { displayName: 'Minor', email: 'm@huh.app', dob: '1995-05-12', acceptedTermsAt: now, acceptedPrivacyAt: now }
+    });
+    assert.equal(failed.status, 503, JSON.stringify(failed.json));
+    assert.equal(failed.json.error, 'AGE_VERIFICATION_UNAVAILABLE', 'the app can tell this apart from "you are underage"');
+    // The provider's own words are the operator's, not the client's: the refusal carries no detail
+    // and nothing of the upstream message reaches the response.
+    assert.deepEqual(failed.json.details, {}, 'the 503 carries no detail');
+    assert.equal(JSON.stringify(failed.json).includes('idv upstream 502'), false, 'and none of the provider text');
+
+    const gate = await srv.ledger.getUserGateState('minor_1');
+    assert.equal(gate.user.underageLocked, false, 'the clear stays, so the person can retry');
+    const doc = srv.bridge.store.get('users/minor_1');
+    assert.equal(doc.underageLocked, false, 'and the document the rules read hears about it');
+  } finally {
     await srv.close();
   }
 });
