@@ -5570,7 +5570,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND' }) {
+  async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND', actorUid = 'system' }) {
     return this._withLock(() => {
       const tx = this.iapTokens.get(purchaseToken);
       if (!tx) {
@@ -5626,11 +5626,16 @@ export class MemoryLedgerStore {
         }
       });
 
+      // The actor is whoever voided the purchase, not the person who bought it. It used to be
+      // tx.uid, so an operator clawback read as the buyer refunding themselves and no row named
+      // the operator at all. The two automated paths pass nothing and keep 'system'; the admin
+      // route passes its own uid. The buyer is still on the row, as the subject.
       this._auditSync({
-        actorUid: tx.uid,
+        actorUid,
         action: 'IAP_PURCHASE_VOIDED',
         targetId: purchaseToken,
         details: {
+          subjectUid: tx.uid,
           coinsClawedBack: coinsToClawback,
           deductedFromBalance,
           addedDebt,
@@ -10781,7 +10786,7 @@ export class PostgresLedgerStore {
     });
   }
 
-  async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND' }) {
+  async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND', actorUid = 'system' }) {
     return this._withTx(async (c) => {
       const res = await c.query(`SELECT * FROM iap_transactions WHERE purchase_token = $1 FOR UPDATE`, [purchaseToken]);
       if (res.rowCount === 0) {
@@ -10837,7 +10842,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details)
          VALUES ($1, 'IAP_PURCHASE_VOIDED', $2, $3)`,
-        [tx.uid, purchaseToken, JSON.stringify({ coinsClawedBack: coinsToClawback, deductedFromBalance, addedDebt, reason })]
+        [actorUid, purchaseToken, JSON.stringify({ subjectUid: tx.uid, coinsClawedBack: coinsToClawback, deductedFromBalance, addedDebt, reason })]
       );
 
       if (addedDebt > 0) {
