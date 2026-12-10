@@ -41,7 +41,12 @@ data class BackendUserDto(
     val ageVerificationStatus: String = "UNVERIFIED",
     val isAdmin: Boolean = false,
     val adminRole: String = "NONE",
-    val status: String = "ACTIVE",
+    /**
+     * Empty when the server's answer does not carry the field. The summary merge keeps the local
+     * status when this is blank, for the same reason the Firestore document does: no news is not
+     * a status.
+     */
+    val status: String = "",
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
     val underageLockedReason: String? = null,

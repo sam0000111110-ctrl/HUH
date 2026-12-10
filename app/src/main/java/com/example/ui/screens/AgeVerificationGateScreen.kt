@@ -67,7 +67,9 @@ fun AgeVerificationGateScreen(
     onSubmitAgeVerification: (dob: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
-    val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
+    // No `?: "ACTIVE"`: a profile with no status is "no news", and the three flags below are what
+    // this screen branches on, so a missing status must not become a status here either.
+    val accountStatus = userProfile?.status?.trim()?.uppercase().orEmpty()
     val isBanned = accountStatus == "BANNED"
     val isSuspended = accountStatus == "SUSPENDED"
     val isDeleted = accountStatus == "DELETED"

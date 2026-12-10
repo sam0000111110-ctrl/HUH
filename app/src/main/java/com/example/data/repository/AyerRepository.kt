@@ -18,6 +18,7 @@ import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.AppNotification
 import com.example.data.model.CoinPackage
 import com.example.data.model.CreatorLeaderboardItem
+import com.example.data.model.DEFAULT_ACCOUNT_STATUS
 import com.example.data.model.DailyMissionItem
 import com.example.data.model.FirestoreRandomChatMessage
 import com.example.data.model.FirestoreUserDoc
@@ -690,7 +691,12 @@ open class AyerRepository(
                 isAgent = remoteDoc.isAgent,
                 isAdmin = remoteDoc.isAdmin,
                 adminRole = remoteDoc.adminRole.ifBlank { localExisting?.adminRole ?: "NONE" },
-                status = remoteDoc.status.ifBlank { localExisting?.status ?: "ACTIVE" },
+                // Absence is not a value: a document with no status leaves the row as it was,
+                // and a first sync starts the row at the default the profile itself declares
+                // rather than at a second copy of the string.
+                status = remoteDoc.status.ifBlank {
+                    localExisting?.status ?: DEFAULT_ACCOUNT_STATUS
+                },
                 statusReason = remoteDoc.statusReason ?: localExisting?.statusReason,
                 // The document is the mirror the rules read, so an explicit false there is the
                 // server saying the lock is off and has to land: with `||` a corrected user stayed
