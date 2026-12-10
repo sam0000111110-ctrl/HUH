@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS users (
     is_host BOOLEAN NOT NULL DEFAULT FALSE,
     host_status TEXT NOT NULL DEFAULT 'NONE',
     agent_commission_percent INT NOT NULL DEFAULT 20,
+    -- The primary agent's cut of an agent's commission share (migration 044). 10 is the shipped default.
+    primary_cut_percent INT NOT NULL DEFAULT 10,
     host_commission_percent INT NOT NULL DEFAULT 50,
     agency_id TEXT NOT NULL DEFAULT '',
     agency_name TEXT NOT NULL DEFAULT '',

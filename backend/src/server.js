@@ -3500,7 +3500,8 @@ export function createCallServer({
           // contract. An agent's rate is the agency's bookkeeping - the role matrix gives
           // AGENCY_MANAGER that much, and an agency has to be able to price its own agents - so
           // only the host rate and a self-edit take the higher permission.
-          const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent !== undefined;
+          const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent !== undefined
+            || body.primaryCutPercent !== undefined;
           const editingOwnRate = isEditingCommission && String(roleMatch[1]) === String(effectiveUser.uid);
           const isEditingAdminPrivilege = body.isAdmin !== undefined || body.adminRole !== undefined
             || body.hostCommissionPercent !== undefined || editingOwnRate;
@@ -3519,6 +3520,7 @@ export function createCallServer({
             adminRole: body.adminRole,
             agentCommissionPercent: body.agentCommissionPercent,
             hostCommissionPercent: body.hostCommissionPercent,
+            primaryCutPercent: body.primaryCutPercent,
             agencyName: body.agencyName
           });
           // A role change must not wait out the gate cache: the new role applies on the next request.
