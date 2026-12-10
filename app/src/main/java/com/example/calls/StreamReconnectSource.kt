@@ -120,6 +120,10 @@ object StreamReconnectSource {
       // The backend enforces App Check on the routes it protects, so this call carries it too.
       .addInterceptor(appCheck)
       .noticeRevokedSessions()
+      // A token request mints a token and changes nothing else, and it is the path a dropped room
+      // needs, so a resend is wanted. The OkHttp default is kept, and written out so it is a
+      // decision rather than an inheritance.
+      .retryOnConnectionFailure(true)
       .build()
 
   /**

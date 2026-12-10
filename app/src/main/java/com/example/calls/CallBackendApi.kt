@@ -266,6 +266,11 @@ interface CallBackendApi {
                 .addInterceptor(appCheck)
                 .addInterceptor(logger)
                 .noticeRevokedSessions()
+                // Never resend a call route on its own. `POST api/calls/initiate` creates the call
+                // row, and accept, reject, end and connection-state move a call that already
+                // exists, so a silent resend either starts a second call or applies a transition
+                // out of order. OkHttp's default is true, which is what this line stops.
+                .retryOnConnectionFailure(false)
                 .build()
         }
     }
