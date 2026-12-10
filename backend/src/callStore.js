@@ -69,10 +69,14 @@ export class MemoryCallStore {
 }
 
 export class PostgresCallStore {
-  constructor({ pool, runSchemaMigrations = true } = {}) {
+  constructor({ pool, runSchemaMigrations = true, nowProvider = () => Date.now() } = {}) {
     if (!pool) {
       throw new Error('PostgresCallStore requires a pg Pool');
     }
+    // The clock that stamps call_sessions.updated_at and that the month window is measured on.
+    // The engine counts the month on its own clock, so the rows and the window have to agree
+    // with it rather than with the database's NOW().
+    this.now = nowProvider;
     this.mode = 'postgres';
     this.pool = pool;
     this.runSchemaMigrations = runSchemaMigrations;
@@ -100,10 +104,11 @@ export class PostgresCallStore {
       // come in up to the 2000 limit for history. Rows are keyed by callId when hydrated.
       this.pool.query(
         `(SELECT payload_json, updated_at FROM call_sessions
-            WHERE updated_at >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+            WHERE updated_at >= date_trunc('month', to_timestamp($1::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
          UNION
          (SELECT payload_json, updated_at FROM call_sessions ORDER BY updated_at DESC LIMIT 2000)
-         ORDER BY updated_at DESC`
+         ORDER BY updated_at DESC`,
+        [this.now()]
       ),
       this.pool.query(`SELECT payload_json FROM call_alerts ORDER BY created_at DESC LIMIT 200`),
       this.pool.query(`SELECT payload_json FROM call_completions ORDER BY logged_at DESC LIMIT 2000`)
@@ -134,11 +139,11 @@ export class PostgresCallStore {
     await this.init();
     await this.pool.query(
       `INSERT INTO call_sessions (call_id, room_name, caller_id, callee_id, call_type, status, payload_json, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, to_timestamp($8::double precision/1000))
        ON CONFLICT (call_id) DO UPDATE SET
          status = EXCLUDED.status,
          payload_json = EXCLUDED.payload_json,
-         updated_at = NOW()`,
+         updated_at = to_timestamp($8::double precision/1000)`,
       [
         call.callId,
         call.roomName,
@@ -146,7 +151,8 @@ export class PostgresCallStore {
         call.calleeId,
         call.callType,
         call.status,
-        JSON.stringify(call)
+        JSON.stringify(call),
+        this.now()
       ]
     );
   }

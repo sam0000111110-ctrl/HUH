@@ -575,7 +575,7 @@ export function createCallServer({
         if (!resolvedCallStore) {
           const pgPool = await getPool();
           resolvedCallStore = pgPool
-            ? new PostgresCallStore({ pool: pgPool })
+            ? new PostgresCallStore({ pool: pgPool, ...(nowProvider ? { nowProvider } : {}) })
             : new MemoryCallStore({ dataFile });
         }
         await resolvedCallStore.init();
