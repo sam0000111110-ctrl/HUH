@@ -85,6 +85,12 @@ interface FriendsApi {
                 .addInterceptor(appCheck)
                 .addInterceptor(logger)
                 .noticeRevokedSessions()
+                // Never resend a friend action on its own. The route here that a repeat breaks is
+                // `api/friends/accept`: once the request is no longer pending it answers 409
+                // FRIEND_REQUEST_NOT_FOUND, so a resent accept tells the user their acceptance
+                // failed when it worked. OkHttp's default is true, which is what this line stops;
+                // requests, block and remove each tolerate the repeat.
+                .retryOnConnectionFailure(false)
                 .build()
         }
     }
