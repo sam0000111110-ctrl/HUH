@@ -270,6 +270,10 @@ let unparsedCitations = 0;
 let bareContinuations = 0;
 let bareUnresolved = 0;
 let bareFailures = 0;
+// A symbol miss on a continuation is reported and counted here, not failed: the identifier rule is
+// row-scoped, and a row names a dozen symbols across several files, so it cannot speak to one
+// inherited address. The facts a continuation can be held to - out of range, blank, file gone - fail.
+let bareSymbolReported = 0;
 let fullFailures = 0;
 const unresolvedBare = [];
 const bareReport = [];
@@ -339,7 +343,14 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     if (windowed && !bare) windowOnlyPasses += 1;
     return;
   }
-  if (!bare) strictFailures += 1;
+  if (bare) {
+    bareSymbolReported += 1;
+    const winFrom = Math.max(1, start - WINDOW);
+    const winTo = Math.min(lastLine, end + WINDOW);
+    bareReport.push(`${at} ${label}: ${resolved.file}:${winFrom}-${winTo} mentions none of ${wanted.slice(0, 6).join(', ')} - reported, not failed: the row-scoped symbol rule cannot speak to a continuation`);
+    return;
+  }
+  strictFailures += 1;
   failingKeys.push(key);
   const from = Math.max(1, start - WINDOW);
   const to = Math.min(lastLine, end + WINDOW);
@@ -588,8 +599,9 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(problem);
   console.error(
     `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
-    `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file and ${bareFailures} of those are wrong, ` +
-    `and ${bareUnresolved} name no path earlier on their line so nothing was checked.`
+    `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file, ${bareFailures} of those are wrong and ` +
+    `${bareUnresolved} name no path earlier on their line so nothing was checked; ${bareSymbolReported} more carry none of the row's identifiers ` +
+    `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.`
   );
   process.exit(1);
 }
@@ -604,7 +616,8 @@ console.log(
   (sharedKeys > 0 ? `, ${sharedKeys} of them excusing more than one citation (the worst ${worstShare})` : '') + '. ' +
   `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
   `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
-  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked. ` +
+  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
+  `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
