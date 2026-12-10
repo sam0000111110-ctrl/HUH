@@ -896,6 +896,13 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
           .map((a) => ({ created_at: new Date(clock).toISOString() }));
         return { rowCount: rows.length, rows };
       }
+      // The provider-attempt bound counts its own action on its own short window, filtered by account.
+      if (q.startsWith("SELECT created_at FROM audit_logs WHERE action = 'AGE_PROVIDER_ATTEMPT'")) {
+        const rows = db.audits
+          .filter((a2) => a2.action === 'AGE_PROVIDER_ATTEMPT' && a2.target_id === params[0])
+          .map(() => ({ created_at: new Date(clock).toISOString() }));
+        return { rowCount: rows.length, rows };
+      }
       // The real SQL for these two runs against PostgreSQL in auditAdversarialMoney.test.js; this shim
       // only has to keep the query order the store expects.
       if (q.startsWith('SELECT pg_advisory_xact_lock')) return { rowCount: 1, rows: [] };

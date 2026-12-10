@@ -1680,8 +1680,16 @@ export function createCallServer({
         } catch (err) {
           // The submission under 18 is what sets the lock, and the lock has to reach the document the
           // rules read before the answer goes back: the next thing this account does is try again,
-          // and a rule that has not heard about the lock would let it through.
-          if (err?.code === 'UNDERAGE_FORBIDDEN') await mirrorUnderageLock(user.uid);
+          // and a rule that has not heard about the lock would let it through. A provider that throws
+          // is the other way this path changes the lock: the clear in phase 1 has already landed, so
+          // the ledger says unlocked while the document still says locked, and nothing else would ever
+          // reconcile the two. So mirror the ledger's own answer, not a guess about the error code.
+          // The mirror cannot change the answer: it is best-effort, and the rethrow is last.
+          const gateAfterFailure = await activeLedger.getUserGateState(user.uid).catch(() => null);
+          await mirrorUnderageLock(
+            user.uid,
+            gateAfterFailure?.user ? gateAfterFailure.user.underageLocked : err?.code === 'UNDERAGE_FORBIDDEN'
+          ).catch(() => null);
           throw err;
         }
         // A document that predates the field is refused by the age rule, and nothing else would ever
