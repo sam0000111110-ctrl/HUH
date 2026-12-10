@@ -3,12 +3,13 @@
 // catalog it happened to load at boot.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 
-test('a gift price changed by one instance is what another instance prices', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
+test('a gift price changed by one instance is what another instance prices', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_gift_${process.pid}_${Date.now().toString(36)}`;
@@ -63,11 +64,11 @@ test('a gift price changed by one instance is what another instance prices', { s
 // then deletes and writes its own rows. Run with the LOCK line removed, this test fails every time;
 // the previous version of it started both saves on a cold pool and passed 5 runs out of 5 with the
 // bug present, which is why it is written this way.
-test('two concurrent replaces leave one of the two catalogs, not a mixture', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
+test('two concurrent replaces leave one of the two catalogs, not a mixture', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_giftrace_${process.pid}_${Date.now().toString(36)}`;

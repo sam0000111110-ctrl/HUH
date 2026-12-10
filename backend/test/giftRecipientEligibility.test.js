@@ -6,6 +6,7 @@ process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLedgerStore, MemoryLedgerStore, COINS_PER_USD } from '../src/ledgerStore.js';
+import { ensureTestReviewer } from './helpers/ledgerAdminRoles.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -56,7 +57,7 @@ for (const [label, makeStore] of [
     const store = await makeStore();
     const sender = await fundedSender(store);
     const host = await adult(store, uid('gb'));
-    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
+    await ensureTestReviewer(store, 'audit_admin');
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: host, status: 'BANNED', reason: 'policy' });
     const before = await balanceOf(store, sender);
 
@@ -73,7 +74,7 @@ for (const [label, makeStore] of [
     const store = await makeStore();
     const sender = await fundedSender(store);
     const host = await adult(store, uid('gs2'));
-    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
+    await ensureTestReviewer(store, 'audit_admin');
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: host, status: 'SUSPENDED', reason: 'review' });
 
     await assert.rejects(

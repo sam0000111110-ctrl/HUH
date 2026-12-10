@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 
 // Real wall-clock times, because the mark is written with Date.now(): the old token authenticated a
 // minute ago, the fresh one a minute from now.
@@ -104,12 +105,12 @@ test('with the flag off, signing out changes nothing a client would notice', asy
 
 // The database half, because the memory store is a double: the mark has to survive a round trip
 // through the column and come back on the gate the route reads.
-test('the mark is written to the database and read back on the gate', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 120_000 }, async () => {
+test('the mark is written to the database and read back on the gate', { skip: pgSkipReason(), timeout: 120_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
   const { closePoolAndDropDatabase } = await import('./helpers/pgTeardown.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_session_${process.pid}_${Date.now().toString(36)}`;

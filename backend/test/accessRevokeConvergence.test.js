@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
-import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+import { ensureTestReviewer, seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 
 function startServer({ failFirstWrite = true, failAlways = false, failDeleteOnce = false } = {}) {
   const attempts = [];
@@ -153,12 +154,12 @@ test('a bridge that keeps failing is retried once a minute, not once a request',
 
 // The other half: the flag is a column, not process memory, so a restart cannot lose a mark the rules
 // depend on. Read back through the same gate call the request path uses.
-test('the pending flag is a column: Postgres stores it and clears it', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
+test('the pending flag is a column: Postgres stores it and clears it', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
   const { closePoolAndDropDatabase } = await import('./helpers/pgTeardown.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_conv_${process.pid}_${Date.now().toString(36)}`;
@@ -196,12 +197,12 @@ test('the pending flag is a column: Postgres stores it and clears it', { skip: p
 // mark on the account's next authenticated request. The listener half is the rules file's job
 // (rules.report23.test.js case 4): a mark on the document cuts an open listener; this proves the
 // mark gets there after the write that was supposed to write it failed.
-test('the flag survives a restart: a second process over the same database lands the mark', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
+test('the flag survives a restart: a second process over the same database lands the mark', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
   const { closePoolAndDropDatabase } = await import('./helpers/pgTeardown.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_restart_${process.pid}_${Date.now().toString(36)}`;
@@ -218,7 +219,7 @@ test('the flag survives a restart: a second process over the same database lands
     await first.ensureUser({ uid: 'target_1', displayName: 'Target', email: 't@huh.app' });
     // The reviewer is created here, not by the status change: a status change reads its reviewer
     // and refuses an unknown one, so a test that leaned on the old ensure was leaning on the defect.
-    await first.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'admin@huh.app' });
+    await ensureTestReviewer(first, 'admin_1');
     await first.setUserStatus({ reviewerUid: 'admin_1', targetUid: 'target_1', status: 'BANNED', reason: 'abuse' });
     // What the ban's failed Firestore write left behind.
     await first.markAccessRevokePending({ uid: 'target_1', atMs: Date.now() });

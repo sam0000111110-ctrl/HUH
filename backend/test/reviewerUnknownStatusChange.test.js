@@ -116,6 +116,23 @@ test('memory: an unknown reviewer on a status change is USER_NOT_FOUND, and leav
   assert.equal(store.users.get('target_1').status, 'ACTIVE', 'and must not change the target');
 });
 
+test('memory: the closed set is a name, not a prefix - a near miss is USER_NOT_FOUND', async () => {
+  const store = new MemoryLedgerStore({ env });
+  await store.ensureUser({ uid: 'target_1', displayName: 'Target' });
+
+  // The set holds one exact string. A widening to a prefix, or to 'system', would still pass every
+  // other test in this file, because they pin the real name and never probe a near miss.
+  for (const near of ['system_report_threshold2', 'system_report', 'system']) {
+    await assert.rejects(
+      () => store.setUserStatus({ reviewerUid: near, targetUid: 'target_1', status: 'BANNED' }),
+      (e) => e.code === 'USER_NOT_FOUND' && e.statusCode === 404,
+      `${near} is not the name in the set, so it is read like any other reviewer and refused`
+    );
+    assert.equal(store.users.has(near), false, `${near} must not be created`);
+  }
+  assert.equal(store.users.get('target_1').status, 'ACTIVE', 'and no near miss changed the target');
+});
+
 test('memory: a moderator with an account still bans', async () => {
   const store = new MemoryLedgerStore({ env });
   await store.ensureUser({ uid: 'mod_1', displayName: 'Mod' });
@@ -207,6 +224,23 @@ test('postgres: a real database refuses the ghost reviewer and writes no row for
   assert.equal(ghostRows.rows[0].n, 0, 'the refusal leaves no account behind');
   const targetRows = await store.pool.query(`SELECT status FROM users WHERE uid = $1`, [target]);
   assert.equal(targetRows.rows[0].status, 'ACTIVE', 'and does not change the target');
+});
+
+test('postgres: the closed set is a name, not a prefix - a near miss is USER_NOT_FOUND', { skip }, async () => {
+  const store = await createLedgerStore(env);
+  const target = uid('near_miss_target');
+  await store.ensureUser({ uid: target, displayName: 'Target' });
+
+  const near = 'system_report_threshold2';
+  await assert.rejects(
+    () => store.setUserStatus({ reviewerUid: near, targetUid: target, status: 'BANNED' }),
+    (e) => e.code === 'USER_NOT_FOUND' && e.statusCode === 404,
+    'the database answers a near miss the way the memory store does'
+  );
+  const nearRows = await store.pool.query(`SELECT count(*)::int AS n FROM users WHERE uid = $1`, [near]);
+  assert.equal(nearRows.rows[0].n, 0, 'and writes no account for it');
+  const targetRows = await store.pool.query(`SELECT status FROM users WHERE uid = $1`, [target]);
+  assert.equal(targetRows.rows[0].status, 'ACTIVE');
 });
 
 test('postgres: a real moderator still bans, and the threshold bans without an account', { skip }, async () => {
