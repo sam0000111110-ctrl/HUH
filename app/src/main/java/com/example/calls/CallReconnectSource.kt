@@ -3,6 +3,7 @@ package com.example.calls
 import android.util.Log
 import com.example.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import org.json.JSONObject
 import retrofit2.Response
@@ -24,13 +25,26 @@ import retrofit2.Response
 object CallReconnectSource {
   private const val TAG = "CallReconnectSource"
 
-  suspend fun fetch(callId: String): CallReconnectResult {
+  /**
+   * A fresh token for [callId], or the reason there is none.
+   *
+   * [backendUrl] and [idTokenProvider] are parameters so a test can drive this path without a
+   * device: the defaults are what production uses. Nothing here throws except a cancellation, see
+   * the catch below.
+   */
+  suspend fun fetch(
+    callId: String,
+    backendUrl: String = BuildConfig.CALL_BACKEND_URL,
+    idTokenProvider: suspend () -> String? = {
+      FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+    }
+  ): CallReconnectResult {
     if (callId.isBlank()) return CallReconnectResult.Refused(null)
-    val baseUrl = BuildConfig.CALL_BACKEND_URL.trim()
+    val baseUrl = backendUrl.trim()
     val allowed = baseUrl.startsWith("https://") || (BuildConfig.DEBUG && baseUrl.startsWith("http://"))
     if (!allowed) return CallReconnectResult.Refused(null)
     return try {
-      val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+      val idToken = idTokenProvider()
       if (idToken.isNullOrBlank()) return CallReconnectResult.Refused(null)
       val response = CallBackendApi.create(baseUrl).getReconnectToken("Bearer $idToken", callId)
       val body = response.body()
@@ -40,6 +54,11 @@ object CallReconnectSource {
         return CallReconnectResult.Refused(code)
       }
       CallReconnectResult.Token(body.livekitUrl, body.token)
+    } catch (c: CancellationException) {
+      // The caller's scope is gone. That is not a failed token read, and answering Refused here
+      // tells a screen that no longer exists that the rejoin was refused, while the job keeps
+      // running instead of stopping. Rethrown so the scope ends where it was cancelled.
+      throw c
     } catch (t: Throwable) {
       Log.w(TAG, "reconnect token failed for $callId: ${t.message}")
       CallReconnectResult.Refused(null)

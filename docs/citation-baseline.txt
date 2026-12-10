@@ -35,7 +35,7 @@ docs/FINDINGS_INDEX.md|Models.kt:307-309|CountryFilterItem,MatchChatType,MatchPr
 docs/FINDINGS_INDEX.md|UserProfileScreen.kt:1217-1218|assertDoesNotExist,testTag
 docs/FINDINGS_INDEX.md|UserProfileScreen.kt:1285-1286|assertDoesNotExist,testTag
 docs/FINDINGS_INDEX.md|ai/AiTranslationService.kt:44-63|aiTranslationModel
-docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallReconnectSource.kt:27|CALL_ALREADY_ENDED,CALL_NOT_FOUND,CallReconnectControllerTest,Disconnected,LiveConnectionRules,LiveConnectionState,LiveConnectionStateTest,STREAM_ENDED,STREAM_NOT_FOUND,android,canRetry,connectionState
+docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallReconnectSource.kt:51-54|CALL_ALREADY_ENDED,CALL_NOT_FOUND,CallReconnectControllerTest,Disconnected,LiveConnectionRules,LiveConnectionState,LiveConnectionStateTest,STREAM_ENDED,STREAM_NOT_FOUND,android,canRetry,connectionState
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallRecoveryLadder.kt:17-19|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/model/Models.kt:307-309|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1446-1449|ALREADY_REFUNDED,BUYER_DELETED,Boolean,PAID_MEDIA_REFUND_MESSAGES,PaidMediaRefundOutcome,REFUSED,_existingMediaRefundSync,_existingMediaRefundTx,_refundOneBuyerSync,_refundOneBuyerTx,alreadyRefundedCoins,complete,false,paid,purchase,refundEligibility,refundedCoins,retryOnConnectionFailure,revocation,revoked,status,vm_refund_already_returned
@@ -141,14 +141,12 @@ docs/account-deletion.md|UserProfileSettingsCards.kt:571|btn_delete_account_acti
 docs/account-deletion.md|UserProfileSettingsCards.kt:639|up_delete_confirm_body,up_delete_confirm_title,up_delete_yes
 docs/call-reliability/FLAG_AUDIT.md|AyerFirebaseMessagingService.kt:69|CallPrewarm,startupSpeed
 docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:1967|CallPrewarm,startupSpeed
-docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:1998|graceHangup
 docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:2045|honestConnected
 docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:2144|interruptions
 docs/call-reliability/FLAG_AUDIT.md|CallForegroundService.kt:99|CallSurvivalPolicy,offerBatteryExemption,osSurvival
 docs/call-reliability/FLAG_AUDIT.md|backend/src/callStateMachine.js:79|stateMachine
 docs/call-reliability/FLAG_AUDIT.md|backend/src/server.js:357|admissionControl
 docs/call-reliability/FLAG_AUDIT.md|backend/src/server.js:365|incomingCallUi
-docs/call-reliability/FLAG_AUDIT.md|backend/src/server.js:621|graceHangup
 docs/legal/data-safety-answer-sheet.md|backend/src/accountAuthDeletion.js:44|accounts,delete,deleteAuthUserForDeletedAccount
 docs/legal/data-safety-answer-sheet.md|backend/src/firebaseAdminBridge.js:587|accounts,delete,deleteAuthUserForDeletedAccount
 docs/legal/data-safety-answer-sheet.md|backend/src/moderationService.js:127|MODERATION_PROVIDER,resolveModerationProvider
