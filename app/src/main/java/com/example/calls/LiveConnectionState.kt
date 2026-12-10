@@ -223,6 +223,22 @@ object LiveConnectionRules {
         detail = message
     )
 
+    /**
+     * The state a join that threw leaves behind.
+     *
+     * Its own factory rather than [disconnected] because the reason is known here and is not the one
+     * the message would classify as: the join itself failed, which is what a person needs to read,
+     * and `canRetry` is still decided by whether this connection was given a way back. Both engine
+     * sites that used to build this state inline go through here, so a change to the rule reaches
+     * them instead of stopping at the factories.
+     */
+    fun joinFailed(message: String?, hasRejoin: Boolean): LiveConnectionState.Disconnected =
+        LiveConnectionState.Disconnected(
+            LiveDisconnectReason.CONNECT_FAILED,
+            canRetry = hasRejoin,
+            detail = message
+        )
+
     /** The state when a join has not completed inside [CONNECT_TIMEOUT_MS]. */
     fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
         LiveConnectionState.Disconnected(LiveDisconnectReason.CONNECT_TIMEOUT, canRetry = hasRejoin)

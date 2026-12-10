@@ -355,11 +355,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
             disconnect()
-            _connectionState.value = LiveConnectionState.Disconnected(
-                LiveDisconnectReason.CONNECT_FAILED,
-                canRetry = lastRejoin != null,
-                detail = t.message
-            )
+            _connectionState.value = LiveConnectionRules.joinFailed(t.message, lastRejoin != null)
             onDisconnected(t.message)
             false
         }
@@ -390,11 +386,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             true
         } catch (t: Throwable) {
             Log.w(TAG, "rejoin failed: ${t.message}")
-            _connectionState.value = LiveConnectionState.Disconnected(
-                LiveConnectionRules.classifyDisconnect(t.message),
-                canRetry = lastRejoin != null,
-                detail = t.message
-            )
+            _connectionState.value = LiveConnectionRules.disconnected(t.message, null, lastRejoin != null)
             false
         }
     }

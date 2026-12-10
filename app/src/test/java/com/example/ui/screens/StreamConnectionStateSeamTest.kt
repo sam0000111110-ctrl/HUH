@@ -12,15 +12,17 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The screen reads the engine's connection state itself, not a copy of it.
+ * One link of the seam, and only one: the engine's state is the ViewModel's state.
  *
- * `StreamConnectionCard` renders whatever it is handed, so a card test alone cannot catch a screen
- * that hands it something derived from its own `isStreaming` flag - that was the bug. This is the
- * seam: `streamConnectionState` has to be the engine's own `StateFlow`, so there is no second value
- * that can say "connected" while the room is gone, or "connecting" for ever.
+ * The seam has two links. `engine -> ViewModel` is pinned here: `streamConnectionState` must be the
+ * engine's own `StateFlow`, so there is no second value that can say "connected" while the room is
+ * gone. `ViewModel -> screen` is NOT pinned by this test or by the card test: `LiveStreamScreen`
+ * reads the flow and hands it to `LiveRoomViewer`, and an edit that handed the viewer something
+ * derived from `isStreaming` again would keep both tests green. Closing that needs a screen-level
+ * test that renders `LiveStreamScreen` with a stubbed engine state, which this does not do.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class StreamConnectionStateSeamTest {
 
     @Test

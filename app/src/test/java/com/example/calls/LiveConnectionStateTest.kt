@@ -229,4 +229,30 @@ class LiveConnectionStateTest {
         assertEquals(LiveDisconnectReason.NETWORK_LOST, state.reason)
         assertTrue(state.canRetry)
     }
+
+    @Test
+    fun `the engine's own disconnects take canRetry from the rule, not from the call site`() {
+        // Both states the engine builds itself used to pass `canRetry = lastRejoin != null` inline,
+        // which agreed with the factories by accident. They go through the factories now, and this
+        // is what pins the agreement: the reason a join failed is CONNECT_FAILED whatever the
+        // message says, and the button follows the rejoin closure and nothing else.
+        val joinFailed = LiveConnectionRules.joinFailed("boom", hasRejoin = true)
+        assertEquals(LiveDisconnectReason.CONNECT_FAILED, joinFailed.reason)
+        assertTrue(LiveConnectionRules.canRetry(joinFailed))
+
+        val joinFailedNoWayBack = LiveConnectionRules.joinFailed("token expired", hasRejoin = false)
+        assertEquals(LiveDisconnectReason.CONNECT_FAILED, joinFailedNoWayBack.reason)
+        assertFalse(LiveConnectionRules.canRetry(joinFailedNoWayBack))
+
+        val rejoinFailed = LiveConnectionRules.disconnected("boom", null, hasRejoin = true)
+        assertTrue(LiveConnectionRules.canRetry(rejoinFailed))
+        assertFalse(LiveConnectionRules.canRetry(LiveConnectionRules.disconnected("boom", null, hasRejoin = false)))
+
+        // A stream the server ended is over on purpose even when a way back exists.
+        assertFalse(
+            LiveConnectionRules.canRetry(
+                LiveConnectionRules.disconnected("boom", "STREAM_ENDED", hasRejoin = true)
+            )
+        )
+    }
 }
