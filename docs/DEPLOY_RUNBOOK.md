@@ -68,7 +68,7 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 ### 1f. The second admin account, before the first payout
 
-The two-person rule on payouts refuses a request its own owner reviews (`403 SELF_APPROVAL_FORBIDDEN`, `backend/src/ledgerStore.js:3297` memory and `:8005` Postgres), so one admin account cannot approve and pay anything it requested itself. With a single admin, every payout waits for a second identity that does not exist. This is a deploy step, not a code change, and it needs no flag: nothing is granted until a real uid is filled in.
+The two-person rule on payouts refuses a request its own owner reviews (`403 SELF_APPROVAL_FORBIDDEN`, `backend/src/ledgerStore.js:3459` memory and `:8005` Postgres), so one admin account cannot approve and pay anything it requested itself. With a single admin, every payout waits for a second identity that does not exist. This is a deploy step, not a code change, and it needs no flag: nothing is granted until a real uid is filled in.
 
 1. Create the account in the Firebase console. It is an ordinary user account with its own email; it needs no host or agent profile, and nothing on the admin side reads one.
 2. Add one entry to the backend environment and restart:
