@@ -431,6 +431,10 @@ class CallLiveKitEngine(private val appContext: Context) {
         }
         if (_connectionState.value is LiveConnectionState.Connected) return true
         reconnectAttempts += 1
+        // Written before the attempt and not rolled back: a cancelled retry leaves the engine at
+        // `Reconnecting(n)` rather than returning to `Connected`. Harmless while the only caller is
+        // the viewModel scope being cancelled; it matters the day a second caller wraps `retry()`
+        // in `withTimeout`.
         _connectionState.value = LiveConnectionState.Reconnecting(reconnectAttempts)
         // The server's own code on a refusal, when it sent one. A closure that throws or never
         // reaches the server leaves this null, which is a failure worth retrying.
@@ -443,6 +447,12 @@ class CallLiveKitEngine(private val appContext: Context) {
                     false
                 }
             }
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // The retry runs in the caller's scope, so a cancelled screen reaches this catch. That
+            // is not a failed rejoin: answering false here turns the cancellation into a
+            // disconnected state, which is the invented refusal `CallReconnectSource` no longer
+            // makes one frame below.
+            throw c
         } catch (t: Throwable) {
             Log.w(TAG, "retry failed: ${t.message}")
             false

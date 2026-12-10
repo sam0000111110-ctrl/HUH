@@ -461,12 +461,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The screen's retry. It asks the engine, so a retry that has no way back reports the reason it
-     * could not rather than failing silently, and the state the card reads is the same one the
-     * attempt changed.
+     * The screen's retry: it asks the engine, so a retry with no way back reports the reason rather
+     * than failing silently, and the state the card reads is the one the attempt changed. A
+     * cancellation is rethrown, not caught, so the engine's rethrow reaches the cancelled scope.
      */
     fun retryStreamConnection() {
-        viewModelScope.launch { runCatching { callLiveKitEngine.retry() } }
+        viewModelScope.launch { runCatching { callLiveKitEngine.retry() }.rethrowCancellation() }
     }
     // Samples the broadcaster's own video for the moderation provider. Idle unless a
     // live stream is being hosted.
@@ -4350,3 +4350,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
+
+/**
+ * A cancellation is not a failure, and `runCatching` cannot tell the difference. The engine rethrows
+ * it so a screen that is gone ends its job; a `runCatching` between the two would catch it again and
+ * turn it back into a silent success, which is the swallow this pair of changes exists to close.
+ */
+private fun <T> Result<T>.rethrowCancellation(): Result<T> =
+    onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
