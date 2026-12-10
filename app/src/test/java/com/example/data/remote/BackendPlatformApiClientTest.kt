@@ -13,10 +13,10 @@ import org.robolectric.annotation.Config
  * The platform client must never resend a request on its own.
  *
  * OkHttp's default is `retryOnConnectionFailure = true`, and this client used to inherit it: a
- * `POST /api/payouts/request` whose connection dropped after the server committed was sent again,
- * and the second answer was `409 ACTIVE_PAYOUT_EXISTS` - a failure the host reads as a failed
- * withdrawal while their coins are already reserved and the request is sitting in review (H178).
- * The idempotency key on the route makes a replay harmless; this line stops the client creating one.
+ * `POST` whose connection dropped after the server committed was sent again by the client itself.
+ * A route that carries an idempotency key answers a replay with the first request rather than
+ * doubling it, but that is the route's defence, not the client's: this line is what stops a second
+ * attempt being created at all, on every route this client carries, key or no key (H178).
  *
  * The assertion is on the built client, not on the source text: `clientFor` is the same seam the
  * other four backend clients expose, so a refactor that keeps the behaviour keeps this green and a
@@ -32,8 +32,8 @@ class BackendPlatformApiClientTest {
     @Test
     fun `the platform client does not resend a request on its own`() {
         assertFalse(
-            "retryOnConnectionFailure must stay false: a payout POST resent by the client is " +
-                "answered 409 while the coins are already reserved (H178)",
+            "retryOnConnectionFailure must stay false: the client must not create a second " +
+                "attempt of a request on its own (H178)",
             BackendPlatformApi.clientFor(noAttestation).retryOnConnectionFailure
         )
     }

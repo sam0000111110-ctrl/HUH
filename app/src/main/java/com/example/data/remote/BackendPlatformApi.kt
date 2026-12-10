@@ -1539,11 +1539,11 @@ suspend fun setSubAgentCommission(
                 // them reaches the same guard.
                 .noticeRevokedSessions()
                 // Never resend a request on its own. OkHttp's default is true, which re-sends a POST
-                // whose connection dropped, and `POST /api/payouts/request` must not go twice: the
-                // second answer is a 409 the host reads as a failed withdrawal while their coins are
-                // already reserved (H178). The idempotency key on the route makes a replay harmless;
-                // this line is what stops the client creating one, and it is a premise, so
-                // BackendPlatformApiClientTest fails if it is removed or flipped to true.
+                // whose connection dropped, so this line is what keeps the client from creating a
+                // second attempt at all - defence in depth on every route this client carries,
+                // whether or not that route has an idempotency key (H178). It is a premise, so
+                // BackendPlatformApiClientTest fails if it is removed or flipped to true, and that
+                // test asserts the built client rather than the text of this comment.
                 .retryOnConnectionFailure(false)
                 .build()
         }
