@@ -22,6 +22,9 @@ import org.robolectric.annotation.Config
  * test that renders `LiveStreamScreen` with a stubbed engine state, which this does not do.
  */
 @RunWith(AndroidJUnit4::class)
+// 34 rather than 36: it matches the rest of the suite, and `CallScreenTest` already builds an
+// `AyerViewModel` and renders Compose under this config, so the path this test takes is one the
+// repo has run before rather than a new one.
 @Config(sdk = [34])
 class StreamConnectionStateSeamTest {
 

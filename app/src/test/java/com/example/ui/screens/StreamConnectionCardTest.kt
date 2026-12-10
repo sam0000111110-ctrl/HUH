@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  * worth another attempt would render no button.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class StreamConnectionCardTest {
 
     @get:Rule

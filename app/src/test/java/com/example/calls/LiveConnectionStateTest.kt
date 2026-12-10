@@ -231,11 +231,13 @@ class LiveConnectionStateTest {
     }
 
     @Test
-    fun `the engine's own disconnects take canRetry from the rule, not from the call site`() {
-        // Both states the engine builds itself used to pass `canRetry = lastRejoin != null` inline,
-        // which agreed with the factories by accident. They go through the factories now, and this
-        // is what pins the agreement: the reason a join failed is CONNECT_FAILED whatever the
-        // message says, and the button follows the rejoin closure and nothing else.
+    fun `the disconnect factories take canRetry from the rule`() {
+        // This pins the two factories, and nothing else. The engine's call sites - the join failure
+        // in `connect` and the rejoin failure in `reconnectRoom` - are verified by reading them, not
+        // by this test: putting either back to an inline `canRetry = lastRejoin != null` would keep
+        // it green, because nothing here touches `CallLiveKitEngine`. What it does pin is the part
+        // that has to hold once the call sites use them: the reason a join failed is CONNECT_FAILED
+        // whatever the message says, and the button follows the rejoin closure and nothing else.
         val joinFailed = LiveConnectionRules.joinFailed("boom", hasRejoin = true)
         assertEquals(LiveDisconnectReason.CONNECT_FAILED, joinFailed.reason)
         assertTrue(LiveConnectionRules.canRetry(joinFailed))
