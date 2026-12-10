@@ -617,6 +617,8 @@
     <string name="admq_badges_empty_body">फ़ोन से पंजीकृत उपयोगकर्ताओं के नाम, नंबर, प्रसारण घंटे, व्यू और बैज स्तर यहाँ दिखते हैं।</string>
     <string name="admq_no_badge">कोई बैज नहीं</string>
     <string name="admq_phone_line">फ़ोन: %1$s</string>
+        <string name="admq_phone_verified">सत्यापित</string>
+<string name="admq_phone_unverified">असत्यापित</string>
     <string name="admq_broadcast_line">प्रसारण घंटे: %1$s • व्यू: %2$s</string>
     <string name="admq_badge_levels_title">स्ट्रीम बैज स्तर (तुरंत लागू, ऐप अपडेट की ज़रूरत नहीं)</string>
     <string name="admq_badge_levels_body">प्रत्येक स्तर के लिए प्रसारण घंटे और कुल व्यू सेट करें। सीमाएँ बढ़ती होनी चाहिए।</string>

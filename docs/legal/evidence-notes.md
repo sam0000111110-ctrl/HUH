@@ -83,7 +83,7 @@ Each row's evidence is in the Privacy Policy table above. Two rows deserve their
 
 | Row | Evidence |
 |---|---|
-| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `app/src/main/res/values/strings.xml:1661` (`live_moderation_disclosure`) |
+| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:17`, `app/src/main/res/values/strings.xml:1663` (`live_moderation_disclosure`) |
 | Which provider receives the frame | `backend/src/moderationService.js:228` (`resolveModerationProvider`), `:48` (Google Cloud Vision endpoint), the Sightengine and OpenAI providers in the same file |
 | LiveKit is a processor, not a third party | `https://livekit.com/legal/data-processing-addendum` (fetched 8 Dec 2026), section 2.2(a): "Customer is a Controller and appoints LiveKit as a Processor on behalf of Customer to process Customer Content." |
 | LiveKit keeps no call or stream media | same addendum, Schedule 1, the User Content row: "Deleted after delivery, except where required by law, or where Customer enables recording or logging."; `https://livekit.com/security/overview` (fetched 8 Dec 2026): "Media is not persisted on LiveKit servers; it is decrypted in memory to perform forwarding and any opt-in server-side processing (recording, transcription) and then discarded."; no egress or recording code exists in `backend/src` |

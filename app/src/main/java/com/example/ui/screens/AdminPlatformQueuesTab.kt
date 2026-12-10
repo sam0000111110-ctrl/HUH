@@ -76,6 +76,8 @@ import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
+import com.example.ui.text.BadgePhoneMark
+import com.example.ui.text.badgePhoneMark
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -906,7 +908,19 @@ fun AdminPlatformQueuesTab(
                                         fontSize = 13.sp
                                     )
                                 }
-                                Text(stringResource(R.string.admq_phone_line, bu.phoneNumber), color = AyerCyan, fontSize = 12.sp)
+                                // A typed number must not read as a proved one: the badge list is the
+                                // one screen where a super admin reads other people's numbers, and the
+                                // server sends whether the token proved it.
+                                val phoneMark = badgePhoneMark(bu.phoneVerified)
+                                Text(
+                                    stringResource(R.string.admq_phone_line, bu.phoneNumber) + " · " +
+                                        stringResource(
+                                            if (phoneMark == BadgePhoneMark.VERIFIED) R.string.admq_phone_verified
+                                            else R.string.admq_phone_unverified
+                                        ),
+                                    color = if (phoneMark == BadgePhoneMark.VERIFIED) AyerCyan else AyerGold,
+                                    fontSize = 12.sp
+                                )
                                 Text(
                                     stringResource(R.string.admq_broadcast_line, "%,d".format(bu.totalBroadcastSeconds / 3600), "%,d".format(bu.totalViews)),
                                     color = HuhTheme.colors.textSecondary,

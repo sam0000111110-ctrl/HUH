@@ -617,6 +617,8 @@
     <string name="admq_badges_empty_body">Имена и телефоны зарегистрированных пользователей с часами эфира, просмотрами и уровнем значка.</string>
     <string name="admq_no_badge">Без значка</string>
     <string name="admq_phone_line">Телефон: %1$s</string>
+        <string name="admq_phone_verified">Подтверждён</string>
+<string name="admq_phone_unverified">Не подтверждён</string>
     <string name="admq_broadcast_line">Часы эфира: %1$s • Просмотры: %2$s</string>
     <string name="admq_badge_levels_title">Уровни значков (применяются сразу, без обновления приложения)</string>
     <string name="admq_badge_levels_body">Задайте часы эфира и общее число просмотров для каждого уровня. Пороги должны возрастать.</string>
