@@ -10,7 +10,6 @@ docs/CACHE_AND_MONEY.md|server.js:846-850|GATE_CACHE_TTL_MS,freshGate
 docs/CACHE_AND_MONEY.md|server.js:851|GATE_CACHE_TTL_MS,freshGate
 docs/DEPLOY_RUNBOOK.md|app/build.gradle.kts:18|BuildConfig,CALL_BACKEND_URL
 docs/DEPLOY_RUNBOOK.md|backend/sql/schema.sql:534|MEDIA_QUOTA,MODERATION_REPORTS_PER_DAY,PENDING_REVIEW,countReporterReportsToday,moderation_reports_open_media_quota_idx,pool,query,target_user_id
-docs/DEPLOY_RUNBOOK.md|backend/src/ledgerStore.js:3256|ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION,admin_role,users
 docs/DEPLOY_RUNBOOK.md|backend/src/server.js:3143-3156|ADMIN_REAUTH_MAX_AGE_SECONDS,FINANCE_ADMIN,auth_time,reauth,token
 docs/DEPLOY_RUNBOOK.md|backend/src/server.js:4330|process,validateProductionEnv
 docs/DESIGN_SCALE_OUT.md|callEngine.js:95|calls,this
@@ -24,7 +23,6 @@ docs/FINDINGS_INDEX.md|AgenciesScreenTabs.kt:206|AyerViewModel,PayoutUsdRateTest
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:1159|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:1166|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:2818|LiveStreamReport,StreamReportDialogStreamRefTest,streamId
-docs/FINDINGS_INDEX.md|BackendPlatformApi.kt:1195|ACTIVE_PAYOUT_EXISTS,client_request_key,false,idempotencyKey,retryOnConnectionFailure,vm_payout_already_submitted
 docs/FINDINGS_INDEX.md|BackendPlatformApi.kt:807|PUBLIC_SHARE_BASE_URL,_serializeStream,normalizeShareBaseUrl,shareUrl
 docs/FINDINGS_INDEX.md|CallRecoveryLadder.kt:17-19|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
 docs/FINDINGS_INDEX.md|LiveStreamShareSheet.kt:136|PUBLIC_SHARE_BASE_URL,_serializeStream,normalizeShareBaseUrl,shareUrl
@@ -38,7 +36,6 @@ docs/FINDINGS_INDEX.md|ai/AiTranslationService.kt:44-63|aiTranslationModel
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallReconnectSource.kt:51-54|CALL_ALREADY_ENDED,CALL_NOT_FOUND,CallReconnectControllerTest,Disconnected,LiveConnectionRules,LiveConnectionState,LiveConnectionStateTest,STREAM_ENDED,STREAM_NOT_FOUND,android,canRetry,connectionState
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallRecoveryLadder.kt:17-19|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/model/Models.kt:307-309|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
-docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/repository/AyerRepository.kt:1794-1804|ACTIVE_PAYOUT_EXISTS,client_request_key,false,idempotencyKey,retryOnConnectionFailure,vm_payout_already_submitted
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/AyerViewModel.kt:1153-1166|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/AyerViewModel.kt:1219|_areCompatible,calculateMatchCost
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/components/AnimatedViewerCounter.kt:245-254|delay
@@ -56,17 +53,12 @@ docs/FINDINGS_INDEX.md|backend/src/chatMediaViolation.js:13-50|refundPreview
 docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:200|MEDIA_NOT_DELIVERABLE,copyTo,normaliseChatImage,sharp,sniffMediaType
 docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:27|MEDIA_NOT_DELIVERABLE,copyTo,normaliseChatImage,sharp,sniffMediaType
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:2270-2274|EarningsAvailabilityDto,availableEarningsCoins,earningsAvailability,null,reservedPayoutCoins
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:2853|ACTIVE_PAYOUT_EXISTS,client_request_key,false,idempotencyKey,retryOnConnectionFailure,vm_payout_already_submitted
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:333-345|computeExactAgeFromDob
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:3703|min_platform_percent
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:380|AGE_VERIFICATION_REQUIRED,AyerRepository,UNDERAGE_LOCKED,assertAdultVerified,assertUserCanOperate,evaluateDob,handleSecurityErrorResponse
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:458|min_platform_percent
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:4606|ALREADY_REFUNDED,BUYER_DELETED,Boolean,PAID_MEDIA_REFUND_MESSAGES,PaidMediaRefundOutcome,REFUSED,_existingMediaRefundSync,_existingMediaRefundTx,_refundOneBuyerSync,_refundOneBuyerTx,alreadyRefundedCoins,complete,false,paid,purchase,refundEligibility,refundedCoins,retryOnConnectionFailure,revocation,revoked,status,vm_refund_already_returned
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:5320-5323|Number,RETURNING,WHERE,_ensureUserTx,aUpd,free_coins_remaining,host_earnings_coins,points_balance,rUpd,rowCount,rows,sUpd,sendGiftAtomic,users
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:5325|Number,RETURNING,WHERE,_ensureUserTx,aUpd,free_coins_remaining,host_earnings_coins,points_balance,rUpd,rowCount,rows,sUpd,sendGiftAtomic,users
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:536-540|age_suspended_body,assertAccountActive,assertAdultVerified
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:5837|ACCOUNT_DELETED,AGENCIES_ENABLED,AUDIT_PG_URL,_ensureUserSync,_mapUser,_publicUser,accessRevokedAtMs,accountDeleted,assertAccountActive,assignHostToSubAgent,backendUser,canEnterApp,deletedAt,deleted_at,gateState,markAccessRevoked,money,postgres,status,user,userProfile,users
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:9168|ALREADY_REFUNDED,BUYER_DELETED,Boolean,PAID_MEDIA_REFUND_MESSAGES,PaidMediaRefundOutcome,REFUSED,_existingMediaRefundSync,_existingMediaRefundTx,_refundOneBuyerSync,_refundOneBuyerTx,alreadyRefundedCoins,complete,false,paid,purchase,refundEligibility,refundedCoins,retryOnConnectionFailure,revocation,revoked,status,vm_refund_already_returned
 docs/FINDINGS_INDEX.md|backend/src/paidMediaRefundRevoke.js:58-60|PaidMediaRefundOutcome,PaidMediaRefundResponseDto,revocation,revocationComplete,revocationError,vm_refund_revocation_incomplete
 docs/FINDINGS_INDEX.md|backend/src/paidVideo.js:31|resolveVideoConfig
 docs/FINDINGS_INDEX.md|backend/src/pricingCatalog.js:12|GENDER_FILTER_SURCHARGE_COINS,MATCH_FILTER_SURCHARGE
@@ -78,7 +70,6 @@ docs/FINDINGS_INDEX.md|backend/src/routes/wallet.js:109|ALREADY_REFUNDED,BUYER_D
 docs/FINDINGS_INDEX.md|backend/src/routes/wallet.js:202-220|resolveVideoConfig
 docs/FINDINGS_INDEX.md|backend/src/routes/wallet.js:35-49|PaidMediaRefundOutcome,PaidMediaRefundResponseDto,revocation,revocationComplete,revocationError,vm_refund_revocation_incomplete
 docs/FINDINGS_INDEX.md|backend/src/server.js:1284|ACCOUNT_DELETED,AGENCIES_ENABLED,AUDIT_PG_URL,_ensureUserSync,_mapUser,_publicUser,accessRevokedAtMs,accountDeleted,assertAccountActive,assignHostToSubAgent,backendUser,canEnterApp,deletedAt,deleted_at,gateState,markAccessRevoked,money,postgres,status,user,userProfile,users
-docs/FINDINGS_INDEX.md|backend/src/server.js:1440-1456|ACTIVE_PAYOUT_EXISTS,client_request_key,false,idempotencyKey,retryOnConnectionFailure,vm_payout_already_submitted
 docs/FINDINGS_INDEX.md|backend/src/server.js:1690-1700|ACCOUNT_MODERATION_SAMPLE_CAP_REACHED,LOCAL_HEURISTIC_CLEAN,NO_IMAGE_PAYLOAD,PENDING_MANUAL_REVIEW,account_cap,budget_cap,countedAsCoverage,coverageReason,framesReceived,heuristic_local,lastModerationSampleWithin,manual_fallback,moderation_daily_usage_by_user,no_payload,noteModerationSample,null,provider_error,sampleIntervalSeconds,unverified_key_unset
 docs/FINDINGS_INDEX.md|backend/src/server.js:1703-1710|CallPrewarmResponseDto,expiresAtMs,issue,livekitUrl,prewarmCall,token
 docs/FINDINGS_INDEX.md|backend/src/server.js:2866|AUDIT_LOGS_READ,console,heldCoins,ledger_reconciliation_drift_total,play_reconcile_failed_total,pointsBalance,reconcileLedgerSnapshot,reservedPayoutCoins,warn
