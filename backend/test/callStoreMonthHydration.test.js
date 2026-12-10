@@ -59,7 +59,7 @@ async function seed(pool) {
 }
 
 test('every call of the current month is loaded, not only the newest 2,000', { skip: skipMonth }, async () => {
-  const pool = new pg.Pool({ connectionString: URL, max: 2 });
+  const pool = new pg.Pool({ connectionString: URL, max: 1 });
   try {
     const store = new PostgresCallStore({ pool });
     await store.init();
