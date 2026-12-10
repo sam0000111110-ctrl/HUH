@@ -1201,7 +1201,10 @@ export class MemoryLedgerStore {
         bankName: reqItem.bankName,
         ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey)
       }),
-      displayName: reqItem.displayName,
+      // The name at read time, not the one the row was written with: the operator's question is
+      // "who am I paying", and a name frozen at request time goes stale the moment it is corrected.
+      // The Postgres reads answer the same way, by joining users.
+      displayName: this.users.get(reqItem.uid)?.displayName || '',
       amountCoins: reqItem.amountCoins,
       usdEquivalentCents: reqItem.usdEquivalentCents,
       payoutMethod: reqItem.payoutMethod,
@@ -1211,6 +1214,10 @@ export class MemoryLedgerStore {
       ibanMasked: masked,
       fromSubAgentsCoins: reqItem.fromSubAgentsCoins,
       fromHostCoins: reqItem.fromHostCoins,
+      // A payout reservation never takes from the free pool, so this is 0 here, and the Postgres
+      // column has the same default and nothing writes it either. Both shapes return it, so a
+      // parity test cannot "find" a difference in whichever store it happened to hit first.
+      freeCoinsHeld: Number(reqItem.freeCoinsHeld || 0),
       earliestReviewAtMs: reqItem.earliestReviewAtMs,
       status: reqItem.status,
       reviewerUid: reqItem.reviewerUid,
@@ -6674,6 +6681,9 @@ export class PostgresLedgerStore {
       earliestReviewAtMs: r.earliest_review_at ? new Date(r.earliest_review_at).getTime() : (this.now() + this.payoutHoldMs),
       status: r.status,
       reviewerUid: r.reviewer_uid || null,
+      // approved_by is recorded on the row and this mapper dropped it, so the admin row shape
+      // depended on which store was live. A recorded fact is returned, not filtered by the view.
+      approvedByUid: r.approved_by || null,
       reviewerNote: r.reviewer_note || null,
       paymentReference: r.payment_reference || null,
       createdAtMs: r.created_at ? new Date(r.created_at).getTime() : this.now(),
@@ -9422,7 +9432,7 @@ export class PostgresLedgerStore {
     }
     const clientKey = idempotencyKey ? String(idempotencyKey) : null;
     const replay = async (q) => {
-      const prior = await q(`SELECT * FROM payout_requests WHERE uid = $1 AND client_request_key = $2 LIMIT 1`, [uid, clientKey]);
+      const prior = await q(`SELECT *, (SELECT display_name FROM users WHERE users.uid = payout_requests.uid) AS display_name FROM payout_requests WHERE uid = $1 AND client_request_key = $2 LIMIT 1`, [uid, clientKey]);
       if (prior.rowCount === 0) return null;
       const row = prior.rows[0];
       assertSamePayoutAttempt({
@@ -9550,7 +9560,8 @@ export class PostgresLedgerStore {
 
       const ins = await c.query(
         `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name, iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins, earliest_review_at, status, client_request_key)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING_REVIEW',$13) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING_REVIEW',$13)
+         RETURNING *, (SELECT display_name FROM users WHERE users.uid = payout_requests.uid) AS display_name`,
         [reqId, uid, coins, usdCents, payoutMethod, String(bankAccountHolder).trim(), String(bankName).trim(), encryptedIban, masked, fromSub, rem, earliestIso, clientKey]
       );
 
@@ -9661,7 +9672,13 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       const norm = String(decision || '').toUpperCase();
       if (!['APPROVED', 'PAID', 'REJECTED'].includes(norm)) throw new CallEngineError('INVALID_DECISION', 'قرار غير صالح', 400);
-      const rRes = await c.query(`SELECT * FROM payout_requests WHERE id = $1 FOR UPDATE`, [requestId]);
+      // The requester's current name travels with the row, LEFT so a payout whose requester row is
+      // gone still comes back, and FOR UPDATE OF p because Postgres refuses FOR UPDATE on the
+      // nullable side of an outer join.
+      const rRes = await c.query(
+        `SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 FOR UPDATE OF p`,
+        [requestId]
+      );
       if (rRes.rowCount === 0) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
       const reqRow = rRes.rows[0];
       const requesterState = await c.query(`SELECT deleted_at FROM users WHERE uid = $1`, [reqRow.uid]);
@@ -9920,6 +9937,7 @@ export class PostgresLedgerStore {
       );
       const wRes = await c.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [reqRow.uid]);
       upd.rows[0].deleted_at = reqRow.deleted_at;
+      upd.rows[0].display_name = reqRow.display_name ?? '';
       return { request: this._mapPayoutRequest(upd.rows[0]), wallet: this._mapWallet(wRes.rows[0]) };
     });
   }
@@ -9931,7 +9949,7 @@ export class PostgresLedgerStore {
   async cancelPayoutRequest({ uid, requestId }) {
     return this._withTx(async (c) => {
       const rRes = await c.query(
-        `SELECT * FROM payout_requests WHERE id = $1 AND uid = $2 FOR UPDATE`,
+        `SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 AND p.uid = $2 FOR UPDATE OF p`,
         [requestId, uid]
       );
       if (rRes.rowCount === 0) throw new CallEngineError('PAYOUT_NOT_FOUND', 'طلب السحب غير موجود', 404);
@@ -9994,6 +10012,7 @@ export class PostgresLedgerStore {
         [uid, String(requestId), JSON.stringify({ uid, amountCoins: restore })]
       );
 
+      upd.rows[0].display_name = reqRow.display_name ?? '';
       return { request: this._mapPayoutRequest(upd.rows[0]), wallet: wAfter };
     });
   }

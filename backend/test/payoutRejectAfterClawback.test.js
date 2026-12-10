@@ -88,7 +88,7 @@ test('the Postgres reject restores what the request holds, not the split it was 
     async query(q, params = []) {
       const sql = String(q).trim();
       if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
-      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1')) return { rowCount: 1, rows: [{ ...requestRow }] };
+      if (sql.startsWith('SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1')) return { rowCount: 1, rows: [{ ...requestRow }] };
       if (sql.startsWith('SELECT deleted_at FROM users')) return { rowCount: 1, rows: [{ deleted_at: null }] };
       if (sql.startsWith('SELECT debt_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ debt_coins: 0 }] };
       if (sql.startsWith('SELECT * FROM wallet_accounts')) return { rowCount: 1, rows: [{ ...walletRow }] };

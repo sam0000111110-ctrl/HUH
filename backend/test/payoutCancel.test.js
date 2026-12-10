@@ -177,7 +177,7 @@ test('the Postgres twin restores the held amount and stamps cancelled_at', async
     async query(q, params = []) {
       const sql = String(q).trim();
       if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
-      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) {
+      if (sql.startsWith('SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 AND p.uid = $2')) {
         return params[1] === 'host_pg' ? { rowCount: 1, rows: [{ ...requestRow }] } : { rowCount: 0, rows: [] };
       }
       if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) {
@@ -279,7 +279,7 @@ test('a missing wallet is a plain refusal, not a crash in the mapper', async () 
     async query(q, params = []) {
       const sql = String(q).trim();
       if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
-      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) {
+      if (sql.startsWith('SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 AND p.uid = $2')) {
         return { rowCount: 1, rows: [{ id: 'r1', uid: 'host_pg', amount_coins: 380, from_sub_agents_coins: 0, from_host_coins: 500, status: 'PENDING_REVIEW', earliest_review_at: new Date(0).toISOString() }] };
       }
       if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 380 }] };
@@ -383,7 +383,7 @@ test('the Postgres twin caps the restore at the reservation, not the request amo
     async query(q, params = []) {
       const sql = String(q).trim();
       if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql)) return { rowCount: 0, rows: [] };
-      if (sql.startsWith('SELECT * FROM payout_requests WHERE id = $1 AND uid = $2')) return { rowCount: 1, rows: [{ ...requestRow }] };
+      if (sql.startsWith('SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 AND p.uid = $2')) return { rowCount: 1, rows: [{ ...requestRow }] };
       if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 300 }] };
       if (sql.startsWith('UPDATE wallet_accounts')) {
         walletUpdates.push(params);

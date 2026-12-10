@@ -920,7 +920,7 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         db.payouts.push(row);
         return { rowCount: 1, rows: [{ ...row }] };
       }
-      if (q.startsWith('SELECT * FROM payout_requests WHERE id = $1')) {
+      if (q.startsWith('SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1')) {
         const r = db.payouts.find((p) => p.id === params[0]);
         return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
       }
