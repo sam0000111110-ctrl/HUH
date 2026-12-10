@@ -130,6 +130,41 @@ test('the feed pages past one page, filtered to a room, with no row lost or repe
   assert.equal(noParams.gifts.length, 20, 'and no limit at all is still the default 20');
 });
 
+test('paging stays whole when every gift lands in the same millisecond', async () => {
+  // The clock never moves, so all 60 rows share one instant: the cursor has to be the row, not the
+  // time, or the tie group is either repeated on every page or skipped entirely.
+  const { store } = await makeMemoryStore();
+  for (let i = 0; i < 60; i += 1) {
+    await gift(store, { streamId: 'stream_tie' });
+  }
+  const first = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_tie' });
+  const second = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_tie', before: first.nextCursor });
+  const third = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_tie', before: second.nextCursor });
+  assert.deepEqual([first.gifts.length, second.gifts.length, third.gifts.length], [25, 25, 10]);
+  assert.equal(third.nextCursor, null);
+  const ids = [...first.gifts, ...second.gifts, ...third.gifts].map((g) => g.id);
+  assert.equal(new Set(ids).size, 60, 'every gift exactly once, though every one shares an instant');
+  assert.equal(new Set([...first.gifts, ...second.gifts, ...third.gifts].map((g) => g.createdAtMs)).size, 1);
+});
+
+test('a cursor whose row has been trimmed returns an empty page, deliberately', async () => {
+  // The display log is capped at 5,000 rows, so a slow pager can hold a cursor for a row that is no
+  // longer there. There is no honest position to resume from - everything at that instant would be
+  // repeated or skipped - so the page is empty with no cursor, which is what the end of the feed
+  // looks like too. This test exists to keep that a decision rather than an accident.
+  const { store, clock } = await makeMemoryStore();
+  for (let i = 0; i < 5; i += 1) {
+    clock.value = BASE_MS + i * 1000;   // distinct instants, so a time-based fallback would answer
+    await gift(store, { streamId: 'stream_trim' });
+  }
+  const first = await store.listGiftFeedPage({ limit: 2, streamId: 'stream_trim' });
+  assert.ok(first.nextCursor);
+  store.giftEvents.length = 0;   // the trim, as it would fall on an old page
+  const afterTrim = await store.listGiftFeedPage({ limit: 2, streamId: 'stream_trim', before: first.nextCursor });
+  assert.deepEqual(afterTrim.gifts, [], 'nothing older that this log can show');
+  assert.equal(afterTrim.nextCursor, null, 'and it does not offer a cursor it cannot honour');
+});
+
 test('the host of a recorded broadcast session is answerable after the room is gone', async () => {
   const { store } = await makeMemoryStore();
   await store.recordBroadcastSession({
