@@ -16,7 +16,7 @@ There is no Settings screen in the flow: the button lives on the Profile tab. Th
 
 ## 2. What the app does, in order
 
-`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:1500`) calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:1613`), which runs these steps in this order:
+`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2239`) calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2431`), which runs these steps in this order:
 
 | # | Step | Code | If it fails |
 |---|---|---|---|
