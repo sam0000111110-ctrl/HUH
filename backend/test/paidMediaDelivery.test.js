@@ -8,6 +8,7 @@ import {
   parseStorageDownloadUrl,
   buildStorageDownloadUrl,
   deliverPaidMediaToChat,
+  assertVideoDeliverableByRange,
   PAID_MEDIA_PREFIX,
   DELIVERED_MEDIA_PREFIX
 } from '../src/paidMediaDelivery.js';
@@ -107,6 +108,31 @@ test('a paid image is read, rebuilt without its metadata, uploaded, and re-token
   assert.equal(Buffer.from(calls[1].body).subarray(-2).toString('hex'), 'ffd9');
   assert.equal(calls[2].method, 'PATCH');
   assert.match(calls[2].body, /firebaseStorageDownloadTokens/);
+});
+
+// The metadata call is where the generation comes from, so a metadata answer without one is the
+// moment the pin is lost: the check would be approving an object it cannot name again, and the copy
+// would take whatever is at the path. Refusing here is what makes the refusal cost the buyer
+// nothing - the gate runs before the charge, so a failed read is a retryable answer and not a
+// charged stage recorded as owed.
+test('a metadata answer with no generation is a failed read, not an object to copy', async () => {
+  const calls = [];
+  await assert.rejects(
+    assertVideoDeliverableByRange({
+      adminBridge: { getAccessTokenForScope: async () => 'tok', getProjectId: () => 'huh-test' },
+      fetchImpl: async (url, opts = {}) => {
+        calls.push({ url, method: opts.method || 'GET' });
+        // A length, a content type, and no version: everything the walk needs except the thing the
+        // copy has to name.
+        return { ok: true, json: async () => ({ size: '2048', contentType: 'video/mp4' }) };
+      },
+      bucket: 'huh-test.appspot.com',
+      objectPath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`
+    }),
+    (err) => err.code === 'MEDIA_DELIVERY_FAILED'
+  );
+  assert.equal(calls.filter((c) => String(c.url).includes('/copyTo/')).length, 0, 'nothing may be copied');
+  assert.equal(calls.filter((c) => String(c.url).includes('alt=media')).length, 0, 'the object is not read either');
 });
 
 // A rendition is delivered by a server-side copy, and the copy reads the path again: between the

@@ -618,3 +618,28 @@ test('a delivered stage leaves the seller count alone', async () => {
     await s.close();
   }
 });
+
+test('a metadata answer with no generation refuses before the charge, so nothing is owed', async () => {
+  // The pin's whole value is that the copy names the object the walk approved. A metadata answer
+  // that carries no generation cannot be pinned, so the gate refuses and the buyer is never charged:
+  // the alternative is a charge, a copy of whatever is at the path now, and a stage recorded as owed.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), metaGeneration: '' });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    // The gate's pre-charge answer: the same retryable refusal any unreadable object gets, because
+    // nothing was charged and the buyer can simply try again.
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(body.retryable, true);
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+    const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/${MSG}_buyerA`);
+    assert.equal(unlockDoc?.undeliveredStages, undefined, 'no stage is owed, because none was charged');
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/protected/${MSG}`).deliveryFailureCount, undefined,
+      'the seller count does not move for a failure before the charge');
+  } finally {
+    await s.close();
+  }
+});
