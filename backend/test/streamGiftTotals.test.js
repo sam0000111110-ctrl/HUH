@@ -10,7 +10,7 @@ process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { MemoryLedgerStore, PostgresLedgerStore, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE } from '../src/ledgerStore.js';
+import { MemoryLedgerStore, PostgresLedgerStore, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE, MAX_TRACKED_STREAM_TOTALS } from '../src/ledgerStore.js';
 import { restoreShippedGiftCatalog } from './helpers/giftCatalog.js';
 import { runMigrations } from '../src/migrator.js';
 
@@ -201,6 +201,72 @@ test('a private gift is in neither the feed nor the stream total', async () => {
   );
 });
 
+// The memory store keeps a bounded map of stream totals and drops the least recently updated stream
+// when it is full. Nothing about the figure it answers afterwards looks different from a whole one, so
+// the figure has to carry its own warning. Without that, a room that was quiet long enough comes back
+// reporting a total built from the gifts after its eviction and reads as the room's whole history.
+test('a total the cap has thrown away says it is not the whole one', async () => {
+  const { store, clock } = await makeMemoryStore();
+  clock.value = BASE_MS;
+  await gift(store, { streamId: 'stream_quiet', giftId: 'gift_rose' });
+
+  const before = await store.getStreamGiftTotals({ streamId: 'stream_quiet' });
+  assert.equal(before.complete, true, 'a stream the cap still holds answers with a whole total');
+  assert.equal(before.giftCount, 1);
+
+  // Fill the map past its cap with other rooms until this one is the least recently updated.
+  for (let i = 0; i <= MAX_TRACKED_STREAM_TOTALS; i += 1) {
+    clock.value = BASE_MS + 1000 + i;
+    store._recordGiftEventSync({
+      senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء',
+      coinsCost: 5, streamId: `stream_other_${i}`
+    });
+  }
+
+  const evicted = await store.getStreamGiftTotals({ streamId: 'stream_quiet' });
+  assert.equal(evicted.giftCount, 0, 'the cap dropped the room, so nothing is left to count');
+  assert.equal(evicted.complete, false, 'and the empty answer is marked partial, not whole');
+
+  // Gifting it again rebuilds a real total, and it is still only the gifts from here on.
+  clock.value = BASE_MS + 5000;
+  await gift(store, { streamId: 'stream_quiet', giftId: 'gift_rose' });
+  const rebuilt = await store.getStreamGiftTotals({ streamId: 'stream_quiet' });
+  assert.equal(rebuilt.giftCount, 1, 'the rebuilt total counts the new gift');
+  assert.equal(rebuilt.coinsTotal, 5);
+  assert.equal(rebuilt.complete, false, 'and still says the earlier gifts are not in it');
+
+  const other = await store.getStreamGiftTotals({ streamId: `stream_other_${MAX_TRACKED_STREAM_TOTALS}` });
+  assert.equal(other.complete, true, 'a stream the cap is holding is unaffected');
+  assert.equal(other.giftCount, 1);
+});
+
+// The set exists to label what the map dropped, so it must not outgrow the map: a set that grows with
+// every eviction is the slow leak the cap was written to stop, just moved one field over.
+test('the set of evicted ids cannot outgrow the map it annotates', async () => {
+  const { store, clock } = await makeMemoryStore();
+  const writes = MAX_TRACKED_STREAM_TOTALS * 3;
+  for (let i = 0; i < writes; i += 1) {
+    clock.value = BASE_MS + i;
+    store._recordGiftEventSync({
+      senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء',
+      coinsCost: 5, streamId: `stream_bulk_${i}`
+    });
+  }
+  assert.equal(store.streamGiftTotals.size, MAX_TRACKED_STREAM_TOTALS, 'the map is at its cap');
+  assert.ok(
+    store.streamGiftTotalsEvicted.size <= MAX_TRACKED_STREAM_TOTALS,
+    `the evicted set holds ${store.streamGiftTotalsEvicted.size} ids against a cap of ${MAX_TRACKED_STREAM_TOTALS}`
+  );
+  assert.equal(
+    store.streamGiftTotalsEvicted.has('stream_bulk_0'), false,
+    'the first room evicted has been forgotten by the set too, oldest first'
+  );
+  assert.equal(
+    store.streamGiftTotalsEvicted.has(`stream_bulk_${writes - MAX_TRACKED_STREAM_TOTALS - 1}`), true,
+    'and the most recent eviction is still marked'
+  );
+});
+
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skipPg = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 
@@ -272,6 +338,7 @@ test('postgres: the same gifts give the same totals and the same pages as the me
   assert.deepEqual(a.topGifts.map((g) => [g.giftId, g.count, g.coins]), [['gift_heart', 2, heart1 + heart2], ['gift_rose', 1, rose]]);
   assert.deepEqual(a.recipients.map((r) => [r.uid, r.gifts, r.coins]), [[host1, 3, rose + heart1 + heart2]]);
   assert.ok(a.firstGiftAtMs > 0 && a.lastGiftAtMs >= a.firstGiftAtMs);
+  assert.equal(a.complete, true, 'and it answers a whole total here, the same as the memory store would');
 
   const pageStream = `pg_page_${tag}`;
   for (let i = 0; i < 60; i += 1) {
@@ -320,5 +387,6 @@ test('postgres: a private gift is in neither the feed nor the stream total', { s
     page.gifts.reduce((n, g) => n + g.coinsCost, 0),
     'the total is exactly the coins the feed shows'
   );
+  assert.equal(totals.complete, true, 'and Postgres answers a whole total, because it keeps the history');
   await pool.query(`DELETE FROM gift_events WHERE stream_id = $1`, [streamId]);
 });

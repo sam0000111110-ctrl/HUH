@@ -847,6 +847,15 @@ export class MemoryLedgerStore {
     // and is gone once the room ends. This is the durable answer, and it is built the same way the
     // two counters above are - outside the trim, because a stream's own log falls off it.
     this.streamGiftTotals = new Map();
+    // Streams whose aggregate the cap has already thrown away. A stream that is gifted again after
+    // being evicted gets a total rebuilt from that gift onward, which is a real figure and not the
+    // whole one. The set is what lets the read say so: without it a partial total and a complete one
+    // are the same shape, and a caller cannot tell which it is holding.
+    // Bounded by the same cap as the map it annotates, and for the same reason: it is a label on what
+    // this process still holds, not a history of the process, and an unbounded set beside a bounded
+    // map would be the leak the map's cap was written to stop. The far end is dropped oldest first,
+    // exactly like the map's own eviction.
+    this.streamGiftTotalsEvicted = new Set();
     this.rankTiers = DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
     this.rankWeights = { ...DEFAULT_RANK_WEIGHTS };
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
@@ -1457,7 +1466,10 @@ export class MemoryLedgerStore {
         // Least recently updated first out. A stream that is still taking gifts moves to the back
         // below, so an active room is never the one evicted.
         const oldest = this.streamGiftTotals.keys().next().value;
-        if (oldest !== streamId) this.streamGiftTotals.delete(oldest);
+        if (oldest !== streamId) {
+          this.streamGiftTotals.delete(oldest);
+          this._markStreamGiftTotalsEvicted(oldest);
+        }
       }
     } else {
       this.streamGiftTotals.delete(streamId);
@@ -1484,11 +1496,29 @@ export class MemoryLedgerStore {
     return agg;
   }
 
+  // Remembered, not counted: the numbers this stream has already lost are gone, and the only honest
+  // thing left to do is tell the next reader that what it sees is not the whole story. The set holds
+  // at most as many ids as the map holds aggregates, and drops the oldest the same way.
+  _markStreamGiftTotalsEvicted(streamId) {
+    // Re-adding moves it to the back, so a room evicted again is the last one forgotten.
+    this.streamGiftTotalsEvicted.delete(streamId);
+    this.streamGiftTotalsEvicted.add(streamId);
+    while (this.streamGiftTotalsEvicted.size > MAX_TRACKED_STREAM_TOTALS) {
+      this.streamGiftTotalsEvicted.delete(this.streamGiftTotalsEvicted.values().next().value);
+    }
+  }
+
   _streamGiftTotalsViewSync(streamId) {
     const agg = this.streamGiftTotals.get(streamId);
+    // False only in the memory store, and only for a stream the cap has evicted: the numbers are the
+    // ones this process still holds, which are not the stream's whole total. Postgres keeps the
+    // history, so it always answers true. No other field changes - a caller reading giftCount gets
+    // exactly the figure it got before, with this saying whether that figure is the whole one.
+    const complete = !this.streamGiftTotalsEvicted.has(streamId);
     if (!agg) {
       return {
         streamId,
+        complete,
         coinsTotal: 0,
         giftCount: 0,
         uniqueSenders: 0,
@@ -1500,6 +1530,7 @@ export class MemoryLedgerStore {
     }
     return {
       streamId,
+      complete,
       coinsTotal: agg.coinsTotal,
       giftCount: agg.giftCount,
       uniqueSenders: agg.senders.size,
@@ -7166,7 +7197,7 @@ export class PostgresLedgerStore {
   async getStreamGiftTotals({ streamId } = {}) {
     const key = String(streamId || '').trim();
     const empty = {
-      streamId: key, coinsTotal: 0, giftCount: 0, uniqueSenders: 0,
+      streamId: key, complete: true, coinsTotal: 0, giftCount: 0, uniqueSenders: 0,
       firstGiftAtMs: null, lastGiftAtMs: null, topGifts: [], recipients: []
     };
     if (!key) return empty;
@@ -7206,6 +7237,9 @@ export class PostgresLedgerStore {
       const row = totals.rows[0] || {};
       return {
         streamId: key,
+        // Always true here: this store reads the whole gift_events history, so the only store that can
+        // answer with a partial total is the memory one, and it says so itself.
+        complete: true,
         coinsTotal: Number(row.coins_total || 0),
         giftCount: Number(row.gift_count || 0),
         uniqueSenders: Number(row.unique_senders || 0),
