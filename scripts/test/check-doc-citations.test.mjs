@@ -385,9 +385,17 @@ test('--check-symbols fails a citation whose number is not the line its symbol i
   assert.match(stderr, /Symbol-first rule: 1 of 1 citations name a symbol next to the address/);
 });
 
-test('--fix-symbols writes the number the resolver gives', () => {
-  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:1`).\n' }, baseline: '# empty\n' });
-  const fixed = run(root, ['--fix-symbols']);
-  assert.match(fixed.stderr, /--fix-symbols: 1 addresses regenerated/);
-  assert.match(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), /`src\/thing\.js:10`/);
+test('--fix-symbols reports the number the resolver gives and writes nothing', () => {
+  // It used to write. A row with several statements and one symbol is how five distinct addresses
+  // collapsed onto one line, so the mode prints the address, the symbol, the line it would write and
+  // the line as it is now, and the file on disk is byte-for-byte what it was.
+  const before = 'The rule lives in `doTheThing` (`src/thing.js:1`).\n';
+  const root = fixture({ docs: { 'note.md': before }, baseline: '# empty\n' });
+  const report = run(root, ['--fix-symbols']);
+  assert.match(report.stderr, /--fix-symbols: 1 address the resolver would move, printed and not written/);
+  assert.match(report.stderr, /never edits a file/);
+  assert.match(report.stdout, /:1 -> :10 {2}`doTheThing` \(src\/thing\.js\)/);
+  assert.match(report.stdout, /now: .*`src\/thing\.js:1`/);
+  assert.match(report.stdout, /would: .*`src\/thing\.js:10`/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before, 'the report mode left the doc alone');
 });

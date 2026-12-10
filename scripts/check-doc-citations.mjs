@@ -59,10 +59,11 @@ const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
 // contains, so `sUpd` cited at a range holding an unrelated `users` passes it. This asks the
 // question a reader asks: is the thing this sentence is about actually here.
 //
-// `--check-symbols` fails when the answer is no. `--fix-symbols` writes the number the resolver
-// gives, so a fixer regenerates addresses instead of typing them, and no number in the docs is
-// hand-made again. A symbol on more than one line outside the cited range is reported, not fixed:
-// only a human knows which function the sentence meant.
+// `--check-symbols` fails when the answer is no. `--fix-symbols` prints the number the resolver
+// gives and writes nothing: a row is a sentence with several statements, the resolver answers for the
+// one symbol it can attach, and the continuations inherit it - so a write mode collapses five
+// distinct addresses onto one line. That is worse than the defect it was built to fix, and the
+// information needed to tell the five apart is in the prose, not in the citation.
 const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols');
 const FIX_SYMBOLS = process.argv.includes('--fix-symbols');
 const symbolWrong = [];
@@ -709,32 +710,40 @@ if (RESOLVE_AT >= 0) {
 }
 
 if (FIX_SYMBOLS) {
-  // Right to left within a doc so an earlier address on the same line keeps its column.
-  const byDoc = new Map();
-  for (const fix of symbolFixes) {
-    if (!byDoc.has(fix.doc)) byDoc.set(fix.doc, []);
-    byDoc.get(fix.doc).push(fix);
+  // A report, not a repair. This mode used to write the number the resolver gives, and that is how a
+  // row with five statements and one symbol came to say the same address five times. Nothing here
+  // touches a file on any flag: what a person needs is the address, the symbol, the line it would
+  // write and the line as it is now, and then a decision that is theirs.
+  const cache = new Map();
+  const textOf = (doc) => {
+    if (!cache.has(doc)) cache.set(doc, fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n'));
+    return cache.get(doc);
+  };
+  const view = (line, at, len) => {
+    const a = Math.max(0, at - 80);
+    const b = Math.min(line.length, at + len + 80);
+    return `${a > 0 ? '...' : ''}${line.slice(a, b).trim()}${b < line.length ? '...' : ''}`;
+  };
+  const ordered = [...symbolFixes].sort((x, y) => x.doc.localeCompare(y.doc) || x.index - y.index || x.column - y.column);
+  let count = 0;
+  for (const fix of ordered) {
+    const line = textOf(fix.doc)[fix.index] ?? '';
+    const oldTok = fix.toEnd > fix.from ? `:${fix.from}-${fix.toEnd}` : `:${fix.from}`;
+    const newTok = `:${fix.to}`;
+    const at = line.indexOf(oldTok, fix.column);
+    const would = at < 0 ? line : `${line.slice(0, at)}${newTok}${line.slice(at + oldTok.length)}`;
+    const shown = at < 0 ? fix.column : at;
+    count += 1;
+    console.log(`${fix.doc}:${fix.index + 1}  ${oldTok} -> ${newTok}  \`${fix.subject}\` (${fix.file})`);
+    console.log(`  now:   ${view(line, shown, oldTok.length)}`);
+    console.log(`  would: ${view(would, shown, newTok.length)}`);
   }
-  let written = 0;
-  for (const [doc, list] of byDoc) {
-    const text = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
-    for (const fix of [...list].sort((x, y) => y.index - x.index || y.column - x.column)) {
-      const line = text[fix.index];
-      const oldTok = fix.toEnd > fix.from ? `:${fix.from}-${fix.toEnd}` : `:${fix.from}`;
-      const newTok = `:${fix.to}`;
-      if (!line.includes(oldTok)) {
-        console.error(`${doc}:${fix.index + 1} ${oldTok} is not on the line any more, left alone`);
-        continue;
-      }
-      text[fix.index] = line.split(oldTok).join(newTok);
-      written += 1;
-      console.log(`${doc}:${fix.index + 1} \`${fix.subject}\` ${oldTok} -> ${newTok}  (${fix.file}:${fix.to})`);
-    }
-    fs.writeFileSync(path.join(ROOT, doc), text.join('\n'));
-  }
-  console.error(`\n--fix-symbols: ${written} addresses regenerated from the symbol they name, ${symbolAmbiguous.length} need a human to name the enclosing function.`);
+  console.error(
+    `\n--fix-symbols: ${count} address${count === 1 ? '' : 'es'} the resolver would move, printed and not written; ` +
+      `${symbolAmbiguous.length} need a human to name the enclosing function. This mode never edits a file.`
+  );
+  process.exit(0);
 }
-
 if (SYMBOLS) {
   for (const line of symbolRefused) problems.push(line);
   for (const line of symbolGone) problems.push(line);
