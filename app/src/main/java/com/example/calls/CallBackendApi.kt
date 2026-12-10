@@ -266,10 +266,11 @@ interface CallBackendApi {
                 .addInterceptor(appCheck)
                 .addInterceptor(logger)
                 .noticeRevokedSessions()
-                // Never resend a call route on its own. `POST api/calls/initiate` creates the call
-                // row, and accept, reject, end and connection-state move a call that already
-                // exists, so a silent resend either starts a second call or applies a transition
-                // out of order. OkHttp's default is true, which is what this line stops.
+                // Never resend a call route on its own. `POST api/calls/initiate` is refused with
+                // 409 CALL_ALREADY_IN_PROGRESS once the caller has an outgoing call, so a resend of
+                // an initiate that landed reads as "you already have a call" while the real one is
+                // ringing; accept, reject, end and connection-state move a call that exists. The
+                // OkHttp default is true, which is what this line stops.
                 .retryOnConnectionFailure(false)
                 .build()
         }
