@@ -19,7 +19,7 @@ transaction, with the wallet row locked, at the moment of the decision.
 | Firebase scoped tokens | `backend/src/firebaseAdminBridge.js:82` | Google token expiry | OAuth access tokens for FCM and Firebase admin | **No.** Not money | read at the line |
 | Call telemetry, call state machine, stream/match state | `backend/src/callTelemetry.js:182`, `callStateMachine.js:74-75`, `realtimeEngine.js:36-39` | process lifetime | Live call/stream bookkeeping | **No.** `billedMinutes` lives on the call record and only moves forward after the ledger write succeeds | `backend/test/callBilling*.test.js`, `test/restartState.test.js` |
 | App copy rows | `backend/src/appCopyStore.js:59` | process lifetime | Admin text overrides | **No.** Text only | read at the line |
-| In-memory ledger | `MemoryLedgerStore` at `backend/src/ledgerStore.js:769` | process lifetime | The whole ledger, in Maps | **Only in tests and local dev.** Production requires `DATABASE_URL` (`hardening.js:128`), so the process uses `PostgresLedgerStore`; the memory store is the test double | `hardening.test.js`, every money test that pins `createLedgerStore` to Postgres |
+| In-memory ledger | `MemoryLedgerStore` at `backend/src/ledgerStore.js:777` | process lifetime | The whole ledger, in Maps | **Only in tests and local dev.** Production requires `DATABASE_URL` (`hardening.js:128`), so the process uses `PostgresLedgerStore`; the memory store is the test double | `hardening.test.js`, every money test that pins `createLedgerStore` to Postgres |
 | `stateStore.js` (Redis groundwork) | `backend/src/stateStore.js` | n/a | Nothing: no file imports it | **No.** Parked with #291; nothing is wired | `grep -rn stateStore src/` returns only its own file |
 
 ## Why the account gate is safe to cache at all

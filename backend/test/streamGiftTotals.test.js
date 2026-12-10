@@ -175,6 +175,32 @@ test('the host of a recorded broadcast session is answerable after the room is g
   assert.equal(await store.getBroadcastSessionHost({ streamId: 'stream_missing' }), null);
 });
 
+// Nothing writes `is_public = false` yet, and that is the reason this is pinned now rather than later:
+// the totals answer a public question, so the day a private gift exists it must be in neither the feed
+// nor the total. The two have to agree by construction, not by two filters that happen to match today.
+test('a private gift is in neither the feed nor the stream total', async () => {
+  const { store, clock } = await makeMemoryStore();
+  clock.value = BASE_MS;
+  await gift(store, { streamId: 'stream_p', giftId: 'gift_rose' });
+  clock.value = BASE_MS + 1000;
+  store._recordGiftEventSync({
+    senderUid: 'fan_2', recipientUid: 'host_1', giftId: 'gift_heart', giftName: 'قلب نيون',
+    coinsCost: 15, streamId: 'stream_p', isPublic: false
+  });
+
+  const page = await store.listGiftFeedPage({ streamId: 'stream_p' });
+  const totals = await store.getStreamGiftTotals({ streamId: 'stream_p' });
+  assert.equal(page.gifts.length, 1, 'the feed shows the public gift and not the private one');
+  assert.equal(totals.giftCount, 1, 'and the total counts the same one gift');
+  assert.equal(totals.uniqueSenders, 1, 'the private gift does not add its sender');
+  assert.deepEqual(totals.topGifts.map((g) => g.giftId), ['gift_rose'], 'and does not appear in the top gifts');
+  assert.equal(
+    totals.coinsTotal,
+    page.gifts.reduce((n, g) => n + g.coinsCost, 0),
+    'the total is exactly the coins the feed shows'
+  );
+});
+
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skipPg = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 
@@ -263,4 +289,36 @@ test('postgres: the same gifts give the same totals and the same pages as the me
 
   await store.recordBroadcastSession({ streamId: streamA, hostUid: host1, startedAtMs: Date.now() - 60_000, endedAtMs: Date.now() });
   assert.equal(await store.getBroadcastSessionHost({ streamId: streamA }), host1);
+});
+
+test('postgres: a private gift is in neither the feed nor the stream total', { skip: skipPg, timeout: 180_000 }, async () => {
+  const tag = Math.random().toString(36).slice(2, 8);
+  const pool = pgPool();
+  await ensureSchema(pool);
+  const store = new PostgresLedgerStore({
+    pool,
+    env: { NODE_ENV: 'test', BANK_ENCRYPTION_KEY: 'k'.repeat(32), PAYOUT_SETTLEMENT_HOLD_HOURS: '0', FIRST_PURCHASE_BONUS_PERCENT: '0' }
+  });
+  // Written straight into the table, because nothing in the API can make a private gift yet: that is
+  // the point of pinning it before the feature exists.
+  const streamId = `pg_private_${tag}`;
+  await pool.query(
+    `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, is_public, created_at)
+     VALUES ($1,'fan_1','fan_1','host_1','host_1','gift_rose','وردة حمراء',5,$3,TRUE, NOW() - INTERVAL '1 second'),
+            ($2,'fan_2','fan_2','host_1','host_1','gift_heart','قلب نيون',15,$3,FALSE, NOW())`,
+    [`pg_gift_public_${tag}`, `pg_gift_private_${tag}`, streamId]
+  );
+
+  const page = await store.listGiftFeedPage({ streamId });
+  const totals = await store.getStreamGiftTotals({ streamId });
+  assert.equal(page.gifts.length, 1, 'the feed shows the public gift and not the private one');
+  assert.equal(totals.giftCount, 1, 'and the total counts the same one gift');
+  assert.equal(totals.uniqueSenders, 1, 'the private gift does not add its sender');
+  assert.deepEqual(totals.topGifts.map((g) => g.giftId), ['gift_rose'], 'and does not appear in the top gifts');
+  assert.equal(
+    totals.coinsTotal,
+    page.gifts.reduce((n, g) => n + g.coinsCost, 0),
+    'the total is exactly the coins the feed shows'
+  );
+  await pool.query(`DELETE FROM gift_events WHERE stream_id = $1`, [streamId]);
 });
