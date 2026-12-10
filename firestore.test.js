@@ -440,6 +440,50 @@ test("a users document cannot be deleted, by its owner or by an admin", async ()
   await assertFails(adminDb.collection("users").doc(ALICE_UID).delete());
 });
 
+test("a users document that says isAdmin grants nothing: the token claim is the only source", async () => {
+  // The document below is seeded through the emulator's admin context, which bypasses the rules, and
+  // that is deliberate: production cannot reach this state. isSafeUserSelfCreate pins `isAdmin == false`
+  // on create, isSafeUserSelfUpdate refuses the field on the owner's own write, the app's signup payload
+  // writes false, and the backend grants a role as a token claim without ever writing this document.
+  // The field was never true; the rule read it anyway. This test is the only place the state exists.
+  await seedProfiles({ [ALICE_UID]: "Alice" });
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ADMIN_UID).set({
+      uid: ADMIN_UID,
+      displayName: "Document Admin",
+      isAdmin: true,
+      adminRole: "SUPER_ADMIN",
+      underageLocked: false,
+      directMessagePermission: "EVERYONE",
+      profileVisibility: "PUBLIC"
+    });
+    await ctx.firestore().collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").set({
+      email: "alice@example.com"
+    });
+    await ctx.firestore().collection("private_chats").doc("chat_1").collection("media_cleared").doc("msg_1").set({
+      cleared: true
+    });
+  });
+
+  // No token claims, only the document that says isAdmin. Every call below is isAdmin()-only in
+  // firestore.rules, so a document that still granted admin would turn these three into successes.
+  const documentOnly = testEnv.authenticatedContext(ADMIN_UID).firestore();
+  await assertFails(documentOnly.collection("users").doc(ALICE_UID).update({ displayName: "Renamed" }));
+  await assertFails(
+    documentOnly.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get()
+  );
+  await assertFails(
+    documentOnly.collection("private_chats").doc("chat_1").collection("media_cleared").doc("msg_1").get()
+  );
+
+  // And the claim still decides, so this cannot pass by admin having stopped working altogether.
+  const claimed = testEnv.authenticatedContext(ADMIN_UID, { adminRole: "SUPER_ADMIN" }).firestore();
+  await assertSucceeds(claimed.collection("users").doc(ALICE_UID).update({ displayName: "Renamed" }));
+  await assertSucceeds(
+    claimed.collection("private_chats").doc("chat_1").collection("media_cleared").doc("msg_1").get()
+  );
+});
+
 test("Moderation reports enforce reporter identity and admin-only resolution", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();

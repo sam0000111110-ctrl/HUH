@@ -122,14 +122,18 @@ service cloud.firestore {
         : 600;
     }
 
+    // Admin is a token claim and nothing else. This used to also accept `isAdmin == true` on the
+    // caller's own users document, which made a document field a second source of authority for the
+    // same thing the rules pin to false on create and refuse on self-update. The field was never true
+    // in production: the app's signup payload writes false, the backend grants a role as a token
+    // claim and never writes this field, and no Admin SDK path writes it either. The branch is gone
+    // so the field cannot become authority by accident, and the rule no longer spends a document
+    // read on every admin check.
     function isAdmin() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
         ('role' in request.auth.token && request.auth.token.role == 'admin') ||
-        ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER']) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         'isAdmin' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true)
+        ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER'])
       );
     }
 
