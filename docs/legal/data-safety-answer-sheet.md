@@ -1,6 +1,6 @@
 # Play Console: Data safety answers
 
-Status: **draft for the owner's review. Not legal advice.** Read from the code on `main` at `a606fe5`, then checked again against the exact behaviour named in each row. Re-check against the build you upload: if a feature changes, this sheet changes. **Do not submit the form while any Shared cell says Conditional.**
+Status: **draft for the owner's review. Not legal advice.** Read from the code on `main` at `299d6492` (10 Dec 2026), then checked again against the exact behaviour named in each row. The sheet was first written against `a606fe5`; that anchor was already stale when it was written (about thirty of the citations in `evidence-notes.md` were wrong at `a606fe5` itself), so re-check by the symbol each row names, not by the line number. Re-check against the build you upload: if a feature changes, this sheet changes. **Do not submit the form while any Shared cell says Conditional.**
 
 Play's own definitions used here are from `https://support.google.com/googleplay/android-developer/answer/10787469` (fetched 8 Dec 2026):
 - **Collect** means transmitting data off the device, including by an SDK.
@@ -33,7 +33,7 @@ So the Shared column is a question about each recipient's role, and a role is re
 | Delete account URL | `[[DOMAIN]]` + the page in `account-deletion-page.md` | the domain does not exist yet: owner fact |
 | Have you committed to follow the Play Families Policy? | **No** | 18+ only |
 | Independent security review | **No** | none has been done |
-| Account creation | Google sign-in through Firebase Authentication | no other method exists |
+| Account creation | Google sign-in through Firebase Authentication | no other method exists: `app/src/main/java/com/example/ui/screens/LoginScreen.kt:466` (`signInWithCredential` with a Google credential) is the only sign-in call in the app |
 
 ## 2. Data types: collected
 
@@ -45,7 +45,7 @@ Columns match the form's questions in the order it asks them.
 | Personal info | Email address | Yes | No | No | Required | Account management, App functionality |
 | Personal info | User IDs | Yes | No | No | Required | App functionality, Account management |
 | Personal info | Phone number | Yes | No | No | Optional | Account management |
-| Personal info | Other info (date of birth, gender, country) | Yes | No | No | Required (gender and country are optional fields) | Account management, Fraud prevention, security and compliance |
+| Personal info | Other info (date of birth, country) | Yes | No | No | Required (country is an optional field) | Account management, Fraud prevention, security and compliance |
 | Financial info | Purchase history | Yes | No | No | Optional | App functionality, Account management |
 | Financial info | User payment info | **No** while withdrawals are off | n/a | n/a | n/a | see section 4 |
 | Messages | Other in-app messages | Yes | No | No | Optional | App functionality |
@@ -63,7 +63,7 @@ What each row is, in the app:
 
 - **Name, email, user ID**: from Google sign-in. The name and profile photo are on the readable profile; email and date of birth are kept in a private document only the account and administrators can read.
 - **Phone number**: typed by the user in the profile, optional, stored on our server, cleared when the account is deleted, never shown on the public profile.
-- **Other info**: date of birth and the 18+ declaration (required to use the app), gender and country (optional profile fields).
+- **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile field). Gender is not collected: the app has no gender control and nothing writes the field (`users.gender` is only ever blanked, `backend/src/ledgerStore.js:9962-9963`), so it is not declared.
 - **Purchase history**: coins bought through Google Play, gifts, spends, refunds, and the ledger behind them.
 - **Other in-app messages**: private chat text, stream chat, message text sent to Google Gemini for translation when the user asks for it or while automatic translation is on (on by default in match chats, switchable).
 - **Photos**: chat images, paid images, and the profile photo taken from the Google account.
@@ -81,7 +81,7 @@ What each row is, in the app:
 | Audio files | Voice or sound recordings (call audio) | Yes | No (service provider: LiveKit, terms read 8 Dec 2026) | **Yes** | Required for calls | App functionality |
 | Photos and videos | Videos (call and stream video) | Yes | No (service provider: LiveKit, terms read 8 Dec 2026) | **Yes** | Required for calls and streams | App functionality |
 
-LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording feature exists. Its addendum settles the role: the customer "appoints LiveKit as a Processor on behalf of Customer to process Customer Content", and the media is "deleted after delivery, except where required by law, or where Customer enables recording or logging". So both rows are **No**, on one condition the repository cannot show: the LiveKit project must have no recording, egress or logging turned on, because a recording the customer enables is exactly what breaks it.
+LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording feature exists: there is no egress or recording code in `backend/src` (`backend/src/livekitJwt.js:17` only mints a room-scoped token). Its addendum settles the role: the customer "appoints LiveKit as a Processor on behalf of Customer to process Customer Content", and the media is "deleted after delivery, except where required by law, or where Customer enables recording or logging". So both rows are **No**, on one condition the repository cannot show: the LiveKit project must have no recording, egress or logging turned on, because a recording the customer enables is exactly what breaks it.
 
 ## 4. Rows that change if a switched-off feature is turned on
 
@@ -89,34 +89,34 @@ Every feature below ships off, and the answers above assume they stay off for th
 
 | Feature | Default | What changes in this form |
 |---|---|---|
-| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number |
+| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number (`backend/src/server.js:1749-1769`) |
 | Paid media (`PAID_MEDIA_ENABLED`) | off | Photos and Videos rows become Required for sellers, and Videos for buyers |
 | Paid video (`PAID_VIDEO_ENABLED`) | off | as above |
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |
 | VIP subscription (`SUBSCRIPTIONS_ENABLED`) | off | Purchase history gains a subscription; no new type |
 | Agencies (`AGENCIES_ENABLED`) | off | no change to data types |
-| Chat-image scanning (a tracked work item behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read |
+| Chat-image scanning (a tracked work item behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:189`), and the route it gates is `POST /api/chat/media-verify` (`:3018`) |
 
 ## 5. Where the code cannot settle the answer
 
 These are open questions, not guesses. Each one changes an answer above if it goes the other way.
 
-1. **Which moderation provider does production run, and what do its terms say?** The code implements three named providers and one local fallback: Google Cloud Vision SafeSearch (`backend/src/moderationService.js:127`), Sightengine (`:196`), OpenAI moderation (`:248`), and a keyword-only local check (`:291`) that sends nothing off the device. `resolveModerationProvider` (`:329`) uses `MODERATION_PROVIDER` when it is set, otherwise the first provider whose credentials exist in that order, otherwise the local check, and the startup check warns when no key is configured (`backend/src/hardening.js:149`). So the provider is a deployment fact: whoever holds the production environment variables knows it, and the repository cannot. Once it is known, read that one provider's terms for the two things that matter, whether it processes the frame only on our instructions and whether it keeps or reuses it, and the Videos cell stops being Conditional. The other two providers' terms are then not needed. If chat-image scanning ships, it raises the same question for the Photos row and gets the same treatment.
-2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather than by a console setting. The app builds its model with `Firebase.ai(backend = GenerativeBackend.googleAI())` (`app/src/main/java/com/example/ai/AiTranslationService.kt:79`), which is the Gemini Developer API backend, not Vertex AI. Firebase AI Logic's use of that backend is governed by the Google Cloud Platform Terms of Service and the Generative AI Services terms, and the Gemini API abuse-monitoring policy says Google retains prompts, any context sent with them, and the outputs "for fifty-five (55) days" for policy enforcement, and does not use them to train models other than those used for policy enforcement. The Messages row stays **Ephemeral: No**, because the text leaves the device and is declared as collected. The privacy policy says Google keeps it for a limited period for abuse and policy enforcement, without a number, so the page does not promise a figure that belongs to one provider's policy.
+1. **Which moderation provider does production run, and what do its terms say?** The code implements three named providers and one local fallback: Google Cloud Vision SafeSearch (`backend/src/moderationService.js:127`, `VisionSafeSearchProvider`), Sightengine (`:196`, `SightengineProvider`), OpenAI moderation (`:248`, `OpenAIModerationProvider`), and a keyword-only local check (`:291`, `LocalHeuristicModerationProvider`) that sends nothing off the device. `resolveModerationProvider` (`:329`) uses `MODERATION_PROVIDER` when it is set, otherwise the first provider whose credentials exist in that order, otherwise the local check, and the startup check warns when no key is configured (`backend/src/hardening.js:149`). So the provider is a deployment fact: whoever holds the production environment variables knows it, and the repository cannot. Once it is known, read that one provider's terms for the two things that matter, whether it processes the frame only on our instructions and whether it keeps or reuses it, and the Videos cell stops being Conditional. The other two providers' terms are then not needed. If chat-image scanning ships, it raises the same question for the Photos row and gets the same treatment.
+2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather than by a console setting. The app builds its model with `Firebase.ai(backend = GenerativeBackend.googleAI())` (`app/src/main/java/com/example/ai/AiTranslationService.kt:79`, `GenerativeBackend`), which is the Gemini Developer API backend, not Vertex AI. Firebase AI Logic's use of that backend is governed by the Google Cloud Platform Terms of Service and the Generative AI Services terms, and the Gemini API abuse-monitoring policy says Google retains prompts, any context sent with them, and the outputs "for fifty-five (55) days" for policy enforcement, and does not use them to train models other than those used for policy enforcement. That text is the evidence and it is quoted in `evidence-notes.md`; it was read on 10 Dec 2026 at `https://aistudio.google.com/docs/usage-policies`, the page the old `ai.google.dev` URL now resolves to. The Messages row stays **Ephemeral: No**, because the text leaves the device and is declared as collected. The privacy policy says Google keeps it for a limited period for abuse and policy enforcement, without a number, so the page does not promise a figure that belongs to one provider's policy.
 3. **How long are Firestore and Cloud Storage backups kept?** The 14-day figure in the policy and the deletion page comes from our own Postgres dump script. Firestore's backup and point-in-time-recovery settings are a project setting that is not in the repository.
 4. **Is the IP address used to infer location?** Nothing in the code does this today; the address is used for rate limiting and written to the request log. If the operator ever uses the log for anything location-like, Play requires Approximate location to be declared.
-5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes the Firebase Authentication user as well as the profile, the content and the database row, so nothing that can sign in survives. The route calls `deleteAuthUserForDeletedAccount` (`backend/src/server.js:1405`), which deletes the record through `accounts:delete` (`backend/src/accountAuthDeletion.js:33`, `backend/src/firebaseAdminBridge.js:587`), which also frees the address and the phone number for a new account. A failure falls back to disabling the record and revoking its sessions rather than failing the request (`backend/src/accountAuthDeletion.js:44`). Nothing in this answer is ahead of the code any more.
-6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database. The only profile photo that leaves the device is the Google account photo URL.
+5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes the Firebase Authentication user as well as the profile, the content and the database row, so nothing that can sign in survives. The route calls `deleteAuthUserForDeletedAccount` (`backend/src/server.js:1972`), which deletes the record through `accounts:delete` (`backend/src/accountAuthDeletion.js:33`, `backend/src/firebaseAdminBridge.js:692`), which also frees the address and the phone number for a new account. A failure falls back to disabling the record and revoking its sessions rather than failing the request (`backend/src/accountAuthDeletion.js:44`, `disableAndRevoke`). Nothing in this answer is ahead of the code any more.
+6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database (`app/src/main/java/com/example/data/repository/AyerRepository.kt:1326-1337`, `userDao` writes it to Room, and the Firestore call beside it carries only name, bio and country). The only profile photo that leaves the device is the Google account photo URL.
 
 ## 6. Do not declare
 
-Precise or approximate location (no location permission and no geolocation code), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and, while withdrawals stay off, bank details.
+Precise or approximate location (no location permission in `app/src/main/AndroidManifest.xml:5-16` and no geolocation code; the SDK is still commented out at `app/build.gradle.kts:318`), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and, while withdrawals stay off, bank details.
 
 ## 7. The rest of App content
 
 - **Target audience**: 18 and over. Do not opt into child-directed or mixed audiences.
 - **Ads**: none.
-- **User-generated content**: yes. Report and block exist in the app, moderators act on reports, and live streams are checked automatically. The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
+- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1838` and `:1936`), moderators act on reports (`backend/src/server.js:3670`), and live streams are checked automatically (`backend/src/server.js:2040`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
 - **Financial features**: coins bought through Google Play and an optional subscription, both off unless switched on. No withdrawals, no loans, no crypto.
 - **Gambling**: none. Coins buy features and gifts; nothing in the app is decided by chance.
 - **Permissions and foreground services**: see `PLAY_CONSOLE_FACTS.md` and `content-rating-and-declarations.md`.
