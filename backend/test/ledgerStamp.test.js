@@ -62,7 +62,7 @@ test('every ledger insert is found, so the checks below cannot pass on an empty 
   assert.equal(
     inserts.length,
     34,
-    `expected 33 ledger inserts in src/ledgerStore.js, found ${inserts.length}; if a ledger insert was added, stamp it with created_at = this.now() and raise this count`
+    `expected 34 ledger inserts in src/ledgerStore.js, found ${inserts.length}; if a ledger insert was added, stamp it with created_at = this.now() and raise this count`
   );
 });
 
