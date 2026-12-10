@@ -5,6 +5,7 @@ import com.example.calls.CallReliabilityConfigDto
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.example.util.noticeRevokedSessions
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.json.JSONObject
@@ -1499,6 +1500,26 @@ suspend fun setSubAgentCommission(
 
         fun create(baseUrl: String): BackendPlatformApi {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+            val client = clientFor()
+
+            return Retrofit.Builder()
+                .baseUrl(normalized)
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create())
+                .build()
+                .create(BackendPlatformApi::class.java)
+        }
+
+        /**
+         * The one client every platform call goes through, built in one place so its settings can be
+         * asserted instead of inherited. Same shape as the other four backend clients
+         * (`FriendsApi.clientFor`, `CallBackApi.clientFor`, the two stream clients): the attestation
+         * interceptor is a parameter so a unit test can drive this exact chain without a Play
+         * Integrity verdict.
+         */
+        internal fun clientFor(
+            appCheck: Interceptor = com.example.util.AppCheckInterceptor()
+        ): OkHttpClient {
             val logger = HttpLoggingInterceptor().apply {
                 // Request URLs carry stream ids, chat ids and admin paths; keep them
                 // out of release logcat entirely and log only in debug builds.
@@ -1509,22 +1530,22 @@ suspend fun setSubAgentCommission(
                 }
                 redactHeader("Authorization")
             }
-            val client = OkHttpClient.Builder()
+            return OkHttpClient.Builder()
                 .connectTimeout(12, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
-                .addInterceptor(com.example.util.AppCheckInterceptor())
+                .addInterceptor(appCheck)
                 .addInterceptor(logger)
                 // One line, the same one the other four backend clients carry: a refusal on any of
                 // them reaches the same guard.
                 .noticeRevokedSessions()
+                // Never resend a request on its own. OkHttp's default is true, which re-sends a POST
+                // whose connection dropped, so this line is what keeps the client from creating a
+                // second attempt at all - defence in depth on every route this client carries,
+                // whether or not that route has an idempotency key (H178). It is a premise, so
+                // BackendPlatformApiClientTest fails if it is removed or flipped to true, and that
+                // test asserts the built client rather than the text of this comment.
+                .retryOnConnectionFailure(false)
                 .build()
-
-            return Retrofit.Builder()
-                .baseUrl(normalized)
-                .client(client)
-                .addConverterFactory(MoshiConverterFactory.create())
-                .build()
-                .create(BackendPlatformApi::class.java)
         }
 
         fun extractErrorInfo(response: Response<*>, fallback: String): Pair<String, String> {
