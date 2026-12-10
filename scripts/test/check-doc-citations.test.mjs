@@ -339,3 +339,11 @@ test('a continuation of a path the row marks deleted is a record, not a claim', 
   assert.equal(code, 0, stdout);
   assert.match(stdout, /2 citations are marked as pointing at code that was deleted/);
 });
+
+test('--list-bare prints the text each continuation points at', () => {
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:1`).\n' }, baseline: '# empty\n' });
+  const listed = run(root, ['--list-bare']);
+  assert.equal(listed.code, 0, listed.stderr);
+  assert.match(listed.stdout, /What each continuation points at:/);
+  assert.match(listed.stdout, /docs\/note\.md:1 :1 \(continuing src\/thing\.js\): src\/thing\.js:1 -> /);
+});

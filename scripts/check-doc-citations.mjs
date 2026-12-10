@@ -277,6 +277,11 @@ let bareSymbolReported = 0;
 let fullFailures = 0;
 const unresolvedBare = [];
 const bareReport = [];
+// What each continuation actually points at, as text. A verdict says "the symbol rule cannot speak
+// to this"; the line itself says why in a way a reader sees instantly - `rejectionReason:
+// r.rejection_reason || null` where `accountDeleted` was expected is the whole diagnosis, and it
+// needs no history and no base commit. `--list-bare` prints these next to the verdicts.
+const barePointed = [];
 
 // Every path a line names, in column order, with or without a line address. A `.md` path is prose,
 // not a code claim, so it is never the thing a continuation continues.
@@ -308,6 +313,16 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   if (end > lastLine) return fail(`${at} cites ${label}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
   const range = fileLines.slice(start - 1, end).join('\n');
   const whole = fileLines.join('\n');
+  if (bare) {
+    barePointed.push({
+      at,
+      cited,
+      file: resolved.file,
+      start,
+      end,
+      text: (range.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 180)
+    });
+  }
   const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
   const wanted = identifiers.filter((token) => containsWord(whole, token));
   const key = `${doc}|${cited}|${[...identifiers].sort().join(',')}`;
@@ -592,6 +607,13 @@ if (process.argv.includes('--write-baseline')) {
 if (process.argv.includes('--list-bare')) {
   for (const line of bareReport) console.log(line);
   for (const line of unresolvedBare) console.log(line);
+  // The text each continuation points at. This is the cheapest guard against a head that inserted
+  // lines above a citation and left the number where it was: the verdict can stay quiet, because the
+  // row names identifiers the file contains somewhere, and the line still reads as the wrong thing.
+  console.log('\nWhat each continuation points at:');
+  for (const b of barePointed) {
+    console.log(`${b.at} ${b.cited} (continuing ${b.file}): ${b.file}:${b.start} -> ${b.text || '(blank line)'}`);
+  }
   console.log(`\n${bareContinuations} bare continuations: ${bareContinuations - bareUnresolved} resolved to a path their row names, ${bareUnresolved} name no path earlier on their line and are not checked.`);
 }
 
