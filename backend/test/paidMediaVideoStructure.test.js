@@ -172,11 +172,19 @@ test('an image document whose object is a container is refused as not-an-image',
 });
 
 // --- the route: a video the delivery cannot hand over is refused before the charge ---
+//
+// The gate reads a rendition's headers by range rather than downloading it, so the fake below serves
+// ranges and reports each object's real length: a fake that answered a made-up size, or only whole
+// objects, would be answering requests the route no longer makes.
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
 const MSG = 'm1';
 const videoTier = (stage) => `paid_media/${CHAT}/seller/${MSG}_v${stage}.mp4`;
+
+/** One tier's rendition: the tiers have to grow, which is what the tier inspection checks. */
+const rendition = (stage) => buildMinimalMp4({ mdatBytes: 64 + stage * 100 });
+const cutTail = (bytes) => bytes.subarray(0, bytes.length - 20);
 
 function fakeBridge(docs) {
   const store = new Map(Object.entries(docs));
@@ -198,7 +206,7 @@ function fakeBridge(docs) {
   };
 }
 
-async function setup({ objectBytes }) {
+async function setup({ makeBytes }) {
   const docs = {
     [`private_chats/${CHAT}/protected/${MSG}`]: {
       senderId: 'seller',
@@ -221,18 +229,27 @@ async function setup({ objectBytes }) {
   };
   const bridge = fakeBridge(docs);
   const calls = [];
+  const served = { bytes: 0 };
   const fetchImpl = async (url, opts = {}) => {
     const href = String(url);
-    calls.push({ href, method: opts.method || 'GET', body: opts.body });
+    const range = (opts.headers || {}).Range || null;
+    calls.push({ href, method: opts.method || 'GET', range });
     if (href.includes('/copyTo/')) return new Response('', { status: 200 });
     if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
-    if (href.includes('alt=media')) return new Response(objectBytes, { status: 200 });
+    const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
+    const bytes = makeBytes(Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1));
+    if (href.includes('alt=media')) {
+      const asked = /^bytes=(\d+)-(\d+)$/.exec(String(range || ''));
+      if (asked) {
+        const body = bytes.subarray(Number(asked[1]), Number(asked[2]) + 1);
+        served.bytes += body.length;
+        return new Response(body, { status: 206 });
+      }
+      served.bytes += bytes.length;
+      return new Response(bytes, { status: 200 });
+    }
     if (href.includes('/storage/v1/b/')) {
-      const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
-      return new Response(JSON.stringify({
-        size: String(1000 + Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1) * 100),
-        contentType: 'video/mp4'
-      }), { status: 200 });
+      return new Response(JSON.stringify({ size: String(bytes.length), contentType: 'video/mp4' }), { status: 200 });
     }
     return new Response('', { status: 200 });
   };
@@ -268,11 +285,11 @@ async function setup({ objectBytes }) {
   });
   const balance = async (uid) => (await ledger.ensureUser({ uid })).wallet.pointsBalance;
   const close = () => new Promise((r) => server.close(r));
-  return { bridge, calls, unlock, balance, close };
+  return { bridge, calls, served, unlock, balance, close };
 }
 
 test('a video whose container is broken is refused before the charge', async () => {
-  const s = await setup({ objectBytes: MP4.subarray(0, MP4.length - 20) });
+  const s = await setup({ makeBytes: (stage) => cutTail(rendition(stage)) });
   try {
     const start = await s.balance('buyerA');
     const res = await s.unlock({ stage: 1 });
@@ -283,6 +300,48 @@ test('a video whose container is broken is refused before the charge', async () 
     assert.equal(await s.balance('buyerA'), start, 'nothing was charged for a video nobody can play');
     assert.equal(s.calls.filter((c) => c.href.includes('uploadType=media')).length, 0, 'nothing was uploaded');
     assert.notEqual(s.bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`)?.isUnlocked, true);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a video document whose object is a JPEG is refused as not-a-video before the charge', async () => {
+  // The gate decides this from the first bytes it reads rather than from the bytes it downloaded, so
+  // the refusal has to keep the delivery's own vocabulary: a buyer whose video file is a photo is
+  // told the video is not a video, not that some container is malformed.
+  const s = await setup({ makeBytes: (stage) => Buffer.concat([JPEG_1X1, Buffer.alloc(stage * 100)]) });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_NOT_DELIVERABLE');
+    assert.equal(body.reason, 'VIDEO_NOT_MP4');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a staged video unlock reads the rendition header by header instead of downloading it', async () => {
+  // A megabyte of media data in every tier: the object the gate used to download once per stage.
+  const s = await setup({ makeBytes: (stage) => buildMinimalMp4({ mdatBytes: 1024 * 1024 + stage * 100 }) });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(await s.balance('buyerA'), start - 25, 'the stage was charged');
+    // The rendition is copied server-side, so nothing is uploaded and nothing is read to deliver it.
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 1);
+    assert.equal(s.calls.filter((c) => c.href.includes('uploadType=media')).length, 0);
+    // Every read of the object asked for a range, and the whole check cost a few dozen bytes of a
+    // megabyte: this is the cost the row is about.
+    const reads = s.calls.filter((c) => c.href.includes('alt=media'));
+    assert.ok(reads.length > 0, 'the gate did read the object');
+    assert.ok(reads.every((c) => c.range), `a read of the object downloaded it whole: ${JSON.stringify(reads.map((c) => c.range))}`);
+    assert.ok(s.served.bytes < 256, `read ${s.served.bytes} bytes of a megabyte rendition`);
   } finally {
     await s.close();
   }

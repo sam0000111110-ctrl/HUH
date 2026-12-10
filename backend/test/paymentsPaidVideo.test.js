@@ -30,6 +30,16 @@ function videoDoc(over = {}) {
   };
 }
 
+// A rendition of exactly the length the metadata reports. The gate walks the container from the
+// object's announced length, so a fixture that reports two megabytes and serves a hundred and
+// sixteen bytes is a truncated upload - the tests below would be asserting that refusal instead of
+// the behaviour they are about.
+const mp4Cache = new Map();
+function mp4OfSize(size) {
+  if (!mp4Cache.has(size)) mp4Cache.set(size, buildMinimalMp4({ mdatBytes: Math.max(0, size - 52) }));
+  return mp4Cache.get(size);
+}
+
 function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) {
   const objectMeta = meta || { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: 12 * MB };
   const store = new Map(Object.entries(docs));
@@ -50,12 +60,16 @@ function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) 
       // bytes for both kinds: a video the delivery step could not hand over is refused before the
       // money moves, and a fake object here would be answering "this is not a playable mp4". An
       // image object gets an image, because serving a container for a `.jpg` made the image test
-      // below pass while it was delivering an mp4 under a photo's name.
-      if (String(url).includes('alt=media')) {
-        const served = serve
-          ? serve(String(url))
-          : (/\.(jpe?g|png)(\?|$)/i.test(decodeURIComponent(String(url))) ? JPEG_1X1 : buildMinimalMp4());
-        return new Response(served, { status: 200 });
+      // below pass while it was delivering an mp4 under a photo's name. A rendition is served at the
+      // length its metadata reports, because that is the length the container walk is given.
+      const href = String(url);
+      if (href.includes('alt=media')) {
+        if (serve) return new Response(serve(href), { status: 200 });
+        const path = decodeURIComponent(href.split('/o/')[1]?.split('?')[0] || '');
+        if (/\.(jpe?g|png)$/i.test(path)) return new Response(JPEG_1X1, { status: 200 });
+        const declared = objectMeta[path];
+        const size = typeof declared === 'object' ? declared?.size : declared;
+        return new Response(Number.isFinite(size) && size > 0 ? mp4OfSize(size) : buildMinimalMp4(), { status: 200 });
       }
       if (url.includes('storage.googleapis.com')) {
         const path = decodeURIComponent(url.split('/o/')[1] || '');
@@ -155,9 +169,10 @@ test('full staged reveal: 25/50/75/100% of the price, one mp4 rendition per stag
     assert.equal((await ledger.getWalletSummary('uidSeller1', 1)).wallet.hostEarningsCoins, 200);
     assert.deepEqual(srv.deliveries.map((d) => d.objectSuffix || ''), ['_t1', '_t2', '_t3', '']);
     assert.ok(srv.deliveries.every((d, i) => d.mediaStoragePath === tierPath(i + 1)));
-    // 4 existence checks (one per stage, the image path) + the 4-object inspection done once
-    // before the first charge. Inspecting on every stage would make it 16.
-    assert.equal(srv.gets.length, 8);
+    // 4 existence checks (one per stage) + the 4-object inspection done once before the first charge
+    // + one length read per stage for the container walk, which is what replaced reading the
+    // rendition per stage: a metadata call that answers a length, not the object it is a length of.
+    assert.equal(srv.gets.length, 12);
   } finally { await srv.close(); }
 });
 

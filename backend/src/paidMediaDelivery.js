@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 import { normaliseChatImage, sniffMediaType } from './imageNormalise.js';
-import { inspectMp4Structure } from './mp4Structure.js';
+import { inspectMp4Structure, inspectMp4StructureRanged } from './mp4Structure.js';
 
 export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
 export const PAID_MEDIA_PREFIX = 'paid_media/';
@@ -147,14 +147,7 @@ export function resolvePaidMediaObject({ mediaUri, mediaStoragePath = '' }) {
  * buyer can retry, after one it is the retryable delivery failure the route already answers.
  */
 export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.fetch, bucket = '', objectPath }) {
-  let resolvedBucket = bucket;
-  if (!resolvedBucket) {
-    const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
-    if (!projectId) {
-      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502);
-    }
-    resolvedBucket = `${projectId}.appspot.com`;
-  }
+  const resolvedBucket = await resolvePaidMediaBucket({ adminBridge, bucket });
   const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
   const res = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(resolvedBucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
@@ -164,6 +157,136 @@ export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.
     throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
   }
   return { bucket: resolvedBucket, accessToken, bytes: Buffer.from(await res.arrayBuffer()) };
+}
+
+/**
+ * The bucket a seller object lives in: the one its URL names, or the app's default bucket.
+ */
+async function resolvePaidMediaBucket({ adminBridge, bucket = '' }) {
+  if (bucket) return bucket;
+  const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+  if (!projectId) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502);
+  }
+  return `${projectId}.appspot.com`;
+}
+
+/**
+ * The object's length and content type, from the metadata call the video tier inspection already
+ * makes.
+ *
+ * The container walk needs the object's length before it reads a header: a box that declares more
+ * bytes than the object holds is what a truncated upload looks like, and that cannot be recognised
+ * without knowing how many bytes there were. `?alt=media` would answer it too, by downloading the
+ * rendition, which is the cost this removes.
+ */
+export async function readPaidMediaObjectInfo({ adminBridge, fetchImpl = globalThis.fetch, bucket = '', objectPath }) {
+  const resolvedBucket = await resolvePaidMediaBucket({ adminBridge, bucket });
+  const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+  const res = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(resolvedBucket)}/o/${encodeURIComponent(objectPath)}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!res.ok) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
+  }
+  const body = await res.json().catch(() => null);
+  const size = Number(body?.size);
+  // A metadata answer without a usable length is a failed read, not a length of zero: zero would
+  // call every rendition truncated and refuse a video that is fine.
+  if (!Number.isFinite(size) || size < 0) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: 502 });
+  }
+  return { bucket: resolvedBucket, accessToken, size, contentType: String(body?.contentType || '') };
+}
+
+/**
+ * One range of the object. GCS answers a satisfiable range with 206 and those bytes; a server that
+ * ignores `Range` answers 200 with the whole object, which is correct but not cheaper, so the bytes
+ * at the offset are taken from it rather than the head of it.
+ */
+async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, objectPath, accessToken, at, len }) {
+  const res = await fetchImpl(
+    `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}`, Range: `bytes=${at}-${at + len - 1}` }
+    }
+  );
+  if (!res.ok) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
+  }
+  const body = Buffer.from(await res.arrayBuffer());
+  if (res.status === 206) return body.length > len ? body.subarray(0, len) : body;
+  return body.subarray(at, at + len);
+}
+
+/**
+ * The pre-charge check for a video document, by range instead of by download.
+ *
+ * A rendition runs to `PAID_VIDEO_MAX_BYTES` and a staged unlock inspects one object per stage, so
+ * checking each stage by downloading it moved the whole rendition once per stage. The walk needs
+ * box headers and nothing else, so this reads the object's length from metadata and then one header
+ * per top-level box.
+ *
+ * The two decisions are the ones `deliverablePaidMediaBytes` makes from the bytes, in the same
+ * order and with the same codes: is this a container at all, and is the container intact.
+ */
+async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket, objectPath }) {
+  let info;
+  try {
+    info = await readPaidMediaObjectInfo({ adminBridge, fetchImpl, bucket, objectPath });
+  } catch (err) {
+    // A missing object is not this check's answer: the route's own existence check refuses it with
+    // its own code and its own sentence.
+    if (err?.details?.status === 404) return { checked: false, missing: true };
+    throw err;
+  }
+  const read = (at, len) => readPaidMediaRange({ fetchImpl, bucket: info.bucket, objectPath, accessToken: info.accessToken, at, len });
+  let head = Buffer.alloc(0);
+  if (info.size > 0) {
+    try {
+      head = await read(0, Math.min(16, info.size));
+    } catch (err) {
+      if (err?.details?.status === 404) return { checked: false, missing: true };
+      throw err;
+    }
+  }
+  if (sniffMediaType(head) !== 'mp4') {
+    // The refusal the bytes path gives a video document whose object is not a container, so the
+    // buyer's reason does not depend on which path inspected the object.
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأن ملف الفيديو ليس فيديو صالحًا. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      { reason: 'VIDEO_NOT_MP4' }
+    );
+  }
+  const structure = await inspectMp4StructureRanged({ size: info.size, read });
+  if (!structure.ok) {
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأن ملف الفيديو غير صالح. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      { reason: structure.code }
+    );
+  }
+  // No bytes come back: a rendition is copied server-side, so what the delivery needs from this
+  // check is the verdict, not the object. `structureOnly` says the verdict was reached by range.
+  return { checked: true, mediaType: 'mp4', structureOnly: true, objectPath, objectSize: info.size };
+}
+
+/**
+ * Whether this document is a video, decided from what it declares and the shape a rendition has.
+ *
+ * It lives here rather than inside the check on the bytes because the pre-charge gate needs the
+ * same answer before it reads anything: a video document is inspected by range, an image document
+ * is downloaded. Two copies of this rule would let one path inspect a document the other delivers.
+ */
+export function isVideoPaidMediaDocument({ mediaKind = '', mediaPath = '', hasRenditionTiers = false } = {}) {
+  const declared = String(mediaKind || '').toLowerCase();
+  const namedAsVideo = /\.(mp4|m4v|mov)$/i.test(String(mediaPath || ''));
+  return declared === 'video' || (declared === '' && namedAsVideo && hasRenditionTiers === true);
 }
 
 /**
@@ -183,9 +306,7 @@ export function deliverablePaidMediaBytes(bytes, { mediaKind = '', mediaPath = '
   // rendition has, and that fact is the caller's: `hasRenditionTiers` is `paidVideo.js` answering
   // whether the document carries the `_v1.._v4.mp4` paths a rendition must have. It is a shape and
   // not a count, because a staged image reveal also has four tier paths.
-  const declared = String(mediaKind || '').toLowerCase();
-  const namedAsVideo = /\.(mp4|m4v|mov)$/i.test(String(mediaPath || ''));
-  const videoDocument = declared === 'video' || (declared === '' && namedAsVideo && hasRenditionTiers === true);
+  const videoDocument = isVideoPaidMediaDocument({ mediaKind, mediaPath, hasRenditionTiers });
   const mediaType = sniffMediaType(bytes);
   if (videoDocument && mediaType !== 'mp4') {
     // A video document whose object is not a container at all. Falling through to the image branch
@@ -259,6 +380,12 @@ export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = glob
     return { checked: false };
   }
   let source;
+  const videoDocument = isVideoPaidMediaDocument({ mediaKind, mediaPath: resolved.objectPath, hasRenditionTiers });
+  if (videoDocument) {
+    // A rendition is copied as it is, so the only thing to check is its container, and a container
+    // is headers: read the headers rather than the object.
+    return assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket: resolved.bucket, objectPath: resolved.objectPath });
+  }
   try {
     source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket: resolved.bucket, objectPath: resolved.objectPath });
   } catch (err) {
@@ -298,8 +425,8 @@ export async function deliverPaidMediaToChat({
   mediaKind = '',
   hasRenditionTiers = false,
   // The bytes the pre-charge check approved for this very charge. Present on every unlock the route
-  // charges for, video included: the gate checks a video document through the same function this step
-  // delivers through, so a video unlock arrives here with its bytes and is not read a second time.
+  // charges for: the gate checks a video document's container by range and hands back that verdict,
+  // an image's bytes by download and hands back those bytes, so neither is read a second time here.
   // Absent only for a caller that has not validated the object, which falls back to reading it here.
   prefetched = null
 }) {
@@ -351,6 +478,13 @@ export async function deliverPaidMediaToChat({
     // object the seller may have replaced since.
     accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
     ({ mediaType, bytes: deliverableBytes } = prefetched);
+  } else if (prefetched?.structureOnly === true && prefetched.mediaType === 'mp4') {
+    // The gate walked this rendition's container by range instead of downloading it, so there are no
+    // bytes to hand on and none are needed: a rendition is copied server-side, and the copy is the
+    // object the walk just approved.
+    accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
+    mediaType = 'mp4';
+    deliverableBytes = null;
   } else {
     const source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket, objectPath });
     bucket = source.bucket;
