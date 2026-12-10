@@ -16,30 +16,33 @@ There is no Settings screen in the flow: the button lives on the Profile tab. Th
 
 ## 2. What the app does, in order
 
-`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:1500`) calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:1613`), which runs these steps in this order:
+`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2239`) re-authenticates first (`:2245-2249`, `AccountDeletionReauth`) and then calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2414`), which runs these steps in this order:
 
 | # | Step | Code | If it fails |
 |---|---|---|---|
-| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:1223` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` or the bearer is null the call is **skipped** and the flow continues (gap G1). |
-| 2 | Firestore cleanup for `users/{uid}` | `FirestoreChatService.kt:1132` | the returned `Result` is never checked (gap G2) |
-| 2a | deletes the subcollections `private_settings`, `blocks`, `friends`, `badges`, `activity` | same | per-document failures are swallowed |
-| 2b | deletes `age_verifications/{uid}` and then the `users/{uid}` document | same | a throw returns `err_auth_delete_user_data`, which step 2 ignores |
-| 3 | `FirebaseAuth.currentUser.delete()` | `AyerRepository.kt:1626` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل الدخول قبل حذف حساب المصادقة نهائياً." (gap G3); any other exception → failure |
-| 4 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset engagement state | `AyerRepository.kt:587` | n/a |
+| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:1223` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` is null or the bearer is blank the flow fails here, before anything is deleted (`AyerRepository.kt:2415-2419`); the call cannot be skipped. |
+| 2 | `FirebaseAuth.currentUser.delete()` | `AyerRepository.kt:2433` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل الدخول قبل حذف حساب المصادقة نهائياً." (gap G3); any other exception → failure |
+| 3 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset engagement state | `AyerRepository.kt:944` | n/a |
 
-On success the ViewModel logs the user out and shows `vm_account_deleted` (`AyerViewModel.kt:1503`).
+On success the ViewModel logs the user out and shows `vm_account_deleted` (`AyerViewModel.kt:2253`).
 
-The order matters: steps 1 and 2 both run **before** step 3, so a failure at step 3 leaves the account deleted in two places and alive in the third (gap G3).
+The order matters: step 1 runs **before** step 2, so a failure at step 2 leaves the server-side account deleted and the Auth account alive (gap G3). The Firestore documents are not part of this table any more: the server deletes them inside step 1, under `DELETE /api/account` (section 3).
 
 ## 3. What the server does
 
-`DELETE /api/account` at `backend/src/server.js:1097` runs four things:
+`DELETE /api/account` at `backend/src/server.js:1952` runs these in order:
 
-1. `terminateAllUserRealtimeSessions` drops the user's live streams and calls.
-2. `activeLedger.deleteUserAccount` (`ledgerStore.js:9922` for Postgres, `:4751` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
-3. `adminBridge.disableAndRevokeUser` (`firebaseAdminBridge.js:382`) disables the Firebase Auth user and revokes refresh tokens. Failure is swallowed.
-4. `cleanupPaidMediaForDeletedUser` (`paidMediaRetention.js`): for every `protected` document whose `senderId` is the uid, deletes the Storage objects under `paid_media/` (the original plus every staged tier) and then the document. Copies already delivered to buyers under `delivered_paid/` stay, by design. Failure is swallowed.
-5. `cleanupContentForDeletedUser` (`contentRetention.js`), what the user wrote:
+1. `activeLedger.getAccountDeletionMoneySummary` (`:1956`) reads what the account still holds while it exists, so the person is told in their own numbers what goes with the account. A read: it never blocks the deletion.
+2. `terminateAllUserRealtimeSessions` (`:1957`) drops the user's live streams and calls.
+3. `activeLedger.deleteUserAccount` (`ledgerStore.js:9922` for Postgres, `:4751` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
+4. `accountGate.invalidate` (`:1966`) drops the gate's cached user object for this uid, so the deleted account stops passing `assertAccountActive` on every route before its entry would have expired. `clear()` would empty every other user's entry too, which is the stampede that cache exists to prevent.
+5. `deleteAuthUserForDeletedAccount` (`:1972`, defined at `accountAuthDeletion.js:33`) deletes the Firebase Auth record rather than disabling it: a disabled record keeps the address and the phone number, so signing up again would collide with an account the person left. `disableAndRevokeUser` (`firebaseAdminBridge.js:666`, reached through `accountAuthDeletion.js:17-24`) is the fallback when the delete is unavailable or fails, and a failure here never fails the request.
+6. `cleanupPaidMediaForDeletedUser` (`paidMediaRetention.js`): for every `protected` document whose `senderId` is the uid, deletes the Storage objects under `paid_media/` (the original plus every staged tier) and then the document. Copies already delivered to buyers under `delivered_paid/` stay, by design. Failure is swallowed.
+7. `deleteFriendsForDeletedUser` (`:1980`) deletes both copies of a friendship, because one of them lives in the other person's account and the rules refuse client writes now.
+8. `deleteAccountScopedDocuments` (`:1984`) deletes the identity subcollections the client sweep used to cover - `private_settings`, `blocks`, `friends`, `badges`, `activity` - and the `age_verifications/{uid}` document, all from the admin bridge because the account's own writes are refused by then.
+9. `anonymizeProfileForDeletedUser` (`:1988`) keeps the `users/{uid}` document as the referent every report, moderation record and payout row points at: what names or shows a human goes, what records the account's status, role and the decisions taken about it stays.
+10. `markAccessRevoked(uid, 'DELETED')` (`:1992`, defined at `:395`) writes the revocation mark on the surviving profile document, so a token the account still holds is refused by the rules on its next snapshot rather than only when it expires.
+11. `cleanupContentForDeletedUser` (`contentRetention.js`), what the user wrote:
    - a collection-group query on `messages` where `senderId` is the uid, which covers both `private_chats/{chatId}/messages/{id}` and the top-level `messages/{id}`. For each document: the Storage objects its `mediaUri` and `voiceFilePath` point at are deleted when the path starts with `private_chats/`, then the message document.
    - the exception: a message whose `streamId` still has a `reports` document in `PENDING_REVIEW` is kept and counted in `keptForOpenReport`. Nothing in the data model points at a single message, so the whole chat of that stream stays until the report closes.
    - then the user's own `streams` (`hostUid`), `calls` (`callerUid`), `reports` (`reporterId`) and `unlocks` (`uid`) documents.
@@ -92,13 +95,15 @@ Retention, decided 2026-12-06: money records are kept 5 years after the last tra
 
 ## 5. Gaps, in the order they matter for release
 
-**Resolved.** G1 (server call skipped silently), G2 (Firestore result ignored), G3 (recent-login failure left a half-deleted account) were closed by the deletion hardening; the flow now fails instead of skipping, checks the Firestore result, and re-authenticates before anything irreversible runs (`AccountDeletionReauth`). G4 (messages, chat media and stream content survived deletion) is closed by `contentRetention.js`; G6 (public pages described a different flow) is closed by this change: `docs/legal/account-deletion-page.md`, `docs/legal/privacy-policy.md` and `docs/legal/data-safety-answer-sheet.md` now describe what section 3 does.
+The entries marked **Closed** below are kept as the record of what was wrong and what closed it, because each one changed the flow's shape; the ones without that word are open.
 
-**G1. the server call can be skipped silently.** `AyerRepository.kt:1616` only calls the server when both `platformApi` and the bearer are non-null. With no backend configured, or a session that lost its token, the app deletes the Firestore data and the Auth account and reports success while the server-side account (ledger, wallet, blocks, moderation records) is untouched. *Fix: fail the flow when the server call cannot be made, or queue it.*
+**Resolved.** G1 (server call skipped silently), G2 (Firestore result ignored), G3 (recent-login failure left a half-deleted account) were closed by the deletion hardening; the flow now fails instead of skipping, the document cleanup moved to the server, and it re-authenticates before anything irreversible runs (`AccountDeletionReauth`). G4 (messages, chat media and stream content survived deletion) is closed by `contentRetention.js`; G6 (public pages described a different flow) is closed by this change:
 
-**G2. Firestore failures are ignored.** `AyerRepository.kt:1624` discards the `Result`. A user can be told the account is deleted while `users/{uid}` is still there. *Fix: check the result and fail before deleting the Auth account.*
+**G1. the server call can be skipped silently.** Closed. `deleteAccountPermanently` (`AyerRepository.kt:2414`) cannot reach the Auth delete without a server call: `:2415-2416` returns `Result.failure(err_account_delete_unavailable)` when `platformApi` is null, `:2417-2419` returns `Result.failure(err_account_delete_reauth)` when the bearer is blank, and `:2421-2429` turns any non-2xx into a failure. All three happen before the Auth delete at `:2433` and before `clearLocalSessionData()` at `:2442`, so there is no path that reports success with the server-side account untouched. The gap was real when the flow deleted Firestore data locally first; that step is gone (section 2).
 
-**G3. a recent-login failure leaves the account half-deleted.** Steps 1 and 2 have already run; only the Auth account survives, disabled and with tokens revoked. There is no re-authentication flow anywhere in the app, so the user cannot finish it themselves; the message tells them to sign in again, but signing in is now impossible for a disabled user. *Fix: re-authenticate before starting, or move the Auth deletion first.*
+**G2. Firestore failures are ignored.** Closed, and the sentence it used to carry has no referent: the app's flow makes no Firestore write whose result could be ignored. `deleteAccountPermanently` (`AyerRepository.kt:2414-2444`) is the server call, the Auth delete at `:2433` and `clearLocalSessionData()` at `:2442`. The document cleanup runs on the server inside `DELETE /api/account`, in the route's own cleanup calls (`backend/src/server.js:1976-1996`): `cleanupPaidMediaForDeletedUser` (`:1976`), `deleteFriendsForDeletedUser` (`:1980`), `deleteAccountScopedDocuments` (`:1984`, the subcollections and the age-verification document), `anonymizeProfileForDeletedUser` (`:1988`) and `cleanupContentForDeletedUser` (`:1996`), each `.catch(() => null)` so cleanup never fails the deletion. What a reader should check there is the server's error path, not a client-side `Result`.
+
+**G3. a recent-login failure leaves the account half-deleted.** Closed. The re-authentication runs **before** anything irreversible: `AyerViewModel.kt:2245-2249` re-authenticates through `AccountDeletionReauth` and returns with `err_account_delete_reauth` if that fails, so the server call and the Auth delete are never reached with a stale login. A late `FirebaseAuthRecentLoginRequiredException` inside `AyerRepository.deleteAccountPermanently` is mapped to the same failure at `:2434-2435` instead of being swallowed. What remains is the order, not a gap: step 1 runs before step 2, so a failure at step 2 leaves the server-side account deleted and the Auth record alive, and `:2436-2437` treats `FirebaseAuthInvalidUserException` as the goal state, which is what a retry after a partial run sees, so re-running the flow finishes it.
 
 **G4. messages, chat media and stream content survive deletion.** The confirmation dialog and both public pages say messages are deleted. Nothing deletes `messages`, `private_chats`, `streams`, `calls`, `reports`, `matches`, `unlocks`, or the `private_chats/` Storage objects. This is the gap Play's account-deletion policy is most likely to catch. *Fix options: delete by uid across those collections at deletion time, or declare the retention in Data safety and on the deletion page. The two paths, their cost and their wording are laid out side by side in `docs/account-deletion-retention.md`.*
 
