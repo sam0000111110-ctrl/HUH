@@ -61,14 +61,14 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:3526-3528`), which needs
   `ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN` - a permission of its own, so an operator who may review a
   withdrawal is not thereby allowed to open a second way for an account to move earnings. Turning it
-  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2323-2324`) and
-  writes an audit row naming the actor (`_auditSync`, `backend/src/ledgerStore.js:2340-2345`).
+  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2354-2355`) and
+  writes an audit row naming the actor (`_auditSync`, `backend/src/ledgerStore.js:2371-2376`).
   Turning it off is the safe direction and needs no reason. No global flag, no environment variable,
   no app-side setting.
 - **The rate is its own setting.** `economy_config.coin_transfer_coins_per_usd`
   (`backend/sql/schema.sql:144`) is nullable and separate from the payout rate, so it can be set,
   changed or nulled without touching anything else (`updateEconomyConfig`,
-  `backend/src/ledgerStore.js:1734-1757`). Null means no rate and the transfer refuses; it never
+  `backend/src/ledgerStore.js:1765-1788`). Null means no rate and the transfer refuses; it never
   falls back to the payout rate.
 - **The rate is set before the first account is opened, and the switch enforces that order.** With
   the switch on and no rate, the payout route is closed and the transfer is refused, which is an
@@ -81,7 +81,7 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   not object: the coins are priced at the rate in force when the agent sends them, so the number the
   agent saw is the number he is paid on, and a later rate change does not reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
-  `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2354-2355`) called with the authenticated
+  `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2385-2386`) called with the authenticated
   uid (`backend/src/server.js:1789-1794`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
   Nothing in the body can claim the switch.
 - **One transaction, and a resend cannot move the coins twice.** `POST /api/coin-transfer`
