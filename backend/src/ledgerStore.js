@@ -4784,14 +4784,17 @@ export class MemoryLedgerStore {
         else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
       // What the sweep could not pay is money the platform still owes a buyer, so it is named as
-      // owed rather than left as a skipped row somebody has to notice.
-      const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
+      // owed rather than left as a skipped row somebody has to notice. A buyer who has already been
+      // paid back is not owed anything, and counting that row made the figure overstate by every
+      // purchase that was already refunded - the number an admin reads before deciding to pay again.
+      const owed = skipped.filter((row) => row.reason !== 'ALREADY_REFUNDED');
+      const owedCoins = owed.reduce((total, row) => total + (Number(row.coins) || 0), 0);
       // A buyer who deleted their account is not owed anything: the seller was still clawed back and
       // the recovered coins went to platform revenue. Those rows are reported as recovered so they
       // are not read as a refund that was paid out, and not as money still owed either.
       const recovered = refunds.filter((r) => r.buyerDeleted === true);
       const recoveredCoins = recovered.reduce((total, row) => total + (Number(row.recoveredCoins) || 0), 0);
-      return { messageId, refunds, recovered, recoveredCoins, skipped, owed: skipped, owedCoins };
+      return { messageId, refunds, recovered, recoveredCoins, skipped, owed, owedCoins };
     });
   }
 
@@ -10006,13 +10009,15 @@ export class PostgresLedgerStore {
         else skipped.push({ buyerUid, coins: paid, reason: out.reason });
       }
       // What the sweep could not pay is money the platform still owes a buyer, so it is named as
-      // owed rather than left as a skipped row somebody has to notice.
-      const owedCoins = skipped.reduce((total, row) => total + (Number(row.coins) || 0), 0);
+      // owed rather than left as a skipped row somebody has to notice. Same rule as the memory half:
+      // a buyer already paid back is not owed anything, so the figure cannot overstate.
+      const owed = skipped;
+      const owedCoins = owed.reduce((total, row) => total + (Number(row.coins) || 0), 0);
       // Same rule as the memory half: a buyer who deleted their account is not owed anything, and
       // what the seller paid back is reported as recovered rather than as a refund paid out.
       const recovered = refunds.filter((r) => r.buyerDeleted === true);
       const recoveredCoins = recovered.reduce((total, row) => total + (Number(row.recoveredCoins) || 0), 0);
-      return { messageId, refunds, recovered, recoveredCoins, skipped, owed: skipped, owedCoins };
+      return { messageId, refunds, recovered, recoveredCoins, skipped, owed, owedCoins };
     });
   }
 

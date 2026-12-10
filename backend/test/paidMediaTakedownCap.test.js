@@ -40,16 +40,37 @@ test('a takedown refund is paid even when the buyer already took a refund this m
   assert.equal((await w('buyer')).pointsBalance, afterFirst + 100, 'the buyer is made whole for the removed content');
 });
 
-test('a buyer the sweep could not pay is reported as owed, with what they are owed', async () => {
-  const { store, unlock } = await setup();
+test('a buyer who was already paid back is not owed anything', async () => {
+  const { store, unlock, w } = await setup();
   await unlock('m3', 100);
   // Paid once already: the sweep for the same image cannot pay twice, and that has to be visible.
   await store.refundTakenDownPaidMedia({ messageId: 'm3', sellerUid: 'seller' });
+  const paidBack = (await w('buyer')).pointsBalance;
   const again = await store.refundTakenDownPaidMedia({ messageId: 'm3', sellerUid: 'seller' });
   assert.equal(again.refunds.length, 0);
-  assert.equal(again.owed.length, 1, JSON.stringify(again));
-  assert.equal(again.owed[0].buyerUid, 'buyer');
-  assert.equal(again.owed[0].coins, 100);
-  assert.equal(again.owedCoins, 100);
-  assert.equal(again.owed[0].reason, 'ALREADY_REFUNDED');
+  // The skip is still reported, with its reason. What it must not do is call the purchase money the
+  // platform still owes: this figure is what an admin reads before deciding to pay again, and it
+  // counted every purchase that had already been refunded.
+  assert.equal(again.skipped.length, 1, JSON.stringify(again));
+  assert.equal(again.skipped[0].reason, 'ALREADY_REFUNDED');
+  assert.equal(again.owed.length, 0);
+  assert.equal(again.owedCoins, 0);
+  assert.equal((await w('buyer')).pointsBalance, paidBack, 'nothing is paid twice');
+});
+
+test('a purchase with no seller behind it is still owed, and the figure says so', async () => {
+  const { store, unlock } = await setup();
+  await unlock('m4', 100);
+  // Nothing can be clawed back from a seller that the purchase row does not name, so the buyer is
+  // not paid - and that is money the platform still owes. The exclusion above must not swallow it.
+  const row = store.ledger.find((e) => e.entryType === 'GIFT_SENT' && String(e.metadata?.giftId || '').includes('m4'));
+  assert.ok(row, 'the purchase row exists');
+  row.metadata.recipientUid = undefined;
+  const sweep = await store.refundTakenDownPaidMedia({ messageId: 'm4' });
+  assert.equal(sweep.refunds.length, 0);
+  assert.equal(sweep.owed.length, 1, JSON.stringify(sweep));
+  assert.equal(sweep.owed[0].buyerUid, 'buyer');
+  assert.equal(sweep.owed[0].coins, 100);
+  assert.equal(sweep.owed[0].reason, 'NOTHING_TO_REFUND');
+  assert.equal(sweep.owedCoins, 100);
 });
