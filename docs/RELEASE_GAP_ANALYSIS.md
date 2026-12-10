@@ -31,7 +31,7 @@ and what it still needs is a device row, which is in section 3.
 | # | Item | Size | Done means |
 |---|---|---|---|
 | 10 | The buyer refund flow against real Postgres once, before paid media is switched on (the memory path is tested, the SQL path is not) | 2h | One staging run that requests, approves and refunds, with the seller/platform split and the cap behaving as they do in memory |
-| 11 | Gift pricing: the admin endpoints exist (`server.js:1916,1921`) and no admin surface calls them | 1d | A screen (or a documented console-only path) that changes a gift price without a deploy; until then every price change is a code change |
+| 11 | Gift pricing: the admin endpoints exist (`server.js:1921,1926`) and no admin surface calls them | 1d | A screen (or a documented console-only path) that changes a gift price without a deploy; until then every price change is a code change |
 
 ### Done, so not on this list
 
