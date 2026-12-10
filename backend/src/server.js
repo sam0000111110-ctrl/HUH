@@ -58,7 +58,7 @@ import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
 import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { revokeRefundedPaidMedia, privateChatIdFor, sweepPendingPaidMediaRevocations } from './paidMediaRefundRevoke.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
-import { cleanupContentForDeletedUser } from './contentRetention.js';
+import { cleanupContentForDeletedUser, isPurgeQueueId } from './contentRetention.js';
 import { runContentPurge } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
 import { verifyChatMediaUpload, resolveChatMediaReview, CHAT_MEDIA_REFUSAL_MESSAGES } from './chatMediaClearance.js';
@@ -3622,7 +3622,10 @@ export function createCallServer({
           const listed = await adminBridge.listDocuments({
             collectionId: 'content_purge_queue',
             fieldPaths: ['uid', 'kind', 'status', 'attempts', 'lastError', 'updatedAt', 'firstAttemptAt', 'lastAttemptAt'],
-            pageSize: 300
+            pageSize: 300,
+            // The page the previous answer's nextPageToken named. Without it a queue over one page
+            // answered the first page and a token nobody could send back.
+            pageToken: parsedUrl.searchParams.get('pageToken') || null
           });
           const toMs = (value) => {
             const parsed = Date.parse(String(value || ''));
@@ -3654,7 +3657,17 @@ export function createCallServer({
           if (typeof adminBridge?.getDocument !== 'function' || typeof adminBridge?.setDocument !== 'function') {
             throw new CallEngineError('PURGE_QUEUE_UNAVAILABLE', 'قائمة المحتوى غير متاحة في هذه النسخة', 503);
           }
-          const rowId = decodeURIComponent(purgeRequeueMatch[1]);
+          let rowId;
+          try {
+            rowId = decodeURIComponent(purgeRequeueMatch[1]);
+          } catch {
+            rowId = '';
+          }
+          // Checked before the id is a path: the id is a URL segment, and `../users/x` decodes into a
+          // document in another collection. Only an id purgeQueueId can produce goes past here.
+          if (!isPurgeQueueId(rowId)) {
+            throw new CallEngineError('PURGE_ROW_ID_INVALID', 'معرّف الصف غير صالح', 400);
+          }
           const rowPath = `content_purge_queue/${rowId}`;
           const current = await adminBridge.getDocument({ path: rowPath });
           if (!current?.exists) {
@@ -3666,21 +3679,73 @@ export function createCallServer({
           if (currentStatus !== 'NEEDS_HUMAN') {
             throw new CallEngineError('PURGE_ROW_NOT_PARKED', 'هذا الصف ليس موقوفاً للمراجعة', 409);
           }
-          await adminBridge.setDocument({
+          // Without the version that was read there is no way to make the write conditional, and an
+          // unconditional write is the race this route is being fixed for.
+          if (!current.updateTime) {
+            throw new CallEngineError('PURGE_QUEUE_UNAVAILABLE', 'قائمة المحتوى غير متاحة في هذه النسخة', 503);
+          }
+          const written = await adminBridge.setDocument({
             path: rowPath,
             merge: true,
-            fields: { status: 'PENDING', attempts: 0, requeuedAt: new Date().toISOString() }
+            fields: { status: 'PENDING', attempts: 0, requeuedAt: new Date().toISOString() },
+            precondition: { updateTime: current.updateTime }
           });
-          await activeLedger.recordAuthAudit({
-            actorUid: effectiveUser.uid,
-            action: 'CONTENT_PURGE_ROW_REQUEUED',
-            details: {
-              path: rowPath,
-              previousAttempts: Number(current.fields?.attempts || 0),
-              lastError: String(current.fields?.lastError || '').slice(0, 200) || null,
-              clientIp: req.socket?.remoteAddress || null
+          // Two requeues of one park both pass the read above. Only the write that still matches the
+          // version it read lands; the other is told so, instead of getting a second 200 and a second
+          // audit row for one requeue.
+          if (written?.conflict) {
+            throw new CallEngineError('PURGE_ROW_CHANGED', 'تغيّر هذا الصف أثناء المعالجة ولم يُعاد وضعه في الطابور', 409);
+          }
+          try {
+            await activeLedger.recordAuthAudit({
+              actorUid: effectiveUser.uid,
+              action: 'CONTENT_PURGE_ROW_REQUEUED',
+              details: {
+                path: rowPath,
+                previousAttempts: Number(current.fields?.attempts || 0),
+                lastError: String(current.fields?.lastError || '').slice(0, 200) || null,
+                clientIp: req.socket?.remoteAddress || null
+              }
+            });
+          } catch (auditError) {
+            // The audit store is not the row store, so the two cannot share a transaction. A requeue
+            // nobody is on record for is the thing to avoid, so the row is put back parked. The
+            // put-back names the version the requeue write produced: the row is PENDING by now and the
+            // purge worker may already have taken it, and an unconditional put-back would overwrite
+            // whatever it did, including a row it finished.
+            let restored = false;
+            let restoreConflict = false;
+            if (written?.updateTime) {
+              try {
+                const back = await adminBridge.setDocument({
+                  path: rowPath,
+                  merge: true,
+                  fields: {
+                    status: 'NEEDS_HUMAN',
+                    attempts: Number(current.fields?.attempts || 0),
+                    // The requeue stamped this; leaving it would say the row was requeued when it was not.
+                    requeuedAt: current.fields?.requeuedAt ?? null
+                  },
+                  precondition: { updateTime: written.updateTime }
+                });
+                restoreConflict = Boolean(back?.conflict);
+                restored = !restoreConflict;
+              } catch (restoreError) {
+                console.error('[content-purge] requeue audit failed and the row could not be put back', rowPath, restoreError?.message);
+              }
+            } else {
+              console.error('[content-purge] requeue audit failed and the write returned no version to put the row back against', rowPath);
             }
-          });
+            if (restoreConflict) {
+              console.error('[content-purge] requeue audit failed and the row changed before it could be put back: the purge worker got there first', rowPath, auditError?.message);
+              throw new CallEngineError('PURGE_REQUEUE_ROLLBACK_CONFLICT', 'تعذّر تسجيل إعادة الطابور وتغيّر الصف قبل التراجع عنها', 500);
+            }
+            throw new CallEngineError(
+              restored ? 'PURGE_REQUEUE_AUDIT_FAILED' : 'PURGE_REQUEUE_AUDIT_FAILED_NOT_RESTORED',
+              'تعذّر تسجيل إعادة الطابور',
+              500
+            );
+          }
           return sendJson(res, 200, { ok: true, path: rowPath, status: 'PENDING', attempts: 0 });
         }
 
