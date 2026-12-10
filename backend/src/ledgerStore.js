@@ -3580,9 +3580,13 @@ export class MemoryLedgerStore {
         });
         return { underageLockedNow: true, ageYears: ageCheck.ageYears };
       }
-      // A corrected date that makes the person 18 or over clears the birth-date lock: they continue
-      // signup from here, on the same path as anyone else, and nothing about the mistake stays on the
-      // account except the audit trail.
+      if (!acceptedTermsAt || !acceptedPrivacyAt) {
+        throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
+      }
+      this._assertAgeSubmissionAllowed(uid, nowMs);
+      // Every refusal is above this line: the store has no rollback, so a clear followed by a refusal sticks.
+      // A corrected date that makes the person 18 or over clears the birth-date lock, and nothing about
+      // the mistake stays on the account except the audit trail.
       if (lockedForAge) {
         user.underageLocked = false;
         user.underageLockedReason = null;
@@ -3594,10 +3598,6 @@ export class MemoryLedgerStore {
           details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears }
         });
       }
-      if (!acceptedTermsAt || !acceptedPrivacyAt) {
-        throw new CallEngineError('LEGAL_CONSENT_REQUIRED', 'الموافقة على الشروط وسياسة الخصوصية مطلوبة', 400);
-      }
-      this._assertAgeSubmissionAllowed(uid, nowMs);
       return { underageLockedNow: false, ageCheck };
     });
 
