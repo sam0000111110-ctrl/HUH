@@ -35,8 +35,8 @@ Both services are `exported="false"` and both declare `foregroundServiceType="mi
 
 | Service | When it runs | Notification | Line |
 |---|---|---|---|
-| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `app/src/main/AndroidManifest.xml:51`, `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
-| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `app/src/main/AndroidManifest.xml:55`, `app/src/main/java/com/example/calls/StreamForegroundService.kt:92` |
+| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `app/src/main/AndroidManifest.xml:51`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
+| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `app/src/main/AndroidManifest.xml:55`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/StreamForegroundService.kt:95` |
 
 The earlier version of this file described one service. There are two.
 
@@ -68,7 +68,7 @@ Coins are consumable products bought through Play Billing. The server verifies e
 
 ## Feature switches at submission time
 
-All of these default to off and are set in the deployment environment (`backend/src/server.js:175`): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`, `MISSION_REWARDS_ENABLED`, `SUBSCRIPTIONS_ENABLED`, `OFFLINE_WRITE_QUEUE_ENABLED`, `ADMIN_LIVE_HOST_PICKER_ENABLED`. The Data safety answers assume they stay off; `legal/data-safety-answer-sheet.md` section 4 says what changes if one is turned on.
+All of these default to off and are set in the deployment environment (`backend/src/server.js:177-186`): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`, `MISSION_REWARDS_ENABLED`, `SUBSCRIPTIONS_ENABLED`, `OFFLINE_WRITE_QUEUE_ENABLED`, `ADMIN_LIVE_HOST_PICKER_ENABLED`. The Data safety answers assume they stay off; `legal/data-safety-answer-sheet.md` section 4 says what changes if one is turned on.
 
 ## Audience, ads and content
 

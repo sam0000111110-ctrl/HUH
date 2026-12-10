@@ -28,16 +28,16 @@ only test call sites counts as having no reader.
 | Flag | Read in production at | What it changes |
 | --- | --- | --- |
 | `graceHangup` | `backend/src/server.js:1047,1066`; `AyerViewModel.kt:2668,2741` | A transient peer or room loss waits instead of ending the call |
-| `incomingCallUi` | `backend/src/server.js:365`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
+| `incomingCallUi` | `backend/src/server.js:705`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
 | `telemetry` | `backend/src/callTelemetry.js:186`; `CallTelemetry.kt:38` | Per-call timeline and quality samples |
-| `stateMachine` | `backend/src/callStateMachine.js:79` | Server-authoritative call state, zombie sweep, rejoin window |
+| `stateMachine` | `backend/src/callStateMachine.js:81-84` | Server-authoritative call state, zombie sweep, rejoin window |
 | `fastDeathDetection` | `CallLiveKitEngine.kt:274`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
 | `recoveryLadder` | `CallLiveKitEngine.kt` (Reconnecting branch), `CallReconnectController.kt`, `CallReconnectSource.kt` | Acts on the staged plan instead of only logging it: at the rebuild and rejoin stages it asks the server for a fresh token (`POST /api/calls/:id/reconnect-token`) and rejoins the same room, bounded by `maxAttempts` and the breaker, and ends the call with `RECOVERY_EXHAUSTED` when the stages run out. Off: the runtime logs and no rejoin is attempted |
 | `networkChangeTrigger` | `CallLiveKitEngine.kt:270-271`; `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
-| `honestConnected` | `AyerViewModel.kt:2045` | "Connected" only once media is confirmed both ways |
-| `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:1967`, `AyerFirebaseMessagingService.kt:69` | Pre-warmed token; callee prepares on ring |
-| `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
-| `admissionControl` | `backend/src/server.js:357` | Refuses a NEW call with 503 once the concurrent cap is reached |
+| `honestConnected` | `AyerViewModel.kt:2756` | "Connected" only once media is confirmed both ways |
+| `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2637`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
+| `interruptions` | `AyerViewModel.kt:2843` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
+| `admissionControl` | `backend/src/server.js:660` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `streamHostGrace` | `backend/src/server.js` (`setStreamHostGrace`), `realtimeEngine.js` webhook branch and `sweepPendingHostLeave` | A host's leave from a live room is recorded instead of ending the broadcast; the 15 s sweeper ends it only after `streamHostGraceMs`. Off: the leave ends the stream immediately |
 | `streamTokenRefresh` | `backend/src/server.js` (`setStreamTokenRefresh`, `POST /api/streams/:id/token`), `realtimeEngine.js` `refreshStreamToken` | A fresh LiveKit token for the host or a counted viewer of a live room, for broadcasts longer than the one hour a participant token lasts. Off: the route is absent and the engine mints nothing |
 | `streamClientRecovery` | `AyerViewModel.kt` (`recoverStreamConnection`, both stream connect sites), `StreamReconnectSource.kt`, `CallReliabilityConfig.kt` (the flag field) | A live room whose connection dropped is rejoined on a fresh token, twice at most, with a notice before and after. Off: the app does what it did before - no rejoin and no notice | Requires `streamTokenRefresh` on the server: with that flag off the token route answers 404 and the app falls back silently to the flag-off behaviour. At most two attempts, reset on a successful rejoin or on close.
@@ -47,7 +47,7 @@ only test call sites counts as having no reader.
 | `causeAttribution` | `CallLiveKitEngine.kt` quality tick; `AyerViewModel.kt` `onCauseAttributed`; `MinimalCallOverlay.kt` banner | Works out whether the trouble is this phone's network, the other side's, or this device's microphone, and names it in the call banner instead of the generic "weak connection" line. Off: the tick computes nothing and the banner is the generic line it always was |
 | `degradationLadder` | `CallLiveKitEngine.kt:224-238` | A tick every two seconds feeds the connection quality to `CallDegradationLadder`, which steps video down after enough bad samples and back up only after a stable period, inside a cooldown. Off: the loop never starts. With it on it owns the camera, and `audioPriority` stops acting so the two cannot fight |
 | `audioPriority` | `CallLiveKitEngine.kt:229-236` | On a poor or lost connection the camera is switched off and comes back when the link does. Audio is never dropped for quality reasons |
-| `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:99,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
+| `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:150,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
 
 ## Flags that resolve and change nothing today
 

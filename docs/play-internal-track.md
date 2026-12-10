@@ -49,7 +49,7 @@ Internal testing is unlimited in tester count but the build still goes through r
 The applicationId is the app's permanent identity in Play and Firebase. Today it is
 `com.aistudio.ayer.live`, in three places in this repo:
 
-- `app/build.gradle.kts:38` (`applicationId`)
+- `app/build.gradle.kts:103` (`applicationId`)
 - `backend/src/server.js:856,936` and `backend/src/playReconciliation.js:41` (the default when
   `ANDROID_PACKAGE_NAME` is unset; Play purchase verification sends it)
 - `web/index.html` (the Play link). The policy text itself is `docs/legal/privacy-policy.md`; `web/privacy.html` is now a pointer to it
