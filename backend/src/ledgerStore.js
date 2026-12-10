@@ -992,6 +992,26 @@ export class MemoryLedgerStore {
    * operator the role map does not know leaves a row here before the 403 reaches them, so a
    * misconfigured or probing client is visible afterwards instead of only in a request log.
    */
+  /**
+   * A call cost rate or the monthly call budget changed. Those numbers decide what a minute costs
+   * and when calls stop, and the route that changes them wrote nothing at all - no audit row, no
+   * log line - so "who set the video rate to X" had no answer in the trail.
+   *
+   * Only the fields that moved are recorded, with both values: a reader should not have to diff two
+   * snapshots to see what an operator changed.
+   */
+  async recordCallConfigChange({ actorUid, previous = {}, next = {} }) {
+    const keys = [...new Set([...Object.keys(previous || {}), ...Object.keys(next || {})])]
+      .filter((k) => !sameConfigValue((previous || {})[k], (next || {})[k]));
+    if (keys.length === 0) return { ok: true, changed: [] };
+    const changed = {};
+    for (const k of keys) changed[k] = { from: (previous || {})[k] ?? null, to: (next || {})[k] ?? null };
+    return this._withLock(() => {
+      this._auditSync({ actorUid, action: 'UPDATE_CALL_CONFIG', targetId: 'call_config', details: { changed } });
+      return { ok: true, changed: keys };
+    });
+  }
+
   async recordAuthAudit({ actorUid = '', action = 'ADMIN_AUTH_REFUSED', targetId = 'admin_auth', details = {} } = {}) {
     return this._withLock(() => {
       this._auditSync({ actorUid: actorUid || 'unknown', action, targetId: targetId || 'admin_auth', details });
@@ -6424,6 +6444,22 @@ export class PostgresLedgerStore {
   }
 
   /** The Postgres twin of `recordAuthAudit`: one audit row, then the caller sees its 403. */
+  /** The call-config audit row, Postgres side. Same diff and same action name as the memory store. */
+  async recordCallConfigChange({ actorUid, previous = {}, next = {} }) {
+    const keys = [...new Set([...Object.keys(previous || {}), ...Object.keys(next || {})])]
+      .filter((k) => !sameConfigValue((previous || {})[k], (next || {})[k]));
+    if (keys.length === 0) return { ok: true, changed: [] };
+    const changed = {};
+    for (const k of keys) changed[k] = { from: (previous || {})[k] ?? null, to: (next || {})[k] ?? null };
+    return this._withTx(async (c) => {
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1, 'UPDATE_CALL_CONFIG', 'call_config', $2)`,
+        [actorUid, JSON.stringify({ changed })]
+      );
+      return { ok: true, changed: keys };
+    });
+  }
+
   async recordAuthAudit({ actorUid = '', action = 'ADMIN_AUTH_REFUSED', targetId = 'admin_auth', details = {} } = {}) {
     return this._withTx(async (c) => {
       await c.query(
@@ -10943,4 +10979,31 @@ function roleAuditSnapshot(user) {
     hostCommissionPercent: user.hostCommissionPercent ?? null,
     agencyName: user.agencyName || null
   };
+}
+
+/**
+ * Whether two call-config values are the same, by content rather than by identity.
+ *
+ * `AuthoritativeCallEngine.getConfig()` copies `exemptUserIds` and `blockedUserIds` into new arrays
+ * on every call, and `updateConfig()` returns another `getConfig()`, so the snapshot before a save
+ * and the snapshot after it never share array identity. Comparing with `!==` therefore marked both
+ * lists as changed on every save - including a save that changed nothing - and the trail filled
+ * with rows saying `[]` moved to `[]`, which is worse than no row: it reads like an edit that never
+ * happened. Arrays compare by content, in either order, because a reordered list is not an edit
+ * an operator made. It sits at the end of the module because both stores above use it and nothing
+ * else does.
+ */
+function sameConfigValue(a, b) {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    if (a.length !== b.length) return false;
+    const normalize = (list) => list.map((item) => JSON.stringify(item)).sort();
+    const left = normalize(a);
+    const right = normalize(b);
+    return left.every((item, index) => item === right[index]);
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  return a === b;
 }

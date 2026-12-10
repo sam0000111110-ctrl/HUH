@@ -115,7 +115,7 @@ The entries marked **Closed** below are kept as the record of what was wrong and
 
 **G8. buyer copies of paid media are kept.** Intended, and now stated on the deletion page and in Data safety.
 
-**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is drained inside the server process (`backend/src/server.js:4650`, `CONTENT_PURGE_INTERVAL_MS` with a 60-second floor, one pass calling `runContentPurgeNow` at `:4653`), so queued work waits while the process is down and resumes on the next pass. A row that keeps failing is retried `MAX_ACCOUNT_RETRY_ATTEMPTS` times and then marked `NEEDS_HUMAN` with its attempt count and last error instead of being retried for ever or dropped (`backend/src/contentPurge.js:136-145`, `markNeedsHuman` at `:274`). One `console.warn` names the parked rows at the moment they are parked (`:243-248`); nothing reads them again, and H241 carries that.
+**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is drained inside the server process (`backend/src/server.js:4670`, `CONTENT_PURGE_INTERVAL_MS` with a 60-second floor, one pass calling `runContentPurgeNow` at `:4673`), so queued work waits while the process is down and resumes on the next pass. A row that keeps failing is retried `MAX_ACCOUNT_RETRY_ATTEMPTS` times and then marked `NEEDS_HUMAN` with its attempt count and last error instead of being retried for ever or dropped (`backend/src/contentPurge.js:136-145`, `markNeedsHuman` at `:274`). One `console.warn` names the parked rows at the moment they are parked (`:243-248`); nothing reads them again, and H241 carries that.
 
 ## 5a. Publication gates
 

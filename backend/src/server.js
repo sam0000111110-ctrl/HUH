@@ -4120,8 +4120,28 @@ export function createCallServer({
         if (method === 'PUT' && pathname === '/api/admin/calls/config') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CALLS_WRITE);
           const body = await readJsonBody(req);
+          // Read before the update: the row has to say what the rate was, not only what it became.
+          const previousConfig = callEngine.getConfig();
           const updated = callEngine.updateConfig(body);
+          // The rates decide what a minute costs and the budget decides when calls stop, so a change
+          // to them is an admin action with a name attached. Until now it left no record anywhere.
+          // The row goes before the save. On Postgres the audit INSERT runs inside `_withTx`, so a
+          // failure there rejects and the request fails while the new rates are still only in
+          // memory, rather than leaving a persisted config with no row to say who set it. On the
+          // memory store `_auditSync` is a synchronous `unshift` into an array and cannot fail, so
+          // the ordering there is a habit rather than a guarantee - the guarantee is the Postgres
+          // one, and it is the one that matters.
+          const configAudit = await activeLedger.recordCallConfigChange({
+            actorUid: user.uid,
+            previous: previousConfig,
+            next: updated
+          });
           await persistCallMutation({ config: updated });
+          logger.warn('security_event', {
+            event: 'ADMIN_CALL_CONFIG_UPDATED',
+            actorUid: user.uid,
+            changed: configAudit?.changed || []
+          });
           return sendJson(res, 200, updated);
         }
 
