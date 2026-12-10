@@ -4453,27 +4453,27 @@ export class MemoryLedgerStore {
         );
       }
 
-      const { user } = this._ensureUserSync({ uid: targetUid });
-      const previous = roleAuditSnapshot(user); // before the mutations below, so the row says what changed
+      const target = adminTargetRow(this, targetUid); // the stored row, or the defaults a new one starts with
+      const previous = roleAuditSnapshot(target); // before the mutations below, so the row says what changed
       // A commission, a host approval and an agency name are terms of a contract with one agency.
       // The permission says an agency manager may do agency bookkeeping; it says nothing about
       // whose book, so the book is compared here. The permission was not the control.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
         || primaryCutPercent !== undefined || typeof isHost === 'boolean' || agencyName !== undefined;
       if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
-        const reviewer = this._ensureUserSync({ uid: reviewerUid }).user;
-        if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
+        const reviewer = requireUserRow(this.users, reviewerUid);
+        if (!reviewer.agencyId || !target.agencyId || reviewer.agencyId !== target.agencyId) {
           throw new CallEngineError(
             'FORBIDDEN_AGENCY_SCOPE',
             'لا يمكن تعديل شروط وكالة أخرى: الحساب المستهدف ليس داخل وكالتك.',
             403,
-            { reviewerAgencyId: reviewer.agencyId || null, targetAgencyId: user.agencyId || null }
+            { reviewerAgencyId: reviewer.agencyId || null, targetAgencyId: target.agencyId || null }
           );
         }
       }
       if (agentCommissionPercent !== undefined || hostCommissionPercent !== undefined) {
-        const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
-        const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
+        const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : target.hostCommissionPercent;
+        const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : target.agentCommissionPercent;
         validateCommissionPair(nextHost, nextAgent, this.economyConfig.minPlatformPercent);
       }
       // Moments one and two of the ceiling, and they run BEFORE the writes below: this store has no
@@ -4530,11 +4530,11 @@ export class MemoryLedgerStore {
         if (!VALID_ADMIN_ROLES.has(upperRole)) {
           throw new CallEngineError('INVALID_ADMIN_ROLE', 'الدور الإداري غير معروف', 400);
         }
-      } else if (isAdmin === true && (!user.adminRole || user.adminRole === 'NONE')) {
+      } else if (isAdmin === true && (!target.adminRole || target.adminRole === 'NONE')) {
         // The boolean can take a role away; it cannot grant one, so an admin needs an explicit role.
         throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
       }
-      // Only now, after every refusal above has had its chance to throw.
+      const { user } = this._ensureUserSync({ uid: target.uid }); // created here: every refusal above has had its chance
       if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
       if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
       if (nextPrimaryCut !== null) user.primaryCutPercent = nextPrimaryCut;
@@ -12151,4 +12151,55 @@ function sameConfigValue(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
   }
   return a === b;
+}
+
+/**
+ * The admin target, read without creating it.
+ *
+ * `_ensureUserSync` creates the row it cannot find, which is right for a sign-in or a first wallet
+ * read. It is wrong at the top of an admin call that can still refuse: the memory store has no
+ * rollback, so a mistyped uid left an account behind that nothing asked for, counted in user totals
+ * and targetable by later calls. So the target is resolved here for validation - the stored row, or
+ * the defaults a new row starts with - and the row itself is created in the write phase, after the
+ * last refusal. It sits at the end of the module because nothing else uses it.
+ */
+function adminTargetRow(store, uid) {
+  const safeUid = String(uid || '').trim();
+  if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+  const existing = store.users.get(safeUid);
+  if (existing) return existing;
+  // The guess has to be the row _ensureUserSync would actually create, treasury included: the
+  // platform treasury row is born SUPER_ADMIN (:857), and a guess of NONE here refused a bare-boolean
+  // call that the real row accepts, and put a state in the audit's `previous` that never existed.
+  const isTreasury = safeUid === PLATFORM_TREASURY_UID;
+  return {
+    uid: safeUid,
+    displayName: isTreasury ? 'خزينة المنصة' : 'مستخدم HUH',
+    isAgent: false,
+    isHost: false,
+    isAdmin: isTreasury,
+    adminRole: isTreasury ? 'SUPER_ADMIN' : 'NONE',
+    agentCommissionPercent: store.economyConfig.agentCommissionPercent,
+    primaryCutPercent: DEFAULT_PRIMARY_CUT_PERCENT,
+    hostCommissionPercent: store.economyConfig.hostCommissionPercent,
+    agencyId: '',
+    agencyName: ''
+  };
+}
+
+/**
+ * A user row that must already exist, read without creating one.
+ *
+ * The admin call's reviewer is the authenticated caller, so the row should be there; the ensure
+ * that used to read it created one for a uid that was never seen, before a refusal that then threw
+ * FORBIDDEN_AGENCY_SCOPE. The target cannot use this - an admin call still creates its target on
+ * first touch, which is why that one is resolved by `adminTargetRow` and created in the write
+ * phase - but a reviewer is never something this call brings into existence.
+ */
+function requireUserRow(users, uid) {
+  const safeUid = String(uid || '').trim();
+  if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+  const user = users.get(safeUid);
+  if (!user) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+  return user;
 }
