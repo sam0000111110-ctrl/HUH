@@ -3,12 +3,20 @@
 // from the address; --strict requires it on the cited line. So a row could name an address whose
 // line is the right file and the wrong statement, pass the gate, and be read as green.
 //
-// Two cases:
+// Four cases:
 //   1. a citation whose symbol is two lines off the address it names exits 0 plain and 1 strict -
 //      the difference the job now relies on, proved against the checker itself rather than assumed;
 //   2. the hygiene job in .github/workflows/ci.yml passes --strict, so the proof in case 1 is wired
-//      to the gate. Without this, someone drops the flag and every run stays green while the job
-//      stops enforcing the rule it was changed to enforce.
+//      to the gate;
+//   3. the same step passes --check-symbols. The symbol-first rule and the ratchet that keeps it
+//      affordable are both behind that flag, so a line that loses it turns the rule off without a
+//      failure anywhere. The checker cannot refuse the run on its own: --strict alone has to exit 0
+//      on a clean tree, and the report step beside the gate is plain. This is the guard that the
+//      flag is still there;
+//   4. the step cannot be softened. A flag that is present but whose failure is swallowed - `|| true`
+//      in the command, `continue-on-error: true` on the step - keeps the job green while the check
+//      stops failing, which is the exact shape of the defect this rule exists to catch: a green that
+//      survives its own check being disabled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,6 +52,46 @@ function run(root, args = []) {
   return { code: result.status, stdout: result.stdout || '', stderr: result.stderr || '' };
 }
 
+// The citation step, read the way a workflow reads it: the step is found by its name, then its
+// `run:` value is collected - inline, or the body of a `|`/`>` block - and the flags are matched
+// inside that one command. Reading the raw file instead would pass on a flag that sits in another
+// step or in a comment, and fail on a re-wrapped line for no reason. Both directions matter: the
+// job's green is the only thing between a decaying citation and main, and a guard that cries wolf
+// gets routed around.
+function citationStep() {
+  const lines = fs.readFileSync(WORKFLOW, 'utf8').split('\n');
+  const start = lines.findIndex((line) => /^\s*- name:\s*Doc citations point where they say\s*$/.test(line));
+  assert.notEqual(start, -1, 'the hygiene job should still have its citation step');
+  const indent = lines[start].search(/\S/);
+  const block = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.trim() === '') {
+      block.push(line);
+      continue;
+    }
+    if (line.search(/\S/) <= indent) break;
+    block.push(line);
+  }
+  const runAt = block.findIndex((line) => /^\s*run:/.test(line));
+  assert.notEqual(runAt, -1, 'the step should run something');
+  const inline = block[runAt].replace(/^\s*run:\s*/, '').trim();
+  let command = inline;
+  if (inline === '' || /^[|>][-+]?$/.test(inline)) {
+    const body = [];
+    for (const line of block.slice(runAt + 1)) {
+      if (line.trim() === '') {
+        body.push('');
+        continue;
+      }
+      if (line.search(/\S/) <= block[runAt].search(/\S/)) break;
+      body.push(line);
+    }
+    command = body.join('\n');
+  }
+  return { step: [lines[start], ...block].join('\n'), command };
+}
+
 test('a citation whose symbol is two lines off the address passes plain mode and fails --strict', () => {
   const root = fixture();
 
@@ -57,16 +105,41 @@ test('a citation whose symbol is two lines off the address passes plain mode and
 });
 
 test('the hygiene job runs the citation checker with --strict', () => {
-  const workflow = fs.readFileSync(WORKFLOW, 'utf8');
-  const lines = workflow.split('\n');
-  const step = lines.findIndex((line) => line.trim() === '- name: Doc citations point where they say');
-  assert.notEqual(step, -1, 'the hygiene job should still have its citation step');
-  const runLine = lines.slice(step, step + 4).find((line) => line.trim().startsWith('run:'));
-  assert.ok(runLine, 'the step should run something');
+  const { command } = citationStep();
+  assert.match(command, /check-doc-citations\.mjs/, 'the step should run the citation checker');
   assert.match(
-    runLine,
-    /check-doc-citations\.mjs --strict\b/,
+    command,
+    /--strict\b/,
     'the citation step must pass --strict: plain mode lets a symbol two lines off the address pass, ' +
       'which is how docs/account-deletion.md:37 was exit 0 plain and exit 1 strict on the same tree'
   );
+});
+
+test('the hygiene job runs the citation checker with --check-symbols', () => {
+  const { command } = citationStep();
+  assert.match(command, /check-doc-citations\.mjs/, 'the step should run the citation checker');
+  assert.match(
+    command,
+    /--check-symbols\b/,
+    'the citation step must pass --check-symbols: without it the symbol-first rule and its baseline ' +
+      'are both inert, and the job stays green while nothing checks the rule it was added for'
+  );
+});
+
+test('the citation step cannot be softened without failing this test', () => {
+  const { step, command } = citationStep();
+  assert.doesNotMatch(
+    step,
+    /continue-on-error:\s*true/i,
+    'continue-on-error on the citation step keeps the job green when the check fails, which is the ' +
+      'shape of defect the rule exists to catch'
+  );
+  for (const softener of [/\|\|\s*true\b/, /&&\s*true\b/, /\|\|\s*exit\s+0\b/, /;\s*true\b/]) {
+    assert.doesNotMatch(
+      command,
+      softener,
+      `the citation command must not swallow its own exit status (${softener}): a flag that is ` +
+        'present but whose failure is ignored turns the gate off without turning the job red'
+    );
+  }
 });

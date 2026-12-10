@@ -491,7 +491,7 @@ jobs:
       # Thirteen citations had drifted by the time anyone counted, and 172 more were invisible until
       # the walk went recursive and the extension list covered .kts, .xml, .sql and .pro.
       - name: Doc citations point where they say
-        run: node scripts/check-doc-citations.mjs --strict
+        run: node scripts/check-doc-citations.mjs --strict --check-symbols
       # A continuation that is reported and not failed is the only place a wrong-but-in-range
       # continuation appears, and it prints only under --list-bare. A report nobody collects is a
       # check nobody runs, so the job keeps the whole thing: every continuation, its verdict, and the

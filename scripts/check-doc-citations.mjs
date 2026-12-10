@@ -66,6 +66,9 @@ const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
 // information needed to tell the five apart is in the prose, not in the citation.
 const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols');
 const FIX_SYMBOLS = process.argv.includes('--fix-symbols');
+// `--fix --dry-run` prints the repairs it would make and writes nothing, so a test can assert that a
+// tree with an honest seed has nothing to repair without risking an edit to the docs.
+const FIX_DRY = process.argv.includes('--dry-run');
 const symbolWrong = [];
 const symbolGone = [];
 const symbolAmbiguous = [];
@@ -73,6 +76,59 @@ const symbolFixes = [];
 const symbolRefused = [];
 // How many citations name a symbol adjacent to the address, so the rule can speak to them at all.
 let symbolChecked = 0;
+// The symbol-first ratchet, the same shape as docs/citation-baseline.txt one rule further in.
+// `docs/citation-symbols-baseline.txt` lists the citations the symbol-first rule fails today - the
+// debt turning it on would otherwise dump on every pull request at once. The rule fails for a key
+// that is not listed, and for a listed key that no longer fails, so the list can only shrink.
+//
+// The key is `doc|citation as written|symbol`, with `refused` in place of the symbol when the
+// sentence names several and the rule cannot pick one. It carries no doc line number, for the same
+// reason the other baseline does not: a blank line above a table must not invalidate every entry.
+//
+// When this file is empty the rule has nothing left to excuse, and the head that empties it deletes
+// the file in the same commit. That is the last step of the burn-down, not a later favour: with no
+// file the set is empty, every symbol-first failure is new, and the rule is simply on. A ratchet
+// nobody removes becomes a list of things nobody fixes, and an empty one gets refilled.
+//
+// Two things about this rule are easy to read past, and both are printed or written here rather
+// than left to a review thread:
+//
+//   - The stale half of this ratchet runs only under --check-symbols. A local `--strict` run does
+//     fail a row entry that has been repaired (`docs/citation-baseline.txt` is checked in strict
+//     mode), but a repaired symbol entry stays green until --check-symbols runs - so a local
+//     `--strict` run is not the whole gate. The complete one is the citation step in
+//     .github/workflows/ci.yml, which passes both flags. A run without the flag says so.
+//   - "The token is on the line" is not "the address proves the sentence". `legal/evidence-notes.md`
+//     cites `server.js:2092-2130` for `shouldTerminateStream`, and line 2127 does carry it - as
+//     `shouldTerminateStream: false,`, an object key in a response. The branch that reads the flag
+//     is at 2162, outside the cited range. The rule is right that the token is there, and that is
+//     not evidence the address supports the claim. Nothing here reads the prose.
+//
+// And 44 of the 79 seeded keys are refusals - a parenthetical naming several symbols, which the
+// rule will not choose among. They cannot burn down by fixing code or by the tree drifting; each
+// one needs its sentence rewritten to name a single symbol. That is why "empty the file and delete
+// it" is not reachable through the same work as the rest of the list.
+const SYMBOLS_BASELINE_FILE = path.join(ROOT, 'docs', 'citation-symbols-baseline.txt');
+const symbolBaseline = new Set(
+  (fs.existsSync(SYMBOLS_BASELINE_FILE) ? fs.readFileSync(SYMBOLS_BASELINE_FILE, 'utf8').split('\n') : [])
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+);
+const seenSymbolBaseline = new Set();
+let symbolKnown = 0;
+let symbolStale = 0;
+// True when this key is already excused; the caller then records nothing and the run stays green.
+const symbolKeys = new Set();
+function symbolExcused(doc, cited, symbol) {
+  const key = `${doc}|${cited}|${symbol}`;
+  // Every key the rule fails, excused or not, so `--write-symbols-baseline` writes exactly what the
+  // run produced instead of parsing it back out of the messages.
+  symbolKeys.add(key);
+  if (!symbolBaseline.has(key)) return false;
+  seenSymbolBaseline.add(key);
+  symbolKnown += 1;
+  return true;
+}
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
 // that adds a signature above a function moves it a line or two, and anything further is a citation
 // that has drifted past the symbol it names.
@@ -163,6 +219,7 @@ const baseline = new Set(
 );
 const seenInBaseline = new Set();
 let baselinedFailures = 0;
+let rowStale = 0;
 const failingKeys = [];
 // Every failure, with what a repair needs: which doc line it sits on, the address as written, the
 // symbol the row names, and where that symbol is in the file the citation resolved to. Only `--fix`
@@ -287,6 +344,9 @@ let historical = 0;
 let namedIdentifier = 0;
 let namedPathOnly = 0;
 let namedNothing = 0;
+// The 12 that name nothing are the population no rule here can touch, so the summary lists them by
+// name instead of only counting them: a number a reader cannot act on is a number they will skip.
+const nothingNamed = [];
 let strictFailures = 0;
 let windowOnlyPasses = 0;
 let uncheckedSymbol = 0;
@@ -348,19 +408,25 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     // the same sentence continuing: `:6090` after an address about `users` is about `users`.
     const subject = own.symbol || (bare ? inheritedSymbol : null);
     if (!subject && own.refused) {
-      symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
+      if (!symbolExcused(doc, cited, 'refused')) symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
     }
     if (subject) {
       symbolChecked += 1;
       const { hits } = linesCarrying(resolved.file, [subject]);
       if (hits.length === 0) {
-        symbolGone.push(`${at} cites ${label}: \`${subject}\` is not in ${resolved.file}`);
+        // "is not in the file" is a claim a reader can disprove in ten seconds when the name is
+        // sitting in a comment two lines above the address. Say which of the two it is.
+        const commented = linesCarrying(resolved.file, [subject], true).hits;
+        const why = commented.length > 0
+          ? `\`${subject}\` appears only in a comment (${resolved.file}:${commented.slice(0, 3).join(', ')}), which does not count`
+          : `\`${subject}\` is not in ${resolved.file}`;
+        if (!symbolExcused(doc, cited, subject)) symbolGone.push(`${at} cites ${label}: ${why}`);
       } else if (!hits.some((h) => h >= start && h <= end)) {
         if (hits.length === 1) {
           if (FIX_SYMBOLS) symbolFixes.push({ doc, index, column, cited, subject, from: start, toEnd: end, to: hits[0], file: resolved.file });
-          else symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
+          else if (!symbolExcused(doc, cited, subject)) symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
         } else {
-          symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
+          if (!symbolExcused(doc, cited, subject)) symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
         }
       }
     }
@@ -380,7 +446,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   if (!bare) {
     if (wanted.length > 0) namedIdentifier += 1;
     else if (pathSegments.length > 0) namedPathOnly += 1;
-    else namedNothing += 1;
+    else { namedNothing += 1; nothingNamed.push(`${at} ${cited}`); }
   }
   if (range.trim() === '') return fail(`${at} cites ${label}: ${resolved.file}:${start} is blank`);
   if (wanted.length === 0) {
@@ -391,7 +457,13 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     return;
   }
   // The cited line first. The window is the allowance, and it does not look into comments.
-  const onTheLine = wanted.some((token) => containsWord(range, token));
+  // A name inside a comment is not evidence about the code. Twenty citations at the tree this rule
+  // was tightened on were satisfied only by a name in a comment above or beside the statement -
+  // `// H30. This used to build a LiveStreamRoom` satisfied a `LiveStreamRoom` citation - so the
+  // cited line is read with its comment-only lines dropped. A trailing comment on a code line still
+  // counts: telling that apart from a `//` inside a string needs a parser, and this is not one.
+  const codeRange = range.split('\n').filter((l) => !COMMENT_LINE.test(l)).join('\n');
+  const onTheLine = wanted.some((token) => containsWord(codeRange, token));
   let hit = onTheLine;
   let windowed = false;
   if (!hit && WINDOW > 0) {
@@ -509,15 +581,20 @@ for (const doc of docFiles) {
         continue;
       }
       if (!bare) checked += 1;
-      const ownSubject = subjectFor(line, match.index, match.index + cited.length).symbol;
+      const own = subjectFor(line, match.index, match.index + cited.length);
+      const ownSubject = own.symbol;
       // A continuation inherits the line's last symbol only when that symbol actually resolves in the
       // file the continuation inherits. A row that changes subject with no address in between would
       // otherwise hand the previous subject to an address about something else, and the fixer would
       // move a number that was right. The guard costs nothing but turns that into a named refusal.
       let inherited = ownSubject;
-      if (!inherited && bare && lastSymbol) {
+      // A refusal is not an absence: when the citation's own parenthetical names several symbols, the
+      // rule cannot pick one and says so. Letting a continuation fall back to the line's last symbol
+      // would be the pick the refusal exists to avoid - `:170` after an address about `email` and
+      // `dob` is not about whichever of them was written first.
+      if (!inherited && !own.refused && bare && lastSymbol) {
         const inheritedFile = resolve(rawPath);
-        if (!inheritedFile.error && linesCarrying(inheritedFile.file, [lastSymbol]).hits.length > 0) inherited = lastSymbol;
+        if (!inheritedFile.error && blockContains(inheritedFile.file, lastSymbol, Number(rawStart), Number(rawEnd || rawStart))) inherited = lastSymbol;
       }
       if (inherited) lastSymbol = inherited;
       checkCitation({
@@ -536,10 +613,24 @@ for (const doc of docFiles) {
   });
 }
 
+// The same rule for the symbol ratchet: an entry that no longer fails is a fixed citation still
+// being excused, and it fails so the list can only shrink.
+if (SYMBOLS) {
+  for (const key of symbolBaseline) {
+    if (!seenSymbolBaseline.has(key)) {
+      symbolStale += 1;
+      problems.push(`${key}: listed in docs/citation-symbols-baseline.txt but no longer fails - remove it so the ratchet holds`);
+    }
+  }
+}
+
 // An entry that is no longer failing is a fixed citation still being excused: the ratchet has to
-// tighten on its own or nobody will tighten it.
-for (const key of baseline) {
+// tighten on its own or nobody will tighten it. Only under --strict, because that is the mode the
+// baseline is seeded in: plain mode's +/-2 window lets two of these pass, so a plain run would call
+// them stale and exit 1 - which it did, in the `--list-bare` step that runs beside the gate.
+for (const key of STRICT ? baseline : []) {
   if (!seenInBaseline.has(key)) {
+    rowStale += 1;
     problems.push(`${key}: listed in docs/citation-baseline.txt but no longer fails - remove it so the ratchet holds`);
   }
 }
@@ -633,13 +724,54 @@ if (BASE) {
 // line, and a bare number only survives where it carries its line text beside it. `--fix` calls it
 // today; `--resolve` calls it from the command line so the migration can ask the question without a
 // citation, and it is deliberately not a method on anything.
-function linesCarrying(file, wanted) {
+// The block a declaration opens, so an inherited symbol can be checked for actually containing the
+// address it is being lent to. A continuation `:4141` under a row about PAYOUT_HOLD_HOURS (declared
+// at line 57) is not about that constant - it is the throw the row claims - and inheriting the name
+// because it appears somewhere in the file is how ten entries in the baseline were invented.
+function declarationBlock(fileLines, symbol) {
+  const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const decl = new RegExp(
+    `(?:\\b(?:function|class|const|let|var|def|fun|val|interface|object|type|enum|struct|func|public|private|protected|internal|static|export|async|override|suspend|get|set)\\b[^;=\\n]*\\b${escaped}\\b)` +
+      `|(?:\\b${escaped}\\b\\s*[:=]\\s*(?:async\\s*)?(?:function|\\())`
+  );
+  for (let i = 0; i < fileLines.length; i += 1) {
+    if (!containsWord(fileLines[i], symbol)) continue;
+    if (!decl.test(fileLines[i])) continue;
+    let depth = 0;
+    let opened = false;
+    for (let j = i; j < fileLines.length; j += 1) {
+      for (const ch of fileLines[j]) {
+        if (ch === '{') {
+          depth += 1;
+          opened = true;
+        } else if (ch === '}') {
+          depth -= 1;
+        }
+      }
+      if (opened && depth <= 0) return { from: i + 1, to: j + 1 };
+    }
+    return { from: i + 1, to: i + 1 };
+  }
+  return null;
+}
+
+// True when the address sits inside the block the symbol declares. Fail closed: a symbol whose
+// declaration cannot be found is not inherited, because the row's claim is then only the address.
+function blockContains(file, symbol, start, end) {
+  const lines = linesOf(file);
+  if (!lines || lines.length === 0) return false;
+  const block = declarationBlock(lines, symbol);
+  if (!block) return false;
+  return start >= block.from && end <= block.to;
+}
+
+function linesCarrying(file, wanted, includeComments = false) {
   const fileLines = linesOf(file);
   const last = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
   const hits = [];
   fileLines.forEach((line, i) => {
     if (i + 1 > last) return;
-    if (COMMENT_LINE.test(line)) return;
+    if (!includeComments && COMMENT_LINE.test(line)) return;
     if (wanted.every((token) => containsWord(line, token))) hits.push(i + 1);
   });
   return { hits, last };
@@ -652,13 +784,27 @@ function linesCarrying(file, wanted) {
 // not a pick: choosing among them is how `users` answered for an address that was about `sUpd`.
 function subjectFor(line, start, end) {
   const idents = (chunk) => [...chunk.matchAll(BACKTICKED)].map((m) => m[1].trim()).filter((t) => IDENTIFIER.test(t));
-  if (/^\s*\(/.test(line.slice(end, end + 3))) {
-    const rest = line.slice(end);
+  // The address is nearly always written inside backticks, so `end` points at the closing backtick
+  // and a `/^\s*\(/` test on it sees a backtick, not a parenthesis. The parenthetical that names
+  // this citation's own symbol was therefore invisible, and the rule fell through to the nearest
+  // preceding backticked identifier - the previous citation's symbol. `paidMediaDelivery.js:470` is
+  // cited for `deliverPaidMediaToChat` and was checked against `DELIVERED_MEDIA_PREFIX` from the
+  // citation above it. Step over the closing backtick and the spaces first.
+  let after = end;
+  if (line[after] === '`') after += 1;
+  while (after < line.length && line[after] === ' ') after += 1;
+  if (line[after] === '(') {
+    const rest = line.slice(after);
     const close = rest.indexOf(')');
     if (close > 0) {
       const found = idents(rest.slice(0, close + 1));
       if (found.length === 1) return { symbol: found[0] };
       if (found.length > 1) return { refused: `the parenthetical after it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+      // The citation has its own parenthetical and it is prose: `(buyer and seller read, nobody
+      // writes)`. That describes the address; it is not a licence to inherit a symbol from
+      // somewhere else on the row, and searching past it is how `storage.rules:89-92` came to be
+      // checked against `deliverPaidMediaToChat`, a function in another file.
+      return {};
     }
   }
   let open = -1;
@@ -673,10 +819,39 @@ function subjectFor(line, start, end) {
   if (open >= 0) {
     const close = line.indexOf(')', end);
     if (close > 0) {
-      const found = idents(line.slice(open, close + 1));
-      if (found.length === 1) return { symbol: found[0] };
+      // Only a parenthetical that opens with the identifier speaks for this address. One identifier
+      // somewhere inside a long parenthetical is how `AccountStatusGate.kt:34` came to be checked
+      // against `canEnterApp`, which the parenthetical attributes to `MainActivity.kt:264`: the
+      // identifier leads the citation that owns it, and this address is not that citation.
+      const inside = line.slice(open + 1, close);
+      const found = idents(inside);
+      const head = inside.replace(/^\s+/, '');
+      const leads = found.length > 0 && head.startsWith('`') && head.slice(1, 1 + found[0].length) === found[0];
       if (found.length > 1) return { refused: `the parenthetical around it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+      if (leads && found.length === 1) return { symbol: found[0] };
     }
+  }
+  // Each address in a comma list has its own subject. A symbol written before an intervening address
+  // belongs to that address, not to this one - borrowing across a file boundary is how
+  // `UserProfileBadgesActivityCards.kt:874-878` was checked against a symbol from
+  // `HighlightTags.kt:62-66`, and how `BadgePhoneMark.kt:14` got a symbol from another file.
+  let lastAddressEnd = -1;
+  for (const span of line.matchAll(BACKTICKED)) {
+    const spanEnd = span.index + span[0].length;
+    // Any backticked token that is not an identifier is a path or an address, and a path counts:
+    // `LiveConnectionState.kt` (`LiveConnectionRules`), `CallReconnectSource.kt:64-72` is two
+    // citations, and the second one is not about `LiveConnectionRules`.
+    if (spanEnd <= start && !IDENTIFIER.test(span[1].trim())) lastAddressEnd = spanEnd;
+  }
+  // An identifier inside parentheses is the subject of that parenthetical, and the parenthetical
+  // belongs to the nearest address before it. It is not a symbol standing beside this address, so it
+  // cannot be borrowed: `LiveConnectionState.kt` (`LiveConnectionRules`), `CallReconnectSource.kt:64-72`
+  // is two citations and the second is not about `LiveConnectionRules`.
+  const parenDepth = [];
+  for (let i = 0, d = 0; i < line.length; i += 1) {
+    parenDepth.push(d);
+    if (line[i] === '(') d += 1;
+    else if (line[i] === ')') d = Math.max(0, d - 1);
   }
   let before = null;
   let afterSym = null;
@@ -684,8 +859,18 @@ function subjectFor(line, start, end) {
     const text = span[1].trim();
     if (!IDENTIFIER.test(text)) continue;
     const spanEnd = span.index + span[0].length;
-    if (spanEnd <= start && /^[\s`(),:;]*$/.test(line.slice(spanEnd, start))) before = text;
-    else if (span.index >= end && /^[\s`(),:;]*$/.test(line.slice(end, span.index)) && afterSym === null) afterSym = text;
+    if (spanEnd <= start && spanEnd > lastAddressEnd && parenDepth[span.index] === 0 && /^[\s`(),:;]*$/.test(line.slice(spanEnd, start))) before = text;
+    else if (span.index >= end && /^[\s`(),:;]*$/.test(line.slice(end, span.index)) && afterSym === null) {
+      // In "`file:51`, `SYMBOL` at `other.kt:131`" the symbol is the second address's subject, and
+      // the doc says so in words. Take the identifier after the address only when no other address
+      // follows it across prose: `PLAY_CONSOLE_FACTS:38` had AndroidManifest.xml:51 keyed to
+      // FOREGROUND_SERVICE_TYPE_CAMERA, which the sentence attributes to CallForegroundService.kt:131.
+      const rest = line.slice(spanEnd);
+      const next = [...rest.matchAll(BACKTICKED)][0] || null;
+      const gap = next ? rest.slice(0, next.index) : rest;
+      const nextIsAddress = next ? !IDENTIFIER.test(next[1].trim()) : false;
+      if (!(nextIsAddress && /[A-Za-z]/.test(gap))) afterSym = text;
+    }
   }
   if (before || afterSym) return { symbol: before || afterSym };
   return {};
@@ -811,7 +996,7 @@ if (process.argv.includes('--fix')) {
       docLines[failure.index] = newLine;
       repaired.push({ failure, written, oldLine, newLine, newStart });
     }
-    fs.writeFileSync(path.join(ROOT, doc), docLines.join('\n'));
+    if (!FIX_DRY) fs.writeFileSync(path.join(ROOT, doc), docLines.join('\n'));
   }
   for (const { failure, written, oldLine, newLine } of repaired) {
     console.log(`${failure.doc}:${failure.index + 1} ${failure.cited} -> ${written} (symbol at ${failure.file}:${failure.start === failure.end ? failure.start : `${failure.start}-${failure.end}`} -> ${written.split(':').slice(1).join(':')})`);
@@ -853,6 +1038,20 @@ if (process.argv.includes('--write-baseline')) {
   process.exit(0);
 }
 
+if (process.argv.includes('--write-symbols-baseline')) {
+  const unique = [...symbolKeys].sort();
+  fs.writeFileSync(
+    SYMBOLS_BASELINE_FILE,
+    '# Citations the symbol-first rule fails today, by key: doc|citation as written|symbol. The\n' +
+      '# checker fails for a key that is not listed, and for a listed key that no longer fails, so this\n' +
+      '# list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.\n' +
+      unique.join('\n') +
+      '\n'
+  );
+  console.log(`${unique.length} entries written to docs/citation-symbols-baseline.txt`);
+  process.exit(0);
+}
+
 if (process.argv.includes('--list-bare')) {
   for (const line of bareReport) console.log(line);
   for (const line of unresolvedBare) console.log(line);
@@ -875,9 +1074,14 @@ if (problems.length > 0) {
     `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.` +
     (SYMBOLS
       ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
-        `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.`
+        `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named. ` +
+        `Symbol-first: ${seenSymbolBaseline.size} known, ${symbolWrong.length + symbolGone.length + symbolAmbiguous.length + symbolRefused.length} new, ${symbolStale} stale. ` +
+        `Row-identifier: ${baseline.size} known, ${fullFailures + bareFailures} new, ${rowStale} stale.`
       : '')
   );
+  if (nothingNamed.length > 0) {
+    console.error(`The ${nothingNamed.length} citations that name nothing at all, which no rule here can check: ${nothingNamed.join(', ')}`);
+  }
   process.exit(1);
 }
 // The summary is the honest description of what just passed, not a cheer.
@@ -894,6 +1098,13 @@ console.log(
   `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
-  (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol; ${symbolWrong.length} would change, ${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.` : '') +
+  (!SYMBOLS && symbolBaseline.size > 0
+    ? ` docs/citation-symbols-baseline.txt holds ${symbolBaseline.size} entries and this run did not check them: no --check-symbols. The rule is off in this run, and so is the stale half of its own ratchet: a local --strict run does still fail a row entry that has been repaired (docs/citation-baseline.txt), but a repaired symbol entry stays green until --check-symbols runs, so a local --strict run is not the whole check and the complete gate is the one in .github/workflows/ci.yml.`
+    : '') +
+  (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol. ` +
+    `Symbol-first: ${seenSymbolBaseline.size} known, 0 new, 0 stale. Row-identifier: ${baseline.size} known, 0 new, 0 stale.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
+if (nothingNamed.length > 0) {
+  console.log(`The ${nothingNamed.length} citations that name nothing at all, which no rule here can check: ${nothingNamed.join(', ')}`);
+}

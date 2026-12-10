@@ -36,7 +36,7 @@ only test call sites counts as having no reader.
 | `networkChangeTrigger` | `CallLiveKitEngine.kt:270-271`; `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
 | `honestConnected` | `AyerViewModel.kt:2756` | "Connected" only once media is confirmed both ways |
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2637`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
-| `interruptions` | `AyerViewModel.kt:2843` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
+| `interruptions` | `AyerViewModel.kt:2849` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:668` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `streamHostGrace` | `backend/src/server.js` (`setStreamHostGrace`), `realtimeEngine.js` webhook branch and `sweepPendingHostLeave` | A host's leave from a live room is recorded instead of ending the broadcast; the 15 s sweeper ends it only after `streamHostGraceMs`. Off: the leave ends the stream immediately |
 | `streamTokenRefresh` | `backend/src/server.js` (`setStreamTokenRefresh`, `POST /api/streams/:id/token`), `realtimeEngine.js` `refreshStreamToken` | A fresh LiveKit token for the host or a counted viewer of a live room, for broadcasts longer than the one hour a participant token lasts. Off: the route is absent and the engine mints nothing |
@@ -47,7 +47,7 @@ only test call sites counts as having no reader.
 | `causeAttribution` | `CallLiveKitEngine.kt` quality tick; `AyerViewModel.kt` `onCauseAttributed`; `MinimalCallOverlay.kt` banner | Works out whether the trouble is this phone's network, the other side's, or this device's microphone, and names it in the call banner instead of the generic "weak connection" line. Off: the tick computes nothing and the banner is the generic line it always was |
 | `degradationLadder` | `CallLiveKitEngine.kt:224-238` | A tick every two seconds feeds the connection quality to `CallDegradationLadder`, which steps video down after enough bad samples and back up only after a stable period, inside a cooldown. Off: the loop never starts. With it on it owns the camera, and `audioPriority` stops acting so the two cannot fight |
 | `audioPriority` | `CallLiveKitEngine.kt:229-236` | On a poor or lost connection the camera is switched off and comes back when the link does. Audio is never dropped for quality reasons |
-| `osSurvival` | `CallSurvivalPolicy.kt`; `CallForegroundService.kt:150,133` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
+| `osSurvival` | `CallSurvivalPolicy.kt:19`; `CallForegroundService.kt:158`, released at `:170` | A live call holds a partial wake lock, released when the call ends. Off: nothing is acquired, exactly as before. The battery-optimisation exemption prompt is offered through `CallSurvivalPolicy.offerBatteryExemption` and still needs the screen that shows it |
 
 ## Flags that resolve and change nothing today
 
