@@ -53,7 +53,8 @@ test('a gift price changed by one instance is what another instance prices', { s
 // A replace is a delete of every row followed by an insert of the new ones, inside one transaction.
 // Two admins saving at once therefore race on the same table, and the guarantee that has to hold is
 // that the catalog a reader ends up with is one of the two saves - never a mixture of both, never
-// empty. Nothing in the code enforces that beyond the transaction itself, so it is asserted here.
+// empty. The replace takes an EXCLUSIVE lock on gift_catalog before the delete, which serializes two
+// concurrent replaces, so the code does enforce it - and this test asserts the lock holds.
 test('two concurrent replaces leave one of the two catalogs, not a mixture', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
