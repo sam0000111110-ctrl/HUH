@@ -243,6 +243,19 @@ function resolveRankGiftDiscountEnabled(env) {
   return !/^(0|false|no|off)$/i.test(String(raw).trim());
 }
 
+/**
+ * `PAYOUT_DESTINATION_TWO_PERSON=true` makes a destination change and the approval of a payout at
+ * that destination need two different admins. Off by default, and off means the code path is the one
+ * that shipped before this rule existed: nothing is refused for it, and the destination row's
+ * changed_by/changed_at are still written (they are a record, not a control).
+ */
+function resolvePayoutDestinationTwoPersonEnabled(env) {
+  const raw = env && env.PAYOUT_DESTINATION_TWO_PERSON !== undefined
+    ? env.PAYOUT_DESTINATION_TWO_PERSON
+    : (typeof process !== 'undefined' ? process.env.PAYOUT_DESTINATION_TWO_PERSON : undefined);
+  return /^(1|true|yes|on)$/i.test(String(raw ?? '').trim());
+}
+
 /** `FIRST_PURCHASE_BONUS_PERCENT=0` turns the bonus off; anything invalid falls back to 20. */
 function resolveFirstPurchaseBonusPercent(env) {
   // A test server passes its own env object, so fall back to the process env when the key is
@@ -900,7 +913,7 @@ export class MemoryLedgerStore {
       String(decryptSensitiveField(confirmed.ibanOrAccount, this.bankKey) || '').trim() === String(ibanOrAccount || '').trim();
   }
 
-  _confirmDestinationSync({ uid, actorUid, bankAccountHolder, bankName, ibanOrAccount, reason = null }) {
+  _confirmDestinationSync({ uid, actorUid, bankAccountHolder, bankName, ibanOrAccount, reason = null, viaAdmin = false }) {
     const previous = this.confirmedPayoutDestinations.get(uid) || null;
     // Re-confirming the same destination is what an approval of an unchanged request is, and it
     // writes no row: a trail where every approval says "changed" hides the one that did.
@@ -908,13 +921,19 @@ export class MemoryLedgerStore {
       return previous;
     }
     const rawIban = String(ibanOrAccount).trim();
+    // Who moved the destination, when it was moved by an admin. The two-person rule reads this, so
+    // it is written only here and only for an admin change of an existing destination: a first
+    // confirmation changes nothing, and an approval clearing the change is not a change of its own.
+    const changedByUid = viaAdmin && previous ? String(actorUid || '') : null;
     const next = {
       bankAccountHolder: String(bankAccountHolder).trim(),
       bankName: String(bankName).trim(),
       ibanOrAccount: encryptSensitiveField(rawIban, this.bankKey),
       ibanMasked: maskAccountNumber(rawIban),
       confirmedAtMs: this.now(),
-      confirmedBy: actorUid
+      confirmedBy: actorUid,
+      changedByUid,
+      changedAtMs: changedByUid ? this.now() : null
     };
     this.confirmedPayoutDestinations.set(uid, next);
     this._auditSync({
@@ -953,7 +972,8 @@ export class MemoryLedgerStore {
         bankAccountHolder,
         bankName,
         ibanOrAccount,
-        reason: why
+        reason: why,
+        viaAdmin: true
       });
       return {
         uid: user.uid,
@@ -3856,6 +3876,33 @@ export class MemoryLedgerStore {
               accountMasked: accountDestination.ibanMasked
             });
         }
+
+        // Two people, on the change itself. The admin who moved this account's destination must not
+        // be the admin who approves the payout that confirms it: one compromised FINANCE_ADMIN could
+        // otherwise point a host's payout at an account they control and approve it in the same
+        // session. The rule reads the recorded changer off the destination row, not the audit trail.
+        if (accountDestination && accountDestination.changedByUid &&
+          resolvePayoutDestinationTwoPersonEnabled(this.env) &&
+          accountDestination.changedByUid === String(reviewerUid || '')) {
+          this._auditSync({
+            actorUid: reviewerUid,
+            action: 'PAYOUT_DESTINATION_SELF_APPROVAL_REFUSED',
+            targetId: requestId,
+            details: {
+              uid: reqItem.uid,
+              amountCoins: reqItem.amountCoins,
+              changedByUid: accountDestination.changedByUid,
+              changedAtMs: accountDestination.changedAtMs,
+              accountMasked: accountDestination.ibanMasked
+            }
+          });
+          throw new CallEngineError('PAYOUT_DESTINATION_TWO_PERSON_REQUIRED',
+            'تغيير وجهة التحويل واعتماد السحب بعده يحتاجان مسؤولين مختلفين: من غيّر الوجهة لا يعتمد الطلب. الطلب ما زال قيد المراجعة ويعتمده مسؤول آخر.',
+            409, {
+              changedByUid: accountDestination.changedByUid,
+              accountMasked: accountDestination.ibanMasked
+            });
+        }
       }
 
       if (normalized === 'REJECTED') {
@@ -3953,6 +4000,13 @@ export class MemoryLedgerStore {
           ibanOrAccount: destinationToConfirm.ibanOrAccount,
           reason: null
         });
+        // The change has been confirmed by an approval, so it is no longer waiting for one. Cleared
+        // here rather than inside the confirm, because an approval of an unchanged destination is a
+        // re-confirm that writes nothing - and that is exactly the case this has to clear.
+        const settled = this.confirmedPayoutDestinations.get(reqItem.uid) || null;
+        if (settled && (settled.changedByUid || settled.changedAtMs)) {
+          this.confirmedPayoutDestinations.set(reqItem.uid, { ...settled, changedByUid: null, changedAtMs: null });
+        }
       }
 
       return { request: this._publicPayoutView(reqItem), wallet: { ...wallet } };
@@ -9287,6 +9341,29 @@ export class PostgresLedgerStore {
               accountMasked: previous.iban_masked
             });
         }
+        // Two people, on the change itself: the admin who moved this account's destination must not
+        // be the admin who approves the payout that confirms it. Reads the recorded changer off the
+        // destination row, inside this transaction's lock on it.
+        if (previous && previous.changed_by && resolvePayoutDestinationTwoPersonEnabled(this.env) &&
+          previous.changed_by === String(reviewerUid || '')) {
+          // Outside the transaction, like the refusal above: the row has to survive the rollback.
+          await this.pool.query(
+            `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_DESTINATION_SELF_APPROVAL_REFUSED',$2,$3)`,
+            [reviewerUid, requestId, JSON.stringify({
+              uid: reqRow.uid,
+              amountCoins: Number(reqRow.amount_coins),
+              changedByUid: previous.changed_by,
+              changedAtMs: previous.changed_at ? new Date(previous.changed_at).getTime() : null,
+              accountMasked: previous.iban_masked
+            })]
+          );
+          throw new CallEngineError('PAYOUT_DESTINATION_TWO_PERSON_REQUIRED',
+            'تغيير وجهة التحويل واعتماد السحب بعده يحتاجان مسؤولين مختلفين: من غيّر الوجهة لا يعتمد الطلب. الطلب ما زال قيد المراجعة ويعتمده مسؤول آخر.',
+            409, {
+              changedByUid: previous.changed_by,
+              accountMasked: previous.iban_masked
+            });
+        }
         // Only the first-request case is left: with no baseline there is nothing to move, so the
         // decision establishes one. A mismatch never reaches here, so this row is always CONFIRMED.
         if (!previous) {
@@ -9303,9 +9380,27 @@ export class PostgresLedgerStore {
           await c.query(
             `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
             [reviewerUid, 'PAYOUT_DESTINATION_CONFIRMED', reqRow.uid,
-              JSON.stringify({ previousMasked: null, newMasked: masked, reason: null })]
+              // The same object the memory store writes, field for field: a rule enforced against
+              // these rows has to see the same row in both stores.
+              JSON.stringify({
+                previousHolder: null,
+                previousBank: null,
+                previousMasked: null,
+                newHolder: String(reqRow.bank_account_holder || '').trim(),
+                newBank: String(reqRow.bank_name || '').trim(),
+                newMasked: masked,
+                reason: null
+              })]
           );
         }
+        // An approval confirmed the destination, so a change is no longer waiting for one. Runs even
+        // when nothing was written above: an approval of an unchanged destination is a re-confirm
+        // that writes no row, and that is exactly the case this has to clear.
+        await c.query(
+          `UPDATE payout_destinations SET changed_by = NULL, changed_at = NULL
+            WHERE uid = $1 AND (changed_by IS NOT NULL OR changed_at IS NOT NULL)`,
+          [reqRow.uid]
+        );
       }
 
       const amountCoins = Number(reqRow.amount_coins);
@@ -10571,7 +10666,9 @@ export class PostgresLedgerStore {
         bankName: row.bank_name,
         ibanMasked: row.iban_masked,
         confirmedAt: row.confirmed_at,
-        confirmedBy: row.confirmed_by
+        confirmedBy: row.confirmed_by,
+        changedByUid: row.changed_by || null,
+        changedAtMs: row.changed_at ? new Date(row.changed_at).getTime() : null
       });
       const sameDestination = previous &&
         String(previous.bank_account_holder || '').trim() === String(bankAccountHolder || '').trim() &&
@@ -10580,14 +10677,18 @@ export class PostgresLedgerStore {
       if (sameDestination) return { uid, destination: view(previous) };
 
       const masked = maskAccountNumber(rawIban);
+      // Who moved it: only an admin change of an existing destination is a change. A first
+      // confirmation changes nothing, so there is nobody to keep apart from a later approver.
+      const changedBy = previous ? String(actorUid || '') : null;
       const after = await c.query(
-        `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_at, confirmed_by)
-         VALUES ($1,$2,$3,$4,$5,NOW(),$6)
+        `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_at, confirmed_by, changed_by, changed_at)
+         VALUES ($1,$2,$3,$4,$5,NOW(),$6,$7::text,CASE WHEN $7::text IS NULL THEN NULL ELSE NOW() END)
          ON CONFLICT (uid) DO UPDATE SET bank_account_holder = EXCLUDED.bank_account_holder,
            bank_name = EXCLUDED.bank_name, iban_encrypted = EXCLUDED.iban_encrypted,
-           iban_masked = EXCLUDED.iban_masked, confirmed_at = NOW(), confirmed_by = EXCLUDED.confirmed_by
+           iban_masked = EXCLUDED.iban_masked, confirmed_at = NOW(), confirmed_by = EXCLUDED.confirmed_by,
+           changed_by = EXCLUDED.changed_by, changed_at = EXCLUDED.changed_at
          RETURNING *`,
-        [uid, String(bankAccountHolder).trim(), String(bankName).trim(), encryptSensitiveField(rawIban, this.bankKey), masked, actorUid]
+        [uid, String(bankAccountHolder).trim(), String(bankName).trim(), encryptSensitiveField(rawIban, this.bankKey), masked, actorUid, changedBy]
       );
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
