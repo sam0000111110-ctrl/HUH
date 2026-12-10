@@ -249,7 +249,9 @@ export class FirebaseAdminBridge {
       throw new Error(`Firestore read failed (${res.status}): ${text.slice(0, 200)}`);
     }
     const json = await res.json().catch(() => ({}));
-    return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}) };
+    // updateTime is the version a conditional write names. It is returned so a caller that reads,
+    // decides and writes can make the write fail if anything changed in between.
+    return { configured: true, exists: true, fields: fromFirestoreFields(json.fields || {}), updateTime: json.updateTime || null };
   }
 
   /**
@@ -525,19 +527,27 @@ export class FirebaseAdminBridge {
    * bypasses security rules. Used where the client cannot be trusted to create the
    * document, e.g. the matches/{matchId} parent doc that the chat rules read.
    */
-  async setDocument({ path, fields = {}, merge = true } = {}) {
+  async setDocument({ path, fields = {}, merge = true, precondition = null } = {}) {
     const cleanPath = String(path || '').replace(/^\/+/, '');
     if (!cleanPath) throw new Error('A Firestore document path is required');
+    const expectedUpdateTime = precondition?.updateTime ? String(precondition.updateTime) : null;
     if (typeof this.customTransport === 'function') {
-      return this.customTransport('firestore:setDocument', { path: cleanPath, fields, merge });
+      return this.customTransport('firestore:setDocument', {
+        path: cleanPath, fields, merge, ...(expectedUpdateTime ? { precondition: { updateTime: expectedUpdateTime } } : {})
+      });
     }
     const projectId = this.getProjectId();
     if (!projectId) return { configured: false, skipped: true };
     const token = await this.getAccessTokenForScope(FIRESTORE_SCOPE);
     const fieldPaths = Object.keys(fields || {});
-    const query = merge && fieldPaths.length > 0
-      ? `?${fieldPaths.map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`).join('&')}`
-      : '';
+    const params = [];
+    if (merge && fieldPaths.length > 0) {
+      for (const key of fieldPaths) params.push(`updateMask.fieldPaths=${encodeURIComponent(key)}`);
+    }
+    // A write that names the version it read: Firestore refuses it when the document has changed
+    // since, which is what makes read-compare-write a single decision instead of three steps.
+    if (expectedUpdateTime) params.push(`currentDocument.updateTime=${encodeURIComponent(expectedUpdateTime)}`);
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
     const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${cleanPath}${query}`;
     const res = await this.fetchImpl(url, {
       method: 'PATCH',
@@ -549,9 +559,16 @@ export class FirebaseAdminBridge {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      // A failed precondition is a decision the caller has to see, not an outage: 409 (ABORTED) and
+      // 400 (FAILED_PRECONDITION) are how Firestore reports it, and only when a precondition was sent.
+      if (expectedUpdateTime && (res.status === 409 || (res.status === 400 && /FAILED_PRECONDITION/.test(text)))) {
+        return { configured: true, ok: false, conflict: true };
+      }
       throw new Error(`Firestore write failed (${res.status}): ${text.slice(0, 200)}`);
     }
-    return { configured: true, ok: true };
+    // The version this write produced, so a caller that has to undo it can make the undo conditional.
+    const written = await res.json().catch(() => ({}));
+    return { configured: true, ok: true, updateTime: written?.updateTime || null };
   }
 
   /** Reads one account's current custom claims, so a write can merge instead of replace. */

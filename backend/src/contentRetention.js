@@ -49,6 +49,22 @@ export function purgeQueueId(kind, key) {
   return `${kind}_${digest}`;
 }
 
+const PURGE_QUEUE_ID_PATTERN = new RegExp(
+  `^(?:${[PURGE_KIND_OPEN_REPORT, PURGE_KIND_MESSAGE_MEDIA, PURGE_KIND_ACCOUNT_RETRY].join('|')})_[0-9a-f]{24}$`
+);
+
+/**
+ * True only for an id `purgeQueueId` can produce: a known kind, an underscore, 24 hex digits.
+ *
+ * The id comes off a URL and is placed into a Firestore document path, so anything that is not a
+ * row id has to be refused before it is a path. `..`, a slash, a percent escape and a different
+ * collection's document id all fail this, and none of them is rescued by the row happening not to
+ * exist.
+ */
+export function isPurgeQueueId(value) {
+  return typeof value === 'string' && PURGE_QUEUE_ID_PATTERN.test(value);
+}
+
 /**
  * Streams that still have a report waiting for review.
  *
