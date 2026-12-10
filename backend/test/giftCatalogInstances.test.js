@@ -53,8 +53,16 @@ test('a gift price changed by one instance is what another instance prices', { s
 // A replace is a delete of every row followed by an insert of the new ones, inside one transaction.
 // Two admins saving at once therefore race on the same table, and the guarantee that has to hold is
 // that the catalog a reader ends up with is one of the two saves - never a mixture of both, never
-// empty. The replace takes an EXCLUSIVE lock on gift_catalog before the delete, which serializes two
-// concurrent replaces, so the code does enforce it - and this test asserts the lock holds.
+// empty, and never a rejection.
+//
+// The interleaving is forced rather than hoped for. A second transaction deletes the catalog and
+// writes its own rows, then holds them uncommitted while this replace starts. That is the window the
+// collision lives in: the replace's DELETE can only wait on the rows the other save deleted, and the
+// rows the other save inserted are invisible to it, so if nothing serialises the two, the replace
+// inserts the same primary keys and gets 23505. With the table lock it waits for the other save,
+// then deletes and writes its own rows. Run with the LOCK line removed, this test fails every time;
+// the previous version of it started both saves on a cold pool and passed 5 runs out of 5 with the
+// bug present, which is why it is written this way.
 test('two concurrent replaces leave one of the two catalogs, not a mixture', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
@@ -66,37 +74,52 @@ test('two concurrent replaces leave one of the two catalogs, not a mixture', { s
   const url = new URL(base);
   url.pathname = `/${name}`;
   let pool = null;
+  let inflight = null;
   try {
     await admin.query(`CREATE DATABASE ${name}`);
     pool = new pg.Pool({ connectionString: url.toString(), max: 6 });
     await runMigrations(pool);
-    const instanceA = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test' } });
     const instanceB = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test' } });
 
-    const current = await instanceA.getGiftCatalog({ includeInactive: true });
+    const current = await instanceB.getGiftCatalog({ includeInactive: true });
     const kept = current.slice(0, 2).map((g) => ({ ...g, coinsCost: 10 }));
     const other = current.slice(0, 2).map((g) => ({ ...g, coinsCost: 20 }));
 
-    const settled = await Promise.allSettled([
-      instanceA.replaceGiftCatalog(kept, { actorUid: 'admin_a' }),
-      instanceB.replaceGiftCatalog(other, { actorUid: 'admin_b' })
-    ]);
-    // A deadlock between the two deletes is retried by the store; a rejection here would be a real
-    // failure, so it is named rather than swallowed.
-    for (const result of settled) {
-      if (result.status === 'rejected') throw result.reason;
+    // The other admin's save, held open: it has deleted the catalog and written its own rows and has
+    // not committed, so this replace can see neither its rows nor any row to delete.
+    inflight = new pg.Client({ connectionString: url.toString() });
+    await inflight.connect();
+    await inflight.query('BEGIN');
+    await inflight.query('DELETE FROM gift_catalog');
+    for (const g of other) {
+      await inflight.query(
+        `INSERT INTO gift_catalog (gift_id, name_ar, name_en, emoji, coins_cost, tier, animation_key, sound_key, sort_order, is_active, updated_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [g.giftId, g.name, g.nameEn, g.emoji, g.coinsCost, g.tier, g.animationKey, g.soundKey, g.sortOrder, g.isActive, 'admin_a']
+      );
     }
 
-    const after = await instanceA.getGiftCatalog({ includeInactive: true });
+    const replace = instanceB.replaceGiftCatalog(kept, { actorUid: 'admin_b' });
+    // Long enough for the replace to be waiting on the held rows. Nothing depends on the length: the
+    // replace cannot make progress until the commit below either way.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await inflight.query('COMMIT');
+    const settled = await Promise.allSettled([replace]);
+    // A rejection here is a real failure, not a retryable one: the store retries deadlocks and
+    // serialization failures, and a primary-key violation is neither.
+    if (settled[0].status === 'rejected') throw settled[0].reason;
+
+    const after = await instanceB.getGiftCatalog({ includeInactive: true });
     const ids = after.map((g) => g.giftId).sort();
     assert.equal(ids.length, 2, 'the catalog is not empty and not doubled');
     assert.deepEqual(ids, kept.map((g) => g.giftId).sort(), 'and it is the same id set both saves wrote');
     const prices = after.map((g) => g.coinsCost);
     assert.ok(
-      prices.every((p) => p === 10) || prices.every((p) => p === 20),
-      `every row comes from one save, not a mixture: got ${JSON.stringify(prices)}`
+      prices.every((p) => p === 10),
+      `the replace that ran second is the catalog, not a mixture with the save it waited on: got ${JSON.stringify(prices)}`
     );
   } finally {
+    if (inflight) await inflight.end().catch(() => {});
     if (pool) await pool.end().catch(() => {});
     const closer = new pg.Client({ connectionString: base });
     await closer.connect().catch(() => {});

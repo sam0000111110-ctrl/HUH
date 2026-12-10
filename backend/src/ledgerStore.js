@@ -6249,6 +6249,12 @@ export class PostgresLedgerStore {
   async setRankTiers(tiers, { actorUid = 'system' } = {}) {
     const normalized = validateRankTiers(tiers);
     return this._withTx(async (c) => {
+      // Serialize replaces against each other, the same way replaceGiftCatalog does and for the same
+      // reason: the DELETE only locks rows that exist, so two concurrent saves both reach the INSERT
+      // and the second dies on the primary key (23505) instead of writing its catalog. An admin got a
+      // refused save for saving at the same time as another admin. EXCLUSIVE still lets plain
+      // SELECTs read the tiers while a replace runs.
+      await c.query('LOCK TABLE rank_tiers IN EXCLUSIVE MODE');
       await c.query('DELETE FROM rank_tiers');
       for (const t of normalized) {
         await c.query(
@@ -6584,6 +6590,11 @@ export class PostgresLedgerStore {
   async updateBadgeLevels({ reviewerUid, levels }) {
     return this._withTx(async (c) => {
       const validated = validateBadgeLevels(levels);
+      // Same serialization as the other two replaces: without it, two admins saving badge levels at
+      // once leave one of them with a 23505 on badge_levels_pkey, because the DELETE locks only the
+      // rows that exist and both inserts then write the same levels. This one is reachable from the
+      // admin screen, so the refusal lands in front of an admin as "تعذر حفظ مستويات الشارات".
+      await c.query('LOCK TABLE badge_levels IN EXCLUSIVE MODE');
       await c.query(`DELETE FROM badge_levels`);
       for (const l of validated) {
         await c.query(
