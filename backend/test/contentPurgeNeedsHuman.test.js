@@ -22,7 +22,7 @@ const DOCS = {
   }
 };
 
-function startServer({ pageLimit = Infinity, holdReads = 0, failAudit = false, noUpdateTime = false, onAudit = null, extraDocs = {} } = {}) {
+function startServer({ pageLimit = Infinity, holdReads = 0, failAudit = false, failAuditOnce = false, failPutBack = false, failReread = false, noUpdateTime = false, onAudit = null, extraDocs = {} } = {}) {
   const writes = [];
   // The order of the two side effects is part of the contract: the row is written, then the audit
   // that records who wrote it. A test that only checks both happened cannot see a swap.
@@ -45,6 +45,8 @@ function startServer({ pageLimit = Infinity, holdReads = 0, failAudit = false, n
     },
     getDocument: async ({ path }) => {
       reads.push(path);
+      // The second read is the re-read the unrecorded branch makes after a failed put-back.
+      if (failReread && reads.length > 1) throw new Error('row store down');
       const snapshot = docs.has(path)
         ? { configured: true, exists: true, fields: { ...docs.get(path) }, ...(noUpdateTime ? {} : { updateTime: `v${versions.get(path)}` }) }
         : { configured: true, exists: false, fields: {} };
@@ -61,6 +63,9 @@ function startServer({ pageLimit = Infinity, holdReads = 0, failAudit = false, n
     setDocument: async (args) => {
       events.push('write');
       writes.push(args);
+      // writes[0] is the requeue, writes[1] the put-back. A put-back that throws is the branch where
+      // the requeue is real, unrecorded and no longer requeueable.
+      if (failPutBack && writes.length > 1) throw new Error('row store down');
       if (args.precondition?.updateTime && args.precondition.updateTime !== `v${versions.get(args.path)}`) {
         return { configured: true, ok: false, conflict: true };
       }
@@ -80,10 +85,13 @@ function startServer({ pageLimit = Infinity, holdReads = 0, failAudit = false, n
   const ledger = new MemoryLedgerStore({});
   seedLedgerAdminRolesSync(ledger, { admin_super: 'SUPER_ADMIN', admin_mod: 'MODERATION_ADMIN' });
   const recordAuthAudit = ledger.recordAuthAudit.bind(ledger);
+  let auditCalls = 0;
   ledger.recordAuthAudit = async (args) => {
     events.push('audit');
+    auditCalls += 1;
     if (onAudit) onAudit({ docs, versions });
     if (failAudit) throw new Error('audit store down');
+    if (failAuditOnce && auditCalls === 1) throw new Error('audit store down');
     return recordAuthAudit(args);
   };
   const created = createCallServer({
@@ -311,6 +319,58 @@ test('a put-back that finds the row changed does not overwrite it, and says so w
     const body = await res.json();
     assert.equal(body.code ?? body.error?.code ?? body.error, 'PURGE_REQUEUE_ROLLBACK_CONFLICT', JSON.stringify(body));
     assert.equal(srv.docs.get(`content_purge_queue/${PARKED}`).status, 'DONE', 'the worker\'s result stands');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a requeue whose put-back also fails still answers 500, and says the row is PENDING', async () => {
+  // The last branch: the audit failed and the row could not be put back, so the requeue is real,
+  // unrecorded and no longer requeueable. The response used to be a bare 500 and the operator had no
+  // way to learn that from the console.
+  const srv = await startServer({ failAudit: true, failPutBack: true });
+  try {
+    const res = await call(srv.baseUrl, 'POST', REQUEUE(PARKED), 'super_tok');
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.equal(body.code ?? body.error?.code ?? body.error, 'PURGE_REQUEUE_AUDIT_FAILED_NOT_RESTORED', JSON.stringify(body));
+    assert.equal(body.details?.rowStatus, 'PENDING', 'the operator is told what the row actually says');
+    assert.equal(body.details?.requeueLanded, true, 'and that the requeue landed');
+    assert.equal(srv.docs.get(`content_purge_queue/${PARKED}`).status, 'PENDING', 'which is the truth');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the unrecorded requeue is written to the trail as its own action', async () => {
+  // One audit row for one requeue still holds: the first write failed, so the second records that a
+  // requeue may have landed unrecorded, under a name that cannot be mistaken for the requeue itself.
+  const srv = await startServer({ failAuditOnce: true, failPutBack: true });
+  try {
+    const res = await call(srv.baseUrl, 'POST', REQUEUE(PARKED), 'super_tok');
+    assert.equal(res.status, 500);
+    const unrecorded = await srv.ledger.getAuditLogs({ action: 'CONTENT_PURGE_ROW_REQUEUE_UNRECORDED', limit: 10 });
+    assert.equal(unrecorded.length, 1, 'the trail says an unrecorded requeue may exist');
+    assert.equal(unrecorded[0].targetId, 'admin_auth');
+    const mark = typeof unrecorded[0].details === 'string' ? JSON.parse(unrecorded[0].details) : unrecorded[0].details;
+    assert.equal(mark.path, `content_purge_queue/${PARKED}`);
+    assert.equal(mark.rowStatus, 'PENDING');
+    const requeued = await srv.ledger.getAuditLogs({ action: 'CONTENT_PURGE_ROW_REQUEUED', limit: 10 });
+    assert.equal(requeued.length, 0, 'and it is not a record of a requeue that was written');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a re-read that fails does not change the answer', async () => {
+  const srv = await startServer({ failAudit: true, failPutBack: true, failReread: true });
+  try {
+    const res = await call(srv.baseUrl, 'POST', REQUEUE(PARKED), 'super_tok');
+    assert.equal(res.status, 500, 'the same 500, not a different error');
+    const body = await res.json();
+    assert.equal(body.code ?? body.error?.code ?? body.error, 'PURGE_REQUEUE_AUDIT_FAILED_NOT_RESTORED');
+    assert.equal(body.details?.rowStatus, undefined, 'no rowStatus is invented when the row cannot be read');
+    assert.equal(body.details?.requeueLanded, undefined);
   } finally {
     await srv.close();
   }
