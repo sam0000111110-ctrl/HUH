@@ -198,3 +198,27 @@ test("the shapes a message create refuses leave no payload either", async () => 
   await attempt("non-string recipient", "x4", { recipientId: 12345, participantIds: [SENDER, 12345] });
 });
 
+
+// The delivery-failure count is the server's record: the unlock route writes it with the admin SDK
+// after a charged stage could not be delivered, and this document has no update rule at all, so
+// after creation no client write reaches those fields. The create is the sender's, though, and a
+// client-writable field on a server-owned document is the shape the message rule already refuses for
+// deliveredStage and unlockedAt. Only the sender can read this document, so a forged count misleads
+// nobody but them - it is refused anyway, because "harmless in this instance" is not a property that
+// survives the next reader of the rule.
+test("a paid payload cannot be created carrying the server's delivery-failure fields", async () => {
+  const chat = `${SENDER}_${RECIPIENT}`;
+  const protectedDoc = (id) => db(SENDER).collection("private_chats").doc(chat).collection("protected").doc(id);
+  const payload = (id, over = {}) => ({
+    senderId: SENDER, recipientId: RECIPIENT, participantIds: [SENDER, RECIPIENT],
+    mediaUri: "https://firebasestorage.googleapis.com/v0/b/demo-no-project/o/paid_media%2F" +
+      chat + "%2F" + SENDER + "%2F" + id + ".jpg",
+    mediaPriceCoins: 10,
+    ...over,
+  });
+  await seed({ [SENDER]: {}, [RECIPIENT]: { directMessagePermission: "EVERYONE", profileVisibility: "PUBLIC" } });
+  await assertFails(protectedDoc("p1").set(payload("p1", { deliveryFailureCount: 0 })));
+  await assertFails(protectedDoc("p2").set(payload("p2", { lastDeliveryFailureAtMs: 1 })));
+  // And the payload the app actually sends, without them, still lands.
+  await assertSucceeds(protectedDoc("p3").set(payload("p3")));
+});

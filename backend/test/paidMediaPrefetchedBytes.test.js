@@ -123,7 +123,7 @@ function recordingFetch({ objectBytes, objectFor, objectStatus = 200, metaFor })
     if (href.includes('/storage/v1/b/')) {
       // An object's real length unless the case says otherwise: the container walk is given this
       // number, so a fixture that reports a length its object does not have is a truncated upload.
-      const meta = metaFor ? metaFor(objectPath) : { size: String(bytes.length), contentType: 'video/mp4' };
+      const meta = metaFor ? metaFor(objectPath) : { size: String(bytes.length), contentType: 'video/mp4', generation: '17' };
       return new Response(JSON.stringify(meta), { status: 200 });
     }
     return new Response('', { status: 200 });

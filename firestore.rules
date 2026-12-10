@@ -505,7 +505,15 @@ service cloud.firestore {
         // server cannot delete anything by it. A Firebase download URL is the one form the server
         // parses and acts on, so it has to name this seller's own object for this message.
         (!request.resource.data.mediaUri.matches('https://firebasestorage\\.googleapis\\.com/v0/b/.*') ||
-         request.resource.data.mediaUri.matches('https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/paid_media(%2F|/)' + chatId + '(%2F|/)' + request.resource.data.senderId + '(%2F|/)' + messageId + '([._-].*)?'));
+         request.resource.data.mediaUri.matches('https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/paid_media(%2F|/)' + chatId + '(%2F|/)' + request.resource.data.senderId + '(%2F|/)' + messageId + '([._-].*)?')) &&
+        // The delivery-failure record is the server's, and this document has no update rule at all,
+        // so after creation the only writer is the admin SDK - which is what makes these fields
+        // readable as truth by whoever reads them next. The create is the sender's, so it is
+        // refused here for the same reason the message rule refuses deliveredStage and unlockedAt:
+        // a field the server owns should not be settable by a client just because this instance of
+        // it happens to be harmless (only the sender can read this document, so a forged count
+        // misleads nobody but them).
+        !request.resource.data.keys().hasAny(['deliveryFailureCount', 'lastDeliveryFailureAtMs']);
       allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
 

@@ -197,7 +197,17 @@ export async function readPaidMediaObjectInfo({ adminBridge, fetchImpl = globalT
   if (!Number.isFinite(size) || size < 0) {
     throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: 502 });
   }
-  return { bucket: resolvedBucket, accessToken, size, contentType: String(body?.contentType || '') };
+  // The object's generation, which is what makes "the object the gate walked is the object the buyer
+  // is handed" a fact rather than a hope: a rendition is delivered by a server-side copy, and the
+  // copy reads the path again, so the generation read here travels with the verdict and becomes the
+  // copy's precondition. A metadata answer without one cannot be pinned, and an unpinned copy is the
+  // delivery this exists to stop, so it is a failed read for the same reason a missing length is:
+  // the check would be answering about an object it cannot name again afterwards.
+  const generation = String(body?.generation || '');
+  if (!generation) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: 502 });
+  }
+  return { bucket: resolvedBucket, accessToken, size, contentType: String(body?.contentType || ''), generation };
 }
 
 /**
@@ -330,8 +340,10 @@ export async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bu
     );
   }
   // No bytes come back: a rendition is copied server-side, so what the delivery needs from this
-  // check is the verdict, not the object. `structureOnly` says the verdict was reached by range.
-  return { checked: true, mediaType: 'mp4', structureOnly: true, objectPath, objectSize: info.size };
+  // check is the verdict, not the object. `structureOnly` says the verdict was reached by range, and
+  // `generation` says which version of the object it was reached about - the copy is made conditional
+  // on that, so a replaced rendition fails the copy instead of being delivered unexamined.
+  return { checked: true, mediaType: 'mp4', structureOnly: true, objectPath, objectSize: info.size, generation: info.generation };
 }
 
 /**
@@ -524,6 +536,9 @@ export async function deliverPaidMediaToChat({
   let accessToken;
   let mediaType;
   let deliverableBytes;
+  // The object version the pre-charge check approved, when it approved one. Empty on the bytes path
+  // below, which reads the object itself and so has no version to name.
+  let sourceGeneration = '';
   // The prefetched branch is taken only when it carries bytes. `assertPaidMediaDeliverable` answers
   // `{ checked: false }` when there is nothing for it to check - a video document, an object whose
   // path is not this seller's, an object that vanished between the existence probe and the check -
@@ -543,6 +558,7 @@ export async function deliverPaidMediaToChat({
     accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
     mediaType = 'mp4';
     deliverableBytes = null;
+    sourceGeneration = String(prefetched.generation || '');
   } else {
     const source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket, objectPath });
     bucket = source.bucket;
@@ -551,8 +567,19 @@ export async function deliverPaidMediaToChat({
   }
 
   if (mediaType === 'mp4') {
+    // The copy is the delivery, and it is the one place a buyer could be handed an object nobody
+    // inspected: `copyTo` reads the path again, so between the gate's walk and this line the seller's
+    // own write to `paid_media/...` (which `storage.rules` allows at any time) can replace the bytes
+    // that were approved. The generation the gate read travels with its verdict and is the copy's
+    // precondition, so a replaced object fails the copy rather than being delivered, and the route
+    // records the stage as undelivered and answers retryable, exactly as it does for any other copy
+    // failure. A rendition with no generation to pin is refused instead of copied unpinned: that is
+    // the bytes path, which read the object itself and cannot name the version it read.
+    if (!sourceGeneration) {
+      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر تسليم المحتوى بعد الدفع. حاول الفتح مرة أخرى، لن تُخصم نقاط إضافية.', 502);
+    }
     const copyRes = await fetchImpl(
-      `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}`,
+      `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}/copyTo/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(toPath)}?ifSourceGenerationMatch=${encodeURIComponent(sourceGeneration)}`,
       { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
     );
     if (!copyRes.ok) {

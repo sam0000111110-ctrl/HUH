@@ -109,11 +109,19 @@ test('a paid image is read, rebuilt without its metadata, uploaded, and re-token
   assert.match(calls[2].body, /firebaseStorageDownloadTokens/);
 });
 
-test('a paid video rendition is still copied: there is no video codec here to rebuild one with', async () => {
+// A rendition is delivered by a server-side copy, and the copy reads the path again: between the
+// check and the copy the seller's own write to `paid_media/...` can replace the bytes that were
+// approved. So the copy names the generation the check read, and a delivery with no generation to
+// name refuses rather than copying whatever is at the path now.
+const renditionPrefetched = (over = {}) => ({
+  checked: true, mediaType: 'mp4', structureOnly: true, objectPath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`,
+  generation: '17', ...over
+});
+
+test('a rendition is copied at the generation the pre-charge check approved', async () => {
   const calls = [];
   const fetchImpl = async (url, opts = {}) => {
     calls.push({ url, method: opts.method || 'GET' });
-    if ((opts.method || 'GET') === 'GET') return { ok: true, arrayBuffer: async () => MP4_BYTES };
     return { ok: true, json: async () => ({}) };
   };
   const result = await deliverPaidMediaToChat({
@@ -124,11 +132,61 @@ test('a paid video rendition is still copied: there is no video codec here to re
     // A rendition carries its four tier paths, and `paidVideo.js` is what says so: the delivery is
     // told the answer, so the count lives in one file.
     hasRenditionTiers: true,
+    prefetched: renditionPrefetched(),
     chatId: 'c1', sellerUid: 'u1', messageId: 'm2'
   });
   assert.equal(result.delivered, true);
-  assert.equal(calls.length, 3);
-  assert.match(calls[1].url, /copyTo\//);
+  const copies = calls.filter((c) => c.url.includes('/copyTo/'));
+  assert.equal(copies.length, 1);
+  // The precondition is the whole fix: without it the copy is a second, unchecked read of the path.
+  assert.match(copies[0].url, /\?ifSourceGenerationMatch=17$/);
+  assert.equal(calls.filter((c) => c.url.includes('alt=media')).length, 0, 'the approved verdict is not a reason to read the object again');
+});
+
+test('an object replaced after the check fails the copy instead of being delivered', async () => {
+  // 412 is what the storage API answers a copy whose source is no longer the generation it was
+  // given, which is exactly the case the pin exists for: the object the walk approved is gone.
+  const calls = [];
+  await assert.rejects(
+    deliverPaidMediaToChat({
+      adminBridge: { getAccessTokenForScope: async () => 'tok', getProjectId: () => 'huh-test' },
+      fetchImpl: async (url, opts = {}) => {
+        calls.push({ url, method: opts.method || 'GET' });
+        if (String(url).includes('/copyTo/')) return { ok: false, status: 412, json: async () => ({}) };
+        return { ok: true, json: async () => ({}) };
+      },
+      mediaUri: '',
+      mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`,
+      hasRenditionTiers: true,
+      prefetched: renditionPrefetched(),
+      chatId: 'c1', sellerUid: 'u1', messageId: 'm2'
+    }),
+    (err) => err.code === 'MEDIA_DELIVERY_FAILED'
+  );
+  assert.equal(calls.filter((c) => c.url.includes('/copyTo/')).length, 1);
+  assert.equal(calls.filter((c) => c.url.includes('uploadType=media')).length, 0, 'a refused copy must not become an upload of something else');
+});
+
+test('a rendition with no generation to pin is refused rather than copied unpinned', async () => {
+  // The bytes path reads the object itself and so has no version to name. Copying anyway is the
+  // delivery this refuses: a copy whose bytes nobody inspected.
+  const calls = [];
+  await assert.rejects(
+    deliverPaidMediaToChat({
+      adminBridge: { getAccessTokenForScope: async () => 'tok', getProjectId: () => 'huh-test' },
+      fetchImpl: async (url, opts = {}) => {
+        calls.push({ url, method: opts.method || 'GET' });
+        if ((opts.method || 'GET') === 'GET') return { ok: true, arrayBuffer: async () => MP4_BYTES };
+        return { ok: true, json: async () => ({}) };
+      },
+      mediaUri: '',
+      mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`,
+      hasRenditionTiers: true,
+      chatId: 'c1', sellerUid: 'u1', messageId: 'm2'
+    }),
+    (err) => err.code === 'MEDIA_DELIVERY_FAILED'
+  );
+  assert.equal(calls.filter((c) => c.url.includes('/copyTo/')).length, 0, 'nothing may be copied without a generation to pin it to');
 });
 
 test('an object that is not an image is refused, not delivered unexamined', async () => {
