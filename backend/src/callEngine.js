@@ -314,6 +314,17 @@ export class AuthoritativeCallEngine {
     return n;
   }
 
+  /** The caller's own DIALING call to this callee, when a repeat is of the call that is ringing. */
+  _dialingCallTo(callerId, calleeId) {
+    for (const call of this.calls.values()) {
+      if (call.status !== CALL_STATUS.DIALING) continue;
+      if (String(call.callerId) !== String(callerId)) continue;
+      if (String(call.calleeId) !== String(calleeId)) continue;
+      return call;
+    }
+    return null;
+  }
+
   _inProgressCallCount() {
     let n = 0;
     for (const call of this.calls.values()) {
@@ -774,6 +785,12 @@ export class AuthoritativeCallEngine {
     // up two calls, bill two minutes and leave one of them ringing nobody.
     const outgoingLimit = this.outgoingLimit?.maxOutgoingPerUser || 1;
     if (this._outgoingCallCount(callerId) >= outgoingLimit) {
+      // A repeat of an initiate that landed is the call that is already ringing: one tap is one
+      // call, and a client whose connection dropped after the server committed would otherwise read
+      // CALL_ALREADY_IN_PROGRESS as "your call did not start". A different callee, or a call already
+      // answered, is still the refusal below.
+      const repeat = this._dialingCallTo(callerId, calleeId);
+      if (repeat) return this._repeatInitiateResult(repeat);
       throw new CallEngineError(
         'CALL_ALREADY_IN_PROGRESS',
         'عندك مكالمة شغّالة بالفعل. اقفلها الأول وبعدين ابدأ مكالمة جديدة، مفيش حاجة اتخصمت.',
@@ -843,6 +860,35 @@ export class AuthoritativeCallEngine {
       token,
       expiresAtMs,
       maxDurationSeconds: this._maxDurationSeconds()
+    };
+  }
+
+  /**
+   * The answer to a repeated initiate: the call that exists, with a freshly minted join token, in
+   * the same shape `initiateCall` answers with. Nothing is created, no allowance is consumed and no
+   * rate-limit slot is spent, because the caller's second request is the same call.
+   */
+  _repeatInitiateResult(record) {
+    const { token, expiresAtMs } = createParticipantToken({
+      apiKey: this.apiKey,
+      apiSecret: this.apiSecret,
+      identity: record.callerId,
+      name: record.callerName || record.callerId,
+      roomName: record.roomName,
+      ttlSeconds: this._tokenTtlSeconds(),
+      canPublishSources: record.callType === CALL_TYPES.VIDEO
+        ? ['microphone', 'camera']
+        : ['microphone'],
+      metadata: { callId: record.callId, role: 'caller', callType: record.callType },
+      nowSec: Math.floor(this.now() / 1000)
+    });
+    return {
+      call: { ...record },
+      livekitUrl: this.livekitUrl,
+      token,
+      expiresAtMs,
+      maxDurationSeconds: this._maxDurationSeconds(),
+      duplicate: true
     };
   }
 

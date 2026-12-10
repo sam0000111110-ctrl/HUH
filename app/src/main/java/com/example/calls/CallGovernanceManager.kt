@@ -370,9 +370,11 @@ class CallGovernanceManager(
                         maxDurationSeconds = body.maxDurationSeconds
                     )
                 } else if (response.code() == 409) {
-                    // The server still holds an outgoing call for this account: a second ring, a
-                    // double tap, or a session this device no longer knows about. Nothing was
-                    // charged, so say that plainly instead of showing a bare status code.
+                    // The server still holds an outgoing call for this account, to someone else or
+                    // from a session this device no longer knows about. A double tap on the same
+                    // callee is not this: the server answers 200 with the call that is already
+                    // ringing. Nothing was charged, so say that plainly instead of showing a bare
+                    // status code.
                     return@withLock CallInitiationOutcome.Blocked(
                         code = "CALL_ALREADY_IN_PROGRESS",
                         reasonRes = R.string.call_block_already_in_progress

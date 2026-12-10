@@ -61,7 +61,7 @@ Coins are consumable products bought through Play Billing. The server verifies e
 | Fact | Value | Where |
 |---|---|---|
 | In-app path | Profile, then Account preferences, then **Delete account and all data permanently**, then confirm, then sign in with Google again | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:824`, `app/src/main/res/values-en/strings.xml:841-847` |
-| Server route | `DELETE /api/account`: closes the account, deletes the Firebase sign-in record, revokes sessions, deletes the user's content, anonymises the database row | `backend/src/server.js:1402` |
+| Server route | `DELETE /api/account`: closes the account, deletes the Firebase sign-in record, revokes sessions, deletes the user's content, anonymises the database row | `backend/src/server.js:1409` |
 | What it deletes | messages and their media, streams, calls, reports, unlocks, friends on both sides, private settings, blocks, badges, activity, the age declaration, unsold paid media | `backend/src/contentRetention.js:34`, `backend/src/accountDocuments.js:16`, `backend/src/friendCleanup.js:12`, `backend/src/paidMediaRetention.js` |
 | What it keeps | purchase and ledger records 5 years, call records 12 months, stream rows 12 months, moderation results 180 days, a stream chat under an open report, media a buyer paid for, backups 14 days | `backend/src/retentionPurge.js:46`, `deploy/backup.sh:21` |
 | Deletion URL for the console | `[[DOMAIN]]` plus the page in `legal/account-deletion-page.md` | not hosted yet: there is no domain |
