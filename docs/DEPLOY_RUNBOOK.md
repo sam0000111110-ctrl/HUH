@@ -110,6 +110,10 @@ Two things to know before turning it on. The mark is written a minute before the
 
 One asymmetry worth knowing: `POST /api/auth/logout` sits after `assertAccountActive`, so a banned or suspended account cannot revoke its own token. That costs nothing today, because the status gate already refuses those tokens, and it means the route cannot be used to clear a mark either.
 
+**With the flag off, nothing changes.** No mark is written on sign-out, no request is refused, and a token captured before a sign-out keeps working until it expires - up to an hour. That is the hole this section's mechanism closes, and leaving the flag off is choosing to ship it: the sign-out ends the session on the device that signed out and nowhere else.
+
+**As of this commit the app does not call the route.** Nothing under `app/` posts to `/api/auth/logout`. The sign-out sequence clears the push registration, the credential state, the Firebase session and the local data, and never tells the server, so with the flag on the route writes no mark for a real user - turning the flag on closes nothing until a client calls it. The client half is its own change; until it lands, treat `AUTH_REVOKE_ON_LOGOUT` as a route that works for a caller the app does not yet have, and do not read the flag as protection in a deployment review.
+
 ## 2. The database
 
 `backend/migrations/` is the authoritative schema: a deploy applies those files in order, and nothing else. `backend/sql/schema.sql` is the parity reference - one file that describes the same database - and it is not what a deploy runs. The two must match: `backend/test/schemaDrift.test.js` fails when a table, column or index exists in one and not the other, so drift shows up in review instead of on a fresh database.
