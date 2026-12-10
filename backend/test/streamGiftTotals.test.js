@@ -147,11 +147,11 @@ test('paging stays whole when every gift lands in the same millisecond', async (
   assert.equal(new Set([...first.gifts, ...second.gifts, ...third.gifts].map((g) => g.createdAtMs)).size, 1);
 });
 
-test('a cursor whose row has been trimmed returns an empty page, deliberately', async () => {
+test('a cursor whose row has been trimmed returns an empty page', async () => {
   // The display log is capped at 5,000 rows, so a slow pager can hold a cursor for a row that is no
-  // longer there. There is no honest position to resume from - everything at that instant would be
-  // repeated or skipped - so the page is empty with no cursor, which is what the end of the feed
-  // looks like too. This test exists to keep that a decision rather than an accident.
+  // longer there. The fallback is the instant comparison, the same one Postgres applies for the same
+  // cursor, and for a trimmed cursor it returns nothing - everything older has been trimmed too - so
+  // the caller sees the end of the feed rather than a page that repeats or skips the tie group.
   const { store, clock } = await makeMemoryStore();
   for (let i = 0; i < 5; i += 1) {
     clock.value = BASE_MS + i * 1000;   // distinct instants, so a time-based fallback would answer

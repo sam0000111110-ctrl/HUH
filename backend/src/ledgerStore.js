@@ -1513,15 +1513,13 @@ export class MemoryLedgerStore {
       // after its instant keeps ties whole: two gifts recorded in the same millisecond are paged,
       // not skipped or repeated.
       //
-      // When that row has fallen off the trimmed log there is no position to continue from, and the
-      // fallback is deliberately empty rather than a best guess: everything at the cursor's instant
-      // would be either repeated or skipped, and this log is capped at 5,000 rows so a caller that
-      // paged slowly can reach it. An empty page with no cursor says "nothing older that this log
-      // can show you" - the same thing the caller sees at the real end of the feed.
+      // When that row is not in this page's pool the fallback is the instant comparison, which is
+      // also what Postgres does for the same cursor: a trimmed cursor then returns nothing, because
+      // everything older than it has been trimmed too, and the caller sees the end of the feed.
       let rest = ordered;
       if (cursor) {
         const at = cursor.id ? ordered.findIndex((e) => e.id === cursor.id) : -1;
-        rest = at >= 0 ? ordered.slice(at + 1) : [];
+        rest = at >= 0 ? ordered.slice(at + 1) : ordered.filter((e) => e.createdAtMs < cursor.createdAtMs);
       }
       const gifts = rest.slice(0, safeLimit).map((e) => ({ ...e }));
       const nextCursor = rest.length > gifts.length
