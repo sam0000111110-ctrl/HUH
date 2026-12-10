@@ -58,7 +58,6 @@ docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:3703|min_platform_percent
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:380|AGE_VERIFICATION_REQUIRED,AyerRepository,UNDERAGE_LOCKED,assertAdultVerified,assertUserCanOperate,evaluateDob,handleSecurityErrorResponse
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:458|min_platform_percent
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:536-540|age_suspended_body,assertAccountActive,assertAdultVerified
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:5837|ACCOUNT_DELETED,AGENCIES_ENABLED,AUDIT_PG_URL,_ensureUserSync,_mapUser,_publicUser,accessRevokedAtMs,accountDeleted,assertAccountActive,assignHostToSubAgent,backendUser,canEnterApp,deletedAt,deleted_at,gateState,markAccessRevoked,money,postgres,status,user,userProfile,users
 docs/FINDINGS_INDEX.md|backend/src/paidMediaRefundRevoke.js:58-60|PaidMediaRefundOutcome,PaidMediaRefundResponseDto,revocation,revocationComplete,revocationError,vm_refund_revocation_incomplete
 docs/FINDINGS_INDEX.md|backend/src/paidVideo.js:31|resolveVideoConfig
 docs/FINDINGS_INDEX.md|backend/src/pricingCatalog.js:12|GENDER_FILTER_SURCHARGE_COINS,MATCH_FILTER_SURCHARGE
