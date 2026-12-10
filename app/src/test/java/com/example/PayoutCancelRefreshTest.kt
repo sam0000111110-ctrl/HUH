@@ -8,6 +8,7 @@ import com.example.data.remote.AgencyDashboardResponseDto
 import com.example.data.remote.BackendPlatformApi
 import com.example.data.remote.BackendUserDto
 import com.example.data.remote.BackendWalletDto
+import com.example.data.remote.CreatePayoutRequestDto
 import com.example.data.remote.CreatePayoutResponseDto
 import com.example.data.remote.EarningsAvailabilityDto
 import com.example.data.remote.FeatureFlagsDto
@@ -121,6 +122,25 @@ class PayoutCancelRefreshTest {
             }
         } as BackendPlatformApi
 
+    /**
+     * The same proxy, with the arguments handed to [answer] as well as the name.
+     *
+     * The create path's proof is about what the repository puts on the wire - the bearer header and
+     * the request body - so the test has to see the arguments, not only which method was called.
+     */
+    private fun apiWithArgs(answer: (String, Array<out Any?>?) -> Any): BackendPlatformApi =
+        Proxy.newProxyInstance(
+            BackendPlatformApi::class.java.classLoader,
+            arrayOf<Class<*>>(BackendPlatformApi::class.java)
+        ) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.getOrNull(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "a BackendPlatformApi the test answers"
+                else -> answer(method.name, args)
+            }
+        } as BackendPlatformApi
+
     private fun wallet(points: Int, earnings: Int) =
         BackendWalletDto(pointsBalance = points, hostEarningsCoins = earnings)
 
@@ -212,5 +232,93 @@ class PayoutCancelRefreshTest {
             // The refetch failed, so the figure the screen reads is still the pre-cancel one. A
             // failed read must not clear it and must not invent one.
             assertEquals(500, repo.earningsAvailability.value?.availableEarningsCoins)
+        }
+
+    /**
+     * The create path, run instead of read.
+     *
+     * `requestBankPayout` was the one authenticated payout path no test drove: `createPayoutRequest`
+     * had no caller anywhere under app/src/test. The cancel path proved the seam works for a call
+     * that answers a request; this is the call that creates one, and it is the first place in the
+     * tree where a test can assert the bearer reaches the wire instead of being refused inside
+     * `getBearerHeader()`.
+     *
+     * What it cannot prove, and does not claim: that the server accepts the request, that OkHttp
+     * serializes the header as written, or that a real Firebase token ever comes back. The api here
+     * is a proxy and the token is a literal.
+     */
+    @Test
+    fun `a bank payout request carries the bearer, the trimmed bank fields and a fresh key per tap`() =
+        runTest(dispatcher) {
+            val bearers = mutableListOf<String?>()
+            val bodies = mutableListOf<CreatePayoutRequestDto>()
+            val fakeApi = apiWithArgs { name, args ->
+                when (name) {
+                    "createPayoutRequest" -> {
+                        bearers += args?.getOrNull(0) as String?
+                        bodies += args?.getOrNull(1) as CreatePayoutRequestDto
+                        Response.success(
+                            CreatePayoutResponseDto(
+                                request = PayoutRequestDto(
+                                    id = "req_2",
+                                    uid = "host_1",
+                                    amountCoins = 500,
+                                    status = "PENDING_REVIEW"
+                                ),
+                                // 900 can only come from this body: nothing else in the path writes
+                                // the points balance on a successful create.
+                                wallet = wallet(900, 500)
+                            )
+                        )
+                    }
+                    // The success path refreshes the dashboard after it applies the wallet, and that
+                    // refresh writes `pointsBalance` too. It is made to fail here on purpose: with a
+                    // dashboard that carries 900 as well, the balance assertion below would pass
+                    // whichever of the two writes happened, and removing the wallet write from
+                    // `requestBankPayout` would leave the test green. Offline, 900 can only come
+                    // from the create response body.
+                    "getAgencyDashboard" -> throw IOException("offline")
+                    else -> throw AssertionError("unstubbed $name")
+                }
+            }
+            val repo = repository(fakeApi, payoutsOn)
+
+            val res = repo.requestBankPayout(
+                amountCoins = 500,
+                payoutMethod = "BANK_TRANSFER",
+                bankAccountHolder = "  Sam Adam  ",
+                bankName = "  NBE  ",
+                ibanOrAccount = "  EG3800190005000000002631  "
+            )
+
+            assertTrue("the create must succeed, not be refused before the call", res.isSuccess)
+            // The token reaches the wire call as the header the server expects, not as a refusal.
+            assertEquals("Bearer test-token", bearers.single())
+            val body = bodies.single()
+            assertEquals(500, body.amountCoins)
+            assertEquals("Sam Adam", body.bankAccountHolder)
+            assertEquals("NBE", body.bankName)
+            assertEquals("EG3800190005000000002631", body.ibanOrAccount)
+            assertTrue("one key per tap", body.idempotencyKey.isNotEmpty())
+            assertEquals("req_2", res.getOrNull()?.id)
+            // Only the create response body can put 900 in the row: the dashboard refresh threw, so
+            // this fails if `applyAuthoritativeSummary(wallet = created.wallet)` is removed.
+            assertEquals(900, db.userDao().getUserProfileSync()?.pointsBalance)
+
+            // A second tap is a new attempt, so it mints a new key; reusing one would make the
+            // server answer the first request instead of creating the second.
+            val second = repo.requestBankPayout(
+                amountCoins = 500,
+                payoutMethod = "BANK_TRANSFER",
+                bankAccountHolder = " Sam Adam ",
+                bankName = " NBE ",
+                ibanOrAccount = " EG3800190005000000002631 "
+            )
+            assertTrue(second.isSuccess)
+            assertEquals(2, bodies.size)
+            assertTrue(
+                "a second tap must not reuse the first tap's key",
+                bodies[1].idempotencyKey != bodies[0].idempotencyKey
+            )
         }
 }

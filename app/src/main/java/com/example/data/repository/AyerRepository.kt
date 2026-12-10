@@ -1951,7 +1951,6 @@ open class AyerRepository(
             )
             if (res.isSuccessful && res.body() != null) {
                 val created = res.body()!!
-                applyAuthoritativeSummary(wallet = created.wallet)
                 refreshAgencyDashboard()
                 Result.success(created.request.copy(duplicate = created.duplicate))
             } else {
