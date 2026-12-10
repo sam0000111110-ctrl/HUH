@@ -32,6 +32,11 @@ const __dirname = path.dirname(__filename);
 
 export const PLATFORM_TREASURY_UID = '__platform__';
 export const MIN_PLATFORM_PERCENT = 15;
+// The primary agent's cut of an agent's commission share, per primary account (migration 044).
+// Sam's model: one rate per primary, set from the admin panel, and the primary takes a small
+// percentage of what each agent under him earns.
+export const DEFAULT_PRIMARY_CUT_PERCENT = 10;
+export const MAX_PRIMARY_CUT_PERCENT = 50;
 export const COINS_PER_USD = 250; // $0.0040/coin < net Play proceeds on cheapest pack ($0.004515/coin after 30% Google cut)
 export const MIN_PAYOUT_COINS = 500;
 
@@ -249,6 +254,20 @@ function resolveRankGiftDiscountEnabled(env) {
  * that shipped before this rule existed: nothing is refused for it, and the destination row's
  * changed_by/changed_at are still written (they are a record, not a control).
  */
+/**
+ * `AGENCIES_ENABLED` gates the agency product, and the gift split is part of that product.
+ *
+ * It used to gate only the routes: a deployment with a membership row and the flag off still paid a
+ * commission, because nothing in the split asked. This reads the same flag the server does, so the
+ * split's behaviour is the flag's behaviour.
+ */
+function resolveAgenciesEnabled(env) {
+  const raw = env && env.AGENCIES_ENABLED !== undefined
+    ? env.AGENCIES_ENABLED
+    : (typeof process !== 'undefined' ? process.env.AGENCIES_ENABLED : undefined);
+  return /^(1|true|yes|on)$/i.test(String(raw ?? '').trim());
+}
+
 function resolvePayoutDestinationTwoPersonEnabled(env) {
   const raw = env && env.PAYOUT_DESTINATION_TWO_PERSON !== undefined
     ? env.PAYOUT_DESTINATION_TWO_PERSON
@@ -571,7 +590,62 @@ export function computeRevenueSplit({ cost, hostCommissionPercent, agentCommissi
   const hostShare = Math.floor((cost * safeHostPct) / 100);
   const agentShare = hasAgent ? Math.floor((cost * safeAgentPct) / 100) : 0;
   const platformShare = cost - hostShare - agentShare;
-  return { hostShare, agentShare, platformShare };
+  // What the ceiling did, so a caller can record it. A pair that was written before the ceiling was
+  // checked - or by a path that does not check - is paid at the rate the ceiling allows, and the
+  // clip is reported rather than applied in silence. The gift is never refused for it: the buyer is
+  // not a party to two agents' rates.
+  const agentRateRequested = hasAgent ? Number(agentCommissionPercent || 20) : 0;
+  return {
+    hostShare,
+    agentShare,
+    platformShare,
+    agentRateApplied: safeAgentPct,
+    agentRateRequested,
+    clipped: hasAgent && agentRateRequested > safeAgentPct
+  };
+}
+
+/**
+ * The highest agent rate the split will pay without clipping it, for a given host rate.
+ *
+ * This is the same arithmetic computeRevenueSplit applies (`min(50, 100 - floor - host)`), lifted out
+ * so the admin endpoint can refuse a rate the split would silently reduce. It has to be the same
+ * function, not a second copy of the rule: a check that disagrees with the payment by one point is
+ * the defect it is meant to prevent.
+ */
+export function agentRateCeiling(hostCommissionPercent, minPlatformPercent = MIN_PLATFORM_PERCENT) {
+  const floor = normalizeMinPlatformPercent(minPlatformPercent);
+  const safeHostPct = Math.max(10, Math.min(75, Number(hostCommissionPercent || 50)));
+  return Math.max(0, Math.min(50, 100 - floor - safeHostPct));
+}
+
+/** The stored cut, read. 0 is a real setting; a missing value is the shipped default. */
+export function readPrimaryCutPercent(raw) {
+  if (raw === null || raw === undefined || raw === '') return DEFAULT_PRIMARY_CUT_PERCENT;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_PRIMARY_CUT_PERCENT;
+  return Math.max(0, Math.min(MAX_PRIMARY_CUT_PERCENT, Math.floor(n)));
+}
+
+/**
+ * Split an agent's share between the primary above the agent and the agent itself.
+ *
+ * The primary's cut is floored and the agent keeps the remainder, so the two rows always sum to the
+ * share the split computed. The withdrawable side follows the same floor: the primary's withdrawable
+ * part is floored from its own share, and the agent's is the remainder of the share's withdrawable
+ * part, so neither side can be credited a coin the other lost to rounding.
+ */
+export function splitAgentShare({ agentShare, withdrawableShare, primaryCutPercent }) {
+  const cut = readPrimaryCutPercent(primaryCutPercent);
+  const primaryShare = Math.floor((agentShare * cut) / 100);
+  const agentRemainder = agentShare - primaryShare;
+  const primaryWithdrawable = Math.floor((withdrawableShare * cut) / 100);
+  return {
+    primaryShare,
+    agentShare: agentRemainder,
+    primaryWithdrawable,
+    agentWithdrawable: withdrawableShare - primaryWithdrawable
+  };
 }
 
 function sanitizeSpendDescription(entryType, rawDescription) {
@@ -797,6 +871,8 @@ export class MemoryLedgerStore {
         isHost: false,
         hostStatus: 'NONE',
         agentCommissionPercent: this.economyConfig.agentCommissionPercent,
+        // The primary agent's cut of an agent's commission (migration 044).
+        primaryCutPercent: DEFAULT_PRIMARY_CUT_PERCENT,
         hostCommissionPercent: this.economyConfig.hostCommissionPercent,
         agencyId: '',
         agencyName: '',
@@ -2910,6 +2986,56 @@ export class MemoryLedgerStore {
    * Only the owner of the agency that sub-agent belongs to, or a platform admin, may do this:
    * reassignment moves commission between two agents, so it is audited with both ends of the move.
    */
+  /**
+   * The rate that will actually be paid to an agent: the live rate of the primary above it, or its
+   * own when it has none. One definition, used by the split and by the three ceiling checks, so the
+   * number a check compares and the number the payment uses cannot drift apart.
+   */
+  _liveAgentRateSync(agentUid) {
+    const membership = this.agencyMemberships.get(agentUid);
+    const parentUid = membership?.parentAgentUid || '';
+    const parentUser = parentUid ? this.users.get(parentUid) : null;
+    const holder = parentUser && !parentUser.deletedAt ? parentUser : this.users.get(agentUid);
+    return Number(holder?.agentCommissionPercent ?? this.economyConfig.agentCommissionPercent);
+  }
+
+  /**
+   * Every host rate below an agent, at any depth.
+   *
+   * A primary's rate applies to the hosts of the agents under it, so the ceiling it has to respect is
+   * set by the whole subtree, not by its direct children. A direct-children scan would read no hosts
+   * for a primary that works through secondaries and would then let it set any rate it liked.
+   */
+  _attributedHostRatesSync(agentUid) {
+    const children = new Map();
+    for (const m of this.agencyMemberships.values()) {
+      const parent = m.parentAgentUid || '';
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(m);
+    }
+    const rates = [];
+    const seen = new Set([agentUid]);
+    const queue = [agentUid];
+    while (queue.length > 0) {
+      const uid = queue.shift();
+      for (const m of children.get(uid) || []) {
+        if (seen.has(m.uid)) continue;
+        seen.add(m.uid);
+        if (m.role === 'HOST') {
+          rates.push(Number(this.users.get(m.uid)?.hostCommissionPercent ?? this.economyConfig.hostCommissionPercent));
+        }
+        // A HOST is descended into as well as counted. `applyForHost` resolves any user with a
+        // membership row whatever its role, so a host who applies with another host's code hangs
+        // below a HOST, and its rate clips a gift to it exactly like any other. The Postgres CTE
+        // walks every row and filters the role only in the outer WHERE; a walk that stopped at a
+        // HOST read fewer rates here than the CTE does, so the same admin call was accepted in this
+        // store and refused in that one.
+        queue.push(m.uid);
+      }
+    }
+    return rates;
+  }
+
   async assignHostToSubAgent({ actorUid, hostUid, subAgentUid = null, isAdmin = false }) {
     return this._withLock(() => {
       const { user: host } = this._ensureUserSync({ uid: hostUid });
@@ -2925,6 +3051,19 @@ export class MemoryLedgerStore {
         : Boolean(currentMembership) && currentMembership.parentAgentUid === actorUid;
       if (!isAdmin && !ownsAgency) {
         throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      // Moment three: attribution is the operation that puts two independently set rates into the
+      // same arithmetic, so it is refused here rather than clamped. A silent clamp at attribution is
+      // the same silent clip F7 is about, only earlier.
+      if (membership && resolveAgenciesEnabled(this.env)) {
+        const agentRate = this._liveAgentRateSync(membership.uid);
+        const hostRate = Number(host.hostCommissionPercent || this.economyConfig.hostCommissionPercent);
+        const ceiling = agentRateCeiling(hostRate, this.economyConfig.minPlatformPercent);
+        if (agentRate > ceiling) {
+          throw new CallEngineError('ATTRIBUTION_RATES_CLIP',
+            `لا يمكن إسناد هذا المضيف: نسبة الوكيل ${agentRate}% مع نسبة المضيف ${hostRate}% تتجاوز الحد ${ceiling}% فتُقتطع عمولته بلا إشعار. عدّل إحدى النسبتين أولاً.`,
+            409, { hostUid, agentUid: membership.uid, hostRate, agentRate, ceiling });
+        }
       }
       // An agent's own row is not a host row. Moving it would re-home the agency itself, which this
       // route does not do.
@@ -3120,15 +3259,31 @@ export class MemoryLedgerStore {
       const hasAgent = Boolean(parentUidForSplit && this.users.has(parentUidForSplit) && !parentIsGone);
       const agent = hasAgent ? this._ensureUserSync({ uid: membership.parentAgentUid }) : null;
 
+      // The rate that pays is read live, from the primary above this host's agent, not from the copy
+      // taken when the host was attributed. Sam's model is one rate per primary agent, set in that
+      // primary's admin settings and applying to every agent under him, so a rate change has to
+      // reach the next gift. The frozen copy on the host's membership row stays as the record of
+      // what was set at attribution and is never the paid rate.
+      const agenciesOn = resolveAgenciesEnabled(this.env);
+      const agentParentUid = agenciesOn && agent
+        ? (this.agencyMemberships.get(agent.user.uid)?.parentAgentUid || '')
+        : '';
+      const primary = agentParentUid && this.users.has(agentParentUid) && !this.users.get(agentParentUid).deletedAt
+        ? this._ensureUserSync({ uid: agentParentUid })
+        : null;
+      // Flag off: the frozen rate off the host's membership row, which is the arithmetic that shipped.
+      // Flag on: the primary's live rate, because one rate per primary is the product's model.
+      const liveAgentRate = agent
+        ? (agenciesOn
+          ? Number((primary ? primary.user : agent.user).agentCommissionPercent
+            ?? this.economyConfig.agentCommissionPercent)
+          : Number(membership.commissionPercent ?? agent.user.agentCommissionPercent
+            ?? this.economyConfig.agentCommissionPercent))
+        : 0;
       const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || this.economyConfig.hostCommissionPercent,
-        // The membership row's rate is the contract the agency set, and it is what the dashboard
-        // reports. Reading the agent's profile field here instead would let the dashboard show one
-        // rate while the split paid another.
-        agentCommissionPercent: agent
-          ? (membership.commissionPercent ?? agent.user.agentCommissionPercent ?? this.economyConfig.agentCommissionPercent)
-          : 0,
+        agentCommissionPercent: liveAgentRate,
         hasAgent,
         minPlatformPercent: this.economyConfig.minPlatformPercent
       });
@@ -3146,8 +3301,36 @@ export class MemoryLedgerStore {
       const fundedPaidCoins = cost - fundedFreeCoins;
       const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
       const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
+      // The agent's share is split once more when there is a primary above the agent: the primary
+      // takes its cut and the agent keeps the remainder, so the two ledger rows sum to the share.
+      const primarySplit = primary
+        ? splitAgentShare({
+          agentShare,
+          withdrawableShare: agentWithdrawable,
+          primaryCutPercent: primary.user.primaryCutPercent
+        })
+        : null;
 
       const nowMs = this.now();
+      // A pair that clips is recorded, not hidden: the arithmetic below pays the ceiling's rate, and
+      // this row says which two rates produced that and by how much. Only reachable when the pair was
+      // written before the three checks existed, or by a path that does not check.
+      if (split.clipped) {
+        this._auditSync({
+          actorUid: senderUid,
+          action: 'AGENCY_RATE_CLIPPED',
+          targetId: recipientUid,
+          details: {
+            hostUid: recipientUid,
+            agentUid: agent ? agent.user.uid : null,
+            primaryUid: primary ? primary.user.uid : null,
+            hostRate: Number(recipient.user.hostCommissionPercent || this.economyConfig.hostCommissionPercent),
+            agentRateRequested: split.agentRateRequested,
+            agentRateApplied: split.agentRateApplied,
+            minPlatformPercent: this.economyConfig.minPlatformPercent
+          }
+        });
+      }
       sender.wallet.pointsBalance -= cost;
       sender.wallet.freeCoinsRemaining -= fundedFreeCoins;
       sender.wallet.totalPointsSpent += cost;
@@ -3184,20 +3367,59 @@ export class MemoryLedgerStore {
       });
 
       if (agent && agentShare > 0) {
-        agent.wallet.subAgentsEarningsCoins += agentShare;
-        agent.wallet.subAgentsEarningsWithdrawableCoins += agentWithdrawable;
+        const agentDelta = primarySplit ? primarySplit.agentShare : agentShare;
+        const agentPaidWithdrawable = primarySplit ? primarySplit.agentWithdrawable : agentWithdrawable;
+        agent.wallet.subAgentsEarningsCoins += agentDelta;
+        agent.wallet.subAgentsEarningsWithdrawableCoins += agentPaidWithdrawable;
         agent.wallet.updatedAtMs = nowMs;
         this._appendLedgerSync({
           uid: agent.user.uid,
           entryType: 'AGENT_COMMISSION',
           bucket: 'AGENCY_EARNINGS',
-          delta: agentShare,
+          delta: agentDelta,
           balanceAfter: agent.wallet.subAgentsEarningsCoins,
           idempotencyKey: `${key}_ag`,
           referenceId: recipientUid,
-          description: `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`,
-          metadata: { hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable }
+          description: `عمولة وكالة على هدية مضيف (+${agentDelta} نقطة)`,
+          metadata: {
+            hostUid: recipientUid,
+            giftId: catalogGift.giftId,
+            giftKey: key,
+            commissionRole: 'AGENT',
+            agentRateRequested: split.agentRateRequested,
+            agentRateApplied: split.agentRateApplied,
+            clipped: split.clipped,
+            primaryCutPercent: primarySplit ? readPrimaryCutPercent(primary.user.primaryCutPercent) : null,
+            withdrawableCoins: agentPaidWithdrawable
+          }
         });
+        // The primary's cut, as its own row: the ledger has to show both sides of the split, or the
+        // primary's money exists only as the difference between what a gift paid and what an agent
+        // was credited.
+        if (primarySplit && primarySplit.primaryShare > 0) {
+          primary.wallet.subAgentsEarningsCoins += primarySplit.primaryShare;
+          primary.wallet.subAgentsEarningsWithdrawableCoins += primarySplit.primaryWithdrawable;
+          primary.wallet.updatedAtMs = nowMs;
+          this._appendLedgerSync({
+            uid: primary.user.uid,
+            entryType: 'AGENT_COMMISSION',
+            bucket: 'AGENCY_EARNINGS',
+            delta: primarySplit.primaryShare,
+            balanceAfter: primary.wallet.subAgentsEarningsCoins,
+            idempotencyKey: `${key}_agp`,
+            referenceId: recipientUid,
+            description: `حصة الوكيل الأول من عمولة وكيل تابع (+${primarySplit.primaryShare} نقطة)`,
+            metadata: {
+              hostUid: recipientUid,
+              giftId: catalogGift.giftId,
+              giftKey: key,
+              commissionRole: 'PRIMARY',
+              agentUid: agent.user.uid,
+              primaryCutPercent: readPrimaryCutPercent(primary.user.primaryCutPercent),
+              withdrawableCoins: primarySplit.primaryWithdrawable
+            }
+          });
+        }
       }
 
       if (platformShare > 0) {
@@ -4218,6 +4440,7 @@ export class MemoryLedgerStore {
     adminRole,
     agentCommissionPercent,
     hostCommissionPercent,
+    primaryCutPercent,
     agencyName
   }) {
     return this._withLock(() => {
@@ -4236,7 +4459,7 @@ export class MemoryLedgerStore {
       // The permission says an agency manager may do agency bookkeeping; it says nothing about
       // whose book, so the book is compared here. The permission was not the control.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
-        || typeof isHost === 'boolean' || agencyName !== undefined;
+        || primaryCutPercent !== undefined || typeof isHost === 'boolean' || agencyName !== undefined;
       if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
         const reviewer = this._ensureUserSync({ uid: reviewerUid }).user;
         if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
@@ -4252,20 +4475,70 @@ export class MemoryLedgerStore {
         const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : user.hostCommissionPercent;
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
         validateCommissionPair(nextHost, nextAgent, this.economyConfig.minPlatformPercent);
-        if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
-        if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
+      }
+      // Moments one and two of the ceiling, and they run BEFORE the writes below: this store has no
+      // rollback, so a check that threw after the mutation would leave the rate it refused in place.
+      // The pair check above compares two rates on ONE account;
+      // the split compares this account's rate with a different account's, so a rate that passes
+      // there can still be clipped at split time. Both are refused here, where an admin can act.
+      if (resolveAgenciesEnabled(this.env)) {
+        if (agentCommissionPercent !== undefined) {
+          const attributed = this._attributedHostRatesSync(targetUid);
+          // With no hosts yet the economy default stands in, so a rate set before attribution cannot
+          // be the one that clips later: moment three catches the pair when the host arrives.
+          const maxHostRate = attributed.length > 0
+            ? Math.max(...attributed)
+            : this.economyConfig.hostCommissionPercent;
+          const ceiling = agentRateCeiling(maxHostRate, this.economyConfig.minPlatformPercent);
+          if (Number(agentCommissionPercent) > ceiling) {
+            throw new CallEngineError('AGENT_RATE_EXCEEDS_HOST_CEILING',
+              `نسبة الوكيل ${agentCommissionPercent}% تتجاوز الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%، فتُقتطع بلا إشعار.`,
+              409, { agentCommissionPercent: Number(agentCommissionPercent), maxHostRate, ceiling });
+          }
+        }
+        if (hostCommissionPercent !== undefined) {
+          const hostMembership = this.agencyMemberships.get(targetUid);
+          const agentUid = hostMembership?.parentAgentUid || '';
+          if (agentUid) {
+            const agentRate = this._liveAgentRateSync(agentUid);
+            const ceiling = 100 - normalizeMinPlatformPercent(this.economyConfig.minPlatformPercent) - agentRate;
+            if (Number(hostCommissionPercent) > ceiling) {
+              throw new CallEngineError('HOST_RATE_EXCEEDS_AGENT_CEILING',
+                `نسبة المضيف ${hostCommissionPercent}% مع نسبة الوكيل ${agentRate}% تتجاوز الحد ${ceiling}%، فتُقتطع عمولة الوكيل بلا إشعار.`,
+                409, { hostCommissionPercent: Number(hostCommissionPercent), agentRate, ceiling });
+            }
+          }
+        }
       }
 
+      if (primaryCutPercent !== undefined) {
+        const cut = Number(primaryCutPercent);
+        if (!Number.isInteger(cut) || cut < 0 || cut > MAX_PRIMARY_CUT_PERCENT) {
+          throw new CallEngineError('INVALID_PRIMARY_CUT',
+            `حصة الوكيل الأول يجب أن تكون بين 0% و ${MAX_PRIMARY_CUT_PERCENT}%`, 400);
+        }
+        user.primaryCutPercent = cut;
+      }
+
+      // The role is validated before anything is written: an unknown role used to throw after
+      // isHost and the commission fields had already been applied, so a refused call left the
+      // account changed - the same shape as the rate that stayed applied, in the same method.
+      let upperRole = null;
+      if (adminRole !== undefined) {
+        upperRole = String(adminRole || 'NONE').trim().toUpperCase();
+        if (!VALID_ADMIN_ROLES.has(upperRole)) {
+          throw new CallEngineError('INVALID_ADMIN_ROLE', 'الدور الإداري غير معروف', 400);
+        }
+      }
+      // Only now, after every refusal above has had its chance to throw.
+      if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
+      if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
       if (typeof isAgent === 'boolean') user.isAgent = isAgent;
       if (typeof isHost === 'boolean') {
         user.isHost = isHost;
         user.hostStatus = isHost ? 'APPROVED' : 'NONE';
       }
-      if (adminRole !== undefined) {
-        const upperRole = String(adminRole || 'NONE').trim().toUpperCase();
-        if (!VALID_ADMIN_ROLES.has(upperRole)) {
-          throw new CallEngineError('INVALID_ADMIN_ROLE', 'الدور الإداري غير معروف', 400);
-        }
+      if (upperRole !== null) {
         user.adminRole = upperRole;
         user.isAdmin = upperRole !== 'NONE';
       } else if (typeof isAdmin === 'boolean') {
@@ -4356,7 +4629,15 @@ export class MemoryLedgerStore {
       .filter((u) => this.agencyMemberships.get(u.uid)?.parentAgentUid === membership.uid);
     const rawRate = membership.commissionPercent ?? membership.commission_percent;
     // A membership with no rate has no commission figure. 0 is a number somebody could act on.
-    const rate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
+    const frozenRate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
+    // The rate the card shows is the rate the split pays. With the flag on and a primary above this
+    // agent, the split pays the primary's live rate (see sendGiftAtomic), so the frozen copy on the
+    // membership row would label a payment the ledger did not make: a rate change after attribution
+    // moved the money and left the label behind.
+    const livePaidRate = resolveAgenciesEnabled(this.env) && membership.parentAgentUid
+      ? this._liveAgentRateSync(membership.uid)
+      : null;
+    const rate = livePaidRate !== null && Number.isFinite(livePaidRate) ? livePaidRate : frozenRate;
     // What the agent was actually credited, not what the rate would have paid on this month's
     // revenue: the rate can change mid-month, a sale can be refunded, and a commission is skipped
     // when the agent's account is gone. A dashboard that multiplied the current rate by the month's
@@ -6285,6 +6566,7 @@ export class PostgresLedgerStore {
       isHost: Boolean(r.is_host),
       hostStatus: r.host_status,
       agentCommissionPercent: Number(r.agent_commission_percent ?? 20),
+      primaryCutPercent: readPrimaryCutPercent(r.primary_cut_percent),
       hostCommissionPercent: Number(r.host_commission_percent ?? 50),
       agencyId: r.agency_id || '',
       agencyName: r.agency_name || '',
@@ -8439,6 +8721,20 @@ export class PostgresLedgerStore {
     });
   }
 
+  /** The rate an agent will actually be paid: its primary's live rate, or its own when it has none. */
+  async _liveAgentRateTx(c, agentUid) {
+    const mem = await c.query(`SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1`, [agentUid]);
+    const parentUid = mem.rows[0]?.parent_agent_uid || null;
+    const holderUid = parentUid || agentUid;
+    const holder = await c.query(`SELECT agent_commission_percent, deleted_at FROM users WHERE uid = $1`, [holderUid]);
+    if (holder.rowCount === 0 || holder.rows[0].deleted_at) {
+      const own = await c.query(`SELECT agent_commission_percent FROM users WHERE uid = $1`, [agentUid]);
+      const config = await this._getEconomyConfigTx(c);
+      return Number(own.rows[0]?.agent_commission_percent ?? config.agentCommissionPercent);
+    }
+    return Number(holder.rows[0].agent_commission_percent);
+  }
+
   async assignHostToSubAgent({ actorUid, hostUid, subAgentUid = null, isAdmin = false }) {
     return this._withTx(async (c) => {
       let membership = null;
@@ -8459,6 +8755,20 @@ export class PostgresLedgerStore {
       }
       if (!isAdmin && !ownsAgency) {
         throw new CallEngineError('NOT_AGENCY_OWNER', 'إسناد المضيف متاح لمالك الوكالة أو الإدارة فقط', 403);
+      }
+      // Moment three: attribution puts two independently set rates into the same arithmetic, so it is
+      // refused here rather than clamped. Same rule and same code as the memory store.
+      if (membership && resolveAgenciesEnabled(this.env)) {
+        const hostRow = await c.query(`SELECT host_commission_percent FROM users WHERE uid = $1`, [hostUid]);
+        const cfg = await this._getEconomyConfigTx(c);
+        const hostRate = Number(hostRow.rows[0]?.host_commission_percent ?? cfg.hostCommissionPercent);
+        const agentRate = await this._liveAgentRateTx(c, membership.uid);
+        const ceiling = agentRateCeiling(hostRate, cfg.minPlatformPercent);
+        if (agentRate > ceiling) {
+          throw new CallEngineError('ATTRIBUTION_RATES_CLIP',
+            `لا يمكن إسناد هذا المضيف: نسبة الوكيل ${agentRate}% مع نسبة المضيف ${hostRate}% تتجاوز الحد ${ceiling}% فتُقتطع عمولته بلا إشعار. عدّل إحدى النسبتين أولاً.`,
+            409, { hostUid, agentUid: membership.uid, hostRate, agentRate, ceiling });
+        }
       }
       // An agent's own row is not a host row: moving it would re-home the agency itself.
       const hostRowBefore = await c.query(`SELECT role FROM agency_memberships WHERE uid = $1`, [hostUid]);
@@ -8625,14 +8935,29 @@ export class PostgresLedgerStore {
         : false;
       const agent = parentUid && !parentGone ? await this._ensureUserTx(c, { uid: parentUid }) : null;
 
+      // The rate that pays is read live from the primary above this host's agent, not from the copy
+      // taken at attribution. Same walk as the memory store, one query per hop.
+      const agenciesOn = resolveAgenciesEnabled(this.env);
+      const agentParentRes = agent && agenciesOn
+        ? await c.query(`SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1`, [agent.user.uid])
+        : { rows: [] };
+      const primaryUid = agentParentRes.rows[0]?.parent_agent_uid || null;
+      const primaryGone = primaryUid
+        ? (await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [primaryUid])).rowCount > 0
+        : false;
+      const primary = primaryUid && !primaryGone ? await this._ensureUserTx(c, { uid: primaryUid }) : null;
+      // Same rule as the memory store: flag off keeps the frozen rate off the host's membership row.
+      const liveAgentRate = agent
+        ? (agenciesOn
+          ? Number((primary ? primary.user : agent.user).agentCommissionPercent ?? config.agentCommissionPercent)
+          : Number(agMemRes.rows[0]?.commission_percent ?? agent.user.agentCommissionPercent
+            ?? config.agentCommissionPercent))
+        : 0;
+
       const split = computeRevenueSplit({
         cost,
         hostCommissionPercent: recipient.user.hostCommissionPercent || config.hostCommissionPercent,
-        // Same rule as the memory store: the membership row's rate is the contract, and it is what
-        // the dashboard reports.
-        agentCommissionPercent: agent
-          ? (agMemRes.rows[0]?.commission_percent ?? agent.user.agentCommissionPercent ?? config.agentCommissionPercent)
-          : 0,
+        agentCommissionPercent: liveAgentRate,
         hasAgent: Boolean(agent),
         minPlatformPercent: config.minPlatformPercent
       });
@@ -8649,6 +8974,22 @@ export class PostgresLedgerStore {
       const hostWithdrawable = cost > 0 ? Math.floor((hostShare * fundedPaidCoins) / cost) : 0;
       const agentWithdrawable = cost > 0 ? Math.floor((agentShare * fundedPaidCoins) / cost) : 0;
 
+      // Same rule as the memory store: a pair that clips is paid at the ceiling's rate and recorded,
+      // never refused and never silent.
+      if (split.clipped) {
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENCY_RATE_CLIPPED',$2,$3)`,
+          [senderUid, recipientUid, JSON.stringify({
+            hostUid: recipientUid,
+            agentUid: agent ? agent.user.uid : null,
+            primaryUid: primary ? primary.user.uid : null,
+            hostRate: Number(recipient.user.hostCommissionPercent || config.hostCommissionPercent),
+            agentRateRequested: split.agentRateRequested,
+            agentRateApplied: split.agentRateApplied,
+            minPlatformPercent: config.minPlatformPercent
+          })]
+        );
+      }
       const sUpd = await c.query(
         `UPDATE wallet_accounts SET points_balance = points_balance - $1, free_coins_remaining = free_coins_remaining - $3, total_points_spent = total_points_spent + $1, updated_at = NOW() WHERE uid = $2 AND points_balance >= $1 AND free_coins_remaining >= $3 RETURNING *`,
         [cost, senderUid, fundedFreeCoins]
@@ -8670,15 +9011,57 @@ export class PostgresLedgerStore {
       );
 
       if (agent && agentShare > 0) {
+        const primarySplit = primary
+          ? splitAgentShare({
+            agentShare,
+            withdrawableShare: agentWithdrawable,
+            primaryCutPercent: primary.user.primaryCutPercent
+          })
+          : null;
         const aUpd = await c.query(
           `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
-          [agentShare, parentUid, agentWithdrawable]
+          [primarySplit ? primarySplit.agentShare : agentShare, parentUid,
+            primarySplit ? primarySplit.agentWithdrawable : agentWithdrawable]
         );
         await c.query(
           `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
            VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
-          [crypto.randomUUID(), parentUid, agentShare, Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid, `عمولة وكالة على هدية مضيف (+${agentShare} نقطة)`, JSON.stringify({ hostUid: recipientUid, giftId: catalogGift.giftId, withdrawableCoins: agentWithdrawable })]
+          [crypto.randomUUID(), parentUid, primarySplit ? primarySplit.agentShare : agentShare,
+            Number(aUpd.rows[0].sub_agents_earnings_coins), `${key}_ag`, recipientUid,
+            `عمولة وكالة على هدية مضيف (+${primarySplit ? primarySplit.agentShare : agentShare} نقطة)`,
+            JSON.stringify({
+              hostUid: recipientUid,
+              giftId: catalogGift.giftId,
+              giftKey: key,
+              commissionRole: 'AGENT',
+              agentRateRequested: split.agentRateRequested,
+              agentRateApplied: split.agentRateApplied,
+              clipped: split.clipped,
+              primaryCutPercent: primarySplit ? readPrimaryCutPercent(primary.user.primaryCutPercent) : null,
+              withdrawableCoins: primarySplit ? primarySplit.agentWithdrawable : agentWithdrawable
+            })]
         );
+        if (primarySplit && primarySplit.primaryShare > 0) {
+          const pUpd = await c.query(
+            `UPDATE wallet_accounts SET sub_agents_earnings_coins = sub_agents_earnings_coins + $1, sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins + $3, updated_at = NOW() WHERE uid = $2 RETURNING *`,
+            [primarySplit.primaryShare, primaryUid, primarySplit.primaryWithdrawable]
+          );
+          await c.query(
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+             VALUES ($1,$2,'AGENT_COMMISSION','AGENCY_EARNINGS',$3,$4,$5,$6,$7,$8)`,
+            [crypto.randomUUID(), primaryUid, primarySplit.primaryShare, Number(pUpd.rows[0].sub_agents_earnings_coins),
+              `${key}_agp`, recipientUid, `حصة الوكيل الأول من عمولة وكيل تابع (+${primarySplit.primaryShare} نقطة)`,
+              JSON.stringify({
+                hostUid: recipientUid,
+                giftId: catalogGift.giftId,
+                giftKey: key,
+                commissionRole: 'PRIMARY',
+                agentUid: parentUid,
+                primaryCutPercent: readPrimaryCutPercent(primary.user.primaryCutPercent),
+                withdrawableCoins: primarySplit.primaryWithdrawable
+              })]
+          );
+        }
       }
 
       if (platformShare > 0) {
@@ -9726,6 +10109,7 @@ export class PostgresLedgerStore {
     adminRole,
     agentCommissionPercent,
     hostCommissionPercent,
+    primaryCutPercent,
     agencyName
   }) {
     return this._withTx(async (c) => {
@@ -9742,7 +10126,7 @@ export class PostgresLedgerStore {
       // Same rule as the memory store: the target has to be inside the reviewer's own agency before
       // its contract terms - a commission, a host approval, an agency name - can be written.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
-        || typeof isHost === 'boolean' || agencyName !== undefined;
+        || primaryCutPercent !== undefined || typeof isHost === 'boolean' || agencyName !== undefined;
       if (isOwnershipSensitive && reviewerAdminRole !== 'SUPER_ADMIN') {
         const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
         if (!reviewer.agencyId || !user.agencyId || reviewer.agencyId !== user.agencyId) {
@@ -9759,6 +10143,58 @@ export class PostgresLedgerStore {
         const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : user.agentCommissionPercent;
         const commissionConfig = await this._getEconomyConfigTx(c);
         validateCommissionPair(nextHost, nextAgent, commissionConfig.minPlatformPercent);
+      }
+      // Moments one and two of the ceiling, same rule and same codes as the memory store: the pair
+      // check compares two rates on one account, while the split compares this account's rate with a
+      // different account's, so a rate that passes there can still be clipped when a gift is paid.
+      if (resolveAgenciesEnabled(this.env)) {
+        const ceilingConfig = await this._getEconomyConfigTx(c);
+        if (agentCommissionPercent !== undefined) {
+          // The whole subtree, not the direct children: a primary works through secondaries, and a
+          // direct-children scan would read no hosts and then let it set any rate it liked.
+          const hosts = await c.query(
+            `WITH RECURSIVE below AS (
+               SELECT uid, role FROM agency_memberships WHERE parent_agent_uid = $1
+               UNION
+               SELECT m.uid, m.role FROM agency_memberships m JOIN below ON m.parent_agent_uid = below.uid
+             )
+             SELECT u.host_commission_percent FROM below
+               JOIN users u ON u.uid = below.uid
+              WHERE below.role = 'HOST'`,
+            [targetUid]
+          );
+          const maxHostRate = hosts.rowCount > 0
+            ? Math.max(...hosts.rows.map((r) => Number(r.host_commission_percent)))
+            : ceilingConfig.hostCommissionPercent;
+          const ceiling = agentRateCeiling(maxHostRate, ceilingConfig.minPlatformPercent);
+          if (Number(agentCommissionPercent) > ceiling) {
+            throw new CallEngineError('AGENT_RATE_EXCEEDS_HOST_CEILING',
+              `نسبة الوكيل ${agentCommissionPercent}% تتجاوز الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%، فتُقتطع بلا إشعار.`,
+              409, { agentCommissionPercent: Number(agentCommissionPercent), maxHostRate, ceiling });
+          }
+        }
+        if (hostCommissionPercent !== undefined) {
+          const hm = await c.query(`SELECT parent_agent_uid FROM agency_memberships WHERE uid = $1`, [targetUid]);
+          const agentUid = hm.rows[0]?.parent_agent_uid || null;
+          if (agentUid) {
+            const agentRate = await this._liveAgentRateTx(c, agentUid);
+            const ceiling = 100 - normalizeMinPlatformPercent(ceilingConfig.minPlatformPercent) - agentRate;
+            if (Number(hostCommissionPercent) > ceiling) {
+              throw new CallEngineError('HOST_RATE_EXCEEDS_AGENT_CEILING',
+                `نسبة المضيف ${hostCommissionPercent}% مع نسبة الوكيل ${agentRate}% تتجاوز الحد ${ceiling}%، فتُقتطع عمولة الوكيل بلا إشعار.`,
+                409, { hostCommissionPercent: Number(hostCommissionPercent), agentRate, ceiling });
+            }
+          }
+        }
+      }
+      let nextPrimaryCut = null;
+      if (primaryCutPercent !== undefined) {
+        const cut = Number(primaryCutPercent);
+        if (!Number.isInteger(cut) || cut < 0 || cut > MAX_PRIMARY_CUT_PERCENT) {
+          throw new CallEngineError('INVALID_PRIMARY_CUT',
+            `حصة الوكيل الأول يجب أن تكون بين 0% و ${MAX_PRIMARY_CUT_PERCENT}%`, 400);
+        }
+        nextPrimaryCut = cut;
       }
 
       let nextIsAdmin = null;
@@ -9796,6 +10232,7 @@ export class PostgresLedgerStore {
            is_admin = COALESCE($3, is_admin),
            admin_role = COALESCE($9, admin_role),
            agent_commission_percent = COALESCE($4, agent_commission_percent),
+           primary_cut_percent = COALESCE($10, primary_cut_percent),
            host_commission_percent = COALESCE($5, host_commission_percent),
            agency_id = CASE WHEN $6 <> '' THEN $6 ELSE agency_id END,
            agency_name = COALESCE($8, agency_name),
@@ -9810,7 +10247,8 @@ export class PostgresLedgerStore {
           resolvedAgencyId,
           targetUid,
           resolvedAgencyName,
-          nextAdminRole
+          nextAdminRole,
+          nextPrimaryCut
         ]
       );
       const updatedUser = this._mapUser(res.rows[0]);
@@ -9911,6 +10349,14 @@ export class PostgresLedgerStore {
         const n = Number(raw);
         return Number.isFinite(n) ? n : null;
       };
+      // Same rule as the memory twin: with the flag on and a primary above this agent, the split
+      // pays the primary's live rate, so the card reports that number and not the frozen row.
+      const liveRates = new Map();
+      if (resolveAgenciesEnabled(this.env)) {
+        for (const r of subs.rows) {
+          if (r.parent_agent_uid) liveRates.set(r.uid, await this._liveAgentRateTx(c, r.uid));
+        }
+      }
       return {
         user,
         wallet,
@@ -9927,7 +10373,7 @@ export class PostgresLedgerStore {
             country: r.country || '',
             agencyId: r.agency_id,
             parentAgentUid: r.parent_agent_uid,
-            commissionPercent: rateOf(r),
+            commissionPercent: liveRates.has(r.uid) ? liveRates.get(r.uid) : rateOf(r),
             hostsCount: hasHosts ? Number(f.hosts_count) : null,
             monthlyRevenueCoins: hasHosts ? Number(f.revenue || 0) : null,
             agentCommissionEarned: Number(f?.commission_entries || 0) > 0 ? Number(f.credited || 0) : null,
@@ -11613,6 +12059,7 @@ function roleAuditSnapshot(user) {
     isAdmin: Boolean(user.isAdmin),
     adminRole: user.adminRole || 'NONE',
     agentCommissionPercent: user.agentCommissionPercent ?? null,
+    primaryCutPercent: user.primaryCutPercent ?? null,
     hostCommissionPercent: user.hostCommissionPercent ?? null,
     agencyName: user.agencyName || null
   };

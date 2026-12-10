@@ -32,7 +32,9 @@ function startWp1Server({
   // Authority lives in the ledger, so the fixture puts the admin role there rather than on
   // a token: the token claim is a mirror of this, not the source of it.
     nowProvider: () => nowMsRef.value,
-    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: bankKeyHex }
+    // The split reads AGENCIES_ENABLED from the store's env, which in production is the same env
+    // the server parses its flags from. This fixture models a deployment with agencies on.
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: bankKeyHex, AGENCIES_ENABLED: 'true' }
   });
   seedLedgerAdminRolesSync(ledger, {
     admin_1: 'SUPER_ADMIN',
@@ -312,17 +314,19 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
       purchaseToken: 'pt_payer_3000'
     });
     await approveAdult(srv.ledger, 'payer');
-    // 1) gift to sub_host (600 * 20% = 120 to admin_1 subAgentsEarningsCoins)
+    // 1) gift to sub_host: 600 * 20% = 120 to the agent, and the primary above that agent
+    // (admin_1, who recruited it) takes its 10% cut of the share, so subOwner is credited 108 and
+    // admin_1 12 as its own AGENT_COMMISSION row.
     await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: 'sub_host', giftId: 'gift_rocket', idempotencyKey: 'g_sub_1' });
     // 2) gift to admin_1 directly (600 * 50% + 600 * 50% = 600 to admin_1 hostEarningsCoins)
     await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: subOwner, giftId: 'gift_rocket', idempotencyKey: 'g_adm_1' });
     await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:payer', { recipientUid: subOwner, giftId: 'gift_rocket', idempotencyKey: 'g_adm_2' });
 
     const beforePayout = (await srv.ledger.ensureUser({ uid: subOwner })).wallet;
-    assert.equal(beforePayout.subAgentsEarningsCoins, 120);
+    assert.equal(beforePayout.subAgentsEarningsCoins, 108);
     assert.equal(beforePayout.hostEarningsCoins, 600);
 
-    // Submit 500-coin payout (takes 120 from subAgentsEarnings + 380 from hostEarnings)
+    // Submit 500-coin payout (takes 108 from subAgentsEarnings + 392 from hostEarnings)
     const createRes = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
       bankAccountHolder: 'أحمد الإداري',
@@ -334,7 +338,7 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(createRes.json.request.ibanMasked, '********1234');
     assert.equal(createRes.json.request.ibanOrAccount, '********1234');
     assert.equal(createRes.json.wallet.subAgentsEarningsCoins, 0);
-    assert.equal(createRes.json.wallet.hostEarningsCoins, 220);
+    assert.equal(createRes.json.wallet.hostEarningsCoins, 208);
     assert.equal(createRes.json.wallet.reservedPayoutCoins, 500);
 
     // Encrypted at rest in internal store (plaintext IBAN must NOT appear)
@@ -368,13 +372,13 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(holdBlocked.status, 409);
     assert.equal(holdBlocked.json.error, 'PAYOUT_HOLD_ACTIVE');
 
-    // admin_2 rejects -> EXACT dual-bucket restoration (120 subAgents + 380 host)
+    // admin_2 rejects -> EXACT dual-bucket restoration (108 subAgents + 392 host)
     const rejected = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${createRes.json.request.id}/review`, 'u:admin_2', {
       decision: 'REJECTED',
       note: 'تحقق مستندات'
     });
     assert.equal(rejected.status, 200);
-    assert.equal(rejected.json.wallet.subAgentsEarningsCoins, 120);
+    assert.equal(rejected.json.wallet.subAgentsEarningsCoins, 108);
     assert.equal(rejected.json.wallet.hostEarningsCoins, 600);
     assert.equal(rejected.json.wallet.reservedPayoutCoins, 0);
 
