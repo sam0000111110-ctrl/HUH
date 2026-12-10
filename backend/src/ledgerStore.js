@@ -107,9 +107,10 @@ function normalizePayoutHoldHours(value) {
 export const MAX_BADGE_LEVELS = 20;
 export const MAX_BROADCAST_SESSION_SECONDS = 12 * 60 * 60; // anti-abuse cap per single session
 export const MAX_SESSION_JOINS = 1_000_000;
-// One page of the public gift feed. The feed used to stop at 50 rows with no way past it, so a busy
-// stream's feed simply ended; the page size is a page size now, and the cursor walks back through
-// the rest.
+// The first page of the public gift feed keeps the ceiling it always had, so a caller that sends no
+// cursor sees exactly what it saw before. The feed used to stop there with no way past it, so a busy
+// stream's feed simply ended; a caller that pages with a cursor may ask for a bigger page.
+export const MAX_GIFT_FEED_LIMIT = 50;
 export const MAX_GIFT_FEED_PAGE = 100;
 // Memory store only: how many streams keep a gift aggregate. Postgres keeps the whole history; this
 // is the dev/test path, and an unbounded map would grow for the life of the process.
@@ -1502,9 +1503,10 @@ export class MemoryLedgerStore {
 
   async listGiftFeedPage({ limit = 20, streamId = null, before = null } = {}) {
     return this._withLock(() => {
-      const safeLimit = Math.max(1, Math.min(MAX_GIFT_FEED_PAGE, Number(limit) || 20));
-      const streamKey = String(streamId || '').trim();
       const cursor = normalizeGiftFeedCursor(before);
+      // A first page is bounded exactly as it was; a paging caller may ask for more.
+      const safeLimit = Math.max(1, Math.min(cursor ? MAX_GIFT_FEED_PAGE : MAX_GIFT_FEED_LIMIT, Number(limit) || 20));
+      const streamKey = String(streamId || '').trim();
       const pool = this.giftEvents.filter((e) => e.isPublic && (!streamKey || e.streamId === streamKey));
       const ordered = this._newestGiftEventsFirst(pool, pool.length);
       // The cursor names the last row of the previous page. Continuing after that row rather than
@@ -6999,9 +7001,10 @@ export class PostgresLedgerStore {
   }
 
   async listGiftFeedPage({ limit = 20, streamId = null, before = null } = {}) {
-    const safeLimit = Math.max(1, Math.min(MAX_GIFT_FEED_PAGE, Number(limit) || 20));
-    const streamKey = String(streamId || '').trim() || null;
     const cursor = normalizeGiftFeedCursor(before);
+    // A first page is bounded exactly as it was; a paging caller may ask for more.
+    const safeLimit = Math.max(1, Math.min(cursor ? MAX_GIFT_FEED_PAGE : MAX_GIFT_FEED_LIMIT, Number(limit) || 20));
+    const streamKey = String(streamId || '').trim() || null;
     return this._withTx(async (c) => {
       // One row over the page size, so the caller is told whether there is another page without a
       // second count query. The cursor compares the whole (created_at, id) key, the same key the
