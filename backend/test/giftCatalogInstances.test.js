@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
+import { waitUntilReplaceIsBlocked } from './helpers/lockBarrier.js';
 
 test('a gift price changed by one instance is what another instance prices', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
   const pg = (await import('pg')).default;
@@ -101,9 +102,10 @@ test('two concurrent replaces leave one of the two catalogs, not a mixture', { s
     }
 
     const replace = instanceB.replaceGiftCatalog(kept, { actorUid: 'admin_b' });
-    // Long enough for the replace to be waiting on the held rows. Nothing depends on the length: the
-    // replace cannot make progress until the commit below either way.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Wait for the replace to be blocked on the held rows rather than for a fixed sleep to pass: on a
+    // loaded runner a sleep lets the commit below land first, and then this replace deletes ordinary
+    // committed rows and the test passes with the LOCK line removed.
+    await waitUntilReplaceIsBlocked(pool, 'gift_catalog', replace, inflight.processID);
     await inflight.query('COMMIT');
     const settled = await Promise.allSettled([replace]);
     // A rejection here is a real failure, not a retryable one: the store retries deadlocks and
