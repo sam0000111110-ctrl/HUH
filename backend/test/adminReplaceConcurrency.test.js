@@ -13,13 +13,14 @@
 // its own rows. Remove the LOCK line and each test fails every run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 
-const SKIP = process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
+const SKIP = pgSkipReason();
 
 async function withFreshDatabase(prefix, fn) {
   const pg = (await import('pg')).default;
   const { runMigrations } = await import('../src/migrator.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_${prefix}_${process.pid}_${Date.now().toString(36)}`;

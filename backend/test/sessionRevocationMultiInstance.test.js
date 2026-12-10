@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 
 const AUTHED_AT_MS = Date.now() - 60_000;
 
@@ -44,12 +45,12 @@ test('PROBE: a sign-out on one instance refuses the token on another', async () 
 // A Postgres store hands back row snapshots, so a warm gate in instance B keeps the state from before
 // the sign-out - which is exactly what a second process would see. This is the test that goes red if
 // `|| tokenRevocationEnabled` leaves the freshGate expression.
-test('PROBE: a warm gate in another instance cannot serve the pre-sign-out state (Postgres)', { skip: process.env.AUDIT_PG_URL ? false : 'no Postgres configured (set AUDIT_PG_URL)', timeout: 180_000 }, async () => {
+test('PROBE: a warm gate in another instance cannot serve the pre-sign-out state (Postgres)', { skip: pgSkipReason(), timeout: 180_000 }, async () => {
   const pg = (await import('pg')).default;
   const { PostgresLedgerStore } = await import('../src/ledgerStore.js');
   const { runMigrations } = await import('../src/migrator.js');
   const { closePoolAndDropDatabase } = await import('./helpers/pgTeardown.js');
-  const base = process.env.AUDIT_PG_URL;
+  const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   const name = `huh_multi_${process.pid}_${Date.now().toString(36)}`;

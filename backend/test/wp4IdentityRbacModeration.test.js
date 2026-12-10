@@ -12,7 +12,7 @@ import {
 import { RealtimeBroadcastAndMatchEngine } from '../src/realtimeEngine.js';
 import { ModerationService, MODERATION_STATUS } from '../src/moderationService.js';
 import { FirebaseAdminBridge } from '../src/firebaseAdminBridge.js';
-import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+import { ensureTestReviewer, seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 // A real 1x1 PNG: the sample route now refuses a payload that is not an image.
 const PNG_1X1 =
@@ -969,7 +969,7 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
 
   // Status update + moderation sample in PG
   // The reviewer is read, not created: a status change by an account that does not exist is refused.
-  await pgStore.ensureUser({ uid: 'mod_admin', displayName: 'mod_admin' });
+  await ensureTestReviewer(pgStore, 'mod_admin');
   const susp = await pgStore.setUserStatus({ reviewerUid: 'mod_admin', targetUid: 'pg_host_1', status: 'SUSPENDED', reason: 'اختبار' });
   assert.equal(susp.user.status, 'SUSPENDED');
 

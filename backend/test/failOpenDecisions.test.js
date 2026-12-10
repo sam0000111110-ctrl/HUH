@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore, createLedgerStore, COINS_PER_USD } from '../src/ledgerStore.js';
-import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+import { ensureTestReviewer, seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -113,7 +113,7 @@ test('the store refuses a resolve that names no decision, in both stores', async
 
 test('an audit row records an unrecorded previous status as unknown, not as ACTIVE', async () => {
   const store = new MemoryLedgerStore({ env });
-  await store.ensureUser({ uid: 'reviewer_1', displayName: 'reviewer_1' });
+  await ensureTestReviewer(store, 'reviewer_1');
   await store.ensureUser({ uid: 'nostatus_1', displayName: 'nostatus_1' });
   seedLedgerAdminRolesSync(store, { reviewer_1: 'SUPER_ADMIN' });
   // A row that arrived without a status, the way an imported or pre-status record does.
@@ -172,7 +172,7 @@ for (const [label, makeStore] of [
     assert.ok(ranked.entries.some((e) => e.uid === account), 'the account starts ranked');
 
     // The reviewer is read, not created: the status change names an account that exists.
-    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
+    await ensureTestReviewer(store, 'audit_admin');
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: account, status: 'SUSPENDED', reason: 'test' });
     const after = await store.getCreatorLeaderboard({ limit: 20, viewerUid: account });
     assert.ok(!after.entries.some((e) => e.uid === account), 'a suspended account keeps no position');
