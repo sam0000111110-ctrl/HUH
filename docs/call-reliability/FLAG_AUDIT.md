@@ -27,7 +27,7 @@ only test call sites counts as having no reader.
 
 | Flag | Read in production at | What it changes |
 | --- | --- | --- |
-| `graceHangup` | `backend/src/server.js:1047,1066`; `AyerViewModel.kt:2662,2735` | A transient peer or room loss waits instead of ending the call |
+| `graceHangup` | `backend/src/server.js:1047,1066`; `AyerViewModel.kt:2668,2741` | A transient peer or room loss waits instead of ending the call |
 | `incomingCallUi` | `backend/src/server.js:365`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
 | `telemetry` | `backend/src/callTelemetry.js:186`; `CallTelemetry.kt:38` | Per-call timeline and quality samples |
 | `stateMachine` | `backend/src/callStateMachine.js:79` | Server-authoritative call state, zombie sweep, rejoin window |
