@@ -37,6 +37,7 @@ import com.example.calls.FirestoreCallSignalingService
 import com.example.calls.IncomingCallBus
 import com.example.calls.IncomingCallInvite
 import com.example.calls.InterruptionAction
+import com.example.data.notifySignOutWithin
 import com.example.data.local.AyerDatabase
 import com.example.data.model.ActiveCallSession
 import com.example.data.model.StreamViewer
@@ -91,6 +92,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -120,6 +123,9 @@ private val signOutLatch = com.example.data.SignOutLatch()
 
 /** How long the push-registration removal may take before sign-out stops waiting for it. */
 private const val PUSH_CLEAR_TIMEOUT_MS = 2_000L
+
+/** How long the server may take to confirm the sign-out before the device finishes without it. */
+private const val SIGN_OUT_REVOCATION_TIMEOUT_MS = 2_000L
 
 /** The Firestore cache delete, bounded: it scales with whatever the account cached. */
 private const val FIRESTORE_RESET_TIMEOUT_MS = 5_000L
@@ -3386,17 +3392,33 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
         signOutScope.launch {
             signOutLatch.releaseOnExit {
-                // The push registration has to go while the session can still write it: the same write
-                // is rejected after signOut(), and a device left registered to this account keeps
-                // receiving its notifications for whoever signs in next. Bounded, because offline that
-                // Firestore task never resolves: a user who taps sign out has to end up signed out on
-                // this device, and waiting on a dead network is not a reason to keep them signed in.
+                // Two things have to happen while the session can still write, and they are
+                // independent, so they run together and the second costs no extra wall-clock time:
                 //
-                // It is bounded *outside* NonCancellable on purpose. NonCancellable is a Job that never
-                // cancels, so a timeout nested inside it can never cancel its own block: the wait would
-                // run forever and the bound would be decoration. The bound has to be able to win.
-                val pushCleared: Result<Unit>? = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
-                    repository.clearPushRegistration()
+                // 1. The push registration has to go: the same write is rejected after signOut(), and
+                //    a device left registered to this account keeps receiving its notifications for
+                //    whoever signs in next.
+                // 2. The backend has to be told the session is ending. The credential is about to be
+                //    discarded, and a token captured before the sign-out otherwise keeps working until
+                //    it expires - so the request has to be dispatched while the bearer still exists,
+                //    which is why the sequence waits for it at all rather than firing and forgetting.
+                //
+                // Both are bounded, because offline neither resolves and a person who taps sign out has
+                // to end up signed out on this device. Both bounds sit *outside* NonCancellable on
+                // purpose: NonCancellable is a Job that never cancels, so a timeout nested inside it
+                // could never cancel its own block and the bound would be decoration.
+                val (pushCleared, revocationConfirmed) = coroutineScope {
+                    val pushClear = async {
+                        withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
+                            repository.clearPushRegistration()
+                        }
+                    }
+                    val revocation = async {
+                        notifySignOutWithin(SIGN_OUT_REVOCATION_TIMEOUT_MS) {
+                            repository.notifyServerSignOut().getOrThrow()
+                        }
+                    }
+                    pushClear.await() to revocation.await()
                 }
                 if (pushCleared == null) {
                     // The device stays registered to the departing account until this is done, so it is
@@ -3416,10 +3438,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     PushRegistrationCleanup.clearPending(getApplication())
                 }
-                // Clearing the credential state is a suspend IPC into Play services and the least
-                // important step in the sequence, so it is bounded here - outside NonCancellable, where
-                // a timeout can actually cancel its own block - instead of being allowed to hold up a
-                // sign-out that has already done everything that matters.
+                if (!revocationConfirmed) {
+                    // Offline, refused, or slower than the bound. The credential is still discarded
+                    // below: the sign-out is not conditional on the backend hearing about it.
+                    Log.w(
+                        "AyerViewModel",
+                        "The backend did not confirm the sign-out in time; signing out anyway"
+                    )
+                }
                 val credentialStateCleared = withTimeoutOrNull(PUSH_CLEAR_TIMEOUT_MS) {
                     val cm = credentialManager
                         ?: runCatching { CredentialManager.create(getApplication()) }.getOrNull()

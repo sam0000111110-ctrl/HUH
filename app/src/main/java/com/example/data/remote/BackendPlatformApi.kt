@@ -530,6 +530,15 @@ data class MyBadgeStatusDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
+data class SignOutRevocationDto(
+    val ok: Boolean = false,
+    val revocationEnabled: Boolean = false,
+    val revoked: Boolean = false,
+    val revokedAfterMs: Long? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
 data class BadgeUserDto(
     val uid: String = "",
     val displayName: String = "",
@@ -1044,6 +1053,19 @@ interface BackendPlatformApi {
         @Query("lang") lang: String,
         @Header("If-None-Match") etag: String? = null
     ): Response<AppCopyResponseDto>
+
+    /**
+     * Tells the server this session is ending.
+     *
+     * With `AUTH_REVOKE_ON_LOGOUT` off the server answers `{ok: true, revocationEnabled: false}` and
+     * writes nothing, so this call is inert until the flag is turned on; with it on, the account's
+     * tokens minted before this moment stop being accepted. The answer is not read for authority
+     * here - the sign-out does not wait on it.
+     */
+    @POST("api/auth/logout")
+    suspend fun postSignOutRevocation(
+        @Header("Authorization") bearerToken: String
+    ): Response<SignOutRevocationDto>
 
     @POST("api/auth/sync")
     suspend fun syncAuth(

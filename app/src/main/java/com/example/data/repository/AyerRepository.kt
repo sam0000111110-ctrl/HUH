@@ -973,6 +973,34 @@ open class AyerRepository(
         }
 
     /**
+     * Tells the server this session is ending, so a token captured before the sign-out stops working
+     * instead of living until it expires.
+     *
+     * Best effort by design: no signed-in session or no backend means there is nothing to tell and
+     * the sign-out carries on, and a failure is returned rather than thrown so the caller can log it
+     * and finish. The answer body is not read - with `AUTH_REVOKE_ON_LOGOUT` off the server writes
+     * nothing and says so, and that is a success for this call.
+     */
+    open suspend fun notifyServerSignOut(): Result<Unit> {
+        val api = platformApi ?: return Result.success(Unit)
+        val bearer = getBearerHeader() ?: return Result.success(Unit)
+        return try {
+            val res = api.postSignOutRevocation(bearer)
+            if (res.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("sign-out revocation answered ${res.code()}"))
+            }
+        } catch (cancelled: CancellationException) {
+            // The bound in the sign-out sequence fired. Rethrown, so the sequence reports a timeout
+            // instead of "could not tell the server".
+            throw cancelled
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
      * Drops everything this device holds about the account that is leaving.
      *
      * It used to clear three tables. Call records, admin alerts and the offline write queue
