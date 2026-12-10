@@ -509,7 +509,15 @@ for (const doc of docFiles) {
       }
       if (!bare) checked += 1;
       const ownSubject = subjectFor(line, match.index, match.index + cited.length).symbol;
-      const inherited = ownSubject || (bare ? lastSymbol : null);
+      // A continuation inherits the line's last symbol only when that symbol actually resolves in the
+      // file the continuation inherits. A row that changes subject with no address in between would
+      // otherwise hand the previous subject to an address about something else, and the fixer would
+      // move a number that was right. The guard costs nothing but turns that into a named refusal.
+      let inherited = ownSubject;
+      if (!inherited && bare && lastSymbol) {
+        const inheritedFile = resolve(rawPath);
+        if (!inheritedFile.error && linesCarrying(inheritedFile.file, [lastSymbol]).hits.length > 0) inherited = lastSymbol;
+      }
       if (inherited) lastSymbol = inherited;
       checkCitation({
         doc,
