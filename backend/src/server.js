@@ -3807,10 +3807,36 @@ export function createCallServer({
               console.error('[content-purge] requeue audit failed and the row changed before it could be put back: the purge worker got there first', rowPath, auditError?.message);
               throw new CallEngineError('PURGE_REQUEUE_ROLLBACK_CONFLICT', 'تعذّر تسجيل إعادة الطابور وتغيّر الصف قبل التراجع عنها', 500);
             }
+            if (restored) {
+              throw new CallEngineError('PURGE_REQUEUE_AUDIT_FAILED', 'تعذّر تسجيل إعادة الطابور', 500);
+            }
+            // The put-back did not land either, so this requeue is real and nothing records it: the row
+            // is PENDING, the operator got a 500, and a retry answers 409 because there is nothing left
+            // to requeue. The row itself is the only place that truth can be read, so it is read back
+            // and carried to the operator in the error. Both steps below are best-effort and neither may
+            // change the answer: a failed read answers with no rowStatus, a failed write is one log line,
+            // and the two writes above are not reordered to make this tidier.
+            let rowStatus = null;
+            try {
+              const after = await adminBridge.getDocument({ path: rowPath });
+              rowStatus = after?.exists ? String(after.fields?.status || '') || null : null;
+            } catch (rereadError) {
+              console.error('[content-purge] requeue left unrecorded and the row could not be read back', rowPath, rereadError?.message);
+            }
+            try {
+              await activeLedger.recordAuthAudit({
+                actorUid: effectiveUser.uid,
+                action: 'CONTENT_PURGE_ROW_REQUEUE_UNRECORDED',
+                details: { path: rowPath, rowStatus, clientIp: req.socket?.remoteAddress || null }
+              });
+            } catch (unrecordedAuditError) {
+              console.error('[content-purge] requeue left unrecorded and the unrecorded mark could not be written', rowPath, unrecordedAuditError?.message);
+            }
             throw new CallEngineError(
-              restored ? 'PURGE_REQUEUE_AUDIT_FAILED' : 'PURGE_REQUEUE_AUDIT_FAILED_NOT_RESTORED',
+              'PURGE_REQUEUE_AUDIT_FAILED_NOT_RESTORED',
               'تعذّر تسجيل إعادة الطابور',
-              500
+              500,
+              rowStatus ? { rowStatus, requeueLanded: rowStatus === 'PENDING' } : {}
             );
           }
           return sendJson(res, 200, { ok: true, path: rowPath, status: 'PENDING', attempts: 0 });

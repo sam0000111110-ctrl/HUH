@@ -11,7 +11,7 @@ Original status: design, not implemented. Target load, from Sam: 1,000 concurren
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
 it warns that this build has no Redis client and that rate limits, the match queue and call state
-stay per process (`server.js:4813`). This document says exactly what has to leave the process, what
+stay per process (`server.js:4839`). This document says exactly what has to leave the process, what
 happens when the shared store is unavailable, and how billing gets off the event loop. It does not
 provision anything: Sam wires the Redis instance.
 
@@ -105,9 +105,9 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`server.js:4842`) calls `billActiveCallMinutes`, which asks
+Today a 15 s `setInterval` (`server.js:4868`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
-serial loop on the main thread (`server.js:4535-4547`). At 1,000 calls that is ~250 charges in one burst
+serial loop on the main thread (`server.js:4561-4573`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
 
 Design: **one timer per call, not a sweep over all calls.**
@@ -115,7 +115,7 @@ Design: **one timer per call, not a sweep over all calls.**
 - When a call becomes billable, the owning instance schedules `setTimeout` for the next minute
   boundary, capped so a long call re-arms after each minute.
 - Each charge keeps the idempotency key it already has (`call_<callId>_m<minuteIndex>`,
-  `server.js:4549`), so a retry, a double timer or a second instance cannot bill the same minute
+  `server.js:4575`), so a retry, a double timer or a second instance cannot bill the same minute
   twice. The ledger's advisory lock on the idempotency key (added in #284) makes the loser of a race
   return the original result instead of a 500.
 - Before charging, the instance claims `huh:bill:<callId>:<minute>` with `SET NX PX`. The claim is
