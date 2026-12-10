@@ -549,3 +549,40 @@ export class ModerationService {
     };
   }
 }
+
+/**
+ * The sample types a request body may name, and the refusal a body earns.
+ *
+ * A sample's type decides what an approval of it does, so a row typed with something this route
+ * cannot review is a row whose review clears nothing while the queue reads as handled. CHAT_MEDIA
+ * is reviewed against the chat and message ids in its details, which only the upload path writes
+ * (chatMediaClearance.js), and EMERGENCY_STOP is filed by the emergency-stop route. Those types are
+ * refused here rather than coerced to a frame, because a coerced row hides what the caller asked
+ * for and files a sample of nothing.
+ */
+export const CALLER_SAMPLE_TYPES = Object.freeze(['STREAM_FRAME', 'CHAT_TEXT']);
+
+/** What a caller files when the body names no type. */
+export const DEFAULT_CALLER_SAMPLE_TYPE = 'STREAM_FRAME';
+
+/** A frame is a frame of a broadcast: with no stream there is nothing for it to be a frame of. */
+export const SAMPLE_TYPES_REQUIRING_STREAM = Object.freeze(['STREAM_FRAME']);
+
+/**
+ * The type a caller's sample is filed as, or the 400 that refuses it. `sampleStream` is the stream
+ * the body named, already resolved to null when it named none.
+ */
+export function callerSampleTypeFor(rawType, sampleStream) {
+  const named = rawType === undefined || rawType === null || rawType === ''
+    ? DEFAULT_CALLER_SAMPLE_TYPE
+    : String(rawType).trim().toUpperCase();
+  if (!CALLER_SAMPLE_TYPES.includes(named)) {
+    // The answer names the type it refused: a caller that gets "not allowed" with its own string
+    // back can tell a typo from a type this deployment does not take.
+    return { refusal: { error: 'SAMPLE_TYPE_NOT_ALLOWED', message: 'نوع العينة هذا لا يُسجَّل من هذا المسار', sampleType: String(rawType) } };
+  }
+  if (!sampleStream && SAMPLE_TYPES_REQUIRING_STREAM.includes(named)) {
+    return { refusal: { error: 'SAMPLE_STREAM_REQUIRED', message: 'عينة الإطار تحتاج بثاً', sampleType: named } };
+  }
+  return { value: named };
+}

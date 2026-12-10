@@ -78,7 +78,6 @@ docs/FINDINGS_INDEX.md|backend/test/chatMediaClearance.test.js:130|CHAT_MEDIA_MO
 docs/FINDINGS_INDEX.md|data/remote/FirestoreChatService.kt:952|PaidMediaGateTest,delivered_paid,example,isDeliveredPaidUri,util
 docs/FINDINGS_INDEX.md|ledgerStore.js:3057|age_verifications,clearUnderageLockPending,false,markUnderageLockPending,mirrorUnderageLock,true,underageLocked,underage_lock_mirror_failures_total,underage_lock_mirror_retries_total,underage_lock_pending_ms
 docs/FINDINGS_INDEX.md|ledgerStore.js:737-748|ibanMasked,maskAccountNumber
-docs/FINDINGS_INDEX.md|moderationService.js:424-426|CHAT_MEDIA,NO_CHAT_CONTEXT,STREAM_FRAME,allowTermination,body,callerIsHost,manual_fallback,moderationService,resolveChatMediaReview,safeContext,sampleContext,sampleStream,sampleType,streamId
 docs/FINDINGS_INDEX.md|pricingCatalog.js:12|GENDER_FILTER_SURCHARGE_COINS,MATCH_FILTER_SURCHARGE
 docs/FINDINGS_INDEX.md|pricingCatalog.js:58|dailyBonusCoins,wallet_daily_bonus_title
 docs/FINDINGS_INDEX.md|server.js:1119|_ensureUserTx,email,email_verified,getUserGateState,money,phone_number,postgres
@@ -141,7 +140,6 @@ docs/legal/data-safety-answer-sheet.md|backend/src/moderationService.js:127|MODE
 docs/legal/data-safety-answer-sheet.md|backend/src/server.js:1405|accounts,delete,deleteAuthUserForDeletedAccount
 docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:134|email,isSafeUserSelfCreate,profileHasNoNewPii,savePrivateIdentity
 docs/legal/evidence-notes.md|app/src/main/java/com/example/data/repository/AyerRepository.kt:1122|users
-docs/legal/evidence-notes.md|app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:53|CHAT_MEDIA,CHAT_MEDIA_MODERATION_ENABLED,NO_CHAT_CONTEXT,STREAM_FRAME,sampleType,verifyChatMediaUpload
 docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:118|accepted_privacy_at,accepted_terms_at
 docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:4|accepted_privacy_at,accepted_terms_at
 docs/legal/evidence-notes.md|backend/src/firebaseAdminBridge.js:579|accounts,delete,deleteAuthUserForDeletedAccount,deleteUser
@@ -156,7 +154,6 @@ docs/legal/evidence-notes.md|backend/src/pushService.js:6|buildMessagePreview
 docs/legal/evidence-notes.md|backend/src/routes/wallet.js:138|BOOST_ALREADY_ACTIVE,BOOST_DURATION_MS,BOOST_PRICE_COINS
 docs/legal/evidence-notes.md|backend/src/server.js:1405|accounts,delete,deleteAuthUserForDeletedAccount,deleteUser
 docs/legal/evidence-notes.md|backend/src/server.js:1437|PROHIBITED_TEXT_SIGNALS,shouldTerminateStream
-docs/legal/evidence-notes.md|backend/src/server.js:2040|CHAT_MEDIA,CHAT_MEDIA_MODERATION_ENABLED,NO_CHAT_CONTEXT,STREAM_FRAME,sampleType,verifyChatMediaUpload
 docs/legal/evidence-notes.md|backend/src/server.js:221|agenciesEnabled,payoutsEnabled
 docs/legal/evidence-notes.md|firestore.rules:187|email,isSafeUserSelfCreate,profileHasNoNewPii,savePrivateIdentity
 docs/legal/evidence-notes.md|firestore.rules:418|reports,user_blocks
