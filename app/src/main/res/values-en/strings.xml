@@ -1738,4 +1738,7 @@
     <string name="stream_conn_refused">You cannot join this stream.</string>
     <string name="stream_conn_unknown">The connection dropped.</string>
     <string name="stream_conn_retry">Try again</string>
+    <!-- End of file on purpose: see the note in the default resource. Seller-side, and the same
+         sentence as the default one: no buyer, no plural, because the chat is one buyer. -->
+    <string name="pchat_delivery_failed">This file could not be delivered.</string>
 </resources>

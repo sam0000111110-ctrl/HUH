@@ -480,6 +480,12 @@ data class PrivateChatMessage(
     // from the same document, so mediaUri, mediaResId, isUnlocked and hasPaidMedia stay as they
     // are and this flag is what hides the media from the buyer.
     val unlockRevoked: Boolean = false,
+    // How many deliveries of this paid listing have failed since the last one that arrived, read
+    // from the seller-only protected document and merged onto the message by applyDeliveryFailures.
+    // The seller's bubble says a buyer could not be delivered this file when it is above zero; the
+    // number itself is never shown, because a count of failed deliveries is bookkeeping and the
+    // sentence is what the seller needs. Zero for every message in a buyer's thread.
+    val deliveryFailureCount: Int = 0,
     val isVoiceMessage: Boolean = false,
     val voiceDurationSeconds: Int = 5,
     val voiceFilePath: String? = null,

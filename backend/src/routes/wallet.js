@@ -792,6 +792,9 @@ export function createWalletRoutes({
             stage: nextStage,
             coins: delta
           });
+          // The stage arrived, so the file reached a buyer: whatever the seller was told about a
+          // previous failure is no longer true.
+          await clearSellerDeliveryFailure({ adminBridge, chatId, messageId });
         }
         const summary = await activeLedger.getWalletSummary(user.uid, 5);
         return sendJson(res, 200, {
@@ -883,6 +886,10 @@ export function createWalletRoutes({
           coins: lockedPriceCoins
         });
       }
+      // Delivered in one entry: the same clear. The record is per chat, and a chat is one seller and
+      // one buyer, so this answers only for the buyer it just delivered to. Another buyer's record is
+      // a different document under a different chat id, and this call cannot reach it.
+      await clearSellerDeliveryFailure({ adminBridge, chatId, messageId });
       const summary = await activeLedger.getWalletSummary(user.uid, 5);
       return sendJson(res, 200, {
         ...summary,
@@ -891,4 +898,40 @@ export function createWalletRoutes({
       });
     }
   };
+}
+
+/**
+ * Declared at the end of this file on purpose.
+ *
+ * The docs cite lines in this file by number - docs/legal/evidence-notes.md:56,60,63,
+ * docs/FINDINGS_INDEX.md:51,166,177,196,249 and the frozen docs/AUDIT_2026-12-06.md:27 among them -
+ * and an insert above them moves every one of those claims at once. A function declaration hoists,
+ * so the route handlers can call it from anywhere in the module, and putting it below them keeps
+ * every citation in the docs pointing where it did before this change.
+ */
+/**
+ * A delivery arrived: the seller's record goes back to zero.
+ *
+ * The pair on the protected document is consecutive failures, not history, because the sentence it
+ * drives is a claim about now - "a buyer could not be delivered this file" - and one delivery that
+ * reached a buyer disproves it. Without this, a seller whose first attempt failed and whose retry
+ * succeeded reads that sentence for ever about a file that is fine, and goes looking for a problem
+ * that is fixed.
+ *
+ * The buyer's own record keeps the history of which stage is owed; this keeps the seller's question
+ * answerable: is my file reaching buyers. `lastDeliveryFailureAtMs` stays as written - it is when
+ * the last failure was, which remains true - and the sentence keys off the count.
+ *
+ * Read first, write only if it moved. The common case is a listing that has never failed, and in
+ * Firestore a write costs six times a read, so a blind write on every successful stage would be the
+ * expensive half of this feature.
+ */
+async function clearSellerDeliveryFailure({ adminBridge, chatId, messageId }) {
+  if (!chatId || !messageId) return;
+  const path = `private_chats/${chatId}/protected/${messageId}`;
+  const doc = await adminBridge.getDocument({ path }).catch(() => null);
+  if (!doc?.exists) return;
+  const before = Number(doc.fields?.deliveryFailureCount);
+  if (!(Number.isFinite(before) && before > 0)) return;
+  await adminBridge.setDocument({ path, fields: { deliveryFailureCount: 0 } }).catch(() => {});
 }

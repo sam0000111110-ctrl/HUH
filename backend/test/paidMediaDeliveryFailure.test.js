@@ -37,32 +37,42 @@ function fakeBridge({ docs = {} } = {}) {
   };
 }
 
-function fixtures({ tiered, price = PRICE }) {
+function fixtures({ tiered, price = PRICE, chat = CHAT, buyer = 'buyerA' }) {
   const tierPaths = tiered
-    ? Array.from({ length: STAGES }, (_, i) => `paid_media/${CHAT}/seller/m1_t${i + 1}.jpg`)
+    ? Array.from({ length: STAGES }, (_, i) => `paid_media/${chat}/seller/m1_t${i + 1}.jpg`)
     : [];
+  // One paid listing in one chat. The chat id is the buyer and the seller sorted and joined, so a
+  // second buyer is a second chat with its own protected document and its own count.
+  const mediaUri = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/paid_media%2F${chat}%2Fseller%2Fm1.jpg?alt=media`;
   return {
-    [`private_chats/${CHAT}/protected/m1`]: {
+    [`private_chats/${chat}/protected/m1`]: {
       senderId: 'seller',
-      recipientId: 'buyerA',
-      participantIds: ['buyerA', 'seller'],
-      mediaUri: gatedUrl,
-      mediaStoragePath: `paid_media/${CHAT}/seller/m1.jpg`,
+      recipientId: buyer,
+      participantIds: [buyer, 'seller'],
+      mediaUri,
+      mediaStoragePath: `paid_media/${chat}/seller/m1.jpg`,
       mediaPriceCoins: price,
       ...(tiered ? { mediaTierPaths: tierPaths } : {})
     },
-    [`private_chats/${CHAT}/messages/m1`]: {
+    [`private_chats/${chat}/messages/m1`]: {
       senderId: 'seller',
-      recipientId: 'buyerA',
-      participantIds: ['buyerA', 'seller'],
+      recipientId: buyer,
+      participantIds: [buyer, 'seller'],
       hasPaidMedia: true,
       isUnlocked: false
     }
   };
 }
 
-async function setup({ tiered = false, failCalls = [], price = PRICE } = {}) {
-  const bridge = fakeBridge({ docs: fixtures({ tiered, price }) });
+async function setup({
+  tiered = false,
+  failCalls = [],
+  price = PRICE,
+  chats = [{ chat: CHAT, buyer: 'buyerA' }]
+} = {}) {
+  const docs = {};
+  for (const c of chats) Object.assign(docs, fixtures({ tiered, price, chat: c.chat, buyer: c.buyer }));
+  const bridge = fakeBridge({ docs });
   const deliveryCalls = [];
   const deliverer = async ({ objectSuffix }) => {
     deliveryCalls.push(objectSuffix || 'full');
@@ -78,29 +88,34 @@ async function setup({ tiered = false, failCalls = [], price = PRICE } = {}) {
       LIVEKIT_API_SECRET: 's-12345678901234567890',
       PAID_MEDIA_ENABLED: 'true'
     },
-    tokenVerifier: async (t) => ({
-      'u:buyerA': { uid: 'buyerA', name: 'B', email: 'b@huh.app', isAdmin: false },
-      'u:seller': { uid: 'seller', name: 'S', email: 's@huh.app', isAdmin: false }
-    }[t] || null),
+    tokenVerifier: async (t) => {
+      const tokens = { 'u:seller': { uid: 'seller', name: 'S', email: 's@huh.app', isAdmin: false } };
+      for (const c of chats) {
+        tokens[`u:${c.buyer}`] = { uid: c.buyer, name: c.buyer, email: `${c.buyer}@huh.app`, isAdmin: false };
+      }
+      return tokens[t] || null;
+    },
     firebaseAdminBridge: bridge,
     // The object-existence probe before the charge; the copy itself is the injected deliverer.
     fetchImpl: fetchServingBytes(),
     paidMediaDeliverer: deliverer
   });
   const ledger = await getLedger();
-  for (const uid of ['seller', 'buyerA']) {
+  for (const uid of ['seller', ...chats.map((c) => c.buyer)]) {
     await ledger.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1994-06-15', acceptedTermsAt: 10, acceptedPrivacyAt: 10 });
     await ledger.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
   }
-  await ledger.creditPlayPurchase({
-    uid: 'buyerA', packageId: 'pkg', productId: 'ayer_coins_100', coinsCredited: 500, priceUsd: 1, purchaseToken: 'pt_buyerA'
-  });
+  for (const c of chats) {
+    await ledger.creditPlayPurchase({
+      uid: c.buyer, packageId: 'pkg', productId: 'ayer_coins_100', coinsCredited: 500, priceUsd: 1, purchaseToken: `pt_${c.buyer}`
+    });
+  }
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const unlock = () => fetch(`${base}/api/paid-media/unlock`, {
+  const unlock = (uid = 'buyerA', chatId = CHAT) => fetch(`${base}/api/paid-media/unlock`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer u:buyerA' },
-    body: JSON.stringify({ chatId: CHAT, messageId: 'm1' })
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer u:${uid}` },
+    body: JSON.stringify({ chatId, messageId: 'm1' })
   });
   const refund = () => fetch(`${base}/api/paid-media/refund`, {
     method: 'POST',
@@ -171,6 +186,72 @@ test('a retry after a failed delivery delivers, does not charge twice, and clear
     assert.equal(s.bridge.store.get(`private_chats/${CHAT}/messages/m1`).isUnlocked, true);
     const unlockDoc = s.bridge.store.get(`private_chats/${CHAT}/unlocks/m1_buyerA`);
     assert.equal(unlockDoc.undeliveredCoins, 0, 'the marker is cleared once the stage arrived');
+    // And the seller's record goes back to zero: the sentence it drives is a claim about now, and a
+    // delivery arrived. When the last failure was stays, because that is still true.
+    const protectedDoc = s.bridge.store.get(`private_chats/${CHAT}/protected/m1`);
+    assert.equal(protectedDoc.deliveryFailureCount, 0, 'a delivery arrived, so the seller is no longer told one failed');
+    assert.equal(typeof protectedDoc.lastDeliveryFailureAtMs, 'number', 'when the last failure was is still true');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a delivery that arrives for one buyer does not clear another buyer\'s count', async () => {
+  // Two chats, one seller, the same file in each. The count lives on the protected document, and
+  // that document is per chat, so A's failure and B's delivery are two separate records. This pins
+  // the boundary the clear has to respect: it may answer only for the chat it delivered in, and
+  // A's unlock document - which is what the refund affordance reads - stays as the failure left it.
+  const s = await setup({
+    tiered: false,
+    failCalls: [1],
+    chats: [
+      { chat: 'buyerA_seller', buyer: 'buyerA' },
+      { chat: 'buyerB_seller', buyer: 'buyerB' }
+    ]
+  });
+  try {
+    const a = await s.unlock('buyerA', 'buyerA_seller');
+    assert.equal(a.status, 502);
+    const aProtectedPath = 'private_chats/buyerA_seller/protected/m1';
+    assert.equal(s.bridge.store.get(aProtectedPath).deliveryFailureCount, 1,
+      'A\'s delivery failed, so the seller is told one did');
+    const aUnlockPath = 'private_chats/buyerA_seller/unlocks/m1_buyerA';
+    const aUnlockBefore = { ...s.bridge.store.get(aUnlockPath) };
+    const aBalanceBefore = await s.balance('buyerA');
+
+    const b = await s.unlock('buyerB', 'buyerB_seller');
+    assert.equal(b.status, 200, 'the other buyer\'s delivery arrives');
+
+    assert.equal(s.bridge.store.get(aProtectedPath).deliveryFailureCount, 1,
+      'the clear answered for the chat it delivered in, and A\'s record is a different document');
+    // B's record never said a delivery failed, and the clear reads before it writes, so nothing was
+    // written there at all. What matters is that it is not above zero, which is what the sentence
+    // keys off.
+    assert.ok(!(s.bridge.store.get('private_chats/buyerB_seller/protected/m1').deliveryFailureCount > 0),
+      'B\'s own record never says a delivery failed');
+    assert.deepEqual(s.bridge.store.get(aUnlockPath), aUnlockBefore,
+      'A\'s unlock document is untouched: the refund affordance still reads the stage A is owed');
+    assert.equal(await s.balance('buyerA'), aBalanceBefore, 'and A was not charged a second time');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a single-charge retry that delivers clears the seller count too', async () => {
+  // The same clear on the other call site: the whole price in one entry, one failure, then a retry
+  // that arrives. Without this the tiered path would be the only one that heals, and a seller of a
+  // single-price image would read the sentence for ever.
+  const s = await setup({ tiered: false, failCalls: [1] });
+  try {
+    const first = await s.unlock();
+    assert.equal(first.status, 502);
+    assert.equal(s.bridge.store.get(`private_chats/${CHAT}/protected/m1`).deliveryFailureCount, 1,
+      'the failure is recorded against the seller while it is the current state');
+    const second = await s.unlock();
+    assert.equal(second.status, 200);
+    const protectedDoc = s.bridge.store.get(`private_chats/${CHAT}/protected/m1`);
+    assert.equal(protectedDoc.deliveryFailureCount, 0, 'the retry arrived, so the count is back to zero');
+    assert.equal(await s.balance('buyerA'), s.startBalance - PRICE, 'and the retry did not charge twice');
   } finally {
     await s.close();
   }
