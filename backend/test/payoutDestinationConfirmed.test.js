@@ -192,6 +192,83 @@ test('the admin queue says whether the destination is the confirmed one', async 
   assert.equal(secondView.destinationVerified, true, 'and once one is confirmed, the queue says so');
 });
 
+// The baseline is written by a decision, so a refused review must write nothing. Memory has no
+// rollback: it confirms in the same call that can still throw, so a refusal used to leave the
+// destination confirmed and the account locked to a destination nobody approved. These two tests
+// are that rule, one per refusal that can land after a decision would have.
+test('a review refused for debt confirms nothing, and the account may still name another destination', async () => {
+  const ledger = makeLedger();
+  const created = await requestPayout(ledger, IBAN_A);
+  // A refund lands while the request waits for review: the case the debt check exists for.
+  ledger.wallets.get('host_1').debtCoins = 100;
+
+  await assert.rejects(
+    () => ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: created.request.id, decision: 'APPROVED' }),
+    (err) => err.code === 'PAYOUT_BLOCKED_BY_DEBT'
+  );
+  assert.equal(ledger.payoutRequests.get(created.request.id).status, 'PENDING_REVIEW', 'the decision did not land');
+
+  const confirmed = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CONFIRMED' });
+  assert.equal(confirmed.length, 0, 'a refused review writes no confirmation row');
+  const queue = await ledger.listPayoutRequests({ uid: 'host_1', isAdmin: true });
+  assert.equal(
+    queue.find((r) => r.id === created.request.id).destinationVerified,
+    false,
+    'and the queue still tells the reviewer nobody has confirmed this destination'
+  );
+
+  // The consequence, which is what a leaked baseline would take away: a request naming a different
+  // destination still gets past the destination check - it is refused later, for the open payout.
+  await assert.rejects(
+    () => requestPayout(ledger, IBAN_B),
+    (err) => {
+      assert.notEqual(err.code, 'PAYOUT_DESTINATION_CHANGED', 'the refusal did not lock the account to a destination nobody approved');
+      return true;
+    }
+  );
+});
+
+test('a payment refused for a reused reference does not put the refused destination back', async () => {
+  const ledger = makeLedger();
+  const created = await requestPayout(ledger, IBAN_A);
+  await ledger.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId: created.request.id, decision: 'APPROVED' });
+  // An admin moves the account to a second destination while the approved request waits to be paid.
+  await ledger.setConfirmedPayoutDestination({
+    actorUid: 'fin_1',
+    uid: 'host_1',
+    bankAccountHolder: 'هدى أحمد',
+    bankName: 'بنك مصر',
+    ibanOrAccount: IBAN_B,
+    reason: 'كشف حساب موقّع من العميلة'
+  });
+  // The reference is already recorded against money that left the bank.
+  ledger.payoutRequests.set('payout_legacy', {
+    ...ledger.payoutRequests.get(created.request.id),
+    id: 'payout_legacy',
+    status: 'PAID',
+    paymentReference: 'SWIFT-9',
+    clientRequestKey: null
+  });
+
+  await assert.rejects(
+    () => ledger.reviewPayoutRequest({
+      reviewerUid: 'fin_2',
+      requestId: created.request.id,
+      decision: 'PAID',
+      paymentReference: 'SWIFT-9'
+    }),
+    (err) => err.code === 'PAYMENT_REFERENCE_ALREADY_USED'
+  );
+
+  const changed = await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CHANGED' });
+  assert.equal(changed.length, 1, 'the only change is the admin one; the refused payment put nothing back');
+  assert.equal(
+    ledger.confirmedPayoutDestinations.get('host_1').ibanMasked,
+    maskAccountNumber(IBAN_B),
+    'the account still points at the destination the admin set'
+  );
+});
+
 // The production path is Postgres. The refusal is written on a separate connection because the
 // transaction it refuses is rolled back; that is the part a memory-store test cannot prove.
 import { createLedgerStore } from '../src/ledgerStore.js';
@@ -282,6 +359,42 @@ test('Postgres: a payout request cannot redirect money to a different destinatio
       () => request(IBAN_B),
       (err) => err.code !== 'PAYOUT_DESTINATION_CHANGED'
     );
+  } finally {
+    await store.pool.query(`DELETE FROM payout_requests WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM users WHERE uid = $1`, [uid]).catch(() => {});
+    await store.close?.();
+  }
+});
+
+test('Postgres: a review refused for debt writes no confirmed destination', { skip: pgSkip }, async () => {
+  const store = await createLedgerStore({
+    ...process.env,
+    DATABASE_URL: PG_URL,
+    NODE_ENV: 'test',
+    BANK_ENCRYPTION_KEY: BANK_KEY,
+    PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
+  });
+  const uid = `payout_debt_${process.pid}_${Date.now().toString(36)}`;
+  const requestId = `payout_debt_req_${uid}`;
+  try {
+    await store.ensureUser({ uid, displayName: 'Huda' });
+    await store.pool.query(`UPDATE wallet_accounts SET debt_coins = 100 WHERE uid = $1`, [uid]);
+    await store.pool.query(
+      `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method,
+         bank_account_holder, bank_name, iban_or_account, iban_masked, status, earliest_review_at)
+       VALUES ($1,$2,500,500,'BANK_TRANSFER',$3,$4,$5,$6,'PENDING_REVIEW', NOW() - INTERVAL '1 hour')`,
+      [requestId, uid, 'هدى أحمد', 'بنك مصر', encryptSensitiveField(IBAN_A, store.bankKey), maskAccountNumber(IBAN_A)]
+    );
+
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'fin_1', requestId, decision: 'APPROVED' }),
+      (err) => err.code === 'PAYOUT_BLOCKED_BY_DEBT'
+    );
+    const dest = await store.pool.query(`SELECT 1 FROM payout_destinations WHERE uid = $1`, [uid]);
+    assert.equal(dest.rowCount, 0, 'the refusal left no confirmed destination');
+    const row = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [requestId]);
+    assert.equal(row.rows[0].status, 'PENDING_REVIEW', 'and the decision did not land');
   } finally {
     await store.pool.query(`DELETE FROM payout_requests WHERE uid = $1`, [uid]).catch(() => {});
     await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]).catch(() => {});
