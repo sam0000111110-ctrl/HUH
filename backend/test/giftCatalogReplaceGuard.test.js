@@ -21,6 +21,7 @@ process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLedgerStore, MemoryLedgerStore, COINS_PER_USD } from '../src/ledgerStore.js';
+import { restoreShippedGiftCatalog } from './helpers/giftCatalog.js';
 
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
@@ -210,6 +211,9 @@ for (const [label, makeStore] of [
     );
     assert.equal(await balanceOf(store, sender), balanceBefore, 'a refused gift must not take the sender\'s coins');
     assert.equal(await earningsOf(store, host), 0, 'and must not pay the host');
+    // Put the dropped id back: this database is shared with every other file in the job, and a file
+    // that buys a gift would otherwise find the catalog this test left behind.
+    await restoreShippedGiftCatalog(store);
   });
 }
 
@@ -248,4 +252,5 @@ test('postgres store: the drop count is the table\'s own count, with no cap or f
     expected,
     'the audit row counts the table, with no LIMIT, no visibility filter and no join in between'
   );
+  await restoreShippedGiftCatalog(store);
 });
