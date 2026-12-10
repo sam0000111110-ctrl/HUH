@@ -21,7 +21,7 @@ import { buildPricingView } from './pricingCatalog.js';
 import { reconcileLedgerSnapshot } from './reconcileLedger.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { entitlementClaimsFrom } from './entitlementClaims.js';
-import { ModerationService, MODERATION_STATUS, MODERATION_COVERAGE_REASON } from './moderationService.js';
+import { ModerationService, MODERATION_STATUS, MODERATION_COVERAGE_REASON, callerSampleTypeFor } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { nextAdminCursor, parseAdminPage } from './adminPaging.js';
@@ -2046,6 +2046,8 @@ export function createCallServer({
         if (body.streamId && !sampleStream) {
           return sendJson(res, 404, { error: 'STREAM_NOT_FOUND', message: 'البث المطلوب غير موجود' });
         }
+        const requestedSampleType = callerSampleTypeFor(body.sampleType, sampleStream);
+        if (requestedSampleType.refusal) return sendJson(res, 400, requestedSampleType.refusal);
         const callerIsHost = Boolean(sampleStream && sampleStream.hostUid === user.uid);
         const callerIsViewer = Boolean(
           sampleStream && sampleStream.viewerUids instanceof Set && sampleStream.viewerUids.has(user.uid)
@@ -2080,7 +2082,7 @@ export function createCallServer({
           ledger: activeLedger,
           userUid: user.uid,
           streamId: sampleStream ? sampleStream.id : null,
-          sampleType: body.sampleType || 'STREAM_FRAME',
+          sampleType: requestedSampleType.value,
           imageBase64: body.imageBase64 || null,
           imageUrl: body.imageUrl || null,
           // The URL rule compares against the deployment's own bucket, not anything in the body.
