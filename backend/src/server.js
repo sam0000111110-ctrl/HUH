@@ -591,13 +591,20 @@ export function createCallServer({
     return callStoreInitPromise;
   };
 
+  // The call ids this process has written. The initiate route answers a repeat with 200, and that
+  // answer says the call exists and is ringing; when the first request died before its row landed,
+  // the repeat is the only chance to write it.
+  const persistedCallIds = new Set();
   const persistCallMutation = async ({ calls = [], config = null, alerts = [] } = {}) => {
     const store = await getCallStoreAndHydrate();
     if (config) {
       await store.saveConfig(config, callEngine);
     }
     for (const c of calls) {
-      if (c) await store.upsertCall(c, callEngine);
+      if (c) {
+        await store.upsertCall(c, callEngine);
+        persistedCallIds.add(String(c.callId));
+      }
     }
     const newLogs = callEngine.drainPendingLogs();
     for (const entry of newLogs) {
@@ -2337,6 +2344,13 @@ export function createCallServer({
           if (blocked) {
             throw new CallEngineError('FRIEND_REQUEST_BLOCKED', 'لا يمكن قبول طلب صداقة لهذا المستخدم', 403);
           }
+          // A repeat of an accept that already landed answers with the state instead of a refusal:
+          // the acceptance happened, and a client whose connection dropped after the server
+          // committed would otherwise read the repeat as "there is no request" - the false failure
+          // the sibling request route avoids by answering 200 {duplicate: true} for the same state.
+          if (myStatus === 'ACCEPTED' && theirStatus === 'ACCEPTED') {
+            return sendJson(res, 200, { ok: true, targetUid, duplicate: true, status: 'ACCEPTED' });
+          }
           if (myStatus !== 'PENDING_INCOMING' || theirStatus !== 'PENDING_OUTGOING') {
             throw new CallEngineError('FRIEND_REQUEST_NOT_FOUND', 'لا يوجد طلب صداقة معلّق من هذا المستخدم', 409);
           }
@@ -2909,6 +2923,31 @@ export function createCallServer({
           calleeName: body.calleeName || body.calleeId,
           callType: body.callType || 'AUDIO'
         });
+        if (result.duplicate) {
+          // A repeat of an initiate that landed is the call that is already ringing, and a 200 here
+          // is a promise about the callee: the call exists and it is ringing. So the repeat finishes
+          // what the first request may not have finished. The row is an upsert on callId, so the
+          // repeat writes it only when it never landed. `startCall` is not an upsert - it replaces
+          // the whole per-call record, samples and timeline included - so it sits under the same
+          // guard and runs only where no record can exist yet. The push carries the collapse key the
+          // ring retry uses (`call_<callId>`), so it replaces the ring already on the device instead
+          // of ringing twice. What the repeat still does not do: charge, or spend the prewarmed
+          // token, or start a ring retry.
+          if (!persistedCallIds.has(String(result.call.callId))) {
+            await persistCallMutation({ calls: [result.call] });
+            callTelemetry.startCall({
+              callId: result.call.callId,
+              callerId: result.call.callerId,
+              calleeId: result.call.calleeId,
+              callType: result.call.callType
+            });
+          }
+          await push.notifyIncomingCall({ call: result.call }).catch(() => {});
+          // A no-op when the first request already marked it: markEvent refuses to overwrite a
+          // timeline entry, so a repeat cannot restamp the ring.
+          callTelemetry.markEvent(result.call.callId, 'ring_sent');
+          return sendJson(res, 200, result);
+        }
         await persistCallMutation({ calls: [result.call] });
         // Best effort: a failed notification must never fail the call itself.
         await push.notifyIncomingCall({ call: result.call }).catch(() => {});
@@ -4757,6 +4796,9 @@ export function createCallServer({
     pushService: push,
     getLedger,
     getCallStore: getCallStoreAndHydrate,
+    callPrewarm,
+    ringRetry,
+    callTelemetry,
     persistNow: save,
     persistCallMutation,
     billActiveCallMinutes: (opts) => billActiveCallMinutes(opts),
