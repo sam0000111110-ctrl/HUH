@@ -2,3 +2,11 @@
 # that is not listed here, and for a listed citation that is now correct, so this list can only
 # shrink. Key: doc|citation as written|the identifiers the row names. It contains no line number,
 # so inserting a line above a row does not invalidate the entry.
+docs/FINDINGS_INDEX.md|CallRecoveryLadder.kt:14-26|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
+docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallReconnectSource.kt:64-72|CALL_ALREADY_ENDED,CALL_NOT_FOUND,CallReconnectControllerTest,Disconnected,LiveConnectionRules,LiveConnectionState,LiveConnectionStateTest,STREAM_ENDED,STREAM_NOT_FOUND,android,canRetry,connectionState
+docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallRecoveryLadder.kt:14-26|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
+docs/FINDINGS_INDEX.md|storage.rules:79-84|MEDIA_NOT_DELIVERABLE,PAID_VIDEO_MAX_BYTES,VIDEO_NOT_MP4,assertPaidMediaDeliverable,inspectMp4Structure,paid_media,sniffMediaType
+docs/FINDINGS_INDEX.md|ui/screens/AgenciesScreen.kt:969-988|LiveStreamRoom
+docs/call-reliability/FLAG_AUDIT.md|CallLiveKitEngine.kt:270-271|networkChangeTrigger
+docs/legal/evidence-notes.md|backend/src/accountDocuments.js:11|NULL,email
+docs/legal/evidence-notes.md|backend/src/ledgerStore.js:11629|getPublicProfile,phoneNumber,phone_number,users

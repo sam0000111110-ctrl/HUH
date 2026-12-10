@@ -4,7 +4,8 @@
 // Every case here is a failure the checker had before this test existed:
 //   1. a wrong citation that is not in the baseline fails;
 //   2. the same wrong citation listed in the baseline passes;
-//   3. a baseline entry whose citation is now correct fails, so a fixed citation cannot stay excused;
+//   3. a baseline entry whose citation is now correct fails under --strict, the mode the baseline is
+//      seeded in, so a fixed citation cannot stay excused;
 //   4. inserting a blank line above a baselined row does not invalidate the entry - the key is the
 //      claim, not the row's own line number, or a ratchet has to be regenerated after every edit;
 //   5. a citation wrapped onto a line of its own is still checked against the sentence it belongs
@@ -80,11 +81,16 @@ test('a baseline entry whose citation is now correct fails', () => {
   // The citation points at the line the symbol is on, so it passes the rule and the entry that
   // excused it is stale. The key is the one the entry would have had, so this tests the tighten
   // rather than a key that never matched anything.
+  //
+  // Under --strict, because that is the mode the baseline is seeded in and the mode the gate runs.
+  // Plain mode allows the +/-2 window, so entries that are wrong at the address pass there; the
+  // stale check is gated to --strict or a plain run would call them fixed and fail.
   const { code, stderr } = run(
     fixture({
       docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`).\n' },
       baseline: 'docs/note.md|src/thing.js:10|doTheThing\n'
-    })
+    }),
+    ['--strict']
   );
   assert.equal(code, 1);
   assert.match(stderr, /listed in docs\/citation-baseline\.txt but no longer fails/);
