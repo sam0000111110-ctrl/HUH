@@ -909,6 +909,10 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
 
 test("a paid video cannot be listed at a price no unlock would accept (H31)", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  // The payload write now reads the recipient's DM settings, so both profiles exist here as they
+  // do for any real pair: the message create has always required the recipient's document, and
+  // the payload is written first, so a missing profile would be an orphan payload.
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
   const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
 
   // paidVideo.js enforces 50..600 when the buyer unlocks a video (routes/wallet.js reads the
@@ -1049,6 +1053,10 @@ test("A message may only carry the entitlement and level its sender's token clai
 
 test("the paid-video band follows the published config and can only narrow (H152)", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  // The payload write now reads the recipient's DM settings, so both profiles exist here as they
+  // do for any real pair: the message create has always required the recipient's document, and
+  // the payload is written first, so a missing profile would be an orphan payload.
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob" });
   const chat = (db) => db.collection("private_chats").doc("alice_123_bob_456");
   const video = (docId, priceCoins) => ({
     senderId: ALICE_UID,

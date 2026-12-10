@@ -435,6 +435,37 @@ service cloud.firestore {
         // file a paid payload into another pair's conversation.
         (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
          chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId) &&
+        // This document is written FIRST: FirestoreChatService.sendPrivateMessage writes this
+        // payload and only then the message, so anything the message create would refuse has to be
+        // refused here too, or the refusal leaves this document stored for a recipient who will
+        // never receive anything, readable by the sender for ever.
+        //
+        // Load-bearing here, each one proven by a mutant that turns its own case red in
+        // dmRuleBypass.test.js:
+        // - senderId != recipientId: a self-chat is refused by the message rule, and this payload
+        //   used to be stored for one;
+        // - the pair shape, size == 2 with hasOnly: a third participant is refused by the message
+        //   rule, and either half of this pair refuses it here;
+        // - recipientId in participantIds: a list that does not name its own recipient is not this
+        //   payload's conversation, and the message create refuses it through hasAll;
+        // - canReceiveDirectMessage: the permission clause, so a message refused because the
+        //   recipient's settings exclude the sender leaves nothing.
+        //
+        // Parity rather than the effective guard, and kept deliberately: exists(users/recipientId)
+        // is already denied by canReceiveDirectMessage's own get() on a missing document, and
+        // recipientId is string only keeps the comparisons below from erroring on a value they
+        // cannot compare. A mutant that removes either one leaves the suite green, which is exactly
+        // why they are labelled here instead of being left to look load-bearing. They stay because a
+        // rule read beside the message rule should ask the same questions, at the cost of one extra
+        // document read per paid-media send.
+        request.resource.data.senderId != request.resource.data.recipientId &&
+        request.resource.data.participantIds is list &&
+        request.resource.data.participantIds.size() == 2 &&
+        request.resource.data.participantIds.hasOnly([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        request.resource.data.recipientId is string &&
+        request.resource.data.recipientId in request.resource.data.participantIds &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId)) &&
+        canReceiveDirectMessage(request.resource.data.recipientId) &&
         request.resource.data.mediaUri is string &&
         request.resource.data.mediaUri.size() > 0 &&
         request.resource.data.mediaUri.size() < 900000 &&
