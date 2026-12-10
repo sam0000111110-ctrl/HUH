@@ -46,6 +46,13 @@ const ROOT = process.env.DOC_CITATIONS_ROOT
 //              symbol rule holds within the window.
 //   --strict   the symbol rule on the cited line alone.
 const STRICT = process.argv.includes('--strict');
+// `--base <ref>` adds the question a full-tree check cannot ask: did this branch's own insertions
+// move a line a continuation cites? The tree can be consistent with itself and still have been
+// broken by the commit under review - the row named line 6296 of a file, the branch added 18 lines
+// above it, and 6296 now points at the statement before the one the row is about. Only a diff
+// against the merge-base can tell that apart from a row that was always wrong.
+const BASE_AT = process.argv.indexOf('--base');
+const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
 // that adds a signature above a function moves it a line or two, and anything further is a citation
 // that has drifted past the symbol it names.
@@ -313,6 +320,8 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   if (end > lastLine) return fail(`${at} cites ${label}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
   const range = fileLines.slice(start - 1, end).join('\n');
   const whole = fileLines.join('\n');
+  const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
+  const wanted = identifiers.filter((token) => containsWord(whole, token));
   if (bare) {
     barePointed.push({
       at,
@@ -320,11 +329,10 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
       file: resolved.file,
       start,
       end,
+      wanted,
       text: (range.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 180)
     });
   }
-  const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
-  const wanted = identifiers.filter((token) => containsWord(whole, token));
   const key = `${doc}|${cited}|${[...identifiers].sort().join(',')}`;
   if (!bare) {
     if (wanted.length > 0) namedIdentifier += 1;
@@ -497,6 +505,72 @@ for (const file of outsideDocs) {
 // it made before. Everything else is refused and named: a symbol that is gone, a symbol that is in
 // two places, a doc that is frozen, an entry the baseline already excuses. Refusing is the point -
 // a repair tool that guesses is how a citation gets pointed at a plausible wrong line.
+// Did this branch move the line this continuation cites? For each resolved continuation, the number
+// of lines the branch inserted at or above its address; if the row's own identifiers sat in the range
+// at the merge-base and do not sit there now, the branch broke a citation that was correct, and that
+// is a failure rather than a report: it is exactly the defect a green run hides.
+if (BASE) {
+  const hunkCache = new Map();
+  const baseFileCache = new Map();
+  const insertedAtOrAbove = (file, line) => {
+    if (!hunkCache.has(file)) {
+      let hunks = [];
+      try {
+        const out = execFileSync('git', ['diff', '-U0', '--no-renames', `${BASE}..HEAD`, '--', file], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024
+        });
+        // `-a,b +c,d`: `d` is what the new side holds and `b` what the old side held, so the lines
+        // this hunk actually added is d - b. A one-for-one rewrite has d = b = 1 and adds nothing;
+        // counting `d` alone reports a shift for every modified line in the file.
+        hunks = [...out.matchAll(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
+          start: Number(m[2]),
+          added: (m[3] === undefined ? 1 : Number(m[3])) - (m[1] === undefined ? 1 : Number(m[1]))
+        }));
+      } catch {
+        hunks = [];
+      }
+      hunkCache.set(file, hunks);
+    }
+    return hunkCache.get(file).filter((h) => h.start <= line).reduce((n, h) => n + h.added, 0);
+  };
+  const baseLinesOf = (file) => {
+    if (!baseFileCache.has(file)) {
+      let out = null;
+      try {
+        out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+      } catch {
+        out = null;
+      }
+      baseFileCache.set(file, out);
+    }
+    return baseFileCache.get(file);
+  };
+  const drift = [];
+  for (const b of barePointed) {
+    const shift = insertedAtOrAbove(b.file, b.start);
+    if (shift === 0 || b.wanted.length === 0) continue;
+    const baseLines = baseLinesOf(b.file);
+    if (!baseLines) continue;
+    const baseRange = baseLines.slice(b.start - 1, b.end).join('\n');
+    const baseWanted = b.wanted.filter((token) => containsWord(baseLines.join('\n'), token));
+    const wasRight = baseWanted.length > 0 && baseWanted.some((token) => containsWord(baseRange, token));
+    if (!wasRight) continue;
+    const headLines = linesOf(b.file);
+    const headRange = headLines.slice(b.start - 1, b.end).join('\n');
+    const isRight = b.wanted.some((token) => containsWord(headRange, token));
+    if (isRight) continue;
+    const nowText = (headRange.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    const baseText = (baseRange.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    drift.push(
+      `${b.at} ${b.cited} (continuing ${b.file}): correct at ${BASE} - ${b.file}:${b.start} read "${baseText}" - and this branch inserted ` +
+        `${shift} lines at or above it, so the address now reads "${nowText}". The line it names is ${b.file}:${b.start + shift}.`
+    );
+  }
+  for (const line of drift) problems.push(line);
+}
+
 if (process.argv.includes('--fix')) {
   const repaired = [];
   const refused = [];

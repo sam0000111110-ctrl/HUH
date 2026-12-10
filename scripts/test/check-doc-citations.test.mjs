@@ -347,3 +347,28 @@ test('--list-bare prints the text each continuation points at', () => {
   assert.match(listed.stdout, /What each continuation points at:/);
   assert.match(listed.stdout, /docs\/note\.md:1 :1 \(continuing src\/thing\.js\): src\/thing\.js:1 -> /);
 });
+
+test('--base fails a continuation this branch moved, and names the address it should have', () => {
+  // The row cites line 10, which carries `doTheThing` at the merge-base. The branch then inserts three
+  // lines above it, so the number now points at filler and the branch is the reason. A full-tree check
+  // cannot see this: the tree is consistent with itself, and the row names an identifier the file
+  // still contains, so every other rule stays quiet.
+  const root = fixture({
+    docs: { 'note.md': 'The rule lives in `src/thing.js`, in `doTheThing` at `:10`.\n' },
+    baseline: '# empty\n',
+    git: true
+  });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  const base = git('rev-parse', 'HEAD').trim();
+  const thing = path.join(root, 'src', 'thing.js');
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'insert above the cited line');
+  const clean = run(root);
+  assert.equal(clean.code, 0, clean.stderr);
+  const { code, stderr } = run(root, ['--base', base]);
+  assert.equal(code, 1);
+  assert.match(stderr, /:10 \(continuing src\/thing\.js\): correct at [0-9a-f]{7,}/);
+  assert.match(stderr, /this branch inserted 3 lines at or above it/);
+  assert.match(stderr, /The line it names is src\/thing\.js:13/);
+});
