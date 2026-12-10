@@ -1597,14 +1597,14 @@ export class MemoryLedgerStore {
   async ensureUser(input) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync(input);
-      return { user: { ...user }, wallet: { ...wallet } };
+      return { user: this._publicUser(user), wallet: { ...wallet } };
     });
   }
 
   async getUserGateState(uid) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
-      return { user: { ...user }, wallet: { ...wallet } };
+      return { user: this._publicUser(user), wallet: { ...wallet } };
     });
   }
 
@@ -1616,7 +1616,7 @@ export class MemoryLedgerStore {
       const user = this.users.get(safeUid);
       if (!user) return null;
       const wallet = this.wallets.get(safeUid) || null;
-      return { user: { ...user }, wallet: wallet ? { ...wallet } : null };
+      return { user: this._publicUser(user), wallet: wallet ? { ...wallet } : null };
     });
   }
 
@@ -1697,7 +1697,7 @@ export class MemoryLedgerStore {
       } else {
         assertAccountActive(user);
       }
-      return { user: { ...user }, wallet: { ...wallet } };
+      return { user: this._publicUser(user), wallet: { ...wallet } };
     });
   }
 
@@ -1976,7 +1976,7 @@ export class MemoryLedgerStore {
           timestamp: e.createdAtMs
         }));
       return {
-        user: { ...user },
+        user: this._publicUser(user),
         wallet: { ...wallet },
         // The same number createPayoutRequest checks before it accepts a request: earnings that
         // have finished the settlement hold. The buckets alone include earnings that are still
@@ -2726,7 +2726,7 @@ export class MemoryLedgerStore {
         targetId: uid,
         details: { agencyName: user.agencyName, subAgentUid: user.subAgentUid || null, agentCode: String(agentCode || '') || null, agentCodeOutcome }
       });
-      return { user: { ...user }, agentCodeOutcome };
+      return { user: this._publicUser(user), agentCodeOutcome };
     });
   }
 
@@ -3201,7 +3201,7 @@ export class MemoryLedgerStore {
         details: { decision: normalized, reason: sub.rejectionReason }
       });
 
-      return { submission: { ...sub }, user: { ...user } };
+      return { submission: { ...sub }, user: this._publicUser(user) };
     });
   }
 
@@ -3749,7 +3749,7 @@ export class MemoryLedgerStore {
         details: { previousStatus: prevStatus, status: normalized, reason: user.statusReason }
       });
 
-      return { user: { ...user } };
+      return { user: this._publicUser(user) };
     }
   }
 
@@ -3791,7 +3791,7 @@ export class MemoryLedgerStore {
         }
       });
 
-      return { user: { ...user } };
+      return { user: this._publicUser(user) };
     });
   }
 
@@ -3807,11 +3807,11 @@ export class MemoryLedgerStore {
       const normalized = resolveAdminRoleSync(adminRole);
       if (normalized === 'NONE') return { adopted: false, user: null };
       const { user } = this._ensureUserSync({ uid });
-      if (String(user.adminRole || 'NONE') !== 'NONE') return { adopted: false, user: { ...user } };
+      if (String(user.adminRole || 'NONE') !== 'NONE') return { adopted: false, user: this._publicUser(user) };
       // Once per account, and the audit row is the record. A role taken away later stays away:
       // restoring one is an admin action with a reviewer, not a side effect of a login.
       if (this.auditLogs.some((e) => e.action === 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' && e.targetId === uid)) {
-        return { adopted: false, user: { ...user } };
+        return { adopted: false, user: this._publicUser(user) };
       }
       user.adminRole = normalized;
       user.isAdmin = true;
@@ -3822,7 +3822,7 @@ export class MemoryLedgerStore {
         targetId: uid,
         details: { role: normalized, source, note: 'configuration bootstrap, not a reviewer action' }
       });
-      return { adopted: true, user: { ...user } };
+      return { adopted: true, user: this._publicUser(user) };
     });
   }
 
@@ -3951,7 +3951,7 @@ export class MemoryLedgerStore {
         }
       });
 
-      return { ...user };
+      return this._publicUser(user);
     });
   }
 
@@ -4021,7 +4021,7 @@ export class MemoryLedgerStore {
         .sort((a, b) => b.createdAtMs - a.createdAtMs)
         .map((r) => this._publicPayoutView(r));
       return {
-        user: { ...user },
+        user: this._publicUser(user),
         wallet: { ...wallet },
         subAgents,
         payouts
@@ -4708,6 +4708,18 @@ export class MemoryLedgerStore {
         pendingRefundRequests: pendingRefunds.length
       };
     });
+  }
+
+  /**
+   * The user as the rest of the system reads it.
+   *
+   * The memory store keeps the account as a plain object, so a deleted account used to leave here
+   * with `status: 'ACTIVE'` and `deletedAt` set - the same lie the Postgres mapper told. The deleted
+   * flag is the record; the status is derived from it in one place rather than written beside it,
+   * so a deletion cannot leave the two disagreeing.
+   */
+  _publicUser(user) {
+    return { ...user, status: user.deletedAt ? 'DELETED' : (user.status || 'ACTIVE') };
   }
 
   async deleteUserAccount({ uid }) {
@@ -5844,6 +5856,11 @@ export class PostgresLedgerStore {
       // NONE produced an object whose boolean said admin and whose role said none.
       isAdmin: adminRole !== 'NONE',
       adminRole,
+      // Deletion only sets `deleted_at`: `users.status` is CHECK (ACTIVE, SUSPENDED, BANNED), so a
+      // deleted account read ACTIVE from here while the Firestore document said DELETED, and every
+      // consumer of this field - the revocation retry, the admin screens, the client gate - was told
+      // the account was fine. The flag is the record and the status is derived from it, so the two
+      // cannot disagree and no migration has to rewrite a row.
       status: r.status || 'ACTIVE',
       statusReason: r.status_reason || null,
       accessRevokePendingMs: r.access_revoke_pending_ms == null ? null : Number(r.access_revoke_pending_ms),
