@@ -56,6 +56,7 @@ for (const [label, makeStore] of [
     const store = await makeStore();
     const sender = await fundedSender(store);
     const host = await adult(store, uid('gb'));
+    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: host, status: 'BANNED', reason: 'policy' });
     const before = await balanceOf(store, sender);
 
@@ -72,6 +73,7 @@ for (const [label, makeStore] of [
     const store = await makeStore();
     const sender = await fundedSender(store);
     const host = await adult(store, uid('gs2'));
+    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: host, status: 'SUSPENDED', reason: 'review' });
 
     await assert.rejects(

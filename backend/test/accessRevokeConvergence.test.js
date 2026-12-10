@@ -216,6 +216,9 @@ test('the flag survives a restart: a second process over the same database lands
     await runMigrations(pool);
     const first = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test' } });
     await first.ensureUser({ uid: 'target_1', displayName: 'Target', email: 't@huh.app' });
+    // The reviewer is created here, not by the status change: a status change reads its reviewer
+    // and refuses an unknown one, so a test that leaned on the old ensure was leaning on the defect.
+    await first.ensureUser({ uid: 'admin_1', displayName: 'Admin', email: 'admin@huh.app' });
     await first.setUserStatus({ reviewerUid: 'admin_1', targetUid: 'target_1', status: 'BANNED', reason: 'abuse' });
     // What the ban's failed Firestore write left behind.
     await first.markAccessRevokePending({ uid: 'target_1', atMs: Date.now() });

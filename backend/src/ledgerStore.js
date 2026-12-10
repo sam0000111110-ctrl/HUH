@@ -4481,7 +4481,12 @@ export class MemoryLedgerStore {
   _applyUserStatusSync({ reviewerUid, targetUid, status, reason = '' }) {
     {
       const { user } = this._ensureUserSync({ uid: targetUid });
-      const { user: reviewer } = this._ensureUserSync({ uid: reviewerUid });
+      // Read, never create: a status change is not how an account is born, and the reviewer it
+      // named could not have been one. The automatic report threshold is not a person, so it
+      // resolves to a reviewer with no authority instead of to a row.
+      const reviewer = isSystemReviewer(reviewerUid)
+        ? { uid: String(reviewerUid).trim(), adminRole: 'NONE' }
+        : requireUserRow(this.users, reviewerUid);
       assertCanChangeUserStatus({
         reviewerUid,
         reviewerAdminRole: reviewer.adminRole,
@@ -4503,7 +4508,15 @@ export class MemoryLedgerStore {
         actorUid: reviewerUid,
         action: 'USER_STATUS_UPDATED',
         targetId: targetUid,
-        details: { previousStatus: prevStatus, status: normalized, reason: user.statusReason }
+        // `actorKind: 'SYSTEM'` is the machine's own mark on its own row. The uid already reads as
+        // one and the reason says AUTO_REPORT_THRESHOLD, but a reader who opens the trail months
+        // later should not have to know the naming convention to see that no person did this.
+        details: {
+          previousStatus: prevStatus,
+          status: normalized,
+          reason: user.statusReason,
+          ...(isSystemReviewer(reviewerUid) ? { actorKind: 'SYSTEM' } : {})
+        }
       });
 
       return { user: this._publicUser(user) };
@@ -10281,7 +10294,11 @@ export class PostgresLedgerStore {
   async _applyUserStatusTx(c, { reviewerUid, targetUid, status, reason = '' }) {
     {
       const { user } = await this._ensureUserTx(c, { uid: targetUid });
-      const { user: reviewer } = await this._ensureUserTx(c, { uid: reviewerUid });
+      // Same rule as the memory store: the reviewer is read, and only a named system actor - which
+      // has no account by design - is answered without a row.
+      const reviewer = isSystemReviewer(reviewerUid)
+        ? { uid: String(reviewerUid).trim(), adminRole: 'NONE' }
+        : this._mapUser(await requireUserRowTx(c, reviewerUid));
       assertCanChangeUserStatus({
         reviewerUid,
         reviewerAdminRole: reviewer.adminRole,
@@ -10308,7 +10325,13 @@ export class PostgresLedgerStore {
       );
       await c.query(
         `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'USER_STATUS_UPDATED',$2,$3)`,
-        [reviewerUid, targetUid, JSON.stringify({ previousStatus: prevStatus, status: normalized, reason: nextReason })]
+        [reviewerUid, targetUid, JSON.stringify({
+          previousStatus: prevStatus,
+          status: normalized,
+          reason: nextReason,
+          // Same mark as the memory store: an automatic ban says so in the row itself.
+          ...(isSystemReviewer(reviewerUid) ? { actorKind: 'SYSTEM' } : {})
+        })]
       );
       return { user: this._mapUser(res.rows[0]) };
     }
@@ -12465,6 +12488,15 @@ function adminTargetRow(store, uid) {
  * first touch, which is why that one is resolved by `adminTargetRow` and created in the write
  * phase - but a reviewer is never something this call brings into existence.
  */
+// The one actor a status change may name without an account: the automatic report threshold bans a
+// target from a report count, not from a session. It is a closed set of one, so a caller cannot
+// invent a second name and skip the reviewer lookup with it.
+const SYSTEM_REVIEWERS = new Set(['system_report_threshold']);
+
+function isSystemReviewer(uid) {
+  return SYSTEM_REVIEWERS.has(String(uid || '').trim());
+}
+
 // The Postgres half of requireUserRow: the reviewer is the authenticated caller, and a call that
 // reads it must not bring it into existence. The twin used _ensureUserTx here, so the same refused
 // call answered FORBIDDEN_AGENCY_SCOPE on this store and wrote a users row that only the rollback

@@ -88,6 +88,7 @@ test('a private profile and a suspended account are never listed', async () => {
   await withCoins(store, 'private_1', 900);
   await withCoins(store, 'suspended_1', 800);
   store.users.get('private_1').profileVisibility = 'PRIVATE';
+  await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
   await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: 'suspended_1', status: 'SUSPENDED', reason: 'audit' });
 
   const board = await store.getCreatorLeaderboard({ limit: 20, viewerUid: 'private_1' });

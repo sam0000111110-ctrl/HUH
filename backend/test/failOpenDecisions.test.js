@@ -171,6 +171,8 @@ for (const [label, makeStore] of [
     const ranked = await store.getCreatorLeaderboard({ limit: 20, viewerUid: account });
     assert.ok(ranked.entries.some((e) => e.uid === account), 'the account starts ranked');
 
+    // The reviewer is read, not created: the status change names an account that exists.
+    await store.ensureUser({ uid: 'audit_admin', displayName: 'audit' });
     await store.setUserStatus({ reviewerUid: 'audit_admin', targetUid: account, status: 'SUSPENDED', reason: 'test' });
     const after = await store.getCreatorLeaderboard({ limit: 20, viewerUid: account });
     assert.ok(!after.entries.some((e) => e.uid === account), 'a suspended account keeps no position');

@@ -968,6 +968,8 @@ test('WP-4 PostgresLedgerStore SQL parity: underage device lock, user status, ho
   assert.equal(reviewedHost.user.isHost, true);
 
   // Status update + moderation sample in PG
+  // The reviewer is read, not created: a status change by an account that does not exist is refused.
+  await pgStore.ensureUser({ uid: 'mod_admin', displayName: 'mod_admin' });
   const susp = await pgStore.setUserStatus({ reviewerUid: 'mod_admin', targetUid: 'pg_host_1', status: 'SUSPENDED', reason: 'اختبار' });
   assert.equal(susp.user.status, 'SUSPENDED');
 
