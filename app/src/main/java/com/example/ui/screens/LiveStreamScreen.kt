@@ -97,6 +97,7 @@ import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
 import com.example.data.model.LiveStreamRoom
+import com.example.calls.LiveConnectionState
 import com.example.data.model.StreamMessage
 import com.example.data.model.StreamViewer
 import com.example.data.model.effectiveAdminRole
@@ -189,6 +190,8 @@ fun LiveStreamScreen(
             localVideoTrack = livekitLocalTrack,
             remoteVideoTrack = livekitRemoteTrack,
             liveKitEngine = viewModel.callLiveKitEngine,
+            connectionState = connectionState,
+            onRetryConnection = { viewModel.retryStreamConnection() },
             onToggleMute = { muted -> viewModel.setBroadcastMuted(muted) },
             onToggleVideo = { enabled -> viewModel.setBroadcastVideoEnabled(enabled) },
             onSwitchCamera = { front -> viewModel.switchBroadcastCamera(front) },
@@ -275,6 +278,16 @@ fun LiveRoomViewer(
     localVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     remoteVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     liveKitEngine: com.example.calls.CallLiveKitEngine? = null,
+    /**
+     * The engine's connection state, passed in by the screen that reads it from the view model.
+     *
+     * Required rather than defaulted: a caller that forgets it would render "connecting" over a
+     * dead room, which is the bug this whole card exists to remove. The viewer does not reach for
+     * a view model of its own - it is given the state, and the card renders what it is given.
+     */
+    connectionState: LiveConnectionState,
+    /** The way back, owned by the screen because the engine is reached through the view model. */
+    onRetryConnection: () -> Unit,
     onToggleMute: (Boolean) -> Unit = {},
     onToggleVideo: (Boolean) -> Unit = {},
     onSwitchCamera: (Boolean) -> Unit = {},
@@ -349,7 +362,7 @@ fun LiveRoomViewer(
                 // this screen's own idea of whether a stream should be up.
                 StreamConnectionCard(
                     state = connectionState,
-                    onRetry = { viewModel.retryStreamConnection() },
+                    onRetry = onRetryConnection,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }

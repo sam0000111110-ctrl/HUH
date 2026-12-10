@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.calls.LiveConnectionState
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.UserProfile
@@ -264,6 +265,8 @@ class Wp4IdentityRbacModerationTest {
                     gifts = emptyList(),
                     isHost = true,
                     showEmergencyStop = true,
+                    connectionState = LiveConnectionState.Idle,
+                    onRetryConnection = {},
                     onEmergencyStop = { reason -> stoppedReason = reason },
                     onClose = {},
                     onSendMessage = {},
