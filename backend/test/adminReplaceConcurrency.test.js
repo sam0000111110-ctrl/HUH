@@ -11,9 +11,14 @@
 // can only wait on the rows the other save deleted, and the rows the other save inserted are
 // invisible to it, so without a lock it inserts the same keys. With the lock it waits, then writes
 // its own rows. Remove the LOCK line and each test fails every run.
+//
+// The wait for the replace to reach the server is read from pg_stat_activity, not a fixed sleep: a
+// sleep long enough on an idle machine lets the held transaction commit first on a loaded runner,
+// and then the DELETE finds ordinary committed rows and the test passes with the LOCK line removed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
+import { waitUntilReplaceIsBlocked } from './helpers/lockBarrier.js';
 
 const SKIP = pgSkipReason();
 
@@ -66,7 +71,7 @@ test('two concurrent rank-tier replaces leave one of the two sets, not a rejecti
     }
 
     const replace = store.setRankTiers(mine, { actorUid: 'admin_b' });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await waitUntilReplaceIsBlocked(pool, 'rank_tiers', replace, held.processID);
     await held.query('COMMIT');
     const settled = await Promise.allSettled([replace]);
     // A deadlock or serialization failure is retried by the store; a primary-key violation is not,
@@ -103,7 +108,7 @@ test('two concurrent badge-level replaces leave one of the two sets, not a rejec
     }
 
     const replace = store.updateBadgeLevels({ reviewerUid: 'admin_b', levels: mine });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await waitUntilReplaceIsBlocked(pool, 'badge_levels', replace, held.processID);
     await held.query('COMMIT');
     const settled = await Promise.allSettled([replace]);
     if (settled[0].status === 'rejected') throw settled[0].reason;
