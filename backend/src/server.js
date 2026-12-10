@@ -4934,7 +4934,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const httpTimeouts = applyHttpTimeouts(server, env);
 
   server.listen(port, () => {
-    console.log(`[ayer-calls-backend] Listening on port ${port}`);
+    // PORT=0 asks the OS for a free port. Log the port that was actually bound, not the one that was
+    // asked for, so a caller that passed 0 can find the server.
+    console.log(`[ayer-calls-backend] Listening on port ${server.address()?.port ?? port}`);
   });
 
   const shutdown = (signal) => {
