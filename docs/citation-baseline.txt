@@ -11,7 +11,6 @@ docs/CACHE_AND_MONEY.md|server.js:851|GATE_CACHE_TTL_MS,freshGate
 docs/DEPLOY_RUNBOOK.md|app/build.gradle.kts:18|BuildConfig,CALL_BACKEND_URL
 docs/DEPLOY_RUNBOOK.md|backend/sql/schema.sql:534|MEDIA_QUOTA,MODERATION_REPORTS_PER_DAY,PENDING_REVIEW,countReporterReportsToday,moderation_reports_open_media_quota_idx,pool,query,target_user_id
 docs/DEPLOY_RUNBOOK.md|backend/src/server.js:3143-3156|ADMIN_REAUTH_MAX_AGE_SECONDS,FINANCE_ADMIN,auth_time,reauth,token
-docs/DEPLOY_RUNBOOK.md|backend/src/server.js:4330|process,validateProductionEnv
 docs/DESIGN_SCALE_OUT.md|callEngine.js:95|calls,this
 docs/DESIGN_SCALE_OUT.md|server.js:2314|callEngine,tickBilling
 docs/DESIGN_SCALE_OUT.md|server.js:2326|callId,call_,minuteIndex

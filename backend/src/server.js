@@ -3662,6 +3662,16 @@ export function createCallServer({
           }
           const result = await activeLedger.processVoidedPurchase({
             purchaseToken: body.purchaseToken,
+            reason: body.reason || 'ADMIN_MANUAL_VOID',
+            // The audit row names the operator, not the buyer. This is the only caller with a
+            // person behind it: the Play webhook and the reconcile sweep pass nothing and stay
+            // 'system'.
+            actorUid: user.uid
+          });
+          logger.warn('security_event', {
+            event: 'ADMIN_VOIDED_PURCHASE',
+            actorUid: user.uid,
+            targetUid: result?.uid || null,
             reason: body.reason || 'ADMIN_MANUAL_VOID'
           });
           return sendJson(res, 200, result);

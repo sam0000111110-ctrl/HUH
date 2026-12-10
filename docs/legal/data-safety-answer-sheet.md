@@ -116,7 +116,7 @@ Precise or approximate location (no location permission in `app/src/main/Android
 
 - **Target audience**: 18 and over. Do not opt into child-directed or mixed audiences.
 - **Ads**: none.
-- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1838` and `:1936`), moderators act on reports (`backend/src/server.js:3670`), and live streams are checked automatically (`backend/src/server.js:2040`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
+- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1838` and `:1936`), moderators act on reports (`backend/src/server.js:3680`), and live streams are checked automatically (`backend/src/server.js:2040`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
 - **Financial features**: coins bought through Google Play and an optional subscription, both off unless switched on. No withdrawals, no loans, no crypto.
 - **Gambling**: none. Coins buy features and gifts; nothing in the app is decided by chance.
 - **Permissions and foreground services**: see `PLAY_CONSOLE_FACTS.md` and `content-rating-and-declarations.md`.
