@@ -555,7 +555,14 @@ open class AyerRepository(
         userDao.insertUser(
             cur.copy(
                 ageVerified = change.ageVerified ?: cur.ageVerified,
-                ageVerificationStatus = change.ageVerificationStatus ?: cur.ageVerificationStatus,
+                // The pair moves together here too: a change that turns verification off without
+                // naming a status cannot leave the row saying APPROVED beside a false flag, which
+                // is the pair the gate screen and the entry check then disagree about.
+                ageVerificationStatus = when {
+                    change.ageVerificationStatus != null -> change.ageVerificationStatus
+                    change.ageVerified == false -> "UNVERIFIED"
+                    else -> cur.ageVerificationStatus
+                },
                 underageLocked = change.underageLocked ?: cur.underageLocked,
                 statusReason = msg
             )
@@ -581,7 +588,15 @@ open class AyerRepository(
             dob = backendUser?.dob ?: current.dob,
             age = backendUser?.ageYears?.takeIf { it > 0 } ?: current.age,
             ageVerified = backendUser?.ageVerified ?: current.ageVerified,
-            ageVerificationStatus = backendUser?.ageVerificationStatus?.ifBlank { current.ageVerificationStatus } ?: current.ageVerificationStatus,
+            // The pair moves together here too: an answer that says nothing about verification
+            // says nothing about the status either, and a row left at `true` / "UNVERIFIED" is two
+            // fields disagreeing about the same fact. This is the third mapping of that pair - the
+            // document snapshot and the snapshot merge above already read it this way.
+            ageVerificationStatus = if (backendUser?.ageVerified == null) {
+                current.ageVerificationStatus
+            } else {
+                backendUser.ageVerificationStatus ?: current.ageVerificationStatus
+            },
             isAdmin = backendUser?.isAdmin ?: current.isAdmin,
             adminRole = backendUser?.adminRole?.ifBlank { current.adminRole } ?: current.adminRole,
             status = backendUser?.status?.ifBlank { current.status } ?: current.status,
@@ -680,8 +695,17 @@ open class AyerRepository(
                 totalAccumulatedPoints = remoteDoc.totalAccumulatedPoints,
                 totalPointsSpent = remoteDoc.totalPointsSpent,
                 lastDailyClaimTime = localExisting?.lastDailyClaimTime ?: 0L,
-                ageVerified = remoteDoc.ageVerified,
-                ageVerificationStatus = remoteDoc.ageVerificationStatus,
+                // Absence is not a denial: a document with no ageVerified leaves the row as it
+                // was, and a first sync with no previous row starts unverified.
+                ageVerified = remoteDoc.ageVerified ?: localExisting?.ageVerified ?: false,
+                // The pair moves together: a document that says nothing about verification says
+                // nothing about the status either, and a row left at `true` / "UNVERIFIED" is two
+                // fields disagreeing about the same fact.
+                ageVerificationStatus = if (remoteDoc.ageVerified == null) {
+                    localExisting?.ageVerificationStatus ?: "UNVERIFIED"
+                } else {
+                    remoteDoc.ageVerificationStatus ?: localExisting?.ageVerificationStatus ?: "UNVERIFIED"
+                },
                 dob = remoteDoc.dob,
                 acceptedTermsAt = remoteDoc.acceptedTermsAt?.toDate()?.time,
                 acceptedPrivacyAt = remoteDoc.acceptedPrivacyAt?.toDate()?.time,
@@ -806,8 +830,16 @@ open class AyerRepository(
                 dob = doc.dob ?: current.dob,
                 acceptedTermsAt = doc.acceptedTermsAt?.toDate()?.time ?: current.acceptedTermsAt,
                 acceptedPrivacyAt = doc.acceptedPrivacyAt?.toDate()?.time ?: current.acceptedPrivacyAt,
-                ageVerified = doc.ageVerified,
-                ageVerificationStatus = doc.ageVerificationStatus,
+                // Same rule as the status above: a document that says nothing about verification
+                // keeps what the row already knew. An explicit false still clears it.
+                ageVerified = doc.ageVerified ?: current.ageVerified,
+                // Same rule for the status beside it: no news about verification keeps the pair,
+                // an explicit false or true carries the status the document states.
+                ageVerificationStatus = if (doc.ageVerified == null) {
+                    current.ageVerificationStatus
+                } else {
+                    doc.ageVerificationStatus ?: current.ageVerificationStatus
+                },
                 isAdmin = doc.isAdmin,
                 adminRole = doc.adminRole.ifBlank { current.adminRole },
                 status = doc.status.ifBlank { current.status },

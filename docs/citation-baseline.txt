@@ -136,16 +136,9 @@ docs/RELEASE_BUILD_CONFIG.md|Models.kt:457|AgeVerificationSubmissionDoc,Firestor
 docs/RELEASE_DEVICE_CHECKS.md|backend/src/callEngine.js:36|CALL_RELIABILITY_STATE_MACHINE,MAX_DURATION_LIMIT,PEER_LEFT_TIMEOUT,callEngine,graceHangup,maxCallDurationMinutes,runSweeperTick,sweepCallState,sweepStaleCalls
 docs/RESTART_STATE.md|backend/src/server.js:318|DATA_FILE,call_alerts,call_completions,call_governance_config,call_sessions,getCallStoreAndHydrate
 docs/RESTART_STATE.md|realtimeEngine.js:36|matchQueue
-docs/account-deletion.md|AyerRepository.kt:1613|AyerRepository,AyerViewModel,deleteAccountPermanently
-docs/account-deletion.md|AyerRepository.kt:1616|platformApi
-docs/account-deletion.md|AyerRepository.kt:1626|FirebaseAuth,RecentLoginRequired,currentUser,delete
-docs/account-deletion.md|AyerViewModel.kt:1500|AyerRepository,AyerViewModel,deleteAccountPermanently
-docs/account-deletion.md|AyerViewModel.kt:1503|vm_account_deleted
-docs/account-deletion.md|FirestoreChatService.kt:1132|Result
 docs/account-deletion.md|UserProfileScreen.kt:781|deleteAccountPermanently,onDeleteAccount,viewModel
 docs/account-deletion.md|UserProfileSettingsCards.kt:571|btn_delete_account_action,up_delete_account
 docs/account-deletion.md|UserProfileSettingsCards.kt:639|up_delete_confirm_body,up_delete_confirm_title,up_delete_yes
-docs/account-deletion.md|firebaseAdminBridge.js:382|adminBridge,disableAndRevokeUser
 docs/call-reliability/FLAG_AUDIT.md|AyerFirebaseMessagingService.kt:69|CallPrewarm,startupSpeed
 docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:1967|CallPrewarm,startupSpeed
 docs/call-reliability/FLAG_AUDIT.md|AyerViewModel.kt:1998|graceHangup
