@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
+import { buildMinimalMp4, JPEG_1X1 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 import { resolveVideoConfig } from '../src/paidVideo.js';
@@ -30,7 +30,7 @@ function videoDoc(over = {}) {
   };
 }
 
-function start({ env = {}, docs = videoDoc(), meta = null } = {}) {
+function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) {
   const objectMeta = meta || { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: 12 * MB };
   const store = new Map(Object.entries(docs));
   const gets = [];
@@ -46,10 +46,17 @@ function start({ env = {}, docs = videoDoc(), meta = null } = {}) {
     tokenVerifier: async (t) => tokens[t] || null,
     firebaseAdminBridge: adminBridge,
     fetchImpl: async (url) => {
-      // The unlock route reads the rendition's bytes before it charges, so the fixture serves a
-      // real container: a video the delivery step could not hand over is refused before the money
-      // moves, and a fake object here would be answering "this is not a playable mp4".
-      if (String(url).includes('alt=media')) return new Response(buildMinimalMp4(), { status: 200 });
+      // The unlock route reads the object's bytes before it charges, so the fixture serves real
+      // bytes for both kinds: a video the delivery step could not hand over is refused before the
+      // money moves, and a fake object here would be answering "this is not a playable mp4". An
+      // image object gets an image, because serving a container for a `.jpg` made the image test
+      // below pass while it was delivering an mp4 under a photo's name.
+      if (String(url).includes('alt=media')) {
+        const served = serve
+          ? serve(String(url))
+          : (/\.(jpe?g|png)(\?|$)/i.test(decodeURIComponent(String(url))) ? JPEG_1X1 : buildMinimalMp4());
+        return new Response(served, { status: 200 });
+      }
       if (url.includes('storage.googleapis.com')) {
         const path = decodeURIComponent(url.split('/o/')[1] || '');
         gets.push(path);
@@ -207,11 +214,92 @@ test('over the length, size or type limits, or non-growing stages: refused befor
   }
 });
 
+test('a shaped document with no declared kind is held to the video rules', async () => {
+  // The population the name rule exists for: the four `_v{n}.mp4` tiers are there and the client
+  // never sent `mediaKind`. It is a video, and the price band and the duration cap have to follow the
+  // same answer the delivery gives - otherwise the delivery calls it a rendition while the validator
+  // calls it a photo, and a modified client sets the price and the length itself.
+  const shaped = (over = {}) => {
+    const docs = videoDoc(over);
+    delete docs[`private_chats/${CHAT_ID}/protected/${MSG}`].mediaKind;
+    return docs;
+  };
+
+  // Control: a legal price and a legal duration still deliver.
+  const legal = await start({ docs: shaped(), env: open });
+  try {
+    await fund(await legal.getLedger());
+    const r = await unlock(legal, 1);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(legal.deliveries.length, 1);
+  } finally { await legal.close(); }
+
+  // Above the band.
+  const dear = await start({ docs: shaped({ mediaPriceCoins: 900 }), env: open });
+  try {
+    await fund(await dear.getLedger());
+    const r = await unlock(dear, 1);
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.equal(r.json.error, 'VIDEO_PRICE_TOO_HIGH');
+    assert.equal(await balance(dear), 1000, 'nothing is charged for a price the band refuses');
+    assert.equal(dear.deliveries.length, 0);
+  } finally { await dear.close(); }
+
+  // Longer than the cap.
+  const long = await start({ docs: shaped({ mediaDurationMs: 120_000 }), env: open });
+  try {
+    await fund(await long.getLedger());
+    const r = await unlock(long, 1);
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.equal(r.json.error, 'VIDEO_TOO_LONG');
+    assert.equal(await balance(long), 1000, 'nothing is charged for a length the cap refuses');
+    assert.equal(long.deliveries.length, 0);
+  } finally { await long.close(); }
+});
+
+test('a photo cannot be sold by naming its object as a video', async () => {
+  // The route-level shape of the hole: `mediaKind` absent is a photo, `firestore.rules` allows it,
+  // and `storage.rules` pins the content type and the size but not the name - so a modified client
+  // uploads mp4 bytes as `<msgId>.mp4` and sells them at the photo price, past the video price
+  // band, the duration cap and the four-tier structure.
+  const objectPath = `paid_media/${CHAT_ID}/uidSeller1/${MSG}.mp4`;
+  const docs = { [`private_chats/${CHAT_ID}/protected/${MSG}`]: {
+    senderId: 'uidSeller1', participantIds: ['uidBuyer1', 'uidSeller1'],
+    mediaUri: `${BUCKET_URL}${encodeURIComponent(objectPath)}?alt=media&token=sellerTok`,
+    mediaStoragePath: objectPath, mediaPriceCoins: 40
+  } };
+  // mp4 bytes, an undeclared document, a name that says video and no tier list: refused before the
+  // charge, and nothing is copied.
+  const refused = await start({ docs, meta: { [objectPath]: 1000 } });
+  try {
+    await fund(await refused.getLedger());
+    const r = await unlock(refused, undefined);
+    assert.equal(r.status, 422, JSON.stringify(r.json));
+    assert.equal(r.json.reason, 'IMAGE_NOT_IMAGE');
+    assert.equal(await balance(refused), 1000, 'nothing is charged for bytes the gate refused');
+    assert.equal(refused.deliveries.length, 0);
+  } finally { await refused.close(); }
+
+  // A real photo that happens to be named `.mp4` is still a photo: charged once, delivered once.
+  const delivered = await start({ docs, meta: { [objectPath]: 1000 }, serve: () => JPEG_1X1 });
+  try {
+    await fund(await delivered.getLedger());
+    const r = await unlock(delivered, undefined);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(await balance(delivered), 960);
+    assert.equal(delivered.deliveries.length, 1);
+  } finally { await delivered.close(); }
+});
+
 test('images are unaffected by the video flags', async () => {
   const imageDocs = { [`private_chats/${CHAT_ID}/protected/${MSG}`]: {
     senderId: 'uidSeller1', participantIds: ['uidBuyer1', 'uidSeller1'],
     mediaUri: `${BUCKET_URL}x`, mediaStoragePath: `paid_media/${CHAT_ID}/uidSeller1/${MSG}.jpg`, mediaPriceCoins: 40
   } };
+  // The fixture serves bytes by the object's extension, so the object really has to be named as an
+  // image: a rename here would quietly serve a container to a photo and this test would stop
+  // testing an image without saying so.
+  assert.match(imageDocs[`private_chats/${CHAT_ID}/protected/${MSG}`].mediaStoragePath, /\.jpg$/);
   const srv = await start({ docs: imageDocs, meta: { [`paid_media/${CHAT_ID}/uidSeller1/${MSG}.jpg`]: 1000 } });
   try {
     await fund(await srv.getLedger());

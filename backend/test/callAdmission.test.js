@@ -22,13 +22,33 @@ test('admission control is off by default and changes nothing', () => {
   assert.equal(config.flags.admissionControl, false);
   assert.equal(config.admission.maxConcurrentCalls, 0);
   const engine = makeEngine();
-  for (let i = 0; i < 6; i++) start(engine, i);
+  const started = [];
+  for (let i = 0; i < 6; i++) started.push(start(engine, i));
+  // "Changes nothing" is a claim about six calls that were all admitted, so the six have to be
+  // counted. What the count buys is a named failure, not a new guard: with
+  // `this.calls.set(callId, record)` removed from `callEngine.js` this test fails either way, but
+  // without the count it fails on a TypeError reading `.status` of a record that was never stored,
+  // and with it, it fails on `calls.size === 6` and says what broke.
+  assert.equal(engine.calls.size, 6);
+  for (const { call } of started) {
+    assert.equal(engine.calls.get(call.callId).status, CALL_STATUS.DIALING);
+  }
 });
 
 test('flag on with no cap set admits everything', () => {
   const engine = makeEngine();
   engine.setAdmission({ enabled: true, maxConcurrentCalls: 0 });
-  for (let i = 0; i < 6; i++) start(engine, i);
+  const started = [];
+  for (let i = 0; i < 6; i++) started.push(start(engine, i));
+  // A cap of 0 means "no cap", not "a cap of zero": with the flag on and no cap, all six calls are
+  // admitted and all six are in progress. The count names the failure rather than adding a guard:
+  // with `this.calls.set(callId, record)` removed from `callEngine.js`, the in-progress count below
+  // already fails, and `calls.size === 6` fails beside it with the number to look at.
+  assert.equal(engine.calls.size, 6);
+  assert.equal(engine._inProgressCallCount(), 6);
+  for (const { call } of started) {
+    assert.equal(engine.calls.get(call.callId).status, CALL_STATUS.DIALING);
+  }
 });
 
 test('at the cap a new call is refused fast and nothing is created', () => {

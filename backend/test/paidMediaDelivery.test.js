@@ -121,6 +121,9 @@ test('a paid video rendition is still copied: there is no video codec here to re
     fetchImpl,
     mediaUri: '',
     mediaStoragePath: `${PAID_MEDIA_PREFIX}c1/u1/m2.mp4`,
+    // A rendition carries its four tier paths, and `paidVideo.js` is what says so: the delivery is
+    // told the answer, so the count lives in one file.
+    hasRenditionTiers: true,
     chatId: 'c1', sellerUid: 'u1', messageId: 'm2'
   });
   assert.equal(result.delivered, true);

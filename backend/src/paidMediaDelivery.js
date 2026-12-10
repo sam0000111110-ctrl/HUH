@@ -174,8 +174,18 @@ export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.
  * This is the single implementation: the delivery step and the pre-charge check both call it, so
  * the check cannot say yes to bytes the delivery then refuses.
  */
-export function deliverablePaidMediaBytes(bytes, { mediaKind = 'image' } = {}) {
-  const videoDocument = String(mediaKind || '').toLowerCase() === 'video';
+export function deliverablePaidMediaBytes(bytes, { mediaKind = '', mediaPath = '', hasRenditionTiers = false } = {}) {
+  // A document either declares its kind or declares nothing, and nothing means an image: every paid
+  // image leaves `mediaKind` absent and `firestore.rules` allows absent or exactly 'video'. So the
+  // object's name cannot promote a document that declared nothing - a modified client names mp4
+  // bytes `<msgId>.mp4` and sells them at the photo price, past the video price band, the duration
+  // cap and the four-tier structure. The name is checked against the one other thing a real
+  // rendition has, and that fact is the caller's: `hasRenditionTiers` is `paidVideo.js` answering
+  // whether the document carries the `_v1.._v4.mp4` paths a rendition must have. It is a shape and
+  // not a count, because a staged image reveal also has four tier paths.
+  const declared = String(mediaKind || '').toLowerCase();
+  const namedAsVideo = /\.(mp4|m4v|mov)$/i.test(String(mediaPath || ''));
+  const videoDocument = declared === 'video' || (declared === '' && namedAsVideo && hasRenditionTiers === true);
   const mediaType = sniffMediaType(bytes);
   if (videoDocument && mediaType !== 'mp4') {
     // A video document whose object is not a container at all. Falling through to the image branch
@@ -186,6 +196,20 @@ export function deliverablePaidMediaBytes(bytes, { mediaKind = 'image' } = {}) {
       'تعذر تسليم المحتوى لأن ملف الفيديو ليس فيديو صالحًا. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
       422,
       { reason: 'VIDEO_NOT_MP4' }
+    );
+  }
+  if (!videoDocument && mediaType === 'mp4') {
+    // The mirror of the refusal above, and the direction that was open: a document the app calls an
+    // image whose object is a container was copied to the buyer's delivered path as an mp4
+    // rendition, so the buyer paid for a photo and got a video, and the app renders it from the
+    // kind the document declares. The promise runs both ways - what the document says it is, the
+    // bytes have to be - so an image document gets the image vocabulary here, before the container
+    // walk, whether or not the container it found is well formed.
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأن الملف ليس صورة صالحة كما يعلن المستند. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      { reason: 'IMAGE_NOT_IMAGE' }
     );
   }
   if (mediaType === 'mp4') {
@@ -226,7 +250,7 @@ export function deliverablePaidMediaBytes(bytes, { mediaKind = 'image' } = {}) {
  * and takes no price: the caller runs it immediately before the charge, because the fetch is the
  * slowest thing in the route and a lock held across it would let one slow object stall other buyers.
  */
-export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '', chatId, sellerUid, mediaKind = 'image' }) {
+export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = globalThis.fetch, mediaUri, mediaStoragePath = '', chatId, sellerUid, mediaKind = '', hasRenditionTiers = false }) {
   const resolved = resolvePaidMediaObject({ mediaUri, mediaStoragePath });
   if (!resolved) return { checked: false };
   // The caller has already refused a path outside the seller's own folder for this chat with the
@@ -243,7 +267,7 @@ export async function assertPaidMediaDeliverable({ adminBridge, fetchImpl = glob
     if (err?.details?.status === 404) return { checked: false, missing: true };
     throw err;
   }
-  const { mediaType, bytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind });
+  const { mediaType, bytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind, mediaPath: resolved.objectPath, hasRenditionTiers });
   // The approved bytes go back with the answer, and the caller hands them to the delivery that
   // follows this charge. Reading the object twice would let a seller overwrite it in between
   // (`storage.rules` lets them update their own path at any time), so the buyer would be charged
@@ -267,9 +291,12 @@ export async function deliverPaidMediaToChat({
   sellerUid,
   messageId,
   objectSuffix = '',
-  // What the document claims to be. Only used to choose the words a refusal uses: a video document
-  // is never told its file "is not a valid image".
-  mediaKind = 'image',
+  // What the document claims to be, and the tier list a real rendition carries. Both decide which
+  // kind of document this is and therefore which words a refusal uses and which checks run: a video
+  // document is never told its file "is not a valid image", and an undeclared document is an image
+  // unless the name and the tiers together say otherwise.
+  mediaKind = '',
+  hasRenditionTiers = false,
   // The bytes the pre-charge check approved for this very charge. Present on every unlock the route
   // charges for, video included: the gate checks a video document through the same function this step
   // delivers through, so a video unlock arrives here with its bytes and is not read a second time.
@@ -328,7 +355,7 @@ export async function deliverPaidMediaToChat({
     const source = await readPaidMediaSource({ adminBridge, fetchImpl, bucket, objectPath });
     bucket = source.bucket;
     accessToken = source.accessToken;
-    ({ mediaType, bytes: deliverableBytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind }));
+    ({ mediaType, bytes: deliverableBytes } = deliverablePaidMediaBytes(source.bytes, { mediaKind, mediaPath: objectPath, hasRenditionTiers }));
   }
 
   if (mediaType === 'mp4') {
