@@ -1558,6 +1558,30 @@ export class MemoryLedgerStore {
    * in memory. The values are the same two the write path uses: the subscription view's `active`
    * and the stored badge level.
    */
+  /**
+   * Every account's status, paged. The backfill that writes `status` onto the user document walks
+   * this rather than writing a blanket ACTIVE: an account suspended before the field existed holds
+   * SUSPENDED here, and a blanket write would put the lie back that the field exists to remove.
+   */
+  async listUserStatuses({ limit = 500, offset = 0 } = {}) {
+    return this._withLock(() => {
+      const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
+      const page = uids.slice(Number(offset) || 0, (Number(offset) || 0) + (Number(limit) || 500));
+      return page.map((uid) => {
+        const user = this.users.get(uid) || {};
+        // The deleted state travels with the status. Deletion writes DELETED onto the document and
+        // leaves the ledger's column alone, because that column accepts three words and DELETED is
+        // not one of them - so a backfill reading only `status` would read a deleted account as
+        // ACTIVE and write that over the document.
+        return {
+          uid,
+          status: String(user.status || 'ACTIVE').toUpperCase(),
+          deletedAt: user.deletedAt ? Number(user.deletedAt) : null
+        };
+      });
+    });
+  }
+
   async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
     return this._withLock(() => {
       const uids = [...this.users.keys()].filter((uid) => uid !== PLATFORM_TREASURY_UID).sort();
@@ -6633,6 +6657,24 @@ export class PostgresLedgerStore {
   }
 
   /** Every account's two entitlement values, one page at a time, for the claims backfill. */
+  // Postgres twin of the memory store's listUserStatuses: the column carries a CHECK, so a row is
+  // always one of the three words the client parses.
+  async listUserStatuses({ limit = 500, offset = 0 } = {}) {
+    return this._withTx(async (c) => {
+      // `deleted_at` comes back rather than filtering the row out: the row is exactly the one whose
+      // document has to be repaired to DELETED, and the status column cannot say so.
+      const res = await c.query(
+        `SELECT uid, status, deleted_at FROM users WHERE uid <> $1 ORDER BY uid LIMIT $2 OFFSET $3`,
+        [PLATFORM_TREASURY_UID, Number(limit) || 500, Number(offset) || 0]
+      );
+      return res.rows.map((r) => ({
+        uid: r.uid,
+        status: String(r.status || 'ACTIVE').toUpperCase(),
+        deletedAt: r.deleted_at ? Number(r.deleted_at) : null
+      }));
+    });
+  }
+
   async listEntitlementSnapshot({ limit = 500, offset = 0 } = {}) {
     return this._withTx(async (c) => {
       const res = await c.query(

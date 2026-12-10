@@ -36,7 +36,7 @@ The order matters: steps 1 and 2 both run **before** step 3, so a failure at ste
 `DELETE /api/account` at `backend/src/server.js:1097` runs four things:
 
 1. `terminateAllUserRealtimeSessions` drops the user's live streams and calls.
-2. `activeLedger.deleteUserAccount` (`ledgerStore.js:5600` for Postgres, `:2734` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
+2. `activeLedger.deleteUserAccount` (`ledgerStore.js:9922` for Postgres, `:4751` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
 3. `adminBridge.disableAndRevokeUser` (`firebaseAdminBridge.js:382`) disables the Firebase Auth user and revokes refresh tokens. Failure is swallowed.
 4. `cleanupPaidMediaForDeletedUser` (`paidMediaRetention.js`): for every `protected` document whose `senderId` is the uid, deletes the Storage objects under `paid_media/` (the original plus every staged tier) and then the document. Copies already delivered to buyers under `delivered_paid/` stay, by design. Failure is swallowed.
 5. `cleanupContentForDeletedUser` (`contentRetention.js`), what the user wrote:

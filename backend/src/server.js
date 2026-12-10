@@ -406,6 +406,15 @@ export function createCallServer({
           path: `users/${uid}`,
           fieldPaths: ['accessRevokedAtMs', 'accessRevokedReason']
         });
+        // The status itself, in words, for the client. The mark above is what the rules compare
+        // against; this is what the app reads, and until now nothing ever wrote it, so a document
+        // that never mentioned a status was indistinguishable from one the server had not spoken
+        // about. Re-activation says ACTIVE explicitly rather than removing the field.
+        await adminBridge.setDocument({
+          path: `users/${uid}`,
+          fields: { status: 'ACTIVE' },
+          merge: true
+        });
         // Nothing is owed once the mark is gone. A re-activation whose clear failed has to leave the
         // flag behind too, or the mirror keeps a mark that nothing is owed for and no retry ever
         // clears it: the account stays out of its own private chats until some later status change.
@@ -420,7 +429,17 @@ export function createCallServer({
       // re-activation clears the field so nobody stays locked out.
       const written = await adminBridge.setDocument({
         path: `users/${uid}`,
-        fields: { accessRevokedAtMs: Date.now() + ACCESS_REVOKE_TOLERANCE_MS, accessRevokedReason: normalized },
+        fields: {
+          accessRevokedAtMs: Date.now() + ACCESS_REVOKE_TOLERANCE_MS,
+          accessRevokedReason: normalized,
+          // The same fact in the word the client parses. ACTIVE / SUSPENDED / BANNED are the values
+          // VALID_USER_STATUSES accepts and the ones the app's AccountStatus reads, so no client
+          // change is needed to interpret it. DELETED also arrives here, from the account-deletion
+          // path: the ledger's column is a CHECK over the three, and a deleted account keeps its old
+          // status there, so DELETED exists only on the document - which is why the retry above has
+          // to read the row's deletedAt rather than its status.
+          status: normalized
+        },
         merge: true
       });
       // The mirror is up to date again, so nothing is owed. Best effort: a failure here only means the
@@ -1281,7 +1300,11 @@ export function createCallServer({
         if (Date.now() - lastTry >= ACCESS_REVOKE_RETRY_MIN_MS) {
           accessRevokeRetryAt.set(gateState.user.uid, Date.now());
           metrics.inc('access_revocation_retries_total');
-          await markAccessRevoked(gateState.user.uid, gateState.user.status).catch(() => null);
+          // The ledger's status column cannot hold DELETED, so a deleted account's row still says
+          // ACTIVE. The retry has to carry the deletion's own word, or it repairs the document to
+          // ACTIVE and a device whose login survived the deletion shows the shell as active again.
+          const retryStatus = gateState.user.deletedAt ? 'DELETED' : gateState.user.status;
+          await markAccessRevoked(gateState.user.uid, retryStatus).catch(() => null);
         }
       }
 
