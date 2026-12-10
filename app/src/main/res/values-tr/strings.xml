@@ -617,6 +617,7 @@
     <string name="admq_badges_empty_body">Telefonla kayıtlı kullanıcıların adları, numaraları, yayın saatleri, izlenmeleri ve rozet seviyeleri burada görünür.</string>
     <string name="admq_no_badge">Rozet yok</string>
     <string name="admq_phone_line">Telefon: %1$s</string>
+    <string name="admq_phone_unverified">Doğrulanmamış</string>
     <string name="admq_broadcast_line">Yayın saatleri: %1$s • İzlenme: %2$s</string>
     <string name="admq_badge_levels_title">Yayın rozet seviyeleri (anında uygulanır, güncelleme gerekmez)</string>
     <string name="admq_badge_levels_body">Her seviye için gereken yayın saatlerini ve toplam izlenmeyi belirleyin. Eşikler artan olmalı.</string>

@@ -534,6 +534,10 @@ data class BadgeUserDto(
     val uid: String = "",
     val displayName: String = "",
     val phoneNumber: String = "",
+    // A number the client posted is stored with this false; only a number the token proved is true.
+    // Absent means typed, never verified.
+    val phoneVerified: Boolean = false,
+    val emailVerified: Boolean = false,
     val totalBroadcastSeconds: Long = 0,
     val totalViews: Long = 0,
     val currentLevel: Int = 0
