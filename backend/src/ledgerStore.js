@@ -4354,8 +4354,34 @@ export class MemoryLedgerStore {
     // agent's revenue and pay another.
     const attributed = Array.from(this.users.values())
       .filter((u) => this.agencyMemberships.get(u.uid)?.parentAgentUid === membership.uid);
+    const rawRate = membership.commissionPercent ?? membership.commission_percent;
+    // A membership with no rate has no commission figure. 0 is a number somebody could act on.
+    const rate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
+    // What the agent was actually credited, not what the rate would have paid on this month's
+    // revenue: the rate can change mid-month, a sale can be refunded, and a commission is skipped
+    // when the agent's account is gone. A dashboard that multiplied the current rate by the month's
+    // revenue showed an agent a number the ledger never paid them.
+    //
+    // This figure is read from the ledger and from nothing else, so it survives the roster: a host
+    // that moves to another agent leaves its commission entries behind, and those entries are still
+    // money this agent was paid. Computing it after the roster check made the card answer "no hosts"
+    // by also answering "no commission", which hid a paid figure on the one screen an owner
+    // reconciles the agency with.
+    let credited = 0;
+    let creditedCount = 0;
+    for (const e of this.ledger) {
+      if (e.uid !== membership.uid || e.entryType !== 'AGENT_COMMISSION') continue;
+      if (e.createdAtMs < monthStartMs) continue;
+      credited += Number(e.delta) || 0;
+      creditedCount += 1;
+    }
+    const agentCommissionEarned = creditedCount > 0 ? credited : null;
+    // The revenue base is the current roster, and there is no attribution history to read instead:
+    // a membership row carries one parent and no `from` date, so a host that moves mid-month takes
+    // its whole month with it. Recording the base on each commission entry is the fix, and it
+    // belongs with the attribution change that rewrites the split rather than here.
     if (attributed.length === 0) {
-      return { ...membership, hostsCount: null, monthlyRevenueCoins: null, agentCommissionEarned: null };
+      return { ...membership, commissionPercent: rate, hostsCount: null, monthlyRevenueCoins: null, agentCommissionEarned };
     }
     const hostUids = new Set(attributed.map((u) => u.uid));
     let revenue = 0;
@@ -4366,27 +4392,12 @@ export class MemoryLedgerStore {
           e.entryType !== 'WITHDRAWAL_REFUND' &&
           (e.bucket === 'HOST_EARNINGS' || e.bucket === 'AGENCY_EARNINGS')) revenue += e.delta;
     }
-    const rawRate = membership.commissionPercent ?? membership.commission_percent;
-    // A membership with no rate has no commission figure. 0 is a number somebody could act on.
-    const rate = rawRate === null || rawRate === undefined || rawRate === '' ? null : Number(rawRate);
-    // What the agent was actually credited, not what the rate would have paid on this month's
-    // revenue: the rate can change mid-month, a sale can be refunded, and a commission is skipped
-    // when the agent's account is gone. A dashboard that multiplied the current rate by the month's
-    // revenue showed an agent a number the ledger never paid them.
-    let credited = 0;
-    let creditedCount = 0;
-    for (const e of this.ledger) {
-      if (e.uid !== membership.uid || e.entryType !== 'AGENT_COMMISSION') continue;
-      if (e.createdAtMs < monthStartMs) continue;
-      credited += Number(e.delta) || 0;
-      creditedCount += 1;
-    }
     return {
       ...membership,
       commissionPercent: rate,
       hostsCount: attributed.length,
       monthlyRevenueCoins: revenue,
-      agentCommissionEarned: creditedCount > 0 ? credited : null
+      agentCommissionEarned
     };
   }
 
@@ -4406,6 +4417,13 @@ export class MemoryLedgerStore {
         user: this._publicUser(user),
         wallet: { ...wallet },
         subAgents,
+        // The hosts this account recruited itself, which the card list above never shows: it is the
+        // list of sub-agents, and a host attributed straight to the caller is not one. An agent whose
+        // whole book is its own hosts therefore saw an empty dashboard while the ledger paid it every
+        // gift those hosts received, so the same figures are answered for the caller too.
+        ownHosts: (({ hostsCount, monthlyRevenueCoins, agentCommissionEarned }) => ({ hostsCount, monthlyRevenueCoins, agentCommissionEarned }))(
+          this._subAgentFiguresSync({ uid, commissionPercent: null })
+        ),
         payouts
       };
     });
@@ -9869,15 +9887,20 @@ export class PostgresLedgerStore {
              AND l.created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            GROUP BY l.uid
          )
-         SELECT a.sub_agent_uid, COUNT(DISTINCT a.uid)::int AS hosts_count,
-                COALESCE(MAX(m.revenue), 0)::bigint AS revenue,
-                COALESCE(MAX(k.credited), 0)::bigint AS credited,
-                COALESCE(MAX(k.entries), 0)::int AS commission_entries
-         FROM attributed a
-         LEFT JOIN month_revenue m ON m.sub_agent_uid = a.sub_agent_uid
-         LEFT JOIN month_commission k ON k.sub_agent_uid = a.sub_agent_uid
-         GROUP BY a.sub_agent_uid`,
-        [subs.rows.map((r) => r.uid)]
+         SELECT s.uid AS sub_agent_uid, h.hosts_count,
+                COALESCE(m.revenue, 0)::bigint AS revenue,
+                COALESCE(k.credited, 0)::bigint AS credited,
+                COALESCE(k.entries, 0)::int AS commission_entries
+         FROM unnest($1::text[]) AS s(uid)
+         LEFT JOIN (
+           SELECT a.sub_agent_uid, COUNT(DISTINCT a.uid)::int AS hosts_count
+             FROM attributed a GROUP BY a.sub_agent_uid
+         ) h ON h.sub_agent_uid = s.uid
+         LEFT JOIN month_revenue m ON m.sub_agent_uid = s.uid
+         LEFT JOIN month_commission k ON k.sub_agent_uid = s.uid`,
+        // The caller is in the list on purpose: its own attributed hosts are the figures the card
+        // list cannot show, and one query answers both.
+        [[...subs.rows.map((r) => r.uid), uid]]
       );
       const bySubAgent = new Map(figures.rows.map((r) => [r.sub_agent_uid, r]));
       // A membership row with no rate has no commission figure: 0 would be a number somebody could
@@ -9893,24 +9916,10 @@ export class PostgresLedgerStore {
         wallet,
         subAgents: subs.rows.map((r) => {
           const f = bySubAgent.get(r.uid);
-          // No attributed host means no figure. Sending 0 would read as "computed, and it is zero".
-          if (!f) {
-            return {
-              id: r.uid,
-              uid: r.uid,
-              name: r.display_name || r.uid,
-              country: r.country || '',
-              agencyId: r.agency_id,
-              parentAgentUid: r.parent_agent_uid,
-              commissionPercent: rateOf(r),
-              hostsCount: null,
-              monthlyRevenueCoins: null,
-              agentCommissionEarned: null,
-              status: 'نشط'
-            };
-          }
-          const revenue = Number(f.revenue || 0);
-          const rate = rateOf(r);
+          // A sub-agent with no attributed host has no revenue base: 0 would read as "computed, and
+          // it is zero". The commission is a different question and is answered from the ledger
+          // whatever the roster says - see the memory twin for why.
+          const hasHosts = Boolean(f) && f.hosts_count !== null && f.hosts_count !== undefined;
           return {
             id: r.uid,
             uid: r.uid,
@@ -9918,13 +9927,24 @@ export class PostgresLedgerStore {
             country: r.country || '',
             agencyId: r.agency_id,
             parentAgentUid: r.parent_agent_uid,
-            commissionPercent: rate,
-            hostsCount: Number(f.hosts_count || 0),
-            monthlyRevenueCoins: revenue,
-            agentCommissionEarned: Number(f.commission_entries || 0) > 0 ? Number(f.credited || 0) : null,
+            commissionPercent: rateOf(r),
+            hostsCount: hasHosts ? Number(f.hosts_count) : null,
+            monthlyRevenueCoins: hasHosts ? Number(f.revenue || 0) : null,
+            agentCommissionEarned: Number(f?.commission_entries || 0) > 0 ? Number(f.credited || 0) : null,
             status: 'نشط'
           };
         }),
+        // The hosts this account recruited itself: the same figures, for the same reason as the
+        // memory twin.
+        ownHosts: (() => {
+          const f = bySubAgent.get(uid);
+          const hasHosts = Boolean(f) && f.hosts_count !== null && f.hosts_count !== undefined;
+          return {
+            hostsCount: hasHosts ? Number(f.hosts_count) : null,
+            monthlyRevenueCoins: hasHosts ? Number(f.revenue || 0) : null,
+            agentCommissionEarned: Number(f?.commission_entries || 0) > 0 ? Number(f.credited || 0) : null
+          };
+        })(),
         payouts: payouts.rows.map((r) => this._mapPayoutRequest(r))
       };
     });
