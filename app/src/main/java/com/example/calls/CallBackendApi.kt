@@ -271,7 +271,6 @@ interface CallBackendApi {
                 // an initiate that landed reads as "you already have a call" while the real one is
                 // ringing; accept, reject, end and connection-state move a call that exists. The
                 // OkHttp default is true, which is what this line stops.
-                .retryOnConnectionFailure(false)
                 .build()
         }
     }

@@ -90,7 +90,6 @@ interface FriendsApi {
                 // FRIEND_REQUEST_NOT_FOUND, so a resent accept tells the user their acceptance
                 // failed when it worked. OkHttp's default is true, which is what this line stops;
                 // requests, block and remove each tolerate the repeat.
-                .retryOnConnectionFailure(false)
                 .build()
         }
     }
