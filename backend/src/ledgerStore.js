@@ -1397,7 +1397,7 @@ export class MemoryLedgerStore {
     });
   }
 
-  _recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = true }) {
+  _recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = false }) {
     const sender = this.users.get(senderUid);
     const recipient = this.users.get(recipientUid);
     const event = {
@@ -3651,13 +3651,17 @@ export class MemoryLedgerStore {
       if (!allowMediaUnlock) {
         this._recordActivitySync({ uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
         this._recordActivitySync({ uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
+        // Named, because the parameter default is private: a gift the sender sent with no visibility
+        // asked for is a public gift, and that has to be said here rather than left to a default that
+        // now leans the other way.
         this._recordGiftEventSync({
           senderUid,
           recipientUid,
           giftId: catalogGift.giftId,
           giftName: authoritativeGiftName,
           coinsCost: cost,
-          streamId
+          streamId,
+          isPublic: true
         });
       }
 
@@ -9518,8 +9522,11 @@ export class PostgresLedgerStore {
         await this._recordActivityTx(c, { uid: senderUid, activityType: 'GIFT_SENT', count: 1 });
         await this._recordActivityTx(c, { uid: recipientUid, activityType: 'GIFT_RECEIVED', count: 1 });
         await c.query(
-          `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          // The visibility column is named with the value its default gave it until now, so this path
+          // keeps publishing exactly what it published before; the default moves to private, so a
+          // writer that forgets the column is private rather than public.
+          `INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, is_public)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [
             `gift_evt_${crypto.randomUUID()}`,
             senderUid,
@@ -9529,7 +9536,8 @@ export class PostgresLedgerStore {
             catalogGift.giftId,
             authoritativeGiftName,
             cost,
-            streamId
+            streamId,
+            true
           ]
         );
       }
