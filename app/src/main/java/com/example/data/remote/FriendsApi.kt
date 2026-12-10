@@ -85,6 +85,11 @@ interface FriendsApi {
                 .addInterceptor(appCheck)
                 .addInterceptor(logger)
                 .noticeRevokedSessions()
+                // Never resend a friend action on its own. Every route this interface carries is a
+                // POST that changes state - a request creates one, accept, block and remove flip
+                // one - so a resend either arrives twice or lands a transition the user has
+                // already moved past. OkHttp's default is true, which is what this line stops.
+                .retryOnConnectionFailure(false)
                 .build()
         }
     }
