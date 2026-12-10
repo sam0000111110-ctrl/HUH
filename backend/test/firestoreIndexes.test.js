@@ -153,6 +153,11 @@ function backendCollectionGroupQueries(sources = backendSources()) {
  */
 const COLLECTION_ID_EXCEPTIONS = [
   {
+    where: 'backend/src/server.js',
+    line: "collectionId: 'content_purge_queue',",
+    why: 'listDocuments over the purge queue with a field mask and no fieldPath: a listing of one small operator collection, served by the automatic indexes'
+  },
+  {
     where: 'backend/src/contentRetention.js',
     line: 'collectionId: failure.collectionId,',
     why: 'not a query: this writes the failed collection\'s name into a retry row so the scrub can finish later'
