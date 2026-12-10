@@ -145,7 +145,7 @@ class AyerDatabaseMigrationTest {
         assertTrue(
             "the migration test read its schemas from $root, which is not the committed " +
                 "app/schemas/$SCHEMA_DIR",
-            root.invariantSeparatorsPath.endsWith("app/schemas/$SCHEMA_DIR"),
+            root.invariantSeparatorsPath.endsWith("/app/schemas/$SCHEMA_DIR"),
         )
         assertTrue(
             "no Room schema JSON was found under $root; versions found: $versions",
@@ -198,15 +198,18 @@ class AyerDatabaseMigrationTest {
             val actual = columns(db, table)
             assertTrue("$context: table $table is missing after the migration", actual.isNotEmpty())
 
+            val declared = entity.getJSONArray("fields").objects()
+                .map { it.getString("columnName") }
+                .toSet()
             for (field in entity.getJSONArray("fields").objects()) {
                 val column = field.getString("columnName")
                 val found = actual[column]
                     ?: throw AssertionError(
                         "$context: column $table.$column is missing after the migration; " +
-                            "the schema under ${schemaRoot()} declares " +
-                            "${entity.getJSONArray("fields").objects().map { it.getString("columnName") }} " +
-                            "and the migrated database has ${actual.keys}. A schema file rewritten " +
-                            "by the build against an unchanged @Database version reads exactly like this",
+                            "declared but absent: ${declared - actual.keys}; " +
+                            "present but undeclared: ${actual.keys - declared}. " +
+                            "A schema file rewritten by the build against an unchanged " +
+                            "@Database version reads exactly like this",
                     )
                 assertEquals(
                     "$context: column $table.$column has the wrong type",
