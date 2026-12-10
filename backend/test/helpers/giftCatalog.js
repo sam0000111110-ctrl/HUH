@@ -19,3 +19,11 @@ export const SHIPPED_GIFT_IDS = DEFAULT_GIFT_CATALOG.map((g) => g.giftId);
 export async function restoreShippedGiftCatalog(store, actorUid = 'test_restore_shipped_catalog') {
   await store.replaceGiftCatalog(DEFAULT_GIFT_CATALOG, { actorUid });
 }
+
+// What a green job does and does not prove about this: the parity test in streamGiftTotals also sets
+// the catalog at its start, so the job would be green even if the restore in
+// giftCatalogReplaceGuard were deleted. CI proves the guard's cases and the parity case pass in the
+// order the job runs them, which is the thing that was broken. The restore itself is proved on one
+// database by hand: run the guard, query gift_catalog and see the shipped six, then run the parity
+// test behind it. Remove either half and the same sequence leaves four ids and the parity test dies
+// on gift_heart.
