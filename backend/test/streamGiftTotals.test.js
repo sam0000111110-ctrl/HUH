@@ -1,0 +1,208 @@
+// F8. `gift_events.stream_id` was written by every gift sent inside a room and read by nothing, so a
+// broadcast had no coin total that outlived it: the only number was the realtime engine's in-memory
+// `diamondsReceived`, which starts at zero again after a restart and disappears with the room. The
+// public feed also stopped at 50 rows with no way past them, so a busy stream's feed just ended.
+//
+// What this pins: a per-stream total built from the rows the ledger wrote (coins, gifts, distinct
+// senders, top gifts, coins per recipient), a feed that can be filtered to one room and paged past
+// one page, and the two stores answering the same numbers for the same gifts.
+process.env.NODE_ENV = 'test';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MemoryLedgerStore, PostgresLedgerStore, MAX_GIFT_FEED_PAGE } from '../src/ledgerStore.js';
+
+const BASE_MS = Date.UTC(2026, 0, 10, 20, 0, 0);
+
+async function makeMemoryStore() {
+  const clock = { value: BASE_MS };
+  const store = new MemoryLedgerStore({ nowProvider: () => clock.value });
+  for (const uid of ['fan_1', 'fan_2', 'host_1', 'host_2']) {
+    await store.ensureUser({ uid, displayName: uid, email: `${uid}@huh.app` });
+    await store.submitAgeVerification({
+      uid, displayName: uid, email: `${uid}@huh.app`, dob: '1999-03-15',
+      acceptedTermsAt: 1000, acceptedPrivacyAt: 1000
+    });
+    await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+  }
+  for (const uid of ['fan_1', 'fan_2']) {
+    await store.creditPlayPurchase({
+      uid, packageId: `pkg_${uid}`, productId: 'ayer_coins_100', coinsCredited: 200000,
+      priceUsd: 800, purchaseToken: `pt_${uid}`
+    });
+  }
+  return { store, clock };
+}
+
+let seq = 0;
+async function gift(store, { senderUid = 'fan_1', recipientUid = 'host_1', giftId = 'gift_rose', streamId = null } = {}) {
+  seq += 1;
+  return store.sendGiftAtomic({
+    senderUid,
+    recipientUid,
+    giftId,
+    idempotencyKey: `stream_${seq}_${Math.random().toString(36).slice(2)}`,
+    streamId
+  });
+}
+
+test('a stream keeps its own coin total, built from the gifts filed against it', async () => {
+  const { store, clock } = await makeMemoryStore();
+  // The charge, not the catalog price: a rank discount means a gift can cost the sender less than
+  // the list price, and the total has to be the coins the ledger actually moved.
+  const rose = (await gift(store, { streamId: 'stream_a', giftId: 'gift_rose' })).coinsCost;
+  clock.value = BASE_MS + 1000;
+  const heart1 = (await gift(store, { streamId: 'stream_a', giftId: 'gift_heart' })).coinsCost;
+  clock.value = BASE_MS + 2000;
+  const heart2 = (await gift(store, { streamId: 'stream_a', giftId: 'gift_heart', senderUid: 'fan_2' })).coinsCost;
+  clock.value = BASE_MS + 3000;
+  const crown = (await gift(store, { streamId: 'stream_b', giftId: 'gift_crown' })).coinsCost;
+  clock.value = BASE_MS + 4000;
+  await gift(store, { giftId: 'gift_diamond' });                           // no room at all
+
+  const a = await store.getStreamGiftTotals({ streamId: 'stream_a' });
+  assert.equal(a.coinsTotal, rose + heart1 + heart2, 'coins of the gifts filed against this room, and only those');
+  assert.equal(a.giftCount, 3);
+  assert.equal(a.uniqueSenders, 2, 'fan_1 sent two of them');
+  assert.equal(a.firstGiftAtMs, BASE_MS);
+  assert.equal(a.lastGiftAtMs, BASE_MS + 2000);
+  assert.deepEqual(a.topGifts.map((g) => [g.giftId, g.count, g.coins]), [['gift_heart', 2, heart1 + heart2], ['gift_rose', 1, rose]]);
+  assert.deepEqual(a.recipients.map((r) => [r.uid, r.gifts, r.coins]), [['host_1', 3, rose + heart1 + heart2]]);
+
+  const b = await store.getStreamGiftTotals({ streamId: 'stream_b' });
+  assert.equal(b.coinsTotal, crown);
+  assert.equal(b.giftCount, 1);
+
+  const none = await store.getStreamGiftTotals({ streamId: 'stream_missing' });
+  assert.deepEqual(
+    [none.coinsTotal, none.giftCount, none.uniqueSenders, none.topGifts, none.recipients],
+    [0, 0, 0, [], []],
+    'a room with no gifts is zeroes, not null'
+  );
+});
+
+test('the total is not read off the display log, which is trimmed at 5000 rows', async () => {
+  const { store } = await makeMemoryStore();
+  await gift(store, { streamId: 'stream_a' });
+  await gift(store, { streamId: 'stream_a' });
+  // The trim drops the oldest display rows; the total has to survive it, or a long stream's own
+  // total shrinks as the stream goes on.
+  store.giftEvents.length = 0;
+  const a = await store.getStreamGiftTotals({ streamId: 'stream_a' });
+  assert.equal(a.coinsTotal, 10);
+  assert.equal(a.giftCount, 2);
+});
+
+test('the feed pages past one page, filtered to a room, with no row lost or repeated', async () => {
+  const { store, clock } = await makeMemoryStore();
+  for (let i = 0; i < 60; i += 1) {
+    clock.value = BASE_MS + i * 10;
+    await gift(store, { streamId: 'stream_a' });
+  }
+  clock.value = BASE_MS + 10000;
+  await gift(store, { streamId: 'stream_b' });
+
+  const first = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_a' });
+  assert.equal(first.gifts.length, 25, 'more than the old 50-row cap is reachable one page at a time');
+  assert.ok(first.nextCursor, 'a full page carries a cursor');
+  const second = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_a', before: first.nextCursor });
+  const third = await store.listGiftFeedPage({ limit: 25, streamId: 'stream_a', before: second.nextCursor });
+  assert.equal(second.gifts.length, 25);
+  assert.equal(third.gifts.length, 10);
+  assert.equal(third.nextCursor, null, 'the last page says there is nothing older');
+
+  const seen = [...first.gifts, ...second.gifts, ...third.gifts].map((g) => g.id);
+  assert.equal(seen.length, 60);
+  assert.equal(new Set(seen).size, 60, 'no gift is returned twice');
+  assert.ok([...first.gifts, ...second.gifts, ...third.gifts].every((g) => g.streamId === 'stream_a'));
+
+  // The page size is a page size now, not a ceiling: one page can be larger than the old 50.
+  const wide = await store.listGiftFeedPage({ limit: 60, streamId: 'stream_a' });
+  assert.equal(wide.gifts.length, 60);
+  assert.equal(wide.nextCursor, null);
+  const capped = await store.listGiftFeedPage({ limit: MAX_GIFT_FEED_PAGE + 500, streamId: 'stream_a' });
+  assert.equal(capped.gifts.length, 60, 'a page is still bounded, and asking for more just bounds it');
+});
+
+test('the host of a recorded broadcast session is answerable after the room is gone', async () => {
+  const { store } = await makeMemoryStore();
+  await store.recordBroadcastSession({
+    streamId: 'stream_a', hostUid: 'host_1', startedAtMs: BASE_MS, endedAtMs: BASE_MS + 600_000
+  });
+  assert.equal(await store.getBroadcastSessionHost({ streamId: 'stream_a' }), 'host_1');
+  assert.equal(await store.getBroadcastSessionHost({ streamId: 'stream_missing' }), null);
+});
+
+const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
+const skipPg = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
+
+test('postgres: the same gifts give the same totals and the same pages as the memory store', { skip: skipPg, timeout: 180_000 }, async () => {
+  const pg = (await import('pg')).default;
+  const { runMigrations } = await import('../src/migrator.js');
+  const name = `huh_stream_totals_${process.pid}_${Date.now().toString(36)}`;
+  const freshUrl = new URL(URL_DB);
+  freshUrl.pathname = `/${name}`;
+  let admin = null;
+  let pool = null;
+  try {
+    admin = new pg.Client({ connectionString: URL_DB });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE ${name}`);
+    await admin.end();
+    admin = null;
+    pool = new pg.Pool({ connectionString: freshUrl.toString(), max: 4 });
+    await runMigrations(pool);
+    const store = new PostgresLedgerStore({
+      pool,
+      env: { NODE_ENV: 'test', BANK_ENCRYPTION_KEY: 'k'.repeat(32), PAYOUT_SETTLEMENT_HOLD_HOURS: '0', FIRST_PURCHASE_BONUS_PERCENT: '0' }
+    });
+    const verify = async (uid) => {
+      await store.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1990-01-01', acceptedTermsAt: 1, acceptedPrivacyAt: 1 });
+      await store.reviewAgeVerification({ reviewerUid: 'admin_a', targetUid: uid, decision: 'APPROVED' });
+    };
+    for (const uid of ['fan_1', 'fan_2', 'host_1', 'host_2']) {
+      await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: uid, isHost: uid.startsWith('host') });
+      await verify(uid);
+    }
+    for (const uid of ['fan_1', 'fan_2']) {
+      await store.creditPlayPurchase({ uid, packageId: `pkg_${uid}`, productId: 'ayer_coins_100', coinsCredited: 200000, priceUsd: 800, purchaseToken: `pt_${uid}` });
+    }
+
+    // The index the two reads need. Without it both walk the table inside the request.
+    const idx = await pool.query(`SELECT indexname FROM pg_indexes WHERE tablename = 'gift_events'`);
+    assert.ok(
+      idx.rows.some((r) => r.indexname === 'idx_gift_events_stream'),
+      'migration 045 lands the (stream_id, created_at DESC) index'
+    );
+
+    const rose = (await gift(store, { streamId: 'pg_stream_a', giftId: 'gift_rose' })).coinsCost;
+    const heart1 = (await gift(store, { streamId: 'pg_stream_a', giftId: 'gift_heart' })).coinsCost;
+    const heart2 = (await gift(store, { streamId: 'pg_stream_a', giftId: 'gift_heart', senderUid: 'fan_2' })).coinsCost;
+    await gift(store, { streamId: 'pg_stream_b', giftId: 'gift_crown' });
+    await gift(store, { giftId: 'gift_diamond' });
+
+    const a = await store.getStreamGiftTotals({ streamId: 'pg_stream_a' });
+    assert.equal(a.coinsTotal, rose + heart1 + heart2);
+    assert.equal(a.giftCount, 3);
+    assert.equal(a.uniqueSenders, 2);
+    assert.deepEqual(a.topGifts.map((g) => [g.giftId, g.count, g.coins]), [['gift_heart', 2, heart1 + heart2], ['gift_rose', 1, rose]]);
+    assert.deepEqual(a.recipients.map((r) => [r.uid, r.gifts, r.coins]), [['host_1', 3, rose + heart1 + heart2]]);
+    assert.ok(a.firstGiftAtMs > 0 && a.lastGiftAtMs >= a.firstGiftAtMs);
+
+    for (let i = 0; i < 60; i += 1) {
+      await gift(store, { streamId: 'pg_page', giftId: 'gift_rose' });
+    }
+    const first = await store.listGiftFeedPage({ limit: 25, streamId: 'pg_page' });
+    const second = await store.listGiftFeedPage({ limit: 25, streamId: 'pg_page', before: first.nextCursor });
+    const third = await store.listGiftFeedPage({ limit: 25, streamId: 'pg_page', before: second.nextCursor });
+    assert.deepEqual([first.gifts.length, second.gifts.length, third.gifts.length], [25, 25, 10]);
+    assert.equal(third.nextCursor, null);
+    const seen = [...first.gifts, ...second.gifts, ...third.gifts].map((g) => g.id);
+    assert.equal(new Set(seen).size, 60, 'no gift is returned twice, including across equal timestamps');
+
+    await store.recordBroadcastSession({ streamId: 'pg_stream_a', hostUid: 'host_1', startedAtMs: Date.now() - 60_000, endedAtMs: Date.now() });
+    assert.equal(await store.getBroadcastSessionHost({ streamId: 'pg_stream_a' }), 'host_1');
+  } finally {
+    if (admin) await admin.end().catch(() => {});
+    if (pool) await pool.end().catch(() => {});
+  }
+});

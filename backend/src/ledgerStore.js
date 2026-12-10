@@ -107,6 +107,14 @@ function normalizePayoutHoldHours(value) {
 export const MAX_BADGE_LEVELS = 20;
 export const MAX_BROADCAST_SESSION_SECONDS = 12 * 60 * 60; // anti-abuse cap per single session
 export const MAX_SESSION_JOINS = 1_000_000;
+// One page of the public gift feed. The feed used to stop at 50 rows with no way past it, so a busy
+// stream's feed simply ended; the page size is a page size now, and the cursor walks back through
+// the rest.
+export const MAX_GIFT_FEED_PAGE = 100;
+// Memory store only: how many streams keep a gift aggregate. Postgres keeps the whole history; this
+// is the dev/test path, and an unbounded map would grow for the life of the process.
+export const MAX_TRACKED_STREAM_TOTALS = 2000;
+const TOP_GIFTS_IN_STREAM_TOTALS = 5;
 export const BADGE_ADMIN_USERS_LIMIT = 500;
 
 export const DEFAULT_BADGE_LEVELS = Object.freeze([
@@ -404,6 +412,26 @@ export const DEFAULT_ECONOMY_CONFIG = Object.freeze({
   // until an operator sets one.
   coinTransferCoinsPerUsd: null
 });
+
+/**
+ * A feed cursor names the last row of the page just read: `<createdAtMs>:<giftEventId>`. It is
+ * opaque to the client and echoed back as `nextCursor`. Anything unparseable reads as "start from
+ * the newest", which is what a first request sends anyway.
+ */
+function normalizeGiftFeedCursor(value) {
+  if (!value) return null;
+  if (typeof value === 'object') {
+    const at = Number(value.createdAtMs);
+    const id = String(value.id || '');
+    return Number.isFinite(at) && id ? { createdAtMs: at, id } : null;
+  }
+  const text = String(value);
+  const sep = text.indexOf(':');
+  if (sep <= 0) return null;
+  const at = Number(text.slice(0, sep));
+  const id = text.slice(sep + 1);
+  return Number.isFinite(at) && id ? { createdAtMs: at, id } : null;
+}
 
 function generateReferralCode(uid) {
   const hash = crypto.createHash('sha256').update(String(uid)).digest('hex').slice(0, 6).toUpperCase();
@@ -791,6 +819,12 @@ export class MemoryLedgerStore {
     // 5010 times, and Postgres counts the whole table, so the two stores disagreed by exactly the
     // trim. It counts every event, public or not, because `gift_events` has no visibility filter here.
     this.giftEventCountsByGiftId = new Map();
+    // streamId -> the gifts and coins a broadcast received, kept incrementally rather than read off
+    // `this.giftEvents`. `gift_events.stream_id` was written and never read: a stream's coins lived
+    // only in the realtime engine's in-memory counter, which starts at zero again after a restart
+    // and is gone once the room ends. This is the durable answer, and it is built the same way the
+    // two counters above are - outside the trim, because a stream's own log falls off it.
+    this.streamGiftTotals = new Map();
     this.rankTiers = DEFAULT_RANK_TIERS.map((t) => ({ ...t }));
     this.rankWeights = { ...DEFAULT_RANK_WEIGHTS };
     this.broadcasterStats = new Map(); // uid -> { totalBroadcastSeconds, totalViews, currentLevel }
@@ -1359,6 +1393,7 @@ export class MemoryLedgerStore {
     // Counted here too, outside the trim and for every gift whatever its visibility, because this is
     // what a catalog drop reports and what Postgres's `COUNT(*) ... GROUP BY gift_id` answers.
     this.giftEventCountsByGiftId.set(giftId, (this.giftEventCountsByGiftId.get(giftId) || 0) + 1);
+    if (streamId) this._addStreamGiftTotalsSync(String(streamId), event);
     return event;
   }
 
@@ -1379,12 +1414,118 @@ export class MemoryLedgerStore {
       .map(({ event }) => event);
   }
 
-  async listGiftFeed({ limit = 20 } = {}) {
+  _addStreamGiftTotalsSync(streamId, event) {
+    let agg = this.streamGiftTotals.get(streamId);
+    if (!agg) {
+      agg = {
+        streamId,
+        coinsTotal: 0,
+        giftCount: 0,
+        senders: new Set(),
+        byGift: new Map(),
+        byRecipient: new Map(),
+        firstGiftAtMs: null,
+        lastGiftAtMs: null
+      };
+      this.streamGiftTotals.set(streamId, agg);
+      if (this.streamGiftTotals.size > MAX_TRACKED_STREAM_TOTALS) {
+        // Least recently updated first out. A stream that is still taking gifts moves to the back
+        // below, so an active room is never the one evicted.
+        const oldest = this.streamGiftTotals.keys().next().value;
+        if (oldest !== streamId) this.streamGiftTotals.delete(oldest);
+      }
+    } else {
+      this.streamGiftTotals.delete(streamId);
+      this.streamGiftTotals.set(streamId, agg);
+    }
+    const coins = Number(event.coinsCost) || 0;
+    agg.coinsTotal += coins;
+    agg.giftCount += 1;
+    agg.senders.add(event.senderUid);
+    agg.firstGiftAtMs = agg.firstGiftAtMs === null ? event.createdAtMs : Math.min(agg.firstGiftAtMs, event.createdAtMs);
+    agg.lastGiftAtMs = agg.lastGiftAtMs === null ? event.createdAtMs : Math.max(agg.lastGiftAtMs, event.createdAtMs);
+    const gift = agg.byGift.get(event.giftId)
+      || { giftId: event.giftId, giftName: event.giftName || '', count: 0, coins: 0 };
+    gift.count += 1;
+    gift.coins += coins;
+    if (event.giftName) gift.giftName = event.giftName;
+    agg.byGift.set(event.giftId, gift);
+    const recipient = agg.byRecipient.get(event.recipientUid)
+      || { uid: event.recipientUid, name: event.recipientName || '', gifts: 0, coins: 0 };
+    recipient.gifts += 1;
+    recipient.coins += coins;
+    if (event.recipientName) recipient.name = event.recipientName;
+    agg.byRecipient.set(event.recipientUid, recipient);
+    return agg;
+  }
+
+  _streamGiftTotalsViewSync(streamId) {
+    const agg = this.streamGiftTotals.get(streamId);
+    if (!agg) {
+      return {
+        streamId,
+        coinsTotal: 0,
+        giftCount: 0,
+        uniqueSenders: 0,
+        firstGiftAtMs: null,
+        lastGiftAtMs: null,
+        topGifts: [],
+        recipients: []
+      };
+    }
+    return {
+      streamId,
+      coinsTotal: agg.coinsTotal,
+      giftCount: agg.giftCount,
+      uniqueSenders: agg.senders.size,
+      firstGiftAtMs: agg.firstGiftAtMs,
+      lastGiftAtMs: agg.lastGiftAtMs,
+      topGifts: [...agg.byGift.values()]
+        .sort((a, b) => (b.coins - a.coins) || (b.count - a.count) || a.giftId.localeCompare(b.giftId))
+        .slice(0, TOP_GIFTS_IN_STREAM_TOTALS)
+        .map((g) => ({ ...g })),
+      recipients: [...agg.byRecipient.values()]
+        .sort((a, b) => (b.coins - a.coins) || a.uid.localeCompare(b.uid))
+        .map((r) => ({ ...r }))
+    };
+  }
+
+  async getStreamGiftTotals({ streamId } = {}) {
+    const key = String(streamId || '').trim();
+    return this._withLock(() => this._streamGiftTotalsViewSync(key));
+  }
+
+  async getBroadcastSessionHost({ streamId } = {}) {
+    const key = String(streamId || '').trim();
+    return this._withLock(() => this.broadcastSessions.get(key)?.hostUid || null);
+  }
+
+  async listGiftFeedPage({ limit = 20, streamId = null, before = null } = {}) {
     return this._withLock(() => {
-      const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
-      return this._newestGiftEventsFirst(this.giftEvents.filter((e) => e.isPublic), safeLimit)
-        .map((e) => ({ ...e }));
+      const safeLimit = Math.max(1, Math.min(MAX_GIFT_FEED_PAGE, Number(limit) || 20));
+      const streamKey = String(streamId || '').trim();
+      const cursor = normalizeGiftFeedCursor(before);
+      const pool = this.giftEvents.filter((e) => e.isPublic && (!streamKey || e.streamId === streamKey));
+      const ordered = this._newestGiftEventsFirst(pool, pool.length);
+      // The cursor names the last row of the previous page. Continuing after that row rather than
+      // after its instant keeps ties whole: two gifts recorded in the same millisecond are paged,
+      // not skipped or repeated.
+      let rest = ordered;
+      if (cursor) {
+        const at = cursor.id ? ordered.findIndex((e) => e.id === cursor.id) : -1;
+        rest = at >= 0 ? ordered.slice(at + 1) : ordered.filter((e) => e.createdAtMs < cursor.createdAtMs);
+      }
+      const gifts = rest.slice(0, safeLimit).map((e) => ({ ...e }));
+      const nextCursor = rest.length > gifts.length
+        ? `${gifts[gifts.length - 1].createdAtMs}:${gifts[gifts.length - 1].id}`
+        : null;
+      return { gifts, nextCursor };
     });
+  }
+
+  async listGiftFeed({ limit = 20 } = {}) {
+    const page = await this.listGiftFeedPage({ limit });
+    return page.gifts;
   }
 
   /**
@@ -6857,15 +6998,24 @@ export class PostgresLedgerStore {
     });
   }
 
-  async listGiftFeed({ limit = 20 } = {}) {
-    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+  async listGiftFeedPage({ limit = 20, streamId = null, before = null } = {}) {
+    const safeLimit = Math.max(1, Math.min(MAX_GIFT_FEED_PAGE, Number(limit) || 20));
+    const streamKey = String(streamId || '').trim() || null;
+    const cursor = normalizeGiftFeedCursor(before);
     return this._withTx(async (c) => {
+      // One row over the page size, so the caller is told whether there is another page without a
+      // second count query. The cursor compares the whole (created_at, id) key, the same key the
+      // ORDER BY uses, so rows recorded in the same millisecond page cleanly.
       const res = await c.query(
         `SELECT id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, created_at
-         FROM gift_events WHERE is_public ORDER BY created_at DESC, id DESC LIMIT $1`,
-        [safeLimit]
+         FROM gift_events
+         WHERE is_public
+           AND ($1::text IS NULL OR stream_id = $1)
+           AND ($2::bigint IS NULL OR (created_at, id) < (to_timestamp($2::double precision/1000), $3::text))
+         ORDER BY created_at DESC, id DESC LIMIT $4`,
+        [streamKey, cursor ? cursor.createdAtMs : null, cursor ? cursor.id : null, safeLimit + 1]
       );
-      return res.rows.map((r) => ({
+      const gifts = res.rows.slice(0, safeLimit).map((r) => ({
         id: r.id,
         senderUid: r.sender_uid,
         senderName: r.sender_name,
@@ -6877,6 +7027,96 @@ export class PostgresLedgerStore {
         streamId: r.stream_id,
         createdAtMs: new Date(r.created_at).getTime()
       }));
+      const nextCursor = res.rows.length > gifts.length && gifts.length
+        ? `${gifts[gifts.length - 1].createdAtMs}:${gifts[gifts.length - 1].id}`
+        : null;
+      return { gifts, nextCursor };
+    });
+  }
+
+  async listGiftFeed({ limit = 20 } = {}) {
+    const page = await this.listGiftFeedPage({ limit });
+    return page.gifts;
+  }
+
+  /**
+   * What a broadcast's gifts came to, read off `gift_events.stream_id` - the column every gift has
+   * been filed against since the wallet route started resolving the live room, and which nothing
+   * read back until now. The realtime engine's `diamondsReceived` is a display counter that starts
+   * at zero on a restart and disappears with the room; this is the same question asked of the rows
+   * the ledger wrote, so it survives both.
+   */
+  async getStreamGiftTotals({ streamId } = {}) {
+    const key = String(streamId || '').trim();
+    const empty = {
+      streamId: key, coinsTotal: 0, giftCount: 0, uniqueSenders: 0,
+      firstGiftAtMs: null, lastGiftAtMs: null, topGifts: [], recipients: []
+    };
+    if (!key) return empty;
+    return this._withTx(async (c) => {
+      const [totals, top, recipients] = await Promise.all([
+        c.query(
+          `SELECT COALESCE(SUM(coins_cost), 0)::bigint AS coins_total,
+                  COUNT(*)::int AS gift_count,
+                  COUNT(DISTINCT sender_uid)::int AS unique_senders,
+                  MIN(created_at) AS first_at,
+                  MAX(created_at) AS last_at
+             FROM gift_events WHERE stream_id = $1`,
+          [key]
+        ),
+        c.query(
+          `SELECT gift_id,
+                  (ARRAY_AGG(gift_name ORDER BY created_at DESC))[1] AS gift_name,
+                  COUNT(*)::int AS gift_count,
+                  COALESCE(SUM(coins_cost), 0)::bigint AS coins
+             FROM gift_events WHERE stream_id = $1
+            GROUP BY gift_id
+            ORDER BY coins DESC, gift_count DESC, gift_id ASC
+            LIMIT $2`,
+          [key, TOP_GIFTS_IN_STREAM_TOTALS]
+        ),
+        c.query(
+          `SELECT recipient_uid,
+                  (ARRAY_AGG(recipient_name ORDER BY created_at DESC))[1] AS recipient_name,
+                  COUNT(*)::int AS gift_count,
+                  COALESCE(SUM(coins_cost), 0)::bigint AS coins
+             FROM gift_events WHERE stream_id = $1
+            GROUP BY recipient_uid
+            ORDER BY coins DESC, recipient_uid ASC`,
+          [key]
+        )
+      ]);
+      const row = totals.rows[0] || {};
+      return {
+        streamId: key,
+        coinsTotal: Number(row.coins_total || 0),
+        giftCount: Number(row.gift_count || 0),
+        uniqueSenders: Number(row.unique_senders || 0),
+        firstGiftAtMs: row.first_at ? new Date(row.first_at).getTime() : null,
+        lastGiftAtMs: row.last_at ? new Date(row.last_at).getTime() : null,
+        topGifts: top.rows.map((r) => ({
+          giftId: r.gift_id,
+          giftName: r.gift_name || '',
+          count: Number(r.gift_count),
+          coins: Number(r.coins)
+        })),
+        recipients: recipients.rows.map((r) => ({
+          uid: r.recipient_uid,
+          name: r.recipient_name || '',
+          gifts: Number(r.gift_count),
+          coins: Number(r.coins)
+        }))
+      };
+    });
+  }
+
+  /** The host a recorded broadcast session belongs to, for a stream that is no longer live. */
+  async getBroadcastSessionHost({ streamId } = {}) {
+    const key = String(streamId || '').trim();
+    if (!key) return null;
+    return this._withTx(async (c) => {
+      const res = await c.query(`SELECT host_uid FROM broadcast_sessions WHERE stream_id = $1`, [key]);
+      return res.rows[0]?.host_uid || null;
     });
   }
 
