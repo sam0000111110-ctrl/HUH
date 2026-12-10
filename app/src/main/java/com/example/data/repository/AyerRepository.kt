@@ -183,7 +183,16 @@ open class AyerRepository(
     private val pendingWriteDao: PendingWriteDao? = null,
     private val callDao: CallDao? = null,
     private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(),
-    private val friendsApi: FriendsApi? = buildOptionalFriendsApi()
+    private val friendsApi: FriendsApi? = buildOptionalFriendsApi(),
+    /**
+     * Where the bearer token on every authenticated call comes from.
+     *
+     * Production reads it from the signed-in Firebase session, and that session is a process-wide
+     * static: a unit test has no way to sign one in, so the token was the one input no test could
+     * supply and no authenticated path could be run at all. Null still means "not signed in", and
+     * the call is still refused before it leaves the device.
+     */
+    private val bearerTokenProvider: suspend () -> String? = { firebaseIdToken() }
 ) {
     companion object {
         /**
@@ -258,6 +267,18 @@ open class AyerRepository(
             val isAllowedScheme = url.startsWith("https://") ||
                 (BuildConfig.DEBUG && url.startsWith("http://"))
             return if (isAllowedScheme) FriendsApi.create(url) else null
+        }
+
+        /**
+         * The signed-in session's ID token, or null when there is no session.
+         *
+         * Read from [FirebaseAuth] on every call rather than kept: the SDK refreshes the token, and
+         * a copy held anywhere else goes stale within the hour.
+         */
+        private suspend fun firebaseIdToken(): String? = try {
+            FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -505,14 +526,8 @@ open class AyerRepository(
     val flaggedStreamIds = firestoreChatService.flaggedStreamIds
     val submittedReports = firestoreChatService.submittedReports
 
-    private suspend fun getBearerHeader(): String? {
-        val token = try {
-            FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-        } catch (_: Throwable) {
-            null
-        }
-        return token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
-    }
+    private suspend fun getBearerHeader(): String? =
+        bearerTokenProvider()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
 
     private suspend fun handleSecurityErrorResponse(
         res: retrofit2.Response<*>,
@@ -1900,7 +1915,6 @@ open class AyerRepository(
             val res = api.cancelPayoutRequest(bearer, CancelPayoutRequestDto(requestId = requestId))
             val body = res.body()
             if (res.isSuccessful && body != null) {
-                applyAuthoritativeSummary(wallet = body.wallet)
                 // The dashboard carries the wallet and the payout list but not the withdrawable
                 // figure the screen shows, which only the wallet read sets. Without this the notice
                 // says the coins are back while the number above it keeps the old value, and the
