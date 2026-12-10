@@ -48,9 +48,7 @@ docs/FINDINGS_INDEX.md|backend/src/callReliability.js:168-170|getDefaultIceServe
 docs/FINDINGS_INDEX.md|backend/src/chatMediaViolation.js:13-50|refundPreview
 docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:200|MEDIA_NOT_DELIVERABLE,copyTo,normaliseChatImage,sharp,sniffMediaType
 docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:27|MEDIA_NOT_DELIVERABLE,copyTo,normaliseChatImage,sharp,sniffMediaType
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:2270-2274|EarningsAvailabilityDto,availableEarningsCoins,earningsAvailability,null,reservedPayoutCoins
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:333-345|computeExactAgeFromDob
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:3703|min_platform_percent
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:380|AGE_VERIFICATION_REQUIRED,AyerRepository,UNDERAGE_LOCKED,assertAdultVerified,assertUserCanOperate,evaluateDob,handleSecurityErrorResponse
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:458|min_platform_percent
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:536-540|age_suspended_body,assertAccountActive,assertAdultVerified
