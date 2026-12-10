@@ -1726,4 +1726,15 @@
     <string name="vm_payout_cancel_failed">تعذر إلغاء طلب السحب.</string>
     <string name="vm_payout_cancel_finalized">تم البت في طلب السحب هذا ولم يعد قابلاً للإلغاء.</string>
     <string name="vm_payout_cancel_stale">طلب السحب هذا لم يعد موجوداً، وحدّثنا القائمة.</string>
+    <string name="stream_conn_connecting">جارٍ الاتصال بالبث...</string>
+    <string name="stream_conn_reconnecting">جارٍ إعادة الاتصال... المحاولة %1$d</string>
+    <string name="stream_conn_timeout">تعذّر الاتصال بالبث. الشبكة بطيئة أو البث لم يعد متاحاً.</string>
+    <string name="stream_conn_network">انقطع الاتصال بالبث.</string>
+    <string name="stream_conn_token">انتهت صلاحية جلسة المشاهدة.</string>
+    <string name="stream_conn_publish_lost">توقّف البث من جهازك.</string>
+    <string name="stream_conn_host_ended">أنهى المضيف البث.</string>
+    <string name="stream_conn_stream_ended">انتهى البث.</string>
+    <string name="stream_conn_refused">لا يمكنك الدخول إلى هذا البث.</string>
+    <string name="stream_conn_unknown">انقطع الاتصال.</string>
+    <string name="stream_conn_retry">إعادة المحاولة</string>
 </resources>

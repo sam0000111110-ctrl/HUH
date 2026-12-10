@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">La demande de retrait n\'a pas pu être annulée.</string>
     <string name="vm_payout_cancel_finalized">Cette demande a déjà été tranchée et ne peut plus être annulée.</string>
     <string name="vm_payout_cancel_stale">Cette demande de retrait n\'existe plus. La liste a été actualisée.</string>
+    <string name="stream_conn_connecting">Connexion au direct...</string>
+    <string name="stream_conn_reconnecting">Reconnexion... tentative %1$d</string>
+    <string name="stream_conn_timeout">Impossible de se connecter au direct. Le réseau est lent ou le direct n\'est plus disponible.</string>
+    <string name="stream_conn_network">La connexion au direct a été coupée.</string>
+    <string name="stream_conn_token">Ta session de visionnage a expiré.</string>
+    <string name="stream_conn_publish_lost">Ton appareil a arrêté de diffuser.</string>
+    <string name="stream_conn_host_ended">L\'hôte a terminé le direct.</string>
+    <string name="stream_conn_stream_ended">Le direct est terminé.</string>
+    <string name="stream_conn_refused">Tu ne peux pas rejoindre ce direct.</string>
+    <string name="stream_conn_unknown">La connexion a été coupée.</string>
+    <string name="stream_conn_retry">Réessayer</string>
 </resources>

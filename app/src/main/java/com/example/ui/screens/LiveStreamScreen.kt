@@ -97,6 +97,8 @@ import com.example.R
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.GiftItem
 import com.example.data.model.LiveStreamRoom
+import com.example.calls.LiveConnectionState
+import com.example.calls.LiveConnectionRules
 import com.example.data.model.StreamMessage
 import com.example.data.model.StreamViewer
 import com.example.data.model.effectiveAdminRole
@@ -157,6 +159,9 @@ fun LiveStreamScreen(
         val livekitLocalTrack by viewModel.livekitLocalVideoTrack.collectAsStateWithLifecycle()
         val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
+        // The engine's own state, which is what the card renders: the screen's isStreaming flag
+        // says a broadcast is meant to be up, not that the connection is.
+        val connectionState by viewModel.streamConnectionState.collectAsStateWithLifecycle()
         val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
         val giftFeed by viewModel.giftFeed.collectAsStateWithLifecycle()
         val giftFeedLoadFailed by viewModel.giftFeedLoadFailed.collectAsStateWithLifecycle()
@@ -186,6 +191,8 @@ fun LiveStreamScreen(
             localVideoTrack = livekitLocalTrack,
             remoteVideoTrack = livekitRemoteTrack,
             liveKitEngine = viewModel.callLiveKitEngine,
+            connectionState = connectionState,
+            onRetryConnection = { viewModel.retryStreamConnection() },
             onToggleMute = { muted -> viewModel.setBroadcastMuted(muted) },
             onToggleVideo = { enabled -> viewModel.setBroadcastVideoEnabled(enabled) },
             onSwitchCamera = { front -> viewModel.switchBroadcastCamera(front) },
@@ -272,6 +279,16 @@ fun LiveRoomViewer(
     localVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     remoteVideoTrack: io.livekit.android.room.track.VideoTrack? = null,
     liveKitEngine: com.example.calls.CallLiveKitEngine? = null,
+    /**
+     * The engine's connection state, passed in by the screen that reads it from the view model.
+     *
+     * Required rather than defaulted: a caller that forgets it would render "connecting" over a
+     * dead room, which is the bug this whole card exists to remove. The viewer does not reach for
+     * a view model of its own - it is given the state, and the card renders what it is given.
+     */
+    connectionState: LiveConnectionState,
+    /** The way back, owned by the screen because the engine is reached through the view model. */
+    onRetryConnection: () -> Unit,
     onToggleMute: (Boolean) -> Unit = {},
     onToggleVideo: (Boolean) -> Unit = {},
     onSwitchCamera: (Boolean) -> Unit = {},
@@ -321,6 +338,14 @@ fun LiveRoomViewer(
     var isFrontCamera by remember { mutableStateOf(true) }
 
     val activeVideoTrack = if (isHost) localVideoTrack ?: remoteVideoTrack else remoteVideoTrack ?: localVideoTrack
+    // Whether the card covers the video area is a rule, not this screen's guess from the track: a
+    // host whose room dropped still holds a local track, and that is exactly the case where the
+    // card has to appear.
+    val showConnectionCard = LiveConnectionRules.streamShowsConnectionCard(
+        connectionState,
+        activeVideoTrack != null,
+        isStreaming
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Real LiveKit Broadcast Video Canvas
@@ -333,27 +358,23 @@ fun LiveRoomViewer(
                     )
                 )
         ) {
-            if (activeVideoTrack != null && liveKitEngine != null && isStreaming) {
+            if (showConnectionCard) {
+                // Connecting, reconnecting and disconnected are three different things a person has
+                // to be able to tell apart, and the reason comes from the engine rather than from
+                // this screen's own idea of whether a stream should be up. This branch comes first
+                // so a track that outlived its room cannot win the screen.
+                StreamConnectionCard(
+                    state = connectionState,
+                    onRetry = onRetryConnection,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else if (activeVideoTrack != null && liveKitEngine != null && isStreaming) {
                 LiveKitVideoRenderer(
                     videoTrack = activeVideoTrack,
                     engine = liveKitEngine,
                     modifier = Modifier.fillMaxSize(),
                     isMirror = isHost && isFrontCamera
                 )
-            } else if (isStreaming) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(text = "📡", fontSize = 44.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (isHost) stringResource(R.string.live_camera_stream_starting) else stringResource(R.string.live_connecting_host, stream.hostName),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
 
             // Paused / Stopped Stream Overlay

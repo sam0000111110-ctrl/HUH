@@ -190,6 +190,10 @@ class CallLiveKitEngine(private val appContext: Context) {
                             reconnectController?.cancel()
                             _isConnected.value = false
                             _remoteVideoTrack.value = null
+                            // The local one too: a camera track outliving the room it belonged to
+                            // is a picture of a connection that no longer exists, and the stream
+                            // screen would draw it instead of the card that says so.
+                            _localVideoTrack.value = null
                             // A stream the server ended is not retried: the room is gone on purpose.
                             _connectionState.value = LiveConnectionRules.disconnected(
                                 event.error?.message,
@@ -355,11 +359,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
             disconnect()
-            _connectionState.value = LiveConnectionState.Disconnected(
-                LiveDisconnectReason.CONNECT_FAILED,
-                canRetry = lastRejoin != null,
-                detail = t.message
-            )
+            _connectionState.value = LiveConnectionRules.joinFailed(t.message, lastRejoin != null)
             onDisconnected(t.message)
             false
         }
@@ -390,11 +390,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             true
         } catch (t: Throwable) {
             Log.w(TAG, "rejoin failed: ${t.message}")
-            _connectionState.value = LiveConnectionState.Disconnected(
-                LiveConnectionRules.classifyDisconnect(t.message),
-                canRetry = lastRejoin != null,
-                detail = t.message
-            )
+            _connectionState.value = LiveConnectionRules.disconnected(t.message, null, lastRejoin != null)
             false
         }
     }

@@ -223,6 +223,22 @@ object LiveConnectionRules {
         detail = message
     )
 
+    /**
+     * The state a join that threw leaves behind.
+     *
+     * Its own factory rather than [disconnected] because the reason is known here and is not the one
+     * the message would classify as: the join itself failed, which is what a person needs to read,
+     * and `canRetry` is still decided by whether this connection was given a way back. Both engine
+     * sites that used to build this state inline go through here, so a change to the rule reaches
+     * them instead of stopping at the factories.
+     */
+    fun joinFailed(message: String?, hasRejoin: Boolean): LiveConnectionState.Disconnected =
+        LiveConnectionState.Disconnected(
+            LiveDisconnectReason.CONNECT_FAILED,
+            canRetry = hasRejoin,
+            detail = message
+        )
+
     /** The state when a join has not completed inside [CONNECT_TIMEOUT_MS]. */
     fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
         LiveConnectionState.Disconnected(LiveDisconnectReason.CONNECT_TIMEOUT, canRetry = hasRejoin)
@@ -269,6 +285,32 @@ object LiveConnectionRules {
         state = retryOutcome(ok, failureCode, serverEndedReason, role),
         isConnected = ok
     )
+
+    /**
+     * Whether the stream surface draws the connection card over the video area.
+     *
+     * The screen used to answer this from `activeVideoTrack != null`, which is a second source of
+     * truth about liveness: a host whose room dropped kept a local camera track, so the video branch
+     * won, the card was never composed, and the badge still read LIVE. The track is an input here,
+     * never the decision - once the engine says the room is gone, the card is drawn whatever track
+     * is still attached to it.
+     *
+     * [hasVideoTrack] only settles the states that have not connected yet: before a connection
+     * exists, a card would cover a picture that is already telling the truth, so a host looking at
+     * their own preview keeps it. [LiveConnectionState.Reconnecting] is said out loud either way,
+     * because that is the state where a person needs to know the room has not simply gone quiet.
+     */
+    fun streamShowsConnectionCard(
+        state: LiveConnectionState,
+        hasVideoTrack: Boolean,
+        isStreaming: Boolean
+    ): Boolean = when {
+        !isStreaming -> false
+        state is LiveConnectionState.Connected -> false
+        state is LiveConnectionState.Disconnected -> true
+        state is LiveConnectionState.Reconnecting -> true
+        else -> !hasVideoTrack
+    }
 
     /** Whether a screen should offer a retry for a state. */
     fun canRetry(state: LiveConnectionState): Boolean = when (state) {

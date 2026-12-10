@@ -31,9 +31,9 @@ only test call sites counts as having no reader.
 | `incomingCallUi` | `backend/src/server.js:365`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
 | `telemetry` | `backend/src/callTelemetry.js:186`; `CallTelemetry.kt:38` | Per-call timeline and quality samples |
 | `stateMachine` | `backend/src/callStateMachine.js:79` | Server-authoritative call state, zombie sweep, rejoin window |
-| `fastDeathDetection` | `CallLiveKitEngine.kt:270`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
+| `fastDeathDetection` | `CallLiveKitEngine.kt:274`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
 | `recoveryLadder` | `CallLiveKitEngine.kt` (Reconnecting branch), `CallReconnectController.kt`, `CallReconnectSource.kt` | Acts on the staged plan instead of only logging it: at the rebuild and rejoin stages it asks the server for a fresh token (`POST /api/calls/:id/reconnect-token`) and rejoins the same room, bounded by `maxAttempts` and the breaker, and ends the call with `RECOVERY_EXHAUSTED` when the stages run out. Off: the runtime logs and no rejoin is attempted |
-| `networkChangeTrigger` | `CallLiveKitEngine.kt:266-267`; `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
+| `networkChangeTrigger` | `CallLiveKitEngine.kt:270-271`; `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
 | `honestConnected` | `AyerViewModel.kt:2045` | "Connected" only once media is confirmed both ways |
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:1967`, `AyerFirebaseMessagingService.kt:69` | Pre-warmed token; callee prepares on ring |
 | `interruptions` | `AyerViewModel.kt:2144` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |

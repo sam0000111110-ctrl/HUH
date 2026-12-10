@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">Der Auszahlungsantrag konnte nicht storniert werden.</string>
     <string name="vm_payout_cancel_finalized">Über diesen Antrag wurde bereits entschieden, er kann nicht mehr storniert werden.</string>
     <string name="vm_payout_cancel_stale">Diesen Auszahlungsantrag gibt es nicht mehr. Die Liste wurde aktualisiert.</string>
+    <string name="stream_conn_connecting">Verbindung zum Stream wird hergestellt...</string>
+    <string name="stream_conn_reconnecting">Verbindung wird wiederhergestellt... Versuch %1$d</string>
+    <string name="stream_conn_timeout">Verbindung zum Stream nicht möglich. Das Netz ist langsam oder der Stream ist nicht mehr verfügbar.</string>
+    <string name="stream_conn_network">Die Verbindung zum Stream ist abgebrochen.</string>
+    <string name="stream_conn_token">Deine Sitzung zum Zuschauen ist abgelaufen.</string>
+    <string name="stream_conn_publish_lost">Dein Gerät sendet nicht mehr.</string>
+    <string name="stream_conn_host_ended">Der Host hat den Stream beendet.</string>
+    <string name="stream_conn_stream_ended">Der Stream ist beendet.</string>
+    <string name="stream_conn_refused">Du kannst diesem Stream nicht beitreten.</string>
+    <string name="stream_conn_unknown">Die Verbindung ist abgebrochen.</string>
+    <string name="stream_conn_retry">Erneut versuchen</string>
 </resources>

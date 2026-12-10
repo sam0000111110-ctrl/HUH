@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">Не удалось отменить заявку на вывод.</string>
     <string name="vm_payout_cancel_finalized">По этой заявке уже принято решение, отменить её нельзя.</string>
     <string name="vm_payout_cancel_stale">Этой заявки на вывод больше нет. Список обновлён.</string>
+    <string name="stream_conn_connecting">Подключаемся к трансляции...</string>
+    <string name="stream_conn_reconnecting">Переподключение... попытка %1$d</string>
+    <string name="stream_conn_timeout">Не удалось подключиться к трансляции. Сеть медленная или трансляция больше недоступна.</string>
+    <string name="stream_conn_network">Связь с трансляцией прервалась.</string>
+    <string name="stream_conn_token">Сеанс просмотра истёк.</string>
+    <string name="stream_conn_publish_lost">Ваше устройство перестало вещать.</string>
+    <string name="stream_conn_host_ended">Ведущий завершил трансляцию.</string>
+    <string name="stream_conn_stream_ended">Трансляция завершилась.</string>
+    <string name="stream_conn_refused">Вы не можете войти в эту трансляцию.</string>
+    <string name="stream_conn_unknown">Связь прервалась.</string>
+    <string name="stream_conn_retry">Повторить</string>
 </resources>

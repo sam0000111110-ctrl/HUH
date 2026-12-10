@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">Não foi possível cancelar o pedido de saque.</string>
     <string name="vm_payout_cancel_finalized">Este pedido já foi decidido e não pode mais ser cancelado.</string>
     <string name="vm_payout_cancel_stale">Este pedido de saque já não existe. A lista foi atualizada.</string>
+    <string name="stream_conn_connecting">Conectando à transmissão ao vivo...</string>
+    <string name="stream_conn_reconnecting">Reconectando... tentativa %1$d</string>
+    <string name="stream_conn_timeout">Não foi possível conectar à transmissão. A rede está lenta ou a transmissão não está mais disponível.</string>
+    <string name="stream_conn_network">A conexão com a transmissão caiu.</string>
+    <string name="stream_conn_token">Sua sessão de visualização expirou.</string>
+    <string name="stream_conn_publish_lost">Seu aparelho parou de transmitir.</string>
+    <string name="stream_conn_host_ended">O anfitrião encerrou a transmissão.</string>
+    <string name="stream_conn_stream_ended">A transmissão terminou.</string>
+    <string name="stream_conn_refused">Você não pode entrar nesta transmissão.</string>
+    <string name="stream_conn_unknown">A conexão caiu.</string>
+    <string name="stream_conn_retry">Tentar novamente</string>
 </resources>
