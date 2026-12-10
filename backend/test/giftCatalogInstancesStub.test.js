@@ -23,6 +23,11 @@ function stubPool(rows = []) {
   const query = async (text, params = []) => {
     const q = String(text).trim();
     if (q === 'BEGIN' || q === 'COMMIT' || q === 'ROLLBACK') return { rowCount: 0, rows: [] };
+    // The replace takes the table lock before it reads anything, so a second replace queues instead
+    // of colliding on the primary key. A stub has one caller and nothing to serialize, so the lock is
+    // acknowledged and does nothing here; the real one is exercised against a database by
+    // giftCatalogInstances.test.js.
+    if (q.startsWith('LOCK TABLE gift_catalog')) return { rowCount: 0, rows: [] };
     if (q.startsWith('SELECT gift_id, name_ar')) {
       return { rowCount: state.catalog.length, rows: state.catalog.map((r) => ({ ...r })) };
     }

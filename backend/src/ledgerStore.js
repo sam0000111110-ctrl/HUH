@@ -6136,6 +6136,12 @@ export class PostgresLedgerStore {
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
     const normalized = normalizeGiftCatalog(entries);
     return this._withTx(async (c) => {
+      // Serialize replaces against each other. The DELETE below only takes row locks on rows that
+      // exist, so on an empty catalog two concurrent replaces both reach the INSERT and the second
+      // one dies on the primary key (23505) instead of writing the other catalog. A table lock is
+      // the guarantee the reader is promised: one of the two saves, never a mixture and never a
+      // rejection. EXCLUSIVE still lets plain SELECTs read the catalog while a replace runs.
+      await c.query('LOCK TABLE gift_catalog IN EXCLUSIVE MODE');
       // Read what is about to be deleted inside the same transaction, so the audit row can name the
       // ids this replace removes and how many past gifts point at each of them.
       const kept = new Set(normalized.map((g) => g.giftId));
