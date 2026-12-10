@@ -3545,19 +3545,6 @@ export class MemoryLedgerStore {
 
       const { wallet } = this._ensureUserSync({ uid: reqItem.uid });
 
-      // An approval or a payment is a human confirming where this account's money goes. It becomes
-      // the baseline every later request is compared against, and the row names who confirmed it.
-      if (normalized === 'APPROVED' || normalized === 'PAID') {
-        this._confirmDestinationSync({
-          uid: reqItem.uid,
-          actorUid: reviewerUid,
-          bankAccountHolder: reqItem.bankAccountHolder,
-          bankName: reqItem.bankName,
-          ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey),
-          reason: null
-        });
-      }
-
       // The debt is read here, not only where the request was created: a refund can land while the
       // request waits for review, and paying earnings out to someone who owes the platform moves
       // money the wrong way. Rejecting stays allowed, because that is how a request is unwound.
@@ -3578,6 +3565,23 @@ export class MemoryLedgerStore {
             requestId: clash.id
           });
         }
+      }
+
+      // What this decision confirms, read before anything moves. The confirm at the end of this
+      // function has to be a write that cannot fail, because nothing after the money moves can be
+      // undone: a throw there would leave a PAID request, moved money and an audit row saying paid,
+      // with no baseline and an error handed to the caller. So both decryptions it needs are done
+      // here, while the request is still untouched - the request's own account number, and the stored
+      // baseline it will be compared against. The comparison below is the same call the confirm makes
+      // with the same values, so a bad ciphertext fails here instead.
+      let destinationToConfirm = null;
+      if (normalized !== 'REJECTED') {
+        destinationToConfirm = {
+          bankAccountHolder: reqItem.bankAccountHolder,
+          bankName: reqItem.bankName,
+          ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey)
+        };
+        this._destinationMatchesSync(this.confirmedPayoutDestinations.get(reqItem.uid) || null, destinationToConfirm);
       }
 
       if (normalized === 'REJECTED') {
@@ -3653,6 +3657,29 @@ export class MemoryLedgerStore {
         targetId: requestId,
         details: { uid: reqItem.uid, amountCoins: reqItem.amountCoins, note, paymentReference }
       });
+
+      // An approval or a payment is a human confirming where this account's money goes. It becomes
+      // the baseline every later request is compared against, and the row names who confirmed it.
+      //
+      // Last on the success path, and that position is the rule rather than a detail: this store has
+      // no rollback, so a confirmation written before a check that refuses would outlive the refusal.
+      // The account would then be locked to a destination nobody approved, and the confirmation row
+      // would name a reviewer whose decision never landed. Every refusal above therefore leaves the
+      // baseline untouched - the debt check and the reused-reference check both - which is the order
+      // the Postgres store already keeps inside its transaction.
+      //
+      // It also cannot fail: both values it reads were decrypted and compared above, before the
+      // money moved, so all that is left here is a map write and an audit row.
+      if (destinationToConfirm) {
+        this._confirmDestinationSync({
+          uid: reqItem.uid,
+          actorUid: reviewerUid,
+          bankAccountHolder: destinationToConfirm.bankAccountHolder,
+          bankName: destinationToConfirm.bankName,
+          ibanOrAccount: destinationToConfirm.ibanOrAccount,
+          reason: null
+        });
+      }
 
       return { request: this._publicPayoutView(reqItem), wallet: { ...wallet } };
     });
