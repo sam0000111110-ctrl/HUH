@@ -108,7 +108,16 @@ function recordingFetch({ objectBytes, objectFor, objectStatus = 200, metaFor })
       // names and 206. Answering every read with the whole object would still be correct - the
       // reader slices at the offset - but it would not be the request the route makes.
       const range = /^bytes=(\d+)-(\d+)$/.exec(String((opts.headers || {}).Range || ''));
-      if (range) return new Response(bytes.subarray(Number(range[1]), Number(range[2]) + 1), { status: 206 });
+      if (range) {
+        const at = Number(range[1]);
+        if (at >= bytes.length) return new Response('', { status: 416 });
+        const body = bytes.subarray(at, Number(range[2]) + 1);
+        // A range server says where the bytes it sent start; the reader refuses a 206 that does not.
+        return new Response(body, {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${at}-${at + body.length - 1}/${bytes.length}` }
+        });
+      }
       return new Response(bytes, { status: 200 });
     }
     if (href.includes('/storage/v1/b/')) {

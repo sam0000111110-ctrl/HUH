@@ -141,16 +141,17 @@ test('a reader that cannot fill a header is refused as truncated', async () => {
   assert.equal(verdict.code, 'MP4_TRUNCATED');
 });
 
-test('more boxes than the object could hold is refused instead of walked', async () => {
-  // Every header answers a legal eight-byte box, so the walk would run forever on an object that
-  // promised an enormous length. The count is bounded by what the object could hold, and reaching
-  // the bound is a refusal: the numbers disagree and the file cannot be reasoned about.
+test('more top-level boxes than any rendition has is refused instead of walked', async () => {
+  // Every header answers a legal eight-byte box, so a walk with no cap would step through as many as
+  // the announced length allows - here 400,000 of them, each one a round trip on the unlock path. The
+  // cap is a count, not a number derived from the length, because `floor(size / 8)` boxes of eight
+  // bytes is exactly every byte and could never fire; it has to be a cap that can fire to be a cap at
+  // all, and it bounds time as much as work.
   const ftyp = box('ftyp', Buffer.from('isomisomiso2', 'latin1'));
-  const size = 8 * 400000;
   const source = {
-    size,
+    size: 8 * 400000,
     read: async (at, len) => {
-      if (at === 0) return Buffer.concat([ftyp.subarray(0, 16), Buffer.alloc(0)]).subarray(0, len);
+      if (at === 0) return ftyp.subarray(0, len);
       const head = Buffer.alloc(Math.min(len, 8));
       head.writeUInt32BE(8, 0);
       head.write('free', 4, 'latin1');
@@ -160,7 +161,10 @@ test('more boxes than the object could hold is refused instead of walked', async
   const verdict = await inspectMp4StructureRanged(source);
   assert.equal(verdict.ok, false);
   assert.equal(verdict.code, 'MP4_BAD_BOX');
-  assert.match(verdict.detail, /more than \d+ boxes/);
-  // It stopped at the bound rather than walking the 400,000 boxes the length allowed.
-  assert.ok(verdict.requests < 400000, `walked ${verdict.requests} boxes`);
+  assert.match(verdict.detail, /more than \d+ top-level boxes/);
+  // It stopped at the cap rather than walking the 400,000 boxes the length allowed, and the cap is
+  // far above anything a real file has: three boxes pass, and so does a fragmented file's few hundred.
+  // One request per box, so the cap is also the cost: the walk stopped after exactly the cap's worth
+  // of round trips rather than the 400,000 the length allowed.
+  assert.equal(verdict.requests, 1024, `the cap fired after ${verdict.requests} boxes`);
 });

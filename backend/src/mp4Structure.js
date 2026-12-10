@@ -33,10 +33,24 @@ const MIN_HEADER = 8;
 // carries instead of its real length.
 const MAX_HEADER = 16;
 
-// An mp4 has a handful of top-level boxes. This is not a limit on real files, it is the ceiling on
-// how much work one object may ask for: with the per-box bound below a well-formed object cannot
-// exceed it, and an object that does is refused instead of walked.
-const MAX_BOXES = 100000;
+// How much work one object may ask for, counted in boxes because that is what it costs here: the
+// ranged walk makes one request per top-level box, one after another, so this bounds network round
+// trips - and therefore time on the unlock path - rather than bytes. An mp4's top-level boxes are
+// `ftyp`, `moov` and one or more `mdat`: a thirty-second rendition is sixty to ninety of them, and a
+// fragmented one is a pair per fragment.
+//
+// 1024 is more than ten times the first, and the second is why the number matters at all. A file
+// fragmented per frame carries a thousand or so fragments, so about twice this many boxes, and at a
+// plausible 30 ms a round trip that is nearly a minute of header reads before the buyer is charged -
+// while this cap's half minute is already the most an unlock should spend on a check. So a file past
+// the cap is not refused out of suspicion: it is refused because it cannot be checked in reasonable
+// time, and the buyer gets the re-upload sentence instead of a spinner that ends in a timeout.
+// Raising the cap buys the right to spend a minute per stage and call it success.
+//
+// It is deliberately not a number derived from the object's length: `floor(size / 8)` boxes of eight
+// bytes is exactly every byte the object has, so a bound computed that way could never fire, and a
+// guard that cannot fire is a comment that looks like a guard.
+const MAX_BOXES = 1024;
 
 function fourcc(buf, at) {
   return buf.subarray(at, at + 4).toString('latin1');
@@ -57,11 +71,6 @@ function* mp4Steps(size) {
   if (!Number.isFinite(size) || size < MIN_HEADER * 2) {
     return { ok: false, code: 'MP4_TRUNCATED', detail: 'shorter than one box header' };
   }
-  // The most boxes this object could hold, each taking the smallest header there is. A walk that
-  // reached this many would have consumed every byte it was promised, so a box beyond it means the
-  // numbers disagree and the file cannot be reasoned about.
-  const boxCap = Math.min(Math.floor(size / MIN_HEADER), MAX_BOXES);
-
   const first = yield { at: 0, len: Math.min(MAX_HEADER, size) };
   if (!first || first.length < Math.min(MAX_HEADER, size)) {
     return { ok: false, code: 'MP4_TRUNCATED', detail: 'object shorter than the header it promised' };
@@ -78,8 +87,8 @@ function* mp4Steps(size) {
       // A tail too short to be a header: the file was cut inside a box, not at a boundary.
       return { ok: false, code: 'MP4_TRUNCATED', detail: `${remaining} bytes left over at ${offset}` };
     }
-    if (boxes >= boxCap) {
-      return { ok: false, code: 'MP4_BAD_BOX', detail: `more than ${boxCap} boxes in ${size} bytes` };
+    if (boxes >= MAX_BOXES) {
+      return { ok: false, code: 'MP4_BAD_BOX', detail: `more than ${MAX_BOXES} top-level boxes` };
     }
     const head = offset === 0 ? first : yield { at: offset, len: Math.min(MAX_HEADER, remaining) };
     const want = Math.min(MAX_HEADER, remaining);

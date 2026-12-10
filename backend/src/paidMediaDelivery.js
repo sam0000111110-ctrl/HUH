@@ -201,11 +201,26 @@ export async function readPaidMediaObjectInfo({ adminBridge, fetchImpl = globalT
 }
 
 /**
+ * Where a `Content-Range` answer starts, or null when the header does not say.
+ */
+function contentRangeStart(header) {
+  const match = /^\s*bytes\s+(\d+)-(\d+)\/(\d+|\*)\s*$/i.exec(String(header || ''));
+  return match ? Number(match[1]) : null;
+}
+
+/**
  * One range of the object. GCS answers a satisfiable range with 206 and those bytes; a server that
  * ignores `Range` answers 200 with the whole object, which is correct but not cheaper, so the bytes
  * at the offset are taken from it rather than the head of it.
+ *
+ * What comes back is only the bytes at `at` if the answer says so. Asking for a range and then
+ * believing the body starts where the request did is how a walk ends up reasoning about bytes from
+ * somewhere else - a proxy, a stale generation, a server with its own idea of the range - and then
+ * reporting a verdict about an object nobody read. So a 206 has to name the start it answered and
+ * has to be as long as the object allows, and a 200 has to be the whole object; anything else is a
+ * failed read, which the route answers as retryable with nothing charged.
  */
-async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, objectPath, accessToken, at, len }) {
+async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, objectPath, accessToken, at, len, size }) {
   const res = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
     {
@@ -214,10 +229,32 @@ async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, object
     }
   );
   if (!res.ok) {
+    // The status travels on the error. A 416 means the range starts past the end of the object - the
+    // object is shorter than the length the metadata call reported, which is a truncated or replaced
+    // upload - and the caller reads that status to say so, rather than the buyer being given a retry
+    // that would fail for ever.
     throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
   }
   const body = Buffer.from(await res.arrayBuffer());
-  if (res.status === 206) return body.length > len ? body.subarray(0, len) : body;
+  if (res.status === 206) {
+    const start = contentRangeStart(typeof res.headers?.get === 'function' ? res.headers.get('content-range') : '');
+    const expected = Math.max(0, Math.min(len, size - at));
+    if (start !== at || body.length !== expected) {
+      throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, {
+        status: 502,
+        range: { at, len, start, got: body.length, expected }
+      });
+    }
+    return body;
+  }
+  // No range support: the whole object, and only a whole object is usable here, because without a
+  // Content-Range there is nothing to say where `at` falls inside it.
+  if (body.length !== size) {
+    throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, {
+      status: 502,
+      range: { at, len, got: body.length, expected: size }
+    });
+  }
   return body.subarray(at, at + len);
 }
 
@@ -232,7 +269,7 @@ async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, object
  * The two decisions are the ones `deliverablePaidMediaBytes` makes from the bytes, in the same
  * order and with the same codes: is this a container at all, and is the container intact.
  */
-async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket, objectPath }) {
+export async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket, objectPath }) {
   let info;
   try {
     info = await readPaidMediaObjectInfo({ adminBridge, fetchImpl, bucket, objectPath });
@@ -242,12 +279,25 @@ async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket, o
     if (err?.details?.status === 404) return { checked: false, missing: true };
     throw err;
   }
-  const read = (at, len) => readPaidMediaRange({ fetchImpl, bucket: info.bucket, objectPath, accessToken: info.accessToken, at, len });
+  const read = (at, len) => readPaidMediaRange({ fetchImpl, bucket: info.bucket, objectPath, accessToken: info.accessToken, at, len, size: info.size });
+  // A range refused because it starts past the end of the object means the object is shorter than the
+  // length it was announced with: a truncated or replaced upload. Every read can meet it, so it is one
+  // refusal rather than one per call site - the head read included, which is the case an object that
+  // shrank to empty between the metadata call and the first header arrives as.
+  const refuseShorterThanAnnounced = () => {
+    throw new CallEngineError(
+      'MEDIA_NOT_DELIVERABLE',
+      'تعذر تسليم المحتوى لأن ملف الفيديو غير صالح. لم تُخصم نقاط إضافية، ويمكنك طلب استرداد.',
+      422,
+      { reason: 'MP4_TRUNCATED', rangeStatus: 416 }
+    );
+  };
   let head = Buffer.alloc(0);
   if (info.size > 0) {
     try {
       head = await read(0, Math.min(16, info.size));
     } catch (err) {
+      if (err?.details?.status === 416) refuseShorterThanAnnounced();
       if (err?.details?.status === 404) return { checked: false, missing: true };
       throw err;
     }
@@ -262,7 +312,15 @@ async function assertVideoDeliverableByRange({ adminBridge, fetchImpl, bucket, o
       { reason: 'VIDEO_NOT_MP4' }
     );
   }
-  const structure = await inspectMp4StructureRanged({ size: info.size, read });
+  let structure;
+  try {
+    structure = await inspectMp4StructureRanged({ size: info.size, read });
+  } catch (err) {
+    // The walk asked for a header past the end of the object: same short object, same refusal, and the
+    // status stays on it so a log can tell this from a proxy mangling the Range header.
+    if (err?.details?.status === 416) refuseShorterThanAnnounced();
+    throw err;
+  }
   if (!structure.ok) {
     throw new CallEngineError(
       'MEDIA_NOT_DELIVERABLE',
