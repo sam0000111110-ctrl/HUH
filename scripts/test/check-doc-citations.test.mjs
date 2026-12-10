@@ -243,14 +243,18 @@ test('--fix leaves a citation the baseline already excuses for the hand that own
 // population entirely: not counted, not checked, not printed. These cases pin the rule that replaces
 // that silence, including the two places it must refuse to guess: a continuation with no path before
 // it, and a repair.
-test('a bare continuation that points at the wrong line fails, and says which path it continued', () => {
-  const { code, stderr } = run(
-    fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:1`).\n' }, baseline: '# empty\n' })
-  );
-  assert.equal(code, 1);
-  assert.match(stderr, /docs\/note\.md:1 cites :1 \(continuing src\/thing\.js\): src\/thing\.js:1-3 mentions none of doTheThing/);
-  // The full citation in the same row is still green, and still counted the way it was.
-  assert.match(stderr, /of 1 citations that name a file, 0 do not point where the doc says they do/);
+test('a bare continuation whose symbol is not on the line is reported, not failed', () => {
+  // The identifier rule is row-scoped: the row names a dozen symbols across several files, so it
+  // cannot speak to one inherited address. What a continuation can be held to is a fact - out of
+  // range, blank, the inherited file gone - and those still fail. A symbol miss is printed.
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:1`).\n' }, baseline: '# empty\n' });
+  const { code, stdout } = run(root);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /1 bare continuations .*1 checked and 0 wrong/);
+  assert.match(stdout, /1 of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed/);
+  const listed = run(root, ['--list-bare']);
+  assert.equal(listed.code, 0, listed.stderr);
+  assert.match(listed.stdout, /docs\/note\.md:1 :1 \(continuing src\/thing\.js\): src\/thing\.js:1-3 mentions none of doTheThing - reported, not failed/);
 });
 
 test('a bare continuation that points at the right line passes, and the summary counts it', () => {
@@ -309,13 +313,17 @@ test('a full citation with a range is one citation, not a citation and a continu
   assert.match(stdout, /0 bare continuations/);
 });
 
-test('--fix refuses a bare continuation instead of writing a number it cannot prove', () => {
-  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:1`).\n' }, baseline: '# empty\n' });
+test('--fix leaves a bare continuation alone: a new number there would be a guess', () => {
+  // A continuation past the end of the file is a fact failure, so the plain run fails. `--fix` still
+  // does not touch it: it does not say which file it means beyond the one it inherits, so a number
+  // written here would be a guess that then passes the checker.
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:99`).\n' }, baseline: '# empty\n' });
   const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
-  const { code, stderr } = run(root, ['--fix']);
-  assert.equal(code, 1);
-  assert.match(stderr, /:1 not repaired: a bare continuation \(:1\) inherits its file from the row/);
-  assert.match(stderr, /--fix: 0 repaired, 1 refused/);
+  const plain = run(root);
+  assert.equal(plain.code, 1);
+  assert.match(plain.stderr, /cites :99 \(continuing src\/thing\.js\): src\/thing\.js has \d+ lines/);
+  const fixed = run(root, ['--fix']);
+  assert.match(fixed.stderr, /--fix: 0 repaired/);
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
 });
 
