@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { MemoryLedgerStore, PostgresLedgerStore, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE } from '../src/ledgerStore.js';
-import { DEFAULT_GIFT_CATALOG } from '../src/gifts.js';
+import { restoreShippedGiftCatalog } from './helpers/giftCatalog.js';
 import { runMigrations } from '../src/migrator.js';
 
 const BASE_MS = Date.UTC(2026, 0, 10, 20, 0, 0);
@@ -203,13 +203,11 @@ test('postgres: the same gifts give the same totals and the same pages as the me
     pool,
     env: { NODE_ENV: 'test', BANK_ENCRYPTION_KEY: 'k'.repeat(32), PAYOUT_SETTLEMENT_HOLD_HOURS: '0', FIRST_PURCHASE_BONUS_PERCENT: '0' }
   });
-  // The shipped catalog, set here rather than assumed. This file does not own the database: every file
-  // in the postgres-money job runs against one PostgreSQL, and giftCatalogReplaceGuard drops gift_car
-  // and gift_heart from the catalog it finds to prove a replace is destructive. Left alone, which
-  // gifts this test can buy depends on which file ran first, and it failed in CI for that reason while
-  // passing on its own. Restoring the shipped rows is also what makes the parity claim mean something:
-  // the memory store prices from this same list.
-  await store.replaceGiftCatalog(DEFAULT_GIFT_CATALOG, { actorUid: `admin_${tag}` });
+  // The shipped catalog, set here rather than assumed: this database is shared with every other file
+  // in the postgres-money job, and giftCatalogReplaceGuard drops gifts from it to prove a replace is
+  // destructive. Asking for the list this test prices from is also what makes the parity claim mean
+  // something, since the memory store prices from the same list.
+  await restoreShippedGiftCatalog(store, `admin_${tag}`);
   const verify = async (uid) => {
     await store.submitAgeVerification({ uid, displayName: uid, email: `${uid}@e.com`, dob: '1990-01-01', acceptedTermsAt: 1, acceptedPrivacyAt: 1 });
     await store.reviewAgeVerification({ reviewerUid: `admin_${tag}`, targetUid: uid, decision: 'APPROVED' });
