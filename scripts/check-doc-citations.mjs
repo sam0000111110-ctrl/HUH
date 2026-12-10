@@ -7,47 +7,76 @@
 //
 //   1. The file exists (resolved repo-relative, or by a unique path suffix, because the docs cite
 //      `ui/screens/AgenciesScreen.kt` as well as `app/src/main/java/com/example/ui/...`).
-//   2. The line is inside the file, and so is the end of a range. A range whose end runs past the
-//      last line is a claim about text that is not there.
-//   3. The range is not blank. A citation that lands on whitespace is the failure this was written
-//      for: the symbol moved and the number stayed.
-//   4. (--strict only) One of the identifiers the row puts in backticks, and that the cited file
-//      contains, appears in the cited range. A backticked path, a quoted literal and a directory
-//      segment are not identifiers, and are not counted as evidence that the line was read.
+//   2. The line is inside the file, and so is the end of a range.
+//   3. The range is not blank.
+//   4. One of the identifiers the row names appears on the cited line. A name that is only within
+//      +/-2 lines still passes, is counted, and is printed as window-only, so the size of that
+//      allowance stays visible. A name that appears only in a comment does not count: the window is
+//      there for a signature that moved, not for a word in a note two lines above the line cited.
+//      The identifiers are read from the citation's own line, or, when that line names nothing,
+//      from the sentence it belongs to - a citation wrapped onto its own line is still the same
+//      claim, and must not leave the rule's scope by being wrapped.
 //
-// The default is rules 1-3, and the summary line says exactly that, because the difference is what
-// the hygiene job guarantees. Of the citations in the tree, three populations are printed: those
-// whose row names an identifier the cited file contains (the only ones the symbol rule could ever
-// check), those whose only backticked candidates are path segments, and those that name nothing.
+// Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
+// it, because a rule that silently covers half the tree is the failure this was written for.
 //
-// It does not judge whether the row's prose is true. It judges that the evidence the row points at
-// is where the row says it is.
+// Harness rule: run this on an unmutated tree, restored before the run. A mutation renumbers the
+// lines the docs cite, so a run against a mutated tree reports the mutation, not the docs. That is
+// not a reason to distrust the mutation; it is the reason this is not part of a mutation's proof.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// `DOC_CITATIONS_ROOT` exists for the checker's own test, which builds a tree where a citation's
+// line exists and the symbol it names does not.
+const ROOT = process.env.DOC_CITATIONS_ROOT
+  ? path.resolve(process.env.DOC_CITATIONS_ROOT)
+  : path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 // Two levels, because they cost very different amounts to hold:
-//   (default)  the file resolves, the line and the range end exist, and the range is not blank.
-//   --strict   the symbol rule on, for the citations whose row names an identifier the cited file
-//              contains. Kept for the day the docs are rewritten to name their symbols; the number
-//              that fail it is printed by both modes rather than implied.
+//   (default)  the file resolves, the line and the range end exist, the range is not blank, and the
+//              symbol rule holds within the window.
+//   --strict   the symbol rule on the cited line alone.
 const STRICT = process.argv.includes('--strict');
+// How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
+// that adds a signature above a function moves it a line or two, and anything further is a citation
+// that has drifted past the symbol it names.
+const WINDOW = STRICT ? 0 : 2;
 const DOCS_DIR = path.join(ROOT, 'docs');
 // `backend/src/paidMediaDelivery.js:124`, `ui/screens/AgenciesScreen.kt:135-140`, `storage.rules:77`.
-// The extensions are the ones the docs actually cite: `.kts`, `.xml`, `.sql` and `.pro` were invisible
-// to the first version of this, so thirteen build-script and rules citations were never looked at.
 const CITATION = /([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:kts|kt|java|js|mjs|cjs|ts|py|json|rules|yml|yaml|sh|md|xml|sql|pro)):(\d+)(?:-(\d+))?/g;
+// Extensions the docs cite and this rule does not parse. Counted and printed rather than silently
+// dropped: `build.gradle.kts:41` is parsed, `gradle.properties:12` is not.
+const UNPARSED = /([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:toml|gradle|txt|properties|cfg|ini|conf)):(\d+)/g;
 const BACKTICKED = /`([^`]+)`/g;
 // A citation the row itself marks as gone - "`webrtc/WebRTCManager.kt:139-147` (deleted in #581)" -
-// is a record of what the audit saw, and it is honest as it stands. The marker belongs to the one
-// citation it follows: a line with four citations and one marker used to skip all four, which is a
-// live claim silenced by a note about a different file.
+// is a record of what the audit saw. The marker belongs to the one citation it follows, and it is
+// only honest if the file was in fact deleted: a marker on a path that never existed is a claim
+// nobody checked.
 const DELETED_MARKER = /^`?\s*\(deleted in #\d+\)/;
+// A line that is only a comment. The window may look past the cited line, but not into a note.
+const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|#|--|<!--)/;
 
 function repoFiles() {
-  const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
-  return out.split('\0').filter(Boolean);
+  try {
+    const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
+    return out.split('\0').filter(Boolean);
+  } catch {
+    // The checker's own test builds a tree with no git in it. Walking the directory is the same
+    // answer for a fixture and would be a different answer in this repo (it would list ignored
+    // files), so it is only the fallback.
+    const walk = (dir) => {
+      const out = [];
+      for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+        const rel = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+          if (entry.name === '.git' || entry.name === 'node_modules') continue;
+          out.push(...walk(rel));
+        } else out.push(rel);
+      }
+      return out;
+    };
+    return walk('');
+  }
 }
 
 const files = repoFiles();
@@ -70,6 +99,30 @@ const FROZEN = new Set([
   'docs/AUDIT_TRANCHES_2026-12-07.md',
   'docs/COVERAGE_2026-12-06.md'
 ]);
+
+// The ratchet. `docs/citation-baseline.txt` lists the citations whose symbol is not where the row
+// says it is - the debt the rule was turned on with. It fails for a wrong citation that is not
+// listed, and for a listed citation that is now correct, so the list can only shrink.
+//
+// The key is the claim, not the address: the doc, the citation as written, and the identifiers the
+// row names. It deliberately does not contain the doc's own line number, because inserting a blank
+// line at the top of a table must not renumber every claim below it - a ratchet that has to be
+// regenerated after a blank line is a rubber stamp. And it is not just the address, because a row
+// rewritten to claim something else while keeping its `file:line` is exactly the failure this
+// exists to catch: that changes the identifier set, so the key changes, so the entry stops matching
+// and the citation has to be fixed or the baseline re-argued in review.
+const BASELINE_FILE = path.join(ROOT, 'docs', 'citation-baseline.txt');
+const baseline = new Set(
+  (fs.existsSync(BASELINE_FILE) ? fs.readFileSync(BASELINE_FILE, 'utf8').split('\n') : [])
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+);
+const seenInBaseline = new Set();
+let baselinedFailures = 0;
+const failingKeys = [];
+// How many citations each entry excuses. One entry excusing three identical claims is a review
+// question, not a detail: copying an excused row multiplies the excused citations silently.
+const excusedPerKey = new Map();
 
 // Every markdown file under docs/, not just the ones directly in it: `docs/legal/` and
 // `docs/call-reliability/` hold 119 citations, and the first version of this walked one level and
@@ -94,14 +147,36 @@ function resolve(cited) {
   return { error: `no file ends with ${cited}` };
 }
 
+// Every path git records as deleted, so a `(deleted in #NNN)` marker can be checked against history
+// rather than against the current tree. Null when git is unavailable, which is the fixture.
+let deletedPaths = null;
+function wasDeleted(cited) {
+  if (deletedPaths === null) {
+    try {
+      const out = execFileSync(
+        'git',
+        ['log', '--all', '--diff-filter=D', '--name-only', '--pretty=format:'],
+        { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+      );
+      deletedPaths = new Set(out.split('\n').map((s) => s.trim()).filter(Boolean));
+    } catch {
+      deletedPaths = false;
+    }
+  }
+  // No git, no proof. A marker that cannot be checked is a claim nobody verified, and passing it
+  // was how a tree without history turned the rule off without saying so.
+  if (deletedPaths === false) return false;
+  for (const gone of deletedPaths) if (gone === cited || gone.endsWith(`/${cited}`)) return true;
+  return false;
+}
+
 const FILE_LIKE = /\.(kts|kt|java|js|mjs|cjs|ts|py|json|rules|yml|yaml|sh|md|xml|sql|pro)$/;
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 // What a row names, split by whether it can be evidence about the file it cites:
 //   identifiers   - a name that is not a path, not a quoted literal and not a sentence fragment.
 //   pathSegments  - what is left of a backticked path or literal. `backend/src/routes/wallet.js:267`
-//                   yields `backend` and `routes`, which the first version of this counted as symbols
-//                   the row had named, and which say nothing about the cited line.
+//                   yields `backend` and `routes`, which say nothing about the cited line.
 function namedIn(line) {
   const identifiers = new Set();
   const pathSegments = new Set();
@@ -123,6 +198,29 @@ function namedIn(line) {
   return { identifiers: [...identifiers], pathSegments: [...pathSegments] };
 }
 
+// The claim a citation makes is the sentence around it, not the physical line it was typed on: a
+// sentence wrapped so that the citation lands on a line of its own names nothing on that line, and
+// used to drop out of the population and pass green pointing anywhere.
+function namedForCitation(docLines, index, line) {
+  const own = namedIn(line);
+  if (own.identifiers.length > 0) return own;
+  // A table row stands alone; looking up would borrow the previous row's symbols.
+  if (/^\s*\|/.test(line)) return own;
+  // A blank line is a paragraph break, not a wall: a sentence and the citation it introduces are
+  // often separated by one, and stopping there let a wrapped citation pass green again. Three
+  // non-blank lines is the reach, and a table row or a heading ends it.
+  let seen = 0;
+  for (let i = index - 1; i >= 0 && seen < 3; i--) {
+    const previous = docLines[i];
+    if (previous.trim() === '') continue;
+    if (/^\s*[|#]/.test(previous)) break;
+    seen += 1;
+    const fromAbove = namedIn(previous);
+    if (fromAbove.identifiers.length > 0) return fromAbove;
+  }
+  return own;
+}
+
 function containsWord(text, word) {
   return new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text);
 }
@@ -137,35 +235,42 @@ const docFiles = fs.existsSync(DOCS_DIR) ? docFilesUnder(DOCS_DIR) : [];
 const problems = [];
 let checked = 0;
 let historical = 0;
-// Three populations, because the check they get is not the same: only the first can have its content
-// checked, and saying "370 resolve" while the symbol rule was off was the same false assurance this
-// whole row is about.
+// Four populations, because the check they get is not the same.
 let namedIdentifier = 0;
 let namedPathOnly = 0;
 let namedNothing = 0;
 let strictFailures = 0;
+let windowOnlyPasses = 0;
+let uncheckedSymbol = 0;
+let unparsedCitations = 0;
 
 for (const doc of docFiles) {
   if (FROZEN.has(doc.split(path.sep).join('/'))) continue;
   const text = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
+  const wholeDoc = text.join('\n');
+  for (const m of wholeDoc.matchAll(UNPARSED)) {
+    // Only count the ones in a line that is not frozen-by-extension noise: every `.txt`/`.toml`
+    // citation the docs make, reported as outside the rule.
+    unparsedCitations += 1;
+  }
   text.forEach((line, index) => {
     for (const match of line.matchAll(CITATION)) {
       const [cited, rawPath, rawStart, rawEnd] = match;
       // A doc citing another doc is prose, not a code claim.
       if (rawPath.endsWith('.md')) continue;
-      // Declared before the marker branch, which reports a problem too: a reference below its own
-      // `const` threw a ReferenceError and lost the diagnostic and the summary.
       const at = `${doc}:${index + 1}`;
       const after = line.slice(match.index + match[0].length);
       if (DELETED_MARKER.test(after)) {
-        // The marker claims the file is gone. Only "no file ends with this path" says that: an
-        // ambiguous bare name is a live citation the marker would otherwise silence, so it is a
-        // problem of its own. A marker on a file that is still in the tree is a doc-only edit that
-        // turns the check off without a reviewer seeing a code change.
         const stillThere = resolve(rawPath);
-        if (stillThere.error && /^no file ends with /.test(stillThere.error)) historical += 1;
-        else if (stillThere.error) problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.error}`);
-        else problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.file} is in the tree`);
+        if (!stillThere.error) {
+          problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.file} is in the tree`);
+        } else if (!/^no file ends with /.test(stillThere.error)) {
+          problems.push(`${at} cites ${cited}: marked as deleted, but ${stillThere.error}`);
+        } else if (wasDeleted(rawPath) === false) {
+          problems.push(`${at} cites ${cited}: marked as deleted, but no commit in this repository deleted ${rawPath} (or this tree has no history to check)`);
+        } else {
+          historical += 1;
+        }
         continue;
       }
       checked += 1;
@@ -175,9 +280,8 @@ for (const doc of docFiles) {
         continue;
       }
       const fileLines = linesOf(resolved.file);
-      // `split('\n')` yields a trailing empty element for every file that ends in a newline, which is
-      // almost all of them, so the length is one more than the last addressable line. Comparing
-      // against the raw length let a range end on that phantom empty line and pass.
+      // `split('\n')` yields a trailing empty element for every file that ends in a newline, so the
+      // length is one more than the last addressable line.
       const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
       const start = Number(rawStart);
       const end = rawEnd ? Number(rawEnd) : start;
@@ -185,15 +289,15 @@ for (const doc of docFiles) {
         problems.push(`${at} cites ${cited}: ${resolved.file} has ${lastLine} lines`);
         continue;
       }
-      // A range that starts inside the file and ends outside it claims text that is not there.
       if (end > lastLine) {
         problems.push(`${at} cites ${cited}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
         continue;
       }
       const range = fileLines.slice(start - 1, end).join('\n');
       const whole = fileLines.join('\n');
-      const { identifiers, pathSegments } = namedIn(line);
+      const { identifiers, pathSegments } = namedForCitation(text, index, line);
       const wanted = identifiers.filter((token) => containsWord(whole, token));
+      const key = `${doc}|${cited}|${[...identifiers].sort().join(',')}`;
       if (wanted.length > 0) namedIdentifier += 1;
       else if (pathSegments.length > 0) namedPathOnly += 1;
       else namedNothing += 1;
@@ -201,21 +305,74 @@ for (const doc of docFiles) {
         problems.push(`${at} cites ${cited}: ${resolved.file}:${start} is blank`);
         continue;
       }
-      if (wanted.length > 0) {
-        const hit = wanted.some((token) => containsWord(range, token));
-        if (!hit) {
-          // Counted in both modes: a green log that shows 349 rows naming an identifier while hiding
-          // that 222 of them fail the symbol rule is the false assurance this row exists to kill.
-          strictFailures += 1;
-          if (STRICT) {
-            problems.push(
-              `${at} cites ${cited}: ${resolved.file}:${start}-${end} mentions none of ${wanted.slice(0, 6).join(', ')}`
-            );
-          }
+      if (wanted.length === 0) {
+        uncheckedSymbol += 1;
+        continue;
+      }
+      // The cited line first. The window is the allowance, and it does not look into comments.
+      const onTheLine = wanted.some((token) => containsWord(range, token));
+      let hit = onTheLine;
+      if (!hit && WINDOW > 0) {
+        const from = Math.max(1, start - WINDOW);
+        const to = Math.min(lastLine, end + WINDOW);
+        const around = fileLines
+          .slice(from - 1, to)
+          .filter((l) => !COMMENT_LINE.test(l))
+          .join('\n');
+        hit = wanted.some((token) => containsWord(around, token));
+        if (hit) windowOnlyPasses += 1;
+      }
+      if (!hit) {
+        strictFailures += 1;
+        failingKeys.push(key);
+        if (baseline.has(key)) {
+          baselinedFailures += 1;
+          seenInBaseline.add(key);
+          excusedPerKey.set(key, (excusedPerKey.get(key) || 0) + 1);
+        } else {
+          const from = Math.max(1, start - WINDOW);
+          const to = Math.min(lastLine, end + WINDOW);
+          problems.push(
+            `${at} cites ${cited}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`
+          );
         }
       }
     }
   });
+}
+
+// An entry that is no longer failing is a fixed citation still being excused: the ratchet has to
+// tighten on its own or nobody will tighten it.
+for (const key of baseline) {
+  if (!seenInBaseline.has(key)) {
+    problems.push(`${key}: listed in docs/citation-baseline.txt but no longer fails - remove it so the ratchet holds`);
+  }
+}
+
+// What this rule does not read, printed so the summary cannot be read as more than it is.
+const sharedKeys = [...excusedPerKey.values()].filter((n) => n > 1).length;
+const worstShare = excusedPerKey.size > 0 ? Math.max(...excusedPerKey.values()) : 0;
+const outsideDocs = files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'));
+let outsideCitations = 0;
+for (const file of outsideDocs) {
+  try {
+    for (const _ of fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(CITATION)) outsideCitations += 1;
+  } catch { /* unreadable file is not a citation */ }
+}
+
+if (process.argv.includes('--write-baseline')) {
+  const unique = [...new Set(failingKeys)].sort();
+  fs.writeFileSync(
+    BASELINE_FILE,
+    '# Citations whose symbol is not where the row says it is. The checker fails for a wrong citation\n' +
+      '# that is not listed here, and for a listed citation that is now correct, so this list can only\n' +
+      '# shrink. Key: doc|citation as written|the identifiers the row names. It contains no line number,\n' +
+      '# so inserting a line above a row does not invalidate the entry.\n' +
+      unique.join('\n') +
+      '\n'
+  );
+  console.log(`${unique.length} entries written to docs/citation-baseline.txt`);
+  process.exit(0);
 }
 
 if (problems.length > 0) {
@@ -225,11 +382,14 @@ if (problems.length > 0) {
 }
 // The summary is the honest description of what just passed, not a cheer.
 console.log(
-  `${checked} citations checked: ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
+  `${checked} citations checked, in markdown under docs/ only: ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
   `${namedPathOnly} name only a path segment, ${namedNothing} name nothing. ` +
-  (STRICT
-    ? `Symbol rule on: ${strictFailures} of the first group do not contain their symbol.`
-    : `Default mode, symbol rule off: each file resolves, each line and range end is inside its file, and no range is blank. ` +
-      `${strictFailures} of the first group would fail the symbol rule (--strict).`) +
+  `Symbol rule (${STRICT ? 'cited line only' : `cited line, then +/-${WINDOW} lines outside comments`}): ` +
+  `${namedIdentifier - strictFailures} of the first group have their symbol there, ` +
+  `${windowOnlyPasses} of them only inside the window; ` +
+  `${baselinedFailures} of the failures are listed in the baseline, which holds ${baseline.size} entries` +
+  (sharedKeys > 0 ? `, ${sharedKeys} of them excusing more than one citation (the worst ${worstShare})` : '') + '. ' +
+  `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
+  `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );

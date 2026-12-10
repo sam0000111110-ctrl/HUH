@@ -1,0 +1,179 @@
+// The checker's own test. A checker nobody tests is how three heads in one night shipped citations
+// that pointed at a real line which was not the thing the row named.
+//
+// Every case here is a failure the checker had before this test existed:
+//   1. a wrong citation that is not in the baseline fails;
+//   2. the same wrong citation listed in the baseline passes;
+//   3. a baseline entry whose citation is now correct fails, so a fixed citation cannot stay excused;
+//   4. inserting a blank line above a baselined row does not invalidate the entry - the key is the
+//      claim, not the row's own line number, or a ratchet has to be regenerated after every edit;
+//   5. a citation wrapped onto a line of its own is still checked against the sentence it belongs
+//      to, instead of dropping out of the population and passing green;
+//   6. a `(deleted in #N)` marker is only accepted for a path a commit actually deleted;
+//   7. a symbol two lines above the cited line passes through the window, and the summary says so;
+//   8. a symbol that appears only in a comment inside the window does not count.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const CHECKER = path.resolve(new URL('../check-doc-citations.mjs', import.meta.url).pathname);
+
+// `doTheThing` is on line 10 and the doc cites line 1: further than the +/-2 window, so the symbol
+// rule fails. A fixture where the symbol sat two lines away would pass and prove nothing.
+const FILLER = Array.from({ length: 8 }, (_, i) => `// filler ${i + 1}`).join('\n');
+const THING = `${FILLER}\nexport function other() {}\nexport function doTheThing() {}\n`;
+
+function fixture({ baseline, docs = {}, files = {}, git = false } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'citations-'));
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src', 'thing.js'), THING);
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `doTheThing` (`src/thing.js:1`).\n');
+  for (const [name, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(path.join(root, name), body);
+  }
+  for (const [name, body] of Object.entries(docs)) {
+    fs.mkdirSync(path.dirname(path.join(root, 'docs', name)), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs', name), body);
+  }
+  if (baseline !== undefined) fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), baseline);
+  if (git) {
+    const run = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    run('init', '-q');
+    run('config', 'user.email', 'test@example.invalid');
+    run('config', 'user.name', 'test');
+    run('add', '-A');
+    run('commit', '-qm', 'fixture');
+  }
+  return root;
+}
+
+function run(root, args = []) {
+  try {
+    const out = execFileSync('node', [CHECKER, ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, DOC_CITATIONS_ROOT: root },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    return { code: 0, stdout: out, stderr: '' };
+  } catch (e) {
+    return { code: e.status, stdout: e.stdout || '', stderr: e.stderr || '' };
+  }
+}
+
+const KEY = 'docs/note.md|src/thing.js:1|doTheThing';
+
+test('a wrong citation that is not in the baseline fails', () => {
+  const { code, stderr } = run(fixture({ baseline: '# empty\n' }));
+  assert.equal(code, 1);
+  assert.match(stderr, /docs\/note\.md:1 cites src\/thing\.js:1: src\/thing\.js:1-3 mentions none of doTheThing/);
+});
+
+test('a wrong citation listed in the baseline passes', () => {
+  const { code, stderr } = run(fixture({ baseline: `${KEY}\n` }));
+  assert.equal(code, 0, stderr);
+});
+
+test('a baseline entry whose citation is now correct fails', () => {
+  // The citation points at the line the symbol is on, so it passes the rule and the entry that
+  // excused it is stale. The key is the one the entry would have had, so this tests the tighten
+  // rather than a key that never matched anything.
+  const { code, stderr } = run(
+    fixture({
+      docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`).\n' },
+      baseline: 'docs/note.md|src/thing.js:10|doTheThing\n'
+    })
+  );
+  assert.equal(code, 1);
+  assert.match(stderr, /listed in docs\/citation-baseline\.txt but no longer fails/);
+});
+
+test('a blank line above a baselined row does not invalidate the entry', () => {
+  const { code, stderr } = run(
+    fixture({ docs: { 'note.md': '\n\nThe rule lives in `doTheThing` (`src/thing.js:1`).\n' }, baseline: `${KEY}\n` })
+  );
+  assert.equal(code, 0, stderr);
+});
+
+test('a citation wrapped onto its own line is still checked against its sentence', () => {
+  const { code, stderr } = run(
+    fixture({
+      docs: { 'note.md': 'The rule lives in `doTheThing`.\nSee `src/thing.js:1`.\n' },
+      baseline: '# empty\n'
+    })
+  );
+  assert.equal(code, 1);
+  assert.match(stderr, /docs\/note\.md:2 cites src\/thing\.js:1: src\/thing\.js:1-3 mentions none of doTheThing/);
+});
+
+test('a paragraph break between the sentence and the citation does not defeat the lookup', () => {
+  // An ordinary markdown paragraph break: the symbol is two lines up, with a blank line between.
+  // Stopping the lookup at the blank line was how this passed green pointing at line 1.
+  const { code, stderr } = run(
+    fixture({
+      docs: { 'note.md': 'The rule lives in `doTheThing`.\n\nSee `src/thing.js:1`.\n' },
+      baseline: '# empty\n'
+    })
+  );
+  assert.equal(code, 1);
+  assert.match(stderr, /docs\/note\.md:3 cites src\/thing\.js:1: src\/thing\.js:1-3 mentions none of doTheThing/);
+});
+
+test('a deleted marker on a path no commit deleted fails', () => {
+  const { code, stderr } = run(
+    fixture({
+      docs: { 'note.md': 'Gone: `src/never.js:1` (deleted in #1).\n' },
+      git: true
+    })
+  );
+  assert.equal(code, 1);
+  assert.match(stderr, /marked as deleted, but no commit in this repository deleted src\/never\.js/);
+});
+
+test('a deleted marker on a path a commit deleted passes', () => {
+  const root = fixture({ docs: { 'note.md': 'Gone: `src/gone.js:1` (deleted in #1).\n' }, git: true });
+  fs.writeFileSync(path.join(root, 'src', 'gone.js'), 'export const gone = 1;\n');
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  git('add', '-A');
+  git('commit', '-qm', 'add gone');
+  git('rm', '-q', 'src/gone.js');
+  git('commit', '-qm', 'delete gone');
+  const { code, stderr } = run(root);
+  assert.equal(code, 0, stderr);
+  assert.match(stdoutOf(root), /1 citations are marked as pointing at code that was deleted/);
+});
+
+test('a symbol two lines above the cited line passes through the window, and the summary says so', () => {
+  const windowFile = '// a\n// b\nexport function nearby() {}\n// c\nexport function elsewhere() {}\n';
+  const { code, stdout } = run(
+    fixture({
+      files: { 'src/window.js': windowFile },
+      docs: { 'note.md': 'The rule lives in `nearby` (`src/window.js:5`).\n' },
+      baseline: '# empty\n'
+    })
+  );
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /1 of them only inside the window/);
+});
+
+test('a symbol that appears only in a comment inside the window does not count', () => {
+  const commentFile = '// status of the gate\n//\nexport function thing() {}\n';
+  const { code, stderr } = run(
+    fixture({
+      files: { 'src/comment.js': commentFile },
+      docs: { 'note.md': 'The gate reads `status` (`src/comment.js:3`).\n' },
+      baseline: '# empty\n'
+    })
+  );
+  assert.equal(code, 1);
+  assert.match(stderr, /mentions none of status/);
+});
+
+function stdoutOf(root) {
+  return run(root).stdout;
+}
