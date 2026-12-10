@@ -22,9 +22,7 @@ docs/FINDINGS_INDEX.md|AgenciesScreenTabs.kt:206|AyerViewModel,PayoutUsdRateTest
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:1159|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:1166|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|AyerViewModel.kt:2818|LiveStreamReport,StreamReportDialogStreamRefTest,streamId
-docs/FINDINGS_INDEX.md|BackendPlatformApi.kt:807|PUBLIC_SHARE_BASE_URL,_serializeStream,normalizeShareBaseUrl,shareUrl
 docs/FINDINGS_INDEX.md|CallRecoveryLadder.kt:17-19|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
-docs/FINDINGS_INDEX.md|LiveStreamShareSheet.kt:136|PUBLIC_SHARE_BASE_URL,_serializeStream,normalizeShareBaseUrl,shareUrl
 docs/FINDINGS_INDEX.md|LiveStreamShareSheet.kt:253-262|ModalBottomSheet,StreamShareLinkTest
 docs/FINDINGS_INDEX.md|MatchGlobeViews.kt:257|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|MatchScreen.kt:496-497|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
@@ -38,7 +36,6 @@ docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/model/Models.kt:307-30
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/AyerViewModel.kt:1153-1166|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/AyerViewModel.kt:1219|_areCompatible,calculateMatchCost
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/components/AnimatedViewerCounter.kt:245-254|delay
-docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/components/LiveStreamShareSheet.kt:136|PUBLIC_SHARE_BASE_URL,_serializeStream,normalizeShareBaseUrl,shareUrl
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/components/LiveStreamShareSheet.kt:253-262|ModalBottomSheet,StreamShareLinkTest
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/components/Real3DGlobe.kt:1186-1193|backgroundStreams,onSelectStream
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/screens/MatchScreen.kt:496-497|CountryFilterItem,MatchChatType,MatchPriceLabelTest,calculateMatchCost,callCoinsPerMinute,coinPriceLabel,coinSurchargeLabel,cost,costExtra,giftDiscountPercent,matchCostFor,matchFilterSurcharge,userCoinsCost
