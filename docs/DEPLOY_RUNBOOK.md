@@ -16,7 +16,7 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 
 ## 1. What the server reads from the environment
 
-The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:4746`) and aborting the process when anything in the first group is missing (`:4680-4683`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
+The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:4751`) and aborting the process when anything in the first group is missing (`:4680-4683`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
 
 ### 1a. Required in production (`backend/src/hardening.js:125`)
 
@@ -333,6 +333,22 @@ Last check, on a phone: sign in, open Live, and post one message in a stream cha
 - **The app gets `APP_CHECK_REQUIRED` while curl works** - `APP_CHECK_MODE=enforce` and the installed build carries no App Check token. Leave it `off` until the Play build carries one.
 - **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
 - **A money route answers 500 on a fresh database** - the migrations were not applied. `npm run migrate -- --status` says what is pending.
+
+### A deleted account's content is still there: `contentPurgeNeedsHuman` on `/health`
+
+A queued content purge that fails eight times is parked as `NEEDS_HUMAN` and nothing retries it. While any row is parked, `/health` carries one extra field and the journal carries one alert. With none parked, neither exists and `/health` is unchanged. `/health` stays `200` and `status:"ok"` either way: a parked row is a queue problem and must not take the service out of rotation.
+
+```
+"contentPurgeNeedsHuman": { "count": 2, "oldestAgeMs": 172800000, "ageReadRows": 2, "checkedAt": "2026-12-10T12:00:00.000Z" }
+```
+
+```
+[ayer-calls-backend] ALERT content purge: 2 row(s) parked for a human, oldest 48h (age read from 2 row(s)). Content that should have been deleted is still there. Read them at GET /api/admin/content-purge/needs-human; put one back with POST .../needs-human/{id}/requeue.
+```
+
+The alert repeats when the count changes and otherwise once an hour. The figure is read once per purge pass (`CONTENT_PURGE_INTERVAL_MS`, ten minutes by default), so it can be one pass old. `ageReadRows` is how many rows the age was read from: with more than 50 parked, the count is all of them and the age is the oldest of the 50 read.
+
+Find it with `curl -s https://<DOMAIN>/health | grep -o contentPurgeNeedsHuman` or `journalctl -u huh-backend --no-pager | grep 'ALERT content purge'`. Recovery is by hand: a super admin reads the rows at `GET /api/admin/content-purge/needs-human`, fixes what the row's `lastError` names (a storage object, a report that is still open), then puts the row back with `POST /api/admin/content-purge/needs-human/{id}/requeue`. A second requeue of the same row answers 409 `PURGE_ROW_CHANGED`. Nothing requeues a parked row on its own.
 
 ## 6. Before you push a branch
 
