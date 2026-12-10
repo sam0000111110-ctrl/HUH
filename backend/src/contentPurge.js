@@ -306,3 +306,106 @@ async function writeRunLog({ adminBridge, summary }) {
     // A missing log row must not fail the pass that did the work.
   }
 }
+
+/**
+ * How many rows are parked for a human, and how long the oldest has been waiting.
+ *
+ * The sweep only queries PENDING, so a parked row is read by nothing else. This is the read that lets
+ * the deployment say so. The count covers every parked row (the query returns paths only); the age is
+ * read from at most `sampleLimit` of them, so with more parked rows than that the age is the oldest
+ * of the rows read, and `ageReadRows` says how many that was.
+ *
+ * @returns {Promise<null | { count: number, oldestAgeMs: number | null, oldestPath: string | null, ageReadRows: number }>}
+ *   null when the queue could not be read: unknown is not zero, and the caller keeps what it knew.
+ */
+export async function readParkedRowsState({ adminBridge, nowMs = Date.now(), sampleLimit = 50 } = {}) {
+  if (typeof adminBridge?.queryCollectionGroupPaths !== 'function') return null;
+  let paths = [];
+  try {
+    const query = await adminBridge.queryCollectionGroupPaths({
+      collectionId: PURGE_QUEUE_COLLECTION,
+      fieldPath: 'status',
+      equalsValue: 'NEEDS_HUMAN'
+    });
+    paths = Array.isArray(query?.paths) ? query.paths : [];
+  } catch {
+    return null;
+  }
+  if (paths.length === 0) return { count: 0, oldestAgeMs: null, oldestPath: null, ageReadRows: 0 };
+  let oldestMs = null;
+  let oldestPath = null;
+  let ageReadRows = 0;
+  if (typeof adminBridge.getDocument === 'function') {
+    for (const path of paths.slice(0, Math.max(1, sampleLimit))) {
+      try {
+        const doc = await adminBridge.getDocument({ path });
+        if (!doc?.exists) continue;
+        ageReadRows += 1;
+        // The same fallback the listing uses: a row parked before firstAttemptAt existed is dated
+        // by when it was queued.
+        const since = Date.parse(String(doc.fields?.firstAttemptAt ?? doc.fields?.updatedAt ?? doc.fields?.lastAttemptAt ?? ''));
+        if (Number.isFinite(since) && (oldestMs === null || since < oldestMs)) {
+          oldestMs = since;
+          oldestPath = path;
+        }
+      } catch {
+        // One unreadable row leaves the age to the others; the count is already known.
+      }
+    }
+  }
+  return {
+    count: paths.length,
+    oldestAgeMs: oldestMs === null ? null : Math.max(0, nowMs - oldestMs),
+    oldestPath,
+    ageReadRows
+  };
+}
+
+const PARKED_ROWS_LOG_EVERY_MS = 60 * 60 * 1000;
+
+/**
+ * Keeps the last answer to "how many rows are parked" for /health, and says so in the log while any
+ * exist: on change and then hourly, not on every pass. Zero parked rows adds nothing anywhere.
+ * /health reads the held answer, never Firestore, so a load balancer polling it is not a query per poll.
+ */
+export function createParkedRowsMonitor({ adminBridge, log = (line) => console.error(line) } = {}) {
+  let state = null;
+  let loggedAt = 0;
+  let loggedCount = 0;
+  return {
+    /** Reads the queue once. An unreadable queue is unknown, not zero, so the last answer stands. */
+    async refresh({ nowMs = Date.now() } = {}) {
+      const read = await readParkedRowsState({ adminBridge, nowMs });
+      if (!read) return state;
+      state = { ...read, checkedAt: new Date(nowMs).toISOString() };
+      if (read.count === 0) {
+        loggedAt = 0;
+        loggedCount = 0;
+        return state;
+      }
+      if (read.count !== loggedCount || nowMs - loggedAt >= PARKED_ROWS_LOG_EVERY_MS) {
+        loggedAt = nowMs;
+        loggedCount = read.count;
+        const age = read.oldestAgeMs === null ? 'unknown' : `${Math.floor(read.oldestAgeMs / 3600000)}h`;
+        log(
+          `[ayer-calls-backend] ALERT content purge: ${read.count} row(s) parked for a human, oldest ${age}`
+          + ` (age read from ${read.ageReadRows} row(s)). Content that should have been deleted is still there.`
+          + ' Read them at GET /api/admin/content-purge/needs-human; put one back with POST .../needs-human/{id}/requeue.'
+        );
+      }
+      return state;
+    },
+    /** The /health field: empty while nothing is parked, so a healthy payload is unchanged. */
+    healthFields() {
+      if (!state || state.count <= 0) return {};
+      return {
+        contentPurgeNeedsHuman: {
+          count: state.count,
+          oldestAgeMs: state.oldestAgeMs,
+          ageReadRows: state.ageReadRows,
+          checkedAt: state.checkedAt
+        }
+      };
+    }
+  };
+}

@@ -59,7 +59,7 @@ import { takedownPaidMedia } from './paidMediaTakedown.js';
 import { revokeRefundedPaidMedia, privateChatIdFor, sweepPendingPaidMediaRevocations } from './paidMediaRefundRevoke.js';
 import { cleanupPaidMediaForDeletedUser } from './paidMediaRetention.js';
 import { cleanupContentForDeletedUser, isPurgeQueueId } from './contentRetention.js';
-import { runContentPurge } from './contentPurge.js';
+import { runContentPurge, createParkedRowsMonitor } from './contentPurge.js';
 import { resolveChatMediaUrl, CHAT_MEDIA_TTL_SECONDS } from './chatMediaAccess.js';
 import { verifyChatMediaUpload, resolveChatMediaReview, CHAT_MEDIA_REFUSAL_MESSAGES } from './chatMediaClearance.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
@@ -903,7 +903,7 @@ export function createCallServer({
           playBillingConfigured: Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || env.GOOGLE_PLAY_ACCESS_TOKEN),
           pushConfigured: push.isConfigured(),
           appCheckMode: appCheck.mode,
-          featureFlags
+          featureFlags, ...parkedRowsMonitor.healthFields() // present only while a purge row is parked; status stays ok
         });
       }
 
@@ -4680,6 +4680,7 @@ export function createCallServer({
     };
   }
 
+  const parkedRowsMonitor = createParkedRowsMonitor({ adminBridge });
   return {
     server,
     callEngine,
@@ -4692,7 +4693,11 @@ export function createCallServer({
     callStateSweeper,
     runSweeperTick,
     // The durable half of account deletion: finishes what a deletion had to leave behind.
-    runContentPurgeNow: ({ limit, dryRun } = {}) => runContentPurge({ adminBridge, fetchImpl, limit, dryRun }),
+    runContentPurgeNow: async ({ limit, dryRun, nowMs } = {}) => {
+      const summary = await runContentPurge({ adminBridge, fetchImpl, limit, dryRun });
+      await parkedRowsMonitor.refresh({ nowMs }); // a row this pass parked is counted this pass
+      return summary;
+    },
     // Retention enforcement: money records past the window and soft-deleted rows past theirs.
     // Needs the Postgres ledger; with the in-memory store there is nothing to purge.
     runRetentionPurgeNow: async ({ now } = {}) => {
