@@ -123,8 +123,9 @@
      * `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث.
      * `AGENCY_MANAGER`: مراجعة طلبات المضيفين وإدارة رتب الوكلاء/المضيفين.
    - **جديد `GET /api/admin/host-applications`** و**`POST /api/admin/host-applications/:uid/review`**: طابور مراجعة طلبات المضيفين مع اعتماد نسبة عمولة المضيف أو الرفض وإرسال الإشعارات والتدقيق.
-   - **جديد `GET /api/admin/audit-logs`**: استعراض أحدث سجلات التدقيق لأي من الأدوار الإدارية الأربعة.
+   - **جديد `GET /api/admin/audit-logs`**: استعراض أحدث سجلات التدقيق لدورين فقط - `SUPER_ADMIN` و`FINANCE_ADMIN` عبر صلاحية `AUDIT_LOGS_READ`؛ بقية الأدوار تُرفض.
    - **محدث `POST /api/admin/users/:uid/roles`:** يقبل `adminRole` ضمن القيم الأربع (`SUPER_ADMIN` حصراً) مع حماية آخر `SUPER_ADMIN` (`409 LAST_SUPER_ADMIN_PROTECTED`).
+   - **محدث `POST /api/admin/users/:uid/roles` (حالة الحساب قبل التعديل):** صف التدقيق `ADMIN_UPDATE_USER_ROLES` يحمل الآن `details.previous` إلى جانب القيم بعد الكتابة، وهو لقطة من سبعة حقول (`isAgent`, `isHost`, `isAdmin`, `adminRole`, `agentCommissionPercent`, `hostCommissionPercent`, `agencyName`) تُقرأ قبل التعديل، في المخزنين معاً. بهذا يفرّق الصف نفسه بين ترقية وتخفيض؛ قبل التعديل كان الصف يحمل الحالة بعد الكتابة فقط فكانت الترقية والتخفيض بالشكل ذاته. الحقول السبعة موجودة أصلاً في الصف بعد الكتابة، والقراءة تبقى محصورة بحاملي `AUDIT_LOGS_READ`.
 
 4. **الإشراف الآلي بالعينات وسقف التكلفة اليومي والإيقاف الطارئ (B3 & B4):**
    - **جديد `POST /api/moderation/samples`:** استقبال إطار مصنّف من العميل (`sampleType` = `STREAM_FRAME` مع `streamId`، أو `CHAT_TEXT` نصّي بلا بث)، وتطبيق سقف التكلفة والكمية اليومي (`MODERATION_DAILY_MAX_SAMPLES=3300` و`MODERATION_DAILY_BUDGET_USD=5`) وفحص المزود الاختياري (`Google Vision SafeSearch` / `Sightengine` / `OpenAI Moderation` أو `heuristic_local` عندما يكون مفتاح المزود غير مضبوط)، مع تصعيد الآثار المخالفة تلقائياً إلى طابور المراجعة وتنبيه الإشراف.

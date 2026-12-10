@@ -144,7 +144,7 @@ docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:118|accep
 docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:4|accepted_privacy_at,accepted_terms_at
 docs/legal/evidence-notes.md|backend/src/firebaseAdminBridge.js:579|accounts,delete,deleteAuthUserForDeletedAccount,deleteUser
 docs/legal/evidence-notes.md|backend/src/ledgerStore.js:399|assertAccountActive
-docs/legal/evidence-notes.md|backend/src/ledgerStore.js:4649|phone_number
+docs/legal/evidence-notes.md|backend/src/ledgerStore.js:1372-1380|phone_number
 docs/legal/evidence-notes.md|backend/src/moderationService.js:127|resolveModerationProvider
 docs/legal/evidence-notes.md|backend/src/moderationService.js:228|resolveModerationProvider
 docs/legal/evidence-notes.md|backend/src/moderationService.js:22|PROHIBITED_TEXT_SIGNALS,shouldTerminateStream

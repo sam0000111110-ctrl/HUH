@@ -3903,6 +3903,7 @@ export class MemoryLedgerStore {
       }
 
       const { user } = this._ensureUserSync({ uid: targetUid });
+      const previous = roleAuditSnapshot(user); // before the mutations below, so the row says what changed
       // A commission, a host approval and an agency name are terms of a contract with one agency.
       // The permission says an agency manager may do agency bookkeeping; it says nothing about
       // whose book, so the book is compared here. The permission was not the control.
@@ -3994,7 +3995,7 @@ export class MemoryLedgerStore {
         action: 'ADMIN_UPDATE_USER_ROLES',
         targetId: targetUid,
         details: {
-          isAgent: user.isAgent,
+          previous, isAgent: user.isAgent,
           isHost: user.isHost,
           isAdmin: user.isAdmin,
           adminRole: user.adminRole,
@@ -9157,7 +9158,7 @@ export class PostgresLedgerStore {
           reviewerUid,
           targetUid,
           JSON.stringify({
-            isAgent: updatedUser.isAgent,
+            previous: roleAuditSnapshot(user), isAgent: updatedUser.isAgent,
             isHost: updatedUser.isHost,
             isAdmin: updatedUser.isAdmin,
             adminRole: updatedUser.adminRole,
@@ -10905,4 +10906,25 @@ export async function createLedgerStore(env = process.env) {
   const store = new MemoryLedgerStore({ env });
   await store.init();
   return store;
+}
+
+/**
+ * The role and contract fields an admin edit can change, as they stood before the write.
+ *
+ * The audit row for ADMIN_UPDATE_USER_ROLES recorded only the state after the change, so a promotion
+ * and a demotion produced the same shape of row and the previous role could not be recovered from the
+ * trail at all. A snapshot is returned rather than the account itself, so a later write cannot rewrite
+ * the history of an earlier one, and the field list lives in one place so both stores record the same
+ * facts. It sits at the end of the module because both stores above use it and nothing else does.
+ */
+function roleAuditSnapshot(user) {
+  return {
+    isAgent: Boolean(user.isAgent),
+    isHost: Boolean(user.isHost),
+    isAdmin: Boolean(user.isAdmin),
+    adminRole: user.adminRole || 'NONE',
+    agentCommissionPercent: user.agentCommissionPercent ?? null,
+    hostCommissionPercent: user.hostCommissionPercent ?? null,
+    agencyName: user.agencyName || null
+  };
 }
