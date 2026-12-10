@@ -4,7 +4,7 @@ import { resolveClientSpendPrice } from '../spendPricing.js';
 import { BOOST_ENTRY_TYPE, BOOST_PRICE_COINS } from '../boost.js';
 import { assertPaidMediaDeliverable, paidMediaObjectExists, paidMediaDeliveryFailed, paidMediaUndeliveredCoins, paidTierObjectPath, parseStorageDownloadUrl, sellerMediaObjectPath } from '../paidMediaDelivery.js';
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
-import { isVideoDoc, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
+import { isVideoDoc, hasVideoRenditionTiers, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { verifyChatMediaClearance } from '../chatMediaClearance.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
@@ -492,7 +492,14 @@ export function createWalletRoutes({
 
       // Paid video: same staged charge below, with its own gate and checks up front. A video
       // is never sold in one piece, so the four renditions are mandatory.
-      if (isVideoDoc(protectedDoc.fields)) {
+      //
+      // "Is this a video" is asked once, and answered the same way here as in the delivery: the
+      // declaration, or the shape a rendition must have. Asking only the declaration let a document
+      // that carries the four `_v{n}.mp4` tiers and declares no kind be delivered as a rendition
+      // while this branch skipped the price band, the duration cap and the tier inspection - the
+      // delivery and the validator disagreeing about what a video is.
+      if (isVideoDoc(protectedDoc.fields) ||
+          hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId })) {
         assertFeatureEnabled(featureFlags.paidVideoEnabled, 'PAID_VIDEO_ENABLED', 'الفيديو المدفوع');
         validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: lockedPriceCoins, cfg: videoConfig });
         if (Number(progress?.chargedStages || 0) === 0) {
@@ -512,10 +519,10 @@ export function createWalletRoutes({
       // this route, and a lock held across it would let one slow object stall other buyers of the
       // same item.
       //
-      // Video documents are exempt. The normaliser is the image pipeline and the server has no video
-      // tooling, so a video whose object the delivery step cannot rebuild is still charged and then
-      // refunded by the per-stage rule: the buyer pays, then waits for coins to come back. The mp4
-      // structural row extends this gate to video; until it lands this refusal covers images only.
+      // Both kinds are gated here, and the paragraph below says how: an image is rebuilt from the
+      // segments a decoder needs, a video is copied as a rendition, so the video's check is the
+      // container walk in `mp4Structure.js`. A document whose bytes are the other kind - an image
+      // whose object is a container, a video whose object is not - is refused before any charge.
       //
       // It answers nothing itself. A stage-less reveal walks the stages, so a refusal can land after
       // earlier stages were charged and delivered; the caller decides how to say that, because a
@@ -534,7 +541,8 @@ export function createWalletRoutes({
         try {
           const approved = await assertPaidMediaDeliverable({
             adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid,
-            mediaKind: protectedDoc.fields.mediaKind
+            mediaKind: protectedDoc.fields.mediaKind,
+            hasRenditionTiers: hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId })
           });
           return { ok: true, approved: handOn(approved) };
         } catch (deliverabilityError) {
@@ -691,7 +699,8 @@ export function createWalletRoutes({
                   messageId,
                   objectSuffix: isFinalStage ? '' : `_t${nextStage}`,
                   prefetched,
-                  mediaKind: protectedDoc.fields.mediaKind
+                  mediaKind: protectedDoc.fields.mediaKind,
+                  hasRenditionTiers: hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId })
                 })
               : { mediaUri };
           } catch (deliveryError) {
@@ -794,7 +803,8 @@ export function createWalletRoutes({
               sellerUid,
               messageId,
               prefetched,
-              mediaKind: protectedDoc.fields.mediaKind
+              mediaKind: protectedDoc.fields.mediaKind,
+              hasRenditionTiers: hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId })
             })
           : { mediaUri };
       } catch (deliveryError) {

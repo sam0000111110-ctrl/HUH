@@ -80,6 +80,28 @@ export function isVideoDoc(fields) {
   return String(fields?.mediaKind || '').toLowerCase() === 'video';
 }
 
+/** The tier paths a video rendition is required to have: `_v1.._vN.mp4` for this chat, seller and message. */
+export function expectedVideoTierPaths({ chatId, sellerUid, messageId } = {}) {
+  return Array.from({ length: VIDEO_STAGES }, (_, i) => `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_v${i + 1}.mp4`);
+}
+
+/**
+ * Whether a document carries the tier list a video rendition is made of.
+ *
+ * This is the only thing that lets a document which declares no kind be treated as a video, so it
+ * asks the shape and not the count: a staged image reveal has four tier paths as well
+ * (`PAID_MEDIA_STAGES` in the wallet route), so "four tiers" separated nothing - a client that named
+ * its last image tier `.mp4` and put a container in that slot was classified as a video and sold as
+ * a rendition, past the video price band, the duration cap and this structure. The shape is the
+ * four `_v1.._v4.mp4` paths of this chat, seller and message, which is also what
+ * `validateVideoDocument` requires; both read it from `expectedVideoTierPaths`.
+ */
+export function hasVideoRenditionTiers({ tiers, chatId, sellerUid, messageId } = {}) {
+  if (!Array.isArray(tiers)) return false;
+  const expected = expectedVideoTierPaths({ chatId, sellerUid, messageId });
+  return tiers.length === expected.length && expected.every((p, i) => String(tiers[i] || '').trim() === p);
+}
+
 /**
  * Shape checks on the seller-written protected document, before anything is charged.
  * The tier paths must be exactly the four objects this seller owns for this message, so a
@@ -94,7 +116,7 @@ export function validateVideoDocument({ fields, chatId, sellerUid, messageId, pr
     throw new CallEngineError('VIDEO_PRICE_TOO_HIGH', 'سعر الفيديو أعلى من الحد الأقصى المسموح.', 400, { maxPriceCoins: cfg.maxPriceCoins });
   }
   const tiers = Array.isArray(fields.mediaTierPaths) ? fields.mediaTierPaths.map((p) => String(p || '').trim()) : [];
-  const expected = Array.from({ length: VIDEO_STAGES }, (_, i) => `${PAID_MEDIA_PREFIX}${chatId}/${sellerUid}/${messageId}_v${i + 1}.mp4`);
+  const expected = expectedVideoTierPaths({ chatId, sellerUid, messageId });
   if (tiers.length !== VIDEO_STAGES || tiers.some((p, i) => p !== expected[i])) {
     throw new CallEngineError('INVALID_MEDIA', 'بيانات الفيديو المدفوع غير صالحة', 400);
   }

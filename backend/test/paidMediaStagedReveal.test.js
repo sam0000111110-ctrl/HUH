@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { JPEG_1X1 } from './helpers/paidMediaBytes.js';
+import { JPEG_1X1, buildMinimalMp4 } from './helpers/paidMediaBytes.js';
 import assert from 'node:assert/strict';
 import { createCallServer } from '../src/server.js';
 
@@ -24,7 +24,7 @@ function tieredDoc(priceCoins = 100) {
   };
 }
 
-function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
+function startTestServer({ protectedDocs = tieredDoc(), deliverImpl, serveBytes = null } = {}) {
   const env = {
     LIVEKIT_URL: 'wss://test.livekit.local',
     LIVEKIT_API_KEY: 'lk_test_key',
@@ -62,7 +62,7 @@ function startTestServer({ protectedDocs = tieredDoc(), deliverImpl } = {}) {
     fetchImpl: async (url, opts = {}) => {
       // The unlock route reads the seller's object before it charges, so a fixture that answers a
       // bytes read with an empty body is answering "not a deliverable image".
-      if (String(url).includes('alt=media')) return new Response(JPEG_1X1, { status: 200 });
+      if (String(url).includes('alt=media')) return new Response(serveBytes ? serveBytes(String(url)) : JPEG_1X1, { status: 200 });
       if (url.includes('storage.googleapis.com')) {
         storageGets.push(url);
         if (typeof globalThis.__goneObjects === 'object' && globalThis.__goneObjects?.some((g) => decodeURIComponent(url).includes(g))) {
@@ -118,6 +118,41 @@ async function fundAdult(ledger, uid, coins = 100) {
   });
   await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: uid, decision: 'APPROVED' });
 }
+
+test('a staged image reveal whose last tier is named as a video is not a video', async () => {
+  // An image reveal has four tier paths too, so "four tiers" cannot separate it from a rendition.
+  // Naming the last tier `.mp4` and putting a container in that slot used to be enough: the document
+  // was classified as a video, the container was copied as a rendition, and the reveal charged the
+  // full 400 with none of the video constraints applied.
+  const docs = tieredDoc();
+  const doc = docs[`private_chats/${CHAT_ID}/protected/${MSG}`];
+  const lastTier = `paid_media/${CHAT_ID}/uidSeller1/${MSG}_t4.mp4`;
+  doc.mediaTierPaths = [1, 2, 3].map((k) => `paid_media/${CHAT_ID}/uidSeller1/${MSG}_t${k}.jpg`).concat(lastTier);
+  doc.mediaStoragePath = lastTier;
+  doc.mediaUri = `${BUCKET_URL}${encodeURIComponent(lastTier)}?alt=media&token=sellerTok`;
+  // Only the last slot holds a container; the three real image tiers are real images.
+  const srv = await startTestServer({
+    protectedDocs: docs,
+    serveBytes: (url) => (url.includes('_t4.mp4') ? buildMinimalMp4() : JPEG_1X1)
+  });
+  try {
+    const ledger = await srv.getLedger();
+    await fundAdult(ledger, 'uidBuyer1', 500);
+    for (const stage of [1, 2, 3]) {
+      const ok = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage });
+      assert.equal(ok.status, 200, `stage ${stage}: ${JSON.stringify(ok.json)}`);
+    }
+    const res = await api(srv.baseUrl, 'POST', '/api/paid-media/unlock', 'buyer_tok', { chatId: CHAT_ID, messageId: MSG, stage: 4 });
+    // The container in the last slot is refused as the image it was sold as, never delivered as a
+    // rendition, and the reveal never completes. Stages 1-3 were real images and were charged for.
+    assert.equal(res.status, 422, JSON.stringify(res.json));
+    assert.equal(res.json.reason, 'IMAGE_NOT_IMAGE');
+    assert.equal(srv.deliverCalls.length, 3, 'three real tiers delivered, the container never copied');
+    assert.equal(srv.deliverCalls.some((c) => String(c.mediaStoragePath || '').endsWith('.mp4')), false);
+    const buyer = await ledger.getWalletSummary('uidBuyer1', 1);
+    assert.equal(buyer.wallet.pointsBalance, 425, 'stages 1-3 charged 25+50+75; stage 4 charged nothing');
+  } finally { await srv.close(); }
+});
 
 test('a full staged reveal charges 25% per stage and delivers one sharper tier per stage', async () => {
   const srv = await startTestServer();

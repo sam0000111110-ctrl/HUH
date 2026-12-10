@@ -3,6 +3,10 @@
 // file truncated in the middle of a box, or one whose header says mp4 and whose body is anything,
 // was copied and handed over after the charge.
 //
+// The kind the document declares and the kind the bytes are have to agree in both directions, so a
+// video document whose object is not a container and an image document whose object is one are both
+// refused before the charge.
+//
 // The container walk lives in `mp4Structure.js` and both halves call it: the delivery refuses a
 // broken file with its own reason code, and the route's pre-charge gate refuses the same bytes
 // before any coin moves. It is deliberately structural - ftyp first, every declared box size inside
@@ -12,9 +16,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectMp4Structure } from '../src/mp4Structure.js';
-import { buildMinimalMp4 } from './helpers/paidMediaBytes.js';
+import { buildMinimalMp4, JPEG_1X1 } from './helpers/paidMediaBytes.js';
 import { deliverablePaidMediaBytes } from '../src/paidMediaDelivery.js';
 import { createCallServer } from '../src/server.js';
+import { hasVideoRenditionTiers } from '../src/paidVideo.js';
 
 const MP4 = buildMinimalMp4();
 
@@ -89,15 +94,77 @@ test('a video document whose object is a JPEG is refused as not-a-video, never a
   );
 });
 
+test('a name alone does not make a document a video', () => {
+  // `mediaKind` is absent on every paid image and the rules allow it to be absent, so a document
+  // that declares nothing is an image. The object's name used to promote it: mp4 bytes uploaded as
+  // `<msgId>.mp4` were copied as a rendition and sold at the photo price, past the video price
+  // band, the duration cap and the four-tier structure. The name is checked against the tier list a
+  // real rendition carries, and against nothing else.
+  const tiers = [1, 2, 3, 4].map((k) => `paid_media/c1/u1/m1_v${k}.mp4`);
+  const where = { chatId: 'c1', sellerUid: 'u1', messageId: 'm1' };
+  // The tier fact comes from `paidVideo.js`, which owns what a video is; the delivery is told the
+  // answer rather than counting tiers itself.
+  assert.equal(hasVideoRenditionTiers({ tiers, ...where }), true);
+  assert.equal(hasVideoRenditionTiers({ tiers: [tiers[0]], ...where }), false);
+  assert.equal(hasVideoRenditionTiers({ tiers: null, ...where }), false);
+  // Four tiers is not the shape: a staged image reveal has four as well, and naming its last tier
+  // `.mp4` used to be enough to be classified as a video and sold as a rendition.
+  const imageReveal = [1, 2, 3].map((k) => `paid_media/c1/u1/m1_t${k}.jpg`).concat('paid_media/c1/u1/m1_t4.mp4');
+  assert.equal(hasVideoRenditionTiers({ tiers: imageReveal, ...where }), false);
+  // Nor is the right name in the wrong folder, or the right paths for another message.
+  assert.equal(hasVideoRenditionTiers({ tiers, ...where, messageId: 'm2' }), false);
+  assert.equal(hasVideoRenditionTiers({ tiers, ...where, sellerUid: 'u2' }), false);
+  // Undeclared, named as a video, no tier list: an image document, and its bytes are a container.
+  assert.throws(
+    () => deliverablePaidMediaBytes(MP4, { mediaPath: 'paid_media/c1/u1/m1.mp4' }),
+    (err) => err.code === 'MEDIA_NOT_DELIVERABLE' && err.details?.reason === 'IMAGE_NOT_IMAGE'
+  );
+  // A real photo that happens to be named `.mp4` is still a photo: it is delivered, not refused
+  // with the video's vocabulary.
+  const photo = deliverablePaidMediaBytes(JPEG_1X1, { mediaPath: 'paid_media/c1/u1/m1.mp4' });
+  assert.equal(photo.mediaType, 'image/jpeg');
+  // With the four tiers, the same name and the same bytes are a video rendition.
+  const rendition = deliverablePaidMediaBytes(MP4, { mediaPath: 'paid_media/c1/u1/m1_v4.mp4', hasRenditionTiers: hasVideoRenditionTiers({ tiers, ...where }) });
+  assert.equal(rendition.mediaType, 'mp4');
+  // A declared video is a video whatever the name and the tiers say, and a JPEG under it is refused
+  // as not-a-video rather than as not-an-image.
+  assert.throws(
+    () => deliverablePaidMediaBytes(JPEG_1X1, { mediaKind: 'video' }),
+    (err) => err.details?.reason === 'VIDEO_NOT_MP4'
+  );
+});
+
 test('the delivery refuses a broken video instead of copying it', () => {
   const truncated = MP4.subarray(0, MP4.length - 20);
   assert.throws(
-    () => deliverablePaidMediaBytes(truncated),
+    () => deliverablePaidMediaBytes(truncated, { mediaKind: 'video' }),
     (err) => err.code === 'MEDIA_NOT_DELIVERABLE' && err.details?.reason === 'MP4_TRUNCATED'
   );
-  const ok = deliverablePaidMediaBytes(MP4);
+  const ok = deliverablePaidMediaBytes(MP4, { mediaKind: 'video' });
   assert.equal(ok.mediaType, 'mp4');
   assert.equal(ok.bytes, MP4);
+});
+
+test('an image document whose object is a container is refused as not-an-image', () => {
+  // The direction that was open, and it was open because this file asserted it closed: the document
+  // says image, the bytes are a video, and the delivery copied them to the buyer's delivered path
+  // as an mp4 rendition under a photo the buyer had paid for. The refusal names the mismatch rather
+  // than the file, so a buyer of a photo that turned out to be a video is not told their file is
+  // broken.
+  assert.throws(
+    () => deliverablePaidMediaBytes(MP4),
+    (err) => err.code === 'MEDIA_NOT_DELIVERABLE' && err.details?.reason === 'IMAGE_NOT_IMAGE'
+  );
+  // Broken or whole, the mismatch is what is refused, so the reason does not depend on the walk.
+  const truncated = MP4.subarray(0, MP4.length - 20);
+  assert.throws(
+    () => deliverablePaidMediaBytes(truncated),
+    (err) => err.details?.reason === 'IMAGE_NOT_IMAGE'
+  );
+  // The same bytes pass when the document declares itself a video: the check is the declaration
+  // against the bytes, not the file on its own.
+  const ok = deliverablePaidMediaBytes(MP4, { mediaKind: 'video' });
+  assert.equal(ok.mediaType, 'mp4');
 });
 
 // --- the route: a video the delivery cannot hand over is refused before the charge ---
