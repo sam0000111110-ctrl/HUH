@@ -12,8 +12,10 @@
 ```bash
 cd backend
 npm test
-PORT=8080 ALLOW_DEV_AUTH=true LIVEKIT_URL=wss://your-project.livekit.cloud LIVEKIT_API_KEY=xxx LIVEKIT_API_SECRET=yyy npm start
+NODE_ENV=development PORT=8080 ALLOW_DEV_AUTH=true LIVEKIT_URL=wss://your-project.livekit.cloud LIVEKIT_API_KEY=xxx LIVEKIT_API_SECRET=yyy npm start
 ```
+
+`ALLOW_DEV_AUTH=true` وحده لا يكفي: المصادقة التجريبية تحتاج أيضاً `NODE_ENV` محدَّداً وغير مساوٍ لـ `production`، وإلا رُفض `Bearer dev:<uid>` بـ `401 DEV_AUTH_DISABLED`. الأمر أعلاه يضبط الاثنين، و`NODE_ENV=production` مع `ALLOW_DEV_AUTH=true` يرفضه الخادم عند الإقلاع.
 
 ## النشر السريع (Google Cloud Run / Railway / VPS)
 1. أنشئ حساباً مجانياً على [LiveKit Cloud](https://cloud.livekit.io) واحصل على `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.

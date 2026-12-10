@@ -336,11 +336,14 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     if (allowedActors.length > 0 && !allowedActors.includes(actorUid)) {
       throw new CallEngineError('FORBIDDEN_ADMIN_ACTOR', 'معرف المشرف غير مدرج ضمن قائمة المشغلين المصرح لهم', 403);
     }
-    // H21: the role comes only from the configured map (ADMIN_ROLE_MAP / ADMIN_UIDS). The
-    // x-admin-actor-role header is ignored here on purpose: it used to be the fallback, and
+    // H21: the actor has to be named in the configured map, or the key may not act as them at all.
+    // The x-admin-actor-role header is ignored here on purpose: it used to be the fallback, and
     // because an unknown value fell through to SUPER_ADMIN, anyone holding the key could take
     // full control by naming any uid and sending nothing else. An actor the map does not name
-    // now gets no role at all, and the refusal is recorded rather than quietly downgraded.
+    // is refused rather than quietly downgraded.
+    //
+    // The map names who the key may act as; it does not grant the role. The account gate reads the
+    // actor's ledger row like it does for a token, so this identity carries no role either (H235).
     const mappedRole = configuredRoleMap.get(actorUid);
     if (!mappedRole) {
       throw new CallEngineError(
@@ -350,14 +353,12 @@ export async function authenticateRequest(req, env = process.env, customVerifier
         { actorUid }
       );
     }
-    return {
+    return withoutRole({
       uid: actorUid,
       name: `Admin Operator (${actorUid})`,
       email: null,
-      isAdmin: true,
-      adminRole: mappedRole,
       authMethod: 'admin_api_key'
-    };
+    });
   }
 
   if (!match) {
