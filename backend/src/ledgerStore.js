@@ -3812,7 +3812,16 @@ export class MemoryLedgerStore {
       // with no baseline and an error handed to the caller. So both decryptions it needs are done
       // here, while the request is still untouched - the request's own account number, and the stored
       // baseline it will be compared against. The comparison below is the same call the confirm makes
-      // with the same values, so a bad ciphertext fails here instead.
+      // The comparison decides the decision rather than merely warming the decryption. A request
+      // carries the destination as it was when the host filed it; the baseline is the destination a
+      // human confirmed for the account since. An admin can move the baseline between the two, and
+      // approving this request would then write the old destination back over that change and record
+      // it as a change the reviewer made - an approval that silently redirects the account's money
+      // and blames the person who clicked approve. So a request whose destination is no longer the
+      // account's is refused, with its own code, before the wallet is touched: the request stays
+      // open, the baseline is not written, and the host can withdraw it and file again at the
+      // destination the account actually has. With no baseline yet there is nothing to move, and the
+      // confirm at the end establishes one, which is the first-request path and stays as it was.
       let destinationToConfirm = null;
       if (normalized !== 'REJECTED') {
         destinationToConfirm = {
@@ -3820,7 +3829,33 @@ export class MemoryLedgerStore {
           bankName: reqItem.bankName,
           ibanOrAccount: decryptSensitiveField(reqItem.ibanOrAccount, this.bankKey)
         };
-        this._destinationMatchesSync(this.confirmedPayoutDestinations.get(reqItem.uid) || null, destinationToConfirm);
+        const accountDestination = this.confirmedPayoutDestinations.get(reqItem.uid) || null;
+        if (accountDestination && !this._destinationMatchesSync(accountDestination, destinationToConfirm)) {
+          const requestMasked = maskAccountNumber(destinationToConfirm.ibanOrAccount);
+          // Written before the refusal and it survives it: this store has no rollback, and a support
+          // question about a refused approval is answered from this row alone. It names both
+          // destinations and who moved the account's, so nobody has to open the database to answer
+          // "where would this have gone, and where does the account go now".
+          this._auditSync({
+            actorUid: reviewerUid,
+            action: 'PAYOUT_APPROVAL_DESTINATION_MOVED',
+            targetId: requestId,
+            details: {
+              uid: reqItem.uid,
+              amountCoins: reqItem.amountCoins,
+              requestMasked,
+              accountMasked: accountDestination.ibanMasked,
+              accountDestinationSetBy: accountDestination.confirmedBy,
+              accountDestinationSetAtMs: accountDestination.confirmedAtMs
+            }
+          });
+          throw new CallEngineError('PAYOUT_DESTINATION_MOVED',
+            'وجهة التحويل في الطلب لم تعد وجهة الحساب المؤكدة: تغيّرت بعد تقديم الطلب، فلم يُعتمد. الطلب ما زال قيد المراجعة ويمكن لصاحبه سحبه وتقديمه من جديد على الوجهة المؤكدة.',
+            409, {
+              requestMasked,
+              accountMasked: accountDestination.ibanMasked
+            });
+        }
       }
 
       if (normalized === 'REJECTED') {
@@ -9227,7 +9262,34 @@ export class PostgresLedgerStore {
           String(previous.bank_account_holder || '').trim() === String(reqRow.bank_account_holder || '').trim() &&
           String(previous.bank_name || '').trim() === String(reqRow.bank_name || '').trim() &&
           String(decryptSensitiveField(previous.iban_encrypted, this.bankKey) || '').trim() === String(rawIban || '').trim();
-        if (!sameDestination) {
+        // Same rule as the memory store: an account destination that moved after the request was
+        // filed refuses the approval instead of being overwritten by it. The request keeps its
+        // status and the baseline keeps the admin who set it.
+        if (previous && !sameDestination) {
+          const requestMasked = reqRow.iban_masked || maskAccountNumber(rawIban);
+          // Outside this transaction on purpose: the refusal rolls the transaction back, and the row
+          // recording the attempt has to survive the rollback it describes.
+          await this.pool.query(
+            `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'PAYOUT_APPROVAL_DESTINATION_MOVED',$2,$3)`,
+            [reviewerUid, requestId, JSON.stringify({
+              uid: reqRow.uid,
+              amountCoins: Number(reqRow.amount_coins),
+              requestMasked,
+              accountMasked: previous.iban_masked,
+              accountDestinationSetBy: previous.confirmed_by,
+              accountDestinationSetAtMs: previous.confirmed_at ? new Date(previous.confirmed_at).getTime() : null
+            })]
+          );
+          throw new CallEngineError('PAYOUT_DESTINATION_MOVED',
+            'وجهة التحويل في الطلب لم تعد وجهة الحساب المؤكدة: تغيّرت بعد تقديم الطلب، فلم يُعتمد. الطلب ما زال قيد المراجعة ويمكن لصاحبه سحبه وتقديمه من جديد على الوجهة المؤكدة.',
+            409, {
+              requestMasked,
+              accountMasked: previous.iban_masked
+            });
+        }
+        // Only the first-request case is left: with no baseline there is nothing to move, so the
+        // decision establishes one. A mismatch never reaches here, so this row is always CONFIRMED.
+        if (!previous) {
           const masked = reqRow.iban_masked || maskAccountNumber(rawIban);
           await c.query(
             `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_at, confirmed_by)
@@ -9240,8 +9302,8 @@ export class PostgresLedgerStore {
           );
           await c.query(
             `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
-            [reviewerUid, previous ? 'PAYOUT_DESTINATION_CHANGED' : 'PAYOUT_DESTINATION_CONFIRMED', reqRow.uid,
-              JSON.stringify({ previousMasked: previous ? previous.iban_masked : null, newMasked: masked, reason: null })]
+            [reviewerUid, 'PAYOUT_DESTINATION_CONFIRMED', reqRow.uid,
+              JSON.stringify({ previousMasked: null, newMasked: masked, reason: null })]
           );
         }
       }

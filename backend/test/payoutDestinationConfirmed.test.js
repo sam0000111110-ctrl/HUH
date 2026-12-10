@@ -97,6 +97,50 @@ test('an approval establishes the baseline, and the same destination never reads
   assert.equal(confirmed[0].actorUid, 'fin_1', 'the row names the reviewer who confirmed it');
 });
 
+test('an approval is refused when the account destination moved after the request was filed', async () => {
+  // The request carries the destination it was filed with; the account carries the one a human
+  // confirmed since. Approving the request used to write the old destination back over the account's
+  // and record it as a change the reviewer made, so an approval could redirect an account's money and
+  // blame the person who clicked approve. The refusal is the fix, and it has to leave both records
+  // where they were: the request open, the account's destination untouched.
+  const ledger = makeLedger();
+  await confirmFirstDestination(ledger, IBAN_A);
+  const filed = await requestPayout(ledger, IBAN_A);
+
+  await ledger.setConfirmedPayoutDestination({
+    actorUid: 'fin_1', uid: 'host_1',
+    bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B,
+    reason: 'كشف حساب موقّع من العميلة'
+  });
+
+  await assert.rejects(
+    () => ledger.reviewPayoutRequest({ reviewerUid: 'fin_2', requestId: filed.request.id, decision: 'APPROVED' }),
+    (err) => err.code === 'PAYOUT_DESTINATION_MOVED' && err.statusCode === 409
+  );
+
+  const baseline = ledger.confirmedPayoutDestinations.get('host_1');
+  assert.equal(baseline.ibanMasked, maskAccountNumber(IBAN_B), 'the account destination is still the admin one');
+  assert.equal(baseline.confirmedBy, 'fin_1', 'and still names the admin who set it, not the reviewer');
+
+  const row = ledger.payoutRequests.get(filed.request.id);
+  assert.equal(row.status, 'PENDING_REVIEW', 'the request is still open for the host to withdraw');
+
+  const refused = await ledger.getAuditLogs({ action: 'PAYOUT_APPROVAL_DESTINATION_MOVED' });
+  assert.equal(refused.length, 1, 'the refusal is on the record');
+  assert.equal(refused[0].actorUid, 'fin_2', 'attributed to the reviewer whose approval was refused');
+  assert.equal(refused[0].targetId, filed.request.id);
+  assert.equal(refused[0].details.requestMasked, maskAccountNumber(IBAN_A), 'where the request would have sent the money');
+  assert.equal(refused[0].details.accountMasked, maskAccountNumber(IBAN_B), 'where the account goes now');
+  assert.equal(refused[0].details.accountDestinationSetBy, 'fin_1', 'and who moved it, so support can ask them');
+
+  // The route out: withdraw and file again at the destination the account has.
+  await ledger.cancelPayoutRequest({ uid: 'host_1', requestId: filed.request.id });
+  const refiled = await requestPayout(ledger, IBAN_B);
+  assert.equal(refiled.request.status, 'PENDING_REVIEW');
+  const approved = await ledger.reviewPayoutRequest({ reviewerUid: 'fin_2', requestId: refiled.request.id, decision: 'APPROVED' });
+  assert.equal(approved.request.status, 'APPROVED', 'and the same reviewer approves the request that matches the account');
+});
+
 test('the admin change needs the payout-review permission, a reason, and leaves both destinations', async () => {
   const ledger = makeLedger();
   await confirmFirstDestination(ledger, IBAN_A);
@@ -395,6 +439,67 @@ test('Postgres: a review refused for debt writes no confirmed destination', { sk
     assert.equal(dest.rowCount, 0, 'the refusal left no confirmed destination');
     const row = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [requestId]);
     assert.equal(row.rows[0].status, 'PENDING_REVIEW', 'and the decision did not land');
+  } finally {
+    await store.pool.query(`DELETE FROM payout_requests WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]).catch(() => {});
+    await store.pool.query(`DELETE FROM users WHERE uid = $1`, [uid]).catch(() => {});
+    await store.close?.();
+  }
+});
+
+test('Postgres: an approval is refused when the account destination moved after the request was filed', { skip: pgSkip }, async () => {
+  const store = await createLedgerStore({
+    ...process.env,
+    DATABASE_URL: PG_URL,
+    NODE_ENV: 'test',
+    BANK_ENCRYPTION_KEY: BANK_KEY,
+    PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
+  });
+  const uid = `payout_moved_${process.pid}_${Date.now().toString(36)}`;
+  const requestId = `payout_moved_req_${uid}`;
+  try {
+    await store.ensureUser({ uid, displayName: 'Huda' });
+    // The account's destination is B, set by an admin. The request was filed at A before that.
+    await store.pool.query(
+      `INSERT INTO payout_destinations (uid, bank_account_holder, bank_name, iban_encrypted, iban_masked, confirmed_by)
+       VALUES ($1,$2,$3,$4,$5,'fin_1')`,
+      [uid, 'هدى أحمد', 'بنك مصر', encryptSensitiveField(IBAN_B, store.bankKey), maskAccountNumber(IBAN_B)]
+    );
+    await store.pool.query(
+      `INSERT INTO payout_requests (id, uid, amount_coins, usd_equivalent_cents, payout_method,
+         bank_account_holder, bank_name, iban_or_account, iban_masked, status, earliest_review_at)
+       VALUES ($1,$2,500,500,'BANK_TRANSFER',$3,$4,$5,$6,'PENDING_REVIEW', NOW() - INTERVAL '1 hour')`,
+      [requestId, uid, 'هدى أحمد', 'بنك مصر', encryptSensitiveField(IBAN_A, store.bankKey), maskAccountNumber(IBAN_A)]
+    );
+
+    await assert.rejects(
+      () => store.reviewPayoutRequest({ reviewerUid: 'fin_2', requestId, decision: 'APPROVED' }),
+      (err) => err.code === 'PAYOUT_DESTINATION_MOVED' && err.statusCode === 409
+    );
+
+    const dest = await store.pool.query(`SELECT iban_masked, confirmed_by FROM payout_destinations WHERE uid = $1`, [uid]);
+    assert.equal(dest.rows[0].iban_masked, maskAccountNumber(IBAN_B), 'the account destination is still the admin one');
+    assert.equal(dest.rows[0].confirmed_by, 'fin_1', 'and still names the admin who set it');
+    const row = await store.pool.query(`SELECT status FROM payout_requests WHERE id = $1`, [requestId]);
+    assert.equal(row.rows[0].status, 'PENDING_REVIEW', 'the decision did not land');
+
+    // Written outside the transaction, so it survives the rollback the refusal causes.
+    const refused = await store.pool.query(
+      `SELECT actor_uid, details FROM audit_logs WHERE action = 'PAYOUT_APPROVAL_DESTINATION_MOVED' AND target_id = $1`,
+      [requestId]
+    );
+    assert.equal(refused.rowCount, 1, 'the refusal survives the rollback it describes');
+    assert.equal(refused.rows[0].actor_uid, 'fin_2');
+    assert.equal(refused.rows[0].details.requestMasked, maskAccountNumber(IBAN_A));
+    assert.equal(refused.rows[0].details.accountMasked, maskAccountNumber(IBAN_B));
+
+    // With no baseline there is nothing to move, and the approval still confirms the request's own
+    // destination: the first-request path is unchanged.
+    await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]);
+    await store.reviewPayoutRequest({ reviewerUid: 'fin_2', requestId, decision: 'APPROVED' });
+    const confirmed = await store.pool.query(`SELECT iban_masked, confirmed_by FROM payout_destinations WHERE uid = $1`, [uid]);
+    assert.equal(confirmed.rows[0].iban_masked, maskAccountNumber(IBAN_A), 'the first approval still establishes the baseline');
+    assert.equal(confirmed.rows[0].confirmed_by, 'fin_2');
   } finally {
     await store.pool.query(`DELETE FROM payout_requests WHERE uid = $1`, [uid]).catch(() => {});
     await store.pool.query(`DELETE FROM payout_destinations WHERE uid = $1`, [uid]).catch(() => {});
