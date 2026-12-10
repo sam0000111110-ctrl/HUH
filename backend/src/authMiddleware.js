@@ -268,15 +268,22 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
   };
 }
 
-function applyConfiguredRoles(user, configuredRoleMap) {
+/**
+ * The authenticated identity, with no role attached.
+ *
+ * A token is proof of who is asking, never of what they may do. The ledger row is the authority and
+ * the account gate reads it on every request (`server.js`, `effectiveUser`); the deployment's
+ * ADMIN_ROLE_MAP/ADMIN_UIDS is only the source `/api/auth/sync` adopts a first admin from, once,
+ * with an audit row. So neither the token's `adminRole` claim nor a map entry is carried on the
+ * request user: a route that read `user.isAdmin` would otherwise hand admin back to whoever holds
+ * the Admin SDK credential, which is the hole the gate change closed.
+ */
+function withoutRole(user) {
   if (!user) return null;
-  // A configured role goes through the same resolver: an entry naming a role this build does not
-  // know grants nothing, rather than passing straight through to the permission matrix.
-  const resolvedRole = normalizeAdminRole(configuredRoleMap.get(user.uid) || user.adminRole);
   return {
     ...user,
-    adminRole: resolvedRole,
-    isAdmin: resolvedRole !== ADMIN_ROLES.NONE
+    adminRole: ADMIN_ROLES.NONE,
+    isAdmin: false
   };
 }
 
@@ -360,7 +367,7 @@ export async function authenticateRequest(req, env = process.env, customVerifier
   const token = match[1].trim();
   if (customVerifier) {
     const user = await customVerifier(token);
-    return applyConfiguredRoles(user, configuredRoleMap);
+    return withoutRole(user);
   }
 
   if (token.startsWith('dev:')) {
@@ -379,13 +386,13 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     }
     const uid = token.slice(4).trim();
     if (!uid) return null;
-    return applyConfiguredRoles({
+    return withoutRole({
       uid,
       name: uid,
       email: null,
       isAdmin: false,
       adminRole: ADMIN_ROLES.NONE
-    }, configuredRoleMap);
+    });
   }
 
   if (!env.FIREBASE_PROJECT_ID) {
@@ -393,5 +400,5 @@ export async function authenticateRequest(req, env = process.env, customVerifier
   }
 
   const user = await verifyFirebaseIdToken(token, { projectId: env.FIREBASE_PROJECT_ID });
-  return applyConfiguredRoles(user, configuredRoleMap);
+  return withoutRole(user);
 }
