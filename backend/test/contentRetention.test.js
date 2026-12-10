@@ -554,3 +554,41 @@ test('a report-read outage does not charge attempts to an open report or a messa
   assert.equal(summary.deferred, 2, 'both rows are counted as deferred once');
   assert.equal(summary.needsHuman, 0, 'and neither is parked');
 });
+
+test('the first attempt is stamped on the row once, and kept when the row is retried', async () => {
+  // The listing reads `firstAttemptAt` so a human can see how long a row has been failing, and the
+  // listing test supplies it in its own fixture - so removing the write that puts it there kept the
+  // whole suite green. This is that write.
+  const docs = new Map(Object.entries({
+    'content_purge_queue/OPEN_REPORT_x': {
+      kind: 'OPEN_REPORT',
+      status: 'PENDING',
+      uid: USER,
+      messagePath: 'private_chats/c9/messages/m4',
+      streamId: 'stream_open',
+      objectPaths: [`private_chats/c9/${USER}/m4.jpg`],
+      // Fixed, not generated: the write under test copies this string, and two passes in the same
+      // millisecond would otherwise agree on a freshly minted timestamp too. The assertion has to
+      // be about the field being carried, not about the clock being slow.
+      firstAttemptAt: '2026-12-08T20:00:00.000Z'
+    },
+    'private_chats/c9/messages/m4': { senderId: USER, streamId: 'stream_open' },
+    'reports/r1': { status: 'PENDING_REVIEW', streamId: 'stream_open', reporterId: OTHER }
+  }));
+  const bridge = fakeBridge({ docs });
+  const rowWrites = () => bridge.writes.filter((w) => w.path === 'content_purge_queue/OPEN_REPORT_x');
+
+  const FIRST = '2026-12-08T20:00:00.000Z';
+  await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  const first = rowWrites()[0];
+  assert.ok(first, 'the attempt was recorded');
+  // The exact string, so a freshly minted timestamp on every attempt cannot satisfy this.
+  assert.equal(first.fields.firstAttemptAt, FIRST, 'the write carries the first attempt the row already holds');
+
+  // A second pass keeps it: it is the first attempt, not the latest one. The value is a fixed
+  // string, so an overwrite is red even when both passes land in the same millisecond.
+  await runContentPurge({ adminBridge: bridge, fetchImpl: fakeFetch() });
+  const second = rowWrites()[1];
+  assert.equal(second.fields.firstAttemptAt, FIRST, 'the first attempt is carried again, not overwritten by a retry');
+  assert.notEqual(second.fields.lastAttemptAt, undefined);
+});

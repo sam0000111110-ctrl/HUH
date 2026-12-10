@@ -24,6 +24,9 @@ const DOCS = {
 
 function startServer() {
   const writes = [];
+  // The order of the two side effects is part of the contract: the row is written, then the audit
+  // that records who wrote it. A test that only checks both happened cannot see a swap.
+  const events = [];
   const docs = new Map(Object.entries(DOCS).map(([k, v]) => [k, { ...v }]));
   const adminBridge = {
     listDocuments: async ({ collectionId }) => {
@@ -32,6 +35,7 @@ function startServer() {
     },
     getDocument: async ({ path }) => (docs.has(path) ? { configured: true, exists: true, fields: { ...docs.get(path) } } : { configured: true, exists: false, fields: {} }),
     setDocument: async (args) => {
+      events.push('write');
       writes.push(args);
       const existing = docs.get(args.path) || {};
       docs.set(args.path, { ...existing, ...args.fields });
@@ -47,6 +51,11 @@ function startServer() {
   };
   const ledger = new MemoryLedgerStore({});
   seedLedgerAdminRolesSync(ledger, { admin_super: 'SUPER_ADMIN', admin_mod: 'MODERATION_ADMIN' });
+  const recordAuthAudit = ledger.recordAuthAudit.bind(ledger);
+  ledger.recordAuthAudit = async (args) => {
+    events.push('audit');
+    return recordAuthAudit(args);
+  };
   const created = createCallServer({
     env: { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk', LIVEKIT_API_SECRET: 'lk-test' },
     ledger,
@@ -58,6 +67,7 @@ function startServer() {
     server.listen(0, '127.0.0.1', () => resolve({
       baseUrl: `http://127.0.0.1:${server.address().port}`,
       writes,
+      events,
       docs,
       ledger,
       close: () => new Promise((r) => server.close(r))
@@ -130,6 +140,38 @@ test('a row that is not parked is not requeued, and a missing row is not invente
     const missing = await call(srv.baseUrl, 'POST', '/api/admin/content-purge/needs-human/nope/requeue', 'super_tok');
     assert.equal(missing.status, 404);
     assert.equal(srv.writes.length, 0, 'neither call wrote anything');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a moderation admin cannot requeue a parked row either', async () => {
+  // The read half was refused and the write half was not: the row's "both routes are super admin"
+  // was true of the GET and held by nothing on the POST. The requeue spends the row's attempt
+  // budget, so a moderator who can read reports must not be able to reset one.
+  const srv = await startServer();
+  try {
+    const res = await call(srv.baseUrl, 'POST', '/api/admin/content-purge/needs-human/OPEN_REPORT_parked/requeue', 'mod_tok');
+    assert.equal(res.status, 403, 'operator-only: a moderation admin does not get the requeue');
+    assert.equal(srv.writes.length, 0, 'a refused requeue writes nothing');
+    const audit = await srv.ledger.getAuditLogs({ action: 'CONTENT_PURGE_ROW_REQUEUED', limit: 10 });
+    assert.equal(audit.length, 0, 'and it leaves no audit row claiming a requeue happened');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the row is written before the audit that records it, and the order is asserted', async () => {
+  // This order is the defect, not the contract. The audit is written after the state change, so if
+  // it throws, the row is already PENDING and the operator's retry answers 409 for a requeue that
+  // did happen: a real requeue, unrecorded and unretryable. The fix has its own row; when it lands,
+  // this assertion is the one that changes. Until then it exists so the order cannot be swapped in
+  // silence, and it is not evidence that the order is intended.
+  const srv = await startServer();
+  try {
+    const res = await call(srv.baseUrl, 'POST', '/api/admin/content-purge/needs-human/OPEN_REPORT_parked/requeue', 'super_tok');
+    assert.equal(res.status, 200);
+    assert.deepEqual(srv.events, ['write', 'audit'], 'the write comes first, the audit second');
   } finally {
     await srv.close();
   }
