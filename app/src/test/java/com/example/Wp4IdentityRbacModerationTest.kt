@@ -4,6 +4,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.LiveStreamRoom
@@ -31,22 +37,25 @@ class Wp4IdentityRbacModerationTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `AgeVerificationGateScreen locks underage users permanently and hides dob input`() {
-        val underageUser = UserProfile(
+    fun `AgeVerificationGateScreen keeps the wall for a lock with no correction behind it`() {
+        // A lock the server states no correctable reason for stays a card. There is no action behind
+        // it, and a form the server would refuse is worse than a wall that explains why.
+        val lockedUser = UserProfile(
             uid = "u_minor_1",
             name = "حساب قاصر",
             ageVerified = false,
             ageVerificationStatus = "REJECTED_UNDERAGE",
             underageLocked = true,
+            underageLockedReason = null,
             status = "ACTIVE",
             statusReason = "أقل من 18 عاماً"
         )
-        assertTrue(underageUser.isAccountBlocked)
+        assertTrue(lockedUser.isAccountBlocked)
 
         composeRule.setContent {
             AyerTheme {
                 AgeVerificationGateScreen(
-                    userProfile = underageUser,
+                    userProfile = lockedUser,
                     ageSubmission = null,
                     isSubmitting = false,
                     errorMessage = null,
@@ -57,9 +66,69 @@ class Wp4IdentityRbacModerationTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("underage_permanent_lock_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("underage_lock_card").assertIsDisplayed()
         composeRule.onNodeWithTag("dob_input").assertDoesNotExist()
         composeRule.onNodeWithTag("submit_age_verification_button").assertDoesNotExist()
+    }
+
+    @Test
+    fun `AgeVerificationGateScreen offers the form when the birth date can be corrected`() {
+        // #814: a birth date under 18 is correctable, and the server clears the lock on a corrected
+        // date that makes the person 18 or over. The client used to show only the card, so the
+        // correction the server accepts could never be sent.
+        val correctableUser = UserProfile(
+            uid = "u_minor_2",
+            name = "حساب قابل للتصحيح",
+            ageVerified = false,
+            ageVerificationStatus = "REJECTED_UNDERAGE",
+            underageLocked = true,
+            underageLockedReason = "UNDERAGE_SUBMISSION",
+            // The date that got the account locked: the form must not open with it in the field.
+            dob = "2010-05-05",
+            status = "ACTIVE"
+        )
+        var submittedDob: String? = null
+        var submittedConsent = false
+
+        composeRule.setContent {
+            AyerTheme {
+                AgeVerificationGateScreen(
+                    userProfile = correctableUser,
+                    ageSubmission = null,
+                    isSubmitting = false,
+                    errorMessage = null,
+                    onSubmitAgeVerification = { dob, terms, privacy ->
+                        submittedDob = dob
+                        submittedConsent = terms && privacy
+                    },
+                    onSignOut = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("underage_lock_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("dob_input").assertIsDisplayed()
+        // Empty, even though the profile carries the rejected date: pre-filling it would hand the
+        // user back the mistake they came to fix, and typing would append to it.
+        composeRule.onNodeWithTag("dob_input").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+        )
+        composeRule.onNodeWithTag("dob_input").performTextInput("1990-01-01")
+        composeRule.onNodeWithTag("dob_input").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("1990-01-01"))
+        )
+        // The card and the form share a scrolling column, and on the default test window the
+        // consents and the button sit below the fold: without scrolling, the clicks land nowhere
+        // and the submit never reaches the caller.
+        composeRule.onNodeWithTag("accept_terms_checkbox").performScrollTo().performClick()
+        composeRule.onNodeWithTag("accept_privacy_checkbox").performScrollTo().performClick()
+        composeRule.onNodeWithTag("submit_age_verification_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // The corrected adult date reaches the caller, which is what the server clears the lock on.
+        assertEquals("1990-01-01", submittedDob)
+        assertTrue(submittedConsent)
     }
 
     @Test

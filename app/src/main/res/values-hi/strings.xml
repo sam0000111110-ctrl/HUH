@@ -419,8 +419,8 @@
     <string name="age_banned_body">यह खाता स्थायी रूप से प्रतिबंधित है 🚫</string>
     <string name="age_suspended_body">यह खाता समीक्षा के लिए अस्थायी रूप से निलंबित है ⏸️</string>
     <string name="age_reason">कारण: %1$s</string>
-    <string name="age_underage_lock_title">नाबालिगों के लिए स्थायी लॉक (18+ आवश्यक)</string>
-    <string name="age_underage_lock_body">ऐप केवल 18 वर्ष या अधिक के वयस्कों के लिए है। यह खाता और यह डिवाइस दोबारा आवेदन नहीं कर सकते।</string>
+    <string name="age_underage_lock_title">आपकी आयु 18 वर्ष से कम है</string>
+    <string name="age_underage_lock_body">ऐप केवल वयस्कों (+18) के लिए है। अगर जन्म तिथि गलत है तो आप उसे सुधारकर दोबारा कोशिश कर सकते हैं। ठीक 18 वर्ष पूरे होना मान्य है, 24 घंटे में पाँच सुधार तक स्वीकार किए जाते हैं, और जन्म तिथि की गलती पर डिवाइस लॉक नहीं होता।</string>
     <string name="age_review_title">आपका अनुरोध प्रशासनिक समीक्षा में है</string>
     <string name="age_review_body">आपकी जन्मतिथि (%1$s) और कानूनी सहमति मिल गई है। समीक्षा टीम की स्वीकृति पर खाता खुल जाएगा।</string>
     <string name="age_rejected_body">पिछला सत्यापन अस्वीकृत हुआ। जन्मतिथि जाँचें और फिर से भेजें।</string>

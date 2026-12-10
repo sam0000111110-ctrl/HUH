@@ -419,8 +419,8 @@
     <string name="age_banned_body">Ce compte est banni définitivement 🚫</string>
     <string name="age_suspended_body">Ce compte est suspendu temporairement pour vérification ⏸️</string>
     <string name="age_reason">Motif : %1$s</string>
-    <string name="age_underage_lock_title">Verrouillage définitif pour les mineurs (18+ requis)</string>
-    <string name="age_underage_lock_body">L\'application est réservée aux adultes de 18 ans et plus. Ce compte et cet appareil ne peuvent plus soumettre de demande.</string>
+    <string name="age_underage_lock_title">Ton âge est inférieur à 18 ans</string>
+    <string name="age_underage_lock_body">L\'application est réservée aux adultes (+18). Si la date de naissance est incorrecte, tu peux la corriger et réessayer. Avoir exactement 18 ans suffit, jusqu\'à cinq corrections par 24 heures sont acceptées, et l\'appareil n\'est pas verrouillé pour une erreur de date de naissance.</string>
     <string name="age_review_title">Votre demande est en cours de vérification administrative</string>
     <string name="age_review_body">Nous avons reçu votre date de naissance (%1$s) et votre consentement légal. Le compte s\'ouvrira dès l\'approbation de l\'équipe.</string>
     <string name="age_rejected_body">Votre vérification précédente a été refusée. Vérifiez la date de naissance et renvoyez.</string>

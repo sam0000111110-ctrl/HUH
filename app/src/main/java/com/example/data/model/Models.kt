@@ -36,6 +36,19 @@ data class UserProfile(
     val status: String = "ACTIVE", // ACTIVE, SUSPENDED, BANNED
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
+    /**
+     * Why the age lock is on, as the server states it: `UNDERAGE_SUBMISSION` for a birth date under
+     * 18, which is the one reason a corrected date clears: the
+     * UNDERAGE_LOCK_CLEARED_BY_CORRECTION branch of the submission transaction in
+     * backend/src/ledgerStore.js, which is named rather than numbered because those lines move. Null
+     * when the server has not said, and the gate screen keeps the wall rather than offering a form
+     * the server would refuse.
+     *
+     * Stored, not carried: the gate screen reads this profile from the database, so a reason that
+     * only exists in the object the repository built never reaches the screen. The column arrives
+     * with MIGRATION_12_13.
+     */
+    val underageLockedReason: String? = null,
     val agentCommissionPercent: Int = 20,
     val subAgentsEarningsCoins: Int = 0,
     val subAgentsCount: Int = 0,
@@ -605,7 +618,13 @@ data class FirestoreUserDoc(
     var adminRole: String = "NONE",
     var status: String = "ACTIVE",
     var statusReason: String? = null,
-    var underageLocked: Boolean = false,
+    /**
+     * Null when the document does not carry the field, which is how a document written before the
+     * lock existed reads. That distinction matters at the merge: an explicit false is the server
+     * saying the lock is off, and a missing field must not be read as one.
+     */
+    var underageLocked: Boolean? = null,
+    var underageLockedReason: String? = null,
     @get:PropertyName("isAgent") @set:PropertyName("isAgent")
     var isAgent: Boolean = false,
     @get:PropertyName("isHost") @set:PropertyName("isHost")

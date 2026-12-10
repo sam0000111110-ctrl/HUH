@@ -571,6 +571,13 @@ open class AyerRepository(
             status = backendUser?.status?.ifBlank { current.status } ?: current.status,
             statusReason = backendUser?.statusReason ?: current.statusReason,
             underageLocked = backendUser?.underageLocked ?: current.underageLocked,
+            // The reason decides whether the gate offers the birth-date form or a wall, so it comes
+            // from the same payload that carries the flag rather than being inferred from it.
+            underageLockedReason = if (backendUser?.underageLocked == false) {
+                null
+            } else {
+                backendUser?.underageLockedReason ?: current.underageLockedReason
+            },
             isAgent = backendUser?.isAgent ?: current.isAgent,
             isHost = backendUser?.isHost ?: current.isHost,
             hostStatus = backendUser?.hostStatus?.ifBlank { current.hostStatus } ?: current.hostStatus,
@@ -669,7 +676,13 @@ open class AyerRepository(
                 adminRole = remoteDoc.adminRole.ifBlank { localExisting?.adminRole ?: "NONE" },
                 status = remoteDoc.status.ifBlank { localExisting?.status ?: "ACTIVE" },
                 statusReason = remoteDoc.statusReason ?: localExisting?.statusReason,
-                underageLocked = remoteDoc.underageLocked || (localExisting?.underageLocked == true),
+                // The document is the mirror the rules read, so an explicit false there is the
+                // server saying the lock is off and has to land: with `||` a corrected user stayed
+                // locked until an unrelated wallet refresh ran. A document that does not carry the
+                // field is not a statement either way, so it keeps whatever this device knew.
+                underageLocked = remoteDoc.underageLocked ?: (localExisting?.underageLocked == true),
+                underageLockedReason = remoteDoc.underageLockedReason
+                    ?: if (remoteDoc.underageLocked == false) null else localExisting?.underageLockedReason,
                 agentCommissionPercent = remoteDoc.agentCommissionPercent,
                 subAgentsEarningsCoins = remoteDoc.subAgentsEarningsCoins,
                 subAgentsCount = remoteDoc.subAgentsCount,
@@ -783,7 +796,9 @@ open class AyerRepository(
                 adminRole = doc.adminRole.ifBlank { current.adminRole },
                 status = doc.status.ifBlank { current.status },
                 statusReason = doc.statusReason ?: current.statusReason,
-                underageLocked = doc.underageLocked || current.underageLocked,
+                underageLocked = doc.underageLocked ?: current.underageLocked,
+                underageLockedReason = doc.underageLockedReason
+                    ?: if (doc.underageLocked == false) null else current.underageLockedReason,
                 isAgent = doc.isAgent,
                 isHost = doc.isHost,
                 hostStatus = doc.hostStatus,

@@ -20,7 +20,7 @@ There is no Settings screen in the flow: the button lives on the Profile tab. Th
 
 | # | Step | Code | If it fails |
 |---|---|---|---|
-| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:937` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` or the bearer is null the call is **skipped** and the flow continues (gap G1). |
+| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:1223` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` or the bearer is null the call is **skipped** and the flow continues (gap G1). |
 | 2 | Firestore cleanup for `users/{uid}` | `FirestoreChatService.kt:1132` | the returned `Result` is never checked (gap G2) |
 | 2a | deletes the subcollections `private_settings`, `blocks`, `friends`, `badges`, `activity` | same | per-document failures are swallowed |
 | 2b | deletes `age_verifications/{uid}` and then the `users/{uid}` document | same | a throw returns `err_auth_delete_user_data`, which step 2 ignores |
