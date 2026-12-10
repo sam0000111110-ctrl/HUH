@@ -419,6 +419,33 @@ test('deletion is off by default: the sweep flags an over-quota account and remo
   assert.equal(summary.flagged, 1, 'the account is still flagged for a reviewer');
 });
 
+test('the ceiling that ships is the ceiling the sweep applies: 301 objects flags an account, 300 does not', async () => {
+  // Every other test in this file passes maxObjects in, which is right for testing the planning and
+  // wrong for testing the policy: the default could be raised to a million and every one of them
+  // would stay green while the bucket filled. This one passes no limit at all.
+  const objectsFor = (n) => Array.from({ length: n }, (_, i) => obj(
+    `private_chats/a_b/a/${String(i).padStart(4, '0')}.jpg`,
+    10,
+    '2026-12-01T00:00:00Z'
+  ));
+  const at = async (n) => {
+    const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
+    const { fetchImpl } = fakeBucket({ objects: objectsFor(n) });
+    const summary = await runMediaQuotaSweep({ adminBridge: bridge, ledger: store, fetchImpl });
+    return summary;
+  };
+
+  const inside = await at(300);
+  assert.equal(inside.ok, true);
+  assert.equal(inside.overQuota, 0, '300 objects is at the ceiling, not over it');
+  assert.equal(inside.flagged, 0);
+
+  const over = await at(301);
+  assert.equal(over.overQuota, 1, 'the 301st object is what the shipped ceiling refuses to absorb');
+  assert.deepEqual(over.flaggedUids, ['a']);
+  assert.equal(over.deleted, 0, 'deletion is off by default, so the account is flagged and nothing is removed');
+});
+
 test('a sweep with no bucket or a failing listing says so instead of counting zero', async () => {
   const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000, env: {} });
   const noBucket = await runMediaQuotaSweep({ adminBridge: { getStorageBucket: () => '' }, ledger: store });
