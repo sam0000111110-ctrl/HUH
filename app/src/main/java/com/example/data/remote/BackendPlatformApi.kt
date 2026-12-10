@@ -37,8 +37,18 @@ data class BackendUserDto(
     val email: String = "",
     val dob: String? = null,
     val ageYears: Int = 0,
-    val ageVerified: Boolean = false,
-    val ageVerificationStatus: String = "UNVERIFIED",
+    /**
+     * Null when the server's answer does not carry the field. The summary merge keeps the local
+     * value when this is null, for the same reason the Firestore document does: no news about
+     * verification is not a denial of it.
+     */
+    val ageVerified: Boolean? = null,
+    /**
+     * Null when the answer says nothing about it, so a summary that omits the status cannot
+     * overwrite the pair the row already holds. The server states it whenever it states
+     * [ageVerified]; absence of both is no news, not "UNVERIFIED".
+     */
+    val ageVerificationStatus: String? = null,
     val isAdmin: Boolean = false,
     val adminRole: String = "NONE",
     val status: String = "ACTIVE",

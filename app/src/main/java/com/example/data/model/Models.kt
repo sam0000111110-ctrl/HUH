@@ -611,8 +611,21 @@ data class FirestoreUserDoc(
     var dob: String? = null,
     var acceptedTermsAt: Timestamp? = null,
     var acceptedPrivacyAt: Timestamp? = null,
-    var ageVerified: Boolean = false,
-    var ageVerificationStatus: String = "UNVERIFIED",
+    /**
+     * Null when the document does not carry the field, which is how a document written before the
+     * field existed reads. A missing field is not a negative: the merge in
+     * [com.example.data.repository.AyerRepository.applyRemoteUserSnapshot] keeps the local value
+     * when this is null, so a verified adult whose document arrives without the field is not sent
+     * back to the age gate. An explicit `false` is the document saying verification is gone, and
+     * that still lands.
+     */
+    var ageVerified: Boolean? = null,
+    /**
+     * Null when the document says nothing about it, so the pair is read from the flag in every
+     * mapping: a document that states no `ageVerified` states no status either, and one that states
+     * the flag carries the status beside it.
+     */
+    var ageVerificationStatus: String? = null,
     @get:PropertyName("isAdmin") @set:PropertyName("isAdmin")
     var isAdmin: Boolean = false,
     var adminRole: String = "NONE",
