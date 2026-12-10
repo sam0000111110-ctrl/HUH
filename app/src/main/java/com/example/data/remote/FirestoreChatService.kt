@@ -822,6 +822,12 @@ class FirestoreChatService(private val context: Context) {
         }
         val chatId = privateChatId(myUid, friendUid)
         val path = "private_chats/$chatId/messages"
+        // The thread and the seller's own delivery-failure record are two listeners merged into one
+        // list: the count lives on the protected document, which a buyer can never read, and the
+        // bubble renders from the message document. Each listener emits the merge of the latest of
+        // both, so a count that arrives before the messages (or after) is never lost.
+        var messages: List<com.example.data.model.PrivateChatMessage> = emptyList()
+        var failuresByMessageId: Map<String, Int> = emptyMap()
         // Same bound as the match chat: only the newest window stays live.
         // The rule proves the read from the document's own participantIds, and a rule can only be
         // proven for a query that names the field it reads. Without this filter the whole thread is
@@ -884,9 +890,33 @@ class FirestoreChatService(private val context: Context) {
                         )
                     }.getOrNull()
                 } ?: emptyList()
-                trySend(msgs)
+                messages = msgs
+                trySend(applyDeliveryFailures(messages, failuresByMessageId))
             }
-        awaitClose { reg.remove() }
+        // One query for the sender's own paid payloads in this chat. An empty result costs no reads,
+        // and K of the sender's listings cost K reads once when the chat opens - not one listener or
+        // one read per bubble, and not a re-read on every scroll. The read rule proves itself from
+        // the document's own senderId (firestore.rules:430), so the query has to name that field.
+        val failureReg = fs.collection("private_chats").document(chatId)
+            .collection("protected")
+            .whereEqualTo("senderId", authUid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    // A refused or failed read of the seller's own record must not take the thread
+                    // with it: the sentence is an extra, and silence is what the app did before it.
+                    handleFirestoreError(error, OperationType.LIST, "private_chats/$chatId/protected")
+                    return@addSnapshotListener
+                }
+                failuresByMessageId = snapshot?.documents?.mapNotNull { doc ->
+                    val count = doc.getLong("deliveryFailureCount") ?: 0L
+                    if (count > 0L) doc.id to count.toInt() else null
+                }?.toMap() ?: emptyMap()
+                trySend(applyDeliveryFailures(messages, failuresByMessageId))
+            }
+        awaitClose {
+            reg.remove()
+            failureReg.remove()
+        }
     }
 
     suspend fun canSendDirectMessage(
@@ -1148,6 +1178,26 @@ class FirestoreChatService(private val context: Context) {
  */
 internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
     if (claims?.get("vipActive") == true) true else null
+
+/**
+ * The thread with each paid listing's delivery-failure count attached.
+ *
+ * Pure, and separate from the listeners, because this is the only place the two documents meet and
+ * it is the part worth testing without Firestore: the count lives on the protected document and the
+ * bubble renders from the message document. A message whose id is absent keeps the zero it was
+ * built with, so a buyer's thread - where the query returns only the buyer's own listings, if any -
+ * comes out of here unchanged.
+ */
+internal fun applyDeliveryFailures(
+    messages: List<com.example.data.model.PrivateChatMessage>,
+    failuresByMessageId: Map<String, Int>
+): List<com.example.data.model.PrivateChatMessage> {
+    if (failuresByMessageId.isEmpty()) return messages
+    return messages.map { message ->
+        val count = failuresByMessageId[message.id] ?: 0
+        if (count == message.deliveryFailureCount) message else message.copy(deliveryFailureCount = count)
+    }
+}
 
 /**
  * The media uri the client may hold for one private-chat message document (H34).

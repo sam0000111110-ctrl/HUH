@@ -1739,4 +1739,19 @@
     <string name="stream_conn_refused">لا يمكنك الدخول إلى هذا البث.</string>
     <string name="stream_conn_unknown">انقطع الاتصال.</string>
     <string name="stream_conn_retry">إعادة المحاولة</string>
+    <!-- Kept at the end of the file on purpose: docs/FINDINGS_INDEX.md, docs/AUDIT_TRANCHES_2026-12-07.md
+         and docs/legal/evidence-notes.md cite strings in this file by line number, and an insert
+         above them would move every one. Move this string only with those citations.
+         The seller's own paid listing, when the backend recorded that a delivery did not arrive.
+         Neutral on purpose: it names no buyer, gives no count, no stage and no reason, and it does
+         not say the file is broken - the backend cannot tell a replaced object from a transient
+         storage failure. It disappears when a delivery arrives again (the counter is consecutive
+         failures), so it is a statement about now. It does not say "to one of the buyers" either:
+         the record is per chat, a chat is one seller and one buyer, and the seller is standing in
+         that buyer's chat - so a plural would imply an identity being hidden, and invite the
+         question "which one". Only the default resource and values-en have it;
+         the other eight locales fall back. `translatable="false"` says that on purpose: translation
+         tooling will never offer this string, which is the decision, and it is narrower than
+         muting the lint rule. values-en still wins on an English device, so both copies stand. -->
+    <string name="pchat_delivery_failed" translatable="false">تعذّر إيصال هذا الملف.</string>
 </resources>
