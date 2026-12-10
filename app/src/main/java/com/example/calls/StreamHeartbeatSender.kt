@@ -93,9 +93,10 @@ object StreamHeartbeatSender {
       .readTimeout(5, TimeUnit.SECONDS)
       .addInterceptor(appCheck)
       .noticeRevokedSessions()
-      // A beat is a timestamp update, so sending it twice is the same as sending it once, and a
-      // resend after a dropped connection is what keeps a live broadcast from looking dead. The
-      // OkHttp default is kept, and written out so it is a decision rather than an inheritance.
+      // A beat is a timestamp write - `noteStreamHeartbeat` sets the same field for the same stream
+      // - so sending it twice is the same as sending it once, and a resend after a dropped
+      // connection is what keeps a live broadcast from looking dead. The OkHttp default is kept,
+      // and written out so it is a decision rather than an inheritance.
       .retryOnConnectionFailure(true)
       .build()
 
