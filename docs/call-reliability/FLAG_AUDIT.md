@@ -27,8 +27,8 @@ only test call sites counts as having no reader.
 
 | Flag | Read in production at | What it changes |
 | --- | --- | --- |
-| `graceHangup` | `backend/src/server.js:1047,1066`; `AyerViewModel.kt:2668,2741` | A transient peer or room loss waits instead of ending the call |
-| `incomingCallUi` | `backend/src/server.js:705`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
+| `graceHangup` | `backend/src/server.js:1048,1066`; `AyerViewModel.kt:2668,2741` | A transient peer or room loss waits instead of ending the call |
+| `incomingCallUi` | `backend/src/server.js:706`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
 | `telemetry` | `backend/src/callTelemetry.js:186`; `CallTelemetry.kt:38` | Per-call timeline and quality samples |
 | `stateMachine` | `backend/src/callStateMachine.js:81-84` | Server-authoritative call state, zombie sweep, rejoin window |
 | `fastDeathDetection` | `CallLiveKitEngine.kt:274`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
@@ -37,7 +37,7 @@ only test call sites counts as having no reader.
 | `honestConnected` | `AyerViewModel.kt:2756` | "Connected" only once media is confirmed both ways |
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2637`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
 | `interruptions` | `AyerViewModel.kt:2843` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
-| `admissionControl` | `backend/src/server.js:660` | Refuses a NEW call with 503 once the concurrent cap is reached |
+| `admissionControl` | `backend/src/server.js:661` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `streamHostGrace` | `backend/src/server.js` (`setStreamHostGrace`), `realtimeEngine.js` webhook branch and `sweepPendingHostLeave` | A host's leave from a live room is recorded instead of ending the broadcast; the 15 s sweeper ends it only after `streamHostGraceMs`. Off: the leave ends the stream immediately |
 | `streamTokenRefresh` | `backend/src/server.js` (`setStreamTokenRefresh`, `POST /api/streams/:id/token`), `realtimeEngine.js` `refreshStreamToken` | A fresh LiveKit token for the host or a counted viewer of a live room, for broadcasts longer than the one hour a participant token lasts. Off: the route is absent and the engine mints nothing |
 | `streamClientRecovery` | `AyerViewModel.kt` (`recoverStreamConnection`, both stream connect sites), `StreamReconnectSource.kt`, `CallReliabilityConfig.kt` (the flag field) | A live room whose connection dropped is rejoined on a fresh token, twice at most, with a notice before and after. Off: the app does what it did before - no rejoin and no notice | Requires `streamTokenRefresh` on the server: with that flag off the token route answers 404 and the app falls back silently to the flag-off behaviour. At most two attempts, reset on a successful rejoin or on close.

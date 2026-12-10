@@ -365,7 +365,12 @@ export const DEFAULT_ECONOMY_CONFIG = Object.freeze({
   coinsPerUsd: COINS_PER_USD,
   minPayoutCoins: MIN_PAYOUT_COINS,
   payoutHoldHours: PAYOUT_HOLD_HOURS,
-  dailyFreeRewardCapCoins: DAILY_FREE_REWARD_CAP_COINS
+  dailyFreeRewardCapCoins: DAILY_FREE_REWARD_CAP_COINS,
+  // The rate the send-coins option quotes, and nothing else. It is deliberately not `coinsPerUsd`:
+  // that field reads a non-positive value as unset and answers a 250 default, so a rate that has to
+  // be nullable cannot live there. Null means the option is not priced, and a transfer is refused
+  // until an operator sets one.
+  coinTransferCoinsPerUsd: null
 });
 
 function generateReferralCode(uid) {
@@ -676,6 +681,9 @@ export class MemoryLedgerStore {
     this.agencies = new Map();
     this.agencyMemberships = new Map();
     this.payoutRequests = new Map();
+    // Every send-coins transfer, keyed by `${uid}|${idempotencyKey}`: the key is what makes a
+    // retried request return the first transfer instead of debiting the account again.
+    this.coinTransfers = new Map();
     // The destination a human confirmed for each account, keyed by uid. Written only by an approval
     // or payment of a payout request, or by the admin change route - never by a request body.
     this.confirmedPayoutDestinations = new Map();
@@ -1449,22 +1457,38 @@ export class MemoryLedgerStore {
     });
   }
 
-  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
+  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours, coinTransferCoinsPerUsd }) {
     return this._withLock(() => {
       const nextHost = hostCommissionPercent !== undefined ? hostCommissionPercent : this.economyConfig.hostCommissionPercent;
       const nextAgent = agentCommissionPercent !== undefined ? agentCommissionPercent : this.economyConfig.agentCommissionPercent;
       const split = validateCommissionPair(nextHost, nextAgent, this.economyConfig.minPlatformPercent);
       const holdHours = payoutHoldHours !== undefined ? normalizePayoutHoldHours(payoutHoldHours) : null;
       if (holdHours !== null) this.payoutHoldHoursOverride = holdHours;
+      // The transfer rate is its own setting: null clears it, and a number has to be a positive
+      // integer, because a fractional rate makes the coin-to-cent answer depend on rounding.
+      let rate = this.economyConfig.coinTransferCoinsPerUsd ?? null;
+      if (coinTransferCoinsPerUsd !== undefined) {
+        if (coinTransferCoinsPerUsd === null) rate = null;
+        else {
+          const next = Number(coinTransferCoinsPerUsd);
+          if (!Number.isInteger(next) || next <= 0) {
+            throw new CallEngineError('INVALID_COIN_TRANSFER_RATE', 'سعر تحويل العملات يجب أن يكون رقماً صحيحاً أكبر من صفر', 400);
+          }
+          rate = next;
+        }
+      }
       this.economyConfig = {
         ...this.economyConfig,
-        ...split
+        ...split,
+        coinTransferCoinsPerUsd: rate
       };
       this._auditSync({
         actorUid: reviewerUid,
         action: 'UPDATE_ECONOMY_CONFIG',
         targetId: 'economy_config',
-        details: holdHours === null ? split : { ...split, payoutHoldHours: holdHours }
+        details: holdHours === null
+          ? { ...split, coinTransferCoinsPerUsd: rate }
+          : { ...split, payoutHoldHours: holdHours, coinTransferCoinsPerUsd: rate }
       });
       return { ...this.economyConfig };
     });
@@ -2007,6 +2031,188 @@ export class MemoryLedgerStore {
     });
   }
 
+  /**
+   * The send-coins switch, per account.
+   *
+   * It is an authorisation control, not a display preference: the server refuses a transfer from an
+   * account whose switch is off, whatever the request says, and the wallet payload leaves the option
+   * out entirely for that account rather than reporting it as off. An option that is hidden is still
+   * an option; one the server does not describe does not exist.
+   */
+  async setCoinTransferSwitch({ actorUid, uid, enabled, reason = null }) {
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid });
+      const next = enabled === true;
+      const why = String(reason || '').trim();
+      // Turning it on is the direction that needs a reason on the record; turning it off is the
+      // safe direction and a reason there is optional.
+      if (next && !why) {
+        throw new CallEngineError('COIN_TRANSFER_REASON_REQUIRED', 'تشغيل تحويل العملات يحتاج سبباً مسجلاً', 400);
+      }
+      // The switch may not land before the rate. An account with the switch on and no rate has the
+      // payout route closed and the transfer refused, which is an account with no way to move its
+      // earnings - the one thing the per-account close exists to prevent. The rate is set first,
+      // and this refuses the order that would strand an account.
+      if (next && (this.economyConfig.coinTransferCoinsPerUsd ?? null) === null) {
+        throw new CallEngineError(
+          'COIN_TRANSFER_RATE_REQUIRED',
+          'لازم تحدد سعر تحويل العملات قبل ما تفتح الخيار للحساب.',
+          409
+        );
+      }
+      user.coinTransferEnabled = next;
+      user.coinTransferEnabledAtMs = next ? this.now() : null;
+      user.coinTransferEnabledBy = next ? String(actorUid || '') : null;
+      this._auditSync({
+        actorUid: String(actorUid || ''),
+        action: next ? 'COIN_TRANSFER_ENABLED' : 'COIN_TRANSFER_DISABLED',
+        targetId: uid,
+        details: { reason: why || null }
+      });
+      return { uid, enabled: next };
+    });
+  }
+
+  /**
+   * Whether the account holds the switch. Read by the routes that have to refuse on it, so the
+   * answer comes from the ledger and never from the request.
+   */
+  async isCoinTransferEnabled({ uid }) {
+    return this._withLock(() => this._ensureUserSync({ uid }).user.coinTransferEnabled === true);
+  }
+
+  /**
+   * What the client is told about the option. Null when the switch is off, so the payload has no
+   * `coinTransfer` key at all for that account.
+   */
+  _coinTransferOptionSync(uid, user, wallet) {
+    if (user?.coinTransferEnabled !== true) return null;
+    const rate = Number(this.economyConfig.coinTransferCoinsPerUsd);
+    const availability = this._earningsAvailabilitySync(uid, wallet);
+    return {
+      // Null is a real answer here: the switch is on and no rate is set, so the app can say the
+      // option is not available yet instead of quoting a number the server will refuse.
+      rateCoinsPerUsd: Number.isFinite(rate) && rate > 0 ? rate : null,
+      availableCoins: availability.availableEarningsCoins,
+      unsettledCoins: availability.unsettledCoins,
+      settlementHoldHours: availability.settlementHoldHours
+    };
+  }
+
+  /**
+   * Send earned coins to the platform. Sam pays the agent outside the app; the app only moves the
+   * coins off the agent's earned buckets and records the rate that was in force.
+   *
+   * Only the earned buckets move. `pointsBalance` is spendable balance - purchased coins and granted
+   * perks both land there - and a perk that can be turned into money is a payout with extra steps,
+   * so it is not transferable by construction rather than by a check somebody could reorder.
+   */
+  async createCoinTransfer({ uid, coins, clientRateCoinsPerUsd, idempotencyKey = null }) {
+    return this._withLock(() => {
+      const { user, wallet } = this._ensureUserSync({ uid });
+      if (user.coinTransferEnabled !== true) {
+        throw new CallEngineError('COIN_TRANSFER_DISABLED', 'خيار تحويل العملات غير مفعّل لهذا الحساب', 403);
+      }
+      const key = String(idempotencyKey || '').trim();
+      if (!key) {
+        throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+      }
+      const seen = this.coinTransfers.get(`${uid}|${key}`);
+      if (seen) {
+        // The same key with a different amount is a client bug, not a retry: answering with the
+        // first transfer would hide it, so it is refused and the first transfer stays.
+        if (Number(seen.coins) !== Number(coins)) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بمبلغ مختلف', 409, {
+            transferId: seen.id,
+            coins: seen.coins
+          });
+        }
+        return { transfer: { ...seen }, duplicate: true };
+      }
+      const rate = Number(this.economyConfig.coinTransferCoinsPerUsd);
+      if (!Number.isFinite(rate) || rate <= 0) {
+        throw new CallEngineError('COIN_TRANSFER_RATE_UNSET', 'سعر تحويل العملات غير محدد بعد', 409);
+      }
+      // The app sends the rate it showed the user. A different number means the setting moved
+      // between the screen and the send, and the user would be accepting terms they did not see.
+      const shown = Number(clientRateCoinsPerUsd);
+      if (!Number.isFinite(shown) || shown !== rate) {
+        throw new CallEngineError('COIN_TRANSFER_RATE_CHANGED', 'سعر التحويل تغيّر، حدّث الشاشة وأعد المحاولة', 409, {
+          rateCoinsPerUsd: rate
+        });
+      }
+      const amount = Number(coins);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        throw new CallEngineError('INVALID_COIN_TRANSFER_AMOUNT', 'مبلغ التحويل يجب أن يكون عدداً صحيحاً أكبر من صفر', 400);
+      }
+      const availability = this._earningsAvailabilitySync(uid, wallet);
+      if (availability.availableEarningsCoins < amount) {
+        throw new CallEngineError('INSUFFICIENT_EARNINGS', 'رصيد الأرباح القابل للتحويل غير كافٍ', 402, {
+          availableEarnings: availability.availableEarningsCoins,
+          unsettledCoins: availability.unsettledCoins,
+          settlementHoldHours: availability.settlementHoldHours,
+          requested: amount
+        });
+      }
+      // Same draw order as a payout: the agency bucket first, then the host bucket, and the bucket
+      // and its withdrawable subset move together so they cannot drift apart.
+      let remaining = amount;
+      const fromSubAgents = Math.min(wallet.subAgentsEarningsWithdrawableCoins || 0, remaining);
+      wallet.subAgentsEarningsWithdrawableCoins -= fromSubAgents;
+      wallet.subAgentsEarningsCoins -= fromSubAgents;
+      remaining -= fromSubAgents;
+      const fromHost = remaining;
+      wallet.hostEarningsWithdrawableCoins -= fromHost;
+      wallet.hostEarningsCoins -= fromHost;
+      wallet.updatedAtMs = this.now();
+
+      const transferId = `cointx_${crypto.randomUUID()}`;
+      const usdCents = Math.floor((amount * 100) / rate);
+      const nowMs = this.now();
+      // Two ledger rows, one move: the agent's earned coins out, the treasury's revenue in. Both
+      // carry the rate that was in force, because the rate is the part a later reader cannot
+      // reconstruct from the coin amount alone.
+      this._appendLedgerSync({
+        uid,
+        entryType: 'COIN_TRANSFER_DEBIT',
+        bucket: fromHost > 0 ? 'HOST_EARNINGS' : 'AGENCY_EARNINGS',
+        delta: -amount,
+        balanceAfter: (wallet.hostEarningsCoins || 0) + (wallet.subAgentsEarningsCoins || 0),
+        idempotencyKey: `coin-transfer-debit:${uid}:${key}`,
+        referenceId: transferId,
+        description: 'تحويل أرباح إلى المنصة',
+        metadata: { rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromSubAgents }
+      });
+      this._creditPlatformRevenueSync({
+        amount,
+        idempotencyKey: `coin-transfer-credit:${uid}:${key}`,
+        referenceId: transferId,
+        description: 'تحويل أرباح من وكيل',
+        metadata: { rateCoinsPerUsd: rate, usdCents, fromUid: uid }
+      });
+      const transfer = {
+        id: transferId,
+        uid,
+        coins: amount,
+        rateCoinsPerUsd: rate,
+        usdCents,
+        fromHostCoins: fromHost,
+        fromAgencyCoins: fromSubAgents,
+        status: 'COMPLETED',
+        clientKey: key,
+        createdAtMs: nowMs
+      };
+      this.coinTransfers.set(`${uid}|${key}`, transfer);
+      this._auditSync({
+        actorUid: uid,
+        action: 'COIN_TRANSFER_SENT',
+        targetId: transferId,
+        details: { coins: amount, rateCoinsPerUsd: rate, usdCents }
+      });
+      return { transfer: { ...transfer }, duplicate: false };
+    });
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
@@ -2019,9 +2225,12 @@ export class MemoryLedgerStore {
           amount: e.delta,
           timestamp: e.createdAtMs
         }));
+      const coinTransfer = this._coinTransferOptionSync(uid, user, wallet);
       return {
         user: this._publicUser(user),
         wallet: { ...wallet },
+        // Absent, not false: an account without the switch gets no key at all.
+        ...(coinTransfer ? { coinTransfer } : {}),
         // The same number createPayoutRequest checks before it accepts a request: earnings that
         // have finished the settlement hold. The buckets alone include earnings that are still
         // settling, which is why the client must not derive "withdrawable" from them alone.
@@ -3287,6 +3496,16 @@ export class MemoryLedgerStore {
 
   async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount, idempotencyKey = null }) {
     return this._withLock(() => {
+      // The second layer. The route refuses first (server.js), but this method has callers that
+      // never pass through the route - an admin tool, a repair script, a future endpoint - and on a
+      // money path the bypass is the risk. Read inside the lock, from the user record the lock owns.
+      if (this._ensureUserSync({ uid }).user.coinTransferEnabled === true) {
+        throw new CallEngineError(
+          'PAYOUT_MOVED_TO_COIN_TRANSFER',
+          'سحب الأرباح لهذا الحساب صار عبر تحويل العملات داخل التطبيق. استخدم خيار تحويل العملات.',
+          409
+        );
+      }
       // The key the client minted for this attempt, checked before anything else. A resend whose
       // first answer never reached the app must answer with the request the server already has,
       // whatever state that request is now in - the key identifies the attempt, not the outcome -
@@ -5856,6 +6075,10 @@ export class PostgresLedgerStore {
       // migration 019's CHECK, or by an edit that predates it) reads as the floor.
       minPlatformPercent: normalizeMinPlatformPercent(r.min_platform_percent),
       coinsPerUsd: Number(r.coins_per_usd ?? COINS_PER_USD),
+      // Nullable, and null is the answer when the operator has not priced the option yet.
+      coinTransferCoinsPerUsd: r.coin_transfer_coins_per_usd === null || r.coin_transfer_coins_per_usd === undefined
+        ? null
+        : Number(r.coin_transfer_coins_per_usd),
       minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
       // The settlement hold. `payout_hold_hours` is the operator's setting; a row that has never
       // carried one holds NULL (migration 018 drops the 24 default) and the hold falls back to
@@ -5920,6 +6143,8 @@ export class PostgresLedgerStore {
       // Written at sign-out; the gate refuses a token whose auth_time is older than this.
       sessionsValidAfterMs: Number(r.sessions_valid_after_ms || 0),
       emailVerified: r.email_verified === true,
+      // The send-coins switch, read from the account row and never from a request.
+      coinTransferEnabled: r.coin_transfer_enabled === true,
       phoneNumber: r.phone_number || '',
       phoneVerified: r.phone_verified === true,
       photoUrl: r.photo_url,
@@ -6559,9 +6784,22 @@ export class PostgresLedgerStore {
     };
   }
 
-  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours }) {
+  async updateEconomyConfig({ reviewerUid, hostCommissionPercent, agentCommissionPercent, payoutHoldHours, coinTransferCoinsPerUsd }) {
     return this._withTx(async (c) => {
       const current = await this._getEconomyConfigTx(c);
+      // The transfer rate: undefined leaves it, null clears it, a number has to be a positive
+      // integer so the coin-to-cent answer does not depend on rounding.
+      let rate = current.coinTransferCoinsPerUsd ?? null;
+      if (coinTransferCoinsPerUsd !== undefined) {
+        if (coinTransferCoinsPerUsd === null) rate = null;
+        else {
+          const next = Number(coinTransferCoinsPerUsd);
+          if (!Number.isInteger(next) || next <= 0) {
+            throw new CallEngineError('INVALID_COIN_TRANSFER_RATE', 'سعر تحويل العملات يجب أن يكون رقماً صحيحاً أكبر من صفر', 400);
+          }
+          rate = next;
+        }
+      }
       const holdHours = payoutHoldHours !== undefined && payoutHoldHours !== null
         ? normalizePayoutHoldHours(payoutHoldHours)
         : current.payoutHoldHoursOverride;
@@ -6576,8 +6814,8 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO economy_config (id, host_commission_percent, agent_commission_percent, platform_commission_percent,
                                      daily_free_reward_cap_coins, coins_per_usd, min_payout_coins, payout_hold_hours,
-                                     updated_by, updated_at)
-         VALUES (1,$1,$2,$3,$4,$5,$6,$7,$8,NOW())
+                                     coin_transfer_coins_per_usd, updated_by, updated_at)
+         VALUES (1,$1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
          ON CONFLICT (id) DO UPDATE SET
            host_commission_percent = EXCLUDED.host_commission_percent,
            agent_commission_percent = EXCLUDED.agent_commission_percent,
@@ -6586,6 +6824,7 @@ export class PostgresLedgerStore {
            coins_per_usd = EXCLUDED.coins_per_usd,
            min_payout_coins = EXCLUDED.min_payout_coins,
            payout_hold_hours = EXCLUDED.payout_hold_hours,
+           coin_transfer_coins_per_usd = EXCLUDED.coin_transfer_coins_per_usd,
            updated_by = EXCLUDED.updated_by,
            updated_at = NOW()`,
         [
@@ -6596,6 +6835,7 @@ export class PostgresLedgerStore {
           current.coinsPerUsd,
           current.minPayoutCoins,
           holdHours,
+          rate,
           reviewerUid
         ]
       );
@@ -7218,6 +7458,197 @@ export class PostgresLedgerStore {
     };
   }
 
+  async setCoinTransferSwitch({ actorUid, uid, enabled, reason = null }) {
+    const next = enabled === true;
+    const why = String(reason || '').trim();
+    if (next && !why) {
+      throw new CallEngineError('COIN_TRANSFER_REASON_REQUIRED', 'تشغيل تحويل العملات يحتاج سبباً مسجلاً', 400);
+    }
+    // The same refusal as the memory store: the rate is set before the first account is opened, so
+    // no account can end up with the payout route closed and no rate to transfer at.
+    if (next) {
+      const rateRes = await this.pool.query(`SELECT coin_transfer_coins_per_usd FROM economy_config LIMIT 1`);
+      const rate = rateRes.rowCount ? rateRes.rows[0].coin_transfer_coins_per_usd : null;
+      if (rate === null || rate === undefined) {
+        throw new CallEngineError(
+          'COIN_TRANSFER_RATE_REQUIRED',
+          'لازم تحدد سعر تحويل العملات قبل ما تفتح الخيار للحساب.',
+          409
+        );
+      }
+    }
+    return this._withTx(async (c) => {
+      const res = await c.query(
+        `UPDATE users
+            SET coin_transfer_enabled = $2,
+                coin_transfer_enabled_at = CASE WHEN $2 THEN NOW() ELSE NULL END,
+                coin_transfer_enabled_by = CASE WHEN $2 THEN $3 ELSE NULL END
+          WHERE uid = $1
+          RETURNING uid, coin_transfer_enabled`,
+        [uid, next, String(actorUid || '')]
+      );
+      if (res.rowCount === 0) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,$2,$3,$4)`,
+        [String(actorUid || ''), next ? 'COIN_TRANSFER_ENABLED' : 'COIN_TRANSFER_DISABLED', uid, JSON.stringify({ reason: why || null })]
+      );
+      return { uid, enabled: next };
+    });
+  }
+
+  async isCoinTransferEnabled({ uid }) {
+    const res = await this.pool.query(`SELECT coin_transfer_enabled FROM users WHERE uid = $1`, [uid]);
+    return res.rowCount > 0 && res.rows[0].coin_transfer_enabled === true;
+  }
+
+  /**
+   * The transfer, in one transaction: the earned debit, the treasury credit, both ledger rows and
+   * the transfer row commit together or not at all, so a half-move cannot exist. The unique index on
+   * (uid, client_request_key) is what settles two racing resends: the loser reads the winner's row.
+   */
+  async createCoinTransfer({ uid, coins, clientRateCoinsPerUsd, idempotencyKey = null }) {
+    const key = String(idempotencyKey || '').trim();
+    if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+    const readTransfer = async (q) => {
+      const prior = await q(`SELECT * FROM coin_transfers WHERE uid = $1 AND client_request_key = $2 LIMIT 1`, [uid, key]);
+      if (prior.rowCount === 0) return null;
+      const row = prior.rows[0];
+      if (Number(row.coins) !== Number(coins)) {
+        throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بمبلغ مختلف', 409, {
+          transferId: row.id,
+          coins: Number(row.coins)
+        });
+      }
+      return { transfer: this._mapCoinTransfer(row), duplicate: true };
+    };
+    const already = await readTransfer((sql, params) => this.pool.query(sql, params));
+    if (already) return already;
+    try {
+      return await this._withTx(async (c) => {
+        const replay = await readTransfer((sql, params) => c.query(sql, params));
+        if (replay) return replay;
+        const userRes = await c.query(`SELECT coin_transfer_enabled FROM users WHERE uid = $1`, [uid]);
+        if (userRes.rowCount === 0) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+        if (userRes.rows[0].coin_transfer_enabled !== true) {
+          throw new CallEngineError('COIN_TRANSFER_DISABLED', 'خيار تحويل العملات غير مفعّل لهذا الحساب', 403);
+        }
+        const config = await this._getEconomyConfigTx(c);
+        const rate = Number(config.coinTransferCoinsPerUsd);
+        if (!Number.isFinite(rate) || rate <= 0) {
+          throw new CallEngineError('COIN_TRANSFER_RATE_UNSET', 'سعر تحويل العملات غير محدد بعد', 409);
+        }
+        const shown = Number(clientRateCoinsPerUsd);
+        if (!Number.isFinite(shown) || shown !== rate) {
+          throw new CallEngineError('COIN_TRANSFER_RATE_CHANGED', 'سعر التحويل تغيّر، حدّث الشاشة وأعد المحاولة', 409, {
+            rateCoinsPerUsd: rate
+          });
+        }
+        const amount = Number(coins);
+        if (!Number.isInteger(amount) || amount <= 0) {
+          throw new CallEngineError('INVALID_COIN_TRANSFER_AMOUNT', 'مبلغ التحويل يجب أن يكون عدداً صحيحاً أكبر من صفر', 400);
+        }
+        const { wallet } = await this._ensureUserTx(c, { uid });
+        const availability = await this._earningsAvailabilityTx(c, uid, wallet);
+        if (availability.availableEarningsCoins < amount) {
+          throw new CallEngineError('INSUFFICIENT_EARNINGS', 'رصيد الأرباح القابل للتحويل غير كافٍ', 402, {
+            availableEarnings: availability.availableEarningsCoins,
+            unsettledCoins: availability.unsettledCoins,
+            settlementHoldHours: availability.settlementHoldHours,
+            requested: amount
+          });
+        }
+        // The row is locked before it is read, so two transfers on one account serialise here rather
+        // than both reading the same balance and both believing it is enough.
+        const lockedRes = await c.query(
+          `SELECT host_earnings_coins, sub_agents_earnings_coins,
+                  host_earnings_withdrawable_coins, sub_agents_earnings_withdrawable_coins
+             FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
+          [uid]
+        );
+        const locked = lockedRes.rows[0];
+        const fromAgency = Math.min(Number(locked.sub_agents_earnings_withdrawable_coins || 0), amount);
+        const fromHost = amount - fromAgency;
+        if (fromHost > Number(locked.host_earnings_withdrawable_coins || 0)) {
+          // The availability read and the locked row disagree: refuse rather than debit a bucket
+          // past zero, and say which number moved.
+          throw new CallEngineError('INSUFFICIENT_EARNINGS', 'رصيد الأرباح القابل للتحويل غير كافٍ', 402, {
+            availableEarnings: availability.availableEarningsCoins,
+            requested: amount
+          });
+        }
+        const upd = await c.query(
+          `UPDATE wallet_accounts
+              SET sub_agents_earnings_coins = sub_agents_earnings_coins - $2,
+                  sub_agents_earnings_withdrawable_coins = sub_agents_earnings_withdrawable_coins - $2,
+                  host_earnings_coins = host_earnings_coins - $3,
+                  host_earnings_withdrawable_coins = host_earnings_withdrawable_coins - $3,
+                  updated_at = NOW()
+            WHERE uid = $1
+            RETURNING *`,
+          [uid, fromAgency, fromHost]
+        );
+        const after = this._mapWallet(upd.rows[0]);
+        const transferId = `cointx_${crypto.randomUUID()}`;
+        const usdCents = Math.floor((amount * 100) / rate);
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata)
+           VALUES ($1,$2,'COIN_TRANSFER_DEBIT',$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            crypto.randomUUID(),
+            uid,
+            fromHost > 0 ? 'HOST_EARNINGS' : 'AGENCY_EARNINGS',
+            -amount,
+            Number(after.hostEarningsCoins || 0) + Number(after.subAgentsEarningsCoins || 0),
+            `coin-transfer-debit:${uid}:${key}`,
+            transferId,
+            'تحويل أرباح إلى المنصة',
+            JSON.stringify({ rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromAgency })
+          ]
+        );
+        await this._creditPlatformRevenueTx(c, {
+          amount,
+          idempotencyKey: `coin-transfer-credit:${uid}:${key}`,
+          referenceId: transferId,
+          description: 'تحويل أرباح من وكيل',
+          metadata: { rateCoinsPerUsd: rate, usdCents, fromUid: uid }
+        });
+        const inserted = await c.query(
+          `INSERT INTO coin_transfers (id, uid, coins, rate_coins_per_usd, usd_cents, from_host_coins, from_agency_coins, status, client_request_key)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'COMPLETED',$8)
+           RETURNING *`,
+          [transferId, uid, amount, rate, usdCents, fromHost, fromAgency, key]
+        );
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'COIN_TRANSFER_SENT',$2,$3)`,
+          [uid, transferId, JSON.stringify({ coins: amount, rateCoinsPerUsd: rate, usdCents })]
+        );
+        return { transfer: this._mapCoinTransfer(inserted.rows[0]), duplicate: false };
+      });
+    } catch (err) {
+      // Two resends race past the replay read above; the unique index decides, and the loser is the
+      // same attempt, so it answers with the winner's row instead of failing.
+      if (err && (err.code === '23505' || err.code === 'IDEMPOTENCY_KEY_REUSED')) {
+        const again = await readTransfer((sql, params) => this.pool.query(sql, params));
+        if (again) return again;
+      }
+      throw err;
+    }
+  }
+
+  _mapCoinTransfer(row) {
+    return {
+      id: row.id,
+      uid: row.uid,
+      coins: Number(row.coins),
+      rateCoinsPerUsd: Number(row.rate_coins_per_usd),
+      usdCents: Number(row.usd_cents),
+      fromHostCoins: Number(row.from_host_coins || 0),
+      fromAgencyCoins: Number(row.from_agency_coins || 0),
+      status: row.status,
+      createdAtMs: row.created_at ? new Date(row.created_at).getTime() : null
+    };
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
@@ -7225,11 +7656,25 @@ export class PostgresLedgerStore {
         `SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC LIMIT $2`,
         [uid, Math.max(1, Math.min(200, Number(limit) || 50))]
       );
+      const availability = await this._earningsAvailabilityTx(c, uid, wallet);
+      const config = await this._getEconomyConfigTx(c);
+      const rate = Number(config.coinTransferCoinsPerUsd);
       return {
         user,
         wallet,
+        // Absent, not false: an account without the switch gets no key at all.
+        ...(user.coinTransferEnabled === true
+          ? {
+              coinTransfer: {
+                rateCoinsPerUsd: Number.isFinite(rate) && rate > 0 ? rate : null,
+                availableCoins: availability.availableEarningsCoins,
+                unsettledCoins: availability.unsettledCoins,
+                settlementHoldHours: availability.settlementHoldHours
+              }
+            }
+          : {}),
         // The number createPayoutRequest checks: earnings out of the settlement hold.
-        earningsAvailability: await this._earningsAvailabilityTx(c, uid, wallet),
+        earningsAvailability: availability,
         subscription: await this._subscriptionViewTx(c, uid),
         transactions: txRes.rows.map((e) => ({
           id: Number(e.id),
@@ -8439,6 +8884,15 @@ export class PostgresLedgerStore {
   }
 
   async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, bankName, ibanOrAccount, idempotencyKey = null }) {
+    // The second layer, the same one the memory store carries: the route refuses first, and this
+    // refuses for every caller that never reaches the route.
+    if (await this.isCoinTransferEnabled({ uid })) {
+      throw new CallEngineError(
+        'PAYOUT_MOVED_TO_COIN_TRANSFER',
+        'سحب الأرباح لهذا الحساب صار عبر تحويل العملات داخل التطبيق. استخدم خيار تحويل العملات.',
+        409
+      );
+    }
     const clientKey = idempotencyKey ? String(idempotencyKey) : null;
     const replay = async (q) => {
       const prior = await q(`SELECT * FROM payout_requests WHERE uid = $1 AND client_request_key = $2 LIMIT 1`, [uid, clientKey]);

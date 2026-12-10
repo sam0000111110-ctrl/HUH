@@ -47,7 +47,10 @@ export const ADMIN_PERMISSIONS = Object.freeze({
   // The content-purge queue is operator-only: it lists rows the sweep gave up on, and requeueing one
   // spends that row's attempt budget again. Both are super admin through the matrix below.
   CONTENT_PURGE_READ: 'CONTENT_PURGE_READ',
-  CONTENT_PURGE_REQUEUE: 'CONTENT_PURGE_REQUEUE'
+  CONTENT_PURGE_REQUEUE: 'CONTENT_PURGE_REQUEUE',
+  // The send-coins switch. Super admin only through the matrix below: it decides whether an account
+  // can turn earned coins into money at all, which is a stronger thing than reviewing a withdrawal.
+  COIN_TRANSFER_ADMIN: 'COIN_TRANSFER_ADMIN'
 });
 
 const ROLE_PERMISSION_MATRIX = Object.freeze({

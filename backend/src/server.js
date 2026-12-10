@@ -222,6 +222,7 @@ const MONEY_ROUTES = new Set([
   '/api/billing/verify-play-subscription',
   '/api/payouts/request',
   '/api/payouts/cancel',
+  '/api/coin-transfer',
   '/api/paid-media/unlock',
   '/api/paid-media/refund',
   '/api/match/join'
@@ -1760,6 +1761,18 @@ export function createCallServer({
           }
           idempotencyKey = raw;
         }
+        // One route to this money per account. The coin transfer replaces the bank payout for an
+        // account whose switch is on, and an account holding both would have two ways to the same
+        // earnings. The check reads the ledger's own record of the switch; nothing the request
+        // carries can open this door. An account the switch has not reached keeps this route, which
+        // is why the close is per account and not a flag: the migration retires it, nothing else.
+        if (await activeLedger.isCoinTransferEnabled({ uid: user.uid })) {
+          throw new CallEngineError(
+            'PAYOUT_MOVED_TO_COIN_TRANSFER',
+            'سحب الأرباح لهذا الحساب صار عبر تحويل العملات داخل التطبيق. استخدم خيار تحويل العملات.',
+            409
+          );
+        }
         const created = await activeLedger.createPayoutRequest({
           uid: user.uid,
           amountCoins: body.amountCoins,
@@ -1773,6 +1786,25 @@ export function createCallServer({
         // `duplicate: true` - instead of a second request or a 409 for one that is in review. The
         // first answer stays 201, and a caller that sends no key gets the old behaviour unchanged.
         return sendJson(res, created.duplicate ? 200 : 201, created);
+      }
+
+      if (method === 'POST' && pathname === '/api/coin-transfer') {
+        const body = await readJsonBody(req);
+        // The key is what makes a retried request answer with the first transfer instead of moving
+        // the coins twice. Same alphabet and bound as the payout key, for the same reason.
+        const rawKey = String(req.headers['idempotency-key'] || body.idempotencyKey || '').trim();
+        if (!rawKey || rawKey.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawKey)) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_INVALID', 'مفتاح التحويل مطلوب وغير صالح', 400);
+        }
+        const sent = await activeLedger.createCoinTransfer({
+          uid: user.uid,
+          coins: body.coins,
+          // The rate the app displayed. The ledger compares it with the rate in force and refuses a
+          // mismatch, so nobody accepts terms the server will not honour.
+          clientRateCoinsPerUsd: body.rateCoinsPerUsd,
+          idempotencyKey: rawKey
+        });
+        return sendJson(res, sent.duplicate ? 200 : 201, sent);
       }
 
       if (method === 'POST' && pathname === '/api/payouts/cancel') {
@@ -3413,6 +3445,27 @@ export function createCallServer({
           return sendJson(res, 200, result);
         }
 
+        // The send-coins switch, per account. It is an authorisation control, so it is its own
+        // permission and not a payout one: an operator who may review a withdrawal is not thereby
+        // allowed to open a second way for an account to turn earnings into money.
+        const coinTransferSwitchMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/coin-transfer$/);
+        if (method === 'POST' && coinTransferSwitchMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN);
+          const body = await readJsonBody(req);
+          const result = await activeLedger.setCoinTransferSwitch({
+            actorUid: user.uid,
+            uid: decodeURIComponent(coinTransferSwitchMatch[1]),
+            enabled: body.enabled === true,
+            reason: body.reason || null
+          });
+          logger.warn('security_event', {
+            event: result.enabled ? 'COIN_TRANSFER_ENABLED' : 'COIN_TRANSFER_DISABLED',
+            actorUid: user.uid,
+            targetUid: result.uid
+          });
+          return sendJson(res, 200, result);
+        }
+
         // The identity line under a ban (H48). An operator acts on a uid they typed, and a uid
         // alone identifies nobody: without this, a suspension aimed at the wrong account looks
         // exactly like the right one. Read-only, five fields, no email or phone.
@@ -3654,7 +3707,11 @@ export function createCallServer({
             agentCommissionPercent: body.agentCommissionPercent,
             // The settlement hold: the number this route publishes is the one the payout path
             // applies, so an operator can change it without a redeploy (H138).
-            payoutHoldHours: body.payoutHoldHours
+            payoutHoldHours: body.payoutHoldHours,
+            // The coin-transfer rate is its own setting and never the payout rate: `coinsPerUsd`
+            // reads a non-positive value as unset and answers a default, so a rate that has to be
+            // nullable cannot live there. `null` clears it, which closes the option until reset.
+            coinTransferCoinsPerUsd: body.coinTransferCoinsPerUsd
           });
           return sendJson(res, 200, updatedConfig);
         }

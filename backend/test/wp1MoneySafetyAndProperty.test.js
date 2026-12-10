@@ -1108,6 +1108,11 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         w.total_points_spent = Math.max(0, w.total_points_spent - amount);
         return { rowCount: 1, rows: [{ ...w }] };
       }
+      // The payout store reads the coin-transfer switch before creating a request. This fixture has
+      // no switch set, which is the state every account starts in.
+      if (q.startsWith('SELECT coin_transfer_enabled FROM users WHERE uid = $1')) {
+        return { rowCount: 1, rows: [{ coin_transfer_enabled: false }] };
+      }
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}

@@ -54,7 +54,11 @@ CREATE TABLE IF NOT EXISTS users (
     accepted_privacy_at BIGINT,
     deleted_at BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- The send-coins switch, per account. Off means the option does not exist for that account.
+    coin_transfer_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    coin_transfer_enabled_at TIMESTAMPTZ,
+    coin_transfer_enabled_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS wallet_accounts (
@@ -133,9 +137,34 @@ CREATE TABLE IF NOT EXISTS economy_config (
     min_payout_coins INT NOT NULL DEFAULT 500,
     payout_hold_hours INT NOT NULL DEFAULT 24,
     daily_free_reward_cap_coins INT NOT NULL DEFAULT 25,
+    -- Nullable: the send-coins rate is its own commercial setting, and null means the option is not
+    -- priced. It is not coins_per_usd, which is NOT NULL with a default and cannot express "unset".
+    coin_transfer_coins_per_usd INT,
     updated_by TEXT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT economy_config_coin_transfer_rate_positive
+      CHECK (coin_transfer_coins_per_usd IS NULL OR coin_transfer_coins_per_usd > 0)
 );
+
+-- Earned coins leaving the app as money. One row per transfer, the rate copied in at send time.
+CREATE TABLE IF NOT EXISTS coin_transfers (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+    coins INT NOT NULL CHECK (coins > 0),
+    rate_coins_per_usd INT NOT NULL CHECK (rate_coins_per_usd > 0),
+    usd_cents BIGINT NOT NULL CHECK (usd_cents >= 0),
+    from_host_coins INT NOT NULL DEFAULT 0,
+    from_agency_coins INT NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'COMPLETED' CHECK (status IN ('COMPLETED')),
+    client_request_key TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS coin_transfers_client_key
+  ON coin_transfers (uid, client_request_key);
+
+CREATE INDEX IF NOT EXISTS coin_transfers_uid_created
+  ON coin_transfers (uid, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS daily_device_claims (
     device_hash TEXT NOT NULL,

@@ -9,7 +9,7 @@ NOT READ = not verified.
 
 | State | Where it lives | Survives a restart | What a user sees | Evidence |
 | --- | --- | --- | --- | --- |
-| Live calls (id, caller, callee, status) | `backend/src/callStore.js`: memory store writes `DATA_FILE`, Postgres store writes `call_sessions` (plus `call_governance_config`, `call_completions`, `call_alerts`) | Yes. The engine is hydrated on the first read of the store (`getCallStoreAndHydrate`, `backend/src/server.js:571`) | Nothing: the call is still there and its reconnect token still works | TESTED `backend/test/restartState.test.js` |
+| Live calls (id, caller, callee, status) | `backend/src/callStore.js`: memory store writes `DATA_FILE`, Postgres store writes `call_sessions` (plus `call_governance_config`, `call_completions`, `call_alerts`) | Yes. The engine is hydrated on the first read of the store (`getCallStoreAndHydrate`, `backend/src/server.js:572`) | Nothing: the call is still there and its reconnect token still works | TESTED `backend/test/restartState.test.js` |
 | Per-minute call billing | Ledger in Postgres, one entry per `call_<id>_m<minute>` | Yes, and a repeated minute is a no-op | Nothing charged twice | TESTED `backend/test/restartState.test.js` (charges minute 1, restarts, charges the same minute again, asserts one entry) |
 | Call-reliability config and call logs | `callStore.js` (same file/table as calls) | Yes | Nothing | READ `callStore.js` |
 | Wallets, balances, coin spends, payouts | Postgres ledger, not the process | Yes | Nothing | READ `ledgerStore.js` |
