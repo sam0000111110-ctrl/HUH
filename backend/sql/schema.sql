@@ -274,7 +274,11 @@ CREATE TABLE IF NOT EXISTS payout_destinations (
     iban_encrypted TEXT NOT NULL,
     iban_masked TEXT NOT NULL,
     confirmed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    confirmed_by TEXT
+    confirmed_by TEXT,
+    -- Who moved the destination, and when. Written only by the admin path, cleared when an approval
+    -- confirms the change; the two-person rule reads these (migration 043).
+    changed_by TEXT,
+    changed_at TIMESTAMPTZ
 );
 
 CREATE TABLE IF NOT EXISTS age_verifications (

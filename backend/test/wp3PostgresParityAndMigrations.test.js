@@ -1522,6 +1522,11 @@ function createStatefulPgHarness() {
       // No earnings in this fixture; the sign-in path asks for the unsettled total to build the view.
       return { rowCount: 1, rows: [{ unsettled: 0 }] };
     }
+    // Migration 043 adds the two columns the two-person destination rule reads: who moved an
+    // account's payout destination, and when. The harness models destination rows as plain objects,
+    // so the DDL is accepted rather than applied; the rule is covered on the memory store and
+    // against real Postgres in payoutDestinationTwoPerson.test.js.
+    if (q.includes('ADD COLUMN IF NOT EXISTS changed_by')) return { rowCount: 0, rows: [] };
     // Migration 042 adds the coin-transfer switch, its own nullable rate and the transfer rows. The
     // migrator sends a whole migration file as one query, so this keys on the table it creates
     // rather than on the first statement, and on nothing a runtime query would contain.
