@@ -80,7 +80,7 @@ test('memory: a sub-agent keeps the commission the ledger paid after its last ho
   const store = await memoryStore();
   const { primary, host, fan, sub1, sub2 } = await build(store);
   for (let i = 0; i < 3; i++) {
-    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_rocket', idempotencyKey: `fig_${i}` });
+    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_${i}` });
   }
   const credited = store.ledger
     .filter((e) => e.uid === sub1 && e.entryType === 'AGENT_COMMISSION')
@@ -99,7 +99,7 @@ test('postgres: a sub-agent keeps the commission the ledger paid after its last 
   const store = await postgresStore();
   const { primary, host, fan, sub1, sub2 } = await build(store);
   for (let i = 0; i < 3; i++) {
-    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_rocket', idempotencyKey: `figpg_${i}_${sub1}` });
+    await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `figpg_${i}_${sub1}` });
   }
   const rows = await store.pool.query(
     `SELECT COALESCE(SUM(delta), 0)::bigint AS credited FROM ledger_entries
@@ -134,7 +134,7 @@ test('memory: an agent sees the hosts it recruited itself', async () => {
   });
   const code = (await store.ensureUser({ uid: agent })).user.referralCode;
   await store.applyForHost({ uid: host, agencyName: 'own book', agentCode: code });
-  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_rocket', idempotencyKey: 'fig_solo_1' });
+  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: 'fig_solo_1' });
   const hostEarnings = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
 
   const dash = await store.getAgencyDashboard(agent);
@@ -162,7 +162,7 @@ test('postgres: an agent sees the hosts it recruited itself', { skip }, async ()
   });
   const code = (await store.ensureUser({ uid: agent })).user.referralCode;
   await store.applyForHost({ uid: host, agencyName: 'own book', agentCode: code });
-  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_rocket', idempotencyKey: `fig_solo_pg_${agent}` });
+  const gift = await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `fig_solo_pg_${agent}` });
   const hostEarnings = (await store.getWalletSummary(host)).wallet.hostEarningsCoins;
 
   const dash = await store.getAgencyDashboard(agent);
