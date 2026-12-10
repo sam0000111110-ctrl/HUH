@@ -11,11 +11,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const serverPath = path.join(here, '..', 'src', 'server.js');
 
 test('node src/server.js boots, answers /live and shuts down cleanly', { timeout: 30000 }, async () => {
-  const port = 39000 + Math.floor(Math.random() * 900);
+  // PORT=0 and read the port the server reports. Choosing a port here and hoping it is free is a
+  // race: the band is shared with every other job on the runner and with sockets in TIME_WAIT from
+  // earlier runs, and it failed that way once with EADDRINUSE.
   const child = spawn(process.execPath, [serverPath], {
     env: {
       ...process.env,
-      PORT: String(port),
+      PORT: '0',
       NODE_ENV: 'development',
       DATA_FILE: '',
       // No database: the in-memory stores. The point is the boot path, not the storage.
@@ -25,8 +27,15 @@ test('node src/server.js boots, answers /live and shuts down cleanly', { timeout
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let stderr = '';
+  let stdout = '';
   child.stderr.on('data', (d) => { stderr += String(d); });
+  child.stdout.on('data', (d) => { stdout += String(d); });
   const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+
+  const boundPort = () => {
+    const m = /Listening on port (\d+)/.exec(stdout);
+    return m ? Number(m[1]) : null;
+  };
 
   try {
     const deadline = Date.now() + 15000;
@@ -34,6 +43,11 @@ test('node src/server.js boots, answers /live and shuts down cleanly', { timeout
     while (Date.now() < deadline) {
       if (await Promise.race([exited, Promise.resolve('running')]) !== 'running') {
         assert.fail(`the server exited during boot. stderr: ${stderr.slice(-800)}`);
+      }
+      const port = boundPort();
+      if (port === null) {
+        await new Promise((r) => setTimeout(r, 200));
+        continue;
       }
       try {
         const res = await fetch(`http://127.0.0.1:${port}/live`);
