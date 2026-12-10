@@ -33,7 +33,7 @@ only test call sites counts as having no reader.
 | `stateMachine` | `backend/src/callStateMachine.js:81-84` | Server-authoritative call state, zombie sweep, rejoin window |
 | `fastDeathDetection` | `CallLiveKitEngine.kt:274`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
 | `recoveryLadder` | `CallLiveKitEngine.kt` (Reconnecting branch), `CallReconnectController.kt`, `CallReconnectSource.kt` | Acts on the staged plan instead of only logging it: at the rebuild and rejoin stages it asks the server for a fresh token (`POST /api/calls/:id/reconnect-token`) and rejoins the same room, bounded by `maxAttempts` and the breaker, and ends the call with `RECOVERY_EXHAUSTED` when the stages run out. Off: the runtime logs and no rejoin is attempted |
-| `networkChangeTrigger` | `CallLiveKitEngine.kt:270-271`; `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
+| `networkChangeTrigger` | `CallLiveKitEngine.kt:271` (`CallNetworkWatcher.start`); `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
 | `honestConnected` | `AyerViewModel.kt:2756` | "Connected" only once media is confirmed both ways |
 | `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2637`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
 | `interruptions` | `AyerViewModel.kt:2849` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
