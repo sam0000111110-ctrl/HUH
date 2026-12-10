@@ -949,7 +949,12 @@ export function createCallServer({
 
       if (method === 'GET' && pathname === '/api/gifts/feed') {
         const limit = Number(parsedUrl.searchParams.get('limit') || '20');
-        return sendJson(res, 200, { gifts: await (await getLedger()).listGiftFeed({ limit }) });
+        // Optional room filter, and a cursor that walks back past one page. The feed stopped at 50
+        // rows with no way past them, so on a busy stream it simply ended.
+        const streamId = parsedUrl.searchParams.get('streamId');
+        const cursor = parsedUrl.searchParams.get('cursor');
+        const page = await (await getLedger()).listGiftFeedPage({ limit, streamId, before: cursor });
+        return sendJson(res, 200, { gifts: page.gifts, nextCursor: page.nextCursor });
       }
 
       // The prices the app must show. Public, like the catalog: every number here is one the
@@ -2629,6 +2634,29 @@ export function createCallServer({
           await activeLedger.recordServerActivity({ uid: user.uid, activityType: 'STREAM_WATCHED', count: 1 });
         }
         return sendJson(res, 200, joined);
+      }
+
+      // What a broadcast's gifts came to, read off `gift_events.stream_id` rather than the realtime
+      // engine's display counter. The counter is zeroed by a restart and gone with the room, so a
+      // host's summary after the broadcast, or anyone looking at a stream that has ended, had no
+      // number at all.
+      const streamGiftTotalsMatch = pathname.match(/^\/api\/streams\/([^/]+)\/gift-totals$/);
+      if (method === 'GET' && streamGiftTotalsMatch) {
+        const totalsStreamId = decodeURIComponent(streamGiftTotalsMatch[1]);
+        const totals = await activeLedger.getStreamGiftTotals({ streamId: totalsStreamId });
+        // The host, so the caller can tell the coins the host earned from coins other people in the
+        // room earned: the wallet route counts only the host's into the room's diamond counter.
+        const liveStream = realtimeEngine.getStream(totalsStreamId);
+        const hostUid = liveStream?.hostUid
+          || (await activeLedger.getBroadcastSessionHost({ streamId: totalsStreamId }))
+          || null;
+        const hostRow = hostUid ? totals.recipients.find((r) => r.uid === hostUid) || null : null;
+        return sendJson(res, 200, {
+          ...totals,
+          hostUid,
+          hostCoinsTotal: hostRow ? hostRow.coins : 0,
+          hostGiftCount: hostRow ? hostRow.gifts : 0
+        });
       }
 
       // A fresh token for someone already in the room. A broadcast has no maximum duration and a

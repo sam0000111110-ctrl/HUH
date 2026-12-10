@@ -528,6 +528,10 @@ CREATE INDEX IF NOT EXISTS idx_gift_events_created ON gift_events (created_at DE
 CREATE INDEX IF NOT EXISTS idx_gift_events_recipient ON gift_events (recipient_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gift_events_sender ON gift_events (sender_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gift_events_gift_id ON gift_events (gift_id);
+-- The per-stream feed and the per-stream coin total both filter on stream_id and order by created_at,
+-- so a fresh database needs the same index migration 045 puts on an existing one.
+CREATE INDEX IF NOT EXISTS idx_gift_events_stream ON gift_events (stream_id, created_at DESC)
+    WHERE stream_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS rank_tiers (
     tier TEXT PRIMARY KEY,

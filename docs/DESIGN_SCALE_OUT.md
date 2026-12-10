@@ -11,7 +11,7 @@ Original status: design, not implemented. Target load, from Sam: 1,000 concurren
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
 it warns that this build has no Redis client and that rate limits, the match queue and call state
-stay per process (`server.js:4743`). This document says exactly what has to leave the process, what
+stay per process (`server.js:4771`). This document says exactly what has to leave the process, what
 happens when the shared store is unavailable, and how billing gets off the event loop. It does not
 provision anything: Sam wires the Redis instance.
 
@@ -95,7 +95,7 @@ say what a degraded instance looks like.
 - Boot guard: if `STATE_STORE=redis` and the client cannot connect, the process refuses to start in
   production (fail fast, like the existing `validateProductionEnv`), and in development it starts
   with the memory store and a loud warning.
-- The "Run a single instance" warning at `server.js:2391` becomes: with `STATE_STORE=redis` the
+- The "Run a single instance" warning at `server.js:2396` becomes: with `STATE_STORE=redis` the
   warning is replaced by a positive line naming the store; with `memory` it stays.
 - `docs/RUNBOOK.md` gains: what multi-instance mode changes, how to verify the store is connected
   (`/ready` reports the state store), what a fallback looks like in metrics, and the order of
@@ -105,9 +105,9 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`server.js:4772`) calls `billActiveCallMinutes`, which asks
+Today a 15 s `setInterval` (`server.js:4800`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
-serial loop on the main thread (`server.js:4468-4480`). At 1,000 calls that is ~250 charges in one burst
+serial loop on the main thread (`server.js:4496-4508`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
 
 Design: **one timer per call, not a sweep over all calls.**
@@ -115,7 +115,7 @@ Design: **one timer per call, not a sweep over all calls.**
 - When a call becomes billable, the owning instance schedules `setTimeout` for the next minute
   boundary, capped so a long call re-arms after each minute.
 - Each charge keeps the idempotency key it already has (`call_<callId>_m<minuteIndex>`,
-  `server.js:4482`), so a retry, a double timer or a second instance cannot bill the same minute
+  `server.js:4510`), so a retry, a double timer or a second instance cannot bill the same minute
   twice. The ledger's advisory lock on the idempotency key (added in #284) makes the loser of a race
   return the original result instead of a 500.
 - Before charging, the instance claims `huh:bill:<callId>:<minute>` with `SET NX PX`. The claim is
