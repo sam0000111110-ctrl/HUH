@@ -10,6 +10,17 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.ServerTimestamp
 
+/**
+ * The status a profile has before anything has said otherwise.
+ *
+ * Absence of a status is not a status. A Firestore document that does not carry the field and a
+ * server answer that leaves it out both mean "no news", so the local row keeps what it last knew,
+ * and a row that never knew anything starts here. The create rule in `firestore.rules` allows a
+ * document with no status at all (`!('status' in data) || data.status == 'ACTIVE'`), which is why
+ * the app, not the document, supplies this value.
+ */
+const val DEFAULT_ACCOUNT_STATUS = "ACTIVE"
+
 @Entity(tableName = "users")
 data class UserProfile(
     @PrimaryKey val id: Long = 1L,
@@ -33,7 +44,7 @@ data class UserProfile(
     val isAgent: Boolean = false,
     val isAdmin: Boolean = false,
     val adminRole: String = "NONE", // NONE, SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN, AGENCY_MANAGER
-    val status: String = "ACTIVE", // ACTIVE, SUSPENDED, BANNED
+    val status: String = DEFAULT_ACCOUNT_STATUS, // ACTIVE, SUSPENDED, BANNED
     val statusReason: String? = null,
     val underageLocked: Boolean = false,
     /**
@@ -90,8 +101,12 @@ val UserProfile.effectiveAdminRole: String
 val UserProfile.hasAnyAdminPrivilege: Boolean
     get() = effectiveAdminRole != AdminRoleScopes.NONE
 
+/**
+ * Whether this account is stopped. One definition, in [com.example.util.isBlockedAccountStatus]:
+ * this used to carry its own copy of the three statuses, and the gate carried a third.
+ */
 val UserProfile.isAccountBlocked: Boolean
-    get() = underageLocked || status.trim().uppercase() in setOf("SUSPENDED", "BANNED", "DELETED")
+    get() = underageLocked || com.example.util.isBlockedAccountStatus(status)
 
 object AdminRoleScopes {
     const val NONE = "NONE"
@@ -629,7 +644,16 @@ data class FirestoreUserDoc(
     @get:PropertyName("isAdmin") @set:PropertyName("isAdmin")
     var isAdmin: Boolean = false,
     var adminRole: String = "NONE",
-    var status: String = "ACTIVE",
+    /**
+     * Empty when the document does not carry the field, which is how a document written before the
+     * field existed reads, and how the create payload in `FirestoreChatService.syncUserOnSignIn`
+     * writes one: it sets no status at all.
+     *
+     * A missing field is not a value. `AyerRepository.applyRemoteUserSnapshot` keeps the local
+     * status when this is blank, so a document that says nothing cannot move an account out of
+     * SUSPENDED, and a blank here must never be read as "unknown, therefore blocked".
+     */
+    var status: String = "",
     var statusReason: String? = null,
     /**
      * Null when the document does not carry the field, which is how a document written before the

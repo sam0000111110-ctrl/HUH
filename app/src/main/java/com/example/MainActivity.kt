@@ -26,6 +26,7 @@ import com.example.ui.screens.LoginScreen
 import com.example.ui.submitAgeVerification
 import com.example.ui.theme.AyerTheme
 import com.example.util.AppPreferencesStore
+import com.example.util.canEnterApp
 import com.example.util.authStateFlow
 import com.example.util.configureAppCheck
 import com.google.firebase.auth.FirebaseAuth
@@ -257,10 +258,10 @@ private fun AppRootContent(firebaseAuth: FirebaseAuth?) {
                 }
             }
 
-            val accountStatus = userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"
-            val canEnterMain = userProfile?.ageVerified == true &&
-                userProfile?.underageLocked != true &&
-                accountStatus !in setOf("SUSPENDED", "BANNED", "DELETED")
+            // One definition of "this account is blocked", in AccountStatusGate.kt, so the gate
+            // and its tests cannot drift. A profile with no status is not blocked: absence means
+            // last-known truth, and a fresh install has no news yet.
+            val canEnterMain = canEnterApp(userProfile)
             // The flow starts with an empty profile, so "not loaded yet" is a blank uid. Without
             // this, a verified user saw the age-verification gate on every cold start until the
             // document arrived, and an offline start left them there with nothing to do.
