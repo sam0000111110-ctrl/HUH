@@ -236,7 +236,7 @@ export function deliverablePaidMediaBytes(bytes, { mediaKind = '', mediaPath = '
       422,
       // The normaliser's own code, so the buyer-facing reason and the log speak the same language as
       // the delivery refusal rather than a second vocabulary invented for the check.
-      { reason: normalised.code || null }
+      { reason: 'IMAGE_UNREADABLE' }
     );
   }
   return { mediaType: 'image/jpeg', bytes: normalised.bytes };
