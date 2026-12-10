@@ -16,6 +16,15 @@
 //      The identifiers are read from the citation's own line, or, when that line names nothing,
 //      from the sentence it belongs to - a citation wrapped onto its own line is still the same
 //      claim, and must not leave the rule's scope by being wrapped.
+//   5. A bare continuation - `:8389-8390`, with no file of its own - is the same claim as the path it
+//      continues and gets the same four checks. It resolves against the most recent path the line
+//      named before it, with or without a line address of its own: a row that says
+//      `ui/screens/X.kt` and then `:1226` means X.kt's line 1226, and one that says
+//      `backend/src/ledgerStore.js:3598-3605 memory, :9038-9048 Postgres` means both are the ledger.
+//      A continuation with no path earlier on its line is counted and listed, not failed: the row
+//      never said which file it meant, and picking one is the guess this checker exists to refuse.
+//      This population used to be invisible - not counted, not checked, not printed - so a row could
+//      carry twenty continuations pointing at blank lines while every full citation in it was green.
 //
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
@@ -37,13 +46,48 @@ const ROOT = process.env.DOC_CITATIONS_ROOT
 //              symbol rule holds within the window.
 //   --strict   the symbol rule on the cited line alone.
 const STRICT = process.argv.includes('--strict');
+// `--base <ref>` adds the question a full-tree check cannot ask: did this branch's own insertions
+// move a line a continuation cites? The tree can be consistent with itself and still have been
+// broken by the commit under review - the row named line 6296 of a file, the branch added 18 lines
+// above it, and 6296 now points at the statement before the one the row is about. Only a diff
+// against the merge-base can tell that apart from a row that was always wrong.
+const BASE_AT = process.argv.indexOf('--base');
+const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
+// The symbol-first rule, which is where the hand-typed number is going. A citation must name the
+// symbol it is about - one symbol per address - and the number must be the line that symbol is on.
+// The row-scoped identifier rule above only asks whether the row mentions something the file
+// contains, so `sUpd` cited at a range holding an unrelated `users` passes it. This asks the
+// question a reader asks: is the thing this sentence is about actually here.
+//
+// `--check-symbols` fails when the answer is no. `--fix-symbols` prints the number the resolver
+// gives and writes nothing: a row is a sentence with several statements, the resolver answers for the
+// one symbol it can attach, and the continuations inherit it - so a write mode collapses five
+// distinct addresses onto one line. That is worse than the defect it was built to fix, and the
+// information needed to tell the five apart is in the prose, not in the citation.
+const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols');
+const FIX_SYMBOLS = process.argv.includes('--fix-symbols');
+const symbolWrong = [];
+const symbolGone = [];
+const symbolAmbiguous = [];
+const symbolFixes = [];
+const symbolRefused = [];
+// How many citations name a symbol adjacent to the address, so the rule can speak to them at all.
+let symbolChecked = 0;
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
 // that adds a signature above a function moves it a line or two, and anything further is a citation
 // that has drifted past the symbol it names.
 const WINDOW = STRICT ? 0 : 2;
 const DOCS_DIR = path.join(ROOT, 'docs');
+const CODE_EXT = 'kts|kt|java|js|mjs|cjs|ts|py|json|rules|yml|yaml|sh|md|xml|sql|pro';
 // `backend/src/paidMediaDelivery.js:124`, `ui/screens/AgenciesScreen.kt:135-140`, `storage.rules:77`.
-const CITATION = /([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:kts|kt|java|js|mjs|cjs|ts|py|json|rules|yml|yaml|sh|md|xml|sql|pro)):(\d+)(?:-(\d+))?/g;
+const CITATION = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT})):(\\d+)(?:-(\\d+))?`, 'g');
+// A path a line names, with or without a line address and with or without backticks, so a bare
+// continuation can attach to it. Deliberately not anchored to a line number: `ui/screens/X.kt` alone
+// is a path a row named, and `:1226` four words later continues it.
+const NAMED_PATH = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT}))`, 'g');
+// A bare continuation: a colon address with no file in front of it. The lookbehind keeps `file.js:12`,
+// `localhost:8080`, `10:30` and `::` out of it; the lookahead keeps `:12abc` out.
+const BARE = /(?<![\w.:/]):(\d{1,6})(?:-(\d{1,6}))?(?![\w])/g;
 // Extensions the docs cite and this rule does not parse. Counted and printed rather than silently
 // dropped: `build.gradle.kts:41` is parsed, `gradle.properties:12` is not.
 const UNPARSED = /([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:toml|gradle|txt|properties|cfg|ini|conf)):(\d+)/g;
@@ -247,6 +291,159 @@ let strictFailures = 0;
 let windowOnlyPasses = 0;
 let uncheckedSymbol = 0;
 let unparsedCitations = 0;
+// The bare continuations. Counted separately from `checked` because the summary's "N citations
+// checked" has always meant citations that name their file, and widening it silently would make the
+// number impossible to compare across runs.
+let bareContinuations = 0;
+let bareUnresolved = 0;
+let bareFailures = 0;
+// A symbol miss on a continuation is reported and counted here, not failed: the identifier rule is
+// row-scoped, and a row names a dozen symbols across several files, so it cannot speak to one
+// inherited address. The facts a continuation can be held to - out of range, blank, file gone - fail.
+let bareSymbolReported = 0;
+let fullFailures = 0;
+const unresolvedBare = [];
+const bareReport = [];
+// What each continuation actually points at, as text. A verdict says "the symbol rule cannot speak
+// to this"; the line itself says why in a way a reader sees instantly - `rejectionReason:
+// r.rejection_reason || null` where `accountDeleted` was expected is the whole diagnosis, and it
+// needs no history and no base commit. `--list-bare` prints these next to the verdicts.
+const barePointed = [];
+
+// Every path a line names, in column order, with or without a line address. A `.md` path is prose,
+// not a code claim, so it is never the thing a continuation continues.
+function pathsOn(line) {
+  return [...line.matchAll(NAMED_PATH)]
+    .filter((m) => !m[1].endsWith('.md'))
+    .map((m) => ({ index: m.index, path: m[1] }));
+}
+
+// One citation gets the same four checks whether it names its own file or continues one named
+// earlier on its line. The only difference is where the path came from, and every message says which.
+function checkCitation({ doc, index, column, docLines, cited, rawPath, start, end, bare, inheritedSymbol }) {
+  const at = `${doc}:${index + 1}`;
+  const label = bare ? `${cited} (continuing ${rawPath})` : cited;
+  const fail = (message) => {
+    problems.push(message);
+    if (bare) {
+      bareFailures += 1;
+      bareReport.push(`${at} ${label}: ${message.slice(`${at} cites ${label}: `.length)}`);
+    } else fullFailures += 1;
+  };
+  const resolved = resolve(rawPath);
+  if (resolved.error) return fail(`${at} cites ${label}: ${resolved.error}`);
+  const fileLines = linesOf(resolved.file);
+  // `split('\n')` yields a trailing empty element for every file that ends in a newline, so the
+  // length is one more than the last addressable line.
+  const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
+  if (start < 1 || end < start || start > lastLine) return fail(`${at} cites ${label}: ${resolved.file} has ${lastLine} lines`);
+  if (end > lastLine) return fail(`${at} cites ${label}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
+  const range = fileLines.slice(start - 1, end).join('\n');
+  const whole = fileLines.join('\n');
+  const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
+  const wanted = identifiers.filter((token) => containsWord(whole, token));
+  if (SYMBOLS) {
+    const own = subjectFor(docLines[index], column, column + cited.length);
+    // A continuation inherits the symbol of the nearest preceding address on the row, because it is
+    // the same sentence continuing: `:6090` after an address about `users` is about `users`.
+    const subject = own.symbol || (bare ? inheritedSymbol : null);
+    if (!subject && own.refused) {
+      symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
+    }
+    if (subject) {
+      symbolChecked += 1;
+      const { hits } = linesCarrying(resolved.file, [subject]);
+      if (hits.length === 0) {
+        symbolGone.push(`${at} cites ${label}: \`${subject}\` is not in ${resolved.file}`);
+      } else if (!hits.some((h) => h >= start && h <= end)) {
+        if (hits.length === 1) {
+          if (FIX_SYMBOLS) symbolFixes.push({ doc, index, column, cited, subject, from: start, toEnd: end, to: hits[0], file: resolved.file });
+          else symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
+        } else {
+          symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
+        }
+      }
+    }
+  }
+  if (bare) {
+    barePointed.push({
+      at,
+      cited,
+      file: resolved.file,
+      start,
+      end,
+      wanted,
+      text: (range.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 180)
+    });
+  }
+  const key = `${doc}|${cited}|${[...identifiers].sort().join(',')}`;
+  if (!bare) {
+    if (wanted.length > 0) namedIdentifier += 1;
+    else if (pathSegments.length > 0) namedPathOnly += 1;
+    else namedNothing += 1;
+  }
+  if (range.trim() === '') return fail(`${at} cites ${label}: ${resolved.file}:${start} is blank`);
+  if (wanted.length === 0) {
+    // Nothing the row names is in the file at all, so there is no symbol to look for. Counted, and
+    // for a continuation printed, because this is the silence a dead pointer survives in.
+    if (bare) bareReport.push(`${at} ${label}: ${resolved.file}:${start}-${end} - no identifier the row names is in that file, so the symbol rule cannot check it`);
+    else uncheckedSymbol += 1;
+    return;
+  }
+  // The cited line first. The window is the allowance, and it does not look into comments.
+  const onTheLine = wanted.some((token) => containsWord(range, token));
+  let hit = onTheLine;
+  let windowed = false;
+  if (!hit && WINDOW > 0) {
+    const from = Math.max(1, start - WINDOW);
+    const to = Math.min(lastLine, end + WINDOW);
+    const around = fileLines
+      .slice(from - 1, to)
+      .filter((l) => !COMMENT_LINE.test(l))
+      .join('\n');
+    hit = wanted.some((token) => containsWord(around, token));
+    if (hit) windowed = true;
+  }
+  if (hit) {
+    if (bare) bareReport.push(`${at} ${label}: ${resolved.file}:${start}-${end}${windowed ? ' (inside the window only)' : ''} carries one of ${wanted.slice(0, 4).join(', ')}`);
+    if (windowed && !bare) windowOnlyPasses += 1;
+    return;
+  }
+  if (bare) {
+    bareSymbolReported += 1;
+    const winFrom = Math.max(1, start - WINDOW);
+    const winTo = Math.min(lastLine, end + WINDOW);
+    bareReport.push(`${at} ${label}: ${resolved.file}:${winFrom}-${winTo} mentions none of ${wanted.slice(0, 6).join(', ')} - reported, not failed: the row-scoped symbol rule cannot speak to a continuation`);
+    return;
+  }
+  strictFailures += 1;
+  failingKeys.push(key);
+  const from = Math.max(1, start - WINDOW);
+  const to = Math.min(lastLine, end + WINDOW);
+  const message = `${at} cites ${label}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`;
+  failures.push({
+    doc,
+    index,
+    column,
+    cited,
+    rawPath,
+    file: resolved.file,
+    start,
+    end,
+    wanted,
+    key,
+    bare,
+    baselined: baseline.has(key),
+    message
+  });
+  if (baseline.has(key)) {
+    baselinedFailures += 1;
+    seenInBaseline.add(key);
+    excusedPerKey.set(key, (excusedPerKey.get(key) || 0) + 1);
+  } else {
+    fail(message);
+  }
+}
 
 for (const doc of docFiles) {
   if (FROZEN.has(doc.split(path.sep).join('/'))) continue;
@@ -258,12 +455,46 @@ for (const doc of docFiles) {
     unparsedCitations += 1;
   }
   text.forEach((line, index) => {
-    for (const match of line.matchAll(CITATION)) {
-      const [cited, rawPath, rawStart, rawEnd] = match;
-      // A doc citing another doc is prose, not a code claim.
-      if (rawPath.endsWith('.md')) continue;
+    const fulls = [...line.matchAll(CITATION)].filter((m) => !m[1].endsWith('.md'));
+    // The paths this line marks deleted: a continuation of one of them is a record of what the audit
+    // saw, exactly like the citation it continues, and not a live claim about the tree.
+    const deletedHere = new Set(
+      fulls.filter((m) => DELETED_MARKER.test(line.slice(m.index + m[0].length))).map((m) => m[1])
+    );
+    const paths = pathsOn(line);
+    const items = [
+      ...fulls.map((m) => ({ bare: false, match: m })),
+      ...[...line.matchAll(BARE)]
+        // A `:NNN` inside a full citation is that citation's line number, not a continuation.
+        .filter((m) => !fulls.some((f) => f.index <= m.index && f.index + f[0].length >= m.index + m[0].length))
+        .map((m) => ({ bare: true, match: m }))
+    ].sort((a, b) => a.match.index - b.match.index);
+    let lastSymbol = null;
+    for (const { bare, match } of items) {
+      const cited = match[0];
       const at = `${doc}:${index + 1}`;
       const after = line.slice(match.index + match[0].length);
+      let rawPath = bare ? null : match[1];
+      const rawStart = bare ? match[1] : match[2];
+      const rawEnd = bare ? match[2] : match[3];
+      if (bare) {
+        bareContinuations += 1;
+        // The most recent path the line named before this colon. A path named later on the line is
+        // not a candidate: `(`:10`, `src/thing.js:10`)` is not a claim about src/thing.js:10.
+        const before = paths.filter((p) => p.index < match.index);
+        if (before.length === 0) {
+          bareUnresolved += 1;
+          unresolvedBare.push(`${at} ${cited}: the row names no file before it, so there is nothing to continue`);
+          bareReport.push(`${at} ${cited}: UNRESOLVED - no path earlier on this line`);
+          continue;
+        }
+        rawPath = before[before.length - 1].path;
+        if (deletedHere.has(rawPath)) {
+          historical += 1;
+          bareReport.push(`${at} ${cited} (continuing ${rawPath}): the row marks that path deleted, so this is a record, not a claim`);
+          continue;
+        }
+      }
       if (DELETED_MARKER.test(after)) {
         const stillThere = resolve(rawPath);
         if (!stillThere.error) {
@@ -277,83 +508,30 @@ for (const doc of docFiles) {
         }
         continue;
       }
-      checked += 1;
-      const resolved = resolve(rawPath);
-      if (resolved.error) {
-        problems.push(`${at} cites ${cited}: ${resolved.error}`);
-        continue;
+      if (!bare) checked += 1;
+      const ownSubject = subjectFor(line, match.index, match.index + cited.length).symbol;
+      // A continuation inherits the line's last symbol only when that symbol actually resolves in the
+      // file the continuation inherits. A row that changes subject with no address in between would
+      // otherwise hand the previous subject to an address about something else, and the fixer would
+      // move a number that was right. The guard costs nothing but turns that into a named refusal.
+      let inherited = ownSubject;
+      if (!inherited && bare && lastSymbol) {
+        const inheritedFile = resolve(rawPath);
+        if (!inheritedFile.error && linesCarrying(inheritedFile.file, [lastSymbol]).hits.length > 0) inherited = lastSymbol;
       }
-      const fileLines = linesOf(resolved.file);
-      // `split('\n')` yields a trailing empty element for every file that ends in a newline, so the
-      // length is one more than the last addressable line.
-      const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
-      const start = Number(rawStart);
-      const end = rawEnd ? Number(rawEnd) : start;
-      if (start < 1 || end < start || start > lastLine) {
-        problems.push(`${at} cites ${cited}: ${resolved.file} has ${lastLine} lines`);
-        continue;
-      }
-      if (end > lastLine) {
-        problems.push(`${at} cites ${cited}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
-        continue;
-      }
-      const range = fileLines.slice(start - 1, end).join('\n');
-      const whole = fileLines.join('\n');
-      const { identifiers, pathSegments } = namedForCitation(text, index, line);
-      const wanted = identifiers.filter((token) => containsWord(whole, token));
-      const key = `${doc}|${cited}|${[...identifiers].sort().join(',')}`;
-      if (wanted.length > 0) namedIdentifier += 1;
-      else if (pathSegments.length > 0) namedPathOnly += 1;
-      else namedNothing += 1;
-      if (range.trim() === '') {
-        problems.push(`${at} cites ${cited}: ${resolved.file}:${start} is blank`);
-        continue;
-      }
-      if (wanted.length === 0) {
-        uncheckedSymbol += 1;
-        continue;
-      }
-      // The cited line first. The window is the allowance, and it does not look into comments.
-      const onTheLine = wanted.some((token) => containsWord(range, token));
-      let hit = onTheLine;
-      if (!hit && WINDOW > 0) {
-        const from = Math.max(1, start - WINDOW);
-        const to = Math.min(lastLine, end + WINDOW);
-        const around = fileLines
-          .slice(from - 1, to)
-          .filter((l) => !COMMENT_LINE.test(l))
-          .join('\n');
-        hit = wanted.some((token) => containsWord(around, token));
-        if (hit) windowOnlyPasses += 1;
-      }
-      if (!hit) {
-        strictFailures += 1;
-        failingKeys.push(key);
-        const from = Math.max(1, start - WINDOW);
-        const to = Math.min(lastLine, end + WINDOW);
-        const message = `${at} cites ${cited}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`;
-        failures.push({
-          doc,
-          index,
-          column: match.index,
-          cited,
-          rawPath,
-          file: resolved.file,
-          start,
-          end,
-          wanted,
-          key,
-          baselined: baseline.has(key),
-          message
-        });
-        if (baseline.has(key)) {
-          baselinedFailures += 1;
-          seenInBaseline.add(key);
-          excusedPerKey.set(key, (excusedPerKey.get(key) || 0) + 1);
-        } else {
-          problems.push(message);
-        }
-      }
+      if (inherited) lastSymbol = inherited;
+      checkCitation({
+        doc,
+        index,
+        column: match.index,
+        docLines: text,
+        cited,
+        inheritedSymbol: inherited,
+        rawPath,
+        start: Number(rawStart),
+        end: Number(rawEnd || rawStart),
+        bare
+      });
     }
   });
 }
@@ -383,6 +561,196 @@ for (const file of outsideDocs) {
 // it made before. Everything else is refused and named: a symbol that is gone, a symbol that is in
 // two places, a doc that is frozen, an entry the baseline already excuses. Refusing is the point -
 // a repair tool that guesses is how a citation gets pointed at a plausible wrong line.
+// Did this branch move the line this continuation cites? For each resolved continuation, the number
+// of lines the branch inserted at or above its address; if the row's own identifiers sat in the range
+// at the merge-base and do not sit there now, the branch broke a citation that was correct, and that
+// is a failure rather than a report: it is exactly the defect a green run hides.
+if (BASE) {
+  const hunkCache = new Map();
+  const baseFileCache = new Map();
+  const insertedAtOrAbove = (file, line) => {
+    if (!hunkCache.has(file)) {
+      let hunks = [];
+      try {
+        const out = execFileSync('git', ['diff', '-U0', '--no-renames', `${BASE}..HEAD`, '--', file], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024
+        });
+        // `-a,b +c,d`: `d` is what the new side holds and `b` what the old side held, so the lines
+        // this hunk actually added is d - b. A one-for-one rewrite has d = b = 1 and adds nothing;
+        // counting `d` alone reports a shift for every modified line in the file.
+        hunks = [...out.matchAll(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
+          start: Number(m[2]),
+          added: (m[3] === undefined ? 1 : Number(m[3])) - (m[1] === undefined ? 1 : Number(m[1]))
+        }));
+      } catch {
+        hunks = [];
+      }
+      hunkCache.set(file, hunks);
+    }
+    return hunkCache.get(file).filter((h) => h.start <= line).reduce((n, h) => n + h.added, 0);
+  };
+  const baseLinesOf = (file) => {
+    if (!baseFileCache.has(file)) {
+      let out = null;
+      try {
+        out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+      } catch {
+        out = null;
+      }
+      baseFileCache.set(file, out);
+    }
+    return baseFileCache.get(file);
+  };
+  const drift = [];
+  for (const b of barePointed) {
+    const shift = insertedAtOrAbove(b.file, b.start);
+    if (shift === 0 || b.wanted.length === 0) continue;
+    const baseLines = baseLinesOf(b.file);
+    if (!baseLines) continue;
+    const baseRange = baseLines.slice(b.start - 1, b.end).join('\n');
+    const baseWanted = b.wanted.filter((token) => containsWord(baseLines.join('\n'), token));
+    const wasRight = baseWanted.length > 0 && baseWanted.some((token) => containsWord(baseRange, token));
+    if (!wasRight) continue;
+    const headLines = linesOf(b.file);
+    const headRange = headLines.slice(b.start - 1, b.end).join('\n');
+    const isRight = b.wanted.some((token) => containsWord(headRange, token));
+    if (isRight) continue;
+    const nowText = (headRange.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    const baseText = (baseRange.split('\n')[0] || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    drift.push(
+      `${b.at} ${b.cited} (continuing ${b.file}): correct at ${BASE} - ${b.file}:${b.start} read "${baseText}" - and this branch inserted ` +
+        `${shift} lines at or above it, so the address now reads "${nowText}". The line it names is ${b.file}:${b.start + shift}.`
+    );
+  }
+  for (const line of drift) problems.push(line);
+}
+
+// Where a symbol is, given a file and the names a row uses: every line outside a comment that carries
+// all of them. This is the whole of the symbol-first migration in one function - the checker renders
+// the number from the symbol, a row names its enclosing function when a symbol sits on more than one
+// line, and a bare number only survives where it carries its line text beside it. `--fix` calls it
+// today; `--resolve` calls it from the command line so the migration can ask the question without a
+// citation, and it is deliberately not a method on anything.
+function linesCarrying(file, wanted) {
+  const fileLines = linesOf(file);
+  const last = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
+  const hits = [];
+  fileLines.forEach((line, i) => {
+    if (i + 1 > last) return;
+    if (COMMENT_LINE.test(line)) return;
+    if (wanted.every((token) => containsWord(line, token))) hits.push(i + 1);
+  });
+  return { hits, last };
+}
+
+// Which symbol a citation is about, in the order the docs actually write it: the parenthetical that
+// follows it (`:8582` (`users`)), the parenthetical it sits inside, a symbol written beside it with
+// only punctuation between, and otherwise nothing - the caller decides whether a continuation may
+// inherit the line's last symbol. More than one identifier in the chosen parenthetical is a refusal,
+// not a pick: choosing among them is how `users` answered for an address that was about `sUpd`.
+function subjectFor(line, start, end) {
+  const idents = (chunk) => [...chunk.matchAll(BACKTICKED)].map((m) => m[1].trim()).filter((t) => IDENTIFIER.test(t));
+  if (/^\s*\(/.test(line.slice(end, end + 3))) {
+    const rest = line.slice(end);
+    const close = rest.indexOf(')');
+    if (close > 0) {
+      const found = idents(rest.slice(0, close + 1));
+      if (found.length === 1) return { symbol: found[0] };
+      if (found.length > 1) return { refused: `the parenthetical after it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+    }
+  }
+  let open = -1;
+  let depth = 0;
+  for (let i = start - 1; i >= 0; i--) {
+    if (line[i] === ')') depth += 1;
+    else if (line[i] === '(') {
+      if (depth === 0) { open = i; break; }
+      depth -= 1;
+    }
+  }
+  if (open >= 0) {
+    const close = line.indexOf(')', end);
+    if (close > 0) {
+      const found = idents(line.slice(open, close + 1));
+      if (found.length === 1) return { symbol: found[0] };
+      if (found.length > 1) return { refused: `the parenthetical around it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+    }
+  }
+  let before = null;
+  let afterSym = null;
+  for (const span of line.matchAll(BACKTICKED)) {
+    const text = span[1].trim();
+    if (!IDENTIFIER.test(text)) continue;
+    const spanEnd = span.index + span[0].length;
+    if (spanEnd <= start && /^[\s`(),:;]*$/.test(line.slice(spanEnd, start))) before = text;
+    else if (span.index >= end && /^[\s`(),:;]*$/.test(line.slice(end, span.index)) && afterSym === null) afterSym = text;
+  }
+  if (before || afterSym) return { symbol: before || afterSym };
+  return {};
+}
+
+const RESOLVE_AT = process.argv.indexOf('--resolve');
+if (RESOLVE_AT >= 0) {
+  const cited = process.argv[RESOLVE_AT + 1] || '';
+  const tokens = (process.argv[RESOLVE_AT + 2] || '').split(',').map((t) => t.trim()).filter(Boolean);
+  const resolved = resolve(cited);
+  if (resolved.error) {
+    console.error(`${cited}: ${resolved.error}`);
+    process.exit(2);
+  }
+  const { hits, last } = linesCarrying(resolved.file, tokens);
+  console.log(
+    `${resolved.file} has ${last} lines; ${tokens.join(', ') || '(no identifiers given)'} ` +
+      `${hits.length === 0 ? 'sit on no line outside a comment' : `sit on ${hits.length} line${hits.length === 1 ? '' : 's'}`}`
+  );
+  for (const n of hits.slice(0, 20)) console.log(`${n}: ${linesOf(resolved.file)[n - 1].trim().slice(0, 140)}`);
+  process.exit(0);
+}
+
+if (FIX_SYMBOLS) {
+  // A report, not a repair. This mode used to write the number the resolver gives, and that is how a
+  // row with five statements and one symbol came to say the same address five times. Nothing here
+  // touches a file on any flag: what a person needs is the address, the symbol, the line it would
+  // write and the line as it is now, and then a decision that is theirs.
+  const cache = new Map();
+  const textOf = (doc) => {
+    if (!cache.has(doc)) cache.set(doc, fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n'));
+    return cache.get(doc);
+  };
+  const view = (line, at, len) => {
+    const a = Math.max(0, at - 80);
+    const b = Math.min(line.length, at + len + 80);
+    return `${a > 0 ? '...' : ''}${line.slice(a, b).trim()}${b < line.length ? '...' : ''}`;
+  };
+  const ordered = [...symbolFixes].sort((x, y) => x.doc.localeCompare(y.doc) || x.index - y.index || x.column - y.column);
+  let count = 0;
+  for (const fix of ordered) {
+    const line = textOf(fix.doc)[fix.index] ?? '';
+    const oldTok = fix.toEnd > fix.from ? `:${fix.from}-${fix.toEnd}` : `:${fix.from}`;
+    const newTok = `:${fix.to}`;
+    const at = line.indexOf(oldTok, fix.column);
+    const would = at < 0 ? line : `${line.slice(0, at)}${newTok}${line.slice(at + oldTok.length)}`;
+    const shown = at < 0 ? fix.column : at;
+    count += 1;
+    console.log(`${fix.doc}:${fix.index + 1}  ${oldTok} -> ${newTok}  \`${fix.subject}\` (${fix.file})`);
+    console.log(`  now:   ${view(line, shown, oldTok.length)}`);
+    console.log(`  would: ${view(would, shown, newTok.length)}`);
+  }
+  console.error(
+    `\n--fix-symbols: ${count} address${count === 1 ? '' : 'es'} the resolver would move, printed and not written; ` +
+      `${symbolAmbiguous.length} need a human to name the enclosing function. This mode never edits a file.`
+  );
+  process.exit(0);
+}
+if (SYMBOLS) {
+  for (const line of symbolRefused) problems.push(line);
+  for (const line of symbolGone) problems.push(line);
+  for (const line of symbolWrong) problems.push(line);
+  for (const line of symbolAmbiguous) problems.push(line);
+}
+
 if (process.argv.includes('--fix')) {
   const repaired = [];
   const refused = [];
@@ -407,13 +775,15 @@ if (process.argv.includes('--fix')) {
         skipped.push({ failure, why: `listed in docs/citation-baseline.txt: repairing it would leave an entry that no longer fails, so it is fixed by hand with its entry deleted` });
         continue;
       }
+      // A continuation does not say which file it means - it inherits the row's path - so a new
+      // number here is a guess at what the row was talking about, and a guess that then passes the
+      // checker is exactly the laundering this tool must not do. The row is a human's to re-derive.
+      if (failure.bare) {
+        refused.push({ failure, why: `a bare continuation (${failure.cited}) inherits its file from the row; a new number would be a guess about which file the row meant, so it is left for the hand that owns the row` });
+        continue;
+      }
       const fileLines = linesOf(failure.file);
-      const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
-      const candidates = [];
-      fileLines.forEach((line, i) => {
-        if (COMMENT_LINE.test(line)) return;
-        if (failure.wanted.every((token) => containsWord(line, token))) candidates.push(i + 1);
-      });
+      const { hits: candidates, last: lastLine } = linesCarrying(failure.file, failure.wanted);
       if (candidates.length === 0) {
         refused.push({ failure, why: `no line outside a comment in ${failure.file} carries ${failure.wanted.join(', ')} - the symbol is gone, and moving the address would be a guess` });
         continue;
@@ -483,9 +853,31 @@ if (process.argv.includes('--write-baseline')) {
   process.exit(0);
 }
 
+if (process.argv.includes('--list-bare')) {
+  for (const line of bareReport) console.log(line);
+  for (const line of unresolvedBare) console.log(line);
+  // The text each continuation points at. This is the cheapest guard against a head that inserted
+  // lines above a citation and left the number where it was: the verdict can stay quiet, because the
+  // row names identifiers the file contains somewhere, and the line still reads as the wrong thing.
+  console.log('\nWhat each continuation points at:');
+  for (const b of barePointed) {
+    console.log(`${b.at} ${b.cited} (continuing ${b.file}): ${b.file}:${b.start} -> ${b.text || '(blank line)'}`);
+  }
+  console.log(`\n${bareContinuations} bare continuations: ${bareContinuations - bareUnresolved} resolved to a path their row names, ${bareUnresolved} name no path earlier on their line and are not checked.`);
+}
+
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);
-  console.error(`\n${problems.length} of ${checked} citations do not point where the doc says they do.`);
+  console.error(
+    `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
+    `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file, ${bareFailures} of those are wrong and ` +
+    `${bareUnresolved} name no path earlier on their line so nothing was checked; ${bareSymbolReported} more carry none of the row's identifiers ` +
+    `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.` +
+    (SYMBOLS
+      ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
+        `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.`
+      : '')
+  );
   process.exit(1);
 }
 // The summary is the honest description of what just passed, not a cheer.
@@ -498,6 +890,10 @@ console.log(
   `${baselinedFailures} of the failures are listed in the baseline, which holds ${baseline.size} entries` +
   (sharedKeys > 0 ? `, ${sharedKeys} of them excusing more than one citation (the worst ${worstShare})` : '') + '. ' +
   `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
+  `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
+  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
+  `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
+  (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol; ${symbolWrong.length} would change, ${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
