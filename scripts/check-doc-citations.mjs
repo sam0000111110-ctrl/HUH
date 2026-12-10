@@ -53,6 +53,24 @@ const STRICT = process.argv.includes('--strict');
 // against the merge-base can tell that apart from a row that was always wrong.
 const BASE_AT = process.argv.indexOf('--base');
 const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
+// The symbol-first rule, which is where the hand-typed number is going. A citation must name the
+// symbol it is about - one symbol per address - and the number must be the line that symbol is on.
+// The row-scoped identifier rule above only asks whether the row mentions something the file
+// contains, so `sUpd` cited at a range holding an unrelated `users` passes it. This asks the
+// question a reader asks: is the thing this sentence is about actually here.
+//
+// `--check-symbols` fails when the answer is no. `--fix-symbols` writes the number the resolver
+// gives, so a fixer regenerates addresses instead of typing them, and no number in the docs is
+// hand-made again. A symbol on more than one line outside the cited range is reported, not fixed:
+// only a human knows which function the sentence meant.
+const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols');
+const FIX_SYMBOLS = process.argv.includes('--fix-symbols');
+const symbolWrong = [];
+const symbolGone = [];
+const symbolAmbiguous = [];
+const symbolFixes = [];
+// How many citations name a symbol adjacent to the address, so the rule can speak to them at all.
+let symbolChecked = 0;
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
 // that adds a signature above a function moves it a line or two, and anything further is a citation
 // that has drifted past the symbol it names.
@@ -322,6 +340,37 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   const whole = fileLines.join('\n');
   const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
   const wanted = identifiers.filter((token) => containsWord(whole, token));
+  if (SYMBOLS) {
+    // The symbol the sentence is about: the nearest backticked identifier before the citation, or
+    // the nearest after it when the sentence names the symbol first. Nothing else is guessed.
+    // Adjacent, not merely nearby: the row names a dozen things, so the nearest backtick in the
+    // sentence is usually a different symbol. The form the docs use is `symbol` (`file:123`), so the
+    // subject is the span whose gap to the citation is whitespace or an open paren, nothing else.
+    let before = null;
+    let after = null;
+    for (const span of docLines[index].matchAll(BACKTICKED)) {
+      const text = span[1].trim();
+      if (!IDENTIFIER.test(text)) continue;
+      const end = span.index + span[0].length;
+      if (end <= column && /^[\s`(),:;]*$/.test(docLines[index].slice(end, column))) before = text;
+      else if (span.index > column && /^[\s`(),:;]*$/.test(docLines[index].slice(column, span.index)) && after === null) after = text;
+    }
+    const subject = before || after;
+    if (subject) {
+      symbolChecked += 1;
+      const { hits } = linesCarrying(resolved.file, [subject]);
+      if (hits.length === 0) {
+        symbolGone.push(`${at} cites ${label}: \`${subject}\` is not in ${resolved.file}`);
+      } else if (!hits.some((h) => h >= start && h <= end)) {
+        if (hits.length === 1) {
+          if (FIX_SYMBOLS) symbolFixes.push({ doc, index, column, cited, subject, from: start, toEnd: end, to: hits[0], file: resolved.file });
+          else symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
+        } else {
+          symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
+        }
+      }
+    }
+  }
   if (bare) {
     barePointed.push({
       at,
@@ -607,6 +656,39 @@ if (RESOLVE_AT >= 0) {
   process.exit(0);
 }
 
+if (FIX_SYMBOLS) {
+  // Right to left within a doc so an earlier address on the same line keeps its column.
+  const byDoc = new Map();
+  for (const fix of symbolFixes) {
+    if (!byDoc.has(fix.doc)) byDoc.set(fix.doc, []);
+    byDoc.get(fix.doc).push(fix);
+  }
+  let written = 0;
+  for (const [doc, list] of byDoc) {
+    const text = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
+    for (const fix of [...list].sort((x, y) => y.index - x.index || y.column - x.column)) {
+      const line = text[fix.index];
+      const oldTok = fix.toEnd > fix.from ? `:${fix.from}-${fix.toEnd}` : `:${fix.from}`;
+      const newTok = `:${fix.to}`;
+      if (!line.includes(oldTok)) {
+        console.error(`${doc}:${fix.index + 1} ${oldTok} is not on the line any more, left alone`);
+        continue;
+      }
+      text[fix.index] = line.split(oldTok).join(newTok);
+      written += 1;
+      console.log(`${doc}:${fix.index + 1} \`${fix.subject}\` ${oldTok} -> ${newTok}  (${fix.file}:${fix.to})`);
+    }
+    fs.writeFileSync(path.join(ROOT, doc), text.join('\n'));
+  }
+  console.error(`\n--fix-symbols: ${written} addresses regenerated from the symbol they name, ${symbolAmbiguous.length} need a human to name the enclosing function.`);
+}
+
+if (SYMBOLS) {
+  for (const line of symbolGone) problems.push(line);
+  for (const line of symbolWrong) problems.push(line);
+  for (const line of symbolAmbiguous) problems.push(line);
+}
+
 if (process.argv.includes('--fix')) {
   const repaired = [];
   const refused = [];
@@ -728,7 +810,11 @@ if (problems.length > 0) {
     `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
     `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file, ${bareFailures} of those are wrong and ` +
     `${bareUnresolved} name no path earlier on their line so nothing was checked; ${bareSymbolReported} more carry none of the row's identifiers ` +
-    `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.`
+    `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.` +
+    (SYMBOLS
+      ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
+        `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.`
+      : '')
   );
   process.exit(1);
 }
@@ -746,5 +832,6 @@ console.log(
   `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
+  (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol; ${symbolWrong.length} would change, ${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );

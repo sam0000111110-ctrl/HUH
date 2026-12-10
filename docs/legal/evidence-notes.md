@@ -8,7 +8,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 
 | Claim | Evidence |
 |---|---|
-| 18+ app; date of birth collected and enforced | `backend/src/server.js:1653-1665` (`POST /api/age-verification/submit`, which calls `submitAgeVerification` with `dob` and the device), `backend/migrations/001_initial_schema.sql:118` (`age_verifications`), `firestore.rules:632-633` (`ageYears` in the create rule) and `:646-647` (`ageYears` in the update rule) |
+| 18+ app; date of birth collected and enforced | `backend/src/server.js:1653-1665` (`POST /api/age-verification/submit`, which calls `submitAgeVerification` with `dob` and the device), `backend/migrations/001_initial_schema.sql:118` (`age_verifications`), `firestore.rules:618` (`ageYears` in the create rule) and `:646-647` (`ageYears` in the update rule) |
 | Name, email, photo, account id from Google sign-in | `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:73-76` (`displayName`, `email`, `photoUrl` read off the Firebase user), `backend/src/server.js:1418-1427` (`/api/auth/sync` writes `displayName` and `email`) |
 | Email and date of birth are not on the readable profile | `firestore.rules:165` (`profileHasNoNewPii`), `:170` (`isSafeUserSelfCreate` refuses `email` and `dob`), `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138` (`savePrivateIdentity`), `firestore.rules:265-267` (`private_settings` readable by the owner and an admin only) |
 | Phone number is optional, stored on our server, cleared on deletion | `backend/migrations/005_broadcast_badges.sql:4` (`phone_number`), `backend/src/server.js:1418-1428` (`/api/auth/sync` stores `phoneNumber`), `backend/src/ledgerStore.js:10642` (cleared in the deletion update), `backend/src/ledgerStore.js:6832-6834` (`getPublicProfile` selects only `uid, display_name` from `users`) |
@@ -56,7 +56,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | Prices come from the server; a changed paid-media price refuses the purchase | `backend/src/routes/wallet.js:479` (`PRICE_CHANGED`), `backend/src/pricingCatalog.js` (`buildMatchPriceTable`) |
 | Ledger is append-only | `backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql:37-45` (the trigger that raises on update or delete) |
 | Free coins are limited per account and per device | `backend/src/ledgerStore.js:2778` (`claimDailyBonus`), `backend/migrations/002_wp2_wp1_economy_and_holds.sql:33` (`daily_device_claims`) |
-| Boost: 24 hours, one at a time | `backend/src/boost.js:6` (`BOOST_PRICE_COINS`), `:7` (`BOOST_DURATION_MS`), `backend/src/routes/wallet.js:241` (`BOOST_ALREADY_ACTIVE`) |
+| Boost: 24 hours, one at a time | `backend/src/boost.js:6` (`BOOST_PRICE_COINS`), `:6` (`BOOST_DURATION_MS`), `backend/src/routes/wallet.js:241` (`BOOST_ALREADY_ACTIVE`) |
 | Gifts are final; no reversal route exists | `backend/src/server.js:218` (`/api/wallet/gift` in the money-route list), `backend/src/routes/wallet.js:275` (the handler); no reverse route exists in `backend/src` |
 | Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | `backend/src/paidMediaRefund.js:18`, `:19`, `:20` |
 | No cash-out: withdrawals and agencies off | `backend/src/server.js:177` (`payoutsEnabled`) and `:184` (`agenciesEnabled`) default false, `:223` (`/api/payouts/request` in the money-route list) and `:1750-1751` (the handler refuses while off) |

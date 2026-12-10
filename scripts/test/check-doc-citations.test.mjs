@@ -372,3 +372,22 @@ test('--base fails a continuation this branch moved, and names the address it sh
   assert.match(stderr, /this branch inserted 3 lines at or above it/);
   assert.match(stderr, /The line it names is src\/thing\.js:13/);
 });
+
+test('--check-symbols fails a citation whose number is not the line its symbol is on', () => {
+  // The row-scoped rule passes this: `doTheThing` is in the file, so one of the row's identifiers is
+  // present. The symbol-first rule asks the question the sentence asks - is the thing this address is
+  // about actually here - and the answer is no: the symbol is at 10, the citation says 1.
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:1`).\n' }, baseline: '# empty\n' });
+  assert.equal(run(root).code, 1, 'the row-scoped rule fails this fixture on the symbol');
+  const { code, stderr } = run(root, ['--check-symbols']);
+  assert.equal(code, 1);
+  assert.match(stderr, /`doTheThing` is at src\/thing\.js:10, and the citation says 1/);
+  assert.match(stderr, /Symbol-first rule: 1 of 1 citations name a symbol next to the address/);
+});
+
+test('--fix-symbols writes the number the resolver gives', () => {
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:1`).\n' }, baseline: '# empty\n' });
+  const fixed = run(root, ['--fix-symbols']);
+  assert.match(fixed.stderr, /--fix-symbols: 1 addresses regenerated/);
+  assert.match(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), /`src\/thing\.js:10`/);
+});
