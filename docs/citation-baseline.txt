@@ -2,11 +2,3 @@
 # that is not listed here, and for a listed citation that is now correct, so this list can only
 # shrink. Key: doc|citation as written|the identifiers the row names. It contains no line number,
 # so inserting a line above a row does not invalidate the entry.
-docs/FINDINGS_INDEX.md|app/src/main/java/com/example/ui/AyerViewModel.kt:1219|_areCompatible,calculateMatchCost
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:458|min_platform_percent
-docs/FINDINGS_INDEX.md|data/remote/FirestoreChatService.kt:952|PaidMediaGateTest,delivered_paid,example,isDeliveredPaidUri,util
-docs/FINDINGS_INDEX.md|ui/screens/AdminPlatformQueuesTab.kt:672|admq_commission_out_of_range,isError,onAssignRoles
-docs/FINDINGS_INDEX.md|ui/screens/AgenciesScreen.kt:785|agency_open_call_admin
-docs/FINDINGS_INDEX.md|ui/screens/FriendsScreen.kt:331-334|AyerViewModel,FriendCard,FriendCardUnfriendTest,Result,onUnfriend,unfriend,vm_friendship_remove_failed
-docs/FINDINGS_INDEX.md|ui/screens/MatchActionDeck.kt:370-378|MatchStreamSelectionTest,resolveSelectedStream
-docs/RESTART_STATE.md|realtimeEngine.js:36|matchQueue
