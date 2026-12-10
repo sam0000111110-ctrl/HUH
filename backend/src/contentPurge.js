@@ -166,7 +166,7 @@ export async function runContentPurge({
       if (result.errors > 0) {
         summary.failed += live.length;
         for (const row of live) {
-          await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: `${result.errors} error(s) in the cleanup` });
+          await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: `${result.errors} error(s) in the cleanup`, firstAttemptAt: row.fields.firstAttemptAt || new Date().toISOString() });
         }
         continue;
       }
@@ -177,7 +177,7 @@ export async function runContentPurge({
     } catch (err) {
       summary.errors += 1;
       for (const row of live) {
-        await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: err?.message || String(err) });
+        await markAttempt({ adminBridge, path: row.path, attempts: row.attempts, dryRun, lastError: err?.message || String(err), firstAttemptAt: row.fields.firstAttemptAt || new Date().toISOString() });
       }
     }
   }
@@ -200,7 +200,7 @@ export async function runContentPurge({
     if (streamId && reports.streamIds.has(streamId)) {
       // The review is still open: the chat is evidence, not leftovers.
       summary.stillOpen += 1;
-      await markAttempt({ adminBridge, path, attempts, dryRun });
+      await markAttempt({ adminBridge, path, attempts, dryRun, firstAttemptAt: fields.firstAttemptAt || new Date().toISOString() });
       continue;
     }
 
@@ -214,7 +214,7 @@ export async function runContentPurge({
     }
     if (mediaFailed) {
       summary.failed += 1;
-      await markAttempt({ adminBridge, path, attempts, dryRun });
+      await markAttempt({ adminBridge, path, attempts, dryRun, firstAttemptAt: fields.firstAttemptAt || new Date().toISOString() });
       continue;
     }
 
@@ -224,7 +224,7 @@ export async function runContentPurge({
         if (!dryRun) await adminBridge.deleteDocument({ path: messagePath });
       } catch {
         summary.failed += 1;
-        await markAttempt({ adminBridge, path, attempts, dryRun });
+        await markAttempt({ adminBridge, path, attempts, dryRun, firstAttemptAt: fields.firstAttemptAt || new Date().toISOString() });
         continue;
       }
     }
@@ -250,7 +250,7 @@ export async function runContentPurge({
   return summary;
 }
 
-async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = null }) {
+async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = null, firstAttemptAt = null }) {
   if (dryRun || typeof adminBridge?.setDocument !== 'function') return;
   try {
     await adminBridge.setDocument({
@@ -258,6 +258,9 @@ async function markAttempt({ adminBridge, path, attempts, dryRun, lastError = nu
       merge: true,
       fields: {
         attempts,
+        // Kept from the row the first time an attempt is recorded, so a human reading the queue can see
+        // how long this has been failing rather than only when it last tried.
+        ...(firstAttemptAt ? { firstAttemptAt } : {}),
         lastAttemptAt: new Date().toISOString(),
         ...(lastError ? { lastError: String(lastError).slice(0, 500) } : {})
       }
