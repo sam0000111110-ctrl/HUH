@@ -30,10 +30,24 @@ function videoDoc(over = {}) {
   };
 }
 
+// A rendition of exactly the length the metadata reports. The gate walks the container from the
+// object's announced length, so a fixture that reports two megabytes and serves a hundred and
+// sixteen bytes is a truncated upload - the tests below would be asserting that refusal instead of
+// the behaviour they are about.
+const mp4Cache = new Map();
+function mp4OfSize(size) {
+  if (!mp4Cache.has(size)) mp4Cache.set(size, buildMinimalMp4({ mdatBytes: Math.max(0, size - 52) }));
+  return mp4Cache.get(size);
+}
+
 function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) {
   const objectMeta = meta || { [tierPath(1)]: 2 * MB, [tierPath(2)]: 5 * MB, [tierPath(3)]: 8 * MB, [tierPath(4)]: 12 * MB };
   const store = new Map(Object.entries(docs));
   const gets = [];
+  // Every whole-object read, which is what this change is supposed to remove. `gets` counts the
+  // metadata calls, which is a different claim: it sits in the non-media branch, so it can rise
+  // while the bytes on the wire collapse. A test that counts only one of the two measures half of it.
+  const mediaGets = [];
   const deliveries = [];
   const adminBridge = {
     getAccessTokenForScope: async () => 'tok',
@@ -45,17 +59,24 @@ function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) 
     env: { LIVEKIT_URL: 'wss://t.local', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 's-12345678901234567890', PAID_MEDIA_ENABLED: 'true', SUBSCRIPTIONS_ENABLED: 'false', ...env },
     tokenVerifier: async (t) => tokens[t] || null,
     firebaseAdminBridge: adminBridge,
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, opts = {}) => {
       // The unlock route reads the object's bytes before it charges, so the fixture serves real
       // bytes for both kinds: a video the delivery step could not hand over is refused before the
       // money moves, and a fake object here would be answering "this is not a playable mp4". An
       // image object gets an image, because serving a container for a `.jpg` made the image test
-      // below pass while it was delivering an mp4 under a photo's name.
-      if (String(url).includes('alt=media')) {
-        const served = serve
-          ? serve(String(url))
-          : (/\.(jpe?g|png)(\?|$)/i.test(decodeURIComponent(String(url))) ? JPEG_1X1 : buildMinimalMp4());
-        return new Response(served, { status: 200 });
+      // below pass while it was delivering an mp4 under a photo's name. A rendition is served at the
+      // length its metadata reports, because that is the length the container walk is given.
+      const href = String(url);
+      if (href.includes('alt=media')) {
+        // A read with no Range header is a whole-object read, which is what this change removes; the
+        // gate's header reads are the same URL with a Range, so only the un-ranged ones are counted.
+        if (!(opts.headers || {}).Range) mediaGets.push(decodeURIComponent(href.split('/o/')[1]?.split('?')[0] || ''));
+        if (serve) return new Response(serve(href), { status: 200 });
+        const path = decodeURIComponent(href.split('/o/')[1]?.split('?')[0] || '');
+        if (/\.(jpe?g|png)$/i.test(path)) return new Response(JPEG_1X1, { status: 200 });
+        const declared = objectMeta[path];
+        const size = typeof declared === 'object' ? declared?.size : declared;
+        return new Response(Number.isFinite(size) && size > 0 ? mp4OfSize(size) : buildMinimalMp4(), { status: 200 });
       }
       if (url.includes('storage.googleapis.com')) {
         const path = decodeURIComponent(url.split('/o/')[1] || '');
@@ -72,7 +93,7 @@ function start({ env = {}, docs = videoDoc(), meta = null, serve = null } = {}) 
   });
   realtimeEngine.roomCloser = async () => ({ ok: true });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
-    base: `http://127.0.0.1:${server.address().port}`, getLedger, gets, deliveries,
+    base: `http://127.0.0.1:${server.address().port}`, getLedger, gets, mediaGets, deliveries,
     close: () => new Promise((r) => server.close(r))
   })));
 }
@@ -151,13 +172,18 @@ test('full staged reveal: 25/50/75/100% of the price, one mp4 rendition per stag
       assert.equal(r.json.chargedTotal, totals[k - 1]);
       assert.equal(r.json.unlocked, k === 4);
       assert.equal(await balance(srv), 1000 - totals[k - 1]);
+      // The claim the change makes, measured: no stage reads a whole object. The gate reads headers
+      // by range and the delivery is a copy, so this stays at zero for the whole reveal.
+      assert.equal(srv.mediaGets.length, 0, `stage ${k} downloaded a rendition: ${srv.mediaGets.join(', ')}`);
     }
     assert.equal((await ledger.getWalletSummary('uidSeller1', 1)).wallet.hostEarningsCoins, 200);
     assert.deepEqual(srv.deliveries.map((d) => d.objectSuffix || ''), ['_t1', '_t2', '_t3', '']);
     assert.ok(srv.deliveries.every((d, i) => d.mediaStoragePath === tierPath(i + 1)));
-    // 4 existence checks (one per stage, the image path) + the 4-object inspection done once
-    // before the first charge. Inspecting on every stage would make it 16.
-    assert.equal(srv.gets.length, 8);
+    // Metadata calls, not bytes: 4 existence checks (one per stage) + the 4-object inspection done
+    // once before the first charge + one length read per stage for the container walk. That count
+    // rising from 8 to 12 is the trade this change makes, and the assertion above is the other half
+    // of it - four extra GETs of a few hundred bytes each replaced four GETs of a whole rendition.
+    assert.equal(srv.gets.length, 12);
   } finally { await srv.close(); }
 });
 

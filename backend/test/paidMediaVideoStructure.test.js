@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectMp4Structure } from '../src/mp4Structure.js';
 import { buildMinimalMp4, JPEG_1X1 } from './helpers/paidMediaBytes.js';
-import { deliverablePaidMediaBytes } from '../src/paidMediaDelivery.js';
+import { deliverablePaidMediaBytes, assertVideoDeliverableByRange } from '../src/paidMediaDelivery.js';
 import { createCallServer } from '../src/server.js';
 import { hasVideoRenditionTiers } from '../src/paidVideo.js';
 
@@ -172,11 +172,19 @@ test('an image document whose object is a container is refused as not-an-image',
 });
 
 // --- the route: a video the delivery cannot hand over is refused before the charge ---
+//
+// The gate reads a rendition's headers by range rather than downloading it, so the fake below serves
+// ranges and reports each object's real length: a fake that answered a made-up size, or only whole
+// objects, would be answering requests the route no longer makes.
 
 const CHAT = 'buyerA_seller';
 const BUCKET = 'bucket-1';
 const MSG = 'm1';
 const videoTier = (stage) => `paid_media/${CHAT}/seller/${MSG}_v${stage}.mp4`;
+
+/** One tier's rendition: the tiers have to grow, which is what the tier inspection checks. */
+const rendition = (stage) => buildMinimalMp4({ mdatBytes: 64 + stage * 100 });
+const cutTail = (bytes) => bytes.subarray(0, bytes.length - 20);
 
 function fakeBridge(docs) {
   const store = new Map(Object.entries(docs));
@@ -198,7 +206,7 @@ function fakeBridge(docs) {
   };
 }
 
-async function setup({ objectBytes }) {
+async function setup({ makeBytes, ignoreRange = false, shiftRange = 0, omitContentRange = false, shortRange = false, shortFallback = false, metaPad = 0, allRangesStatus = 0 }) {
   const docs = {
     [`private_chats/${CHAT}/protected/${MSG}`]: {
       senderId: 'seller',
@@ -221,18 +229,43 @@ async function setup({ objectBytes }) {
   };
   const bridge = fakeBridge(docs);
   const calls = [];
+  const served = { bytes: 0 };
   const fetchImpl = async (url, opts = {}) => {
     const href = String(url);
-    calls.push({ href, method: opts.method || 'GET', body: opts.body });
+    const range = (opts.headers || {}).Range || null;
+    calls.push({ href, method: opts.method || 'GET', range });
     if (href.includes('/copyTo/')) return new Response('', { status: 200 });
     if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
-    if (href.includes('alt=media')) return new Response(objectBytes, { status: 200 });
+    const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
+    const bytes = makeBytes(Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1));
+    if (href.includes('alt=media')) {
+      // An object that refuses every range, which is what one that shrank to nothing after the
+      // metadata call looks like from here.
+      if (allRangesStatus) return new Response('', { status: allRangesStatus });
+      const asked = /^bytes=(\d+)-(\d+)$/.exec(String(range || ''));
+      if (asked && !ignoreRange) {
+        // A range server answers with the bytes it is sending and says where they start, which is
+        // what the reader checks before it treats them as the header at the offset it asked for.
+        const at = Number(asked[1]) + shiftRange;
+        if (at >= bytes.length) return new Response('', { status: 416 });
+        let body = bytes.subarray(at, at + (Number(asked[2]) - Number(asked[1])) + 1);
+        // A range server that answers short while still naming the right start: the body is not the
+        // bytes at `at` for as long as the request asked, so it is not usable either.
+        if (shortRange) body = body.subarray(0, Math.max(0, body.length - 1));
+        served.bytes += body.length;
+        const headers = omitContentRange ? {} : { 'Content-Range': `bytes ${at}-${at + body.length - 1}/${bytes.length}` };
+        return new Response(body, { status: 206, headers });
+      }
+      // No range support. The whole object, unless the case is about a server that answers with
+      // something that is not the whole object, which is unplaceable and therefore unusable.
+      const whole = shortFallback ? bytes.subarray(0, Math.max(0, bytes.length - 4)) : bytes;
+      served.bytes += whole.length;
+      return new Response(whole, { status: 200 });
+    }
     if (href.includes('/storage/v1/b/')) {
-      const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
-      return new Response(JSON.stringify({
-        size: String(1000 + Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1) * 100),
-        contentType: 'video/mp4'
-      }), { status: 200 });
+      // A length the object does not have, which is what a replaced upload looks like between the
+      // metadata call and the reads.
+      return new Response(JSON.stringify({ size: String(bytes.length + metaPad), contentType: 'video/mp4' }), { status: 200 });
     }
     return new Response('', { status: 200 });
   };
@@ -268,11 +301,11 @@ async function setup({ objectBytes }) {
   });
   const balance = async (uid) => (await ledger.ensureUser({ uid })).wallet.pointsBalance;
   const close = () => new Promise((r) => server.close(r));
-  return { bridge, calls, unlock, balance, close };
+  return { bridge, calls, served, unlock, balance, close };
 }
 
 test('a video whose container is broken is refused before the charge', async () => {
-  const s = await setup({ objectBytes: MP4.subarray(0, MP4.length - 20) });
+  const s = await setup({ makeBytes: (stage) => cutTail(rendition(stage)) });
   try {
     const start = await s.balance('buyerA');
     const res = await s.unlock({ stage: 1 });
@@ -283,6 +316,227 @@ test('a video whose container is broken is refused before the charge', async () 
     assert.equal(await s.balance('buyerA'), start, 'nothing was charged for a video nobody can play');
     assert.equal(s.calls.filter((c) => c.href.includes('uploadType=media')).length, 0, 'nothing was uploaded');
     assert.notEqual(s.bridge.store.get(`private_chats/${CHAT}/messages/${MSG}`)?.isUnlocked, true);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a video document whose object is a JPEG is refused as not-a-video before the charge', async () => {
+  // The gate decides this from the first bytes it reads rather than from the bytes it downloaded, so
+  // the refusal has to keep the delivery's own vocabulary: a buyer whose video file is a photo is
+  // told the video is not a video, not that some container is malformed.
+  const s = await setup({ makeBytes: (stage) => Buffer.concat([JPEG_1X1, Buffer.alloc(stage * 100)]) });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_NOT_DELIVERABLE');
+    assert.equal(body.reason, 'VIDEO_NOT_MP4');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a staged video unlock reads the rendition header by header instead of downloading it', async () => {
+  // A megabyte of media data in every tier: the object the gate used to download once per stage.
+  const s = await setup({ makeBytes: (stage) => buildMinimalMp4({ mdatBytes: 1024 * 1024 + stage * 100 }) });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(await s.balance('buyerA'), start - 25, 'the stage was charged');
+    // The rendition is copied server-side, so nothing is uploaded and nothing is read to deliver it.
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 1);
+    assert.equal(s.calls.filter((c) => c.href.includes('uploadType=media')).length, 0);
+    // Every read of the object asked for a range, and the whole check cost a few dozen bytes of a
+    // megabyte: this is the cost the row is about.
+    const reads = s.calls.filter((c) => c.href.includes('alt=media'));
+    assert.ok(reads.length > 0, 'the gate did read the object');
+    assert.ok(reads.every((c) => c.range), `a read of the object downloaded it whole: ${JSON.stringify(reads.map((c) => c.range))}`);
+    assert.ok(s.served.bytes < 256, `read ${s.served.bytes} bytes of a megabyte rendition`);
+  } finally {
+    await s.close();
+  }
+});
+
+test('an object that refuses every range is refused as truncated, not retried', async () => {
+  // The reachable case: metadata reports a length, then the object is gone or replaced, so even the
+  // first header read meets a 416. The head read is its own call, and it has to reach the same
+  // refusal as every other read - a retry-forever answer here is the thing the mapping exists to
+  // avoid, and it is one line away from the read it was written for.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), allRangesStatus: 416 });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_NOT_DELIVERABLE');
+    assert.equal(body.reason, 'MP4_TRUNCATED');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+  } finally {
+    await s.close();
+  }
+});
+
+test('and the head read keeps the status on the refusal too', async () => {
+  const bytes = rendition(1);
+  const fetchImpl = async (url) => {
+    const href = String(url);
+    if (href.includes('alt=media')) return new Response('', { status: 416 });
+    return new Response(JSON.stringify({ size: String(bytes.length), contentType: 'video/mp4' }), { status: 200 });
+  };
+  const err = await assertVideoDeliverableByRange({
+    adminBridge: fakeBridge({}),
+    fetchImpl,
+    bucket: BUCKET,
+    objectPath: videoTier(1)
+  }).then(() => null, (e) => e);
+  assert.equal(err?.code, 'MEDIA_NOT_DELIVERABLE');
+  assert.equal(err?.details?.reason, 'MP4_TRUNCATED');
+  assert.equal(err?.details?.rangeStatus, 416);
+});
+
+test('a 416 is kept on the refusal, so a log can tell it from a mangled range', async () => {
+  // The object is shorter than its metadata claims, so the walk asks for a header past its end and the
+  // range server answers 416. The buyer's sentence is the truncated one either way; the status rides
+  // on the error so an operator can tell a short object from a proxy mangling the Range header.
+  const bytes = rendition(1);
+  const fetchImpl = async (url, opts = {}) => {
+    const href = String(url);
+    if (href.includes('alt=media')) {
+      const asked = /^bytes=(\d+)-(\d+)$/.exec(String((opts.headers || {}).Range || ''));
+      const at = Number(asked?.[1] ?? 0);
+      if (at >= bytes.length) return new Response('', { status: 416 });
+      const body = bytes.subarray(at, Number(asked[2]) + 1);
+      return new Response(body, {
+        status: 206,
+        headers: { 'Content-Range': `bytes ${at}-${at + body.length - 1}/${bytes.length}` }
+      });
+    }
+    return new Response(JSON.stringify({ size: String(bytes.length + 4096), contentType: 'video/mp4' }), { status: 200 });
+  };
+  const err = await assertVideoDeliverableByRange({
+    adminBridge: fakeBridge({}),
+    fetchImpl,
+    bucket: BUCKET,
+    objectPath: videoTier(1)
+  }).then(() => null, (e) => e);
+  assert.equal(err?.code, 'MEDIA_NOT_DELIVERABLE');
+  assert.equal(err?.details?.reason, 'MP4_TRUNCATED');
+  assert.equal(err?.details?.rangeStatus, 416);
+});
+
+test('an object shorter than the length it was announced with is refused as truncated', async () => {
+  // The metadata said 4 KB more than the object holds, so the walk asks for a header past its end and
+  // the range server answers 416. That is a truncated upload, and the buyer is told so, rather than
+  // being given a retryable failure that would fail for ever.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), metaPad: 4096 });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_NOT_DELIVERABLE');
+    assert.equal(body.reason, 'MP4_TRUNCATED');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a 206 that starts somewhere else is a failed read, not a verdict about the wrong bytes', async () => {
+  // The body is a real, self-consistent range - it just is not the range that was asked for, which is
+  // what a proxy or a stale generation answers with. Reading it as the header at `at` would have the
+  // walk reason about bytes nobody asked for, so it is a failed read: retryable, nothing charged.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), shiftRange: 4 });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged for bytes nobody could place');
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 0, 'nothing was copied');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a 206 shorter than the object allows is a failed read', async () => {
+  const s = await setup({ makeBytes: (stage) => rendition(stage), shortRange: true });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(await s.balance('buyerA'), start);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a 200 that is not the whole object is a failed read', async () => {
+  // Without a Content-Range there is nothing to say where the offset falls inside the body, so the
+  // fallback is only usable when the body is the whole object. Anything else cannot be placed.
+  const s = await setup({ makeBytes: (stage) => rendition(stage), ignoreRange: true, shortFallback: true });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(await s.balance('buyerA'), start);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a 206 that does not say where it starts is a failed read', async () => {
+  const s = await setup({ makeBytes: (stage) => rendition(stage), omitContentRange: true });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 502, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_DELIVERY_UNAVAILABLE');
+    assert.equal(await s.balance('buyerA'), start);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a corrupt container is still refused when the server ignores Range', async () => {
+  // The 200 fallback slices the whole body at the offset, so it is the buffer path again. That is an
+  // argument, and an argument is not a run: this is the run.
+  const s = await setup({ makeBytes: (stage) => cutTail(rendition(stage)), ignoreRange: true });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.equal(body.error, 'MEDIA_NOT_DELIVERABLE');
+    assert.equal(body.reason, 'MP4_TRUNCATED');
+    assert.equal(await s.balance('buyerA'), start, 'nothing was charged');
+  } finally {
+    await s.close();
+  }
+});
+
+test('and the fallback still delivers a rendition that is fine', async () => {
+  const s = await setup({ makeBytes: (stage) => rendition(stage), ignoreRange: true });
+  try {
+    const start = await s.balance('buyerA');
+    const res = await s.unlock({ stage: 1 });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(await s.balance('buyerA'), start - 25);
+    assert.equal(s.calls.filter((c) => c.href.includes('/copyTo/')).length, 1);
   } finally {
     await s.close();
   }

@@ -91,7 +91,7 @@ function imageFixtures() {
 }
 
 /** Every storage call the route and the real deliverer make, in order. */
-function recordingFetch({ objectBytes, objectStatus = 200, metaFor }) {
+function recordingFetch({ objectBytes, objectFor, objectStatus = 200, metaFor }) {
   const calls = [];
   const fetchImpl = async (url, opts = {}) => {
     const href = String(url);
@@ -100,13 +100,31 @@ function recordingFetch({ objectBytes, objectStatus = 200, metaFor }) {
     calls.push(call);
     if (href.includes('/copyTo/')) return new Response('', { status: 200 });
     if (href.includes('uploadType=media')) return new Response('{}', { status: 200 });
+    const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
+    const bytes = objectFor ? objectFor(objectPath) : objectBytes;
     if (href.includes('alt=media')) {
       if (objectStatus !== 200) return new Response('', { status: objectStatus });
-      return new Response(objectBytes, { status: 200 });
+      // The gate reads a rendition's headers by range, so a range is answered with the bytes it
+      // names and 206. Answering every read with the whole object would still be correct - the
+      // reader slices at the offset - but it would not be the request the route makes.
+      const range = /^bytes=(\d+)-(\d+)$/.exec(String((opts.headers || {}).Range || ''));
+      if (range) {
+        const at = Number(range[1]);
+        if (at >= bytes.length) return new Response('', { status: 416 });
+        const body = bytes.subarray(at, Number(range[2]) + 1);
+        // A range server says where the bytes it sent start; the reader refuses a 206 that does not.
+        return new Response(body, {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${at}-${at + body.length - 1}/${bytes.length}` }
+        });
+      }
+      return new Response(bytes, { status: 200 });
     }
     if (href.includes('/storage/v1/b/')) {
-      const objectPath = decodeURIComponent(href.split('/o/')[1].split('?')[0]);
-      return new Response(JSON.stringify(metaFor(objectPath)), { status: 200 });
+      // An object's real length unless the case says otherwise: the container walk is given this
+      // number, so a fixture that reports a length its object does not have is a truncated upload.
+      const meta = metaFor ? metaFor(objectPath) : { size: String(bytes.length), contentType: 'video/mp4' };
+      return new Response(JSON.stringify(meta), { status: 200 });
     }
     return new Response('', { status: 200 });
   };
@@ -152,13 +170,11 @@ async function setup({ docs, fetchImpl, env = {} }) {
 
 test('a video unlock copies the seller object and never uploads an empty body', async () => {
   // No deliverer stub: the route's own deliverer runs, which is the path that broke.
+  // `inspectVideoTiers` wants four objects that exist, are mp4, and grow stage by stage, and the
+  // container walk is given each object's real length, so the fixture serves exactly that.
+  const tierOf = (objectPath) => Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1);
   const { fetchImpl, calls } = recordingFetch({
-    objectBytes: MP4,
-    // inspectVideoTiers wants four objects that exist, are mp4, and grow stage by stage.
-    metaFor: (objectPath) => ({
-      size: String(1000 + (Number(objectPath.match(/_v(\d)\.mp4$/)?.[1] || 1) * 100)),
-      contentType: 'video/mp4'
-    })
+    objectFor: (objectPath) => buildMinimalMp4({ mdatBytes: 64 + tierOf(objectPath) * 100 })
   });
   const s = await setup({
     docs: videoFixtures(),

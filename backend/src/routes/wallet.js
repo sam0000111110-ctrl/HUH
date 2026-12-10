@@ -533,11 +533,16 @@ export function createWalletRoutes({
         // the object vanished mid-request; neither carries bytes, and passing either to the delivery
         // made it take its prefetched branch with nothing in it.
         //
-        // Video documents are checked here too: the delivery copies a rendition rather than
-        // rebuilding it, so the check on those bytes is the container walk in `mp4Structure.js`, and
-        // it is the same function the delivery runs. A video the delivery cannot hand over is
-        // refused before the money moves, which is the whole point of this gate.
-        const handOn = (approved) => (approved?.bytes ? approved : null);
+        // Video documents are checked here too, and by range: the delivery copies a rendition rather
+        // than rebuilding it, so the check on one is the container walk in `mp4Structure.js` read off
+        // the object's headers instead of downloaded, and it is the same walk the delivery runs. A
+        // video the delivery cannot hand over is refused before the money moves, which is the whole
+        // point of this gate.
+        //
+        // Both answers are handed on: the bytes an image was checked as, and the verdict a video was
+        // checked to, because the delivery needs the first to upload and the second to know it may
+        // copy without reading the object again.
+        const handOn = (approved) => (approved?.bytes || approved?.structureOnly === true ? approved : null);
         try {
           const approved = await assertPaidMediaDeliverable({
             adminBridge, fetchImpl, mediaUri, mediaStoragePath: objectPath, chatId, sellerUid,
