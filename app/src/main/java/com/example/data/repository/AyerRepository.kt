@@ -55,6 +55,7 @@ import com.example.data.remote.BackendUserDto
 import com.example.data.remote.BackendWalletDto
 import com.example.calls.CallReliabilityStore
 import com.example.calls.SharedPreferencesCallReliabilityCache
+import com.example.calls.StreamRejoinResult
 import com.example.data.remote.BlockUserRequestDto
 import com.example.data.remote.CancelPayoutRequestDto
 import com.example.data.remote.ChatPushNotifyRequestDto
@@ -2647,6 +2648,44 @@ open class AyerRepository(
             else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_live_stream_join_failed) }))
         } catch (t: Throwable) {
             Result.failure(t)
+        }
+    }
+
+    /**
+     * A fresh token for someone already watching or hosting a broadcast.
+     *
+     * The dedicated refresh route, `POST /api/streams/:id/token`, sits behind `streamTokenRefresh`
+     * and answers 404 while that flag is off, so it is not a path the app can depend on. The join
+     * route mints the same participant token - a publisher token for the host, a subscriber token
+     * for a viewer, both under the same per-user budget - and it is the path that works with the
+     * flags as they ship.
+     *
+     * The server's code comes back with a refusal. It is what tells the engine whether the
+     * broadcast is over or the network broke, and a rejoin that reported the first as the second
+     * would leave a viewer pressing a button that can never work.
+     */
+    suspend fun rejoinLiveBroadcast(streamId: String): StreamRejoinResult {
+        if (streamId.isBlank()) return StreamRejoinResult.Refused(null)
+        val api = platformApi ?: return StreamRejoinResult.Refused(null)
+        val bearer = getBearerHeader() ?: return StreamRejoinResult.Refused(null)
+        return try {
+            val res = api.joinLiveStream(bearer, streamId)
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                val url = body.livekitUrl.orEmpty().trim()
+                val token = body.token.orEmpty().trim()
+                if (url.isBlank() || token.isBlank()) {
+                    StreamRejoinResult.Refused(null)
+                } else {
+                    StreamRejoinResult.Token(url, token, body.role)
+                }
+            } else {
+                val code = BackendPlatformApi.extractErrorInfo(res) { "" }.first
+                    .trim().uppercase().ifBlank { null }
+                StreamRejoinResult.Refused(code)
+            }
+        } catch (t: Throwable) {
+            StreamRejoinResult.Refused(null)
         }
     }
 

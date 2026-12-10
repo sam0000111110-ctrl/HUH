@@ -21,13 +21,16 @@ import com.example.calls.StreamForegroundPolicy
 import com.example.calls.StreamForegroundService
 import com.example.calls.StreamHeartbeatPolicy
 import com.example.calls.StreamHeartbeatSender
+import com.example.calls.StreamRejoinResult
 import com.example.calls.CallGovernanceConfigEntity
+import com.example.calls.CallRejoinOutcome
 import com.example.calls.CallGovernanceManager
 import com.example.calls.CallInitiationOutcome
 import com.example.calls.CallInterruptionRouting
 import com.example.calls.CallLifecycleState
 import com.example.calls.CallLiveKitEngine
 import com.example.calls.CallMonitoringSnapshot
+import com.example.calls.LiveConnectionState
 import com.example.calls.CallReliabilityRuntime
 import com.example.calls.CallType
 import com.example.calls.FirestoreCallSignalingService
@@ -425,6 +428,46 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val incomingCallInvite: StateFlow<IncomingCallInvite?>
 
     val callLiveKitEngine: CallLiveKitEngine by lazy { CallLiveKitEngine(getApplication()) }
+
+    /**
+     * What the stream screen renders: the engine's own connection state, not a boolean the screen
+     * derives from `isStreaming`. The screen used to show "connecting" whenever a stream was live
+     * and no video track had arrived, which is also what a dead connection looks like, so a viewer
+     * whose token expired sat there for ever with no reason and no way back.
+     */
+    val streamConnectionState: StateFlow<LiveConnectionState>
+        get() = callLiveKitEngine.connectionState
+
+    /**
+     * The way back into a broadcast after the SDK's own reconnect gave up: a fresh participant
+     * token from the join route, then a rejoin of the same room.
+     *
+     * The engine keeps this only while `recoveryLadder` is on, and it is the same rule that decides
+     * whether a screen may offer a retry, so the card and the engine cannot disagree about whether
+     * there is a way back.
+     */
+    private val streamRejoin: suspend (String) -> CallRejoinOutcome = { id ->
+        when (val creds = repository.rejoinLiveBroadcast(id)) {
+            is StreamRejoinResult.Refused -> CallRejoinOutcome.Refused(creds.code)
+            is StreamRejoinResult.Token -> {
+                val joined = callLiveKitEngine.reconnectRoom(
+                    livekitUrl = creds.livekitUrl,
+                    token = creds.token,
+                    enableVideo = creds.role == "PUBLISHER"
+                )
+                if (joined) CallRejoinOutcome.Joined else CallRejoinOutcome.Refused(null)
+            }
+        }
+    }
+
+    /**
+     * The screen's retry. It asks the engine, so a retry that has no way back reports the reason it
+     * could not rather than failing silently, and the state the card reads is the same one the
+     * attempt changed.
+     */
+    fun retryStreamConnection() {
+        viewModelScope.launch { runCatching { callLiveKitEngine.retry() } }
+    }
     // Samples the broadcaster's own video for the moderation provider. Idle unless a
     // live stream is being hosted.
     internal val streamModerationSampler by lazy { StreamModerationSampler(viewModelScope) }
@@ -1568,7 +1611,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                             onReconnected = { _uiNotice.value = msg(R.string.vm_stream_reconnected) },
                             onRemoteParticipantLeft = {},
                             onConnectionQualityWeak = {},
-                            onDisconnected = { recoverStreamConnection(room.id, isHost = true) }
+                            onDisconnected = { recoverStreamConnection(room.id, isHost = true) },
+                        callId = room.id,
+                        rejoin = streamRejoin
                         )
                         startStreamModerationSampling(room.id)
                         // `streamForeground` off, which is how it ships: no service is started and
@@ -1639,7 +1684,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         },
                         onRemoteParticipantLeft = {},
                         onConnectionQualityWeak = {},
-                        onDisconnected = { recoverStreamConnection(updatedRoom.id, isHost = isPub) }
+                        onDisconnected = { recoverStreamConnection(updatedRoom.id, isHost = isPub) },
+                        callId = updatedRoom.id,
+                        rejoin = streamRejoin
                     )
                     // Reopening your own live stream used to publish with no sampler attached.
                     if (isPub) startStreamModerationSampling(updatedRoom.id)
@@ -1734,7 +1781,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 onReconnected = { _uiNotice.value = msg(R.string.vm_stream_reconnected) },
                 onRemoteParticipantLeft = {},
                 onConnectionQualityWeak = {},
-                onDisconnected = { recoverStreamConnection(streamId, isHost) }
+                onDisconnected = { recoverStreamConnection(streamId, isHost) },
+                callId = streamId,
+                rejoin = streamRejoin
             )
             if (rejoined) {
                 streamRecoveryAttempts = 0

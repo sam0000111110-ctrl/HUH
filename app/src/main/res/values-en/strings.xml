@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">The withdrawal request could not be cancelled.</string>
     <string name="vm_payout_cancel_finalized">This request has already been decided and can no longer be cancelled.</string>
     <string name="vm_payout_cancel_stale">This withdrawal request is no longer there. The list has been refreshed.</string>
+    <string name="stream_conn_connecting">Connecting to the stream...</string>
+    <string name="stream_conn_reconnecting">Reconnecting... attempt %1$d</string>
+    <string name="stream_conn_timeout">Could not connect to the stream. The network is slow, or the stream is no longer available.</string>
+    <string name="stream_conn_network">The connection to the stream dropped.</string>
+    <string name="stream_conn_token">Your viewing session expired.</string>
+    <string name="stream_conn_publish_lost">Your device stopped publishing.</string>
+    <string name="stream_conn_host_ended">The host ended the stream.</string>
+    <string name="stream_conn_stream_ended">The stream ended.</string>
+    <string name="stream_conn_refused">You cannot join this stream.</string>
+    <string name="stream_conn_unknown">The connection dropped.</string>
+    <string name="stream_conn_retry">Try again</string>
 </resources>

@@ -157,6 +157,9 @@ fun LiveStreamScreen(
         val livekitLocalTrack by viewModel.livekitLocalVideoTrack.collectAsStateWithLifecycle()
         val livekitRemoteTrack by viewModel.livekitRemoteVideoTrack.collectAsStateWithLifecycle()
         val isHost by viewModel.activeBroadcastIsHost.collectAsStateWithLifecycle()
+        // The engine's own state, which is what the card renders: the screen's isStreaming flag
+        // says a broadcast is meant to be up, not that the connection is.
+        val connectionState by viewModel.streamConnectionState.collectAsStateWithLifecycle()
         val currentUserProfile by viewModel.userProfile.collectAsStateWithLifecycle()
         val giftFeed by viewModel.giftFeed.collectAsStateWithLifecycle()
         val giftFeedLoadFailed by viewModel.giftFeedLoadFailed.collectAsStateWithLifecycle()
@@ -341,19 +344,14 @@ fun LiveRoomViewer(
                     isMirror = isHost && isFrontCamera
                 )
             } else if (isStreaming) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(text = "📡", fontSize = 44.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (isHost) stringResource(R.string.live_camera_stream_starting) else stringResource(R.string.live_connecting_host, stream.hostName),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                // Connecting, reconnecting and disconnected are three different things a viewer has
+                // to be able to tell apart, and the reason comes from the engine rather than from
+                // this screen's own idea of whether a stream should be up.
+                StreamConnectionCard(
+                    state = connectionState,
+                    onRetry = { viewModel.retryStreamConnection() },
+                    modifier = Modifier.align(Alignment.Center)
+                )
             }
 
             // Paused / Stopped Stream Overlay

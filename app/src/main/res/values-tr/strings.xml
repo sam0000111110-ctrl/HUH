@@ -1725,4 +1725,15 @@
     <string name="vm_payout_cancel_failed">Para çekme talebi iptal edilemedi.</string>
     <string name="vm_payout_cancel_finalized">Bu talep için karar verilmiş, artık iptal edilemez.</string>
     <string name="vm_payout_cancel_stale">Bu para çekme talebi artık yok. Liste güncellendi.</string>
+    <string name="stream_conn_connecting">Yayına bağlanılıyor...</string>
+    <string name="stream_conn_reconnecting">Yeniden bağlanılıyor... deneme %1$d</string>
+    <string name="stream_conn_timeout">Yayına bağlanılamadı. Ağ yavaş ya da yayın artık mevcut değil.</string>
+    <string name="stream_conn_network">Yayın bağlantısı koptu.</string>
+    <string name="stream_conn_token">İzleme oturumun sona erdi.</string>
+    <string name="stream_conn_publish_lost">Cihazın yayın yapmayı durdurdu.</string>
+    <string name="stream_conn_host_ended">Yayıncı yayını bitirdi.</string>
+    <string name="stream_conn_stream_ended">Yayın bitti.</string>
+    <string name="stream_conn_refused">Bu yayına giremezsin.</string>
+    <string name="stream_conn_unknown">Bağlantı koptu.</string>
+    <string name="stream_conn_retry">Yeniden dene</string>
 </resources>
