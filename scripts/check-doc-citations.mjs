@@ -69,6 +69,7 @@ const symbolWrong = [];
 const symbolGone = [];
 const symbolAmbiguous = [];
 const symbolFixes = [];
+const symbolRefused = [];
 // How many citations name a symbol adjacent to the address, so the rule can speak to them at all.
 let symbolChecked = 0;
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
@@ -318,7 +319,7 @@ function pathsOn(line) {
 
 // One citation gets the same four checks whether it names its own file or continues one named
 // earlier on its line. The only difference is where the path came from, and every message says which.
-function checkCitation({ doc, index, column, docLines, cited, rawPath, start, end, bare }) {
+function checkCitation({ doc, index, column, docLines, cited, rawPath, start, end, bare, inheritedSymbol }) {
   const at = `${doc}:${index + 1}`;
   const label = bare ? `${cited} (continuing ${rawPath})` : cited;
   const fail = (message) => {
@@ -341,21 +342,13 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
   const wanted = identifiers.filter((token) => containsWord(whole, token));
   if (SYMBOLS) {
-    // The symbol the sentence is about: the nearest backticked identifier before the citation, or
-    // the nearest after it when the sentence names the symbol first. Nothing else is guessed.
-    // Adjacent, not merely nearby: the row names a dozen things, so the nearest backtick in the
-    // sentence is usually a different symbol. The form the docs use is `symbol` (`file:123`), so the
-    // subject is the span whose gap to the citation is whitespace or an open paren, nothing else.
-    let before = null;
-    let after = null;
-    for (const span of docLines[index].matchAll(BACKTICKED)) {
-      const text = span[1].trim();
-      if (!IDENTIFIER.test(text)) continue;
-      const end = span.index + span[0].length;
-      if (end <= column && /^[\s`(),:;]*$/.test(docLines[index].slice(end, column))) before = text;
-      else if (span.index > column && /^[\s`(),:;]*$/.test(docLines[index].slice(column, span.index)) && after === null) after = text;
+    const own = subjectFor(docLines[index], column, column + cited.length);
+    // A continuation inherits the symbol of the nearest preceding address on the row, because it is
+    // the same sentence continuing: `:6090` after an address about `users` is about `users`.
+    const subject = own.symbol || (bare ? inheritedSymbol : null);
+    if (!subject && own.refused) {
+      symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
     }
-    const subject = before || after;
     if (subject) {
       symbolChecked += 1;
       const { hits } = linesCarrying(resolved.file, [subject]);
@@ -475,6 +468,7 @@ for (const doc of docFiles) {
         .filter((m) => !fulls.some((f) => f.index <= m.index && f.index + f[0].length >= m.index + m[0].length))
         .map((m) => ({ bare: true, match: m }))
     ].sort((a, b) => a.match.index - b.match.index);
+    let lastSymbol = null;
     for (const { bare, match } of items) {
       const cited = match[0];
       const at = `${doc}:${index + 1}`;
@@ -514,12 +508,16 @@ for (const doc of docFiles) {
         continue;
       }
       if (!bare) checked += 1;
+      const ownSubject = subjectFor(line, match.index, match.index + cited.length).symbol;
+      const inherited = ownSubject || (bare ? lastSymbol : null);
+      if (inherited) lastSymbol = inherited;
       checkCitation({
         doc,
         index,
         column: match.index,
         docLines: text,
         cited,
+        inheritedSymbol: inherited,
         rawPath,
         start: Number(rawStart),
         end: Number(rawEnd || rawStart),
@@ -638,6 +636,52 @@ function linesCarrying(file, wanted) {
   return { hits, last };
 }
 
+// Which symbol a citation is about, in the order the docs actually write it: the parenthetical that
+// follows it (`:8582` (`users`)), the parenthetical it sits inside, a symbol written beside it with
+// only punctuation between, and otherwise nothing - the caller decides whether a continuation may
+// inherit the line's last symbol. More than one identifier in the chosen parenthetical is a refusal,
+// not a pick: choosing among them is how `users` answered for an address that was about `sUpd`.
+function subjectFor(line, start, end) {
+  const idents = (chunk) => [...chunk.matchAll(BACKTICKED)].map((m) => m[1].trim()).filter((t) => IDENTIFIER.test(t));
+  if (/^\s*\(/.test(line.slice(end, end + 3))) {
+    const rest = line.slice(end);
+    const close = rest.indexOf(')');
+    if (close > 0) {
+      const found = idents(rest.slice(0, close + 1));
+      if (found.length === 1) return { symbol: found[0] };
+      if (found.length > 1) return { refused: `the parenthetical after it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+    }
+  }
+  let open = -1;
+  let depth = 0;
+  for (let i = start - 1; i >= 0; i--) {
+    if (line[i] === ')') depth += 1;
+    else if (line[i] === '(') {
+      if (depth === 0) { open = i; break; }
+      depth -= 1;
+    }
+  }
+  if (open >= 0) {
+    const close = line.indexOf(')', end);
+    if (close > 0) {
+      const found = idents(line.slice(open, close + 1));
+      if (found.length === 1) return { symbol: found[0] };
+      if (found.length > 1) return { refused: `the parenthetical around it names ${found.length} symbols (${found.slice(0, 4).join(', ')})` };
+    }
+  }
+  let before = null;
+  let afterSym = null;
+  for (const span of line.matchAll(BACKTICKED)) {
+    const text = span[1].trim();
+    if (!IDENTIFIER.test(text)) continue;
+    const spanEnd = span.index + span[0].length;
+    if (spanEnd <= start && /^[\s`(),:;]*$/.test(line.slice(spanEnd, start))) before = text;
+    else if (span.index >= end && /^[\s`(),:;]*$/.test(line.slice(end, span.index)) && afterSym === null) afterSym = text;
+  }
+  if (before || afterSym) return { symbol: before || afterSym };
+  return {};
+}
+
 const RESOLVE_AT = process.argv.indexOf('--resolve');
 if (RESOLVE_AT >= 0) {
   const cited = process.argv[RESOLVE_AT + 1] || '';
@@ -684,6 +728,7 @@ if (FIX_SYMBOLS) {
 }
 
 if (SYMBOLS) {
+  for (const line of symbolRefused) problems.push(line);
   for (const line of symbolGone) problems.push(line);
   for (const line of symbolWrong) problems.push(line);
   for (const line of symbolAmbiguous) problems.push(line);
