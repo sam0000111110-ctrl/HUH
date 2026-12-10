@@ -37,6 +37,8 @@ test('a warm gate cache cannot let a banned user spend: the ledger is what refus
   assert.equal(before.user.status, 'ACTIVE', 'the cache saw an active account');
 
   // Ban lands in the ledger. The cache is NOT invalidated: this is the worst case.
+  // The reviewer is an account that exists: a status change reads it, it does not create it.
+  await store.ensureUser({ uid: 'admin', displayName: 'admin' });
   await store.setUserStatus({ reviewerUid: 'admin', targetUid: 'spender', status: 'BANNED', reason: 'test' });
   clock += 1_000; // still inside the 10 s TTL
   const stale = await gate.get('spender');
@@ -65,6 +67,7 @@ test('a banned host cannot open a payout request even with a warm gate cache', a
   const gate = createAccountGate({ ledgerProvider: async () => store, ttlMs: 10_000, now: () => clock });
   await gate.get('host_1');
 
+  await store.ensureUser({ uid: 'admin', displayName: 'admin' });
   await store.setUserStatus({ reviewerUid: 'admin', targetUid: 'host_1', status: 'SUSPENDED', reason: 'test' });
   clock += 500;
 
