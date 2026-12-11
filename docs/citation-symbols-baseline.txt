@@ -43,16 +43,3 @@ docs/FINDINGS_INDEX.md|ui/AyerViewModel.kt:887|CallGovernanceManager
 docs/FINDINGS_INDEX.md|ui/screens/AgenciesScreen.kt:1351-1352|refused
 docs/account-deletion.md|:4976|refused
 docs/account-deletion.md|backend/src/server.js:4973|refused
-docs/legal/evidence-notes.md|:170|refused
-docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:643|refused
-docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:73-76|refused
-docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:823-836|refused
-docs/legal/evidence-notes.md|app/src/main/java/com/example/ui/screens/TranslationNotice.kt:54|refused
-docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:28-29|refused
-docs/legal/evidence-notes.md|backend/migrations/001_initial_schema.sql:4|refused
-docs/legal/evidence-notes.md|backend/src/ledgerStore.js:7546-7548|refused
-docs/legal/evidence-notes.md|backend/src/moderationService.js:424-431|refused
-docs/legal/evidence-notes.md|backend/src/profileAnonymize.js:24-31|refused
-docs/legal/evidence-notes.md|backend/src/server.js:1430-1439|refused
-docs/legal/evidence-notes.md|backend/src/server.js:1665-1677|refused
-docs/legal/evidence-notes.md|firestore.rules:559-594|refused
