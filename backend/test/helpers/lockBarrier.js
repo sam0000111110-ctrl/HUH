@@ -6,10 +6,13 @@
 // committed rows to delete, and the test goes green with the LOCK line removed - a green that says
 // nothing about the lock. 200 ms is enough on an idle machine and is not a guarantee on a loaded
 // runner, so the ordering is read from the server now instead of assumed: the replace shows up in
-// pg_stat_activity as a backend waiting on a lock in this database. That wait is either the table
-// lock it takes (wait_event 'relation') or the row it is stuck behind (wait_event
-// 'transactionid'); either one means the statement has been issued and cannot make progress until
-// the test commits.
+// pg_stat_activity as a backend waiting on a lock in this database. In practice that wait is the
+// table lock it takes (wait_event 'relation') or the row it is stuck behind (wait_event
+// 'transactionid'), and either one means the statement has been issued and cannot make progress
+// until the test commits. The predicate is deliberately wider than those two names: it accepts any
+// Lock wait on a query that names the table, because narrowing it to 'relation' and 'transactionid'
+// would turn a 'tuple' wait into a 15 s timeout, and a non-lock wait cannot produce a false green
+// either, since the settle check below throws rather than passing.
 //
 // If the replace finishes before it ever blocks, the interleaving this test exists to create did not
 // happen. That is a failure, not a silent pass.
