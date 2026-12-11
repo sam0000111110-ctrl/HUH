@@ -1124,6 +1124,7 @@
     <string name="vm_daily_missions_reward">Bravo ! Vous avez reçu +50 points pour les missions d\'interaction du jour 🏆</string>
     <string name="vm_daily_missions_min_points">Réunissez au moins 100 points d\'interaction pour recevoir la récompense du jour 🎯</string>
     <string name="vm_profile_updated">Profil et photo mis à jour ✅</string>
+    <string name="vm_profile_save_failed">Impossible d\'enregistrer votre profil. Vérifiez votre connexion et réessayez.</string>
     <string name="vm_match_connect_failed">Impossible de joindre le serveur de mise en relation. Vérifiez votre connexion et réessayez.</string>
     <string name="vm_reconnecting">Reconnexion...</string>
     <string name="vm_stream_reconnecting">Rétablissement de la connexion au direct...</string>

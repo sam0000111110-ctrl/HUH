@@ -1124,6 +1124,7 @@
     <string name="vm_daily_missions_reward">Glückwunsch! Du hast +50 Punkte für die heutigen Interaktionsmissionen erhalten 🏆</string>
     <string name="vm_daily_missions_min_points">Sammle mindestens 100 Interaktionspunkte, um die Tagesbelohnung zu erhalten 🎯</string>
     <string name="vm_profile_updated">Profil und Foto aktualisiert ✅</string>
+    <string name="vm_profile_save_failed">Profil konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="vm_match_connect_failed">Der Matching-Server war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="vm_reconnecting">Verbindung wird wiederhergestellt...</string>
     <string name="vm_stream_reconnecting">Stream-Verbindung wird wiederhergestellt...</string>

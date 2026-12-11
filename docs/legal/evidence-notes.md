@@ -19,7 +19,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | Paid media withheld until paid, then copied to the buyer | `storage.rules:66-67` (nobody reads `paid_media/` from a client), `backend/src/paidMediaDelivery.js:22` (`DELIVERED_MEDIA_PREFIX`), `backend/src/paidMediaDelivery.js:482` (`deliverPaidMediaToChat`), `storage.rules:89-92` (buyer and seller read, nobody writes) |
 | Stream chat and gifts | `firestore.rules:567-594` (`streams` and the messages under them), `backend/migrations/008_gift_catalog_and_ranks.sql:26` (`gift_events`) |
 | One camera frame every 45 seconds while live | `app/src/main/java/com/example/util/StreamModerationSampler.kt:37` (`intervalMs = 45_000L`), `backend/src/server.js:2060` (`POST /api/moderation/samples`) |
-| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28` (`hasAccepted`) and `:31` (`recordAccepted`), `app/src/main/res/values-en/strings.xml:1662` (`live_moderation_disclosure`, the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
+| The broadcaster is told and must agree first | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28` (`hasAccepted`) and `:31` (`recordAccepted`), `app/src/main/res/values-en/strings.xml:1663` (`live_moderation_disclosure`, the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
 | Only the result of a check is kept, not the image | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25` (`moderation_samples` has no image column) |
 | Call records | `backend/migrations/001_initial_schema.sql:139` (`call_sessions`), `backend/src/callEngine.js` |
 | Calls and streams are not recorded | no recording or egress code exists in `backend/src` (the only mention is the note at `backend/src/moderationService.js:62` that a server-side frame would need it); media is carried by LiveKit (`backend/src/livekitJwt.js:17`, `app/src/main/java/com/example/calls/CallLiveKitEngine.kt`) |
@@ -62,7 +62,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | No cash-out: withdrawals and agencies off | `backend/src/server.js:177` (`payoutsEnabled`) and `:184` (`agenciesEnabled`) default false, `:223` (`/api/payouts/request` in the money-route list) and `:1770-1771` (the handler refuses while off) |
 | A banned account cannot spend | `backend/src/ledgerStore.js:545` (`assertAccountActive`), reached through `:2065` (`assertUserCanOperate`, the wallet path at `backend/src/routes/wallet.js:257`), and on the call and match paths at `backend/src/server.js:2908-2910` (`/api/calls/initiate`) and `:2412` (`/api/match/join`) |
 | The stream can be ended automatically by the check | `backend/src/moderationService.js:121` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js:514` (`shouldTerminateStream`), `backend/src/server.js:2092-2130` (the sample route and its answer, `shouldTerminateStream` at 2127) |
-| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28`, `app/src/main/res/values-en/strings.xml:1662` |
+| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28`, `app/src/main/res/values-en/strings.xml:1663` |
 | Features that ship off | `backend/src/server.js:175` (`resolveFeatureFlags`) |
 
 ## Account deletion page
@@ -85,7 +85,7 @@ Each row's evidence is in the Privacy Policy table above. Two rows deserve their
 
 | Row | Evidence |
 |---|---|
-| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:28`, `app/src/main/res/values/strings.xml:1663` (`live_moderation_disclosure`) |
+| Videos: one frame every 45 seconds, notice accepted first | `StreamModerationSampler.kt:37`, `:71`, `ModerationDisclosure.kt:28`, `app/src/main/res/values/strings.xml:1664` (`live_moderation_disclosure`) |
 | Which provider receives the frame | `backend/src/moderationService.js:329` (`resolveModerationProvider`), `:147` (Google Cloud Vision endpoint), the Sightengine and OpenAI providers in the same file |
 | LiveKit is a processor, not a third party | `https://livekit.com/legal/data-processing-addendum` (fetched 10 Dec 2026; page last updated 24 Nov 2026), section 2.2(a): "Customer is a Controller and appoints LiveKit as a Processor on behalf of Customer to process Customer Content." |
 | LiveKit keeps no call or stream media | same addendum, Schedule 1, the User Content row: "Deleted after delivery, except where required by law, or where Customer enables recording or logging."; `https://livekit.com/security/overview` (fetched 10 Dec 2026): "Media is not persisted on LiveKit servers; it is decrypted in memory to perform forwarding and any opt-in server-side processing (recording, transcription) and then discarded."; no egress or recording code exists in `backend/src` |
