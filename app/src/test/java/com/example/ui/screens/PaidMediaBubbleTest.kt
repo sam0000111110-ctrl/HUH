@@ -73,4 +73,57 @@ class PaidMediaBubbleTest {
         render(message(null))
         composeTestRule.onNodeWithTag("pchat_paid_image_placeholder").assertIsDisplayed()
     }
+
+    // The seller deleted the paid file: the bubble shows the removed box, and what it offers under
+    // that box is the question. Rendered through the real bubble with both callbacks supplied, so a
+    // missing node means the bubble chose not to offer it, not that the test forgot to wire it.
+    private fun unlockedMessage() = PrivateChatMessage(
+        id = "m_gone",
+        senderId = "seller_uid",
+        mediaUri = deliveredUri,
+        mediaKind = "image",
+        mediaPriceCoins = 50,
+        isUnlocked = true
+    )
+
+    private fun renderWithActions(msg: PrivateChatMessage, mediaGone: Boolean) {
+        composeTestRule.setContent {
+            AyerTheme {
+                ChatMessageBubble(
+                    message = msg,
+                    currentUserUid = "buyer_uid",
+                    paidMediaEnabled = true,
+                    onUnlock = { _, _ -> },
+                    onReportMedia = { },
+                    onRequestRefund = { },
+                    mediaGone = mediaGone
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun aDeletedFileOffersNoReportAffordance() {
+        // Reporting is for something the buyer can see and that is still up. Under the removed box
+        // there is nothing to report, so the line must not be there.
+        renderWithActions(unlockedMessage(), mediaGone = true)
+        composeTestRule.onNodeWithTag("pchat_report_media").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPresentFileStillOffersTheReportAffordance() {
+        // The control: the same message with the file still there does offer it, which is what makes
+        // the assertion above able to fail rather than trivially passing.
+        renderWithActions(unlockedMessage(), mediaGone = false)
+        composeTestRule.onNodeWithTag("pchat_report_media").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDeletedFileStillOffersTheRefund() {
+        // The line that must stay: the buyer paid for content they can no longer see, and this is the
+        // only path to their coins back.
+        renderWithActions(unlockedMessage(), mediaGone = true)
+        composeTestRule.onNodeWithTag("pchat_request_refund").assertIsDisplayed()
+    }
 }
