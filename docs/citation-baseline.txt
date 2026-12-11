@@ -11,5 +11,3 @@
 # (`// H30. This used to build a LiveStreamRoom` satisfying a LiveStreamRoom citation), and the test
 # that holds that shut reddened. They stay here, labelled, rather than being re-pointed at code the
 # sentence is not about.
-docs/FINDINGS_INDEX.md|CallRecoveryLadder.kt:14-26|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder
-docs/FINDINGS_INDEX.md|app/src/main/java/com/example/calls/CallRecoveryLadder.kt:14-26|CallRecoveryRuntime,RECOVERY_EXHAUSTED,maxAttempts,noteFailure,recoveryLadder

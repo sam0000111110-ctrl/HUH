@@ -196,6 +196,27 @@ test('a prose parenthetical stops the search, even for a symbol written beside t
   assert.doesNotMatch(stderr, /`alpha` is not in src\/b\.js/);
 });
 
+test('the resolver proposes the re-point the seed would excuse, proved on a fixture', () => {
+  // This is the non-vacuity half of the seed test below, moved off the tree on purpose: the tree's
+  // count of provable moves falls as the docs pass repairs citations, and a guard that goes red for
+  // that reason punishes the work. On this fixture the resolver always has exactly one move -
+  // `doTheThing` is on line 10 and the doc cites line 8 - so a resolver that stopped proposing
+  // anything still reddens here, and a run that proposes the wrong address reddens on the values.
+  const root = fixture();
+  const { code, stdout, stderr } = run(root, ['--fix-symbols']);
+  assert.equal(code, 0, `${stdout}${stderr}`);
+  const proposed = `${stdout}${stderr}`
+    .split('\n')
+    .map((line) => line.match(/^(docs\/\S+?):\d+\s+(\S+)\s+->\s+(\S+)\s+`([^`]+)`/))
+    .filter(Boolean);
+  assert.equal(proposed.length, 1, `one provable move: ${stdout}${stderr}`);
+  const [, doc, cited, to, symbol] = proposed[0];
+  assert.equal(doc, 'docs/note.md');
+  assert.equal(cited, ':8');
+  assert.equal(to, ':10');
+  assert.equal(symbol, 'doTheThing');
+});
+
 test('the seed accounts for every move the resolver can prove, and --fix --dry-run writes nothing', () => {
   // The seed's job is to freeze the debt, not to hide it: any address the resolver can prove wrong
   // must already be a key. And a dry run must leave every doc byte-identical, or a test that checks
@@ -234,9 +255,11 @@ test('the seed accounts for every move the resolver can prove, and --fix --dry-r
     .filter(Boolean);
   // A continuation's key carries the row's full address while the proposal prints the bare `:NNN`,
   // so the seed excuses it under the longer form: match on the suffix.
-  // A vacuous pass would be a resolver that proposes nothing, so the count has to be non-zero: on
-  // this tree it proposes 11, and every one of them is a key the seed already excuses.
-  assert.ok(proposed.length > 0, 'the resolver should still propose the re-points the seed excuses');
+  // The non-vacuity half of this test moved to the fixture below. It used to assert that
+  // `--fix-symbols` proposes more than zero moves on this tree, with a count of 11 taken when the
+  // seed held that many provable ones - a number the docs pass drives to zero by design, so the
+  // guard reddened as the debt was paid off. A fixture cannot go stale: `doTheThing` is always one
+  // line below the address the doc cites there, so the resolver always has one move to propose.
   const keys = [...seed].map((key) => key.split('|'));
   for (const [, doc, cited, , symbol] of proposed) {
     const excused = keys.some(([d, address, sym]) => d === doc && sym === symbol && (address === cited || address.endsWith(cited)));
