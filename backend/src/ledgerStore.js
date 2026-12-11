@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { resolveVerifiedContact } from './contactVerification.js'; import { normalizeAdminRole } from './authMiddleware.js'; import { ADMIN_PERMISSIONS as ADMIN_PERMISSION_NAMES, SUPER_ADMIN_EXCLUDED_PERMISSIONS, normalizeAdminPermissions, resolveAdminPermissions } from './authMiddleware.js'; const ADMIN_ROLES_WRITE_PERMISSION_NAME = ADMIN_PERMISSION_NAMES.ADMIN_ROLES_WRITE; // one line on purpose: a line of its own shifts every doc citation below it, and this file is cited by address
+import { resolveVerifiedContact } from './contactVerification.js'; import { normalizeAdminRole } from './authMiddleware.js'; import { ADMIN_PERMISSIONS as ADMIN_PERMISSION_NAMES, SUPER_ADMIN_EXCLUDED_PERMISSIONS, adminRolePresets, normalizeAdminPermissions, resolveAdminPermissions } from './authMiddleware.js'; const ADMIN_ROLES_WRITE_PERMISSION_NAME = ADMIN_PERMISSION_NAMES.ADMIN_ROLES_WRITE; // one line on purpose: a line of its own shifts every doc citation below it, and this file is cited by address
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12954,4 +12954,55 @@ PostgresLedgerStore.prototype.adminSetUserPermissions = async function adminSetU
     );
     return { user: this._mapUser(res.rows[0]), previous, next };
   });
+};
+
+// The backfill that makes `admin_permissions` never NULL for an admin, so a rule can read the array
+// and nothing else instead of carrying a fourth copy of the role matrix.
+//
+// Idempotent by construction: it only touches rows whose list is NULL, so a second run updates
+// nothing. A row whose role has no preset is reported rather than guessed at - that is the case the
+// caller has to see, because it is the one where a silent skip would leave a rule reading NULL.
+MemoryLedgerStore.prototype.backfillAdminPermissions = function backfillAdminPermissions() {
+  return this._withLock(() => {
+    const presets = adminRolePresets();
+    const byRole = {};
+    const unresolved = [];
+    for (const user of this.users.values()) {
+      if (!user) continue;
+      const role = String(user.adminRole || 'NONE').toUpperCase();
+      if (role === 'NONE') continue;
+      if (Array.isArray(user.adminPermissions)) continue;
+      const preset = presets[role];
+      if (!preset) {
+        unresolved.push({ uid: user.uid, adminRole: role });
+        continue;
+      }
+      user.adminPermissions = [...preset];
+      user.updatedAtMs = this.now();
+      byRole[role] = (byRole[role] || 0) + 1;
+    }
+    return { byRole, unresolved, updated: Object.values(byRole).reduce((n, count) => n + count, 0) };
+  });
+};
+
+// The body below is a mirror of the memory store's, written in SQL, and it is exercised only by the
+// wp3 parity harness - no local test runs it. Read it as a transcription, not as verified behaviour.
+PostgresLedgerStore.prototype.backfillAdminPermissions = async function backfillAdminPermissions() {
+  const presets = adminRolePresets();
+  const byRole = {};
+  let updated = 0;
+  for (const [role, permissions] of Object.entries(presets)) {
+    // `IS NULL` is the whole idempotency: a row that already carries a list - a preset or an edited
+    // one - is never rewritten, so running this twice is running it once.
+    const res = await this.pool.query(
+      'UPDATE users SET admin_permissions = $2, updated_at = NOW() WHERE admin_role = $1 AND admin_permissions IS NULL',
+      [role, permissions]
+    );
+    byRole[role] = res.rowCount || 0;
+    updated += res.rowCount || 0;
+  }
+  const left = await this.pool.query(
+    `SELECT uid, admin_role FROM users WHERE COALESCE(admin_role, 'NONE') <> 'NONE' AND admin_permissions IS NULL`
+  );
+  return { byRole, updated, unresolved: left.rows.map((row) => ({ uid: row.uid, adminRole: row.admin_role })) };
 };
