@@ -53,6 +53,35 @@ class PaidMediaChargedLedgerTest {
         assertEquals(listOf(entry("chat_1", "still_here")), pruned)
     }
 
+    /**
+     * A key in the map is not a load, and this is the path that proves it: FirestoreChatService.kt:923
+     * emits the message list the delivery-failure listener holds, which is empty until the message
+     * listener has answered. The chat that holds the debt gets a key with nothing in it, and the debt
+     * has to survive that emission.
+     */
+    @Test
+    fun `a debt survives the empty list the delivery-failure listener emits first`() {
+        val entries = listOf(entry("chat_1", "m1"))
+        val loaded = PaidMediaChargedLedger.loadedForPrune("chat_1", isReady = false, messageIds = emptySet())
+        assertEquals(entries, PaidMediaChargedLedger.prune(entries, loaded))
+    }
+
+    @Test
+    fun `with no chat open nothing is loaded`() {
+        assertEquals(
+            emptyMap<String, Set<String>>(),
+            PaidMediaChargedLedger.loadedForPrune(null, isReady = true, messageIds = setOf("m1"))
+        )
+    }
+
+    /** The gate above must not switch the prune off: a chat whose snapshot has arrived still drops its own debt. */
+    @Test
+    fun `a ready chat with an empty list still drops its own debt`() {
+        val entries = listOf(entry("chat_1", "m1"), entry("chat_2", "m2"))
+        val loaded = PaidMediaChargedLedger.loadedForPrune("chat_1", isReady = true, messageIds = emptySet())
+        assertEquals(listOf(entry("chat_2", "m2")), PaidMediaChargedLedger.prune(entries, loaded))
+    }
+
     @Test
     fun `removing drops the delivered entry and leaves the others`() {
         val entries = listOf(entry("chat_1", "m1"), entry("chat_2", "m2"))

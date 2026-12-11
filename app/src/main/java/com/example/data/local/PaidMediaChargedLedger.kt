@@ -54,6 +54,24 @@ object PaidMediaChargedLedger {
             entry.messageId in loaded
         }.takeLast(MAX_IDS)
 
+    /**
+     * The chats a prune may judge: the one chat whose own snapshot has arrived, and nothing else.
+     *
+     * A key in the loaded map is not proof that a chat's messages are loaded. The map takes a key
+     * from whichever of the chat's two listeners answers first, and the delivery-failure listener
+     * answers with the message list it holds - empty until the message listener has answered. It
+     * takes one from writers that are no load at all, too: the call-log append and the translate
+     * reply both build it from an empty list. Pruning against either drops every debt in that chat
+     * at the moment the buyer opens it to claim the refund, which is the loss this record exists to
+     * prevent, so readiness is decided here and not by the shape of the map.
+     */
+    fun loadedForPrune(
+        activeChatId: String?,
+        isReady: Boolean,
+        messageIds: Set<String>
+    ): Map<String, Set<String>> =
+        if (!isReady || activeChatId.isNullOrBlank()) emptyMap() else mapOf(activeChatId to messageIds)
+
     /** The message ids alone, which is what the bubble asks about. */
     fun messageIds(entries: List<Entry>): Set<String> = entries.map { it.messageId }.toSet()
 
