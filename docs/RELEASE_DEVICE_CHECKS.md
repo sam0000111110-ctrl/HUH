@@ -158,7 +158,7 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 
 | # | Screen | Do | Expect |
 |---|---|---|---|
-| 59 | Incoming call, two phones | Place a call and let it ring. From the caller side, tap call again so the invite repeats | The ringtone does not restart, and a locked device does not bring the incoming-call screen forward a second time. In code the re-alert is suppressed by `setOnlyAlertOnce` (`app/src/main/java/com/example/util/AyerNotificationManager.kt:407`) and pinned by a Robolectric test; this row is the device proof it does not have yet (H243) |
+| 61 | Incoming call, two phones | Place a call and let it ring. From the caller side, tap call again so the invite repeats | The ringtone does not restart, and a locked device does not bring the incoming-call screen forward a second time. In code the re-alert is suppressed by `setOnlyAlertOnce` (`app/src/main/java/com/example/util/AyerNotificationManager.kt:407`) and pinned by a Robolectric test; this row is the device proof it does not have yet (H243) |
 
 ## What this list does not cover
 
