@@ -577,7 +577,7 @@ fun ChatMessageBubble(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "إبلاغ 🚩",
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = com.example.ui.theme.BubbleSecondaryText.onBubble(message.bgColorHex),
                         fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.End)
@@ -592,7 +592,7 @@ fun ChatMessageBubble(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.pchat_request_refund),
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = com.example.ui.theme.BubbleSecondaryText.onBubble(message.bgColorHex),
                         fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.End)
@@ -615,7 +615,7 @@ fun ChatMessageBubble(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.pchat_delivery_failed),
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = com.example.ui.theme.BubbleSecondaryText.onBubble(message.bgColorHex),
                         fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.End)
