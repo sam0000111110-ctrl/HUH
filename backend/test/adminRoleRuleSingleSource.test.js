@@ -87,6 +87,9 @@ test('the admin role write path accepts every role the auth middleware names', a
   // INVALID_ADMIN_ROLE. Driving the real method is what makes that refusal visible.
   const store = new MemoryLedgerStore({ nowProvider: () => 1_760_000_000_000 });
   store._ensureUserSync({ uid: 'u_reviewer' }).user;
+  // A role change names an account that exists, so the target is created here the way the console
+  // would have it: read first, then written.
+  for (const role of Object.values(ADMIN_ROLES)) store._ensureUserSync({ uid: `u_target_${role.toLowerCase()}` });
   for (const role of Object.values(ADMIN_ROLES)) {
     await assert.doesNotReject(
       () =>

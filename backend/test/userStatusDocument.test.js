@@ -219,6 +219,8 @@ test('the Postgres store lists account statuses', {
     pool = new pg.Pool({ connectionString: freshUrl.toString(), max: 4 });
     await runMigrations(pool);
     const store = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test', BANK_ENCRYPTION_KEY: 'k'.repeat(32) } });
+    // admin_1 is created first: a role change names an account that exists and no longer mints one.
+    await store.ensureUser({ uid: 'admin_1', displayName: 'admin_1' });
     await store.adminSetUserRolesAndCommission({ reviewerUid: 'admin_a', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'admin_1', isAdmin: true, adminRole: 'SUPER_ADMIN' });
     for (const [uid, status] of [['u_active', 'ACTIVE'], ['u_susp', 'SUSPENDED'], ['u_ban', 'BANNED']]) {
       await store.setUserStatus({ reviewerUid: 'admin_1', targetUid: uid, status });
