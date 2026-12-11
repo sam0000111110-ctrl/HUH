@@ -29,7 +29,7 @@ The split below is not documentation by memory: it is enforced at boot by `valid
 | `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (`backend/src/hardening.js:138`) |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Service account JSON for Play verification | Must be non-empty |
 
-One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, or `OPENAI_API_KEY`, unless you set `MODERATION_PROVIDER=heuristic_local` to accept keyword-only moderation out loud (`backend/src/hardening.js:143-151`). Without either, every image sample comes back CLEAN, which is a silent no-op in front of the content Play reviews.
+One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, or `OPENAI_API_KEY`, unless you set `MODERATION_PROVIDER=heuristic_local` to accept keyword-only moderation out loud (`backend/src/hardening.js:143-151`). Without either, every image sample comes back CLEAN, which is a silent no-op in front of the content Play reviews. This key scores live-stream frames: it does not touch a private chat image or a paid one, which are scored only when `CHAT_MEDIA_MODERATION_ENABLED` is on, and that ships off (`docs/PRODUCTION_READINESS.md` item 10).
 
 ### 1b. Must stay off in production (`validateProductionEnv`, `backend/src/hardening.js:125-165`)
 
