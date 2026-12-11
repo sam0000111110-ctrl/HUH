@@ -1753,5 +1753,6 @@
          listed in docs/STRINGS_NEEDING_NATIVE_REVIEW.md until a native speaker has read them, which
          is the decision this string used to carry as `translatable="false"`. values-en still wins
          on an English device. -->
+    <string name="vm_paid_video_moderation_on">بيع الفيديو المدفوع متوقف حالياً وقت تشغيل فحص المحتوى، فمش هينفع ترفع فيديو للبيع دلوقتي.</string>
     <string name="pchat_delivery_failed">تعذّر إيصال هذا الملف.</string>
 </resources>

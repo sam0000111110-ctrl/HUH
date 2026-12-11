@@ -73,9 +73,11 @@ async function setup({ flag = null, docs = null, sizes = null, unlockProgress = 
   const objects = new Map(Object.entries(objectSizes).map(([path, size], i) => [path, { generation: String(10 + i), md5Hash: `md5-${i}`, size }]));
   const deliveries = [];
   const providerCalls = [];
+  const faults = { throwOnUnlockRead: false };
   const bridge = {
     store,
     async getDocument({ path }) {
+      if (faults.throwOnUnlockRead && String(path).includes('/unlocks/')) throw new Error('firestore unavailable');
       const d = store.get(path);
       return d ? { configured: true, exists: true, fields: { ...d } } : { configured: true, exists: false, fields: {} };
     },
@@ -152,7 +154,7 @@ async function setup({ flag = null, docs = null, sizes = null, unlockProgress = 
     body: JSON.stringify(body)
   });
   return {
-    store, deliveries, providerCalls, ledger,
+    store, deliveries, providerCalls, ledger, faults,
     verify: (messageId = MSG) => post('/api/chat/media-verify', 'u:seller', { chatId: CHAT, messageId }),
     unlock: (messageId = MSG, stage) => post('/api/paid-media/unlock', 'u:buyerA', { chatId: CHAT, messageId, ...(stage ? { stage } : {}) }),
     balance: async () => (await (await getLedger()).getWalletSummary('buyerA', 1)).wallet.pointsBalance,
@@ -225,6 +227,23 @@ test('with the flag on a video purchase that already started is finished, not st
     assert.equal(res.status, 200, JSON.stringify(body));
     assert.equal(await s.balance(), before - STAGE_2, 'the next stage is charged');
     assert.equal(s.deliveries.length, 1, 'and delivered');
+  } finally {
+    await s.close();
+  }
+});
+
+test('with the flag on a progress read that throws refuses the purchase instead of failing it', async () => {
+  // The in-flight check is a read on a money path. If it throws, the buyer must be refused as an
+  // unmoderated video, not handed a 500: null means no stages paid, which is the safe side.
+  const s = await setup({ flag: 'true' });
+  try {
+    s.faults.throwOnUnlockRead = true;
+    const before = await s.balance();
+    const res = await s.unlock(MSG, 1);
+    const body = await res.json();
+    assert.equal(res.status, 409, JSON.stringify(body));
+    assert.equal(body.error, 'PAID_VIDEO_NOT_MODERATED');
+    assert.equal(await s.balance(), before, 'nothing is charged');
   } finally {
     await s.close();
   }
