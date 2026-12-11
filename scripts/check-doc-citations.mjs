@@ -368,6 +368,16 @@ function wasDeleted(cited) {
 const FILE_LIKE = /\.(kts|kt|java|js|mjs|cjs|ts|py|json|rules|yml|yaml|sh|md|xml|sql|pro)$/;
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+// SQL keywords are not symbols. A parenthetical that names `UPDATE` and `WHERE` is describing the
+// statement the address is in, and reading those two as two competing symbols refused the citation
+// for a reason that had nothing to do with the code - the guard on `admin_role` was on the very
+// lines it pointed at. Dropping them from the candidate set leaves such a parenthetical naming
+// nothing, which is the same state as a prose parenthetical: the citation is reported and not
+// checked, rather than failed for naming two things it never meant to name.
+const SQL_KEYWORDS = new Set(['UPDATE', 'WHERE', 'SELECT', 'FROM', 'INSERT', 'DELETE', 'SET', 'JOIN', 'ON', 'AND', 'OR']);
+const isSqlKeyword = (token) => SQL_KEYWORDS.has(token.toUpperCase());
+
+
 // What a row names, split by whether it can be evidence about the file it cites:
 //   identifiers   - a name that is not a path, not a quoted literal and not a sentence fragment.
 //   pathSegments  - what is left of a backticked path or literal. `backend/src/routes/wallet.js:267`
@@ -1009,7 +1019,9 @@ function linesCarrying(file, wanted, includeComments = false) {
 // inherit the line's last symbol. More than one identifier in the chosen parenthetical is a refusal,
 // not a pick: choosing among them is how `users` answered for an address that was about `sUpd`.
 function subjectFor(line, start, end) {
-  const idents = (chunk) => [...chunk.matchAll(BACKTICKED)].map((m) => m[1].trim()).filter((t) => IDENTIFIER.test(t));
+  const idents = (chunk) => [...chunk.matchAll(BACKTICKED)]
+    .map((m) => m[1].trim())
+    .filter((t) => IDENTIFIER.test(t) && !isSqlKeyword(t));
   // The address is nearly always written inside backticks, so `end` points at the closing backtick
   // and a `/^\s*\(/` test on it sees a backtick, not a parenthesis. The parenthetical that names
   // this citation's own symbol was therefore invisible, and the rule fell through to the nearest

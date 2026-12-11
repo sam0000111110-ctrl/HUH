@@ -196,6 +196,31 @@ test('a prose parenthetical stops the search, even for a symbol written beside t
   assert.doesNotMatch(stderr, /`alpha` is not in src\/b\.js/);
 });
 
+test('a parenthetical that names a symbol and a SQL keyword resolves to the symbol', () => {
+  // `UPDATE` is the statement the address sits in, not a second symbol. Before the keyword filter
+  // this parenthetical named three identifiers, so the rule refused to choose and excused the
+  // citation; the fix is that the one real name is the subject and the keywords are prose.
+  const root = fixture();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'),
+    'The guard is in `doTheThing` (`src/thing.js:10`, the `UPDATE` branch and its `WHERE`).\n');
+  const { code, stdout, stderr } = run(root, ['--check-symbols']);
+  assert.equal(code, 0, `${stdout}${stderr}`);
+  assert.doesNotMatch(stderr, /refused/);
+  assert.match(`${stdout}${stderr}`, /1 of 1 citations name a symbol/);
+});
+
+test('a parenthetical that names only SQL keywords names nothing, and is not a refusal', () => {
+  // The DEPLOY_RUNBOOK shape: the address is described by the statement it is in. Naming nothing is
+  // the prose-parenthetical state - reported, not checked - and it must not fail as if the two
+  // keywords were two competing symbols.
+  const root = fixture();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'),
+    'The guard on the update (`src/thing.js:10`, the `UPDATE`\'s `WHERE`) and `doTheThing` is the function.\n');
+  const { code, stdout, stderr } = run(root, ['--check-symbols']);
+  assert.equal(code, 0, `${stdout}${stderr}`);
+  assert.doesNotMatch(stderr, /refused/);
+});
+
 test('the resolver proposes the re-point the seed would excuse, proved on a fixture', () => {
   // This is the non-vacuity half of the seed test below, moved off the tree on purpose: the tree's
   // count of provable moves falls as the docs pass repairs citations, and a guard that goes red for
