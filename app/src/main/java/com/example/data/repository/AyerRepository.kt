@@ -691,7 +691,7 @@ open class AyerRepository(
                 age = remoteDoc.age,
                 country = remoteDoc.country,
                 countryCode = remoteDoc.countryCode,
-                gender = remoteDoc.gender.orEmpty(),
+                gender = remoteDoc.gender ?: localExisting?.gender.orEmpty(),
                 pointsBalance = remoteDoc.pointsBalance,
                 totalAccumulatedPoints = remoteDoc.totalAccumulatedPoints,
                 totalPointsSpent = remoteDoc.totalPointsSpent,
