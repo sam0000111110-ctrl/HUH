@@ -48,10 +48,13 @@ class BubbleNamedColoursTest {
 
   @Test
   fun `the table is the whole name table and holds nothing the platform rejects`() {
+    val size = BubbleSecondaryText.NAMED_BUBBLE_COLOURS.size
     assertEquals(
-      "the platform's name table has 23 entries; if it has gained one, add it to the table",
+      "the table holds $size names and the platform's name table holds 23: if the platform has " +
+        "gained one, add it to BubbleSecondaryText.NAMED_BUBBLE_COLOURS; if the table has gained one " +
+        "the platform does not accept, take it out",
       23,
-      BubbleSecondaryText.NAMED_BUBBLE_COLOURS.size
+      size
     )
     for (word in listOf("transparent", "none", "grey50", "")) {
       assertTrue(
