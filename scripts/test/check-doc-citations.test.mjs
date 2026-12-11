@@ -639,3 +639,29 @@ test('--fix does not claim every range was left to a human when its own resolver
   assert.match(stderr, /without --base there is no diff to follow/);
   assert.doesNotMatch(stderr, /every range was left to a human/);
 });
+
+// An unlocatable citation used to fail the gate but never reach the failure list `--fix` iterates,
+// so `--fix` exited 0 on a document it had not fixed. The exit code was computed from what the tool
+// managed to check, not from what the document needs.
+test('--fix exits 1 on an address outside the file instead of reporting success', () => {
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:99`).\n' } });
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /--fix: 0 repaired, 1 refused/);
+  assert.match(stderr, /not repaired: the address is outside src\/thing\.js/);
+});
+
+test('--fix exits 1 on a citation whose path does not resolve', () => {
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/nowhere.js:1`).\n' } });
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /not repaired: the cited path does not resolve/);
+});
+
+test('--fix exits 1 on a citation to a blank line', () => {
+  const withBlank = `${Array.from({ length: 8 }, (_, i) => `// filler ${i + 1}`).join('\n')}\n\nexport function doTheThing() {}\n`;
+  const root = fixture({ files: { 'src/thing.js': withBlank }, docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:9`).\n' } });
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /not repaired: src\/thing\.js:9 is a blank line/);
+});
