@@ -3753,7 +3753,7 @@ export class MemoryLedgerStore {
     const existingStatus = String(existing.status || '').toUpperCase();
     if (existingStatus === 'PENDING_REVIEW') {
       throw new CallEngineError('AGE_VERIFICATION_PENDING', 'يوجد طلب تحقق قيد المراجعة بالفعل.', 409, {
-        submittedAtMs: Number(existing.submittedAtMs || 0)
+        submittedAtMs: existing.submittedAtMs == null ? null : Number(existing.submittedAtMs)
       });
     }
     if (existingStatus === 'APPROVED') {
