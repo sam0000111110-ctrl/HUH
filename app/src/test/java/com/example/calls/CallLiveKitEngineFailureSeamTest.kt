@@ -153,8 +153,8 @@ class CallLiveKitEngineFailureSeamTest {
 
     @Test
     fun theShippedRulesForwardEveryFactoryToTheRule() {
-        // The seam is only as good as its default: a mis-wired forward (hasRejoin landing in the
-        // serverEndedReason slot, say) would compile and leave every call site above green.
+        // The seam is only as good as its default: a forward that drops hasRejoin, or passes a
+        // constant in its place, compiles and leaves every call site above green.
         assertEquals(
             LiveConnectionRules.joinFailed("boom", true),
             LiveCallStateRules.joinFailed("boom", true)
