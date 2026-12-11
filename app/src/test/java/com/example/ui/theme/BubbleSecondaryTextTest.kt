@@ -173,23 +173,10 @@ class BubbleSecondaryTextTest {
 
   @Test
   fun `a colour name is read the way the platform table reads it, and transparent is not one`() {
-    // sColorNameMap in AOSP graphics/java/android/graphics/Color.java. If the platform ever gains a
-    // name, this map is where the gap shows.
-    val names = mapOf(
-      "black" to 0xFF000000L, "darkgray" to 0xFF444444L, "darkgrey" to 0xFF444444L,
-      "gray" to 0xFF888888L, "grey" to 0xFF888888L, "lightgray" to 0xFFCCCCCCL,
-      "lightgrey" to 0xFFCCCCCCL, "white" to 0xFFFFFFFFL, "red" to 0xFFFF0000L,
-      "green" to 0xFF00FF00L, "blue" to 0xFF0000FFL, "yellow" to 0xFFFFFF00L,
-      "cyan" to 0xFF00FFFFL, "aqua" to 0xFF00FFFFL, "magenta" to 0xFFFF00FFL,
-      "fuchsia" to 0xFFFF00FFL, "lime" to 0xFF00FF00L, "maroon" to 0xFF800000L,
-      "navy" to 0xFF000080L, "olive" to 0xFF808000L, "purple" to 0xFF800080L,
-      "silver" to 0xFFC0C0C0L, "teal" to 0xFF008080L
-    )
-    assertEquals(23, names.size)
-    for ((name, argb) in names) {
-      assertEquals("name $name", Color(argb), BubbleSecondaryText.bubbleColor(name))
-      assertEquals("name $name upper", Color(argb), BubbleSecondaryText.bubbleColor(name.uppercase()))
-    }
+    // The 23 values are no longer transcribed here: BubbleNamedColoursTest walks
+    // BubbleSecondaryText.NAMED_BUBBLE_COLOURS and checks each one against
+    // android.graphics.Color.parseColor, so a wrong value can only exist in the production table.
+    // What is left needs no table - a word the platform refuses, and the ink "white" gets.
     assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("transparent"))
     // "white" is drawn white, so the ink has to be black, not white: this is the case a parser that
     // only understood hex would have got wrong in the invisible direction.
