@@ -163,12 +163,20 @@ class CallLiveKitEngineFailureSeamTest {
             LiveConnectionRules.disconnected("boom", "ended", true),
             LiveCallStateRules.disconnected("boom", "ended", true)
         )
-        // The discriminating input: with a server-ended reason the rule's canRetry is false
-        // whichever way hasRejoin went, so a forward that dropped or hard-coded it would still
-        // match above. Here canRetry is true, and only a forward that passes hasRejoin gets it.
+        // Three inputs on this factory, because one is not enough and two leave a hole. With a
+        // server-ended reason canRetry is false whichever way hasRejoin went, so the comparison
+        // above passes for a forward that drops it, hard-codes true or hard-codes false. The two
+        // below are the pair that separates those: canRetry is true only when hasRejoin is, so a
+        // dropped or hard-coded hasRejoin fails one of them whichever constant it picks.
+        // A fourth input that differs in neither hasRejoin nor serverEndedReason discriminates
+        // nothing; add one only if it separates a forward these three do not.
         assertEquals(
             LiveConnectionRules.disconnected(null, null, true),
             LiveCallStateRules.disconnected(null, null, true)
+        )
+        assertEquals(
+            LiveConnectionRules.disconnected(null, null, false),
+            LiveCallStateRules.disconnected(null, null, false)
         )
         assertEquals(
             LiveConnectionRules.connectTimedOut(true),
