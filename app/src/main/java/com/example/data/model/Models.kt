@@ -560,7 +560,7 @@ enum class ProfileVisibilityOption(val title: String, val desc: String) {
 enum class DirectMessagePermission(val title: String, val desc: String) {
     EVERYONE("الجميع", "يمكن لأي مستخدم إرسال رسائل خاصة لك"),
     FRIENDS_ONLY("الأصدقاء فقط", "الرسائل الخاصة مسموحة للأصدقاء المضافين فقط"),
-    VERIFIED_VIP_ONLY("الموثقين والـ VIP فقط", "يُسمح فقط للحسابات الموثقة 18+ ومشتري باقات VIP"),
+    VERIFIED_VIP_ONLY("الموثقين 18+ فقط", "يُسمح فقط للحسابات الموثقة 18+"),
     NOBODY("إيقاف الرسائل الخاصة", "لا يمكن لأي شخص إرسال رسائل خاصة");
 
     companion object {

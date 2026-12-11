@@ -1579,8 +1579,8 @@
     <string name="dm_everyone_desc">Any user can send you a private message</string>
     <string name="dm_friends_title">Friends only</string>
     <string name="dm_friends_desc">Private messages are allowed from added friends only</string>
-    <string name="dm_verified_vip_title">Verified and VIP only</string>
-    <string name="dm_verified_vip_desc">Only verified 18+ accounts and VIP package buyers are allowed</string>
+    <string name="dm_verified_vip_title">Verified 18+ only</string>
+    <string name="dm_verified_vip_desc">Only verified 18+ accounts are allowed</string>
     <string name="dm_nobody_title">Private messages off</string>
     <string name="dm_nobody_desc">Nobody can send you a private message</string>
     <string name="match_chat_video">Video</string>

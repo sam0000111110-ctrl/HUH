@@ -1579,8 +1579,8 @@
     <string name="dm_everyone_desc">Her kullanıcı sana özel mesaj gönderebilir</string>
     <string name="dm_friends_title">Yalnızca arkadaşlar</string>
     <string name="dm_friends_desc">Özel mesajlara yalnızca eklenen arkadaşlar izinli</string>
-    <string name="dm_verified_vip_title">Yalnızca doğrulanmış ve VIP</string>
-    <string name="dm_verified_vip_desc">Yalnızca doğrulanmış 18+ hesaplar ve VIP paket alanlar</string>
+    <string name="dm_verified_vip_title">Yalnızca doğrulanmış 18+</string>
+    <string name="dm_verified_vip_desc">Yalnızca doğrulanmış 18+ hesaplar</string>
     <string name="dm_nobody_title">Özel mesajlar kapalı</string>
     <string name="dm_nobody_desc">Kimse sana özel mesaj gönderemez</string>
     <string name="match_chat_video">Video</string>

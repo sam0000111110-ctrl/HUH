@@ -1362,6 +1362,9 @@ test("A private message is allowed or refused by the recipient's own DM settings
   await seed({ settings: { directMessagePermission: "VERIFIED_VIP_ONLY", profileVisibility: "PUBLIC" } });
   await assertFails(send());
   await assertSucceeds(send({ ageVerified: true }));
+// A VIP claim is not age verification. The state's name promised VIP buyers and neither the rule
+// nor the app has ever read that claim; this line fails if either starts to.
+await assertFails(send({ vipActive: true }));
 
   // A document that predates the field is open: that is the product default, not a hole.
   await testEnv.clearFirestore();
