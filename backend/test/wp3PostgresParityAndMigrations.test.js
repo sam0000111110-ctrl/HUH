@@ -195,6 +195,7 @@ function createStatefulPgHarness() {
       q.includes('CREATE TABLE IF NOT EXISTS ledger_holds') ||
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_name') ||
       q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS status') ||
+      q.includes('ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_permissions') ||
       q.includes('ADD COLUMN IF NOT EXISTS primary_cut_percent') ||
       q.includes('ALTER TABLE payout_requests ADD COLUMN IF NOT EXISTS approved_by') ||
       q.includes('CREATE TABLE IF NOT EXISTS underage_device_locks') ||
