@@ -1,0 +1,142 @@
+package com.example.calls
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.runner.RunWith
+
+/**
+ * The engine's two failure call sites are pinned by driving them, not by reading them.
+ *
+ * The rule and the inline state it replaced produce the same object today, so a test of
+ * [LiveConnectionRules] cannot tell whether the engine still calls it. These tests hand the engine a
+ * [CallStateRules] that records every call and a room factory that throws, then fail the join: a
+ * revert to `canRetry = lastRejoin != null` built inline leaves the recorder empty and fails here.
+ *
+ * What this does not cover: the same seam on `reconnectRoom`. That path needs a `Room` it can reach
+ * before it fails, and this module has no mocking library, so it stays read-only until one is
+ * added or the room is injected there too.
+ */
+@RunWith(AndroidJUnit4::class)
+class CallLiveKitEngineFailureSeamTest {
+
+    private lateinit var context: Context
+    private lateinit var before: CallReliabilityConfigDto
+
+    private class RecordingRules : CallStateRules {
+        val joinFailed = mutableListOf<Pair<String?, Boolean>>()
+        val disconnected = mutableListOf<Triple<String?, String?, Boolean>>()
+
+        override fun joinFailed(message: String?, hasRejoin: Boolean): LiveConnectionState.Disconnected {
+            joinFailed += message to hasRejoin
+            return LiveConnectionRules.joinFailed(message, hasRejoin)
+        }
+
+        override fun disconnected(
+            message: String?,
+            serverEndedReason: String?,
+            hasRejoin: Boolean
+        ): LiveConnectionState.Disconnected {
+            disconnected += Triple(message, serverEndedReason, hasRejoin)
+            return LiveConnectionRules.disconnected(message, serverEndedReason, hasRejoin)
+        }
+
+        override fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
+            LiveConnectionRules.connectTimedOut(hasRejoin)
+    }
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        before = CallReliabilityRuntime.config()
+    }
+
+    @After
+    fun tearDown() {
+        CallReliabilityRuntime.update(before)
+    }
+
+    private fun engineThatCannotConnect(rules: CallStateRules): CallLiveKitEngine =
+        CallLiveKitEngine(context, rules) { throw IllegalStateException(JOIN_FAILURE) }
+
+    private fun connectWithRejoin(engine: CallLiveKitEngine, callId: String) = runBlocking {
+        engine.connect(
+            livekitUrl = "wss://example.invalid",
+            token = "token",
+            enableVideo = false,
+            onReconnecting = {},
+            onReconnected = {},
+            onRemoteParticipantLeft = {},
+            onConnectionQualityWeak = {},
+            onDisconnected = {},
+            callId = callId,
+            rejoin = { throw IllegalStateException("never called by this test") }
+        )
+    }
+
+    @Test
+    fun aFailedJoinPublishesThroughTheRule() {
+        CallReliabilityRuntime.update(
+            CallReliabilityConfigDto(flags = CallReliabilityFlagsDto(recoveryLadder = true))
+        )
+        val rules = RecordingRules()
+        val engine = engineThatCannotConnect(rules)
+
+        val connected = connectWithRejoin(engine, "call_seam_1")
+
+        assertFalse("a join that threw did not connect", connected)
+        assertEquals(
+            "the call site goes through the rule, with the rejoin it was given",
+            listOf(JOIN_FAILURE to true),
+            rules.joinFailed
+        )
+        val state = engine.connectionState.value
+        assertTrue("a failed join leaves a disconnected state", state is LiveConnectionState.Disconnected)
+        state as LiveConnectionState.Disconnected
+        assertTrue("a connection with a way back is retryable", state.canRetry)
+        assertEquals(LiveDisconnectReason.CONNECT_FAILED, state.reason)
+    }
+
+    @Test
+    fun aFailedJoinWithNoRejoinIsNotRetryable() {
+        CallReliabilityRuntime.update(
+            CallReliabilityConfigDto(flags = CallReliabilityFlagsDto(recoveryLadder = true))
+        )
+        val rules = RecordingRules()
+        val engine = engineThatCannotConnect(rules)
+
+        val connected = runBlocking {
+            engine.connect(
+                livekitUrl = "wss://example.invalid",
+                token = "token",
+                enableVideo = false,
+                onReconnecting = {},
+                onReconnected = {},
+                onRemoteParticipantLeft = {},
+                onConnectionQualityWeak = {},
+                onDisconnected = {},
+                callId = "call_seam_2"
+            )
+        }
+
+        assertFalse(connected)
+        assertEquals(
+            "the rule is told there is no way back",
+            listOf(JOIN_FAILURE to false),
+            rules.joinFailed
+        )
+        val state = engine.connectionState.value as LiveConnectionState.Disconnected
+        assertFalse("a connection with no way back offers no retry", state.canRetry)
+    }
+
+    private companion object {
+        const val JOIN_FAILURE = "the room could not be built"
+    }
+}

@@ -29,7 +29,28 @@ import kotlinx.coroutines.launch
  * Supports Adaptive Simulcast, Dynacast, automatic reconnect on weak networks,
  * audio-priority fallback, camera switching, and automatic teardown on peer exit.
  */
-class CallLiveKitEngine(private val appContext: Context) {
+class CallLiveKitEngine(
+    private val appContext: Context,
+    /**
+     * The rule the failure paths publish through. Injected so a test can see that a call site went
+     * through the rule rather than building the state inline; the default is the shipped rules.
+     */
+    private val stateRules: CallStateRules = LiveCallStateRules,
+    /**
+     * Builds the room this engine connects with. The default is the SDK's own factory; a test
+     * passes one that throws, which is the only way to drive the failure paths without a LiveKit
+     * runtime, since the engine otherwise builds its own [Room].
+     */
+    private val createRoom: (Context) -> Room = { ctx ->
+        LiveKit.create(
+            appContext = ctx.applicationContext,
+            options = RoomOptions(
+                adaptiveStream = true,
+                dynacast = true
+            )
+        )
+    }
+) {
 
     companion object {
         private const val TAG = "CallLiveKitEngine"
@@ -130,18 +151,12 @@ class CallLiveKitEngine(private val appContext: Context) {
         connectTimeoutJob = scope.launch {
             delay(LiveConnectionRules.CONNECT_TIMEOUT_MS)
             if (_connectionState.value is LiveConnectionState.Connecting) {
-                _connectionState.value = LiveConnectionRules.connectTimedOut(lastRejoin != null)
+                _connectionState.value = stateRules.connectTimedOut(lastRejoin != null)
             }
         }
 
         return try {
-            val createdRoom = LiveKit.create(
-                appContext = appContext.applicationContext,
-                options = RoomOptions(
-                    adaptiveStream = true,
-                    dynacast = true
-                )
-            )
+            val createdRoom = createRoom(appContext)
             room = createdRoom
 
             eventJob = scope.launch {
@@ -359,7 +374,7 @@ class CallLiveKitEngine(private val appContext: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
             disconnect()
-            _connectionState.value = LiveConnectionRules.joinFailed(t.message, lastRejoin != null)
+            _connectionState.value = stateRules.joinFailed(t.message, lastRejoin != null)
             onDisconnected(t.message)
             false
         }
@@ -390,7 +405,7 @@ class CallLiveKitEngine(private val appContext: Context) {
             true
         } catch (t: Throwable) {
             Log.w(TAG, "rejoin failed: ${t.message}")
-            _connectionState.value = LiveConnectionRules.disconnected(t.message, null, lastRejoin != null)
+            _connectionState.value = stateRules.disconnected(t.message, null, lastRejoin != null)
             false
         }
     }
