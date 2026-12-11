@@ -537,7 +537,7 @@ const VALID_ADMIN_ROLES = new Set(['NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODE
  * grants anything. An unrecognised or blank role is NONE, and `isAdmin` is never consulted - a bare
  * boolean is not a role.
  */
-function resolveAdminRoleSync(rawRole) {
+export function resolveAdminRoleSync(rawRole) {
   const upper = String(rawRole || '').trim().toUpperCase();
   return VALID_ADMIN_ROLES.has(upper) ? upper : 'NONE';
 }
@@ -5037,7 +5037,7 @@ export class MemoryLedgerStore {
   async recruitSubAgent({ agentUid, subAgentName, country = '', subAgentUid = null }) {
     return this._withLock(() => {
       const { user } = this._ensureUserSync({ uid: agentUid });
-      if (!user.isAgent && !user.isAdmin) {
+      if (!user.isAgent && resolveAdminRoleSync(user.adminRole) === 'NONE') {
         throw new CallEngineError('AGENT_REQUIRED', 'هذه الميزة مخصصة للوكلاء المعتمدين فقط', 403);
       }
       if (!subAgentName || !String(subAgentName).trim()) {
@@ -10998,7 +10998,7 @@ export class PostgresLedgerStore {
   async recruitSubAgent({ agentUid, subAgentName, country = '', subAgentUid = null }) {
     return this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid: agentUid });
-      if (!user.isAgent && !user.isAdmin) {
+      if (!user.isAgent && resolveAdminRoleSync(user.adminRole) === 'NONE') {
         throw new CallEngineError('AGENT_REQUIRED', 'هذه الميزة مخصصة للوكلاء المعتمدين فقط', 403);
       }
       if (!subAgentName || !String(subAgentName).trim()) {

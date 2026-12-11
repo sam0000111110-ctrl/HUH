@@ -12,7 +12,7 @@ import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
 import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, parseConfiguredAdminRoleMap } from './authMiddleware.js';
-import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
+import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, resolveAdminRoleSync, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
 import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
@@ -2447,7 +2447,7 @@ export function createCallServer({
             countryCode: body.countryCode || 'SA',
             userGender: body.userGender || 'ANY',
             age: summary.user.ageYears,
-            allowUnverifiedAdmin: Boolean(summary.user.isAdmin || effectiveUser.isAdmin),
+            allowUnverifiedAdmin: resolveAdminRoleSync(summary.user.adminRole) !== 'NONE' || resolveAdminRoleSync(effectiveUser.adminRole) !== 'NONE',
             bio: body.bio || '',
             chatType: body.chatType || 'VIDEO',
             genderFilter: body.genderFilter || 'ANY',
