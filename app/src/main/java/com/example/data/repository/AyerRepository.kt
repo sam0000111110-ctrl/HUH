@@ -1320,7 +1320,7 @@ open class AyerRepository(
         country: String,
         phoneNumber: String,
         avatarResId: Int = com.example.R.drawable.img_user_avatar,
-        avatarCustomUri: String? = null, gender: String = ""
+        avatarCustomUri: String? = null, gender: String?
     ) {
         val cleanName = name.trim()
         val cleanBio = bio.trim()
