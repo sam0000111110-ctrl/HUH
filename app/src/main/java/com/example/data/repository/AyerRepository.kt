@@ -833,7 +833,7 @@ open class AyerRepository(
                 countryCode = doc.countryCode.ifBlank { current.countryCode },
                 // Absent keeps the row, an explicit blank is the clear landing. Reading a blank as
                 // "no news" is what kept a withdrawn gender alive on every other device.
-                gender = doc.gender ?: current.gender,
+                gender = doc.gender?.ifBlank { current.gender } ?: current.gender,
                 age = if (doc.age > 0) doc.age else current.age,
                 dob = doc.dob ?: current.dob,
                 acceptedTermsAt = doc.acceptedTermsAt?.toDate()?.time ?: current.acceptedTermsAt,
