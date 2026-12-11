@@ -66,6 +66,12 @@
 //      the row that wants a sha, and a drifted address is exactly the row the tree cannot show, so
 //      the permission has to be a reviewed diff rather than something the row grants itself.
 //
+// The exit code is computed from what the tool managed to check, not from what the document needs,
+// and that one property has produced the same defect twice: a citation the checker cannot locate was
+// dropped instead of failed, so `--fix` exited 0 on a document it had not fixed. Every citation the
+// run meets is either checked or counted as a failure - there is no third state a citation can reach
+// by being unreadable.
+//
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
 //
@@ -471,14 +477,22 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
       bareReport.push(`${at} ${label}: ${message.slice(`${at} cites ${label}: `.length)}`);
     } else fullFailures += 1;
   };
+  // A citation that cannot be located is a failure like any other, and `--fix` has to see it: it
+  // iterates `failures`, so anything that fails before reaching that list was invisible to the fixer,
+  // which then exited 0 on a document it had not fixed. `unfixable` carries the reason so the fix
+  // pass can say why it refused instead of quietly skipping.
+  const unlocatable = (message, why, extra = {}) => {
+    fail(message);
+    failures.push({ doc, index, column, cited, rawPath, bare, start, end, baselined: false, message, unfixable: why, ...extra });
+  };
   const resolved = resolve(rawPath);
-  if (resolved.error) return fail(`${at} cites ${label}: ${resolved.error}`);
+  if (resolved.error) return unlocatable(`${at} cites ${label}: ${resolved.error}`, `the cited path does not resolve (${resolved.error}), so there is no line to move the address to`);
   const fileLines = linesOf(resolved.file);
   // `split('\n')` yields a trailing empty element for every file that ends in a newline, so the
   // length is one more than the last addressable line.
   const lastLine = fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
-  if (start < 1 || end < start || start > lastLine) return fail(`${at} cites ${label}: ${resolved.file} has ${lastLine} lines`);
-  if (end > lastLine) return fail(`${at} cites ${label}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`);
+  if (start < 1 || end < start || start > lastLine) return unlocatable(`${at} cites ${label}: ${resolved.file} has ${lastLine} lines`, `the address is outside ${resolved.file}, which has ${lastLine} lines - a number that is not in the file is not repaired by arithmetic`, { file: resolved.file });
+  if (end > lastLine) return unlocatable(`${at} cites ${label}: the range ends at ${end} and ${resolved.file} has ${lastLine} lines`, `the range ends past the last line of ${resolved.file} - its extent is a fact about the file, not something to guess`, { file: resolved.file });
   const range = fileLines.slice(start - 1, end).join('\n');
   const whole = fileLines.join('\n');
   const { identifiers, pathSegments } = namedForCitation(docLines, index, docLines[index]);
@@ -529,7 +543,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     else if (pathSegments.length > 0) namedPathOnly += 1;
     else { namedNothing += 1; nothingNamed.push(`${at} ${cited}`); }
   }
-  if (range.trim() === '') return fail(`${at} cites ${label}: ${resolved.file}:${start} is blank`);
+  if (range.trim() === '') return unlocatable(`${at} cites ${label}: ${resolved.file}:${start} is blank`, `${resolved.file}:${start} is a blank line, so there is nothing for the row to be about and no nearby address to prefer`, { file: resolved.file });
   if (wanted.length === 0) {
     // Nothing the row names is in the file at all, so there is no symbol to look for. Counted, and
     // for a continuation printed, because this is the silence a dead pointer survives in.
@@ -1131,6 +1145,10 @@ if (process.argv.includes('--fix')) {
     const docLines = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
     // Right to left, so an earlier address on the same line keeps its column after a later one moved.
     for (const failure of [...list].sort((a, b) => b.index - a.index || b.column - a.column)) {
+      if (failure.unfixable) {
+        refused.push({ failure, why: failure.unfixable });
+        continue;
+      }
       if (failure.baselined) {
         skipped.push({ failure, why: `listed in docs/citation-baseline.txt: repairing it would leave an entry that no longer fails, so it is fixed by hand with its entry deleted` });
         continue;
