@@ -403,32 +403,62 @@ export function createWalletRoutes({
       if (mediaStoragePath && !sellerMediaObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: mediaStoragePath })) {
         return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
       }
+      // Is this a video? Asked once, here, because two decisions below need the answer before any
+      // money moves: moderation refuses a video outright, and the video branch applies its own price
+      // band, duration cap and tier structure. Asking it twice is how the delivery and the validator
+      // came to disagree about what a video is (H229).
+      const videoDocument = isVideoDoc(protectedDoc.fields) ||
+        hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId });
+      // The buyer's progress through this item: read by the moderation refusal below, and by the
+      // staged charge further down. A path, not a read - nothing is fetched unless a branch needs it.
+      const unlockDocPath = `private_chats/${chatId}/unlocks/${messageId}_${user.uid}`;
       // Chat media moderation, when it is on, gates the purchase on the score the seller's upload
       // got. Flag off is the unlock route exactly as it was: no clearance document is consulted.
       if (featureFlags.chatMediaModerationEnabled) {
-        // The clearance is checked against the object that is there now, not just against the path:
-        // a seller can overwrite the object after it was scored, and the buyer must not pay for bytes
-        // nobody looked at.
-        const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
-        const clearance = await verifyChatMediaClearance({
-          adminBridge,
-          fetchImpl,
-          chatId,
-          messageId,
-          bucket: parseStorageDownloadUrl(mediaUri)?.bucket || (projectId ? `${projectId}.appspot.com` : ''),
-          objectPath: mediaStoragePath
-        });
-        if (!clearance.cleared) {
-          if (clearance.reason === 'MEDIA_CHANGED') {
+        if (videoDocument) {
+          // Nothing scores a video, so no clearance for one can exist: the provider scores a single
+          // image, and the video send uploads four renditions nobody inspects. The gate used to ask
+          // a video for a clearance it could never have, which answered MEDIA_NOT_CLEARED for ever -
+          // the buyer told the content was under review, for a review that cannot happen. Say the
+          // true thing instead, and say it before anything is charged.
+          //
+          // A purchase that already started is finished. A flag flipped while a buyer sits between
+          // stages must not strand the coins already taken for stages they do not have: the buyer's
+          // own refund route pays only for stages recorded as undelivered, and a refusal here
+          // records nothing, so the money would simply stay with the seller.
+          const inFlight = await adminBridge.getDocument({ path: unlockDocPath });
+          const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
+          if (!(stagesAlreadyPaid > 0)) {
             return sendJson(res, 409, {
-              error: 'MEDIA_CHANGED',
-              message: 'المحتوى اتغيّر بعد ما اتفحص. بلّغ عن الرسالة، ولم يُخصم منك شيء.'
+              error: 'PAID_VIDEO_NOT_MODERATED',
+              message: 'بيع الفيديو المدفوع متوقف وقت تشغيل فحص المحتوى. لم يُخصم منك شيء.'
             });
           }
-          return sendJson(res, 409, {
-            error: 'MEDIA_NOT_CLEARED',
-            message: 'المحتوى لا يزال تحت الفحص. جرّب بعد قليل، ولم يُخصم منك شيء.'
+        } else {
+          // The clearance is checked against the object that is there now, not just against the path:
+          // a seller can overwrite the object after it was scored, and the buyer must not pay for bytes
+          // nobody looked at.
+          const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
+          const clearance = await verifyChatMediaClearance({
+            adminBridge,
+            fetchImpl,
+            chatId,
+            messageId,
+            bucket: parseStorageDownloadUrl(mediaUri)?.bucket || (projectId ? `${projectId}.appspot.com` : ''),
+            objectPath: mediaStoragePath
           });
+          if (!clearance.cleared) {
+            if (clearance.reason === 'MEDIA_CHANGED') {
+              return sendJson(res, 409, {
+                error: 'MEDIA_CHANGED',
+                message: 'المحتوى اتغيّر بعد ما اتفحص. بلّغ عن الرسالة، ولم يُخصم منك شيء.'
+              });
+            }
+            return sendJson(res, 409, {
+              error: 'MEDIA_NOT_CLEARED',
+              message: 'المحتوى لا يزال تحت الفحص. جرّب بعد قليل، ولم يُخصم منك شيء.'
+            });
+          }
         }
       }
 
@@ -495,7 +525,6 @@ export function createWalletRoutes({
         return sendJson(res, 400, { error: 'INVALID_MEDIA', message: 'بيانات المحتوى المدفوع غير صالحة' });
       }
       const tierPaths = declaredTierPaths;
-      const unlockDocPath = `private_chats/${chatId}/unlocks/${messageId}_${user.uid}`;
       const progressDoc = await adminBridge.getDocument({ path: unlockDocPath });
       const progress = progressDoc.exists ? progressDoc.fields : null;
       // The price locks at the first touch: a seller editing afterwards cannot move a
@@ -527,13 +556,12 @@ export function createWalletRoutes({
       // Paid video: same staged charge below, with its own gate and checks up front. A video
       // is never sold in one piece, so the four renditions are mandatory.
       //
-      // "Is this a video" is asked once, and answered the same way here as in the delivery: the
+      // "Is this a video" was answered once, above, and this branch uses that answer: the
       // declaration, or the shape a rendition must have. Asking only the declaration let a document
       // that carries the four `_v{n}.mp4` tiers and declares no kind be delivered as a rendition
       // while this branch skipped the price band, the duration cap and the tier inspection - the
       // delivery and the validator disagreeing about what a video is.
-      if (isVideoDoc(protectedDoc.fields) ||
-          hasVideoRenditionTiers({ tiers: protectedDoc.fields.mediaTierPaths, chatId, sellerUid, messageId })) {
+      if (videoDocument) {
         assertFeatureEnabled(featureFlags.paidVideoEnabled, 'PAID_VIDEO_ENABLED', 'الفيديو المدفوع');
         validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: lockedPriceCoins, cfg: videoConfig });
         if (Number(progress?.chargedStages || 0) === 0) {
