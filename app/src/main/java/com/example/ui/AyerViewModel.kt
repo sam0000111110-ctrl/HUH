@@ -4436,8 +4436,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     init {
         viewModelScope.launch {
-            paidMediaChargedEntries = preferencesStore.paidMediaChargedMessageIdsFlow.first()
-            _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(paidMediaChargedEntries)
+            val stored = preferencesStore.paidMediaChargedMessageIdsFlow.first()
+            // The read above suspends, so it can land after the buyer has already been charged for
+            // a message this session. Merge rather than assign: the in-memory record is newer than
+            // the store, and writing the store's answer over it would take the refund away from the
+            // buyer who was just charged - the exact loss this record exists to prevent.
+            // PaidMediaDeliveryFailureTest pins it: both its cases were red at head 2f0ef404 while
+            // this line assigned.
+            val merged = (stored + paidMediaChargedEntries)
+                .distinctBy { it.messageId }
+                .takeLast(com.example.data.local.PaidMediaChargedLedger.MAX_IDS)
+            paidMediaChargedEntries = merged
+            _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(merged)
         }
         // Per chat, never across the map: `_privateChatMessages` holds only the chats opened this
         // session, so a prune against every loaded message at once would drop every debt in every
