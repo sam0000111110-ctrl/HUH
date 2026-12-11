@@ -99,10 +99,106 @@ export function resolveEffectiveAdminRole(user) {
   return normalizeAdminRole(user.adminRole);
 }
 
-export function hasAdminPermission(user, permission) {
+// Which permissions move money. A list rather than a judgement at each rule site, so the boundary is
+// something a reviewer can read: the panel groups these apart, and the two-person payout rule is
+// written against the payout pair rather than against "anything that looks financial".
+export const MONEY_ADMIN_PERMISSIONS = Object.freeze([
+  ADMIN_PERMISSIONS.PAYOUTS_REVIEW,
+  ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
+  ADMIN_PERMISSIONS.BILLING_VOID,
+  ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
+  ADMIN_PERMISSIONS.ECONOMY_CONFIG_WRITE
+]);
+
+// The super admin's set is implicit, not stored. A stored list would be materialised once and then
+// silently miss every permission that ships later, and the one account that must never be quietly
+// narrowed is this one. The exclusion is the matrix's own: "can do everything" is not the same as
+// "needs to see a user's IBAN".
+export const SUPER_ADMIN_EXCLUDED_PERMISSIONS = Object.freeze([ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+
+const PERMISSION_GROUPS = Object.freeze({
+  AGE_REVIEWS: 'MODERATION',
+  REPORTS_MODERATION: 'MODERATION',
+  USER_STATUS: 'MODERATION',
+  MODERATION_SAMPLES: 'MODERATION',
+  STREAM_TERMINATE: 'MODERATION',
+  PAYOUTS_REVIEW: 'MONEY',
+  PAYOUTS_IBAN_REVEAL: 'MONEY',
+  BILLING_VOID: 'MONEY',
+  COIN_TRANSFER_ADMIN: 'MONEY',
+  ECONOMY_CONFIG_WRITE: 'MONEY',
+  ECONOMY_CONFIG_READ: 'ECONOMY',
+  CALLS_READ: 'OPERATIONS',
+  CALLS_WRITE: 'OPERATIONS',
+  HOST_APPLICATIONS: 'AGENCY',
+  AGENCY_ROLES_WRITE: 'AGENCY',
+  ADMIN_ROLES_WRITE: 'GOVERNANCE',
+  AUDIT_LOGS_READ: 'GOVERNANCE',
+  BADGES_READ: 'CONTENT',
+  BADGES_WRITE: 'CONTENT',
+  APP_COPY_WRITE: 'CONTENT',
+  CONTENT_PURGE_READ: 'CONTENT',
+  CONTENT_PURGE_REQUEUE: 'CONTENT'
+});
+
+/** Every permission the platform has, with the group the panel shows it under and whether it moves money. */
+export function adminPermissionCatalog() {
+  return Object.values(ADMIN_PERMISSIONS)
+    .map((name) => ({
+      name,
+      group: PERMISSION_GROUPS[name] || 'PLATFORM',
+      money: MONEY_ADMIN_PERMISSIONS.includes(name)
+    }))
+    .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+}
+
+/** The four roles as the permission lists they stand for. Used to seed a grant, never to check one. */
+export function adminRolePresets() {
+  const presets = {};
+  for (const role of Object.values(ADMIN_ROLES)) {
+    if (role === ADMIN_ROLES.NONE) continue;
+    presets[role] = [...ROLE_PERMISSION_MATRIX[role]].sort();
+  }
+  return presets;
+}
+
+/**
+ * A stored grant list, cleaned: unknown names dropped, duplicates and blanks gone, sorted. Anything
+ * the platform does not recognise is not a permission, so a typo or a name from a newer build
+ * narrows rather than widens.
+ */
+export function normalizeAdminPermissions(list) {
+  if (!Array.isArray(list)) return null;
+  const known = new Set(Object.values(ADMIN_PERMISSIONS));
+  const cleaned = list
+    .map((entry) => String(entry || '').trim().toUpperCase())
+    .filter((entry) => known.has(entry));
+  return [...new Set(cleaned)].sort();
+}
+
+/**
+ * What this account can actually do.
+ *
+ * The role decides whether the account is staff at all; the permissions decide what it may do. A
+ * stored list wins for every role except SUPER_ADMIN, whose set stays implicit, and a role with no
+ * stored list resolves to its preset - which is what every admin is today, so this changes nothing
+ * until something is granted.
+ */
+export function resolveAdminPermissions(user) {
   const role = resolveEffectiveAdminRole(user);
-  const perms = ROLE_PERMISSION_MATRIX[role];
-  return Boolean(perms && perms.has(permission));
+  if (role === ADMIN_ROLES.NONE) return [];
+  if (role === ADMIN_ROLES.SUPER_ADMIN) {
+    return Object.values(ADMIN_PERMISSIONS)
+      .filter((name) => !SUPER_ADMIN_EXCLUDED_PERMISSIONS.includes(name))
+      .sort();
+  }
+  const stored = normalizeAdminPermissions(user && user.adminPermissions);
+  if (stored) return stored;
+  return [...ROLE_PERMISSION_MATRIX[role]].sort();
+}
+
+export function hasAdminPermission(user, permission) {
+  return resolveAdminPermissions(user).includes(permission);
 }
 
 export function assertAdminPermission(user, permission) {

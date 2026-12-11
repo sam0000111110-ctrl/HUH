@@ -6872,7 +6872,7 @@ export class PostgresLedgerStore {
       ageVerificationStatus: r.age_verification_status,
       // Derived from the resolved role only: a legacy row whose is_admin is true and whose role is
       // NONE produced an object whose boolean said admin and whose role said none.
-      isAdmin: adminRole !== 'NONE',
+      isAdmin: adminRole !== 'NONE', adminPermissions: Array.isArray(r.admin_permissions) ? r.admin_permissions : null, // net-zero line: this file is cited by address, so a new line here would move every citation below it
       adminRole,
       // Deletion only sets `deleted_at`: `users.status` is CHECK (ACTIVE, SUSPENDED, BANNED), so a
       // deleted account read ACTIVE from here while the Firestore document said DELETED, and every

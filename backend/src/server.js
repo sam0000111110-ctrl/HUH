@@ -11,7 +11,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
-import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, parseConfiguredAdminRoleMap } from './authMiddleware.js';
+import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, parseConfiguredAdminRoleMap } from './authMiddleware.js'; import { handleAdminPermissionRoutes } from './routes/adminPermissions.js'; // one line: this file is cited by line number in 129 places in docs/
 import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, resolveAdminRoleSync, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
@@ -3362,7 +3362,7 @@ export function createCallServer({
         if (!effectiveUser.isAdmin || effectiveUser.adminRole === 'NONE') {
           return sendJson(res, 403, { error: 'FORBIDDEN_ADMIN', message: 'صلاحية الإدارة مطلوبة' });
         }
-
+        if (await handleAdminPermissionRoutes({ res, method, pathname, effectiveUser, ledger: activeLedger, sendJson })) return;
         if (method === 'GET' && pathname === '/api/admin/live-hosts') {
           // The picker shows who is live and how many are watching, so it takes the stream-action
           // permission rather than the bare admin gate: an agency manager is a customer-side

@@ -1,6 +1,5 @@
 -- Authoritative PostgreSQL Schema for HUH / Ayer Production Backend
--- Synchronized with migrations 001..004 (WP-0, WP-2, WP-1, WP-3, WP-4).
--- Financial tables strictly enforce ON DELETE RESTRICT and ledger_entries is append-only via trigger.
+-- Synchronized with migrations 001..004 (WP-0, WP-2, WP-1, WP-3, WP-4). Financial tables strictly enforce ON DELETE RESTRICT and ledger_entries is append-only via trigger.
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version TEXT PRIMARY KEY,
@@ -27,6 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
     age_verification_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     admin_role TEXT NOT NULL DEFAULT 'NONE' CHECK (admin_role IN ('NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER')),
+    admin_permissions TEXT[], -- per-admin grants, migration 047 - NULL means the role's preset applies
     status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'BANNED')),
     status_reason TEXT,
     status_updated_at BIGINT,
