@@ -499,6 +499,10 @@ export class AuthoritativeCallEngine {
     // the daily cap follows below. Keying a call on the month it was accepted in gave away every
     // minute a call used after midnight on the last day of the month, and the store loads rows by
     // updated_at, so the row was there to count - the engine was the half that ignored it.
+    //
+    // The boundary is UTC and it is the server's, not an offset carried on the session: an offset
+    // a client can set would let a user move their own day and month boundaries inside a money
+    // control, and every other money window in this codebase is keyed on UTC.
     const monthStartMs = Date.parse(`${monthKey}-01T00:00:00.000Z`);
     const monthEndMs = Date.UTC(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 1);
 
