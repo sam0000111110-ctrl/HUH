@@ -3790,10 +3790,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (res.isSuccess && !finalUri.isNullOrBlank()) {
                 sentPaidMediaCache[newMsg.id] = finalUri
             }
-            _uiNotice.value = if (res.isSuccess) {
-                msg(R.string.vm_private_image_sent, newMsg.mediaPriceCoins)
+            // The server scores a paid image before anyone can buy it, and only while its own flag is
+            // on: with the flag off this answers NotAsked without a request, so the send behaves as it
+            // did before this existed. A refusal means the object was deleted and no clearance was
+            // written, so the seller hears the server's own sentence rather than "sent".
+            val verification = if (res.isSuccess && paidPath != null) {
+                repository.verifyPaidChatUpload(
+                    chatId = chatId,
+                    messageId = newMsg.id,
+                    paidStoragePath = paidPath,
+                    flagEnabled = featureFlags.value.chatMediaModerationEnabled
+                )
             } else {
-                noticeFor(res.exceptionOrNull(), R.string.vm_image_send_failed)
+                com.example.data.ChatMediaVerification.Outcome.NotAsked
+            }
+            _uiNotice.value = when {
+                !res.isSuccess -> noticeFor(res.exceptionOrNull(), R.string.vm_image_send_failed)
+                verification is com.example.data.ChatMediaVerification.Outcome.Refused ->
+                    verification.message?.takeIf { it.isNotBlank() }
+                        ?: msg(R.string.vm_image_send_failed)
+                else -> msg(R.string.vm_private_image_sent, newMsg.mediaPriceCoins)
             }
         }
     }
