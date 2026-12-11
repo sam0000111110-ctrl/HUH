@@ -290,12 +290,18 @@ const seenInBaseline = new Set();
 // still-says-it-here guard is silent exactly where the damage is. A listed entry whose citation no
 // longer carries the marker is stale and fails, so the list cannot outlive what it describes.
 const RECORDS_FILE = path.join(ROOT, 'docs', 'citation-records.txt');
-const recordKeys = new Set(
-  (fs.existsSync(RECORDS_FILE) ? fs.readFileSync(RECORDS_FILE, 'utf8').split('\n') : [])
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'))
-);
-const seenRecords = new Set();
+// A multiset, not a set. The key has no line number and no occurrence count of its own, so two
+// identical rows in one doc used to share one entry: both passed, and the count said two records
+// when one had been reviewed. Counting the lines makes each occurrence cost its own entry, and an
+// entry with no citation behind it is still stale - which is what keeps the list from outliving the
+// rows it describes.
+const recordKeys = new Map();
+for (const line of (fs.existsSync(RECORDS_FILE) ? fs.readFileSync(RECORDS_FILE, 'utf8').split('\n') : [])) {
+  const key = line.trim();
+  if (!key || key.startsWith('#')) continue;
+  recordKeys.set(key, (recordKeys.get(key) || 0) + 1);
+}
+const seenRecords = new Map();
 let baselinedFailures = 0;
 let rowStale = 0;
 const failingKeys = [];
@@ -710,11 +716,17 @@ for (const doc of docFiles) {
         const { identifiers: rowNames } = namedForCitation(text, index, line);
         const span = rawEnd ? `${rawStart}-${rawEnd}` : `${rawStart}`;
         const recordKey = `${doc}|${cited}|${[...rowNames].sort().join(',')}`;
-        if (!recordKeys.has(recordKey)) {
+        const recordedLines = recordKeys.get(recordKey) || 0;
+        if (recordedLines === 0) {
           problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but this citation is not listed in docs/citation-records.txt - a record is a reviewed change, not something a row grants itself`);
           continue;
         }
-        seenRecords.add(recordKey);
+        const usedLines = (seenRecords.get(recordKey) || 0) + 1;
+        seenRecords.set(recordKey, usedLines);
+        if (usedLines > recordedLines) {
+          problems.push(`${at} cites ${cited}: ${usedLines} rows carry this record but docs/citation-records.txt lists it ${recordedLines} time(s) - each occurrence is its own reviewed line, or one review is standing in for two`);
+          continue;
+        }
         if (rowNames.length === 0) {
           problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but the row names no identifier, so the record cannot be checked`);
           continue;
@@ -834,9 +846,10 @@ for (const key of STRICT ? baseline : []) {
 // A record the tree no longer carries is a list describing a tree that has moved on: the citation
 // was re-pointed or the marker was dropped, and the entry has to go with it or the list becomes a
 // permission nobody can see the reason for.
-for (const key of recordKeys) {
-  if (!seenRecords.has(key)) {
-    problems.push(`${key}: listed in docs/citation-records.txt but no citation carries a record marker for it - remove it, or the list describes a tree that has moved on`);
+for (const [key, listed] of recordKeys) {
+  const used = seenRecords.get(key) || 0;
+  if (used < listed) {
+    problems.push(`${key}: listed ${listed} time(s) in docs/citation-records.txt but only ${used} citation(s) carry a record marker for it - remove the extra line, or the list describes a tree that has moved on`);
   }
 }
 
