@@ -1749,7 +1749,7 @@
          failures), so it is a statement about now. It does not say "to one of the buyers" either:
          the record is per chat, a chat is one seller and one buyer, and the seller is standing in
          that buyer's chat - so a plural would imply an identity being hidden, and invite the
-         question "which one". It is in all ten resources: the eight translations an agent wrote are
+         question "which one". It is in all ten resources: the nine translations an agent wrote are
          listed in docs/STRINGS_NEEDING_NATIVE_REVIEW.md until a native speaker has read them, which
          is the decision this string used to carry as `translatable="false"`. values-en still wins
          on an English device. -->
