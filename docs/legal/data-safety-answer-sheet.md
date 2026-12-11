@@ -95,7 +95,7 @@ Every feature below ships off, and the answers above assume they stay off for th
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |
 | VIP subscription (`SUBSCRIPTIONS_ENABLED`) | off | Purchase history gains a subscription; no new type |
 | Agencies (`AGENCIES_ENABLED`) | off | no change to data types |
-| Chat-image scanning (a tracked work item behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:189`), and the route it gates is `POST /api/chat/media-verify` (`:3125`) |
+| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:189`), and the route it gates is `POST /api/chat/media-verify` (`:3125`) |
 
 ## 5. Where the code cannot settle the answer
 
