@@ -397,6 +397,11 @@ object AyerNotificationManager {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSound(ringtoneUri)
             .setOngoing(true)
+            // A repeat of the same call posts to the same id (callId.hashCode()), and a re-post
+            // re-alerts unless this is set: the ringtone starts again, and with the full-screen
+            // plan a locked device can bring the incoming-call screen forward a second time.
+            // The first post still rings; only the repeats are silent.
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
