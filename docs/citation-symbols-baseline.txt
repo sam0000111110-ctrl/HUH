@@ -2,22 +2,13 @@
 # checker fails for a key that is not listed, and for a listed key that no longer fails, so this
 # list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.
 docs/DEPLOY_RUNBOOK.md|backend/src/ledgerStore.js:10653-10654|refused
-docs/FINDINGS_INDEX.md|:30|refused
-docs/FINDINGS_INDEX.md|:6417-6446|refused
-docs/FINDINGS_INDEX.md|:8261-8268|refused
-docs/FINDINGS_INDEX.md|:8267|refused
-docs/FINDINGS_INDEX.md|:945-957|refused
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:279-285|refused
 docs/FINDINGS_INDEX.md|backend/src/authMiddleware.js:49-50|refused
 docs/FINDINGS_INDEX.md|backend/src/authMiddleware.js:73-76|refused
-docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:27|refused
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:3999|refused
-docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:9452-9454|refused
 docs/FINDINGS_INDEX.md|backend/src/moderationService.js:424-426|refused
 docs/FINDINGS_INDEX.md|backend/src/paidMediaRefundRevoke.js:32|refused
 docs/FINDINGS_INDEX.md|backend/src/server.js:1789-1794|refused
 docs/FINDINGS_INDEX.md|backend/src/server.js:2892-2904|refused
 docs/FINDINGS_INDEX.md|backend/src/server.js:3576-3583|refused
 docs/FINDINGS_INDEX.md|backend/src/server.js:4314|refused
-docs/FINDINGS_INDEX.md|ledgerStore.js:1233-1256|refused
 docs/FINDINGS_INDEX.md|moderationService.js:424-426|refused
