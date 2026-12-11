@@ -193,9 +193,15 @@ class CallLiveKitEngineFailureSeamTest {
         val rules = RecordingRules()
         val engine = engineThatCannotConnect(rules)
 
-        engine.noteServerStreamEnded("ended")
+        // "ended" alone is the client's own placeholder and classifies as UNKNOWN, which would
+        // make the reason assertion below a test of the placeholder rather than of the call site.
+        engine.noteServerStreamEnded("stream_ended")
 
-        assertEquals("the call site goes through the rule", listOf<String?>("ended"), rules.serverEnded)
+        assertEquals(
+            "the call site goes through the rule",
+            listOf<String?>("stream_ended"),
+            rules.serverEnded
+        )
         val state = engine.connectionState.value as LiveConnectionState.Disconnected
         assertEquals(LiveDisconnectReason.STREAM_ENDED, state.reason)
         assertFalse("a stream the server ended is never retryable", state.canRetry)
