@@ -4459,10 +4459,23 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         // session, so a prune against every loaded message at once would drop every debt in every
         // chat the buyer has not opened - the loss this record exists to prevent. An entry is
         // dropped only when its own chat is loaded and the message is gone from it.
+        //
+        // A key in the map is not that load. The map takes one from whichever of a chat's two
+        // listeners answers first, and the delivery-failure listener answers with the message list
+        // it holds, which is empty until the message listener has answered; the call-log append and
+        // the translate reply build one from an empty list as well. So the chat has to be the open
+        // one, and its snapshot has to have arrived, before any of its debts are judged.
         viewModelScope.launch {
             _privateChatMessages.collect { threads ->
-                if (threads.isEmpty() || paidMediaChargedEntries.isEmpty()) return@collect
-                val loaded = threads.mapValues { (_, messages) -> messages.map { it.id }.toSet() }
+                if (paidMediaChargedEntries.isEmpty()) return@collect
+                val active = activePrivateChatFriendId
+                val messages = active?.let { threads[it] }
+                val loaded = com.example.data.local.PaidMediaChargedLedger.loadedForPrune(
+                    activeChatId = active,
+                    isReady = _privateChatLoadState.value == ThreadLoadState.READY,
+                    messageIds = messages.orEmpty().map { it.id }.toSet()
+                )
+                if (loaded.isEmpty()) return@collect
                 val pruned = com.example.data.local.PaidMediaChargedLedger.prune(paidMediaChargedEntries, loaded)
                 if (pruned != paidMediaChargedEntries) {
                     paidMediaChargedEntries = pruned
