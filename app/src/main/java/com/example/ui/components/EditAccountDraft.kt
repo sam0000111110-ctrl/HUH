@@ -26,7 +26,7 @@ fun editAccountDraftFrom(profile: UserProfile) = EditAccountDraft(
     bio = profile.bio,
     country = profile.country,
     phoneNumber = profile.phoneNumber,
-    gender = profile.gender
+    gender = profile.gender.ifBlank { GENDER_FEMALE }
 )
 
 /** The values one save sends. */
