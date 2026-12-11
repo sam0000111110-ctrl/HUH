@@ -1738,6 +1738,6 @@
     <string name="stream_conn_refused">Kamu tidak bisa masuk ke siaran ini.</string>
     <string name="stream_conn_unknown">Sambungan terputus.</string>
     <string name="stream_conn_retry">Coba lagi</string>
-    <string name="pchat_delivery_failed">File ini tidak bisa dikirim.</string>
     <string name="vm_paid_video_moderation_on">Penjualan video berbayar dijeda selama pemeriksaan konten aktif, jadi video tidak bisa ditawarkan untuk dijual sekarang.</string>
+    <string name="pchat_delivery_failed">File ini tidak bisa dikirim.</string>
 </resources>

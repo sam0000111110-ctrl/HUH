@@ -1738,6 +1738,6 @@
     <string name="stream_conn_refused">Você não pode entrar nesta transmissão.</string>
     <string name="stream_conn_unknown">A conexão caiu.</string>
     <string name="stream_conn_retry">Tentar novamente</string>
-    <string name="pchat_delivery_failed">Não foi possível entregar este arquivo.</string>
     <string name="vm_paid_video_moderation_on">A venda de vídeos pagos está pausada enquanto a verificação de conteúdo estiver ativa, então não é possível anunciar um vídeo agora.</string>
+    <string name="pchat_delivery_failed">Não foi possível entregar este arquivo.</string>
 </resources>

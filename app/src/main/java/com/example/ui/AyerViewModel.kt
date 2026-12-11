@@ -3817,8 +3817,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Paid video, same staged system as paid images: four cumulative mp4 renditions, one delivered per
      * paid stage, gated on PAID_VIDEO_ENABLED and the price floor. Refused while chat-media moderation
-     * is on - nothing scores a video, so the server will not sell one (PAID_VIDEO_NOT_MODERATED at the
-     * unlock, CHAT_MEDIA_VIDEO_NOT_SCORED at verify), and the seller hears it here, not a buyer later.
+     * is on - nothing scores a video, so the server will not sell one: its unlock refuses the video and
+     * its verify route refuses to score it. The seller hears it here, not a buyer at purchase.
      */
     fun sendPrivateVideoMessage(friendId: String, videoUri: android.net.Uri, priceCoins: Int) {
         if (!featureFlags.value.paidVideoEnabled) {

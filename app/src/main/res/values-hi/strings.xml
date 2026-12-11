@@ -1738,6 +1738,6 @@
     <string name="stream_conn_refused">आप इस स्ट्रीम में शामिल नहीं हो सकते।</string>
     <string name="stream_conn_unknown">कनेक्शन टूट गया।</string>
     <string name="stream_conn_retry">फिर कोशिश करें</string>
-    <string name="pchat_delivery_failed">यह फ़ाइल पहुँचाई नहीं जा सकी।</string>
     <string name="vm_paid_video_moderation_on">सामग्री जाँच चालू रहने तक सशुल्क वीडियो की बिक्री रुकी हुई है, इसलिए अभी वीडियो बिक्री के लिए नहीं डाला जा सकता।</string>
+    <string name="pchat_delivery_failed">यह फ़ाइल पहुँचाई नहीं जा सकी।</string>
 </resources>
