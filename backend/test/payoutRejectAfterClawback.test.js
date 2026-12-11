@@ -99,6 +99,7 @@ test('the Postgres reject restores what the request holds, not the split it was 
       if (sql.startsWith('INSERT INTO ledger_entries')) return { rowCount: 1, rows: [] };
       if (sql.startsWith('UPDATE payout_requests SET status=$1')) return { rowCount: 1, rows: [{ ...requestRow, status: params[0] }] };
       if (sql.startsWith('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };
@@ -191,6 +192,7 @@ test('an auto-reject whose wallet UPDATE matches nothing refuses instead of cras
       if (sql.startsWith('SELECT * FROM payout_requests WHERE uid = $1')) return { rowCount: 1, rows: [{ ...requestRow }] };
       if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 600 }] };
       if (sql.startsWith('UPDATE wallet_accounts')) return { rowCount: 0, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };
