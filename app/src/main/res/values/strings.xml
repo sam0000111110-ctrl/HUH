@@ -1126,6 +1126,7 @@
     <string name="vm_daily_missions_reward">تهانينا! استلمت +50 نقطة مكافأة إكمال مهام التفاعل اليومي 🏆</string>
     <string name="vm_daily_missions_min_points">يجب جمع 100 نقطة تفاعل على الأقل لاستلام المكافأة اليومية 🎯</string>
     <string name="vm_profile_updated">تم تحديث الملف الشخصي والصورة بنجاح ✅</string>
+    <string name="vm_profile_save_failed">تعذر حفظ الملف الشخصي. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="vm_match_connect_failed">تعذر الاتصال بخادم المطابقة. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="vm_reconnecting">جارٍ إعادة الاتصال...</string>
     <string name="vm_stream_reconnecting">جارٍ استعادة اتصال البث...</string>

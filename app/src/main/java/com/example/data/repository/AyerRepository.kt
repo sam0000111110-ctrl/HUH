@@ -1321,7 +1321,7 @@ open class AyerRepository(
         phoneNumber: String,
         avatarResId: Int = com.example.R.drawable.img_user_avatar,
         avatarCustomUri: String? = null, gender: String?
-    ) {
+    ): Result<Unit> {
         val cleanName = name.trim()
         val cleanBio = bio.trim()
         val cleanCountry = country.trim()
@@ -1334,9 +1334,9 @@ open class AyerRepository(
             avatarCustomUri = avatarCustomUri, gender = gender
         )
         val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
-        if (!uid.isNullOrBlank()) {
-            firestoreChatService.updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry, gender)
-        }
+        if (uid.isNullOrBlank()) return Result.success(Unit)
+        return firestoreChatService
+            .updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry, gender)
     }
 
     /** Server-side profile boost state: when it runs out and what one costs. */

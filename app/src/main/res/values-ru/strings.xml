@@ -1124,6 +1124,7 @@
     <string name="vm_daily_missions_reward">Поздравляем! Вы получили +50 баллов за сегодняшние миссии 🏆</string>
     <string name="vm_daily_missions_min_points">Наберите не менее 100 баллов активности, чтобы получить ежедневную награду 🎯</string>
     <string name="vm_profile_updated">Профиль и фото обновлены ✅</string>
+    <string name="vm_profile_save_failed">Не удалось сохранить профиль. Проверьте подключение и повторите попытку.</string>
     <string name="vm_match_connect_failed">Не удалось связаться с сервером подбора. Проверьте соединение и повторите попытку.</string>
     <string name="vm_reconnecting">Переподключение...</string>
     <string name="vm_stream_reconnecting">Восстанавливаем соединение стрима...</string>

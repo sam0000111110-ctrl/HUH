@@ -1276,8 +1276,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         avatarCustomUri: String? = null, gender: String?
     ) {
         viewModelScope.launch {
-            repository.updateAccountSettings(name, bio, country, phoneNumber, avatarResId, avatarCustomUri, gender)
-            _uiNotice.value = msg(R.string.vm_profile_updated)
+            _uiNotice.value = repository.updateAccountSettings(name, bio, country, phoneNumber, avatarResId, avatarCustomUri, gender)
+                .fold({ msg(R.string.vm_profile_updated) }, { noticeFor(it, R.string.vm_profile_save_failed) })
         }
     }
 

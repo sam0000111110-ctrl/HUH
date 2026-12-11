@@ -1124,6 +1124,7 @@
     <string name="vm_daily_missions_reward">Tebrikler! Bugünün etkileşim görevlerini tamamladığın için +50 puan kazandın 🏆</string>
     <string name="vm_daily_missions_min_points">Günlük ödülü almak için en az 100 etkileşim puanı topla 🎯</string>
     <string name="vm_profile_updated">Profil ve fotoğraf güncellendi ✅</string>
+    <string name="vm_profile_save_failed">Profiliniz kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="vm_match_connect_failed">Eşleştirme sunucusuna ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
     <string name="vm_reconnecting">Yeniden bağlanılıyor...</string>
     <string name="vm_stream_reconnecting">Yayın bağlantısı yeniden kuruluyor...</string>
