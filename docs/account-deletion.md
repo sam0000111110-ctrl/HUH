@@ -10,13 +10,13 @@ Where the code does **not** do something the public pages say it does, that is w
 |---|---|---|
 | 1 | Profile tab, account card, a red text button "حذف الحساب وجميع البيانات نهائياً" (`up_delete_account`), testTag `btn_delete_account_action` | `UserProfileSettingsCards.kt:543-553` |
 | 2 | Confirmation dialog: title `up_delete_confirm_title` ("تأكيد حذف الحساب نهائياً"), body `up_delete_confirm_body` ("سيتم حذف ملفك الشخصي ورسائلك وصلاحية الدخول نهائياً ولا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟"), confirm `up_delete_yes` ("نعم، احذف نهائياً") | `UserProfileSettingsCards.kt:612-635` |
-| 3 | Confirm calls `onDeleteAccount()` → `viewModel.deleteAccountPermanently()` | `UserProfileScreen.kt:822-823` |
+| 3 | Confirm calls `onDeleteAccount()` → `viewModel.deleteAccountPermanently()` | `UserProfileScreen.kt:824-825` |
 
 There is no Settings screen in the flow: the button lives on the Profile tab. The confirmation dialog is the only confirmation step, and it is dismissible with no side effect.
 
 ## 2. What the app does, in order
 
-`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2245`) re-authenticates first (`:2245-2249`, the `reauthenticate` parameter it is handed at `UserProfileScreen.kt:824` from `util/AccountDeletionReauth.kt:30`) and then calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2480`), which runs these steps in this order:
+`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2245`) re-authenticates first (`:2245-2249`, the `reauthenticate` parameter it is handed at `UserProfileScreen.kt:826` from `util/AccountDeletionReauth.kt:30`) and then calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2480`), which runs these steps in this order:
 
 | # | Step | Code | If it fails |
 |---|---|---|---|

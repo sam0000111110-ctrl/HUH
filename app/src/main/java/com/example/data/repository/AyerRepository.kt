@@ -1318,7 +1318,7 @@ open class AyerRepository(
         country: String,
         phoneNumber: String,
         avatarResId: Int = com.example.R.drawable.img_user_avatar,
-        avatarCustomUri: String? = null
+        avatarCustomUri: String? = null, gender: String = ""
     ) {
         val cleanName = name.trim()
         val cleanBio = bio.trim()
@@ -1329,11 +1329,11 @@ open class AyerRepository(
             country = cleanCountry,
             phoneNumber = phoneNumber.trim(),
             avatarResId = avatarResId,
-            avatarCustomUri = avatarCustomUri
+            avatarCustomUri = avatarCustomUri, gender = gender
         )
         val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
         if (!uid.isNullOrBlank()) {
-            firestoreChatService.updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry)
+            firestoreChatService.updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry, gender)
         }
     }
 

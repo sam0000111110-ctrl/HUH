@@ -1273,10 +1273,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         country: String,
         phoneNumber: String,
         avatarResId: Int = com.example.R.drawable.img_user_avatar,
-        avatarCustomUri: String? = null
+        avatarCustomUri: String? = null, gender: String = ""
     ) {
         viewModelScope.launch {
-            repository.updateAccountSettings(name, bio, country, phoneNumber, avatarResId, avatarCustomUri)
+            repository.updateAccountSettings(name, bio, country, phoneNumber, avatarResId, avatarCustomUri, gender)
             _uiNotice.value = msg(R.string.vm_profile_updated)
         }
     }

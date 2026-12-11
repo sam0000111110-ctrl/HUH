@@ -69,7 +69,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 
 | Claim | Evidence |
 |---|---|
-| In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:820-825` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:851` (button label), `:855-857` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
+| In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:824-827` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:851` (button label), `:855-857` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
 | What is deleted, what is kept | the deletion rows in the Privacy Policy table above |
 | Other people see "deleted account" | `backend/src/ledgerStore.js:11690` (`display_name='حساب محذوف'`) |
 | Deletion by email | there is no such inbox yet: `[[PRIVACY EMAIL]]` is an owner fact |
