@@ -1738,4 +1738,5 @@
     <string name="stream_conn_refused">Du kannst diesem Stream nicht beitreten.</string>
     <string name="stream_conn_unknown">Die Verbindung ist abgebrochen.</string>
     <string name="stream_conn_retry">Erneut versuchen</string>
+    <string name="pchat_delivery_failed">Diese Datei konnte nicht zugestellt werden.</string>
 </resources>

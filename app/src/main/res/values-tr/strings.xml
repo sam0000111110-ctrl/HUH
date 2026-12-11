@@ -1738,4 +1738,5 @@
     <string name="stream_conn_refused">Bu yayına giremezsin.</string>
     <string name="stream_conn_unknown">Bağlantı koptu.</string>
     <string name="stream_conn_retry">Yeniden dene</string>
+    <string name="pchat_delivery_failed">Bu dosya iletilemedi.</string>
 </resources>

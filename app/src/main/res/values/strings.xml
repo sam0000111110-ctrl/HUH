@@ -1749,9 +1749,9 @@
          failures), so it is a statement about now. It does not say "to one of the buyers" either:
          the record is per chat, a chat is one seller and one buyer, and the seller is standing in
          that buyer's chat - so a plural would imply an identity being hidden, and invite the
-         question "which one". Only the default resource and values-en have it;
-         the other eight locales fall back. `translatable="false"` says that on purpose: translation
-         tooling will never offer this string, which is the decision, and it is narrower than
-         muting the lint rule. values-en still wins on an English device, so both copies stand. -->
-    <string name="pchat_delivery_failed" translatable="false">تعذّر إيصال هذا الملف.</string>
+         question "which one". It is in all ten resources: the eight translations an agent wrote are
+         listed in docs/STRINGS_NEEDING_NATIVE_REVIEW.md until a native speaker has read them, which
+         is the decision this string used to carry as `translatable="false"`. values-en still wins
+         on an English device. -->
+    <string name="pchat_delivery_failed">تعذّر إيصال هذا الملف.</string>
 </resources>

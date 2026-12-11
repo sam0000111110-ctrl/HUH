@@ -1738,4 +1738,5 @@
     <string name="stream_conn_refused">Вы не можете войти в эту трансляцию.</string>
     <string name="stream_conn_unknown">Связь прервалась.</string>
     <string name="stream_conn_retry">Повторить</string>
+    <string name="pchat_delivery_failed">Не удалось доставить этот файл.</string>
 </resources>
