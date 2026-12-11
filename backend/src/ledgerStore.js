@@ -4868,11 +4868,11 @@ export class MemoryLedgerStore {
         user.hostStatus = isHost ? 'APPROVED' : 'NONE';
       }
       if (upperRole !== null) {
-        user.adminRole = upperRole;
+        if (user.adminRole !== upperRole) user.adminPermissions = null; user.adminRole = upperRole; // a role change means the preset applies
         user.isAdmin = upperRole !== 'NONE';
       } else if (typeof isAdmin === 'boolean') {
         user.isAdmin = isAdmin;
-        user.adminRole = isAdmin ? user.adminRole : 'NONE';
+        user.adminRole = isAdmin ? user.adminRole : 'NONE'; if (!isAdmin) user.adminPermissions = null;
       }
       if (agencyName !== undefined) {
         user.agencyName = String(agencyName).trim();
@@ -10829,7 +10829,7 @@ export class PostgresLedgerStore {
            is_host = COALESCE($2, is_host),
            host_status = CASE WHEN $2 = TRUE THEN 'APPROVED' WHEN $2 = FALSE THEN 'NONE' ELSE host_status END,
            is_admin = COALESCE($3, is_admin),
-           admin_role = COALESCE($9, admin_role),
+           admin_role = COALESCE($9, admin_role), admin_permissions = CASE WHEN COALESCE($9, admin_role) IS DISTINCT FROM admin_role THEN NULL ELSE admin_permissions END, -- $9 is the NEW role and NULL means "leave the role alone", so a null $9 must not clear the list
            agent_commission_percent = COALESCE($4, agent_commission_percent),
            primary_cut_percent = COALESCE($10, primary_cut_percent),
            host_commission_percent = COALESCE($5, host_commission_percent),

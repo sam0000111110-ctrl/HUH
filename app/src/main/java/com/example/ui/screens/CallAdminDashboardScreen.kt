@@ -89,6 +89,7 @@ import com.example.calls.UserCallConsumptionSummary
 import com.example.data.model.AdminRoleScopes
 import com.example.data.model.effectiveAdminRole
 import com.example.ui.AyerViewModel
+import com.example.ui.loadAdminPermissions
 import com.example.ui.loadAdminQueues
 import com.example.ui.lookupAdminUser
 import com.example.ui.resolveReportAdmin
@@ -113,7 +114,8 @@ private enum class CallAdminDashboardTab {
     LOGS,
     BUDGET,
     GOVERNANCE,
-    LIVE_HOSTS
+    LIVE_HOSTS,
+    PERMISSIONS
 }
 
 /**
@@ -160,7 +162,17 @@ fun CallAdminDashboardScreen(
         ?: userProfile?.effectiveAdminRole
         ?: AdminRoleScopes.NONE
     val liveHostsEnabled = featureFlags.adminLiveHostPickerEnabled
-    val visibleTabs = remember(displayRole, liveHostsEnabled) {
+    var canEditPermissions by remember(displayRole) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(displayRole) {
+        val selfUid = userProfile?.uid
+        if (!selfUid.isNullOrBlank()) {
+            viewModel.loadAdminPermissions(selfUid) { result ->
+                canEditPermissions = result.getOrNull()?.resolved?.contains("ADMIN_ROLES_WRITE") == true
+            }
+        }
+    }
+
+    val visibleTabs = remember(displayRole, liveHostsEnabled, canEditPermissions) {
         buildList {
             if (AdminRoleScopes.canManageCalls(displayRole)) {
                 add(CallAdminDashboardTab.MONITORING)
@@ -177,6 +189,15 @@ fun CallAdminDashboardScreen(
             // route answers 503, and an entry that opens a list that cannot load is worse than no entry.
             if (liveHostsEnabled && AdminRoleScopes.canReadAuditLogs(displayRole)) {
                 add(CallAdminDashboardTab.LIVE_HOSTS)
+            }
+            // The permission panel is gated on the permission that can change a grant, not on the tab
+            // being visible: the route refuses anyone else, so this only decides who sees an entry
+            // that would work. It sits last because it is the rarest thing anyone opens.
+            // The role check is a cheap pre-filter; the tab appears once the server says this account
+            // holds ADMIN_ROLES_WRITE, which is the permission the route itself asserts. Gating on
+            // role == SUPER_ADMIN would drift the day the permission is granted to a finance admin.
+            if (AdminRoleScopes.canAssignAdminRoles(displayRole) || canEditPermissions) {
+                add(CallAdminDashboardTab.PERMISSIONS)
             }
         }
     }
@@ -284,6 +305,8 @@ fun CallAdminDashboardScreen(
                             CallAdminDashboardTab.BUDGET -> stringResource(R.string.admc_tab_budget)
                             CallAdminDashboardTab.GOVERNANCE -> if (pendingTotal > 0) stringResource(R.string.admc_tab_reviews, pendingTotal) else stringResource(R.string.admc_tab_reviews_governance)
                             CallAdminDashboardTab.LIVE_HOSTS -> stringResource(R.string.admin_live_hosts_title)
+                            // Arabic inline: this screen is internal and Arabic-only on purpose.
+                            CallAdminDashboardTab.PERMISSIONS -> "الصلاحيات"
                         }
                         Tab(
                             selected = isSelected,
@@ -350,6 +373,7 @@ fun CallAdminDashboardScreen(
                     onOpenBroadcast = { streamId -> viewModel.openLiveStreamById(streamId) },
                     onRetry = { viewModel.loadAdminLiveHosts() }
                 )
+                CallAdminDashboardTab.PERMISSIONS -> AdminPermissionsScreen(viewModel = viewModel)
                 CallAdminDashboardTab.GOVERNANCE -> AdminPlatformQueuesTab(
                     adminRole = displayRole,
                     ageSubmissions = ageQueue,

@@ -1603,6 +1603,27 @@ suspend fun setSubAgentCommission(
         @Header("Authorization") bearerToken: String,
         @Body body: ChatMediaVerifyRequestDto
     ): Response<ChatMediaVerifyResponseDto>
+    // Per-admin permission grants. Every method carries the bearer like the rest of the interface -
+    // without it these arrived unauthenticated and the server answered 401 - and returns the whole
+    // Response so a refusal's own message can be read instead of a status line.
+    @GET("api/admin/permissions/catalog")
+    suspend fun getAdminPermissionCatalog(
+        @Header("Authorization") bearerToken: String
+    ): Response<AdminPermissionCatalogDto>
+
+    @GET("api/admin/users/{uid}/permissions")
+    suspend fun getAdminUserPermissions(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String
+    ): Response<AdminUserPermissionsDto>
+
+    @POST("api/admin/users/{uid}/permissions")
+    suspend fun setAdminUserPermissions(
+        @Header("Authorization") bearerToken: String,
+        @Path("uid") uid: String,
+        @Body body: AdminPermissionsUpdateDto
+    ): Response<AdminUserPermissionsDto>
+
 }
 
 /**
@@ -1628,4 +1649,41 @@ data class ChatMediaVerifyResponseDto(
     val verdict: String? = null,
     val error: String? = null,
     val message: String? = null
+)
+
+// One permission the platform has, the group the panel shows it under, and whether granting it moves
+// money - the server decides all three, so the screen never keeps its own copy of the list.
+data class AdminPermissionDto(
+    val name: String = "",
+    val group: String = "PLATFORM",
+    val money: Boolean = false
+)
+
+data class AdminPermissionCatalogDto(
+    val permissions: List<AdminPermissionDto> = emptyList(),
+    val roles: Map<String, List<String>> = emptyMap(),
+    val superAdminExcluded: List<String> = emptyList()
+)
+
+data class AdminImplicitExclusionDto(val excludes: List<String> = emptyList())
+
+data class AdminUserPermissionsDto(
+    val uid: String = "",
+    val adminRole: String = "NONE",
+    // Null means "never granted individually": the role's preset is what applies, and the panel says
+    // "from the role" rather than showing an empty list.
+    val explicit: List<String>? = null,
+    val resolved: List<String> = emptyList(),
+    val preset: List<String> = emptyList(),
+    val implicit: AdminImplicitExclusionDto? = null,
+    val added: List<String> = emptyList(),
+    val removed: List<String> = emptyList(),
+    val previous: List<String>? = null
+)
+
+data class AdminPermissionsUpdateDto(
+    val permissions: List<String> = emptyList(),
+    // The route reads this for the two-person payout rule; without it every money change from the
+    // panel is a 409 with no way to name an approver.
+    val approvedBy: String? = null
 )

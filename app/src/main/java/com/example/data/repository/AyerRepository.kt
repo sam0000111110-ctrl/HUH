@@ -190,7 +190,7 @@ open class AyerRepository(
      *
      * Production reads it from the signed-in Firebase session, and that session is a process-wide
      * static: a unit test has no way to sign one in, so the token was the one input no test could
-     * supply and no authenticated path could be run at all. Null still means "not signed in", and
+        val bearer = getBearerHeader()
      * the call is still refused before it leaves the device.
      */
     private val bearerTokenProvider: suspend () -> String? = { firebaseIdToken() }
@@ -2081,6 +2081,63 @@ open class AyerRepository(
         }
     }
 
+    suspend fun fetchAdminPermissionCatalog(): Result<com.example.data.remote.AdminPermissionCatalogDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
+        return runCatching {
+            val res = api.getAdminPermissionCatalog(bearer)
+            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
+            res.body() ?: throw IllegalStateException("empty catalogue")
+        }
+    }
+
+    suspend fun fetchAdminUserPermissions(targetUid: String): Result<com.example.data.remote.AdminUserPermissionsDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
+        return runCatching {
+            val res = api.getAdminUserPermissions(bearer, targetUid.trim())
+            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
+            res.body() ?: throw IllegalStateException("empty permissions")
+        }
+    }
+
+    /**
+     * The server owns every refusal - escalation, self-lockout, the last holder, the two-person
+     * payout rule - so a failure carries the server's own sentence and the code, never a status line.
+     */
+    suspend fun setAdminUserPermissions(
+        targetUid: String,
+        permissions: List<String>,
+        approvedBy: String? = null
+    ): Result<com.example.data.remote.AdminUserPermissionsDto> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
+        return runCatching {
+            val res = api.setAdminUserPermissions(
+                bearer,
+                targetUid.trim(),
+                com.example.data.remote.AdminPermissionsUpdateDto(permissions = permissions, approvedBy = approvedBy)
+            )
+            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
+            res.body() ?: throw IllegalStateException("empty permissions")
+        }
+    }
+
+    /** `{"error":"FORBIDDEN_PERMISSION_ESCALATION","message":"..."}` -> the message, with the code kept. */
+    private fun adminPermissionsErrorMessage(body: String?, status: Int): String {
+        val text = body?.takeIf { it.isNotBlank() } ?: return "HTTP $status"
+        return runCatching {
+            val json = org.json.JSONObject(text)
+            val code = json.optString("error")
+            val message = json.optString("message")
+            when {
+                message.isNotBlank() && code.isNotBlank() -> "$message ($code)"
+                message.isNotBlank() -> message
+                else -> "HTTP $status"
+            }
+        }.getOrDefault("HTTP $status")
+    }
+
     suspend fun updateUserRolesAdmin(
         targetUid: String,
         isAgent: Boolean? = null,
@@ -3007,7 +3064,7 @@ open class AyerRepository(
         com.example.data.ChatMediaVerification.verifyPaidUpload(flagEnabled, paidStoragePath) {
             val api = platformApi
                 ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no backend api")
-            val bearer = getBearerHeader()
+        val bearer = getBearerHeader()
                 ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no bearer token")
             try {
                 val res = api.postChatMediaVerify(
@@ -3077,4 +3134,5 @@ internal fun paidMediaUnlockFailure(
     chargedStages > 0 || chargedTotal > 0 ->
         AyerRepository.PaidMediaChargeWithoutDelivery(message, chargedStages, chargedTotal)
     else -> spendFailure(code, message, fallback)
+
 }

@@ -505,3 +505,34 @@ internal fun AyerViewModel.submitAgeVerification(dob: String, acceptedTerms: Boo
         )
     }
 }
+
+/**
+ * The permission panel's two calls. State lives in the screen: this is a read and a write against the
+ * server, and the server owns every refusal, so nothing here decides what is allowed.
+ */
+internal fun AyerViewModel.loadAdminPermissions(
+    targetUid: String,
+    onResult: (Result<com.example.data.remote.AdminUserPermissionsDto>) -> Unit
+) {
+    if (targetUid.isBlank()) return
+    viewModelScope.launch { onResult(repository.fetchAdminUserPermissions(targetUid)) }
+}
+
+internal fun AyerViewModel.saveAdminPermissions(
+    targetUid: String,
+    permissions: List<String>,
+    onResult: (Result<com.example.data.remote.AdminUserPermissionsDto>) -> Unit
+) {
+    if (targetUid.isBlank()) return
+    viewModelScope.launch {
+        val result = repository.setAdminUserPermissions(targetUid, permissions)
+        if (result.isSuccess) loadAdminQueues()
+        onResult(result)
+    }
+}
+
+internal fun AyerViewModel.loadAdminPermissionCatalog(
+    onResult: (Result<com.example.data.remote.AdminPermissionCatalogDto>) -> Unit
+) {
+    viewModelScope.launch { onResult(repository.fetchAdminPermissionCatalog()) }
+}
