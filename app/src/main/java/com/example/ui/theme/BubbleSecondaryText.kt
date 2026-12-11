@@ -30,13 +30,15 @@ import androidx.compose.ui.graphics.luminance
  * Black or white always clears AA: for any background the better of the two is at least 4.58:1, the
  * worst case sitting where the background's luminance is sqrt(0.0525) - 0.05, so no bubble colour can
  * defeat this. The preferred alpha is tried first, so the change is only as large as AA needs, and it
- * survives on one band of near-black colours: white at 45% over a background near #111111 composites to
- * about #7C7C7C while that background's own luminance is still almost nothing, so it clears AA at 4.53:1
- * at best. Fourteen of the 256 greys, #0A0A0A to #171717, sit inside that band, and so do other
- * near-black colours such as rgb(10,17,12) at 4.52:1. None of them is a colour this app can produce, so every bubble the app can produce
- * moves at least one step - while a near-black bubble from another writer keeps the look it had instead
- * of being pushed brighter for nothing. From there the alpha is raised in [ALPHA_STEP] steps so the line
- * stays secondary rather than becoming a second primary.
+ * survives on one band of near-black colours: white at the preferred alpha over #111111 composites to
+ * about #7C7C7C while that background's own luminance is still almost nothing, which is 4.5:1 - just
+ * over AA. At the float alpha that band is fourteen of the 256 greys. Color packs an sRGB alpha into
+ * eight bits, so the alpha drawn for 0.45 is 0.45098, and as drawn the band is sixteen greys, #090909 to
+ * #181818, plus other near-black colours such as rgb(10,17,12). None of them is a colour this app can
+ * produce, so every bubble the app can produce moves at least one step - while a near-black bubble from
+ * another writer keeps the look it had instead of being pushed brighter for nothing. From there the
+ * alpha is raised in [ALPHA_STEP] steps so the line stays secondary rather than becoming a second
+ * primary.
  *
  * Callers in `ui/screens` use the qualified name on purpose: `PrivateChatMessageBubble.kt` is cited by
  * line number in docs, and an import there would move every address below it.
