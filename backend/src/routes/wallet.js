@@ -424,10 +424,8 @@ export function createWalletRoutes({
           //
           // A purchase that already started is finished. A flag flipped while a buyer sits between
           // stages must not strand the coins already taken for stages they do not have: the buyer's
-          // own refund route pays only for stages recorded as undelivered, and a refusal here
-          // records nothing, so the money would simply stay with the seller.
-          // A read that throws must not turn a moderation refusal into a 500 on a purchase attempt:
-          // null reads as "no stages paid", which refuses, which is the safe side of this decision.
+          // own refund route pays only for stages recorded as undelivered, and a refusal records
+          // nothing. A read that throws must read as nothing paid here, not as a 500 on a purchase.
           const inFlight = await adminBridge.getDocument({ path: unlockDocPath }).catch(() => null);
           const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
           if (!(stagesAlreadyPaid > 0)) {
