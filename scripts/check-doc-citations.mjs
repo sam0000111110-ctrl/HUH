@@ -61,7 +61,10 @@
 //      carry one of the row's identifiers, or the marker is a rewritten record and fails. And the
 //      address must not still say it here: a line that carries the identifier today is a live claim
 //      wearing a record's clothes, and it fails as one. A tree with no history can check neither, so
-//      the marker fails there instead of turning the rule off silently.
+//      the marker fails there instead of turning the rule off silently. And the marker is only
+//      accepted for a citation listed in `docs/citation-records.txt`: a drifted address is exactly
+//      the row that wants a sha, and a drifted address is exactly the row the tree cannot show, so
+//      the permission has to be a reviewed diff rather than something the row grants itself.
 //
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
@@ -262,6 +265,20 @@ const baseline = new Set(
     .filter((l) => l && !l.startsWith('#'))
 );
 const seenInBaseline = new Set();
+// A record is a reviewed change, not something a row grants itself. `docs/citation-records.txt` lists
+// every citation allowed to carry `(as audited at <sha>)`, keyed exactly like the baseline: the doc,
+// the citation as written, and the identifiers the row names. Without a list, the marker is a way to
+// leave a drifted address alone and append a sha instead of renumbering - and a drifted address is
+// the one case the tree cannot show, because it no longer carries the identifier there, so the
+// still-says-it-here guard is silent exactly where the damage is. A listed entry whose citation no
+// longer carries the marker is stale and fails, so the list cannot outlive what it describes.
+const RECORDS_FILE = path.join(ROOT, 'docs', 'citation-records.txt');
+const recordKeys = new Set(
+  (fs.existsSync(RECORDS_FILE) ? fs.readFileSync(RECORDS_FILE, 'utf8').split('\n') : [])
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+);
+const seenRecords = new Set();
 let baselinedFailures = 0;
 let rowStale = 0;
 const failingKeys = [];
@@ -657,6 +674,12 @@ for (const doc of docFiles) {
         }
         const { identifiers: rowNames } = namedForCitation(text, index, line);
         const span = rawEnd ? `${rawStart}-${rawEnd}` : `${rawStart}`;
+        const recordKey = `${doc}|${cited}|${[...rowNames].sort().join(',')}`;
+        if (!recordKeys.has(recordKey)) {
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but this citation is not listed in docs/citation-records.txt - a record is a reviewed change, not something a row grants itself`);
+          continue;
+        }
+        seenRecords.add(recordKey);
         if (rowNames.length === 0) {
           problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but the row names no identifier, so the record cannot be checked`);
           continue;
@@ -737,6 +760,15 @@ for (const key of STRICT ? baseline : []) {
   if (!seenInBaseline.has(key)) {
     rowStale += 1;
     problems.push(`${key}: listed in docs/citation-baseline.txt but no longer fails - remove it so the ratchet holds`);
+  }
+}
+
+// A record the tree no longer carries is a list describing a tree that has moved on: the citation
+// was re-pointed or the marker was dropped, and the entry has to go with it or the list becomes a
+// permission nobody can see the reason for.
+for (const key of recordKeys) {
+  if (!seenRecords.has(key)) {
+    problems.push(`${key}: listed in docs/citation-records.txt but no citation carries a record marker for it - remove it, or the list describes a tree that has moved on`);
   }
 }
 
@@ -1191,7 +1223,8 @@ if (problems.length > 0) {
 }
 // The summary is the honest description of what just passed, not a cheer.
 console.log(
-  `${checked} citations checked, in markdown under docs/ only: ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
+  `${checked + auditRecords} citations in markdown under docs/ only: ${checked} live claim${checked === 1 ? '' : 's'} checked and ${auditRecords} record${auditRecords === 1 ? '' : 's'} counted separately. ` +
+  `Of the live claims, ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
   `${namedPathOnly} name only a path segment, ${namedNothing} name nothing. ` +
   `Symbol rule (${STRICT ? 'cited line only' : `cited line, then +/-${WINDOW} lines outside comments`}): ` +
   `${namedIdentifier - strictFailures} of the first group have their symbol there, ` +
@@ -1213,7 +1246,7 @@ console.log(
 // The record count gets its own line and is printed even when it is zero, so the live number and the
 // record number cannot be quoted apart from each other.
 console.log(
-  `Audit records: ${auditRecords} citation${auditRecords === 1 ? ' is a record' : 's are records'} of what an audit saw, marked \`(as audited at <sha>)\`, checked against the commit they name, counted separately and not included in the ${checked} above.` +
+  `Audit records: ${auditRecords} citation${auditRecords === 1 ? ' is a record' : 's are records'} of what an audit saw, marked \`(as audited at <sha>)\`, checked against the commit they name, counted separately and not included in the ${checked} live claim${checked === 1 ? '' : 's'} above.` +
     (auditRecords > 0 ? ` ${auditRecorded.join(', ')}.` : '')
 );
 if (nothingNamed.length > 0) {
