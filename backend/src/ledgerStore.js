@@ -3708,7 +3708,7 @@ export class MemoryLedgerStore {
     if (attempts.length < AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW) return;
     throw new CallEngineError(
       'AGE_CORRECTION_RATE_LIMITED',
-      'تم تكرار محاولات تصحيح تاريخ الميلاد. يمكنك المحاولة مرة أخرى بعد انتهاء فترة الانتظار.',
+      ageCorrectionLimitedSentence(attempts[0] + AGE_CORRECTION_WINDOW_MS - nowMs),
       429,
       { nextAvailableAtMs: attempts[0] + AGE_CORRECTION_WINDOW_MS }
     );
@@ -9694,7 +9694,7 @@ export class PostgresLedgerStore {
           const oldestMs = new Date(attemptsRes.rows[0].created_at).getTime();
           throw new CallEngineError(
             'AGE_CORRECTION_RATE_LIMITED',
-            'تم تكرار محاولات تصحيح تاريخ الميلاد. يمكنك المحاولة مرة أخرى بعد انتهاء فترة الانتظار.',
+            ageCorrectionLimitedSentence(oldestMs + AGE_CORRECTION_WINDOW_MS - nowMs),
             429,
             { nextAvailableAtMs: oldestMs + AGE_CORRECTION_WINDOW_MS }
           );
@@ -12779,9 +12779,10 @@ function requireUserRow(users, uid) {
  * How long a refusal has left to wait, as the person reads it.
  *
  * Built from the number rather than from a set of sentences that happen to cover the cases someone
- * tried: one minute, two, or a count, and the same three forms for hours. A day is the ceiling these
- * windows can produce, so 24 hours is the largest phrase that can come out of it - a 25 would mean
- * the number going in was wrong, not that the copy was.
+ * tried: one minute, two, or a count, and the same three forms for hours and again for days. A day is
+ * the ceiling these windows can produce, so "يوم واحد" is the longest phrase that can come out of it
+ * today; the plural day forms are here so that a window which grows cannot put "48 ساعة" in front of
+ * a person, and a 25th hour would mean the number going in was wrong, not that the copy was.
  *
  * The copy is Egyptian colloquial like the rest of the app's sentences, which is why the dual is
  * spelled out rather than written as a numeral.
@@ -12800,17 +12801,28 @@ function formatAgeWaitPhrase(remainingMs) {
   if (hours === 1) return 'ساعة واحدة';
   if (hours === 2) return 'ساعتين';
   if (hours <= 10) return `${hours} ساعات`;
-  return `${hours} ساعة`;
+  if (hours < 24) return `${hours} ساعة`;
+  const days = Math.ceil(ms / 86_400_000);
+  if (days === 1) return 'يوم واحد';
+  if (days === 2) return 'يومين';
+  if (days <= 10) return `${days} أيام`;
+  return `${days} يوم`;
 }
 
-// One sentence per refusal, both built from the same phrase so the two stores cannot drift. A store
-// that stops calling these says something else, and the parity case in
+// One sentence per refusal, all three built from the same phrase so no two refusals can drift. A
+// store that stops calling these says something else, and the parity case in
 // ageVerificationWaitMessage.test.js is what notices.
 function ageCooldownSentence(remainingMs) {
   return `يمكن إعادة تقديم طلب التحقق بعد ${formatAgeWaitPhrase(remainingMs)}.`;
 }
 function ageRateLimitedSentence(remainingMs) {
   return `تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد ${formatAgeWaitPhrase(remainingMs)}.`;
+}
+// The correction limit was the one age refusal left that named no time while carrying one: it said
+// "after the waiting period ends", up to a day of it, and the client shows this sentence and nothing
+// else. Same builder, so the wait it now states is the same nextAvailableAtMs it sends.
+function ageCorrectionLimitedSentence(remainingMs) {
+  return `تم تكرار محاولات تصحيح تاريخ الميلاد. يمكنك المحاولة مرة أخرى بعد ${formatAgeWaitPhrase(remainingMs)}.`;
 }
 
 // ---------------------------------------------------------------------------
