@@ -586,7 +586,7 @@ export function assertAdultVerified(user) {
   if (user.underageLocked) {
     throw new CallEngineError('UNDERAGE_LOCKED', 'تم قفل هذا الحساب لعدم استيفاء الحد الأدنى للعمر (+18 سنة).', 403);
   }
-  if (!user.ageVerified && !user.isAdmin) {
+  if (!user.ageVerified && resolveAdminRoleSync(user.adminRole) === 'NONE') {
     throw new CallEngineError('AGE_VERIFICATION_REQUIRED', 'يلزم توثيق العمر (+18) واعتماده قبل استخدام هذه الميزة.', 403);
   }
 }
