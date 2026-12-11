@@ -137,7 +137,7 @@ object BubbleSecondaryText {
     "lightgrey" to 0xFFCCCCCCL,
     "white" to 0xFFFFFFFFL,
     "red" to 0xFFFF0000L,
-    "green" to 0xFF00FF00L,
+    "green" to 0xFF008000L,
     "blue" to 0xFF0000FFL,
     "yellow" to 0xFFFFFF00L,
     "cyan" to 0xFF00FFFFL,
