@@ -193,6 +193,7 @@ test('the Postgres twin restores the held amount and stamps cancelled_at', async
         return { rowCount: 1, rows: [{ ...requestRow, status: 'CANCELLED', cancelled_at: new Date().toISOString() }] };
       }
       if (sql.startsWith('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };
@@ -284,6 +285,7 @@ test('a missing wallet is a plain refusal, not a crash in the mapper', async () 
       }
       if (sql.startsWith('SELECT reserved_payout_coins FROM wallet_accounts')) return { rowCount: 1, rows: [{ reserved_payout_coins: 380 }] };
       if (sql.startsWith('UPDATE wallet_accounts')) return { rowCount: 0, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };
@@ -392,6 +394,7 @@ test('the Postgres twin caps the restore at the reservation, not the request amo
       if (sql.startsWith('INSERT INTO ledger_entries')) return { rowCount: 1, rows: [] };
       if (sql.startsWith("UPDATE payout_requests SET status = 'CANCELLED'")) return { rowCount: 1, rows: [{ ...requestRow, status: 'CANCELLED' }] };
       if (sql.startsWith('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };

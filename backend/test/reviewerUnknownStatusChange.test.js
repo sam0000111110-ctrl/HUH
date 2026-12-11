@@ -88,6 +88,7 @@ function fakePool({ reviewerExists, reviewerRole = 'MODERATION_ADMIN' }) {
       }
       if (sql.startsWith('UPDATE users')) return { rowCount: 1, rows: [userRow({ status: params[0], status_updated_by: params[3] })] };
       if (sql.startsWith('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+      if (/pg_advisory_xact_lock/.test(sql)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
       throw new Error(`unhandled SQL: ${sql}`);
     }
   };

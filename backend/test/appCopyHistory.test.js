@@ -143,6 +143,7 @@ function fakePool() {
       }));
       return { rowCount: rows.length, rows: rows.reverse() };
     }
+    if (/pg_advisory_xact_lock/.test(q)) return { rowCount: 1, rows: [{}] }; // the admin guards' lock: a single-connection fake has nothing to serialize against
     throw new Error(`unhandled SQL in the app-copy fake pool: ${q}`);
   };
   const pool = { query, connect: async () => ({ query, release() {} }) };

@@ -10693,7 +10693,7 @@ export class PostgresLedgerStore {
         );
       }
 
-      const { user } = await this._ensureUserTx(c, { uid: targetUid });
+      const { user } = await this._ensureUserTx(c, { uid: targetUid }); await c.query('SELECT pg_advisory_xact_lock(9102441)'); // admin last-holder guard; one key shared by both calls, and see the PR for why not FOR UPDATE
       // Same two refusals as the memory store, counted inside the transaction so two demotions
       // running at once cannot both see a second admin. The platform treasury is excluded: it is a
       // system row with no sign-in, so it can never be the admin that is left.
@@ -12916,7 +12916,7 @@ PostgresLedgerStore.prototype.adminSetUserPermissions = async function adminSetU
   const uid = grantKey(targetUid);
   const next = assertGrantList(permissions);
   return this._withTx(async (c) => {
-    const found = await c.query('SELECT * FROM users WHERE uid = $1', [uid]);
+    await c.query('SELECT pg_advisory_xact_lock(9102441)'); const found = await c.query('SELECT * FROM users WHERE uid = $1', [uid]); // same key as above, deliberately: the count and the write it guards are serialized
     if (!found.rows[0]) throw new CallEngineError('USER_NOT_FOUND', 'المستخدم غير موجود', 404);
     const target = this._mapUser(found.rows[0]);
     if (!target.adminRole || target.adminRole === 'NONE') {
