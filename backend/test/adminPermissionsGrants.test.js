@@ -19,7 +19,7 @@ import {
   resolveAdminPermissions
 } from '../src/authMiddleware.js';
 import { createCallServer } from '../src/server.js';
-import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
+import { grantLedgerAdminRole, seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 import { MemoryLedgerStore, PLATFORM_TREASURY_UID } from '../src/ledgerStore.js';
 
 const as = (adminRole, adminPermissions) => ({ uid: `who_${adminRole}`, adminRole, adminPermissions });
@@ -413,3 +413,38 @@ test('a grant on a role that holds nothing is refused as such, not as a missing 
     await srv.close();
   }
 });
+
+// The role control is the one place that clears a stored list, and it has to, because the toggle
+// cannot: the super admin's set is implicit and does not include PAYOUTS_IBAN_REVEAL, so a grant that
+// reveals an IBAN could never be taken back through the toggles. Changing the role means "the preset
+// applies", so the hand grants go with it. Only the memory store is pinned here: the Postgres clause
+// is the same rule in SQL and nothing in this file runs it, so it stays غير متحقق until the database
+// harness row covers it by name. Do not read this test as proof for the SQL half.
+for (const [label, makeStore] of [
+  ['memory', () => new MemoryLedgerStore({})] // memory only - see the comment above
+]) {
+  test(`${label} store: a role change drops the stored permission list`, async () => {
+    const ledger = makeStore();
+    for (const uid of ['boss', 'subject']) {
+      await ledger.ensureUser({ uid, displayName: uid, email: `${uid}@example.com` });
+    }
+    // The reviewer's role travels on the call: the store reads the claimed role there, exactly as
+    // the route passes it from the authenticated request.
+    await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'boss', isAdmin: true, adminRole: 'SUPER_ADMIN' });
+    await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', isAdmin: true, adminRole: ADMIN_ROLES.FINANCE_ADMIN });
+    await ledger.adminSetUserPermissions({
+      reviewerUid: 'boss',
+      targetUid: 'subject',
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]
+    });
+    const held = ledger.users.get('subject');
+    assert.deepEqual(held.adminPermissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    // Same role: the list survives, because nothing about the preset changed.
+    await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', adminRole: ADMIN_ROLES.FINANCE_ADMIN });
+    assert.deepEqual(ledger.users.get('subject').adminPermissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    // Different role: the preset applies and the hand grant is gone.
+    await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', adminRole: ADMIN_ROLES.MODERATION_ADMIN });
+    assert.equal(ledger.users.get('subject').adminPermissions, null);
+    assert.ok(!resolveAdminPermissions(ledger.users.get('subject')).includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL));
+  });
+}
