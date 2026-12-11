@@ -429,6 +429,18 @@ class CallLiveKitEngine internal constructor(
     }
 
     /**
+     * Publish a connection state from outside the connect path.
+     *
+     * The screen reads this engine's state and nothing else, so a test that renders the screen has
+     * no room to fail and no way to make the engine report a disconnected room without one. This is
+     * that way: internal, so it stays off the module's surface, and named so no production path can
+     * reach for it by accident.
+     */
+    internal fun publishConnectionStateForTest(state: LiveConnectionState) {
+        _connectionState.value = state
+    }
+
+    /**
      * Try the room again on a fresh token.
      *
      * The `rejoin` closure the caller passed to [connect] is what fetches one, so a screen needs
