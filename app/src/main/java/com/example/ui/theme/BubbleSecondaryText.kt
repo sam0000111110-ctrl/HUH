@@ -9,9 +9,17 @@ import androidx.compose.ui.graphics.luminance
  * were `Color.White.copy(alpha = 0.45f)`.
  *
  * That constant cannot be right, because `bgColorHex` is chosen per message by the client. Over the
- * default bubble #1E1B2E white at 45% composites to about #83838C, 4.41:1 - just under AA. Over a
- * light bubble such as #F2F2F2 the same white composites to about #F8F8F8, 1.05:1: the line is
- * invisible, and the person reading it cannot change the bubble, nor does the sender ever see it.
+ * default bubble #1E1B2E white at 45% composites to #83828C, 4.41:1 - just under AA. And it is not an
+ * exotic colour: the light-mode default bubble is #F1F5F9 (`PrivateChatScreen.kt:137`), where the same
+ * white composites to #F7FAFC, 1.04:1, so the line is invisible on the default bubble in light mode.
+ * Over #F2F2F2 it is #F8F8F8, 1.05:1. The person reading the bubble cannot change it, and the sender
+ * never sees it.
+ *
+ * One limit, stated rather than hidden: an `#AARRGGBB` bubble colour is drawn with its alpha over
+ * whatever is behind the bubble, while [on] measures the ink against that value's own RGB, uncomposited.
+ * A semi-transparent dark bubble would therefore get white ink while rendering grey. Closing that needs
+ * the surface behind the bubble, which this function does not have; nothing in this app writes an
+ * alpha-bearing bubble colour, and the palette is five 6-character hexes.
  *
  * The shape chosen here is a foreground computed against the bubble's actual background, rather than
  * a floor on the alpha with a scrim behind the text. An alpha floor cannot fix a light bubble at all
@@ -70,22 +78,67 @@ object BubbleSecondaryText {
   fun onBubble(bgColorHex: String?): Color = on(bubbleColor(bgColorHex))
 
   /**
-   * Reads `#RRGGBB` or `#AARRGGBB`, falling back to [DEFAULT_BUBBLE].
+   * Reads `bgColorHex` with the same grammar the bubble's own container uses.
    *
-   * Parsed here rather than with `android.graphics.Color.parseColor` because this is the function the
-   * unit test exercises and the Android parser is not on the JVM test classpath. The bubble's own
-   * container colour still uses the Android parser; both fall back to the same colour, and every
-   * value the app writes is one of these two forms.
+   * The container parses the value with `android.graphics.Color.parseColor` and falls back to
+   * [DEFAULT_BUBBLE] when that throws. parseColor accepts `#RRGGBB`, `#AARRGGBB` and a fixed table of
+   * 23 colour names, matched case-insensitively and not trimmed; it does not accept `#RGB` or `#ARGB`.
+   * This reads the same grammar over the same table, so the ink is chosen for the colour that will
+   * actually be drawn. Reading a different grammar would put the defect back in the other direction: a
+   * value the container can draw but this could not read would get the ink for #1E1B2E, and `"white"`
+   * would come back white on white.
+   *
+   * A value outside the grammar is drawn as [DEFAULT_BUBBLE] by the container and gets that bubble's
+   * ink here, which is the same colour.
+   *
+   * This is a second implementation of the platform parser, because `android.graphics.Color` is not on
+   * the JVM test classpath. The unit test holds every entry of the table against the value the platform
+   * gives it, so a missing or wrong entry fails there rather than in a bubble.
    */
   fun bubbleColor(bgColorHex: String?): Color {
-    val hex = bgColorHex?.trim()?.removePrefix("#") ?: return DEFAULT_BUBBLE
-    val value = hex.toLongOrNull(16) ?: return DEFAULT_BUBBLE
-    return when (hex.length) {
-      6 -> Color(0xFF000000L or value)
-      8 -> Color(value)
-      else -> DEFAULT_BUBBLE
+    val value = bgColorHex ?: return DEFAULT_BUBBLE
+    if (value.startsWith("#")) {
+      val hex = value.substring(1).toLongOrNull(16) ?: return DEFAULT_BUBBLE
+      return when (value.length) {
+        7 -> Color(0xFF000000L or hex) // #RRGGBB, opaque
+        9 -> Color(hex) // #AARRGGBB, alpha kept, as the container draws it
+        else -> DEFAULT_BUBBLE
+      }
     }
+    val named = NAMED_BUBBLE_COLOURS[value.lowercase()] ?: return DEFAULT_BUBBLE
+    return Color(named)
   }
+
+  /**
+   * `android.graphics.Color`'s name table, `sColorNameMap` in AOSP
+   * `graphics/java/android/graphics/Color.java`, with the constants it names. `transparent` is not in
+   * it: parseColor throws for that word, and so does this.
+   */
+  private val NAMED_BUBBLE_COLOURS: Map<String, Long> = mapOf(
+    "black" to 0xFF000000L,
+    "darkgray" to 0xFF444444L,
+    "darkgrey" to 0xFF444444L,
+    "gray" to 0xFF888888L,
+    "grey" to 0xFF888888L,
+    "lightgray" to 0xFFCCCCCCL,
+    "lightgrey" to 0xFFCCCCCCL,
+    "white" to 0xFFFFFFFFL,
+    "red" to 0xFFFF0000L,
+    "green" to 0xFF00FF00L,
+    "blue" to 0xFF0000FFL,
+    "yellow" to 0xFFFFFF00L,
+    "cyan" to 0xFF00FFFFL,
+    "aqua" to 0xFF00FFFFL,
+    "magenta" to 0xFFFF00FFL,
+    "fuchsia" to 0xFFFF00FFL,
+    "lime" to 0xFF00FF00L,
+    "maroon" to 0xFF800000L,
+    "navy" to 0xFF000080L,
+    "olive" to 0xFF808000L,
+    "purple" to 0xFF800080L,
+    "silver" to 0xFFC0C0C0L,
+    "teal" to 0xFF008080L
+  )
 
   /** [foreground] drawn over [background] at its own alpha: what the eye actually sees. */
   fun over(foreground: Color, background: Color): Color {

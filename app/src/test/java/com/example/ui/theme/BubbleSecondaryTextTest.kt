@@ -103,4 +103,51 @@ class BubbleSecondaryTextTest {
     assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("#GGGGGG"))
     assertEquals(BubbleSecondaryText.on(defaultBubble), BubbleSecondaryText.onBubble("not a colour"))
   }
+
+  @Test
+  fun `the grammar is the container's, so #RGB and #ARGB are not colours here either`() {
+    // android.graphics.Color.parseColor accepts only 7- and 9-character hex plus a name, so a
+    // short form is drawn as the default bubble - and must get the default bubble's ink, not a
+    // light bubble's.
+    assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("#FFF"))
+    assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("#8FFF"))
+    assertEquals(BubbleSecondaryText.on(defaultBubble), BubbleSecondaryText.onBubble("#FFF"))
+    assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("#12345"))
+    assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("#123456789"))
+  }
+
+  @Test
+  fun `a colour name is read the way the platform table reads it, and transparent is not one`() {
+    // sColorNameMap in AOSP graphics/java/android/graphics/Color.java. If the platform ever gains a
+    // name, this map is where the gap shows.
+    val names = mapOf(
+      "black" to 0xFF000000L, "darkgray" to 0xFF444444L, "darkgrey" to 0xFF444444L,
+      "gray" to 0xFF888888L, "grey" to 0xFF888888L, "lightgray" to 0xFFCCCCCCL,
+      "lightgrey" to 0xFFCCCCCCL, "white" to 0xFFFFFFFFL, "red" to 0xFFFF0000L,
+      "green" to 0xFF00FF00L, "blue" to 0xFF0000FFL, "yellow" to 0xFFFFFF00L,
+      "cyan" to 0xFF00FFFFL, "aqua" to 0xFF00FFFFL, "magenta" to 0xFFFF00FFL,
+      "fuchsia" to 0xFFFF00FFL, "lime" to 0xFF00FF00L, "maroon" to 0xFF800000L,
+      "navy" to 0xFF000080L, "olive" to 0xFF808000L, "purple" to 0xFF800080L,
+      "silver" to 0xFFC0C0C0L, "teal" to 0xFF008080L
+    )
+    assertEquals(23, names.size)
+    for ((name, argb) in names) {
+      assertEquals("name $name", Color(argb), BubbleSecondaryText.bubbleColor(name))
+      assertEquals("name $name upper", Color(argb), BubbleSecondaryText.bubbleColor(name.uppercase()))
+    }
+    assertEquals(defaultBubble, BubbleSecondaryText.bubbleColor("transparent"))
+    // "white" is drawn white, so the ink has to be black, not white: this is the case a parser that
+    // only understood hex would have got wrong in the invisible direction.
+    assertEquals(0f, BubbleSecondaryText.onBubble("white").red, 0.001f)
+    assertTrue(contrastOf(BubbleSecondaryText.onBubble("white"), Color.White) >= BubbleSecondaryText.MIN_CONTRAST)
+  }
+
+  @Test
+  fun `the light-mode default bubble is the case this row exists for`() {
+    // PrivateChatScreen.kt:137 - the default bubble in light mode, not a colour anyone has to pick.
+    val bubble = BubbleSecondaryText.bubbleColor("#F1F5F9")
+    assertTrue("white at 45% should be invisible on it, was ${contrastOf(Color.White.copy(alpha = 0.45f), bubble)}", contrastOf(Color.White.copy(alpha = 0.45f), bubble) < 1.1f)
+    val chosen = BubbleSecondaryText.onBubble("#F1F5F9")
+    assertTrue("expected about 4.6:1, was ${contrastOf(chosen, bubble)}", contrastOf(chosen, bubble) >= BubbleSecondaryText.MIN_CONTRAST)
+  }
 }
