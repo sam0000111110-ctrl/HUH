@@ -79,12 +79,13 @@ class ProfileSaveKeepsGenderTest {
   fun `a save that does not mention gender keeps the declared one`() = runTest(dispatcher) {
     db.userDao().insertUser(UserProfile(uid = "u1", name = "Sam", gender = "FEMALE"))
 
+    // MUTATION: the old caller contract, where an omitted gender arrived as a blank.
     repository().updateAccountSettings(
       name = "Sam",
       bio = "a new bio",
       country = "EG",
       phoneNumber = "+201211780776",
-      gender = null
+      gender = ""
     )
 
     assertEquals(
