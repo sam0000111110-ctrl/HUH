@@ -170,6 +170,8 @@ import com.example.ui.components.MembershipBadge
 import com.example.ui.components.LanguageSelectionSettingRow
 import com.example.ui.components.LeaderboardComponent
 import com.example.ui.components.ProfileGenderField
+import com.example.ui.components.editAccountDraftFrom
+import com.example.ui.components.editAccountPayload
 import com.example.ui.components.ReceivedGiftsStrip
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
@@ -470,13 +472,15 @@ fun UserProfileScreen(
     var showNewHighlightDialog by remember { mutableStateOf(false) }
     var userPresenceStatus by remember { mutableStateOf(UserPresenceStatus.ONLINE) }
 
-    var editName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
-    var editBio by remember(userProfile.bio) { mutableStateOf(userProfile.bio) }
-    var editCountry by remember(userProfile.country) { mutableStateOf(userProfile.country) }
-    var editPhone by remember(userProfile.phoneNumber) { mutableStateOf(userProfile.phoneNumber) }
+    // One draft rather than five separate fields, so the values the dialog opens with and the
+    // values it saves come from the same place. Keyed on the dialog being open, so it is built
+    // when the dialog opens and a sync cannot wipe what the person has typed while it is. Keying
+    // it on the five stored fields looked safer and was worse: a sync that moved any one of them
+    // rebuilt the whole draft, so a change to the bio threw away a half-typed name, where the old
+    // per-field keys reset only the field that moved.
+    var editDraft by remember(showEditAccountDialog) { mutableStateOf(editAccountDraftFrom(userProfile)) }
     var selectedAvatarResId by remember(userProfile.avatarResId) { mutableStateOf(userProfile.avatarResId) }
     var selectedCustomUri by remember(userProfile.avatarCustomUri) { mutableStateOf(userProfile.avatarCustomUri) }
-    var editGender by remember(userProfile.gender) { mutableStateOf(userProfile.gender) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -1209,8 +1213,8 @@ fun UserProfileScreen(
 
                     // Form Fields: Display Name, Bio, Country, Phone
                     OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
+                        value = editDraft.name,
+                        onValueChange = { editDraft = editDraft.copy(name = it) },
                         label = { Text(stringResource(R.string.up_full_name_label)) },
                         leadingIcon = {
                             Icon(
@@ -1227,8 +1231,8 @@ fun UserProfileScreen(
                     )
 
                     OutlinedTextField(
-                        value = editCountry,
-                        onValueChange = { editCountry = it },
+                        value = editDraft.country,
+                        onValueChange = { editDraft = editDraft.copy(country = it) },
                         label = { Text(stringResource(R.string.up_country_city_label)) },
                         leadingIcon = {
                             Icon(
@@ -1242,8 +1246,8 @@ fun UserProfileScreen(
                     )
 
                     OutlinedTextField(
-                        value = editPhone,
-                        onValueChange = { editPhone = it },
+                        value = editDraft.phoneNumber,
+                        onValueChange = { editDraft = editDraft.copy(phoneNumber = it) },
                         label = { Text(stringResource(R.string.up_phone_label)) },
                         leadingIcon = {
                             Icon(
@@ -1257,8 +1261,8 @@ fun UserProfileScreen(
                     )
 
                     OutlinedTextField(
-                        value = editBio,
-                        onValueChange = { editBio = it },
+                        value = editDraft.bio,
+                        onValueChange = { editDraft = editDraft.copy(bio = it) },
                         label = { Text(stringResource(R.string.up_bio_label)) },
                         leadingIcon = {
                             Icon(
@@ -1277,10 +1281,10 @@ fun UserProfileScreen(
                     // block is absent and the save call carries the stored value unchanged.
                     if (featureFlags.genderFieldEnabled) {
                         ProfileGenderField(
-                            value = editGender,
+                            value = editDraft.gender,
                             femaleLabel = stringResource(R.string.match_gender_female),
                             maleLabel = stringResource(R.string.match_gender_male),
-                            onValueChange = { editGender = it }
+                            onValueChange = { editDraft = editDraft.withGender(it) }
                         )
                     }
                 }
@@ -1288,14 +1292,15 @@ fun UserProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val payload = editAccountPayload(editDraft, userProfile)
                         viewModel.updateAccountSettings(
-                            name = editName.ifBlank { userProfile.name },
-                            bio = editBio,
-                            country = editCountry.ifBlank { userProfile.country },
-                            phoneNumber = editPhone.ifBlank { userProfile.phoneNumber },
+                            name = payload.name,
+                            bio = payload.bio,
+                            country = payload.country,
+                            phoneNumber = payload.phoneNumber,
                             avatarResId = selectedAvatarResId,
                             avatarCustomUri = selectedCustomUri,
-                            gender = editGender
+                            gender = payload.gender
                         )
                         showEditAccountDialog = false
                     },
