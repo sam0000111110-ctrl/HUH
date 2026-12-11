@@ -13,7 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.runner.RunWith
 
 /**
- * The engine's five disconnected-state call sites are pinned by driving them, not by reading them.
+ * The engine's five failure call sites are pinned by driving them, not by reading them.
  *
  * The rule and the inline state it replaced produce the same object today, so a test of
  * [LiveConnectionRules] cannot tell whether the engine still calls it. These tests hand the engine a
@@ -162,6 +162,13 @@ class CallLiveKitEngineFailureSeamTest {
         assertEquals(
             LiveConnectionRules.disconnected("boom", "ended", true),
             LiveCallStateRules.disconnected("boom", "ended", true)
+        )
+        // The discriminating input: with a server-ended reason the rule's canRetry is false
+        // whichever way hasRejoin went, so a forward that dropped or hard-coded it would still
+        // match above. Here canRetry is true, and only a forward that passes hasRejoin gets it.
+        assertEquals(
+            LiveConnectionRules.disconnected(null, null, true),
+            LiveCallStateRules.disconnected(null, null, true)
         )
         assertEquals(
             LiveConnectionRules.connectTimedOut(true),

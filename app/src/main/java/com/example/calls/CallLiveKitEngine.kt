@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 class CallLiveKitEngine internal constructor(
     private val appContext: Context,
     /**
-     * The rule every disconnected state is published through. Injected so a test can see that a call site went
+     * The rule the five failure sites publish a disconnected state through. A failed retry is not
+     * one of them: it builds its state through [LiveConnectionRules.retryResult]. Injected so a test can see that a call site went
      * through the rule rather than building the state inline; the default is the shipped rules.
      */
     private val stateRules: CallStateRules = LiveCallStateRules,
