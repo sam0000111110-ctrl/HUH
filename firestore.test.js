@@ -1335,9 +1335,9 @@ test("A private message is allowed or refused by the recipient's own DM settings
     });
   };
 
-  const send = (claims = undefined) => {
+  const send = (claims = undefined, id = "m1") => {
     const db = testEnv.authenticatedContext(SENDER, claims).firestore();
-    return db.collection("private_chats").doc(chatId).collection("messages").doc("m1").set(message());
+    return db.collection("private_chats").doc(chatId).collection("messages").doc(id).set(message());
   };
 
   // EVERYONE: allowed.
@@ -1362,9 +1362,11 @@ test("A private message is allowed or refused by the recipient's own DM settings
   await seed({ settings: { directMessagePermission: "VERIFIED_VIP_ONLY", profileVisibility: "PUBLIC" } });
   await assertFails(send());
   await assertSucceeds(send({ ageVerified: true }));
-// A VIP claim is not age verification. The state's name promised VIP buyers and neither the rule
-// nor the app has ever read that claim; this line fails if either starts to.
-await assertFails(send({ vipActive: true }));
+  // A VIP claim is not age verification. The state's name promised VIP buyers and neither the rule
+  // nor the app has ever read that claim; this line fails if either starts to. It gets its own
+  // document id, because a second write to m1 is an update to the message above and the update rule
+  // lets the sender's own payload stand - the case would pass without the create rule running.
+  await assertFails(send({ vipActive: true }, "m2"));
 
   // A document that predates the field is open: that is the product default, not a hole.
   await testEnv.clearFirestore();
