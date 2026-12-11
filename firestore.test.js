@@ -5,6 +5,7 @@ const {
 } = require("@firebase/rules-unit-testing");
 const { test, before, after, beforeEach } = require("node:test");
 const fs = require("node:fs");
+const assert = require("node:assert/strict");
 
 let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
@@ -482,6 +483,85 @@ test("a users document that says isAdmin grants nothing: the token claim is the 
   await assertSucceeds(
     claimed.collection("private_chats").doc("chat_1").collection("media_cleared").doc("msg_1").get()
   );
+});
+
+// Who may read another person's documents. One case per role, because the rule's own role list is the
+// part that keeps being wrong: AGENCY_MANAGER was admitted by the same predicate as the platform roles
+// for as long as the predicate existed, and it has no Firestore path at all. Its whole permission set
+// is HOST_APPLICATIONS and AGENCY_ROLES_WRITE (backend/src/authMiddleware.js:76-79), it has no money
+// capability (backend/src/server.js:1752-1754), every action its panel takes is a backend call, and
+// the app never reads the `agencies` collection. So it reads nobody's document, and the three platform
+// roles still read every one of them.
+test("a person's private documents are readable by each platform role and by neither of the other two", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice" });
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    // PRIVATE_HIDDEN, so the read is decided by the staff branch and not by the public-profile one:
+    // a public document is readable by any signed-in account and would pass for every role below.
+    await db.collection("users").doc(ALICE_UID).update({ profileVisibility: "PRIVATE_HIDDEN" });
+    await db.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").set({
+      email: "alice@example.com"
+    });
+    await db.collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).set({ blockedUid: BOB_UID });
+    await db.collection("private_chats").doc("staff_chat").collection("messages").doc("staff_m1").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      text: "hello",
+      timestamp: new Date()
+    });
+  });
+
+  const CASES = [
+    { claim: { adminRole: "SUPER_ADMIN" }, staff: true, why: "the platform owner reads everything" },
+    { claim: { adminRole: "FINANCE_ADMIN" }, staff: true, why: "a platform role, and its panel is the platform's" },
+    { claim: { adminRole: "MODERATION_ADMIN" }, staff: true, why: "a platform role, and it reviews people's reports" },
+    {
+      claim: { adminRole: "AGENCY_MANAGER" },
+      staff: false,
+      why: "its permissions are backend routes and it has no Firestore path, so the old predicate over-granted it"
+    },
+    { claim: { adminRole: "NONE" }, staff: false, why: "the explicit no-role value grants nothing" },
+    { claim: {}, staff: false, why: "a signed-in account with no claim at all is not staff" }
+  ];
+
+  for (const row of CASES) {
+    const label = JSON.stringify(row.claim);
+    const db = testEnv.authenticatedContext("staff_uid", row.claim).firestore();
+    // Built one at a time and awaited before the next is created: a refused read that is left in flight
+    // while the loop throws reports itself as asynchronous activity after the test, which hides the
+    // verdict the test was written to give.
+    const reads = [
+      ["a PRIVATE_HIDDEN user document", () => db.collection("users").doc(ALICE_UID).get()],
+      ["another person's private_settings", () => db.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get()],
+      ["another person's blocks", () => db.collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).get()],
+      ["a private chat message they are not in", () => db.collection("private_chats").doc("staff_chat").collection("messages").doc("staff_m1").get()]
+    ];
+    for (const [what, read] of reads) {
+      if (row.staff) {
+        await assertSucceeds(read());
+        continue;
+      }
+      let refused = false;
+      try {
+        await read();
+      } catch (e) {
+        refused = true;
+      }
+      assert.equal(refused, true, `${label} must not read ${what}: ${row.why}`);
+    }
+  }
+
+  // The two older claim forms are minted beside the role, not instead of it - firebaseAdminBridge.js:667-671
+  // writes `adminRole`, `admin` and `role` in one Identity Toolkit `accounts:update` call - and a build
+  // that predates the role still reads them, so they keep the reach the role has.
+  for (const claim of [{ admin: true }, { role: "admin" }]) {
+    const db = testEnv.authenticatedContext("legacy_staff_uid", claim).firestore();
+    await assertSucceeds(db.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get());
+    await assertSucceeds(
+      db.collection("private_chats").doc("staff_chat").collection("messages").doc("staff_m1").get()
+    );
+  }
 });
 
 test("Moderation reports enforce reporter identity and admin-only resolution", async () => {

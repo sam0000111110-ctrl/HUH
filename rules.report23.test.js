@@ -39,12 +39,13 @@ test("1. users/{uid}/activity is the owner and an admin, nobody else", async () 
   await seed({ [`users/${A}/activity/a1`]: { at: Date.now(), kind: "OPEN" } });
   const aDb = testEnv.authenticatedContext(A).firestore();
   const cDb = testEnv.authenticatedContext(C).firestore();
-  // Admin is a token claim and nothing else: `isAdmin()` stopped reading `isAdmin` off the caller's
+  // Staff is a token claim and nothing else: `isStaff()` stopped reading `isAdmin` off the caller's
   // own document, so seeding that field would assert nothing. The branch taken here is the `adminRole`
-  // one, which accepts any of four roles - SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN,
-  // AGENCY_MANAGER - so an AGENCY_MANAGER reads any user's activity feed too. That breadth, and the
-  // two legacy claim forms (`admin: true`, `role: "admin"`) that nothing mints, are their own row
-  // (todo-01M9HEFS7CC934EH8HE17RC789); this test pins that the claim form works at all.
+  // one, which accepts the three platform roles - SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN - and
+  // not AGENCY_MANAGER, which read any user's activity feed through the same predicate until the staff
+  // split. The two legacy claim forms (`admin: true`, `role: "admin"`) are minted beside the role
+  // rather than instead of it, at firebaseAdminBridge.js:667-671, and this test pins that the claim
+  // form works at all.
   const adminDb = testEnv.authenticatedContext(ADMIN, { adminRole: "SUPER_ADMIN" }).firestore();
   await assertSucceeds(aDb.collection("users").doc(A).collection("activity").doc("a1").get());
   await assertSucceeds(aDb.collection("users").doc(A).collection("activity").doc("a2").set({ at: Date.now(), kind: "X" }));
