@@ -656,7 +656,7 @@ data class FirestoreUserDoc(
      */
     var ageVerificationStatus: String? = null,
     @get:PropertyName("isAdmin") @set:PropertyName("isAdmin")
-    var isAdmin: Boolean? = null,
+    var isAdmin: Boolean = false,
     var adminRole: String = "NONE",
     /**
      * Empty when the document does not carry the field, which is how a document written before the
@@ -677,18 +677,18 @@ data class FirestoreUserDoc(
     var underageLocked: Boolean? = null,
     var underageLockedReason: String? = null,
     @get:PropertyName("isAgent") @set:PropertyName("isAgent")
-    var isAgent: Boolean? = null,
+    var isAgent: Boolean = false,
     @get:PropertyName("isHost") @set:PropertyName("isHost")
-    var isHost: Boolean? = null,
-    var hostStatus: String? = null,
-    var agentCommissionPercent: Int? = null,
-    var hostCommissionPercent: Int? = null,
-    var pointsBalance: Int? = null,
-    var totalAccumulatedPoints: Int? = null,
-    var totalPointsSpent: Int? = null,
-    var hostEarningsCoins: Int? = null,
-    var subAgentsEarningsCoins: Int? = null,
-    var subAgentsCount: Int? = null,
+    var isHost: Boolean = false,
+    var hostStatus: String = "NONE",
+    var agentCommissionPercent: Int = 20,
+    var hostCommissionPercent: Int = 50,
+    var pointsBalance: Int = 0,
+    var totalAccumulatedPoints: Int = 0,
+    var totalPointsSpent: Int = 0,
+    var hostEarningsCoins: Int = 0,
+    var subAgentsEarningsCoins: Int = 0,
+    var subAgentsCount: Int = 0,
     var profileVisibility: String = "PUBLIC",
     var directMessagePermission: String = "EVERYONE",
     @ServerTimestamp var createdAt: Timestamp? = null,
