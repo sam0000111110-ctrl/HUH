@@ -103,6 +103,15 @@ test('memory: the recorded previous state is a snapshot, not the account itself'
   const target = uid('target');
   await store.ensureUser({ uid: reviewer, displayName: 'Reviewer' });
   await store.ensureUser({ uid: target, displayName: 'Target' });
+  // The actor needs a real SUPER_ADMIN row of its own: the last-admin guard counts admin rows, not
+  // the role a caller claims, so without this the target would be the only admin in the store and
+  // its demotion below would be refused before the audit row this test is about could be written.
+  await store.adminSetUserRolesAndCommission({
+    reviewerUid: reviewer,
+    reviewerAdminRole: 'SUPER_ADMIN',
+    targetUid: reviewer,
+    adminRole: 'SUPER_ADMIN'
+  });
 
   await store.adminSetUserRolesAndCommission({
     reviewerUid: reviewer,

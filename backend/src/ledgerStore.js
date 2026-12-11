@@ -4753,6 +4753,31 @@ export class MemoryLedgerStore {
       }
 
       const target = adminTargetRow(this, targetUid); // the stored row, or the defaults a new one starts with
+      // Two refusals before any write, because this store has no rollback and no route back: an
+      // account that loses SUPER_ADMIN cannot be given it again through the app (the env map only
+      // adopts a row that is still NONE), so the last admin and one's own demotion are refused here.
+      // The platform treasury is excluded from the count: it is a system row with no sign-in, so it
+      // can never be the admin that is left.
+      const losesSuperAdmin = target.adminRole === 'SUPER_ADMIN'
+        && ((adminRole !== undefined && String(adminRole).toUpperCase() !== 'SUPER_ADMIN') || isAdmin === false);
+      if (losesSuperAdmin) {
+        if (String(targetUid).trim() === String(reviewerUid).trim()) {
+          throw new CallEngineError(
+            'ADMIN_SELF_DEMOTION_REFUSED',
+            'لا يمكنك إزالة صلاحية المشرف الأعلى عن حسابك: اطلب من مشرف أعلى آخر أن يغيّرها.',
+            409
+          );
+        }
+        const otherAdmins = [...this.users.values()].filter((u) => u
+          && u.adminRole === 'SUPER_ADMIN' && u.uid !== target.uid && u.uid !== PLATFORM_TREASURY_UID).length;
+        if (otherAdmins === 0) {
+          throw new CallEngineError(
+            'LAST_ADMIN_REFUSED',
+            'لا يمكن إزالة صلاحية المشرف الأعلى عن آخر حساب يحملها: عيّن مشرفًا أعلى آخر أولًا.',
+            409
+          );
+        }
+      }
       const previous = roleAuditSnapshot(target); // before the mutations below, so the row says what changed
       // A commission, a host approval and an agency name are terms of a contract with one agency.
       // The permission says an agency manager may do agency bookkeeping; it says nothing about
@@ -10669,6 +10694,31 @@ export class PostgresLedgerStore {
       }
 
       const { user } = await this._ensureUserTx(c, { uid: targetUid });
+      // Same two refusals as the memory store, counted inside the transaction so two demotions
+      // running at once cannot both see a second admin. The platform treasury is excluded: it is a
+      // system row with no sign-in, so it can never be the admin that is left.
+      const losesSuperAdmin = user.adminRole === 'SUPER_ADMIN'
+        && ((adminRole !== undefined && String(adminRole).toUpperCase() !== 'SUPER_ADMIN') || isAdmin === false);
+      if (losesSuperAdmin) {
+        if (String(targetUid).trim() === String(reviewerUid).trim()) {
+          throw new CallEngineError(
+            'ADMIN_SELF_DEMOTION_REFUSED',
+            'لا يمكنك إزالة صلاحية المشرف الأعلى عن حسابك: اطلب من مشرف أعلى آخر أن يغيّرها.',
+            409
+          );
+        }
+        const others = await c.query(
+          `SELECT count(*)::int AS n FROM users WHERE admin_role = 'SUPER_ADMIN' AND uid <> $1 AND uid <> $2`,
+          [String(targetUid).trim(), PLATFORM_TREASURY_UID]
+        );
+        if (Number(others.rows[0].n) === 0) {
+          throw new CallEngineError(
+            'LAST_ADMIN_REFUSED',
+            'لا يمكن إزالة صلاحية المشرف الأعلى عن آخر حساب يحملها: عيّن مشرفًا أعلى آخر أولًا.',
+            409
+          );
+        }
+      }
       // Same rule as the memory store: the target has to be inside the reviewer's own agency before
       // its contract terms - a commission, a host approval, an agency name - can be written.
       const isOwnershipSensitive = agentCommissionPercent !== undefined || hostCommissionPercent !== undefined
