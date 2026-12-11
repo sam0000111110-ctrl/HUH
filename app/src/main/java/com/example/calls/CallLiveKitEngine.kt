@@ -29,10 +29,10 @@ import kotlinx.coroutines.launch
  * Supports Adaptive Simulcast, Dynacast, automatic reconnect on weak networks,
  * audio-priority fallback, camera switching, and automatic teardown on peer exit.
  */
-class CallLiveKitEngine(
+class CallLiveKitEngine internal constructor(
     private val appContext: Context,
     /**
-     * The rule the failure paths publish through. Injected so a test can see that a call site went
+     * The rule every disconnected state is published through. Injected so a test can see that a call site went
      * through the rule rather than building the state inline; the default is the shipped rules.
      */
     private val stateRules: CallStateRules = LiveCallStateRules,
@@ -210,7 +210,7 @@ class CallLiveKitEngine(
                             // screen would draw it instead of the card that says so.
                             _localVideoTrack.value = null
                             // A stream the server ended is not retried: the room is gone on purpose.
-                            _connectionState.value = LiveConnectionRules.disconnected(
+                            _connectionState.value = stateRules.disconnected(
                                 event.error?.message,
                                 serverEndReason,
                                 lastRejoin != null
@@ -424,7 +424,7 @@ class CallLiveKitEngine(
         // Disconnected is exactly the drift this type exists to remove, even though nothing in the
         // app reads the boolean today.
         _isConnected.value = false
-        _connectionState.value = LiveConnectionRules.serverEnded(serverEndReason)
+        _connectionState.value = stateRules.serverEnded(serverEndReason)
     }
 
     /**

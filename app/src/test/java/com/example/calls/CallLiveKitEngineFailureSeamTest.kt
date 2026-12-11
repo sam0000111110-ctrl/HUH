@@ -13,12 +13,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.runner.RunWith
 
 /**
- * The engine's two failure call sites are pinned by driving them, not by reading them.
+ * The engine's five disconnected-state call sites are pinned by driving them, not by reading them.
  *
  * The rule and the inline state it replaced produce the same object today, so a test of
  * [LiveConnectionRules] cannot tell whether the engine still calls it. These tests hand the engine a
  * [CallStateRules] that records every call and a room factory that throws, then fail the join: a
  * revert to `canRetry = lastRejoin != null` built inline leaves the recorder empty and fails here.
+ *
+ * The two sites this file cannot reach - the room's own `RoomEvent.Disconnected` and the rejoin
+ * catch - are covered as far as a test can: [LiveCallStateRules] is asserted against
+ * [LiveConnectionRules] method by method, so a mis-wired forward fails even where the event cannot
+ * be raised without a LiveKit runtime.
  *
  * What this does not cover: the same seam on `reconnectRoom`. That path needs a `Room` it can reach
  * before it fails, and this module has no mocking library, so it stays read-only until one is
@@ -31,6 +36,9 @@ class CallLiveKitEngineFailureSeamTest {
     private lateinit var before: CallReliabilityConfigDto
 
     private class RecordingRules : CallStateRules {
+        val serverEnded = mutableListOf<String?>()
+        val timedOut = mutableListOf<Boolean>()
+
         val joinFailed = mutableListOf<Pair<String?, Boolean>>()
         val disconnected = mutableListOf<Triple<String?, String?, Boolean>>()
 
@@ -48,8 +56,15 @@ class CallLiveKitEngineFailureSeamTest {
             return LiveConnectionRules.disconnected(message, serverEndedReason, hasRejoin)
         }
 
-        override fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
-            LiveConnectionRules.connectTimedOut(hasRejoin)
+        override fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected {
+            timedOut += hasRejoin
+            return LiveConnectionRules.connectTimedOut(hasRejoin)
+        }
+
+        override fun serverEnded(reason: String?): LiveConnectionState.Disconnected {
+            serverEnded += reason
+            return LiveConnectionRules.serverEnded(reason)
+        }
     }
 
     @Before
@@ -134,6 +149,41 @@ class CallLiveKitEngineFailureSeamTest {
         )
         val state = engine.connectionState.value as LiveConnectionState.Disconnected
         assertFalse("a connection with no way back offers no retry", state.canRetry)
+    }
+
+    @Test
+    fun theShippedRulesForwardEveryFactoryToTheRule() {
+        // The seam is only as good as its default: a mis-wired forward (hasRejoin landing in the
+        // serverEndedReason slot, say) would compile and leave every call site above green.
+        assertEquals(
+            LiveConnectionRules.joinFailed("boom", true),
+            LiveCallStateRules.joinFailed("boom", true)
+        )
+        assertEquals(
+            LiveConnectionRules.disconnected("boom", "ended", true),
+            LiveCallStateRules.disconnected("boom", "ended", true)
+        )
+        assertEquals(
+            LiveConnectionRules.connectTimedOut(true),
+            LiveCallStateRules.connectTimedOut(true)
+        )
+        assertEquals(
+            LiveConnectionRules.serverEnded("ended"),
+            LiveCallStateRules.serverEnded("ended")
+        )
+    }
+
+    @Test
+    fun theServerEndingTheStreamPublishesThroughTheRule() {
+        val rules = RecordingRules()
+        val engine = engineThatCannotConnect(rules)
+
+        engine.noteServerStreamEnded("ended")
+
+        assertEquals("the call site goes through the rule", listOf<String?>("ended"), rules.serverEnded)
+        val state = engine.connectionState.value as LiveConnectionState.Disconnected
+        assertEquals(LiveDisconnectReason.STREAM_ENDED, state.reason)
+        assertFalse("a stream the server ended is never retryable", state.canRetry)
     }
 
     private companion object {

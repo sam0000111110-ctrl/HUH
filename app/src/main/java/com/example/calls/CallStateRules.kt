@@ -1,16 +1,18 @@
 package com.example.calls
 
 /**
- * The state factories the engine's failure paths publish through.
+ * Every state the engine publishes as disconnected, as one injected collaborator.
  *
- * They are an injected collaborator rather than direct calls to [LiveConnectionRules] so that a
- * test can see the call site went through the rule. A revert to building the state inline leaves
- * these uncalled and the test fails, which a test of the factories alone cannot do: the two produce
- * the same state today, so only the call itself tells them apart.
+ * It covers all five sites that build such a state: a join that threw, a rejoin that threw, the
+ * room's own disconnect event, the app being told the server ended the stream, and the connect
+ * timeout. They go through here rather than calling [LiveConnectionRules] directly so that a test
+ * can see the call site went through the rule. A revert to building the state inline leaves these
+ * uncalled and the test fails, which a test of the factories alone cannot do: the two produce the
+ * same state today, so only the call itself tells them apart.
  *
  * [LiveCallStateRules] is the only implementation the app ships.
  */
-interface CallStateRules {
+internal interface CallStateRules {
     fun joinFailed(message: String?, hasRejoin: Boolean): LiveConnectionState.Disconnected
     fun disconnected(
         message: String?,
@@ -18,10 +20,11 @@ interface CallStateRules {
         hasRejoin: Boolean
     ): LiveConnectionState.Disconnected
     fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected
+    fun serverEnded(reason: String?): LiveConnectionState.Disconnected
 }
 
 /** [CallStateRules] answered by [LiveConnectionRules]. */
-object LiveCallStateRules : CallStateRules {
+internal object LiveCallStateRules : CallStateRules {
     override fun joinFailed(message: String?, hasRejoin: Boolean): LiveConnectionState.Disconnected =
         LiveConnectionRules.joinFailed(message, hasRejoin)
 
@@ -34,4 +37,7 @@ object LiveCallStateRules : CallStateRules {
 
     override fun connectTimedOut(hasRejoin: Boolean): LiveConnectionState.Disconnected =
         LiveConnectionRules.connectTimedOut(hasRejoin)
+
+    override fun serverEnded(reason: String?): LiveConnectionState.Disconnected =
+        LiveConnectionRules.serverEnded(reason)
 }

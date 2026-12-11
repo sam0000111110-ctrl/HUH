@@ -44,7 +44,7 @@ Each flag is `CALL_RELIABILITY_<FLAG_IN_UPPER_SNAKE>`.
 | `startupSpeed` | Pre-warmed token, mic and candidate pool; callee prepares on ring | set `false` |
 | `osSurvival` | A live call holds a partial wake lock so the CPU stays awake with the screen off | set `false` (the battery-optimisation prompt is not wired to a screen yet; see FLAG_AUDIT.md) |
 | `interruptions` | GSM call, alarm, Bluetooth and mic-loss handling without ending the call | set `false` |
-| `degradationLadder` | Step down and step back up, with hysteresis and cooldown: the call engine feeds connection quality to the ladder every two seconds and the ladder owns the camera while it is on (`CallLiveKitEngine.kt:243-259`) | a real switch; still needs the device row below |
+| `degradationLadder` | Step down and step back up, with hysteresis and cooldown: the call engine feeds connection quality to the ladder every two seconds and the ladder owns the camera while it is on (`CallLiveKitEngine.kt:314-333`) | a real switch; still needs the device row below |
 | `causeAttribution` | Decide whether the cause is my network, the peer's, or my device: the call banner names the side instead of saying "weak connection" (`CallLiveKitEngine` tick, `MinimalCallOverlay.kt`) | a real switch; still needs the device row below |
 | `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched off, and comes back when the link does (`CallLiveKitEngine.kt:248-256`) | a real switch; still needs the device row below |
 | `dataSaver` | Lower caps on mobile data and on relayed calls | not yet a switch: no reader yet (see FLAG_AUDIT.md) |
