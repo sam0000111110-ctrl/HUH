@@ -434,7 +434,6 @@ fun UserProfileScreen(
     val boostedUntilMs by viewModel.boostedUntilMs.collectAsStateWithLifecycle()
     val boostPriceCoins by viewModel.boostPriceCoins.collectAsStateWithLifecycle()
     val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
-    val featureFlags by viewModel.n.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshMyBadgeStatus()

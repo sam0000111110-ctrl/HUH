@@ -21,8 +21,10 @@ const val GENDER_UNSET = ""
  * opening this control never leaves behind a choice the person did not make.
  *
  * Only the person themselves sets this. The value is what the match request sends as `userGender`,
- * and the engine narrows a gender filter only when the other side declared something
- * (realtimeEngine.js:258), so an unset field is why the surcharge comes back.
+ * and the engine narrows a gender filter against it only when the OTHER side has declared
+ * (realtimeEngine.js:258): a filter on this side meets an undeclared candidate and the pair still
+ * matches, which is why that surcharge comes back. Setting this field does not by itself refund
+ * or charge anything.
  */
 @Composable
 fun ProfileGenderField(
