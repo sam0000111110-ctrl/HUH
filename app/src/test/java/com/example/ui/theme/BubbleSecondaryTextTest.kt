@@ -57,24 +57,53 @@ class BubbleSecondaryTextTest {
   }
 
   @Test
-  fun `45 percent clears AA on no background at all, which is why every bubble moves`() {
-    // The best any background can do for the old constant: white at 45% over a pure black bubble is
-    // 4.41:1, and black at 45% over a pure white one is 3.35:1. So it cannot pass anywhere, every
-    // bubble takes at least one step, and the smallest change this makes is 0.50.
-    assertTrue(contrastOf(Color.White.copy(alpha = 0.45f), Color.Black) < BubbleSecondaryText.MIN_CONTRAST)
-    assertTrue(contrastOf(Color.Black.copy(alpha = 0.45f), Color.White) < BubbleSecondaryText.MIN_CONTRAST)
-    for (r in 0..255 step 51) {
-      for (g in 0..255 step 51) {
-        for (b in 0..255 step 51) {
-          val bubble = Color(red = r / 255f, green = g / 255f, blue = b / 255f)
-          val chosen = BubbleSecondaryText.on(bubble)
-          assertTrue(
-            "bubble rgb($r,$g,$b) kept 45% at ${chosen.alpha}",
-            chosen.alpha > BubbleSecondaryText.PREFERRED_ALPHA
-          )
-        }
-      }
+  fun `the old alpha survives on one band of near-black greys, and only there`() {
+    // White at 45% over a grey lifts the composite while the background's own luminance stays near
+    // zero, so a band of near-black greys clears AA at 45%. The sweep below cannot see that band: it
+    // steps by 51, so its darkest non-zero grey is #333333 at 3.90:1. That is why the boundary is
+    // pinned here rather than left to the sweep.
+    val keeps = (0..255).filter { v ->
+      val grey = Color(red = v / 255f, green = v / 255f, blue = v / 255f)
+      BubbleSecondaryText.on(grey).alpha <= BubbleSecondaryText.PREFERRED_ALPHA
     }
+    assertTrue("expected a band of near-black greys, got $keeps", keeps.size in 10..20)
+    assertTrue("the band should sit near black, was $keeps", keeps.all { it in 0..40 })
+    assertTrue("the sweep's darkest non-zero grey must stay outside the band", 51 !in keeps)
+    // Whatever the band is, 0.45 is only kept where it actually clears.
+    for (v in keeps) {
+      val grey = Color(red = v / 255f, green = v / 255f, blue = v / 255f)
+      assertTrue(
+        "grey $v kept 45% at ${contrastOf(Color.White.copy(alpha = 0.45f), grey)}",
+        contrastOf(Color.White.copy(alpha = 0.45f), grey) >= BubbleSecondaryText.MIN_CONTRAST
+      )
+    }
+
+    // The best background for the old constant, and it clears: "45% clears nowhere" is false, and a
+    // near-black bubble from another writer keeps the look it had.
+    val nearBlack = Color(0xFF111111)
+    val chosen = BubbleSecondaryText.on(nearBlack)
+    assertEquals(BubbleSecondaryText.PREFERRED_ALPHA, chosen.alpha, 0.001f)
+    assertEquals(4.53f, contrastOf(chosen, nearBlack), 0.02f)
+
+    // Both edges: one inside keeps 0.45 and clears, one outside takes a step and clears.
+    for (v in listOf(9, 24)) {
+      val grey = Color(red = v / 255f, green = v / 255f, blue = v / 255f)
+      assertTrue("grey $v should have taken a step", BubbleSecondaryText.on(grey).alpha > BubbleSecondaryText.PREFERRED_ALPHA)
+      assertTrue(contrastOf(BubbleSecondaryText.on(grey), grey) >= BubbleSecondaryText.MIN_CONTRAST)
+    }
+  }
+
+  @Test
+  fun `every bubble the app can produce moves at least one step`() {
+    // The six colours the app writes: both defaults and the four picker colours.
+    for (hex in listOf("#1E1B2E", "#F1F5F9", "#3B82F6", "#4C1D95", "#065F46", "#831843")) {
+      val bubble = BubbleSecondaryText.bubbleColor(hex)
+      val chosen = BubbleSecondaryText.on(bubble)
+      assertTrue("$hex kept 45%", chosen.alpha > BubbleSecondaryText.PREFERRED_ALPHA)
+      assertTrue("$hex is under AA at ${contrastOf(chosen, bubble)}", contrastOf(chosen, bubble) >= BubbleSecondaryText.MIN_CONTRAST)
+    }
+    // Black at 45% clears on no background at all: 3.35:1 at best, over pure white.
+    assertTrue(contrastOf(Color.Black.copy(alpha = 0.45f), Color.White) < BubbleSecondaryText.MIN_CONTRAST)
   }
 
   @Test
