@@ -3741,7 +3741,7 @@ export class MemoryLedgerStore {
     );
     throw new CallEngineError(
       'AGE_VERIFICATION_RATE_LIMITED',
-      'تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد قليل.',
+      ageRateLimitedSentence(nextAvailableAtMs - nowMs),
       429,
       { nextAvailableAtMs }
     );
@@ -3762,7 +3762,7 @@ export class MemoryLedgerStore {
     if (existingStatus === 'REJECTED') {
       const nextAvailableAtMs = Number(existing.reviewedAtMs || 0) + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
       if (nextAvailableAtMs > nowMs) {
-        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', ageCooldownSentence(nextAvailableAtMs - nowMs), 429, {
           nextAvailableAtMs
         });
       }
@@ -9604,7 +9604,7 @@ export class PostgresLedgerStore {
       const reviewedAtMs = prior.reviewed_at ? new Date(prior.reviewed_at).getTime() : 0;
       const nextAvailableAtMs = reviewedAtMs + AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS;
       if (nextAvailableAtMs > nowMs) {
-        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', 'يمكن إعادة تقديم طلب التحقق بعد انتهاء فترة الانتظار.', 429, {
+        throw new CallEngineError('AGE_VERIFICATION_COOLDOWN', ageCooldownSentence(nextAvailableAtMs - nowMs), 429, {
           nextAvailableAtMs
         });
       }
@@ -9623,7 +9623,7 @@ export class PostgresLedgerStore {
 
   // The memory store's twin: short and forgiving, then long and absolute. Both windows are counted in
   // the database's own clock, so the bound cannot drift with the process's.
-  async _assertAgeProviderAttemptAllowed(uid) {
+  async _assertAgeProviderAttemptAllowed(uid, nowMs = this.now()) {
     const shortAttempts = await this._ageProviderAttemptTimes(uid, AGE_PROVIDER_ATTEMPT_WINDOW_MS);
     const dayAttempts = await this._ageProviderAttemptTimes(uid, AGE_PROVIDER_ATTEMPT_DAY_MS);
     const shortFull = shortAttempts.length >= AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW;
@@ -9635,7 +9635,7 @@ export class PostgresLedgerStore {
     );
     throw new CallEngineError(
       'AGE_VERIFICATION_RATE_LIMITED',
-      'تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد قليل.',
+      ageRateLimitedSentence(nextAvailableAtMs - nowMs),
       429,
       { nextAvailableAtMs }
     );
@@ -9661,7 +9661,7 @@ export class PostgresLedgerStore {
 
     // Before phase 1, so a rate-limited attempt clears nothing. Same rule as the memory store's.
     if (this.ageVerificationProvider && typeof this.ageVerificationProvider.verify === 'function') {
-      await this._assertAgeProviderAttemptAllowed(uid);
+      await this._assertAgeProviderAttemptAllowed(uid, nowMs);
     }
 
     const preCheck = await this._withTx(async (c) => {
@@ -12773,4 +12773,42 @@ function requireUserRow(users, uid) {
   const user = users.get(safeUid);
   if (!user) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
   return user;
+}
+
+/**
+ * How long a refusal has left to wait, as the person reads it.
+ *
+ * Built from the number rather than from a set of sentences that happen to cover the cases someone
+ * tried: one minute, two, or a count, and the same three forms for hours. A day is the ceiling these
+ * windows can produce, so 24 hours is the largest phrase that can come out of it - a 25 would mean
+ * the number going in was wrong, not that the copy was.
+ *
+ * The copy is Egyptian colloquial like the rest of the app's sentences, which is why the dual is
+ * spelled out rather than written as a numeral.
+ */
+function formatAgeWaitPhrase(remainingMs) {
+  const ms = Math.max(0, Number(remainingMs) || 0);
+  // Under a minute there is no whole number to say, and "0 دقيقة" would be a refusal that reads as
+  // no wait at all. Saying less than a minute is the honest form and it is still a wait.
+  if (ms < 60_000) return 'أقل من دقيقة';
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes === 1) return 'دقيقة واحدة';
+  if (minutes === 2) return 'دقيقتين';
+  if (minutes <= 10) return `${minutes} دقائق`;
+  if (minutes < 60) return `${minutes} دقيقة`;
+  const hours = Math.ceil(minutes / 60);
+  if (hours === 1) return 'ساعة واحدة';
+  if (hours === 2) return 'ساعتين';
+  if (hours <= 10) return `${hours} ساعات`;
+  return `${hours} ساعة`;
+}
+
+// One sentence per refusal, both built from the same phrase so the two stores cannot drift. A store
+// that stops calling these says something else, and the parity case in
+// ageVerificationWaitMessage.test.js is what notices.
+function ageCooldownSentence(remainingMs) {
+  return `يمكن إعادة تقديم طلب التحقق بعد ${formatAgeWaitPhrase(remainingMs)}.`;
+}
+function ageRateLimitedSentence(remainingMs) {
+  return `تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد ${formatAgeWaitPhrase(remainingMs)}.`;
 }
