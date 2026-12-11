@@ -1,28 +1,27 @@
-// The symbol-first ratchet, and the comment filter that made 20 citations visible.
+// The symbol-first rule, and the ratchet it carried until it was empty.
 //
-// Turning `--check-symbols` on in CI without a ratchet would have failed 128 citations on the day it
-// landed, every pull request with it. The ratchet is the same shape as docs/citation-baseline.txt one
-// rule further in: it lists today's debt, fails for a key that is not listed, and fails for a listed
-// key that no longer fails, so the list can only shrink.
+// Turning `--check-symbols` on in CI would have failed 128 citations on the day it landed, so the
+// rule shipped with a baseline file listing that debt. The docs pass that emptied it finished on
+// 2026-12-11, the file is deleted, and the tests that proved the baseline's four behaviours are
+// retired with it. What remains is what the rule itself does, plus the one case the baseline used
+// to swallow: a symbol-free parenthetical around an address now fails rather than being excused.
 //
-// Four cases, each a way the ratchet could lie:
-//   1. a symbol-first failure that is not listed fails, so new debt cannot ride in;
-//   2. a listed key passes and the run says how much it is excusing, so the gate reads as a fact;
-//   3. a listed key that no longer fails is stale and fails, so a fixed citation cannot stay excused;
-//   4. a name that appears only inside a comment on the cited line does not satisfy the
+// The cases, each a way this rule could lie:
+//   1. a symbol-first failure fails, with no baseline left to excuse it;
+//   2. a name that appears only inside a comment on the cited line does not satisfy the
 //      row-identifier rule any more - it used to, and twenty citations at 964990de passed that way;
-//   5. a citation is checked against the symbol in its own parenthetical, not the one written before
+//   3. a citation is checked against the symbol in its own parenthetical, not the one written before
 //      it - in a comma list the two are one space apart and the rule used to take the wrong one;
-//   6. plain mode exits 0 on a baseline seeded under --strict, because the report step that runs
+//   4. plain mode exits 0 on a row baseline seeded under --strict, because the report step that runs
 //      beside the gate is plain and a red report step fails the job;
-//   7. a citation with a prose parenthetical, or with another address written before it, is not
+//   5. a citation with a prose parenthetical, or with another address written before it, is not
 //      checked against a symbol borrowed from its neighbour - that borrow invented debt and hid
 //      real citations behind a symbol that belonged to a different file;
-//   8. a symbol the file carries only in a comment is reported as that, not as missing from the
-//      file, because a reader can disprove the wrong message in ten seconds;
-//   9. the citations that name nothing are listed by name, not only counted - they are the
-//      population no rule here can touch, so a bare number leaves the reader nothing to act on;
-//  10. a run without --check-symbols says the gate it just ran is not the whole one.
+//   6. a symbol the file carries only in a comment is reported as that, not as missing from the file;
+//   7. the citations that name nothing are listed by name, not only counted;
+//   8. a run without --check-symbols says the gate it ran is not the whole one;
+//   9. SQL keywords are not symbols: one real symbol beside `UPDATE` resolves to the real symbol, and
+//      keywords alone name nothing rather than being refused as a choice between two.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,14 +39,13 @@ const THING = `${FILLER}\nexport function other() {}\nexport function doTheThing
 const DOC = 'The rule lives in `doTheThing` (`src/thing.js:8`).\n';
 const KEY = 'docs/note.md|src/thing.js:8|doTheThing';
 
-function fixture({ ratchet } = {}) {
+function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'citations-symbols-'));
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'thing.js'), THING);
   fs.writeFileSync(path.join(root, 'docs', 'note.md'), DOC);
   fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), '# empty\n');
-  if (ratchet !== undefined) fs.writeFileSync(path.join(root, 'docs', 'citation-symbols-baseline.txt'), ratchet);
   return root;
 }
 
@@ -60,22 +58,10 @@ function run(root, args = []) {
   return { code: result.status, stdout: result.stdout || '', stderr: result.stderr || '' };
 }
 
-test('a symbol-first failure that is not in the ratchet fails', () => {
+test('a symbol-first failure fails, with no baseline left to excuse it', () => {
   const { code, stderr } = run(fixture(), ['--check-symbols']);
   assert.equal(code, 1);
   assert.match(stderr, /`doTheThing` is at src\/thing\.js:10, and the citation says 8/);
-});
-
-test('a listed key passes and the run says how much it is excusing', () => {
-  const { code, stdout } = run(fixture({ ratchet: `# debt\n${KEY}\n` }), ['--check-symbols']);
-  assert.equal(code, 0, stdout);
-  assert.match(stdout, /Symbol-first: 1 known, 0 new, 0 stale/);
-});
-
-test('a listed key that no longer fails is stale and fails', () => {
-  const { code, stderr } = run(fixture({ ratchet: '# debt\ndocs/note.md|src/thing.js:10|doTheThing\n' }), ['--check-symbols']);
-  assert.equal(code, 1);
-  assert.match(stderr, /no longer fails - remove it so the ratchet holds/);
 });
 
 test('a name that appears only in a comment on the cited line does not satisfy the row rule', () => {
@@ -242,10 +228,10 @@ test('the resolver proposes the re-point the seed would excuse, proved on a fixt
   assert.equal(symbol, 'doTheThing');
 });
 
-test('the seed accounts for every move the resolver can prove, and --fix --dry-run writes nothing', () => {
-  // The seed's job is to freeze the debt, not to hide it: any address the resolver can prove wrong
-  // must already be a key. And a dry run must leave every doc byte-identical, or a test that checks
-  // the seed would itself be an edit to the docs.
+test('--fix --dry-run repairs nothing and leaves every doc byte-identical', () => {
+  // This test used to check the seed as well: every move the resolver could prove had to be a
+  // listed key. There is no seed any more - the symbol ratchet was deleted once it was empty - so
+  // what survives is the half that was never about the seed: the fixer writes nothing in a dry run.
   const root = path.resolve(new URL('../..', import.meta.url).pathname);
   const snapshot = () => {
     const out = new Map();
@@ -260,37 +246,10 @@ test('the seed accounts for every move the resolver can prove, and --fix --dry-r
     return out;
   };
   const env = { ...process.env, DOC_CITATIONS_ROOT: root };
-  const seed = new Set(
-    fs
-      .readFileSync(path.join(root, 'docs', 'citation-symbols-baseline.txt'), 'utf8')
-      .split('\n')
-      .filter((line) => line.trim() !== '' && !line.startsWith('#'))
-      .map((line) => line.trim())
-  );
   const before = snapshot();
-
   const fix = spawnSync('node', [CHECKER, '--fix', '--dry-run'], { cwd: root, encoding: 'utf8', env });
-  assert.equal(fix.status, 0, `--fix has nothing to repair on a seeded tree: ${fix.stdout}${fix.stderr}`);
+  assert.equal(fix.status, 0, `--fix has nothing to repair on this tree: ${fix.stdout}${fix.stderr}`);
   assert.match(fix.stderr, /--fix: 0 repaired/);
-
-  const resolver = spawnSync('node', [CHECKER, '--fix-symbols'], { cwd: root, encoding: 'utf8', env });
-  const proposed = `${resolver.stdout}${resolver.stderr}`
-    .split('\n')
-    .map((line) => line.match(/^(docs\/\S+?):\d+\s+(\S+)\s+->\s+(\S+)\s+`([^`]+)`/))
-    .filter(Boolean);
-  // A continuation's key carries the row's full address while the proposal prints the bare `:NNN`,
-  // so the seed excuses it under the longer form: match on the suffix.
-  // The non-vacuity half of this test moved to the fixture below. It used to assert that
-  // `--fix-symbols` proposes more than zero moves on this tree, with a count of 11 taken when the
-  // seed held that many provable ones - a number the docs pass drives to zero by design, so the
-  // guard reddened as the debt was paid off. A fixture cannot go stale: `doTheThing` is always one
-  // line below the address the doc cites there, so the resolver always has one move to propose.
-  const keys = [...seed].map((key) => key.split('|'));
-  for (const [, doc, cited, , symbol] of proposed) {
-    const excused = keys.some(([d, address, sym]) => d === doc && sym === symbol && (address === cited || address.endsWith(cited)));
-    assert.ok(excused, `the seed must already excuse the move the resolver proposes: ${doc}|${cited}|${symbol}`);
-  }
-
   const after = snapshot();
   assert.equal(after.size, before.size);
   for (const [file, text] of before) {
@@ -387,7 +346,7 @@ test('the citations that name nothing are listed by name, not only counted', () 
 });
 
 test('a run without --check-symbols says the gate it ran is not the whole one', () => {
-  const { code, stdout } = run(fixture({ ratchet: `${KEY}\n` }));
+  const { code, stdout } = run(fixture());
   assert.equal(code, 0);
   assert.match(stdout, /the complete gate is the one in \.github\/workflows\/ci\.yml/);
 });
