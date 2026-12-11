@@ -75,27 +75,32 @@ class SnapshotMergeKeepsMoneyTest {
     bearerTokenProvider = { "test-token" }
   )
 
+  private fun rowWith() = UserProfile(
+    uid = "u1",
+    name = "Sam",
+    pointsBalance = 500,
+    totalAccumulatedPoints = 900,
+    totalPointsSpent = 400,
+    hostEarningsCoins = 120,
+    subAgentsEarningsCoins = 30,
+    subAgentsCount = 2,
+    agentCommissionPercent = 15,
+    hostCommissionPercent = 45,
+    isHost = true,
+    hostStatus = "APPROVED",
+    isAgent = true,
+    isAdmin = true
+  )
+
+  /** The shape the app's own signup payload writes: no restricted key at all, because the rules refuse them. */
+  private suspend fun applyDocumentWithNoRestrictedKeys() {
+    db.userDao().insertUser(rowWith())
+    repository().applyRemoteUserSnapshot(FirestoreUserDoc(uid = "u1", displayName = "Sam"))
+  }
+
   @Test
   fun `a document that cannot carry money does not zero the row's balance`() = runTest(dispatcher) {
-    db.userDao().insertUser(
-      UserProfile(
-        uid = "u1",
-        name = "Sam",
-        pointsBalance = 500,
-        totalAccumulatedPoints = 900,
-        totalPointsSpent = 400,
-        hostEarningsCoins = 120,
-        subAgentsEarningsCoins = 30,
-        subAgentsCount = 2,
-        agentCommissionPercent = 15,
-        hostCommissionPercent = 45
-      )
-    )
-
-    // The shape the app's own signup payload writes: no money key at all, because the rules refuse
-    // every one of them. This is what a snapshot of that document looks like once the backend has
-    // written nothing to it either.
-    repository().applyRemoteUserSnapshot(FirestoreUserDoc(uid = "u1", displayName = "Sam"))
+    applyDocumentWithNoRestrictedKeys()
 
     val row = db.userDao().getUserProfileSync()!!
     assertEquals("pointsBalance", 500, row.pointsBalance)
@@ -104,7 +109,25 @@ class SnapshotMergeKeepsMoneyTest {
     assertEquals("hostEarningsCoins", 120, row.hostEarningsCoins)
     assertEquals("subAgentsEarningsCoins", 30, row.subAgentsEarningsCoins)
     assertEquals("subAgentsCount", 2, row.subAgentsCount)
+  }
+
+  @Test
+  fun `a document that cannot carry a rate does not reset the commission`() = runTest(dispatcher) {
+    applyDocumentWithNoRestrictedKeys()
+
+    val row = db.userDao().getUserProfileSync()!!
     assertEquals("agentCommissionPercent", 15, row.agentCommissionPercent)
     assertEquals("hostCommissionPercent", 45, row.hostCommissionPercent)
+  }
+
+  @Test
+  fun `a document that cannot carry a status flag does not clear the role or the host state`() = runTest(dispatcher) {
+    applyDocumentWithNoRestrictedKeys()
+
+    val row = db.userDao().getUserProfileSync()!!
+    assertEquals("isHost", true, row.isHost)
+    assertEquals("hostStatus", "APPROVED", row.hostStatus)
+    assertEquals("isAgent", true, row.isAgent)
+    assertEquals("isAdmin", true, row.isAdmin)
   }
 }
