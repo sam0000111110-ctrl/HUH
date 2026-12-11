@@ -117,11 +117,11 @@ export const MAX_GIFT_FEED_PAGE = 100;
 export const MAX_TRACKED_STREAM_TOTALS = 2000;
 const TOP_GIFTS_IN_STREAM_TOTALS = 5;
 // One definition of what the public may see, shared by the feed and the per-stream totals so the two
-// cannot drift: a gift the sender made private is in neither, or in both. Nothing writes
-// `is_public = false` today, which is exactly why a second, quietly different rule could sit in the
-// totals and only show up the day a private gift exists - and then the totals would publish coins the
-// sender hid while the feed kept them back. The SQL constant and the predicate are the same rule for
-// the two stores; every reader of gift_events that answers a public question uses one of them.
+// cannot drift: a gift the sender made private is in neither, or in both. Nothing writes a private gift
+// today, which is exactly why a second, quietly different rule could sit in the totals and only show up
+// the day one exists - and then the totals would publish coins the sender hid while the feed kept them
+// back. The SQL constant and the predicate are the same rule for the two stores; every reader of
+// gift_events that answers a public question uses one of them.
 const GIFT_EVENT_PUBLIC_SQL = 'is_public';
 const isPublicGiftEvent = (event) => Boolean(event?.isPublic);
 export const BADGE_ADMIN_USERS_LIMIT = 500;
@@ -1707,7 +1707,7 @@ export class MemoryLedgerStore {
       const { user } = this._ensureUserSync({ uid });
       const inputs = this._rankInputsFor(uid);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights), this.rankTiers);
-      const received = this.giftEvents.filter((e) => e.recipientUid === uid && e.isPublic);
+      const received = this.giftEvents.filter((e) => e.recipientUid === uid && isPublicGiftEvent(e));
       return {
         uid,
         displayName: user.displayName || '',
@@ -1724,8 +1724,8 @@ export class MemoryLedgerStore {
         // activity counter is the wrong counter - it is incremented for every gift whatever its
         // visibility, because rank reads it and a private gift is still a gift that was sent. This
         // is `giftReceivedPublicCounts`, which `_recordGiftEventSync` increments under the list's own
-        // predicate and never trims, so the number and the list agree by construction and Postgres's
-        // `COUNT(*) ... AND is_public` is the same answer.
+        // predicate and never trims, so the number and the list agree by construction and Postgres
+        // answers the same question from `GIFT_EVENT_PUBLIC_SQL`.
         giftsReceivedCount: this.giftReceivedPublicCounts.get(uid) || 0,
         recentGifts: this._newestGiftEventsFirst(received, 10).map((e) => ({
           giftId: e.giftId,
@@ -7521,12 +7521,12 @@ export class PostgresLedgerStore {
       const tiers = await this._getRankTiersTx(c);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS), tiers);
       const countRes = await c.query(
-        `SELECT COUNT(*)::int AS n FROM gift_events WHERE recipient_uid = $1 AND is_public`,
+        `SELECT COUNT(*)::int AS n FROM gift_events WHERE recipient_uid = $1 AND ${GIFT_EVENT_PUBLIC_SQL}`,
         [uid]
       );
       const recentRes = await c.query(
         `SELECT gift_id, gift_name, coins_cost, sender_name, created_at
-         FROM gift_events WHERE recipient_uid = $1 AND is_public ORDER BY created_at DESC LIMIT 10`,
+         FROM gift_events WHERE recipient_uid = $1 AND ${GIFT_EVENT_PUBLIC_SQL} ORDER BY created_at DESC LIMIT 10`,
         [uid]
       );
       return {
