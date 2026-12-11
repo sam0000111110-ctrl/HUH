@@ -3815,17 +3815,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Paid video, same staged system as paid images. The device cuts four cumulative mp4
-     * files (first 25%, 50%, 75%, 100% of the playback time), uploads them to the gated
-     * paid_media/ prefix and sends one locked message. The backend delivers one file per
-     * paid stage. Needs the server flag PAID_VIDEO_ENABLED and a price floor; until then
-     * the server refuses the unlock and the video is never charged for.
+     * Paid video, same staged system as paid images: four cumulative mp4 renditions, one delivered per
+     * paid stage, gated on PAID_VIDEO_ENABLED and the price floor. Refused while chat-media moderation
+     * is on - nothing scores a video, so the server will not sell one (PAID_VIDEO_NOT_MODERATED at the
+     * unlock, CHAT_MEDIA_VIDEO_NOT_SCORED at verify), and the seller hears it here, not a buyer later.
      */
     fun sendPrivateVideoMessage(friendId: String, videoUri: android.net.Uri, priceCoins: Int) {
         if (!featureFlags.value.paidVideoEnabled) {
             _uiNotice.value = msg(R.string.vm_paid_video_not_enabled)
             return
         }
+        if (featureFlags.value.chatMediaModerationEnabled) { _uiNotice.value = msg(R.string.vm_paid_video_moderation_on); return }
         val myUid = currentUserUid()
         val app = getApplication<Application>()
         viewModelScope.launch {

@@ -1739,4 +1739,5 @@
     <string name="stream_conn_unknown">Die Verbindung ist abgebrochen.</string>
     <string name="stream_conn_retry">Erneut versuchen</string>
     <string name="pchat_delivery_failed">Diese Datei konnte nicht zugestellt werden.</string>
+    <string name="vm_paid_video_moderation_on">Der Verkauf bezahlter Videos ist pausiert, solange die Inhaltsprüfung aktiv ist. Ein Video kann gerade nicht angeboten werden.</string>
 </resources>
