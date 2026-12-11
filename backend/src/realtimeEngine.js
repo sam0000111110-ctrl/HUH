@@ -255,10 +255,13 @@ export class RealtimeBroadcastAndMatchEngine {
     if (a.blockedUids.has(b.uid) || b.blockedUids.has(a.uid)) return false;
     if (a.chatType !== b.chatType) return false;
 
-    if (a.genderFilter !== 'ANY' && b.userGender && b.userGender !== 'ANY' && b.userGender !== a.genderFilter) {
+    // A filter that is not ANY is a promise the deck keeps or the pair is not made. A side that
+    // never declared a gender arrives as ANY, which equals no filter, so it is refused here rather
+    // than matched into a deck whose filter it never met.
+    if (a.genderFilter !== 'ANY' && b.userGender !== a.genderFilter) {
       return false;
     }
-    if (b.genderFilter !== 'ANY' && a.userGender && a.userGender !== 'ANY' && a.userGender !== b.genderFilter) {
+    if (b.genderFilter !== 'ANY' && a.userGender !== b.genderFilter) {
       return false;
     }
     if (a.countryFilter !== 'ANY' && b.countryCode && b.countryCode !== a.countryFilter) {
@@ -347,17 +350,19 @@ export class RealtimeBroadcastAndMatchEngine {
         const roomName = `huh_match_${matchId}`;
         const canMedia = normalizedType !== 'TEXT';
 
-        // H146: `_areCompatible` lets the pair through when the other side never declared a
-        // gender, so the filter is skipped and the match still happens. Refusing everyone who
-        // has not filled the field in would strand both sides, so the match is the right call -
-        // but the surcharge for a filter that was not applied has to come back, and the money
-        // path can only reverse what it is told about. This is the one place that knows both
-        // sides' filters and both sides' declared genders.
-        const genderFilterApplied = (entry, other) =>
-          entry.genderFilter === 'ANY' || Boolean(other.userGender && other.userGender !== 'ANY');
+        // The filter is applied or the pair is not made. `_areCompatible` refuses a pair whenever
+        // the side that set a filter did not get the gender it asked for, and a side that never
+        // declared one arrives as ANY, which matches no filter. So the surcharge was only ever
+        // charged for a filter that ran: `genderFilterApplied` and `surchargePaid` read the same
+        // field, and the refund below is zero by construction. It stays a derivation rather than a
+        // literal 0 so that the day either predicate stops reading `genderFilter` alone, the route
+        // still receives a number it can reverse. The route's GENDER_FILTER_UNAVAILABLE branch is
+        // unreachable for the same reason, and is kept there with a comment: rows already in a
+        // ledger still have to explain themselves.
+        const genderFilterApplied = (entry) => entry.genderFilter !== 'ANY';
         const surchargePaid = (entry) => (entry.genderFilter !== 'ANY' ? MATCH_FILTER_SURCHARGE_COINS : 0);
-        const callerGenderFilterApplied = genderFilterApplied(callerEntry, candidate);
-        const partnerGenderFilterApplied = genderFilterApplied(candidate, callerEntry);
+        const callerGenderFilterApplied = genderFilterApplied(callerEntry);
+        const partnerGenderFilterApplied = genderFilterApplied(candidate);
         const callerFilterRefundCoins = callerGenderFilterApplied ? 0 : surchargePaid(callerEntry);
         const partnerFilterRefundCoins = partnerGenderFilterApplied ? 0 : surchargePaid(candidate);
 
