@@ -496,3 +496,146 @@ test('the record count is printed even when it is zero, so it cannot be quoted a
   assert.equal(code, 0);
   assert.match(stdout, /Audit records: 0 citations are records/);
 });
+
+// `--fix --base` follows the branch's own diff instead of searching the file for the symbol. The
+// difference matters exactly where the resolver cannot help: a symbol that appears on several lines
+// has no single address, so `--fix` alone refuses, while the diff still knows the line only moved.
+function shiftedFixture(doc) {
+  const root = fixture({
+    baseline: '# empty\n',
+    docs: { 'note.md': doc },
+    files: { 'src/thing.js': `${THING}export function doTheThingAgain() { doTheThing(); }\n` },
+    git: true
+  });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  const base = git('rev-parse', 'HEAD').trim();
+  return { root, base, git };
+}
+
+test('--fix --base repairs a citation the branch pushed down, where the resolver has two lines to choose from', () => {
+  const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:10`).\n');
+  const thing = path.join(root, 'src', 'thing.js');
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'insert above the cited line');
+
+  // Without the diff the resolver sees two lines and refuses; that is the case this mode exists for.
+  const plain = run(root, ['--fix']);
+  assert.equal(plain.code, 1);
+  assert.match(plain.stderr, /carries doTheThing on 2 lines/);
+
+  const { code, stdout, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /docs\/note\.md:1 src\/thing\.js:10 -> src\/thing\.js:13 \(this branch inserted 3 lines above it/);
+  assert.match(stdout, /new  The rule lives in `doTheThing` \(`src\/thing\.js:13`\)\./);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), 'The rule lives in `doTheThing` (`src/thing.js:13`).\n');
+  assert.equal(run(root).code, 0, 'the repair is only a repair if the check passes on it');
+  assert.match(stderr, /1 of the repairs followed this branch's own diff/);
+});
+
+test('--fix --base refuses a citation whose own line the branch rewrote, because that is not a shift', () => {
+  const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:10`).\n');
+  const thing = path.join(root, 'src', 'thing.js');
+  const lines = fs.readFileSync(thing, 'utf8').split('\n');
+  lines[9] = 'export function renamedThing() {}';
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n${lines.join('\n')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'rewrite the cited line');
+
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 1);
+  assert.match(stderr, /rewrote src\/thing\.js:10 itself, so there is no shift to follow/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix --base refuses a range and names the address it would become, rather than move it', () => {
+  const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:9-10`).\n');
+  const thing = path.join(root, 'src', 'thing.js');
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'insert above the cited range');
+
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 1);
+  assert.match(stderr, /a range this branch moved to src\/thing\.js:12-13 \(inserted 3 lines above it\) - a range is left to a human/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix --base refuses when the symbol was never on the cited line, so the shift is not the explanation', () => {
+  const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:1`).\n');
+  const thing = path.join(root, 'src', 'thing.js');
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'insert above a citation that was already wrong');
+
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 1);
+  assert.match(stderr, /so the address it names is src\/thing\.js:4, and the row was already wrong at [0-9a-f]{7,}/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+// The gate is `--strict --check-symbols`, and it fails a citation one line off the symbol just as it
+// fails one three lines off. `--fix` therefore runs the strict population: a repair pass over the
+// loose +/-2 window reports "0 failing citations" for a one- or two-line shift and repairs nothing,
+// which is the case a person reaches for the tool to handle.
+for (const inserted of [1, 2]) {
+  test(`--fix repairs a citation shifted by ${inserted} line${inserted === 1 ? '' : 's'}, inside the window the gate does not use`, () => {
+    const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:10`).\n');
+    const thing = path.join(root, 'src', 'thing.js');
+    const lines = Array.from({ length: inserted }, (_, i) => `// inserted ${i + 1}`).join('\n');
+    fs.writeFileSync(thing, `${lines}\n${fs.readFileSync(thing, 'utf8')}`);
+    git('add', '-A');
+    git('commit', '-qm', `insert ${inserted} above the cited line`);
+
+    // Plain mode passes this tree: the symbol is inside the +/-2 window, so it never reaches the
+    // failure list the repair pass iterates.
+    assert.equal(run(root).code, 0, 'plain mode passes a two-line shift, which is why --fix must not use it');
+    const { code, stdout, stderr } = run(root, ['--fix', '--base', base]);
+    assert.equal(code, 0, stderr);
+    assert.match(stdout, new RegExp(`src/thing\\.js:10 -> src/thing\\.js:${10 + inserted} \\(this branch inserted ${inserted} line`));
+    assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), `The rule lives in \`doTheThing\` (\`src/thing.js:${10 + inserted}\`).\n`);
+    assert.equal(run(root).code, 0);
+  });
+}
+
+test('--fix says "deleted N lines" when the branch removed lines above the citation', () => {
+  // A longer file, so deleting three lines leaves line 10 inside it: an address past the end of the
+  // file never reaches the repair pass at all, which is a separate defect and not this one.
+  const root = fixture({
+    baseline: '# empty\n',
+    docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`).\n' },
+    files: { 'src/thing.js': `${THING}// tail 1\n// tail 2\n// tail 3\n// tail 4\n// tail 5\n` },
+    git: true
+  });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  const base = git('rev-parse', 'HEAD').trim();
+  const thing = path.join(root, 'src', 'thing.js');
+  // Three filler lines go, so the symbol moves up three and the address it names is 7.
+  fs.writeFileSync(thing, fs.readFileSync(thing, 'utf8').split('\n').slice(3).join('\n'));
+  git('add', '-A');
+  git('commit', '-qm', 'delete three lines above the cited line');
+
+  const { code, stdout, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /src\/thing\.js:10 -> src\/thing\.js:7 \(this branch deleted 3 lines above it/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), 'The rule lives in `doTheThing` (`src/thing.js:7`).\n');
+});
+
+test('--fix does not claim every range was left to a human when its own resolver moved one', () => {
+  // Plain mode has no diff, and the resolver still moves a range when the symbol resolves to one
+  // line. The summary has to say so: a tool whose summary contradicts what it just did is the defect
+  // this whole pass exists to catch.
+  const root = fixture({
+    baseline: '# empty\n',
+    docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:1-2`).\n' },
+    files: { 'src/thing.js': `${THING}// tail\n` }
+  });
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 0, stderr);
+  assert.match(stderr, /1 of the repairs moved a range by the symbol resolver/);
+  assert.match(stderr, /without --base there is no diff to follow/);
+  assert.doesNotMatch(stderr, /every range was left to a human/);
+});

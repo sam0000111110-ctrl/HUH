@@ -85,7 +85,11 @@ const ROOT = process.env.DOC_CITATIONS_ROOT
 //   (default)  the file resolves, the line and the range end exist, the range is not blank, and the
 //              symbol rule holds within the window.
 //   --strict   the symbol rule on the cited line alone.
-const STRICT = process.argv.includes('--strict');
+// `--fix` runs the strict population, because the gate does: `--strict --check-symbols` is what
+// fails a head, and a repair pass over the loose population would report "0 failing citations" for
+// the one-line shift the gate fails - the commonest case there is - and do nothing about it. A tool
+// that is silent exactly where it is needed is worse than no tool.
+const STRICT = process.argv.includes('--strict') || process.argv.includes('--fix');
 // `--base <ref>` adds the question a full-tree check cannot ask: did this branch's own insertions
 // move a line a continuation cites? The tree can be consistent with itself and still have been
 // broken by the commit under review - the row named line 6296 of a file, the branch added 18 lines
@@ -789,48 +793,79 @@ for (const file of outsideDocs) {
 // it made before. Everything else is refused and named: a symbol that is gone, a symbol that is in
 // two places, a doc that is frozen, an entry the baseline already excuses. Refusing is the point -
 // a repair tool that guesses is how a citation gets pointed at a plausible wrong line.
+//
+// With `--base <ref>` it also repairs the commonest defect of all, a line this branch pushed down: the
+// shift is read from the branch's own `git diff -U0` hunks, and the repair is taken only where the
+// row's symbol sits on the line the shift names and sat on the cited line at the base. Where it does
+// not, the citation is refused with the old and the new line side by side, because a shift that lands
+// on something else is not a shift. A range is never moved: the diff can say where a line went, not
+// which lines a sentence is about, so every shifted range is named with the address it would have
+// become and left to a human. This is the mode a person runs instead of doing the arithmetic.
 // Did this branch move the line this continuation cites? For each resolved continuation, the number
 // of lines the branch inserted at or above its address; if the row's own identifiers sat in the range
 // at the merge-base and do not sit there now, the branch broke a citation that was correct, and that
 // is a failure rather than a report: it is exactly the defect a green run hides.
-if (BASE) {
-  const hunkCache = new Map();
-  const baseFileCache = new Map();
-  const insertedAtOrAbove = (file, line) => {
-    if (!hunkCache.has(file)) {
-      let hunks = [];
+// The branch's own line map, read from `git diff -U0` one hunk at a time. This is the only thing that
+// knows how far a line moved: a total insertion count is arithmetic on a number that says nothing
+// about where the insertions were, and a +/-2 window cannot tell "moved by the same amount" from
+// "moved and now points at something else". A hunk that covers the line itself is not a shift at
+// all - the line was rewritten - and callers are told that rather than handed a number.
+const hunkCache = new Map();
+const baseFileCache = new Map();
+function hunksOf(file) {
+  if (!hunkCache.has(file)) {
+    let hunks = [];
+    if (BASE) {
       try {
         const out = execFileSync('git', ['diff', '-U0', '--no-renames', `${BASE}..HEAD`, '--', file], {
           cwd: ROOT,
           encoding: 'utf8',
           maxBuffer: 32 * 1024 * 1024
         });
-        // `-a,b +c,d`: `d` is what the new side holds and `b` what the old side held, so the lines
-        // this hunk actually added is d - b. A one-for-one rewrite has d = b = 1 and adds nothing;
-        // counting `d` alone reports a shift for every modified line in the file.
-        hunks = [...out.matchAll(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
-          start: Number(m[2]),
-          added: (m[3] === undefined ? 1 : Number(m[3])) - (m[1] === undefined ? 1 : Number(m[1]))
+        hunks = [...out.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
+          oldStart: Number(m[1]),
+          oldCount: m[2] === undefined ? 1 : Number(m[2]),
+          newStart: Number(m[3]),
+          newCount: m[4] === undefined ? 1 : Number(m[4])
         }));
       } catch {
         hunks = [];
       }
-      hunkCache.set(file, hunks);
     }
-    return hunkCache.get(file).filter((h) => h.start <= line).reduce((n, h) => n + h.added, 0);
-  };
-  const baseLinesOf = (file) => {
-    if (!baseFileCache.has(file)) {
-      let out = null;
-      try {
-        out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
-      } catch {
-        out = null;
-      }
-      baseFileCache.set(file, out);
+    hunkCache.set(file, hunks);
+  }
+  return hunkCache.get(file);
+}
+function lineMap(file, line) {
+  let shift = 0;
+  for (const hunk of hunksOf(file)) {
+    // A pure insertion (`-5,0`) sits after old line 5, so it moves 6 and below and leaves 5 where it
+    // was. Anything at or above the line is a rewrite, not a shift.
+    const oldEnd = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart + hunk.oldCount - 1;
+    if (hunk.oldCount === 0) {
+      if (hunk.oldStart < line) shift += hunk.newCount;
+      continue;
     }
-    return baseFileCache.get(file);
-  };
+    if (line >= hunk.oldStart && line <= oldEnd) return { shift, inside: true };
+    if (oldEnd < line) shift += hunk.newCount - hunk.oldCount;
+    else break;
+  }
+  return { shift, inside: false };
+}
+function baseLinesOf(file) {
+  if (!baseFileCache.has(file)) {
+    let out = null;
+    try {
+      out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+    } catch {
+      out = null;
+    }
+    baseFileCache.set(file, out);
+  }
+  return baseFileCache.get(file);
+}
+if (BASE) {
+  const insertedAtOrAbove = (file, line) => lineMap(file, line).shift;
   const drift = [];
   for (const b of barePointed) {
     const shift = insertedAtOrAbove(b.file, b.start);
@@ -1074,6 +1109,9 @@ if (SYMBOLS) {
 }
 
 if (process.argv.includes('--fix')) {
+  if (!process.argv.includes('--strict')) {
+    console.error('--fix runs the strict population, which is the one the gate fails a head on; --strict is implied.');
+  }
   const repaired = [];
   const refused = [];
   // A citation the baseline already excuses is not this pass's business: repairing it would leave an
@@ -1104,6 +1142,62 @@ if (process.argv.includes('--fix')) {
         refused.push({ failure, why: `a bare continuation (${failure.cited}) inherits its file from the row; a new number would be a guess about which file the row meant, so it is left for the hand that owns the row` });
         continue;
       }
+      // The branch's own insertions, before anything else: the diff knows how far this line moved, so
+      // ask it first and take its answer only where the row's symbol is still on the line it names.
+      // This is the case the resolver cannot do - a symbol on several lines has no single address -
+      // and it is the commonest way a head breaks docs, because a person shifting numbers by hand
+      // does arithmetic where the diff has the answer.
+      if (BASE) {
+        const { shift, inside } = lineMap(failure.file, failure.start);
+        const span = failure.end - failure.start;
+        if (inside) {
+          refused.push({
+            failure,
+            why: `this branch rewrote ${failure.file}:${failure.start} itself, so there is no shift to follow - a new number there would be a guess`
+          });
+          continue;
+        }
+        if (shift !== 0) {
+          const fileLines = linesOf(failure.file);
+          const newStart = failure.start + shift;
+          const newEnd = failure.end + shift;
+          const moved = shift > 0 ? `inserted ${shift} line${shift === 1 ? '' : 's'}` : `deleted ${-shift} line${shift === -1 ? '' : 's'}`;
+          const newText = (fileLines[newStart - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+          const oldText = ((baseLinesOf(failure.file) || [])[failure.start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+          const newRange = fileLines.slice(newStart - 1, newEnd).join('\n');
+          const carries = failure.wanted.some((token) => containsWord(newRange, token));
+          const wasRight = failure.wanted.some((token) => containsWord(oldText, token));
+          // A range is left to a human. The shift is still computed and printed, because that is the
+          // arithmetic nobody should be doing by hand, but a range's content is a claim about which
+          // lines the sentence is about, and the diff cannot answer that.
+          if (span > 0) {
+            refused.push({
+              failure,
+              why:
+                `a range this branch moved to ${failure.file}:${newStart}-${newEnd} (${moved} above it) - a range is left to a human, and the line it starts on ` +
+                `reads "${newText}". old: "${oldText}"`
+            });
+            continue;
+          }
+          if (wasRight && carries) {
+            const written = `${failure.rawPath}:${newStart}`;
+            const line = docLines[failure.index];
+            const newLine = line.slice(0, failure.column) + written + line.slice(failure.column + failure.cited.length);
+            docLines[failure.index] = newLine;
+            repaired.push({ failure, written, oldLine: line, newLine, newStart, shift, moved });
+            continue;
+          }
+          refused.push({
+            failure,
+            why:
+              `the branch ${moved} above it, so the address it names is ${failure.file}:${newStart}, and ` +
+              (!wasRight
+                ? `the row was already wrong at ${BASE} - ${failure.file}:${failure.start} read "${oldText}" - so the shift is not the explanation`
+                : `the symbol is not on the line the shift names - it reads "${newText}" - so the shift is not the explanation`)
+          });
+          continue;
+        }
+      }
       const fileLines = linesOf(failure.file);
       const { hits: candidates, last: lastLine } = linesCarrying(failure.file, failure.wanted);
       if (candidates.length === 0) {
@@ -1131,12 +1225,16 @@ if (process.argv.includes('--fix')) {
       const oldLine = line;
       const newLine = line.slice(0, failure.column) + written + line.slice(failure.column + failure.cited.length);
       docLines[failure.index] = newLine;
-      repaired.push({ failure, written, oldLine, newLine, newStart });
+      repaired.push({ failure, written, oldLine, newLine, newStart, span });
     }
     if (!FIX_DRY) fs.writeFileSync(path.join(ROOT, doc), docLines.join('\n'));
   }
-  for (const { failure, written, oldLine, newLine } of repaired) {
-    console.log(`${failure.doc}:${failure.index + 1} ${failure.cited} -> ${written} (symbol at ${failure.file}:${failure.start === failure.end ? failure.start : `${failure.start}-${failure.end}`} -> ${written.split(':').slice(1).join(':')})`);
+  for (const { failure, written, oldLine, newLine, shift, moved } of repaired) {
+    const why =
+      shift === undefined
+        ? `symbol at ${failure.file}:${failure.start === failure.end ? failure.start : `${failure.start}-${failure.end}`} -> ${written.split(':').slice(1).join(':')}`
+        : `this branch ${moved} above it and the symbol is on the line it names`;
+    console.log(`${failure.doc}:${failure.index + 1} ${failure.cited} -> ${written} (${why})`);
     console.log(`  old  ${oldLine}`);
     console.log(`  new  ${newLine}`);
   }
@@ -1156,7 +1254,16 @@ if (process.argv.includes('--fix')) {
     if (repaired.some(({ failure }) => failure.message === message)) continue;
     console.error(message);
   }
-  console.error(`\n--fix: ${repaired.length} repaired, ${refused.length} refused, ${skipped.length} skipped as already excused by the baseline, of ${failures.length} failing citations. docs/citation-baseline.txt was not touched.`);
+  const shifted = repaired.filter((entry) => entry.shift !== undefined).length;
+  const resolverRanges = repaired.filter((entry) => entry.shift === undefined && entry.span > 0).length;
+  console.error(
+    `\n--fix: ${repaired.length} repaired, ${refused.length} refused, ${skipped.length} skipped as already excused by the baseline, ` +
+      `of ${failures.length} failing citations. ` +
+      (BASE
+        ? `${shifted} of the repairs followed this branch's own diff, ${resolverRanges} moved a range by the symbol resolver, and every range a shifted line was in was left to a human. `
+        : `${resolverRanges} of the repairs moved a range by the symbol resolver; without --base there is no diff to follow. `) +
+      `docs/citation-baseline.txt was not touched.`
+  );
   process.exit(refused.length > 0 ? 1 : 0);
 }
 
