@@ -430,6 +430,9 @@ let namedNothing = 0;
 // The 12 that name nothing are the population no rule here can touch, so the summary lists them by
 // name instead of only counting them: a number a reader cannot act on is a number they will skip.
 const nothingNamed = [];
+// Every citation the symbol rule could not check, with the reason, so the number in the summary can be
+// read as a list instead of trusted as a count. `--list-unchecked` prints it.
+const uncheckedReport = [];
 let strictFailures = 0;
 let windowOnlyPasses = 0;
 let uncheckedSymbol = 0;
@@ -544,7 +547,10 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     // Nothing the row names is in the file at all, so there is no symbol to look for. Counted, and
     // for a continuation printed, because this is the silence a dead pointer survives in.
     if (bare) bareReport.push(`${at} ${label}: ${resolved.file}:${start}-${end} - no identifier the row names is in that file, so the symbol rule cannot check it`);
-    else uncheckedSymbol += 1;
+    else {
+      uncheckedSymbol += 1;
+      uncheckedReport.push(`${at} ${label}: ${resolved.file}:${start}-${end} - the row names identifiers and not one of them is in that file`);
+    }
     return;
   }
   // The cited line first. The window is the allowance, and it does not look into comments.
@@ -577,6 +583,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     const winFrom = Math.max(1, start - WINDOW);
     const winTo = Math.min(lastLine, end + WINDOW);
     bareReport.push(`${at} ${label}: ${resolved.file}:${winFrom}-${winTo} mentions none of ${wanted.slice(0, 6).join(', ')} - reported, not failed: the row-scoped symbol rule cannot speak to a continuation`);
+    uncheckedReport.push(`${at} ${label}: ${resolved.file}:${winFrom}-${winTo} - a continuation whose cited line carries none of ${wanted.slice(0, 6).join(', ')}`);
     return;
   }
   strictFailures += 1;
@@ -1375,6 +1382,17 @@ if (process.argv.includes('--list-bare')) {
     console.log(`${b.at} ${b.cited} (continuing ${b.file}): ${b.file}:${b.start} -> ${b.text || '(blank line)'}`);
   }
   console.log(`\n${bareContinuations} bare continuations: ${bareContinuations - bareUnresolved} resolved to a path their row names, ${bareUnresolved} name no path earlier on their line and are not checked.`);
+}
+
+if (process.argv.includes('--list-unchecked')) {
+  for (const line of uncheckedReport) console.log(line);
+  console.log(
+    `\n${uncheckedReport.length} citations the symbol rule cannot check: ` +
+      `${uncheckedSymbol} name no identifier the cited file contains, ${bareSymbolReported} are continuations whose cited line carries none of the row's identifiers. ` +
+      `This is the population a green run does not cover, listed so it can be read rather than counted.`
+  );
+  // No exit here: the flag lists what the rule could not check, and the run still reports and exits on
+  // what it could. A listing mode that swallowed a red tree would be the same silence in a new place.
 }
 
 if (problems.length > 0) {

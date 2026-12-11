@@ -73,6 +73,19 @@ test('a wrong citation that is not in the baseline fails', () => {
   assert.match(stderr, /docs\/note\.md:1 cites src\/thing\.js:1: src\/thing\.js:1-3 mentions none of doTheThing/);
 });
 
+test('--list-unchecked prints the citations the symbol rule cannot check, and still fails the run', () => {
+  // A row whose subject was renamed away entirely: the identifiers it names are in no line of the
+  // file, so the symbol rule has nothing to look for and the citation is counted, not failed. The
+  // number was the whole of what a reader got; the flag has to give them the citation itself.
+  const root = fixture({ docs: { 'note.md': 'The rule lives in `vanishedThing` (`src/thing.js:1`).\n' }, baseline: '# empty\n' });
+  const listed = run(root, ['--strict', '--list-unchecked']);
+  assert.match(listed.stdout, /docs\/note\.md:1 src\/thing\.js:1: src\/thing\.js:1-1 - the row names identifiers and not one of them is in that file/);
+  assert.match(listed.stdout, /1 citations the symbol rule cannot check: 1 name no identifier the cited file contains/);
+  // Listing is not excusing: the run that printed the list still exits on the citation it could not check.
+  assert.equal(listed.code, 0, 'this citation is counted, not failed, so the run is green - the flag is what makes it reviewable');
+  assert.equal(run(root, ['--strict']).code, 0);
+});
+
 test('a wrong citation listed in the baseline passes', () => {
   const { code, stderr } = run(fixture({ baseline: `${KEY}\n` }));
   assert.equal(code, 0, stderr);
