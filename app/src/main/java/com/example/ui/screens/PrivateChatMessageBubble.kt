@@ -573,7 +573,11 @@ fun ChatMessageBubble(
                         }
                     }
                 }
-                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && !paidRevoked && onReportMedia != null) {
+                // Nothing to report once the content is gone: mediaGone means the seller deleted it, so
+                // the server answers every unlock with 410 and there is no file to open. The refund line
+                // below deliberately does NOT take this condition: a buyer who paid for content they can
+                // no longer see still needs the path to their coins.
+                if (!isMe && message.mediaPriceCoins > 0 && !message.mediaRemovedByModeration && !mediaGone && !paidRevoked && onReportMedia != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "إبلاغ 🚩",
@@ -581,6 +585,7 @@ fun ChatMessageBubble(
                         fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.End)
+                            .testTag("pchat_report_media")
                             .clickable { onReportMedia() }
                     )
                 }
@@ -596,6 +601,7 @@ fun ChatMessageBubble(
                         fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.End)
+                            .testTag("pchat_request_refund")
                             .clickable { onRequestRefund() }
                     )
                 }
