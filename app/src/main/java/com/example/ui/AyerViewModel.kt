@@ -4443,8 +4443,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // buyer who was just charged - the exact loss this record exists to prevent.
             // PaidMediaDeliveryFailureTest pins it: both its cases were red at head 2f0ef404 while
             // this line assigned.
+            // Stored first, so the older entries keep their place and takeLast still drops the
+            // oldest. associateBy keeps the last value for a repeated message id, which is the
+            // in-memory one: an entry recorded this session as the unknown-chat form Entry("", id)
+            // must not be replaced by the store's older chat|id copy, because the in-memory record
+            // is the one the buyer is owed against right now.
             val merged = (stored + paidMediaChargedEntries)
-                .distinctBy { it.messageId }
+                .associateBy { it.messageId }
+                .values.toList()
                 .takeLast(com.example.data.local.PaidMediaChargedLedger.MAX_IDS)
             paidMediaChargedEntries = merged
             _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(merged)
