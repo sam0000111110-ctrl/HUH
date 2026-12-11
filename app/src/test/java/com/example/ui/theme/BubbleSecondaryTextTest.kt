@@ -60,9 +60,9 @@ class BubbleSecondaryTextTest {
   fun `near-black colours keep the old alpha, and the greys show the band`() {
     // White at the preferred alpha over a near-black background lifts the composite while that
     // background's own luminance stays almost nothing, so a band of near-black colours clears AA at
-    // 0.45. Color packs an sRGB alpha into eight bits, so the 0.45 this asks for reads back as
-    // 0.45098; the band below is the band as drawn. The 216-colour sweep cannot see it - it steps by
-    // 51, so its darkest non-zero grey is #333333 - which is why the boundary is pinned here.
+    // 0.45. Color packs the alpha into eight bits, so it reads back as 0.45098, and packs the
+    // composite into eight bits per channel too, so the band is not a clean run: #0A0A0A and #181818
+    // step while #191919 keeps. The sweep cannot see it - it steps by 51, darkest #333333.
     val keeps = (0..255).filter { v ->
       val grey = Color(red = v / 255f, green = v / 255f, blue = v / 255f)
       BubbleSecondaryText.on(grey).alpha <= BubbleSecondaryText.PREFERRED_ALPHA + 0.005f
@@ -97,8 +97,8 @@ class BubbleSecondaryTextTest {
       contrastOf(BubbleSecondaryText.on(nearBlackGreen), nearBlackGreen) >= BubbleSecondaryText.MIN_CONTRAST
     )
 
-    // Both edges: one grey outside the band either side takes a step and still clears.
-    for (v in listOf(8, 25)) {
+    // Both edges: the grey just below the band and the one just above it step and still clear.
+    for (v in listOf(8, 26)) {
       val grey = Color(red = v / 255f, green = v / 255f, blue = v / 255f)
       assertTrue(
         "grey $v should have taken a step, got ${BubbleSecondaryText.on(grey).alpha}",
