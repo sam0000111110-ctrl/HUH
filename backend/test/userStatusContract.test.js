@@ -15,9 +15,16 @@
 // depend on, which is why they can fail for a reason worth reading.
 //
 // The Postgres half gates itself on AUDIT_PG_URL like every other database-backed test, and the
-// postgres-money job fails if it skips there. Everything it writes - including the two mutations
-// that prove the assertions can fail - runs in one transaction that is rolled back, so the shared
-// test database is left exactly as it was found.
+// postgres-money job fails if it skips there. runMigrations runs before the transaction, and the
+// migrator commits each migration in its own transaction, so a pending migration is applied and
+// stays applied - that is the deploy path, not a side effect of this test. Everything after it -
+// the three inserts, the two that are meant to fail, and both ALTERs - runs inside one transaction
+// that is rolled back, so the users table is left exactly as it was found.
+//
+// The memory half is a source scan, and a backstop rather than a guarantee: it reads source text,
+// so an aliased receiver (`const users = this.users; users.set(uid, {})`) is invisible to it. What
+// actually holds the contract is the column, and the Postgres case is the one that goes red for a
+// schema change.
 process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -167,9 +174,33 @@ const LEDGER_SOURCE = readFileSync(new URL('../src/ledgerStore.js', import.meta.
  * A scan rather than a behaviour check, because the question is not what the store does today - it
  * is whether a second construction path exists that could build a user without the field. A test
  * that only called ensureUser and looked at the answer would pass with three such paths beside it.
+ *
+ * Two spellings are deliberately tolerated: `this.users.set(` and `this.users.set (`, because the
+ * space version is what a second writer is likely to look like and a scan that misses it is a scan
+ * that reports one writer while there are two. An alias is not caught and cannot be, which is why
+ * the header calls this a backstop.
  */
+const USERS_WRITER = /this\.users\s*\.\s*set\s*\(/g;
+
+/**
+ * Where the object literal that becomes a user starts and ends: the last `= {` before the one
+ * writer call. Anchored on the literal rather than on the name of the function that contains it, so
+ * renaming `_ensureUserSync` cannot make this case fail for a spelling of its own.
+ */
+function literalBounds(source) {
+  const writers = [...source.matchAll(USERS_WRITER)];
+  if (writers.length !== 1) return null;
+  const at = writers[0].index;
+  let start = -1;
+  for (const match of source.matchAll(/=\s*\{/g)) {
+    if (match.index >= at) break;
+    start = match.index;
+  }
+  return { start, at };
+}
+
 function scanMemoryUserConstruction(source) {
-  const writers = [...source.matchAll(/this\.users\.set\(/g)].length;
+  const writers = [...source.matchAll(USERS_WRITER)].length;
   assert.equal(
     writers,
     1,
@@ -177,9 +208,9 @@ function scanMemoryUserConstruction(source) {
       'construction path nothing here covers, and if it omits status every reader that answers ' +
       'ACTIVE for a missing one starts answering it for real.'
   );
-  const at = source.indexOf('this.users.set(');
-  const literalStart = source.lastIndexOf('_ensureUserSync', at);
-  const literal = source.slice(literalStart, at);
+  const bounds = literalBounds(source);
+  assert.ok(bounds && bounds.start > 0, 'the users map is written from an object literal built just above it');
+  const literal = source.slice(bounds.start, bounds.at);
   assert.match(
     literal,
     /status:\s*'ACTIVE'/,
@@ -197,20 +228,32 @@ function scanMemoryUserConstruction(source) {
 test('the memory store builds every user with a status, in one place', () => {
   assert.equal(scanMemoryUserConstruction(LEDGER_SOURCE), 1);
 
-  // The scan can fail, proved here rather than claimed: a second writer, and the same literal with
-  // its status line removed. Both are built from the real source, so a change to the scan that
-  // stops catching them shows up as this test failing rather than as silence.
+  // The scan can fail, proved here rather than claimed: a second writer in either spelling, and the
+  // same literal with its status line removed. All three are built from the real source, so a change
+  // to the scan that stops catching them shows up as this test failing rather than as silence.
   assert.throws(
     () => scanMemoryUserConstruction(`${LEDGER_SOURCE}\n      this.users.set(safeUid, {});\n`),
     /exactly one place/,
     'a second writer has to fail the scan'
   );
-  const at = LEDGER_SOURCE.indexOf('this.users.set(');
-  const literalStart = LEDGER_SOURCE.lastIndexOf('_ensureUserSync', at);
+  assert.throws(
+    () => scanMemoryUserConstruction(`${LEDGER_SOURCE}\n      this.users.set (safeUid, {});\n`),
+    /exactly one place/,
+    'a second writer spelled with a space before the paren has to fail the scan too'
+  );
+  // And the anchor is the literal, not the function that happens to hold it: renaming the builder
+  // must not change the answer, or the case would be pinning a spelling of its own.
+  assert.equal(
+    scanMemoryUserConstruction(LEDGER_SOURCE.replaceAll('_ensureUserSync', 'syncUserRow')),
+    1,
+    'renaming the function that builds the literal must not fail the scan'
+  );
+  const bounds = literalBounds(LEDGER_SOURCE);
+  assert.ok(bounds && bounds.start > 0, 'the literal was found in the real source');
   const withoutStatus =
-    LEDGER_SOURCE.slice(0, literalStart) +
-    LEDGER_SOURCE.slice(literalStart, at).replace(/[ \t]*status:\s*'ACTIVE',\n/, '') +
-    LEDGER_SOURCE.slice(at);
+    LEDGER_SOURCE.slice(0, bounds.start) +
+    LEDGER_SOURCE.slice(bounds.start, bounds.at).replace(/[ \t]*status:\s*'ACTIVE',\n/, '') +
+    LEDGER_SOURCE.slice(bounds.at);
   assert.notEqual(withoutStatus, LEDGER_SOURCE, 'the mutation removed the status line');
   assert.throws(
     () => scanMemoryUserConstruction(withoutStatus),
