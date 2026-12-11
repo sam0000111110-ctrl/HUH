@@ -79,8 +79,8 @@ class BubbleSecondaryTextTest {
     }
 
     // The best background for the old constant, and it clears: "45% clears nowhere" is false, and a
-    // near-black bubble from another writer keeps the look it had. 4.545:1 as drawn, 4.53:1 at the
-    // float alpha.
+    // near-black bubble from another writer keeps the look it had. 4.52:1 as drawn, and the same at
+    // the float alpha: the composite's byte is 124 both ways.
     val nearBlack = Color(0xFF111111)
     val chosen = BubbleSecondaryText.on(nearBlack)
     assertEquals(BubbleSecondaryText.PREFERRED_ALPHA, chosen.alpha, 0.005f)
