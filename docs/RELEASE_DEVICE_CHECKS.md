@@ -154,6 +154,12 @@ These four follow the renderer port that removed the Google WebRTC (`org.webrtc`
 | 56 | Call invitation name | As a caller whose profile document carries a displayName, call a friend from a match card or a chat. Then, with the profile document deliberately cleared of displayName on the server, try the same call | The first call rings on the callee phone and shows the caller name from the profile document, not a stale local one. The second shows the call-ended message on the caller screen within a second or two and never leaves a ringing screen; the callee phone does not ring |
 | 57 | Friends list preview line | As A, send a friend a text message, then a voice note, then a paid image, and open the friends list after each. Then send a message from B to A and look at A list | A row for B shows the text just sent, then a microphone marker, then a lock marker, in place of the friendship-accepted line, without a pull-to-refresh. B row for A shows the same after B sends. The status, the name and the other person row are unchanged, and a message that failed to send changes nothing |
 
+## Incoming call ringtone (`setOnlyAlertOnce`)
+
+| # | Screen | Do | Expect |
+|---|---|---|---|
+| 59 | Incoming call, two phones | Place a call and let it ring. From the caller side, tap call again so the invite repeats | The ringtone does not restart, and a locked device does not bring the incoming-call screen forward a second time. In code the re-alert is suppressed by `setOnlyAlertOnce` (`app/src/main/java/com/example/util/AyerNotificationManager.kt:407`) and pinned by a Robolectric test; this row is the device proof it does not have yet (H243) |
+
 ## What this list does not cover
 
 - The four locale passes (RTL mirroring, long German and Russian strings, truncation) are in `docs/LOCALE_DEVICE_CHECKLIST.md`.
