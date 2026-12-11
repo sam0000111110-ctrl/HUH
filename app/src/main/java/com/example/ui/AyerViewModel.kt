@@ -4181,6 +4181,29 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     private val _paidMediaChargedMessages = MutableStateFlow<Set<String>>(emptySet())
     val paidMediaChargedMessages = _paidMediaChargedMessages.asStateFlow()
+    /** The same debts in the order they were recorded, which is the form the store keeps. */
+    private var paidMediaChargedEntries: List<com.example.data.local.PaidMediaChargedLedger.Entry> = emptyList()
+
+    /** Records a charged-and-undelivered message in memory and in the store, so a restart keeps it. */
+    private fun rememberPaidMediaCharged(chatId: String, messageId: String) {
+        val next = com.example.data.local.PaidMediaChargedLedger.add(paidMediaChargedEntries, chatId, messageId)
+        paidMediaChargedEntries = next
+        // The screen first, then the store, with the write on its own coroutine: a DataStore write
+        // suspends on real IO, so awaiting it here would keep the refund affordance off screen
+        // until the disk answered, which PaidMediaDeliveryFailureTest catches - the buyer who was
+        // just charged would see nothing to tap. A write that fails or is lost to a process death
+        // costs the restart case only, and the retry that re-records it costs nothing.
+        _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(next)
+        viewModelScope.launch { runCatching { preferencesStore.setPaidMediaChargedMessageIds(next) } }
+    }
+
+    /** Drops it once the stage is delivered or the refund completes. */
+    private fun forgetPaidMediaCharged(messageId: String) {
+        val next = com.example.data.local.PaidMediaChargedLedger.remove(paidMediaChargedEntries, messageId)
+        paidMediaChargedEntries = next
+        _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(next)
+        viewModelScope.launch { runCatching { preferencesStore.setPaidMediaChargedMessageIds(next) } }
+    }
 
     /**
      * Messages whose paid content the seller deleted.
@@ -4267,6 +4290,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (unlockRes.isSuccess) {
+                // The stage arrived, so there is no debt left to give back for this message.
+                forgetPaidMediaCharged(messageId)
                 val contract = unlockRes.getOrNull()
                 // A replay of a stage already paid for charges nothing, so saying "coins deducted"
                 // would tell the buyer money moved when it did not (backend wallet.js duplicate).
@@ -4309,7 +4334,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     // that matches the server.
                     _paidMediaGoneMessages.value = _paidMediaGoneMessages.value + messageId
                     if (failure.chargedStages > 0 || failure.chargedTotal > 0) {
-                        _paidMediaChargedMessages.value = _paidMediaChargedMessages.value + messageId
+                        rememberPaidMediaCharged(friendId, messageId)
                         val refresh = walletRefreshCall
                         if (refresh != null) refresh() else repository.refreshWalletFromBackend()
                     }
@@ -4326,7 +4351,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     // this message, and put the server's own balance back on screen: the wallet
                     // summary is only applied on a 2xx, so the figure would otherwise stay at the
                     // pre-charge number.
-                    _paidMediaChargedMessages.value = _paidMediaChargedMessages.value + messageId
+                    rememberPaidMediaCharged(friendId, messageId)
                     val refresh = walletRefreshCall
                     if (refresh != null) refresh() else repository.refreshWalletFromBackend()
                 }
@@ -4343,6 +4368,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     fun requestPaidMediaRefund(friendId: String, messageId: String) {
         viewModelScope.launch {
             val res = repository.requestPaidMediaRefund(friendId, messageId)
+            // The money is back or it is not: a request waiting for a reviewer keeps the
+            // affordance, and a completed refund removes it for good.
+            if (res.isSuccess) {
+                val done = res.getOrNull()?.status
+                if (done.equals("REFUNDED", ignoreCase = true) ||
+                    done.equals("ALREADY_REFUNDED", ignoreCase = true)
+                ) {
+                    forgetPaidMediaCharged(messageId)
+                }
+            }
             _uiNotice.value = if (res.isSuccess) {
                 val outcome = res.getOrNull()
                 when {
@@ -4389,6 +4424,52 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             callTorchController.release()
         } catch (e: Throwable) {
             // ignore
+        }
+    }
+
+    /**
+     * Seeding and pruning for the paid-media debt record.
+     *
+     * Declared after every property it touches on purpose: this block reads the preferences
+     * store and the private chat map, and an init block runs where it is written, so putting it
+     * above either one would read a field that is still null.
+     */
+    init {
+        viewModelScope.launch {
+            val stored = preferencesStore.paidMediaChargedMessageIdsFlow.first()
+            // The read above suspends, so it can land after the buyer has already been charged for
+            // a message this session. Merge rather than assign: the in-memory record is newer than
+            // the store, and writing the store's answer over it would take the refund away from the
+            // buyer who was just charged - the exact loss this record exists to prevent.
+            // PaidMediaDeliveryFailureTest pins it: both its cases were red at head 2f0ef404 while
+            // this line assigned.
+            // Stored first, so the older entries keep their place and takeLast still drops the
+            // oldest. associateBy keeps the last value for a repeated message id, which is the
+            // in-memory one: an entry recorded this session as the unknown-chat form Entry("", id)
+            // must not be replaced by the store's older chat|id copy, because the in-memory record
+            // is the one the buyer is owed against right now.
+            val merged = (stored + paidMediaChargedEntries)
+                .associateBy { it.messageId }
+                .values.toList()
+                .takeLast(com.example.data.local.PaidMediaChargedLedger.MAX_IDS)
+            paidMediaChargedEntries = merged
+            _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(merged)
+        }
+        // Per chat, never across the map: `_privateChatMessages` holds only the chats opened this
+        // session, so a prune against every loaded message at once would drop every debt in every
+        // chat the buyer has not opened - the loss this record exists to prevent. An entry is
+        // dropped only when its own chat is loaded and the message is gone from it.
+        viewModelScope.launch {
+            _privateChatMessages.collect { threads ->
+                if (threads.isEmpty() || paidMediaChargedEntries.isEmpty()) return@collect
+                val loaded = threads.mapValues { (_, messages) -> messages.map { it.id }.toSet() }
+                val pruned = com.example.data.local.PaidMediaChargedLedger.prune(paidMediaChargedEntries, loaded)
+                if (pruned != paidMediaChargedEntries) {
+                    paidMediaChargedEntries = pruned
+                    _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(pruned)
+                    preferencesStore.setPaidMediaChargedMessageIds(pruned)
+                }
+            }
         }
     }
 }
