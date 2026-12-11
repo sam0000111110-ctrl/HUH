@@ -25,6 +25,32 @@
 //      never said which file it meant, and picking one is the guess this checker exists to refuse.
 //      This population used to be invisible - not counted, not checked, not printed - so a row could
 //      carry twenty continuations pointing at blank lines while every full citation in it was green.
+//      What a continuation is not checked for, and cannot be: which file it lands in, and whether it
+//      sits on its symbol's declaration. The inheritance is textual - the most recent path on the
+//      line - so a row that names `CallLiveKitEngine.retry` and then writes `:450` resolves against
+//      the file it last named, and 450 can be a real line there. H234 in FINDINGS_INDEX.md did
+//      exactly that before this change: AyerViewModel.kt:450 is a comment line, and the catch the
+//      sentence means is at calls/CallLiveKitEngine.kt:450. Nothing fails it, because the address
+//      does resolve; `--list-bare` prints that continuation next to the line it landed on, and the
+//      default run prints none of it.
+//
+//      The size of the population, from `--list-bare` on this tree, which prints every one of these
+//      by name: 186 bare continuations; 10 name no path earlier on their line and are not checked;
+//      and 24 of the rest carry none of the row's identifiers in the file they resolve to, which is
+//      the class this rule cannot speak to.
+//
+//      A distance rule ("the row's symbol is N lines below the address") was tried by hand over the
+//      continuations whose address sits within five lines of a symbol their row names, and rejected:
+//      most of them point at the route, comment, call or body line their sentence describes rather
+//      than at a declaration. That count came from a throwaway script and not from a command in this
+//      repo, so it is not given here; the split is unmeasured by anything this tree reproduces.
+//
+//      A wrong-file rule is not decidable with what is here either. A continuation whose row writes a
+//      qualified name beside the address has no subject symbol to key on, and a row that names a
+//      symbol declared in another file on purpose - `BackendPlatformApiClientTest` is one - is not a
+//      mismatch. Making it sound needs a repo-wide declaration index and an extractor that reads
+//      qualified names, and even then it needs the per-sentence judgement this checker cannot make.
+//      The three citations that were wrong were repaired by hand instead.
 //
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
