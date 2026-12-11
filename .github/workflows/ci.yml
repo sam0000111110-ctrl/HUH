@@ -209,6 +209,12 @@ jobs:
       - name: Run the reader's rules checks
         run: |
           npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.surprises.test.js"
+      # The second reader's report-23 probe, kept as tests: the admin half and the owner write of the
+      # activity feed, and the open listener a ban, a suspension or a deletion has to reach. Its own
+      # step for the same reason as the others: it clears Firestore between its own tests.
+      - name: Run the report-23 rules probe
+        run: |
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.report23.test.js"
       # The client's own payload shapes, one row per write the app really makes, each with the verdict
       # it has to get. This is the failure no rules test can see: the rule is right and the payload the
       # app sends is refused, so the write dies silently in the app while every other check stays green.
