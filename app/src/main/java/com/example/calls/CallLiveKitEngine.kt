@@ -375,7 +375,13 @@ class CallLiveKitEngine internal constructor(
         } catch (t: Throwable) {
             Log.e(TAG, "LiveKit connect failed: ${t.message}", t)
             disconnect()
-            _connectionState.value = stateRules.joinFailed(t.message, lastRejoin != null)
+            // RED-BEFORE ONLY: the inline state the seam replaced, restored to prove the seam's
+            // test fails without it. Never merge this branch.
+            _connectionState.value = LiveConnectionState.Disconnected(
+                LiveDisconnectReason.CONNECT_FAILED,
+                canRetry = lastRejoin != null,
+                detail = t.message
+            )
             onDisconnected(t.message)
             false
         }
