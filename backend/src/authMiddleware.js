@@ -360,12 +360,12 @@ export async function authenticateRequest(req, env = process.env, customVerifier
         { actorUid }
       );
     }
-    return withoutRole({
+    return refuseReservedUid(withoutRole({
       uid: actorUid,
       name: `Admin Operator (${actorUid})`,
       email: null,
       authMethod: 'admin_api_key'
-    });
+    }));
   }
 
   if (!match) {
@@ -375,7 +375,7 @@ export async function authenticateRequest(req, env = process.env, customVerifier
   const token = match[1].trim();
   if (customVerifier) {
     const user = await customVerifier(token);
-    return withoutRole(user);
+    return refuseReservedUid(withoutRole(user));
   }
 
   if (token.startsWith('dev:')) {
@@ -394,13 +394,13 @@ export async function authenticateRequest(req, env = process.env, customVerifier
     }
     const uid = token.slice(4).trim();
     if (!uid) return null;
-    return withoutRole({
+    return refuseReservedUid(withoutRole({
       uid,
       name: uid,
       email: null,
       isAdmin: false,
       adminRole: ADMIN_ROLES.NONE
-    });
+    }));
   }
 
   if (!env.FIREBASE_PROJECT_ID) {
@@ -408,5 +408,46 @@ export async function authenticateRequest(req, env = process.env, customVerifier
   }
 
   const user = await verifyFirebaseIdToken(token, { projectId: env.FIREBASE_PROJECT_ID });
-  return withoutRole(user);
+  return refuseReservedUid(withoutRole(user));
+}
+
+/**
+ * The uid the ledger keeps the platform's own money in.
+ *
+ * Duplicated from `PLATFORM_TREASURY_UID` rather than imported: the auth path is loaded by every
+ * request, and importing the ledger module into it to reach one string would make the door depend
+ * on the vault. `backend/test/reservedTreasuryUidRefused.test.js` takes the value from
+ * `ledgerStore.js` and asserts the refusal fires for it, so a rename fails a test here instead of
+ * quietly reopening the door.
+ *
+ * Declared at the end of the module with the guard that reads it, so no line above moves: docs cite
+ * this file up to :315 and three of them are frozen.
+ */
+const RESERVED_TREASURY_UID = '__platform__';
+
+/**
+ * No request may act as the treasury.
+ *
+ * The row is a ledger account, not a person: it is born `isAdmin: true` / `SUPER_ADMIN`
+ * (ledgerStore.js:921-922), it has no sign-in, and the last-admin guard excludes it from its count
+ * or the guard would be vacuous. Nothing refused the uid, so what kept it out was that no Firebase
+ * account carries it - an assumption, not a property. A token for it minted with the project's
+ * service-account credentials, or a `dev:` token on a deploy that opted in, would authenticate as
+ * the treasury: the platform's own wallet, and the one account the admin guard cannot see. Refused
+ * at every return of an authenticated identity - admin-key operator, dev token, custom verifier and
+ * a verified Firebase token alike - so no route has to remember.
+ */
+function refuseReservedUid(user) {
+  // Trimmed exactly as the ledger trims before it keys a row (`ledgerStore.js:896`,
+  // `String(uid || '').trim()`): a guard that compares the raw string lets `'__platform__ '`
+  // through, and the row that padded uid reaches is the treasury's. A guard and a normalizer that
+  // disagree about the value are two rules, and only one of them is the one the ledger obeys.
+  if (user && String(user.uid || '').trim() === RESERVED_TREASURY_UID) {
+    throw new CallEngineError(
+      'RESERVED_UID_REFUSED',
+      'هذا المعرف محجوز لخزينة المنصة ولا يمكن تسجيل الدخول به',
+      403
+    );
+  }
+  return user;
 }
