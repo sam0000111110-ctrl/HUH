@@ -395,8 +395,16 @@ object AyerNotificationManager {
             )
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
+            // Only matters below API 26, which minSdk 24 still includes: on 26+ the channel owns
+            // the sound and NotificationCompat clears this one, so what rings a modern device is
+            // CHANNEL_ID_INCOMING_CALLS and its importance, not this line.
             .setSound(ringtoneUri)
             .setOngoing(true)
+            // A repeat of the same call posts to the same id (callId.hashCode()), and a re-post
+            // re-alerts unless this is set: the ringtone starts again, and with the full-screen
+            // plan a locked device can bring the incoming-call screen forward a second time.
+            // The first post still rings; only the repeats are silent.
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
