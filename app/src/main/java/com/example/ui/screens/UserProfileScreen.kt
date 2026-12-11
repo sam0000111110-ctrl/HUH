@@ -473,15 +473,12 @@ fun UserProfileScreen(
     var userPresenceStatus by remember { mutableStateOf(UserPresenceStatus.ONLINE) }
 
     // One draft rather than five separate fields, so the values the dialog opens with and the
-    // values it saves come from the same place. Keyed on the stored fields it copies: a sync that
-    // changes anything else must not wipe what the person has typed.
-    var editDraft by remember(
-        userProfile.name,
-        userProfile.bio,
-        userProfile.country,
-        userProfile.phoneNumber,
-        userProfile.gender
-    ) { mutableStateOf(editAccountDraftFrom(userProfile)) }
+    // values it saves come from the same place. Keyed on the dialog being open, so it is built
+    // when the dialog opens and a sync cannot wipe what the person has typed while it is. Keying
+    // it on the five stored fields looked safer and was worse: a sync that moved any one of them
+    // rebuilt the whole draft, so a change to the bio threw away a half-typed name, where the old
+    // per-field keys reset only the field that moved.
+    var editDraft by remember(showEditAccountDialog) { mutableStateOf(editAccountDraftFrom(userProfile)) }
     var selectedAvatarResId by remember(userProfile.avatarResId) { mutableStateOf(userProfile.avatarResId) }
     var selectedCustomUri by remember(userProfile.avatarCustomUri) { mutableStateOf(userProfile.avatarCustomUri) }
 
