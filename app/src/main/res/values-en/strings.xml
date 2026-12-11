@@ -1741,5 +1741,5 @@
     <!-- End of file on purpose: see the note in the default resource. Seller-side, and the same
          sentence as the default one: no buyer, no plural, because the chat is one buyer. -->
     <string name="pchat_delivery_failed">This file could not be delivered.</string>
-    <string name="vm_paid_video_moderation_on">Paid video selling is paused while content moderation is on, so a video can't be listed right now.</string>
+    <string name="vm_paid_video_moderation_on">Paid video selling is paused while content moderation is on, so a video cannot be listed right now.</string>
 </resources>
