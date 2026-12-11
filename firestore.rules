@@ -1,4 +1,4 @@
-rules_version = '2'; // isAdmin() reads the role only: per-admin grants are backend-only, and revocation is a backend fact - see the note at the end of this file.
+rules_version = '2'; // isStaff() reads the role only: per-admin grants are backend-only, and revocation is a backend fact - see the note at the end of this file.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -129,11 +129,11 @@ service cloud.firestore {
     // claim and never writes this field, and no Admin SDK path writes it either. The branch is gone
     // so the field cannot become authority by accident, and the rule no longer spends a document
     // read on every admin check.
-    function isAdmin() {
+    function isStaff() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
         ('role' in request.auth.token && request.auth.token.role == 'admin') ||
-        ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER'])
+        ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN'])
       );
     }
 
@@ -248,14 +248,14 @@ service cloud.firestore {
 
     // Users & user-scoped subcollections
     match /users/{userId} {
-      allow get: if (isOwner(userId) || isAdmin() || (
+      allow get: if (isOwner(userId) || isStaff() || (
         isAuthenticated() && resource.data.profileVisibility != 'PRIVATE_HIDDEN'
       )) && accountNotRevoked(request.auth.uid);
-      allow list: if isAdmin() || (
+      allow list: if isStaff() || (
         isAuthenticated() && resource.data.profileVisibility == 'PUBLIC'
       );
       allow create: if isOwner(userId) && isSafeUserSelfCreate(request.resource.data, userId);
-      allow update: if isAdmin() || (isOwner(userId) && isSafeUserSelfUpdate());
+      allow update: if isStaff() || (isOwner(userId) && isSafeUserSelfUpdate());
       // Deleting the document is how an account used to disappear, and it took the profile with it
       // while the calls, messages and memberships stayed. The server anonymises in place through the
       // Admin SDK, which bypasses these rules; an admin-only delete here would reopen the hole for
@@ -263,24 +263,24 @@ service cloud.firestore {
       allow delete: if false;
 
       match /private_settings/{docId} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        allow read, write: if isOwner(userId) || isStaff();
       }
 
       match /blocks/{blockedUid} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        allow read, write: if isOwner(userId) || isStaff();
       }
 
       match /badges/{badgeId} {
         allow read: if isAuthenticated();
-        allow write: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId) || isStaff();
       }
 
       match /activity/{activityId} {
         // Owner and admin only. This was readable by every signed-in user, and nothing writes it
         // yet, so the day something does it would be a public presence feed by accident. Badges are
         // public on purpose; activity is not.
-        allow read: if isOwner(userId) || isAdmin();
-        allow write: if isOwner(userId) || isAdmin();
+        allow read: if isOwner(userId) || isStaff();
+        allow write: if isOwner(userId) || isStaff();
       }
 
       match /friends/{friendId} {
@@ -295,38 +295,38 @@ service cloud.firestore {
         // own copy and nothing else: status stays admin-only, the other party's copy stays theirs,
         // and updatedAt has to be the server's own clock so a client cannot claim a recency the
         // message did not have.
-        allow list: if isOwner(userId) || isAdmin();
-        allow get: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isAdmin();
-        allow update: if isAdmin()
+        allow list: if isOwner(userId) || isStaff();
+        allow get: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isStaff();
+        allow update: if isStaff()
           || (isOwner(userId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
             && request.resource.data.lastMessage is string
             && request.resource.data.lastMessage.size() <= 200
             && request.resource.data.updatedAt == request.time);
-        allow create, delete: if isAdmin();
+        allow create, delete: if isStaff();
       }
     }
 
     // Random Match Rooms & Messages
     match /matches/{matchId} {
-      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff());
       // Server-owned. The match is written when the queue pairs two people, and the app only ever
       // opens one by an id the server gave it, so a client create buys nothing and widens who can
       // write a collection whose reads follow participantIds: a client could create a match naming
       // any uid and then read it, and anything filed under it. The Admin SDK bypasses these rules,
       // so the pairing path is unaffected.
       allow create: if false;
-      allow update: if isAdmin() || (
+      allow update: if isStaff() || (
         isAuthenticated() &&
         request.auth.uid in resource.data.participantIds &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['participantIds', 'createdAt'])
       );
-      allow delete: if isAdmin();
+      allow delete: if isStaff();
 
       match /messages/{messageId} {
         allow read: if isAuthenticated() && (
           request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds ||
-          isAdmin()
+          isStaff()
         );
         allow create: if isAuthenticated() &&
           request.resource.data.senderId == request.auth.uid &&
@@ -340,13 +340,13 @@ service cloud.firestore {
           // closes a shape no honest client uses.
           !request.resource.data.keys().hasAny(['mediaUri']) &&
           request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds;
-        allow update, delete: if isAdmin();
+        allow update, delete: if isStaff();
       }
     }
 
     // 1-on-1 Private Chats
     match /private_chats/{chatId}/messages/{messageId} {
-      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin())
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff())
         && accountNotRevoked(request.auth.uid);
       allow create: if isAuthenticated() &&
         request.resource.data.senderId == request.auth.uid &&
@@ -420,7 +420,7 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.participantIds &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
-      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isAdmin());
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isStaff());
     }
 
     // Paid media payload: readable only by the sender, so the buyer's device never
@@ -521,7 +521,7 @@ service cloud.firestore {
     // No client may create, update or delete one, so a seller cannot clear their own image and a
     // buyer cannot clear one they want unlocked.
     match /private_chats/{chatId}/media_cleared/{messageId} {
-      allow read: if isAdmin();
+      allow read: if isStaff();
       allow write: if false;
     }
 
@@ -536,7 +536,7 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         request.auth.uid == resource.data.callerId ||
         request.auth.uid == resource.data.calleeId ||
-        isAdmin()
+        isStaff()
       );
       // A call carries a callerName that the callee's incoming-call screen renders, so it has to be
       // the name on the caller's own profile document, and the caller has to have one: a missing
@@ -558,9 +558,9 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (
         request.auth.uid == resource.data.callerId ||
         request.auth.uid == resource.data.calleeId ||
-        isAdmin()
+        isStaff()
       ) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['callerId', 'calleeId', 'callId', 'roomName']);
-      allow delete: if isAdmin();
+      allow delete: if isStaff();
     }
 
     // Live Streams & Chat
@@ -569,8 +569,8 @@ service cloud.firestore {
       // The backend writes the stream row. A client that can create it can publish a stream under
       // any hostId with any title, and every client reads these rows as truth.
       allow create: if false;
-      allow update: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isAdmin());
-      allow delete: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isStaff());
+      allow delete: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isStaff());
 
       match /messages/{messageId} {
         allow read: if isAuthenticated();
@@ -605,26 +605,26 @@ service cloud.firestore {
           !request.resource.data.originalText.matches('[\\s\\S]*(VIP HOST KING|LEGENDARY SUPPORTER|MEGA ROCKET HYPER|LION ROAR 500X|AYER UNSTOPPABLE)[\\s\\S]*');
         allow delete: if isAuthenticated() && (
           get(/databases/$(database)/documents/streams/$(streamId)).data.hostId == request.auth.uid ||
-          isAdmin()
+          isStaff()
         );
       }
     }
 
     // UGC Moderation Reports
     match /reports/{reportId} {
-      allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isStaff());
       allow create: if isAuthenticated() &&
         request.resource.data.reporterId == request.auth.uid &&
         request.resource.data.status == 'PENDING_REVIEW' &&
         request.resource.data.reason is string &&
         request.resource.data.reason.size() >= 1 &&
         request.resource.data.reason.size() <= 500;
-      allow update, delete: if isAdmin();
+      allow update, delete: if isStaff();
     }
 
     // Mandatory +18 Age Verification & Legal Consent Queue
     match /age_verifications/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow read: if isOwner(userId) || isStaff();
       allow create: if isAuthenticated() &&
         isOwner(userId) &&
         // Fail closed. The lock is written by the ledger and mirrored onto the user document; the
@@ -645,7 +645,7 @@ service cloud.firestore {
         request.resource.data.acceptedPrivacyAt <= request.time &&
         request.resource.data.submittedAt is timestamp &&
         request.resource.data.submittedAt <= request.time;
-      allow update: if isAdmin() || (
+      allow update: if isStaff() || (
         isAuthenticated() &&
         isOwner(userId) &&
         resource.data.status != 'REJECTED_UNDERAGE' &&
@@ -656,28 +656,28 @@ service cloud.firestore {
         request.resource.data.submittedAt is timestamp &&
         request.resource.data.submittedAt <= request.time
       );
-      allow delete: if isAdmin() || (isAuthenticated() && isOwner(userId) && resource.data.status != 'REJECTED_UNDERAGE');
+      allow delete: if isStaff() || (isAuthenticated() && isOwner(userId) && resource.data.status != 'REJECTED_UNDERAGE');
     }
 
     // Payout Requests
     match /payout_requests/{requestId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isStaff());
       // A payout request is created by the server, which is where the reserve, the hold, the
       // minimum and the IBAN encryption live. A client-written row is a claim about money with none
       // of those behind it.
       allow create: if false;
-      allow update, delete: if isAdmin();
+      allow update, delete: if isStaff();
     }
 
     // Agencies Directory
     match /agencies/{agencyId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow write: if isStaff();
     }
   }
 }
 
-// What isAdmin() (above) can and cannot see, because 35 call sites depend on it and the next person
+// What isStaff() (above) can and cannot see, because 35 call sites depend on it and the next person
 // to read this file will otherwise assume more than it does.
 //
 // It reads the ROLE on the token and nothing else. Per-admin permission grants - the list an
@@ -690,5 +690,23 @@ service cloud.firestore {
 // refused on the profile document - but it is not obvious, and anyone who reads "revoked" as
 // "no longer an admin to Firestore" is wrong.
 //
-// Consequence for a new role: every call site above assumes the role's preset is a superset of
-// what the site needs. Check the role against all of them before it ships.
+// Three roles are staff: SUPER_ADMIN, FINANCE_ADMIN and MODERATION_ADMIN. AGENCY_MANAGER is not, and
+// that is the whole point of the split. Its permission set is HOST_APPLICATIONS and AGENCY_ROLES_WRITE
+// and nothing else (backend/src/authMiddleware.js:76-79), it has no money capability - the
+// commission-rate route says so and refuses it (backend/src/server.js:1752-1754) - and every action its
+// panel takes is a backend call: fetchAdminHostApplications, reviewAdminHostApplication and
+// updateUserRolesAdmin all go through platformApi, and the dashboard is GET /api/agency/dashboard.
+// Nothing under app/ reads a document through Firestore for the agency path; the `agencies` collection
+// is not referenced by the app at all. So the role needs no site in this file. Until this split it was
+// admitted by the same predicate as the platform roles, and through it could read and update any
+// user's document, any private_settings and blocks, and every private-chat message in the database.
+//
+// The two older claim forms are minted, not historical: firebaseAdminBridge.js:667-671 writes
+// `adminRole`, `admin` and `role` in one Identity Toolkit `accounts:update` call, so a token carries
+// all three and the two older shapes are redundant companions of the role rather than a separate
+// grant. They stay accepted because a build that predates the role still reads them, and dropping them
+// would leave such a token with nothing at all.
+//
+// Consequence for a new role: every call site above assumes the role's preset is a superset of what
+// the site needs, and that the role is meant to read other people's documents at all. Check both
+// before it ships.

@@ -235,10 +235,12 @@ test('the rules let a client write nothing on a friends document except the prev
   assert.match(block, /allow list:/, 'reads stay');
   assert.match(block, /allow get:/, 'reads stay');
   assert.doesNotMatch(block, /allow create, delete: if isAuthenticated/, 'no client create or delete');
-  assert.match(block, /allow create, delete: if isAdmin\(\)/, 'create and delete stay admin-only');
+  // isStaff() since the staff split: the predicate names the three platform roles and no longer
+  // admits AGENCY_MANAGER. The rule's shape is what this asserts; the name is the one it defines.
+  assert.match(block, /allow create, delete: if isStaff\(\)/, 'create and delete stay staff-only');
   assert.doesNotMatch(block, /allow write:/, 'no blanket write');
   // The one client write: the preview line, on the owner's own copy, with the server's clock.
-  assert.match(block, /allow update: if isAdmin\(\)/, 'an admin keeps the whole document');
+  assert.match(block, /allow update: if isStaff\(\)/, 'staff keep the whole document');
   assert.match(block, /isOwner\(userId\)/, 'the owner branch is scoped to their own copy');
   assert.match(block, /hasOnly\(\['lastMessage', 'updatedAt'\]\)/, 'the owner writes those two fields and nothing else');
   assert.match(block, /request\.resource\.data\.updatedAt == request\.time/, 'and the time is the server\'s');
