@@ -627,7 +627,15 @@ data class FirestoreUserDoc(
     var bio: String = "",
     var country: String = "",
     var countryCode: String = "",
-    var gender: String = "",
+    /**
+     * Null when the document does not carry the field, which is how a document written before the
+     * field existed reads and how a caller that says nothing about gender leaves it. An explicit
+     * blank is the document saying the person withdrew the declaration, and that lands: the merge
+     * in [com.example.data.repository.AyerRepository.applyRemoteUserSnapshot] keeps the row's value
+     * only when this is null. A plain `String` could not tell the two apart, so a clear on one
+     * device never reached another.
+     */
+    var gender: String? = null,
     var age: Int = 0,
     var dob: String? = null,
     var acceptedTermsAt: Timestamp? = null,
