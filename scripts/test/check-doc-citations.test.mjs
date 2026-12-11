@@ -27,7 +27,7 @@ const CHECKER = path.resolve(new URL('../check-doc-citations.mjs', import.meta.u
 const FILLER = Array.from({ length: 8 }, (_, i) => `// filler ${i + 1}`).join('\n');
 const THING = `${FILLER}\nexport function other() {}\nexport function doTheThing() {}\n`;
 
-function fixture({ baseline, docs = {}, files = {}, git = false } = {}) {
+function fixture({ baseline, records, docs = {}, files = {}, git = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'citations-'));
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -42,6 +42,7 @@ function fixture({ baseline, docs = {}, files = {}, git = false } = {}) {
     fs.writeFileSync(path.join(root, 'docs', name), body);
   }
   if (baseline !== undefined) fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), baseline);
+  if (records !== undefined) fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), records);
   if (git) {
     const run = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
     run('init', '-q');
@@ -404,4 +405,94 @@ test('--fix-symbols reports the number the resolver gives and writes nothing', (
   assert.match(report.stdout, /now: .*`src\/thing\.js:1`/);
   assert.match(report.stdout, /would: .*`src\/thing\.js:10`/);
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before, 'the report mode left the doc alone');
+});
+
+// A findings row carries two kinds of citation. A live claim says where the code is now and has to
+// track it; a record says what the audit saw on that date, and renumbering it rewrites the record.
+// The marker is only accepted when the record is true at the commit it names and false here, so it
+// cannot be used to take a live claim out of the rule.
+function withHistory() {
+  const root = fixture({ git: true });
+  const first = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  // One line inserted above the function: the address that was right at `first` is not right here.
+  fs.writeFileSync(path.join(root, 'src', 'thing.js'), `// moved\n${THING}`);
+  execFileSync('git', ['add', '-A'], { cwd: root });
+  execFileSync('git', ['commit', '-qm', 'move'], { cwd: root });
+  const second = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  return { root, first, second };
+}
+
+// The key format is the baseline's: doc|citation as written|the identifiers the row names.
+const RECORD = 'docs/note.md|src/thing.js:10|doTheThing';
+const auditedDoc = (sha) => `The rule lived in \`doTheThing\` (\`src/thing.js:10\`) (as audited at ${sha}).\n`;
+
+test('a record true at the commit it names is counted apart from the live population and not failed', () => {
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(first));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n`);
+  const { code, stdout, stderr } = run(root, ['--strict']);
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /Audit records: 1 citation is a record/);
+  assert.match(stdout, /0 live claims checked and 1 record counted separately/, 'the record is not part of the live number');
+});
+
+test('a record whose address still says it here fails as a live claim', () => {
+  const root = fixture({ git: true });
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(sha));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n`);
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /still carries doTheThing here - that is a live claim/);
+});
+
+test('a record the commit does not support is a rewritten record and fails', () => {
+  const { root, second } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(second));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n`);
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /marked as audited at [0-9a-f]+, but src\/thing\.js:10 at [0-9a-f]+ is .* and carries none of doTheThing/);
+});
+
+test('a record in a tree with no history to read fails instead of passing', () => {
+  const root = fixture({ records: `${RECORD}\n` });
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc('4f2a1c9'));
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /cannot show src\/thing\.js at that commit/);
+});
+
+test('a record marker on a bare continuation is refused, because it cannot say when it was taken', () => {
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), `The rule lived in \`src/thing.js:10\`, \`:11\` (as audited at ${first}).\n`);
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /the record marker belongs to a citation that names its file/);
+});
+
+// The escape the second reader found, kept as a test: a row whose address has drifted can append a
+// sha instead of renumbering, and the tree cannot tell - a drifted address no longer carries the
+// identifier, so the still-says-it-here guard is silent exactly there. The list is what makes it a
+// reviewed change.
+test('a record marker on a drifted address fails unless docs/citation-records.txt lists it', () => {
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(first));
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /is not listed in docs\/citation-records\.txt - a record is a reviewed change/);
+});
+
+test('a listed record that no citation carries is stale and fails', () => {
+  const root = fixture({ records: `${RECORD}\n` });
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `doTheThing` (`src/thing.js:10`).\n');
+  const { code, stderr } = run(root);
+  assert.equal(code, 1);
+  assert.match(stderr, /listed in docs\/citation-records\.txt but no citation carries a record marker for it/);
+});
+
+test('the record count is printed even when it is zero, so it cannot be quoted apart from the live number', () => {
+  const { code, stdout } = run(fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`).\n' } }));
+  assert.equal(code, 0);
+  assert.match(stdout, /Audit records: 0 citations are records/);
 });

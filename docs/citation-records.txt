@@ -1,0 +1,15 @@
+# Citations that are records of what an audit saw, rather than claims about where the code is now.
+# A citation carrying `(as audited at <sha>)` is checked against that commit instead of this tree,
+# counted separately, and never renumbered: renumbering a record rewrites it.
+#
+# This file is the permission. A marker without an entry here fails, because a drifted address is
+# exactly the row that wants a sha and exactly the row the tree cannot show - the address no longer
+# carries the identifier, so nothing in the tree says the record is honest. Adding an entry is a
+# visible diff a reviewer approves, not something a row grants itself.
+#
+# An entry whose citation no longer carries a record marker is stale and fails, so this list cannot
+# outlive what it describes. Key: doc|citation as written|the identifiers the row names, the same
+# key as docs/citation-baseline.txt, with no line number of the doc's own so an inserted line above
+# a row does not invalidate it.
+#
+# Empty on purpose: no citation in this tree is a record yet.

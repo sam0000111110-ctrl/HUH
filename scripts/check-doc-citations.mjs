@@ -52,6 +52,20 @@
 //      qualified names, and even then it needs the per-sentence judgement this checker cannot make.
 //      The three citations that were wrong were repaired by hand instead.
 //
+//   6. A citation the row marks as a record rather than a claim - `...:139-147` (as audited at
+//      4f2a1c9) - is checked against the commit it names, counted separately, and not held to the
+//      live rules. A findings row carries both kinds of citation: a live claim says where the code
+//      is now and must track it, and a record says what the audit saw on that date, so renumbering
+//      it repairs nothing and rewrites the record. Two things make the marker honest rather than an
+//      escape. The record has to be true at the commit it names: the cited range at that commit must
+//      carry one of the row's identifiers, or the marker is a rewritten record and fails. And the
+//      address must not still say it here: a line that carries the identifier today is a live claim
+//      wearing a record's clothes, and it fails as one. A tree with no history can check neither, so
+//      the marker fails there instead of turning the rule off silently. And the marker is only
+//      accepted for a citation listed in `docs/citation-records.txt`: a drifted address is exactly
+//      the row that wants a sha, and a drifted address is exactly the row the tree cannot show, so
+//      the permission has to be a reviewed diff rather than something the row grants itself.
+//
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
 //
@@ -179,6 +193,13 @@ const BACKTICKED = /`([^`]+)`/g;
 // only honest if the file was in fact deleted: a marker on a path that never existed is a claim
 // nobody checked.
 const DELETED_MARKER = /^`?\s*\(deleted in #\d+\)/;
+// A citation the row marks as a record rather than a claim - "`webrtc/WebRTCManager.kt:139-147` (as
+// audited at 4f2a1c9)" - is the other kind of citation a findings row carries. A live claim says
+// where the code is now and has to track it; a record says what the audit saw on that date, so
+// renumbering it repairs nothing and rewrites the record. The marker is only honest when the record
+// is true at the commit it names and is no longer true here, which is what makes it a record and not
+// an escape from the live rule.
+const AUDIT_MARKER = /^`?\s*\)?\s*\(as audited at ([0-9a-f]{7,40})\)/;
 // A line that is only a comment. The window may look past the cited line, but not into a note.
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|#|--|<!--)/;
 
@@ -244,6 +265,20 @@ const baseline = new Set(
     .filter((l) => l && !l.startsWith('#'))
 );
 const seenInBaseline = new Set();
+// A record is a reviewed change, not something a row grants itself. `docs/citation-records.txt` lists
+// every citation allowed to carry `(as audited at <sha>)`, keyed exactly like the baseline: the doc,
+// the citation as written, and the identifiers the row names. Without a list, the marker is a way to
+// leave a drifted address alone and append a sha instead of renumbering - and a drifted address is
+// the one case the tree cannot show, because it no longer carries the identifier there, so the
+// still-says-it-here guard is silent exactly where the damage is. A listed entry whose citation no
+// longer carries the marker is stale and fails, so the list cannot outlive what it describes.
+const RECORDS_FILE = path.join(ROOT, 'docs', 'citation-records.txt');
+const recordKeys = new Set(
+  (fs.existsSync(RECORDS_FILE) ? fs.readFileSync(RECORDS_FILE, 'utf8').split('\n') : [])
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+);
+const seenRecords = new Set();
 let baselinedFailures = 0;
 let rowStale = 0;
 const failingKeys = [];
@@ -276,6 +311,18 @@ function resolve(cited) {
   if (matches.length === 1) return { file: matches[0] };
   if (matches.length > 1) return { error: `ambiguous: ${matches.length} files end with ${cited} (${matches.slice(0, 3).join(', ')})` };
   return { error: `no file ends with ${cited}` };
+}
+
+// What a file said at a commit, for an `(as audited at <sha>)` record. Null when the commit or the
+// path is not there: a record the tree cannot show is a claim nobody verified, and passing it would
+// be the silence a missing deleted-marker check used to be.
+function fileAtCommit(sha, file) {
+  try {
+    const out = execFileSync('git', ['show', `${sha}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    return out.split('\n');
+  } catch {
+    return null;
+  }
 }
 
 // Every path git records as deleted, so a `(deleted in #NNN)` marker can be checked against history
@@ -366,6 +413,10 @@ const docFiles = fs.existsSync(DOCS_DIR) ? docFilesUnder(DOCS_DIR) : [];
 const problems = [];
 let checked = 0;
 let historical = 0;
+// Records, counted apart from `checked`: the live number must not include a citation nobody should
+// renumber, or every report of it is inflated by rows that cannot be fixed.
+let auditRecords = 0;
+const auditRecorded = [];
 // Four populations, because the check they get is not the same.
 let namedIdentifier = 0;
 let namedPathOnly = 0;
@@ -606,6 +657,57 @@ for (const doc of docFiles) {
         }
         continue;
       }
+      const audit = AUDIT_MARKER.exec(after);
+      if (audit) {
+        // A record of what an audit saw, not a claim about where the code is now. Checked against the
+        // commit the row names, counted apart from the live population, and never renumbered: `--fix`
+        // only ever sees failures, and a record is not one.
+        if (bare) {
+          problems.push(`${at} ${cited}: the record marker belongs to a citation that names its file; a continuation inherits its address from the row and cannot say when the record was taken`);
+          continue;
+        }
+        const sha = audit[1];
+        const recorded = resolve(rawPath);
+        if (recorded.error) {
+          problems.push(`${at} cites ${cited}: marked as audited, but ${recorded.error}; a file that is gone is \`(deleted in #N)\``);
+          continue;
+        }
+        const { identifiers: rowNames } = namedForCitation(text, index, line);
+        const span = rawEnd ? `${rawStart}-${rawEnd}` : `${rawStart}`;
+        const recordKey = `${doc}|${cited}|${[...rowNames].sort().join(',')}`;
+        if (!recordKeys.has(recordKey)) {
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but this citation is not listed in docs/citation-records.txt - a record is a reviewed change, not something a row grants itself`);
+          continue;
+        }
+        seenRecords.add(recordKey);
+        if (rowNames.length === 0) {
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but the row names no identifier, so the record cannot be checked`);
+          continue;
+        }
+        const past = fileAtCommit(sha, recorded.file);
+        if (past === null) {
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, and this repository cannot show ${recorded.file} at that commit (no such commit, or no history to read)`);
+          continue;
+        }
+        const thenRange = past.slice(Number(rawStart) - 1, Number(rawEnd || rawStart)).join('\n');
+        const thenCarries = rowNames.filter((token) => containsWord(thenRange, token));
+        if (thenRange.trim() === '' || thenCarries.length === 0) {
+          const saw = thenRange.trim() === '' ? 'blank' : `\`${thenRange.trim().split('\n')[0].trim().slice(0, 80)}\``;
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but ${recorded.file}:${span} at ${sha} is ${saw} and carries none of ${rowNames.join(', ')} - a record cannot be rewritten, so the address or the marker is wrong`);
+          continue;
+        }
+        // The marker is refused where it is a live claim in disguise: if the address still says it
+        // here, the row is about the code as it is, and the live rule is the one that applies.
+        const nowRange = linesOf(recorded.file).slice(Number(rawStart) - 1, Number(rawEnd || rawStart)).join('\n');
+        const nowCarries = rowNames.filter((token) => containsWord(nowRange, token));
+        if (nowCarries.length > 0) {
+          problems.push(`${at} cites ${cited}: marked as audited at ${sha}, but ${recorded.file}:${span} still carries ${nowCarries.join(', ')} here - that is a live claim about where the code is now, and it is checked as one`);
+          continue;
+        }
+        auditRecords += 1;
+        auditRecorded.push(`${at} ${cited} (as audited at ${sha})`);
+        continue;
+      }
       if (!bare) checked += 1;
       const own = subjectFor(line, match.index, match.index + cited.length);
       const ownSubject = own.symbol;
@@ -658,6 +760,15 @@ for (const key of STRICT ? baseline : []) {
   if (!seenInBaseline.has(key)) {
     rowStale += 1;
     problems.push(`${key}: listed in docs/citation-baseline.txt but no longer fails - remove it so the ratchet holds`);
+  }
+}
+
+// A record the tree no longer carries is a list describing a tree that has moved on: the citation
+// was re-pointed or the marker was dropped, and the entry has to go with it or the list becomes a
+// permission nobody can see the reason for.
+for (const key of recordKeys) {
+  if (!seenRecords.has(key)) {
+    problems.push(`${key}: listed in docs/citation-records.txt but no citation carries a record marker for it - remove it, or the list describes a tree that has moved on`);
   }
 }
 
@@ -1112,7 +1223,8 @@ if (problems.length > 0) {
 }
 // The summary is the honest description of what just passed, not a cheer.
 console.log(
-  `${checked} citations checked, in markdown under docs/ only: ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
+  `${checked + auditRecords} citations in markdown under docs/ only: ${checked} live claim${checked === 1 ? '' : 's'} checked and ${auditRecords} record${auditRecords === 1 ? '' : 's'} counted separately. ` +
+  `Of the live claims, ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
   `${namedPathOnly} name only a path segment, ${namedNothing} name nothing. ` +
   `Symbol rule (${STRICT ? 'cited line only' : `cited line, then +/-${WINDOW} lines outside comments`}): ` +
   `${namedIdentifier - strictFailures} of the first group have their symbol there, ` +
@@ -1130,6 +1242,12 @@ console.log(
   (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol. ` +
     `Symbol-first: ${seenSymbolBaseline.size} known, 0 new, 0 stale. Row-identifier: ${baseline.size} known, 0 new, 0 stale.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
+);
+// The record count gets its own line and is printed even when it is zero, so the live number and the
+// record number cannot be quoted apart from each other.
+console.log(
+  `Audit records: ${auditRecords} citation${auditRecords === 1 ? ' is a record' : 's are records'} of what an audit saw, marked \`(as audited at <sha>)\`, checked against the commit they name, counted separately and not included in the ${checked} live claim${checked === 1 ? '' : 's'} above.` +
+    (auditRecords > 0 ? ` ${auditRecorded.join(', ')}.` : '')
 );
 if (nothingNamed.length > 0) {
   console.log(`The ${nothingNamed.length} citations that name nothing at all, which no rule here can check: ${nothingNamed.join(', ')}`);
