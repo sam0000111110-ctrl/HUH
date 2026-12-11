@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -21,9 +22,14 @@ import org.robolectric.annotation.Config
  * ringtone starts again for a call that is already ringing, and with the full-screen plan a locked
  * device can bring the incoming-call screen forward a second time.
  *
- * Both assertions read the notification the manager actually posted, through the Robolectric
- * shadow, so removing `.setOnlyAlertOnce(true)` from the builder fails the first one and removing
- * `.setSound(...)` - silencing the call rather than de-duplicating the repeat - fails the second.
+ * What actually rings a modern device is the channel, not the builder: NotificationCompat clears
+ * the notification-level sound for any channeled builder on API 26+, so `.setSound(...)` only
+ * matters on 24 and 25. The second test therefore reads the channel and the posted notification's
+ * channel id, which is where the sound decision lives.
+ *
+ * All three assertions read what the manager actually posted or created, through the Robolectric
+ * shadow, so removing `.setOnlyAlertOnce(true)` fails the first, lowering the call channel's
+ * importance fails the second, and pointing the builder at a quieter channel fails the third.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -31,6 +37,9 @@ class IncomingCallAlertOnceTest {
 
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
+
+    private val manager: NotificationManager
+        get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     @Before
     fun grantNotifications() {
@@ -47,7 +56,6 @@ class IncomingCallAlertOnceTest {
     }
 
     private fun posted(): Notification {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val all = shadowOf(manager).allNotifications
         assertTrue("the incoming-call notification was not posted at all", all.isNotEmpty())
         return all.first()
@@ -66,14 +74,33 @@ class IncomingCallAlertOnceTest {
     }
 
     @Test
-    fun theIncomingCallNotificationStillRingsOnItsFirstPost() {
+    fun theIncomingCallChannelIsStillOneThatAlerts() {
         postIncomingCall()
 
-        val notification = posted()
+        val channel = manager.getNotificationChannel(
+            AyerNotificationManager.CHANNEL_ID_INCOMING_CALLS
+        )
         assertNotNull(
-            "alerting once must not turn the incoming call into a silent notification: the first " +
-                "post still has to ring",
-            notification.sound
+            "the incoming call posts to a channel that was never created, so nothing decides how " +
+                "it alerts",
+            channel
+        )
+        assertEquals(
+            "a call channel below IMPORTANCE_HIGH does not ring or heads-up: de-duplicating the " +
+                "repeat must not quiet the call itself",
+            NotificationManager.IMPORTANCE_HIGH,
+            channel.importance
+        )
+    }
+
+    @Test
+    fun theIncomingCallIsPostedOnTheCallChannel() {
+        postIncomingCall()
+
+        assertEquals(
+            "the call must post on the channel that rings, not on a quieter one",
+            AyerNotificationManager.CHANNEL_ID_INCOMING_CALLS,
+            posted().channelId
         )
     }
 }
