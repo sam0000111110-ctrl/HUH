@@ -28,8 +28,8 @@ import org.junit.runner.RunWith
  * engine draws the card, which is the state the seam exists for - but a card taken from the flag
  * alone passes that too: isStreaming starts true, and the card draws for any state. The Connected
  * case is what tells them apart. With Connected the gate says no card, the video branch needs a
- * track it does not have, and the screen draws its connecting placeholder - while a flag-driven card
- * still draws a card and fails the absence assertion.
+ * track it does not have, and the screen draws neither - the branch block ends there - while a
+ * flag-driven card still draws a card and fails the absence assertion.
  *
  * What this does not cover: the branch order inside the viewer when a track exists. The engine is
  * reachable from here (the view model's is the one the screen passes down), but a non-null
