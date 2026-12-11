@@ -1,3 +1,0 @@
-# Citations the symbol-first rule fails today, by key: doc|citation as written|symbol. The
-# checker fails for a key that is not listed, and for a listed key that no longer fails, so this
-# list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.

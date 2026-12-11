@@ -133,59 +133,32 @@ const symbolFixes = [];
 const symbolRefused = [];
 // How many citations name a symbol adjacent to the address, so the rule can speak to them at all.
 let symbolChecked = 0;
-// The symbol-first ratchet, the same shape as docs/citation-baseline.txt one rule further in.
-// `docs/citation-symbols-baseline.txt` lists the citations the symbol-first rule fails today - the
-// debt turning it on would otherwise dump on every pull request at once. The rule fails for a key
-// that is not listed, and for a listed key that no longer fails, so the list can only shrink.
+// The symbol-first rule, and the ratchet it used to carry.
 //
-// The key is `doc|citation as written|symbol`, with `refused` in place of the symbol when the
-// sentence names several and the rule cannot pick one. It carries no doc line number, for the same
-// reason the other baseline does not: a blank line above a table must not invalidate every entry.
+// Turning `--check-symbols` on in CI would have failed 128 citations on the day it landed, so the
+// rule shipped with `docs/citation-symbols-baseline.txt` beside it: a list of the citations it failed
+// then, failing for a key that was not listed and for a listed key that no longer failed, so the list
+// could only shrink. The docs pass that burned it down finished on 2026-12-11 and the file is gone.
 //
-// When this file is empty the rule has nothing left to excuse, and the head that empties it deletes
-// the file in the same commit. That is the last step of the burn-down, not a later favour: with no
-// file the set is empty, every symbol-first failure is new, and the rule is simply on. A ratchet
-// nobody removes becomes a list of things nobody fixes, and an empty one gets refilled.
+// What that leaves is the rule with nothing excusing it, which is the state it was built for and the
+// one that matters to a future reader: a citation whose parenthetical names no symbol, names several,
+// or names one that is not on the cited line now fails outright. A doc edit can go red for a reason
+// the baseline used to forgive.
 //
-// Two things about this rule are easy to read past, and both are printed or written here rather
-// than left to a review thread:
+// Two things about this rule are easy to read past, and both are printed here rather than left to a
+// review thread:
 //
-//   - The stale half of this ratchet runs only under --check-symbols. A local `--strict` run does
-//     fail a row entry that has been repaired (`docs/citation-baseline.txt` is checked in strict
-//     mode), but a repaired symbol entry stays green until --check-symbols runs - so a local
-//     `--strict` run is not the whole gate. The complete one is the citation step in
-//     .github/workflows/ci.yml, which passes both flags. A run without the flag says so.
+//   - A local `--strict` run without `--check-symbols` does not check this rule at all. The complete
+//     gate is the citation step in .github/workflows/ci.yml, which passes both flags. A run without
+//     the flag says so.
 //   - "The token is on the line" is not "the address proves the sentence". `legal/evidence-notes.md`
-//     cites `server.js:2092-2130` for `shouldTerminateStream`, and line 2127 does carry it - as
-//     `shouldTerminateStream: false,`, an object key in a response. The branch that reads the flag
-//     is at 2162, outside the cited range. The rule is right that the token is there, and that is
-//     not evidence the address supports the claim. Nothing here reads the prose.
+//     cited `server.js:2092-2130` for `shouldTerminateStream`, and line 2127 did carry it - as
+//     `shouldTerminateStream: false,`, an object key in a response, while the branch that reads the
+//     flag was at 2162, outside the cited range. The rule is right that the token is there, and that
+//     is not evidence the address supports the claim. Nothing here reads the prose.
 //
-// And 44 of the 79 seeded keys are refusals - a parenthetical naming several symbols, which the
-// rule will not choose among. They cannot burn down by fixing code or by the tree drifting; each
-// one needs its sentence rewritten to name a single symbol. That is why "empty the file and delete
-// it" is not reachable through the same work as the rest of the list.
-const SYMBOLS_BASELINE_FILE = path.join(ROOT, 'docs', 'citation-symbols-baseline.txt');
-const symbolBaseline = new Set(
-  (fs.existsSync(SYMBOLS_BASELINE_FILE) ? fs.readFileSync(SYMBOLS_BASELINE_FILE, 'utf8').split('\n') : [])
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'))
-);
-const seenSymbolBaseline = new Set();
-let symbolKnown = 0;
-let symbolStale = 0;
-// True when this key is already excused; the caller then records nothing and the run stays green.
-const symbolKeys = new Set();
-function symbolExcused(doc, cited, symbol) {
-  const key = `${doc}|${cited}|${symbol}`;
-  // Every key the rule fails, excused or not, so `--write-symbols-baseline` writes exactly what the
-  // run produced instead of parsing it back out of the messages.
-  symbolKeys.add(key);
-  if (!symbolBaseline.has(key)) return false;
-  seenSymbolBaseline.add(key);
-  symbolKnown += 1;
-  return true;
-}
+// There is no baseline file to read and no stale half to check: a citation that names no symbol, or
+// names several, fails here.
 // How far from the cited line a named symbol may sit. Zero under --strict. Two by default: an edit
 // that adds a signature above a function moves it a line or two, and anything further is a citation
 // that has drifted past the symbol it names.
@@ -526,7 +499,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     // the same sentence continuing: `:6090` after an address about `users` is about `users`.
     const subject = own.symbol || (bare ? inheritedSymbol : null);
     if (!subject && own.refused) {
-      if (!symbolExcused(doc, cited, 'refused')) symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
+      symbolRefused.push(`${at} cites ${label}: refused - ${own.refused}`);
     }
     if (subject) {
       symbolChecked += 1;
@@ -538,13 +511,13 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
         const why = commented.length > 0
           ? `\`${subject}\` appears only in a comment (${resolved.file}:${commented.slice(0, 3).join(', ')}), which does not count`
           : `\`${subject}\` is not in ${resolved.file}`;
-        if (!symbolExcused(doc, cited, subject)) symbolGone.push(`${at} cites ${label}: ${why}`);
+        symbolGone.push(`${at} cites ${label}: ${why}`);
       } else if (!hits.some((h) => h >= start && h <= end)) {
         if (hits.length === 1) {
           if (FIX_SYMBOLS) symbolFixes.push({ doc, index, column, cited, subject, from: start, toEnd: end, to: hits[0], file: resolved.file });
-          else if (!symbolExcused(doc, cited, subject)) symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
+          else symbolWrong.push(`${at} cites ${label}: \`${subject}\` is at ${resolved.file}:${hits[0]}, and the citation says ${start}`);
         } else {
-          if (!symbolExcused(doc, cited, subject)) symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
+          symbolAmbiguous.push(`${at} cites ${label}: \`${subject}\` sits on ${hits.length} lines outside that range (${hits.slice(0, 5).join(', ')}); the sentence has to name the enclosing function`);
         }
       }
     }
@@ -786,17 +759,6 @@ for (const doc of docFiles) {
       });
     }
   });
-}
-
-// The same rule for the symbol ratchet: an entry that no longer fails is a fixed citation still
-// being excused, and it fails so the list can only shrink.
-if (SYMBOLS) {
-  for (const key of symbolBaseline) {
-    if (!seenSymbolBaseline.has(key)) {
-      symbolStale += 1;
-      problems.push(`${key}: listed in docs/citation-symbols-baseline.txt but no longer fails - remove it so the ratchet holds`);
-    }
-  }
 }
 
 // A table's numbering is a reference system, and two rows with the same number mean a reader who
@@ -1376,20 +1338,6 @@ if (process.argv.includes('--write-baseline')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--write-symbols-baseline')) {
-  const unique = [...symbolKeys].sort();
-  fs.writeFileSync(
-    SYMBOLS_BASELINE_FILE,
-    '# Citations the symbol-first rule fails today, by key: doc|citation as written|symbol. The\n' +
-      '# checker fails for a key that is not listed, and for a listed key that no longer fails, so this\n' +
-      '# list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.\n' +
-      unique.join('\n') +
-      '\n'
-  );
-  console.log(`${unique.length} entries written to docs/citation-symbols-baseline.txt`);
-  process.exit(0);
-}
-
 if (process.argv.includes('--list-bare')) {
   for (const line of bareReport) console.log(line);
   for (const line of unresolvedBare) console.log(line);
@@ -1413,7 +1361,7 @@ if (problems.length > 0) {
     (SYMBOLS
       ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
         `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named. ` +
-        `Symbol-first: ${seenSymbolBaseline.size} known, ${symbolWrong.length + symbolGone.length + symbolAmbiguous.length + symbolRefused.length} new, ${symbolStale} stale. ` +
+        `Symbol-first: ${symbolWrong.length + symbolGone.length + symbolAmbiguous.length + symbolRefused.length} failures, none excused. ` +
         `Row-identifier: ${baseline.size} known, ${fullFailures + bareFailures} new, ${rowStale} stale.`
       : '')
   );
@@ -1437,11 +1385,11 @@ console.log(
   `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
-  (!SYMBOLS && symbolBaseline.size > 0
-    ? ` docs/citation-symbols-baseline.txt holds ${symbolBaseline.size} entries and this run did not check them: no --check-symbols. The rule is off in this run, and so is the stale half of its own ratchet: a local --strict run does still fail a row entry that has been repaired (docs/citation-baseline.txt), but a repaired symbol entry stays green until --check-symbols runs, so a local --strict run is not the whole check and the complete gate is the one in .github/workflows/ci.yml.`
+  (!SYMBOLS
+    ? ` This run did not check the symbol rule: a --strict run without --check-symbols is not the whole gate, and the complete gate is the one in .github/workflows/ci.yml.`
     : '') +
   (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol. ` +
-    `Symbol-first: ${seenSymbolBaseline.size} known, 0 new, 0 stale. Row-identifier: ${baseline.size} known, 0 new, 0 stale.` : '') +
+    `Symbol-first: 0 failures, none excused. Row-identifier: ${baseline.size} known, 0 new, 0 stale.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
 // The record count gets its own line and is printed even when it is zero, so the live number and the
