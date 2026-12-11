@@ -8,8 +8,8 @@ import { createCallServer } from '../src/server.js';
 // excluded - so deleting either gender clause in `_areCompatible` left every test green while the
 // filter narrowed nothing at all.
 //
-// There are two clauses, and they are mirrors. `:258` excludes a candidate the caller's filter
-// rejects; `:261` excludes the caller when the candidate's filter rejects them. Each has its own
+// There are two clauses, and they are mirrors. `:261` excludes a candidate the caller's filter
+// rejects; `:264` excludes the caller when the candidate's filter rejects them. Each has its own
 // three cases below, because a fixture that leaves one side's filter at 'ANY' cannot reach the
 // other clause.
 //
@@ -56,12 +56,12 @@ test('the same candidate declared FEMALE still matches', () => {
   assert.equal(verdict, true, 'a matching declared gender must not be excluded');
 });
 
-test('a candidate who declared nothing still matches, which is what keeps the refund honest', () => {
+test('a candidate who declared nothing is excluded by a FEMALE filter', () => {
   const verdict = realtimeEngine._areCompatible(
     caller({ genderFilter: 'FEMALE' }),
     candidate({ userGender: 'ANY' })
   );
-  assert.equal(verdict, true, 'an undeclared candidate matches, so the surcharge is refunded as GENDER_FILTER_UNAVAILABLE');
+  assert.equal(verdict, false, 'an undeclared candidate arrives as ANY and meets no filter, so the pair is not made');
 });
 
 test('the mirror: a candidate filtering FEMALE excludes a caller who declared MALE', () => {
@@ -80,10 +80,10 @@ test('the mirror control: the same caller declared FEMALE still matches', () => 
   assert.equal(verdict, true, 'a caller whose declared gender matches the candidate filter must not be excluded');
 });
 
-test('the mirror control: a caller who declared nothing still matches, which is the candidate side of the refund', () => {
+test('the mirror: a candidate filtering FEMALE excludes a caller who declared nothing', () => {
   const verdict = realtimeEngine._areCompatible(
     caller({ userGender: 'ANY', genderFilter: 'ANY' }),
     candidate({ userGender: 'FEMALE', genderFilter: 'FEMALE' })
   );
-  assert.equal(verdict, true, 'an undeclared caller matches, so their filter surcharge is refunded rather than their match refused');
+  assert.equal(verdict, false, 'the other side paid for this filter too, and an undeclared caller meets none');
 });

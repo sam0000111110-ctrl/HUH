@@ -4,11 +4,11 @@ import { createCallServer, resolveFeatureFlags } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 
 // GENDER_FIELD_ENABLED / featureFlags.genderFieldEnabled gates one thing: the profile control
-// that lets a person declare a gender. It does not gate the engine's rule. realtimeEngine
-// already narrows a gender filter only when the other side declared a value, and already
-// refunds the surcharge (H146, reason GENDER_FILTER_UNAVAILABLE) when it could not. This file
-// proves the flag-off path is main: the same balances, the same refund row, the same reason,
-// with the variable unset and set to anything other than true.
+// that lets a person declare a gender. It does not gate the engine's rule. realtimeEngine now
+// refuses a pair when the side that set a gender filter did not get the gender it asked for, and
+// a side that never declared one arrives as ANY, which equals no filter, so it is refused rather
+// than matched into a deck whose filter it never met. This file proves the flag-off path is main:
+// the same balances and the same refusals, with the variable unset and set to anything but true.
 //
 // This header is the flag's explanation, because resolveFeatureFlags has none for it: the flag
 // is declared on the existing property's line so that no line below it moves and the 93 distinct
@@ -90,6 +90,12 @@ async function boot(extraEnv = {}) {
 const balance = async (ledger, uid) => (await ledger.getWalletSummary(uid, 20)).wallet.pointsBalance;
 const refundRows = async (ledger, uid) =>
   (await ledger.getWalletSummary(uid, 20)).transactions.filter((t) => t.entryType === 'MATCH_REFUND');
+// A capture is the charge; a refund is coins going back. Either row means money moved, which a
+// refused match must never do.
+const matchRows = async (ledger, uid) =>
+  (await ledger.getWalletSummary(uid, 20)).transactions.filter(
+    (t) => t.entryType === 'MATCH_SPEND' || t.entryType === 'MATCH_REFUND'
+  );
 
 test('the flag is off unless the environment says true, and turning it on moves no other flag', () => {
   const withoutKey = (flags) => {
@@ -130,33 +136,53 @@ test('the flags endpoint reports it, false when off and true when on', async () 
   }
 });
 
-test('flag off: a filtered match against a partner who declared no gender still refunds the surcharge', async () => {
+test('flag off: a filtered deck refuses a partner who declared no gender, and no coins move', async () => {
   const s = await boot();
   try {
     const waiting = await s.post('/api/match/join', 'tok_partner', { chatType: 'VOICE' });
     assert.equal(waiting.status, 200);
     assert.equal(waiting.body.status, 'WAITING');
 
-    const matched = await s.post('/api/match/join', 'tok_caller', {
+    const refused = await s.post('/api/match/join', 'tok_caller', {
       chatType: 'VOICE',
       genderFilter: 'FEMALE',
       userGender: 'MALE'
     });
-    assert.equal(matched.status, 200);
-    assert.equal(matched.body.status, 'MATCHED');
-    assert.equal(matched.body.genderFilterApplied, false, 'the engine skips the filter, as main does');
+    assert.equal(refused.status, 200);
+    assert.equal(refused.body.status, 'WAITING', 'an undeclared side is not matched into a filtered deck');
+    assert.equal(refused.body.matchId, undefined, 'no match was made, so there is no match to hand back');
 
+    // The coins are held while the caller waits, and a hold is not a charge: no capture and no
+    // refund row exists for either side, so releasing the hold returns the whole amount.
     const cost = BASE + SURCHARGE;
-    assert.equal(matched.body.costCoins, cost);
-    assert.equal(await balance(s.ledger, CALLER), START_COINS - cost + SURCHARGE);
+    assert.equal(await balance(s.ledger, CALLER), START_COINS - cost);
     assert.equal(await balance(s.ledger, PARTNER), START_COINS - BASE);
-    assert.deepEqual(matched.body.filterRefunds, [
-      { uid: CALLER, coins: SURCHARGE, duplicate: false }
-    ]);
+    assert.deepEqual(await matchRows(s.ledger, CALLER), []);
+    assert.deepEqual(await matchRows(s.ledger, PARTNER), []);
+    assert.equal(refused.body.filterRefunds, undefined);
+  } finally {
+    await s.close();
+  }
+});
 
-    const refunds = await refundRows(s.ledger, CALLER);
-    assert.equal(refunds.length, 1);
-    assert.equal(refunds[0].metadata?.reason, 'GENDER_FILTER_UNAVAILABLE');
+test('flag off: a deck that asked for no gender still matches a partner who declared none', async () => {
+  const s = await boot();
+  try {
+    const waiting = await s.post('/api/match/join', 'tok_partner', { chatType: 'VOICE' });
+    assert.equal(waiting.body.status, 'WAITING');
+
+    const matched = await s.post('/api/match/join', 'tok_caller', {
+      chatType: 'VOICE',
+      userGender: 'MALE'
+    });
+    assert.equal(matched.body.status, 'MATCHED', 'an ANY deck asks for nothing, so nothing is refused');
+    assert.equal(matched.body.genderFilterApplied, false);
+    assert.equal(matched.body.costCoins, BASE, 'no filter bought, no surcharge charged');
+
+    assert.equal(await balance(s.ledger, CALLER), START_COINS - BASE);
+    assert.equal(await balance(s.ledger, PARTNER), START_COINS - BASE);
+    assert.equal(matched.body.filterRefunds, undefined);
+    assert.equal((await refundRows(s.ledger, CALLER)).length, 0);
   } finally {
     await s.close();
   }

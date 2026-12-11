@@ -4,10 +4,12 @@ import { createCallServer } from '../src/server.js';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
 import { MATCH_FILTER_SURCHARGE_COINS, MATCH_COSTS } from '../src/realtimeEngine.js';
 
-// H146: the gender filter is skipped when the other side never declared a gender, so the match
-// completes - and the surcharge for a filter that was not applied used to stay charged. These
-// tests drive the real routes: the partner joins the queue, the caller joins with a filter, and
-// the balances afterwards say whether the 2 coins came back.
+// H146: a gender filter used to be skipped when the other side never declared a gender, the match
+// completed, and the surcharge came back through the route's GENDER_FILTER_UNAVAILABLE refund. The
+// engine now refuses that pair instead (realtimeEngine.js `_areCompatible`), so the route's refund
+// loop cannot fire: `filterRefundCoins` is 0 by construction. What is left to prove here is that a
+// refused pair moves no money, that a pair which does match keeps its charge, and that the ledger
+// primitive the loop called still cannot pay the same match twice for rows already written.
 //
 // Balances are pinned, so the economy levers that move them run off.
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
@@ -73,8 +75,10 @@ async function boot() {
 const balance = async (ledger, uid) => (await ledger.getWalletSummary(uid, 20)).wallet.pointsBalance;
 const refundRows = async (ledger, uid) =>
   (await ledger.getWalletSummary(uid, 20)).transactions.filter((t) => t.entryType === 'MATCH_REFUND');
+const spendRows = async (ledger, uid) =>
+  (await ledger.getWalletSummary(uid, 20)).transactions.filter((t) => t.entryType === 'MATCH_SPEND');
 
-test('a filtered match against a partner who declared no gender gives the surcharge back', async () => {
+test('a filtered deck refuses a partner who declared no gender, so no surcharge is owed back', async () => {
   const s = await boot();
   try {
     // The partner queues with no declared gender: userGender defaults to ANY.
@@ -82,30 +86,21 @@ test('a filtered match against a partner who declared no gender gives the surcha
     assert.equal(waiting.status, 200);
     assert.equal(waiting.body.status, 'WAITING');
 
-    const matched = await s.post('/api/match/join', 'tok_caller', {
+    const refused = await s.post('/api/match/join', 'tok_caller', {
       chatType: 'VOICE',
       genderFilter: 'FEMALE',
       userGender: 'MALE'
     });
-    assert.equal(matched.status, 200);
-    assert.equal(matched.body.status, 'MATCHED', 'the match still happens: the filter is skipped, not the pair');
-    assert.equal(matched.body.genderFilterApplied, false);
+    assert.equal(refused.status, 200);
+    assert.equal(refused.body.status, 'WAITING', 'the pair is not made, so the filter is never skipped');
+    assert.equal(refused.body.matchId, undefined);
 
+    // Both sides hold their coins while they wait, and a hold is not a charge.
     const cost = BASE + MATCH_FILTER_SURCHARGE_COINS;
-    assert.equal(matched.body.costCoins, cost, 'the caller was charged for the filter');
-    assert.equal(await balance(s.ledger, CALLER), START_COINS - cost + MATCH_FILTER_SURCHARGE_COINS);
-    assert.equal(await balance(s.ledger, PARTNER), START_COINS - BASE, 'the partner paid no surcharge and gets nothing back');
-    assert.equal(matched.body.wallet.pointsBalance, START_COINS - cost + MATCH_FILTER_SURCHARGE_COINS, 'the wallet returned is the one after the refund');
-
-    assert.deepEqual(matched.body.filterRefunds, [
-      { uid: CALLER, coins: MATCH_FILTER_SURCHARGE_COINS, duplicate: false }
-    ]);
-
-    const refunds = await refundRows(s.ledger, CALLER);
-    assert.equal(refunds.length, 1, 'the refund is a ledger row, not a silent balance edit');
-    assert.equal(refunds[0].delta, MATCH_FILTER_SURCHARGE_COINS);
-    assert.equal(refunds[0].metadata?.reason, 'GENDER_FILTER_UNAVAILABLE');
-    assert.equal(refunds[0].referenceId, matched.body.matchId);
+    assert.equal(await balance(s.ledger, CALLER), START_COINS - cost);
+    assert.equal(await balance(s.ledger, PARTNER), START_COINS - BASE);
+    assert.equal((await spendRows(s.ledger, CALLER)).length, 0, 'nothing was captured');
+    assert.equal((await refundRows(s.ledger, CALLER)).length, 0, 'and nothing has to be given back');
   } finally {
     await s.close();
   }
@@ -135,10 +130,11 @@ test('a filtered match against a partner who declared a gender charges and stays
   }
 });
 
-test('the side that paid the surcharge is refunded even when it is the waiting partner', async () => {
+test('the waiting partner who paid for a filter is refused the caller who declared no gender', async () => {
   const s = await boot();
   try {
-    // The partner queues with a filter of its own; the caller declares no gender.
+    // The partner queues with a filter of its own; the caller declares no gender, so it arrives
+    // as ANY and meets no filter.
     const waiting = await s.post('/api/match/join', 'tok_partner', {
       chatType: 'VOICE',
       genderFilter: 'MALE',
@@ -146,38 +142,37 @@ test('the side that paid the surcharge is refunded even when it is the waiting p
     });
     assert.equal(waiting.body.status, 'WAITING');
 
-    const matched = await s.post('/api/match/join', 'tok_caller', { chatType: 'VOICE' });
-    assert.equal(matched.body.status, 'MATCHED');
-    assert.equal(matched.body.partnerGenderFilterApplied, false);
+    const refused = await s.post('/api/match/join', 'tok_caller', { chatType: 'VOICE' });
+    assert.equal(refused.body.status, 'WAITING', 'the partner paid for a filter that cannot be met, so no match');
 
     const partnerCost = BASE + MATCH_FILTER_SURCHARGE_COINS;
-    assert.equal(await balance(s.ledger, PARTNER), START_COINS - partnerCost + MATCH_FILTER_SURCHARGE_COINS);
-    assert.equal(await balance(s.ledger, CALLER), START_COINS - BASE, 'the caller paid no surcharge');
-    assert.deepEqual(matched.body.filterRefunds, [
-      { uid: PARTNER, coins: MATCH_FILTER_SURCHARGE_COINS, duplicate: false }
-    ]);
-    assert.equal((await refundRows(s.ledger, PARTNER)).length, 1);
+    assert.equal(await balance(s.ledger, PARTNER), START_COINS - partnerCost);
+    assert.equal(await balance(s.ledger, CALLER), START_COINS - BASE);
+    assert.equal((await refundRows(s.ledger, PARTNER)).length, 0, 'nothing captured, so nothing to refund');
+    assert.equal((await spendRows(s.ledger, PARTNER)).length, 0);
   } finally {
     await s.close();
   }
 });
 
-test('a retry cannot refund the same match twice', async () => {
+test('a retry moves no money, and the refund primitive cannot pay the same match twice', async () => {
   const s = await boot();
   try {
-    await s.post('/api/match/join', 'tok_partner', { chatType: 'VOICE' });
+    // A pair that does match: the partner declared a gender, so the filter can be applied.
+    await s.post('/api/match/join', 'tok_partner', { chatType: 'VOICE', userGender: 'FEMALE' });
     const matched = await s.post('/api/match/join', 'tok_caller', {
       chatType: 'VOICE',
       genderFilter: 'FEMALE',
       userGender: 'MALE',
       idempotencyKey: 'join-1'
     });
-    const settled = await balance(s.ledger, CALLER);
+    assert.equal(matched.body.status, 'MATCHED');
     const cost = BASE + MATCH_FILTER_SURCHARGE_COINS;
-    assert.equal(settled, START_COINS - cost + MATCH_FILTER_SURCHARGE_COINS);
+    const settled = await balance(s.ledger, CALLER);
+    assert.equal(settled, START_COINS - cost, 'the surcharge is earned here and stays charged');
 
     // The client retries the join with the same idempotency key: it gets the match it already
-    // has, and no second charge or refund.
+    // has, and no second charge.
     const retried = await s.post('/api/match/join', 'tok_caller', {
       chatType: 'VOICE',
       genderFilter: 'FEMALE',
@@ -188,15 +183,23 @@ test('a retry cannot refund the same match twice', async () => {
     assert.equal(retried.body.matchId, matched.body.matchId);
     assert.equal(await balance(s.ledger, CALLER), settled, 'a retry moves no money');
 
-    // And the refund itself is idempotent on the match, so a replayed call cannot pay twice.
+    // The route's GENDER_FILTER_UNAVAILABLE loop can no longer fire, so the primitive it called is
+    // pinned here: a refund written against a match already refunded cannot pay a second time.
+    const first = await s.ledger.refundMatchCapture({
+      uid: CALLER,
+      amount: MATCH_FILTER_SURCHARGE_COINS,
+      matchId: matched.body.matchId,
+      reason: 'GENDER_FILTER_UNAVAILABLE'
+    });
+    assert.equal(Boolean(first.duplicate), false, 'the first row is a real refund');
     const replay = await s.ledger.refundMatchCapture({
       uid: CALLER,
       amount: MATCH_FILTER_SURCHARGE_COINS,
       matchId: matched.body.matchId,
       reason: 'GENDER_FILTER_UNAVAILABLE'
     });
-    assert.equal(replay.duplicate, true);
-    assert.equal(await balance(s.ledger, CALLER), settled);
+    assert.equal(replay.duplicate, true, 'the replay is recognised and pays nothing');
+    assert.equal(await balance(s.ledger, CALLER), settled + MATCH_FILTER_SURCHARGE_COINS, 'paid once');
     assert.equal((await refundRows(s.ledger, CALLER)).length, 1);
   } finally {
     await s.close();

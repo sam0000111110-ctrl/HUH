@@ -2515,10 +2515,10 @@ export function createCallServer({
             throw callerErr;
           }
 
-          // H146: a gender filter the engine could not apply - the other side never declared a
-          // gender - was charged anyway. The match goes ahead, so the surcharge is reversed here,
-          // once, through the refund the rest of this path already uses; the ledger row carries
-          // the reason, so the money stays explainable instead of being quietly kept.
+          // H146's refund is unreachable after the engine stopped matching a gender filter against
+          // a side that never declared one, so `filterRefundCoins` is 0 by construction there. It
+          // stays: rows already written with GENDER_FILTER_UNAVAILABLE have to keep explaining
+          // themselves, and a money path that returns coins is the last thing to delete on a guess.
           const filterRefunds = [];
           for (const [refundUid, coins] of [
             [user.uid, matchResult.filterRefundCoins],
