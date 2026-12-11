@@ -1,4 +1,4 @@
-rules_version = '2';
+rules_version = '2'; // isAdmin() reads the role only: per-admin grants are backend-only, and revocation is a backend fact - see the note at the end of this file.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -676,3 +676,19 @@ service cloud.firestore {
     }
   }
 }
+
+// What isAdmin() (above) can and cannot see, because 35 call sites depend on it and the next person
+// to read this file will otherwise assume more than it does.
+//
+// It reads the ROLE on the token and nothing else. Per-admin permission grants - the list an
+// admin's toggles write in the panel - are enforced by the backend routes and by nothing here,
+// and that list is not in Firestore at all: it is the Postgres column users.admin_permissions.
+// So a permission revoked in the panel is a backend fact that takes effect on the account's next
+// request; it does not reach these rules. The admin keeps whatever these call sites grant until
+// the ROLE changes. That is tolerable today only because no money can be moved through these
+// rules - a payout row cannot be created by a client at all, and the seven balance fields are
+// refused on the profile document - but it is not obvious, and anyone who reads "revoked" as
+// "no longer an admin to Firestore" is wrong.
+//
+// Consequence for a new role: every call site above assumes the role's preset is a superset of
+// what the site needs. Check the role against all of them before it ships.
