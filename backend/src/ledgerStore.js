@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { resolveVerifiedContact } from './contactVerification.js';
+import { resolveVerifiedContact } from './contactVerification.js'; import { normalizeAdminRole } from './authMiddleware.js'; // one line on purpose: a line of its own shifts every doc citation below it, and this file is cited by address
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -530,16 +530,16 @@ export const REPORT_THRESHOLD_BAN = Object.freeze({
 });
 
 const VALID_USER_STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'BANNED']);
-const VALID_ADMIN_ROLES = new Set(['NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER']);
+export const VALID_ADMIN_ROLES = new Set(['NONE', 'SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN', 'AGENCY_MANAGER']);
 
 /**
- * The same resolution `authMiddleware.resolveEffectiveAdminRole` makes: only a recognised role string
- * grants anything. An unrecognised or blank role is NONE, and `isAdmin` is never consulted - a bare
- * boolean is not a role.
+ * `authMiddleware.normalizeAdminRole`, under the name this module's callers use: one rule, one list of
+ * roles. An unrecognised or blank role is NONE, and `isAdmin` is never consulted - a bare boolean is
+ * not a role. VALID_ADMIN_ROLES above is the store's own list for the admin role write paths.
  */
 export function resolveAdminRoleSync(rawRole) {
-  const upper = String(rawRole || '').trim().toUpperCase();
-  return VALID_ADMIN_ROLES.has(upper) ? upper : 'NONE';
+  // Delegated, not copied: two lists of the same five roles drifted apart silently until #937.
+  return normalizeAdminRole(rawRole);
 }
 
 export function assertAccountActive(user) {
