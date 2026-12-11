@@ -121,8 +121,13 @@ object BubbleSecondaryText {
    * `android.graphics.Color`'s name table, `sColorNameMap` in AOSP
    * `graphics/java/android/graphics/Color.java`, with the constants it names. `transparent` is not in
    * it: parseColor throws for that word, and so does this.
+   *
+   * Internal, not private, because it is the one copy in the tree and the test reads it rather than
+   * repeating it: `BubbleNamedColoursTest` walks this map and checks every value against the
+   * platform's own `parseColor`. A second transcription in the test is what let a value wrong in
+   * both places pass.
    */
-  private val NAMED_BUBBLE_COLOURS: Map<String, Long> = mapOf(
+  internal val NAMED_BUBBLE_COLOURS: Map<String, Long> = mapOf(
     "black" to 0xFF000000L,
     "darkgray" to 0xFF444444L,
     "darkgrey" to 0xFF444444L,
