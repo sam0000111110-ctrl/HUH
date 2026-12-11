@@ -190,9 +190,9 @@ export function resolveFeatureFlags(env = process.env) {
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
-    // Off until Sam turns it on: the admin picker that lists the hosts who are live now, with
-    // their viewer counts, so an admin can choose one and open that broadcast.
-    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false)
+    // The admin live-host picker only, not the flag beside it: it lists the hosts who are live
+    // now, with their viewer counts, so an admin can choose one and open that broadcast.
+    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEnabled: parseBoolFlag(env.GENDER_FIELD_ENABLED, false)
   };
 }
 

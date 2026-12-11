@@ -120,3 +120,13 @@ Precise or approximate location (no location permission in `app/src/main/Android
 - **Financial features**: coins bought through Google Play and an optional subscription, both off unless switched on. No withdrawals, no loans, no crypto.
 - **Gambling**: none. Coins buy features and gifts; nothing in the app is decided by chance.
 - **Permissions and foreground services**: see `PLAY_CONSOLE_FACTS.md` and `content-rating-and-declarations.md`.
+
+## 8. Self-declared gender, once the field ships
+
+Status: **prepared, not live.** The profile control that lets a person declare a gender is behind `GENDER_FIELD_ENABLED` (`featureFlags.genderFieldEnabled`, default off, read in `resolveFeatureFlags` in `backend/src/server.js` and served on `/api/config/flags`). While the flag is off the app is unchanged: no control, and the match request carries the same `userGender` it carries today. The entry in the console is the owner's, not a code change.
+
+- **What would be collected**: an optional self-declared gender, chosen by the person from a fixed set. It is never inferred, and leaving it unset stays a valid state.
+- **Where it lives**: the person's own user document, and it is sent with a match request so the other side's filter can apply. It is not shown on the profile to other users as a public field.
+- **Why**: the gender filter can only narrow a match when the other side has declared a value. With nobody declared, the filter is skipped and its surcharge is refunded (`GENDER_FILTER_UNAVAILABLE`). Declaring is what makes the filter do the thing it is sold as.
+- **Console form**: this row becomes a Data safety entry (App activity or Personal info, optional, user-provided, not shared with third parties, deletable with the account) only when the flag is turned on. Entering it is the owner's step.
+- **Honest limit**: the field is written by the client to the person's own document; the server has no write route for it and does not validate the value. The rules layer allows it as it allows any field outside the restricted list. If the value ever needs to be constrained server-side, that is a separate change.
