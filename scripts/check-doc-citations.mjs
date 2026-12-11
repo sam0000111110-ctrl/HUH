@@ -75,6 +75,13 @@
 // Scope: markdown under `docs/` only. The summary says so and prints how many citations are outside
 // it, because a rule that silently covers half the tree is the failure this was written for.
 //
+// Counting rule, and it cost a duplicate device-check row: never take a maximum from a partial
+// read. `grep '^| [0-9]' | tail -3` on docs/RELEASE_DEVICE_CHECKS.md gave 56, 57, 58, and the next
+// free number was taken to be 59 - but the file is not ordered by number, the paid-photo row 59 sits
+// at line 75, and the row added as 59 collided with it. The maximum in the output is not the maximum
+// in the file. Extract every number, sort them, and read the last one, and print the number and the
+// line it came from so the next reader sees the evidence rather than the conclusion.
+//
 // Harness rule: run this on an unmutated tree, restored before the run. A mutation renumbers the
 // lines the docs cite, so a run against a mutated tree reports the mutation, not the docs. That is
 // not a reason to distrust the mutation; it is the reason this is not part of a mutation's proof.
@@ -766,6 +773,39 @@ if (SYMBOLS) {
     if (!seenSymbolBaseline.has(key)) {
       symbolStale += 1;
       problems.push(`${key}: listed in docs/citation-symbols-baseline.txt but no longer fails - remove it so the ratchet holds`);
+    }
+  }
+}
+
+// A table's numbering is a reference system, and two rows with the same number mean a reader who
+// cites "row 59" cannot say which one they mean. This check exists because that happened: a device
+// check added as row 59 collided with a row 59 thirty lines above it, and the number had been read
+// off the tail of a grep on a file that is not ordered by number. Order cannot hide a duplicate, so
+// the check asks the table rather than the file. Frozen docs are exempt, and a table whose first
+// column is not a number is not numbered at all and is skipped.
+//
+// Per file and not per table, which is the one place this departs from the obvious shape: the
+// instance that prompted it had the two 59s in two different tables in the same file, because
+// docs/RELEASE_DEVICE_CHECKS.md numbers its rows across sections rather than restarting at 1 in
+// each. A per-table check would have passed that file. A file that carries two unrelated numbered
+// tables would be reported here as a duplicate; that has not happened in this tree, and if it does
+// the fix is a heading-scoped rule rather than a narrower check.
+for (const doc of docFiles) {
+  if (FROZEN.has(doc.split(path.sep).join('/'))) continue;
+  const tableLines = fs.readFileSync(path.join(ROOT, doc), 'utf8').split('\n');
+  const numbered = new Map();
+  for (let i = 0; i < tableLines.length; i++) {
+    const row = /^\s*\|\s*(\d+[a-z]?)\s*\|/.exec(tableLines[i]);
+    if (!row) continue;
+    const n = row[1];
+    // A second table that starts again at 1 is a new numbering, not a duplicate: docs/account-deletion.md
+    // carries two such tables and a reference to "row 1" there is scoped by its heading. A table that
+    // restarts anywhere else would still be reported, which is the conservative side.
+    if (n === '1' && numbered.has('1')) numbered.clear();
+    if (numbered.has(n)) {
+      problems.push(`${doc}:${numbered.get(n)} and ${doc}:${i + 1}: two rows in one document are numbered ${n}, so a reference to that number cannot say which row it means`);
+    } else {
+      numbered.set(n, i + 1);
     }
   }
 }

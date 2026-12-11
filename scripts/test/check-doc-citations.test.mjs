@@ -407,6 +407,22 @@ test('--fix-symbols reports the number the resolver gives and writes nothing', (
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before, 'the report mode left the doc alone');
 });
 
+// A table's numbering is a reference system: two rows with the same number mean a reference to that
+// number cannot say which row it means. The instance was a device check added as row 59 into a file
+// that already had a 59 in another table, which a per-table check would have passed.
+test('two rows numbered the same in one document fail, naming both lines', () => {
+  const table = 'The rule lives in `doTheThing` (`src/thing.js:10`).\n\n| # | Thing |\n|---|---|\n| 4 | a |\n| 4 | b |\n';
+  const { code, stderr } = run(fixture({ docs: { 'note.md': table } }));
+  assert.equal(code, 1);
+  assert.match(stderr, /docs\/note\.md:5 and docs\/note\.md:6: two rows in one document are numbered 4/);
+});
+
+test('a second table that starts again at 1 is a new numbering, not a duplicate', () => {
+  const table = 'The rule lives in `doTheThing` (`src/thing.js:10`).\n\n| # | Thing |\n|---|---|\n| 1 | a |\n| 2 | b |\n\n| # | Other |\n|---|---|\n| 1 | c |\n| 2 | d |\n';
+  const { code, stderr } = run(fixture({ docs: { 'note.md': table } }));
+  assert.equal(code, 0, stderr);
+});
+
 // A findings row carries two kinds of citation. A live claim says where the code is now and has to
 // track it; a record says what the audit saw on that date, and renumbering it rewrites the record.
 // The marker is only accepted when the record is true at the commit it names and false here, so it
