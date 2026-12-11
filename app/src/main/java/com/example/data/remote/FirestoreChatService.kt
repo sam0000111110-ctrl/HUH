@@ -644,7 +644,7 @@ class FirestoreChatService(private val context: Context) {
         uid: String,
         displayName: String,
         bio: String,
-        country: String
+        country: String, gender: String = ""
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val authUid = currentUid()
@@ -656,6 +656,7 @@ class FirestoreChatService(private val context: Context) {
                 "displayName" to displayName.trim().ifBlank { "مستخدم HUH" }.take(80),
                 "bio" to bio.trim().take(500),
                 "country" to country.trim().take(80),
+                "gender" to gender.trim().uppercase(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             fs.collection("users").document(uid).set(payload, SetOptions.merge()).await()

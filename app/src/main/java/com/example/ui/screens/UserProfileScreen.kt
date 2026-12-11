@@ -169,6 +169,7 @@ import com.example.ui.components.LanguageSelectionBottomSheet
 import com.example.ui.components.MembershipBadge
 import com.example.ui.components.LanguageSelectionSettingRow
 import com.example.ui.components.LeaderboardComponent
+import com.example.ui.components.ProfileGenderField
 import com.example.ui.components.ReceivedGiftsStrip
 import com.example.ui.locale.AppLanguage
 import com.example.ui.locale.AppStrings
@@ -433,6 +434,7 @@ fun UserProfileScreen(
     val boostedUntilMs by viewModel.boostedUntilMs.collectAsStateWithLifecycle()
     val boostPriceCoins by viewModel.boostPriceCoins.collectAsStateWithLifecycle()
     val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
+    val featureFlags by viewModel.n.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshMyBadgeStatus()
@@ -475,6 +477,7 @@ fun UserProfileScreen(
     var editPhone by remember(userProfile.phoneNumber) { mutableStateOf(userProfile.phoneNumber) }
     var selectedAvatarResId by remember(userProfile.avatarResId) { mutableStateOf(userProfile.avatarResId) }
     var selectedCustomUri by remember(userProfile.avatarCustomUri) { mutableStateOf(userProfile.avatarCustomUri) }
+    var editGender by remember(userProfile.gender) { mutableStateOf(userProfile.gender) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -1270,6 +1273,17 @@ fun UserProfileScreen(
                             .testTag("edit_bio_text_field"),
                         maxLines = 3
                     )
+
+                    // Optional and self-declared, behind the server flag. With the flag off this
+                    // block is absent and the save call carries the stored value unchanged.
+                    if (featureFlags.genderFieldEnabled) {
+                        ProfileGenderField(
+                            value = editGender,
+                            femaleLabel = stringResource(R.string.match_gender_female),
+                            maleLabel = stringResource(R.string.match_gender_male),
+                            onValueChange = { editGender = it }
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1281,7 +1295,8 @@ fun UserProfileScreen(
                             country = editCountry.ifBlank { userProfile.country },
                             phoneNumber = editPhone.ifBlank { userProfile.phoneNumber },
                             avatarResId = selectedAvatarResId,
-                            avatarCustomUri = selectedCustomUri
+                            avatarCustomUri = selectedCustomUri,
+                            gender = editGender
                         )
                         showEditAccountDialog = false
                     },

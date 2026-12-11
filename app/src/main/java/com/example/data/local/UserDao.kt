@@ -46,7 +46,7 @@ interface UserDao {
     @Query("UPDATE users SET subAgentsEarningsCoins = subAgentsEarningsCoins + :coins, pointsBalance = pointsBalance + :coins, totalAccumulatedPoints = totalAccumulatedPoints + :coins WHERE id = :id")
     suspend fun addCommissionEarnings(coins: Int, id: Long)
 
-    @Query("UPDATE users SET name = :name, bio = :bio, country = :country, phoneNumber = :phoneNumber, avatarResId = :avatarResId, avatarCustomUri = :avatarCustomUri WHERE id = :id")
+    @Query("UPDATE users SET name = :name, bio = :bio, country = :country, phoneNumber = :phoneNumber, avatarResId = :avatarResId, avatarCustomUri = :avatarCustomUri, gender = :gender WHERE id = :id")
     suspend fun updateAccountSettings(
         name: String,
         bio: String,
@@ -54,6 +54,7 @@ interface UserDao {
         phoneNumber: String,
         avatarResId: Int = com.example.R.drawable.img_user_avatar,
         avatarCustomUri: String? = null,
+        gender: String = "",
         id: Long = 1L
     )
 

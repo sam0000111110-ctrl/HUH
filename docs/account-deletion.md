@@ -16,7 +16,7 @@ There is no Settings screen in the flow: the button lives on the Profile tab. Th
 
 ## 2. What the app does, in order
 
-`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2245`) re-authenticates first (`:2245-2249`, the `reauthenticate` parameter it is handed at `UserProfileScreen.kt:824` from `util/AccountDeletionReauth.kt:30`) and then calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2480`), which runs these steps in this order:
+`AyerViewModel.deleteAccountPermanently` (`AyerViewModel.kt:2245`) re-authenticates first (`:2245-2249`, the `reauthenticate` parameter it is handed at `UserProfileScreen.kt:827` from `util/AccountDeletionReauth.kt:30`) and then calls `AyerRepository.deleteAccountPermanently` (`AyerRepository.kt:2480`), which runs these steps in this order:
 
 | # | Step | Code | If it fails |
 |---|---|---|---|

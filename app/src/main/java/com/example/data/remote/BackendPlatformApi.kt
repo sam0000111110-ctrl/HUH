@@ -134,7 +134,7 @@ data class FeatureFlagsDto(
     val offlineWriteQueue: Boolean = false,
     // The admin live-hosts picker. Off by default; when it is off the route answers 503 and the
     // app hides the entry point instead of showing a list that cannot load.
-    val adminLiveHostPickerEnabled: Boolean = false,
+    val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
     // Paid chat images are scored at upload when this is on, images only: a priced video is never
     // scored, and each score is a provider call the owner pays for, so it ships off with no request.
     val chatMediaModerationEnabled: Boolean = false
