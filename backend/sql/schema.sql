@@ -521,7 +521,7 @@ CREATE TABLE IF NOT EXISTS gift_events (
     gift_name TEXT NOT NULL DEFAULT '',
     coins_cost BIGINT NOT NULL CHECK (coins_cost > 0),
     stream_id TEXT,
-    is_public BOOLEAN NOT NULL DEFAULT TRUE,
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_gift_events_created ON gift_events (created_at DESC);

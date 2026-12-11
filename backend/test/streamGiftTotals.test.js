@@ -219,7 +219,7 @@ test('a total the cap has thrown away says it is not the whole one', async () =>
     clock.value = BASE_MS + 1000 + i;
     store._recordGiftEventSync({
       senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء',
-      coinsCost: 5, streamId: `stream_other_${i}`
+      coinsCost: 5, streamId: `stream_other_${i}`, isPublic: true
     });
   }
 
@@ -249,7 +249,7 @@ test('the set of evicted ids cannot outgrow the map it annotates', async () => {
     clock.value = BASE_MS + i;
     store._recordGiftEventSync({
       senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء',
-      coinsCost: 5, streamId: `stream_bulk_${i}`
+      coinsCost: 5, streamId: `stream_bulk_${i}`, isPublic: true
     });
   }
   assert.equal(store.streamGiftTotals.size, MAX_TRACKED_STREAM_TOTALS, 'the map is at its cap');

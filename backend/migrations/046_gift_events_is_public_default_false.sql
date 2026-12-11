@@ -1,0 +1,16 @@
+-- 046: a gift written without naming its visibility is private, not public.
+--
+-- Every gift the Postgres store writes goes through one INSERT, and until now that INSERT named nine
+-- columns and left `is_public` to the column default - TRUE, from 008. So the visibility of every
+-- published gift rested on a default nobody had chosen on purpose: any writer that forgot the column
+-- published a gift, and the feed and the per-stream totals would show coins a sender meant to keep.
+--
+-- The INSERT now names the column with TRUE, which is what it was getting, and this changes the default
+-- to FALSE so the next writer that forgets it fails closed instead of open. The memory store's default
+-- moved with it, so the two stores answer the same thing for a gift that names no visibility.
+--
+-- SET DEFAULT is a metadata change: it rewrites no rows, takes no long lock, and leaves the visibility
+-- of every gift already in the table exactly as it was. 008 is not edited - its checksum is recorded in
+-- every deployed database and the migrator refuses to boot on a mismatch - so a fresh database runs 008
+-- and then this, and a deployed one runs only this.
+ALTER TABLE gift_events ALTER COLUMN is_public SET DEFAULT FALSE;

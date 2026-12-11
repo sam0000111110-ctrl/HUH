@@ -30,7 +30,8 @@ test('the profile counts and lists only public gifts, in the memory store', asyn
   await store.ensureUser({ uid: 'host_1', displayName: 'host_1', email: 'host_1@huh.app' });
   clock.value = BASE_MS;
   store._recordGiftEventSync({
-    senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء', coinsCost: 5
+    senderUid: 'fan_1', recipientUid: 'host_1', giftId: 'gift_rose', giftName: 'وردة حمراء', coinsCost: 5,
+    isPublic: true
   });
   clock.value = BASE_MS + 1000;
   store._recordGiftEventSync({
@@ -131,10 +132,19 @@ const EXPECTED_SPELLINGS = [
   { path: 'backend/src/ledgerStore.js', text: 'const isPublicGiftEvent = (event) => Boolean(event?.isPublic);', count: 1 },
   {
     path: 'backend/src/ledgerStore.js',
-    text: '_recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = true }) {',
+    text: '_recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = false }) {',
     count: 1
   },
-  { path: 'backend/src/ledgerStore.js', text: 'isPublic: Boolean(isPublic),', count: 2 }
+  { path: 'backend/src/ledgerStore.js', text: 'isPublic: Boolean(isPublic),', count: 2 },
+  // The two writes name the column, so the token is on their lines by design: the memory gift path
+  // says the gift is public rather than leaving it to a default that now leans private, and the
+  // Postgres INSERT names the column in its list and passes the same TRUE.
+  { path: 'backend/src/ledgerStore.js', text: 'isPublic: true', count: 1 },
+  {
+    path: 'backend/src/ledgerStore.js',
+    text: '`INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, is_public)',
+    count: 1
+  }
 ];
 
 // The bare token, so `row["isPublic"]` is caught as surely as `row.isPublic`. A word boundary keeps the

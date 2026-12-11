@@ -1528,6 +1528,11 @@ function createStatefulPgHarness() {
     // so the DDL is accepted rather than applied; the rule is covered on the memory store and
     // against real Postgres in payoutDestinationTwoPerson.test.js.
     if (q.includes('ADD COLUMN IF NOT EXISTS changed_by')) return { rowCount: 0, rows: [] };
+    // Migration 046 moves the gift_events visibility default from TRUE to FALSE. The harness models
+    // gift_events rows as plain objects, so the DDL is accepted rather than applied; the default itself
+    // is covered against real Postgres in giftDefaultVisibility.test.js, and the INSERT that names the
+    // column is the shipped path either way.
+    if (q.includes('ALTER TABLE gift_events ALTER COLUMN is_public SET DEFAULT FALSE')) return { rowCount: 0, rows: [] };
     // Migration 042 adds the coin-transfer switch, its own nullable rate and the transfer rows. The
     // migrator sends a whole migration file as one query, so this keys on the table it creates
     // rather than on the first statement, and on nothing a runtime query would contain.
