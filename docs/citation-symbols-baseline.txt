@@ -1,12 +1,7 @@
 # Citations the symbol-first rule fails today, by key: doc|citation as written|symbol. The
 # checker fails for a key that is not listed, and for a listed key that no longer fails, so this
 # list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.
-docs/DEPLOY_RUNBOOK.md|:10143-10146|refused
-docs/DEPLOY_RUNBOOK.md|:10164-10175|refused
-docs/DEPLOY_RUNBOOK.md|:219|MODERATION_REPORTS_PER_DAY
-docs/DEPLOY_RUNBOOK.md|:4239-4247|refused
 docs/DEPLOY_RUNBOOK.md|backend/src/ledgerStore.js:10653-10654|refused
-docs/DEPLOY_RUNBOOK.md|backend/src/ledgerStore.js:4206-4209|refused
 docs/FINDINGS_INDEX.md|:1351-1356|refused
 docs/FINDINGS_INDEX.md|:307|AdminAuditDefaults
 docs/FINDINGS_INDEX.md|:30|refused
