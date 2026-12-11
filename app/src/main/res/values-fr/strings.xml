@@ -1738,4 +1738,5 @@
     <string name="stream_conn_refused">Tu ne peux pas rejoindre ce direct.</string>
     <string name="stream_conn_unknown">La connexion a été coupée.</string>
     <string name="stream_conn_retry">Réessayer</string>
+    <string name="pchat_delivery_failed">Impossible de livrer ce fichier.</string>
 </resources>
