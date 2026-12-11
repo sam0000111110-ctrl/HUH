@@ -134,7 +134,10 @@ data class FeatureFlagsDto(
     val offlineWriteQueue: Boolean = false,
     // The admin live-hosts picker. Off by default; when it is off the route answers 503 and the
     // app hides the entry point instead of showing a list that cannot load.
-    val adminLiveHostPickerEnabled: Boolean = false
+    val adminLiveHostPickerEnabled: Boolean = false,
+    // Paid chat images are scored at upload when this is on, images only: a priced video is never
+    // scored, and each score is a provider call the owner pays for, so it ships off with no request.
+    val chatMediaModerationEnabled: Boolean = false
 )
 
 /**
@@ -1586,4 +1589,43 @@ suspend fun setSubAgentCommission(
             return extractErrorInfo(response, fallback).second
         }
     }
+    /**
+     * Asks the server to score a paid image the seller has just uploaded.
+     *
+     * `200 {cleared: true}` means the image can be sold; `403` with `error` and `message` means it was
+     * refused and the object deleted, and `message` is the sentence to show the seller; `503
+     * FEATURE_DISABLED` means the server has chat media moderation off, which is not a refusal. The
+     * client only calls this when the flag it read from `/api/config/flags` says it is on, so a `503`
+     * here means the flag moved under it.
+     */
+    @POST("api/chat/media-verify")
+    suspend fun postChatMediaVerify(
+        @Header("Authorization") bearerToken: String,
+        @Body body: ChatMediaVerifyRequestDto
+    ): Response<ChatMediaVerifyResponseDto>
 }
+
+/**
+ * Which paid object to score: the chat and the message the seller just sent. The server reads the
+ * object's path from the protected document rather than from this body, so a caller cannot point it
+ * at someone else's file.
+ */
+@Keep
+@JsonClass(generateAdapter = true)
+data class ChatMediaVerifyRequestDto(
+    val chatId: String,
+    val messageId: String
+)
+
+/**
+ * The verdict. `cleared` is the only success; a refusal carries the code and the Arabic sentence the
+ * seller is shown, and a flag-off server answers `503` with `error: FEATURE_DISABLED`.
+ */
+@Keep
+@JsonClass(generateAdapter = true)
+data class ChatMediaVerifyResponseDto(
+    val cleared: Boolean = false,
+    val verdict: String? = null,
+    val error: String? = null,
+    val message: String? = null
+)

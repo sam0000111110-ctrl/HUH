@@ -2985,6 +2985,43 @@ open class AyerRepository(
 
     suspend fun clearOwnPrivateChatMessages(friendUid: String) =
         firestoreChatService.clearOwnPrivateChatMessages(friendUid)
+
+    /**
+     * Asks the server to score a paid image this seller just uploaded.
+     *
+     * Called after the message and its protected document are written, because the server reads the
+     * object's path from that document rather than from the request. With the moderation flag off -
+     * how it ships - the decision helper answers NotAsked before the request is built, so no call
+     * leaves the device and this changes nothing. The answer is a verdict, not an error: a refusal,
+     * a `503` from a server whose flag is off, and a failed call all leave the message where it is.
+     *
+     * At the end of the class on purpose: docs cite this file by line number, and a method inserted
+     * above them would move every address below it.
+     */
+    internal open suspend fun verifyPaidChatUpload(
+        chatId: String,
+        messageId: String,
+        paidStoragePath: String?,
+        flagEnabled: Boolean
+    ): com.example.data.ChatMediaVerification.Outcome =
+        com.example.data.ChatMediaVerification.verifyPaidUpload(flagEnabled, paidStoragePath) {
+            val api = platformApi
+                ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no backend api")
+            val bearer = getBearerHeader()
+                ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no bearer token")
+            try {
+                val res = api.postChatMediaVerify(
+                    bearer,
+                    com.example.data.remote.ChatMediaVerifyRequestDto(chatId = chatId, messageId = messageId)
+                )
+                val body = res.body()
+                com.example.data.ChatMediaVerification.answerFor(res.code(), body?.error, body?.message)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                com.example.data.ChatMediaVerification.Answer.Failed(t.message ?: t::class.java.simpleName)
+            }
+        }
 }
 
 /**
