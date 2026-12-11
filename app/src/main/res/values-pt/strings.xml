@@ -1579,8 +1579,8 @@
     <string name="dm_everyone_desc">Qualquer utilizador pode enviar-te uma mensagem privada</string>
     <string name="dm_friends_title">Apenas amigos</string>
     <string name="dm_friends_desc">As mensagens privadas só são permitidas de amigos adicionados</string>
-    <string name="dm_verified_vip_title">Apenas verificados e VIP</string>
-    <string name="dm_verified_vip_desc">Apenas contas verificadas 18+ e compradores de pacotes VIP</string>
+    <string name="dm_verified_vip_title">Apenas verificados 18+</string>
+    <string name="dm_verified_vip_desc">Apenas contas verificadas 18+</string>
     <string name="dm_nobody_title">Mensagens privadas desligadas</string>
     <string name="dm_nobody_desc">Ninguém pode enviar-te uma mensagem privada</string>
     <string name="match_chat_video">Vídeo</string>
