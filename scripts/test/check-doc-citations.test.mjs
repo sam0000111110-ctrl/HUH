@@ -471,6 +471,36 @@ test('a record the commit does not support is a rewritten record and fails', () 
   assert.match(stderr, /marked as audited at [0-9a-f]+, but src\/thing\.js:10 at [0-9a-f]+ is .* and carries none of doTheThing/);
 });
 
+test('two identical rows in one doc need two entries, not one shared entry', () => {
+  // The key carries no line number and no occurrence count, so a Set let two rows share one entry:
+  // both passed, and the count said two records when one had been reviewed. The list is a multiset
+  // now, so each occurrence costs its own line.
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(first) + auditedDoc(first));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n`);
+  const { code, stderr } = run(root, ['--strict']);
+  assert.equal(code, 1, 'one entry cannot stand in for two rows');
+  assert.match(stderr, /2 rows carry this record but docs\/citation-records\.txt lists it 1 time/);
+});
+
+test('two identical rows with two entries pass, and both are counted', () => {
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(first) + auditedDoc(first));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n${RECORD}\n`);
+  const { code, stdout, stderr } = run(root, ['--strict']);
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /2 records counted separately/);
+});
+
+test('an entry listed twice with only one row behind it is stale', () => {
+  const { root, first } = withHistory();
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc(first));
+  fs.writeFileSync(path.join(root, 'docs', 'citation-records.txt'), `${RECORD}\n${RECORD}\n`);
+  const { code, stderr } = run(root, ['--strict']);
+  assert.equal(code, 1);
+  assert.match(stderr, /listed 2 time\(s\) in docs\/citation-records\.txt but only 1 citation/);
+});
+
 test('a record in a tree with no history to read fails instead of passing', () => {
   const root = fixture({ records: `${RECORD}\n` });
   fs.writeFileSync(path.join(root, 'docs', 'note.md'), auditedDoc('4f2a1c9'));
@@ -504,7 +534,7 @@ test('a listed record that no citation carries is stale and fails', () => {
   fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `doTheThing` (`src/thing.js:10`).\n');
   const { code, stderr } = run(root);
   assert.equal(code, 1);
-  assert.match(stderr, /listed in docs\/citation-records\.txt but no citation carries a record marker for it/);
+  assert.match(stderr, /listed 1 time\(s\) in docs\/citation-records\.txt but only 0 citation\(s\) carry a record marker for it/);
 });
 
 test('the record count is printed even when it is zero, so it cannot be quoted apart from the live number', () => {
