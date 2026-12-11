@@ -234,6 +234,16 @@ export class CallTelemetryStore {
   }
 
   /**
+   * Whether this process holds a record for the call. The initiate route asks before it opens one:
+   * `startCall` replaces a record rather than adding to it, so a repeat must open one only where a
+   * request died before it could, and the row's existence is not the same fact as the record's.
+   */
+  hasRecord(callId) {
+    if (!callId) return false;
+    return this.calls.has(String(callId));
+  }
+
+  /**
    * Add one quality sample. MOS moves between bands only after the new band has held for
    * `mosHysteresisMs`, so a single bad sample cannot flap the reported quality.
    */

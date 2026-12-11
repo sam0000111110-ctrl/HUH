@@ -356,3 +356,40 @@ test('a repeat opens telemetry when the first request never reached it', async (
     await r.close();
   }
 });
+
+// The duplicate branch used to guard two writes with one boolean: the row and the telemetry record.
+// The row is an upsert, so skipping its write on a repeat costs nothing; the record is not, and a
+// request that persisted the row and then died before opening the record left a call that ran its
+// whole life with a row and no timeline, which no repeat could repair because the boolean was
+// already set. The two facts now have their own guards.
+test('a repeat opens the telemetry record a dead first request never wrote', async () => {
+  const r = await bootRoute({ env: { CALL_RELIABILITY_TELEMETRY: 'true' } });
+  try {
+    // The first request persists the row, then dies at the second write. Simulated there rather
+    // than between the awaits because it is the same state and it needs no clock: the row landed,
+    // the process knows it landed, and the record was never opened.
+    const realStart = r.srv.callTelemetry.startCall.bind(r.srv.callTelemetry);
+    r.srv.callTelemetry.startCall = () => {
+      throw new Error('died between the row and the record');
+    };
+    const first = await r.post('/api/calls/initiate', { calleeId: THEM, callType: 'AUDIO' });
+    r.srv.callTelemetry.startCall = realStart;
+
+    assert.ok(first.status >= 500, `the first request died, got ${first.status}`);
+    const callId = [...r.srv.callEngine.calls.keys()][0];
+    assert.ok(callId, 'the call exists in the engine');
+    assert.equal(r.store.rows.size, 1, 'and its row landed before the death');
+    assert.equal(r.srv.callTelemetry.calls.has(callId), false, 'with no record, which is the state');
+
+    const repeat = await r.post('/api/calls/initiate', { calleeId: THEM, callType: 'AUDIO' });
+    assert.equal(repeat.status, 200);
+    assert.equal(repeat.json.duplicate, true);
+    const record = r.srv.callTelemetry.calls.get(callId);
+    assert.ok(record, 'the repeat opens the record the first request could not');
+    assert.ok(record.timeline.ring_sent, 'and its ring reaches the timeline');
+    assert.equal(r.store.rows.size, 1, 'without writing a second row');
+    assert.equal(r.push.pushes.length, 2, 'the first request pushed before it died, and the repeat re-sends the ring');
+  } finally {
+    await r.close();
+  }
+});

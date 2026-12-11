@@ -2933,16 +2933,16 @@ export function createCallServer({
         });
         if (result.duplicate) {
           // A repeat of an initiate that landed is the call that is already ringing, and a 200 here
-          // is a promise about the callee: the call exists and it is ringing. So the repeat finishes
-          // what the first request may not have finished. The row is an upsert on callId, so the
-          // repeat writes it only when it never landed. `startCall` is not an upsert - it replaces
-          // the whole per-call record, samples and timeline included - so it sits under the same
-          // guard and runs only where no record can exist yet. The push carries the collapse key the
-          // ring retry uses (`call_<callId>`), so it replaces the ring already on the device instead
-          // of ringing twice. What the repeat still does not do: charge, or spend the prewarmed
-          // token, or start a ring retry.
-          if (!persistedCallIds.has(String(result.call.callId))) {
-            await persistCallMutation({ calls: [result.call] });
+          // is a promise about the callee: the call exists and it is ringing, so the repeat finishes
+          // what the first request may not have. The row is an upsert on callId; the telemetry record
+          // is a separate fact and gets its own guard - a request that died between the two writes
+          // leaves a row with no record, and one guard over both would skip the record on every repeat
+          // after it. `startCall` replaces the whole record, so it runs only where none exists. The
+          // collapse key collapses a first push that is still undelivered; once it has landed, the
+          // second push is a second message. Not on a repeat: charge, prewarm, ring retry.
+          const repeatCallId = String(result.call.callId);
+          if (!persistedCallIds.has(repeatCallId)) await persistCallMutation({ calls: [result.call] });
+          if (!callTelemetry.hasRecord(repeatCallId)) {
             callTelemetry.startCall({
               callId: result.call.callId,
               callerId: result.call.callerId,
