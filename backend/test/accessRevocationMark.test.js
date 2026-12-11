@@ -31,6 +31,8 @@ function startServer() {
   const ledger = new MemoryLedgerStore({});
   // Authority lives in the ledger, so the fixture puts the admin role there rather than on the token.
   seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
+  // target_1 is a real account here: a role edit names an account that exists and no longer mints one.
+  ledger._ensureUserSync({ uid: 'target_1', displayName: 'Target', email: 't@huh.app' });
   const created = createCallServer({
     env: { LIVEKIT_URL: 'wss://test.livekit.local', LIVEKIT_API_KEY: 'lk', LIVEKIT_API_SECRET: 'lk-test' },
     ledger,

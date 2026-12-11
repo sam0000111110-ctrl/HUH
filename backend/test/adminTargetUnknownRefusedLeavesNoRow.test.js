@@ -37,19 +37,40 @@ test('a refused call on a uid that does not exist leaves no user row behind', as
   assert.deepEqual(storeState(store), before, 'no row, no audit row, nothing else changed');
 });
 
-test('a valid call on an unknown target still creates the row and applies the change', async () => {
-  // The target is created in the write phase, so first touch still works: this is what keeps the
-  // refusal above from being a blanket refusal of every uid the store has not seen.
+// The contract changed here on purpose, and this test is the record of it. It used to assert that a
+// role change on an unknown uid created the row: "first touch still works". That is the same
+// behaviour as minting an account from a typo, and the console now reads the target before it
+// offers a role, so a uid that does not exist is a mistake it can name. A role change names an
+// account; it does not bring one into existence. The row-creating path is unchanged for the calls
+// that are not about privileges (a commission, a host flag), which is what keeps the refusal from
+// being blanket - see the test below.
+test('a role change on an unknown target is 404 and creates nothing', async () => {
   const store = await fixture();
+  const before = storeState(store);
   assert.equal(store.users.has('brand_new'), false);
+  await assert.rejects(
+    () => store.adminSetUserRolesAndCommission({
+      reviewerUid: 'reviewer', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'brand_new',
+      adminRole: 'FINANCE_ADMIN', primaryCutPercent: 20
+    }),
+    (e) => e.code === 'USER_NOT_FOUND' && e.statusCode === 404,
+    'a uid that does not exist is named, not minted'
+  );
+  assert.deepEqual(storeState(store), before, 'and nothing was written');
+});
+
+test('a commission change on an unknown target still creates the row', async () => {
+  // The other half of the contract: this call is not about privileges, and it keeps creating the row
+  // it is asked to price. If this ever 404s, the refusal above has become blanket.
+  const store = await fixture();
+  assert.equal(store.users.has('priced_target'), false);
   await store.adminSetUserRolesAndCommission({
-    reviewerUid: 'reviewer', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'brand_new',
-    adminRole: 'FINANCE_ADMIN', primaryCutPercent: 20
+    reviewerUid: 'reviewer', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'priced_target',
+    agentCommissionPercent: 30
   });
-  const created = store.users.get('brand_new');
-  assert.ok(created, 'an accepted call still creates the row');
-  assert.equal(created.adminRole, 'FINANCE_ADMIN');
-  assert.equal(created.primaryCutPercent, 20);
+  const created = store.users.get('priced_target');
+  assert.ok(created, 'a non-privilege call still creates the row');
+  assert.equal(created.agentCommissionPercent, 30);
 });
 
 test('a refused call does not create the reviewer either', async () => {

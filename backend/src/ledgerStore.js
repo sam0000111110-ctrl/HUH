@@ -4857,7 +4857,7 @@ export class MemoryLedgerStore {
       } else if (isAdmin === true && (!target.adminRole || target.adminRole === 'NONE')) {
         // The boolean can take a role away; it cannot grant one, so an admin needs an explicit role.
         throw new CallEngineError('INVALID_ADMIN_ROLE', 'منح صلاحية إدارية يتطلب دوراً محدداً', 400);
-      }
+      } if (isModifyingAdminPrivileges && String(targetUid).trim() !== PLATFORM_TREASURY_UID && !this.users.has(String(targetUid).trim())) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404); // a role change names an account that exists; it does not mint one. The treasury is the single exception: a fixed system uid whose row is created lazily and belongs to the platform, not to a person
       const { user } = this._ensureUserSync({ uid: target.uid }); // created here: every refusal above has had its chance
       if (agentCommissionPercent !== undefined) user.agentCommissionPercent = Number(agentCommissionPercent);
       if (hostCommissionPercent !== undefined) user.hostCommissionPercent = Number(hostCommissionPercent);
@@ -10684,7 +10684,7 @@ export class PostgresLedgerStore {
     agencyName
   }) {
     return this._withTx(async (c) => {
-      const isModifyingAdminPrivileges = typeof isAdmin === 'boolean' || adminRole !== undefined;
+      const isModifyingAdminPrivileges = typeof isAdmin === 'boolean' || adminRole !== undefined; if (isModifyingAdminPrivileges && String(targetUid).trim() !== PLATFORM_TREASURY_UID) await requireUserRowTx(c, targetUid); // unknown uid is a 404 here, never an account minted by the write below. Same single treasury exception as the memory store
       if (isModifyingAdminPrivileges && reviewerAdminRole !== 'SUPER_ADMIN') {
         throw new CallEngineError(
           'FORBIDDEN_SUPER_ADMIN_REQUIRED',

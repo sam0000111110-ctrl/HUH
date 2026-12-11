@@ -499,6 +499,9 @@ test('WP-4 B3: 4-Role RBAC matrix (SUPER_ADMIN, FINANCE_ADMIN, MODERATION_ADMIN,
     assert.equal(mgrEscalate.json.error, 'FORBIDDEN_ROLE_SCOPE');
 
     // 4. SUPER_ADMIN can assign adminRole and mutate economy config + read audit logs
+    // new_mod is an account that exists: a role change names one, and no longer mints one, so the
+    // fixture creates it the way the console would have it - read the target, then write the role.
+    await srv.ledger.ensureUser({ uid: 'new_mod', displayName: 'New mod', email: 'new_mod@huh.app' });
     const assignFin = await api(srv.baseUrl, 'POST', '/api/admin/users/new_mod/roles', 'u:super_admin_1', {
       adminRole: 'MODERATION_ADMIN'
     });
