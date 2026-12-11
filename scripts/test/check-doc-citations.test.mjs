@@ -595,17 +595,39 @@ test('--fix --base refuses a citation whose own line the branch rewrote, because
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
 });
 
-test('--fix --base refuses a range and names the address it would become, rather than move it', () => {
+test('--fix --base moves a range the branch carried whole, and says only that those lines moved', () => {
   const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:9-10`).\n');
   const thing = path.join(root, 'src', 'thing.js');
   fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
   git('add', '-A');
   git('commit', '-qm', 'insert above the cited range');
 
+  const { code, stdout, stderr } = run(root, ['--fix', '--base', base]);
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /docs\/note\.md:1 src\/thing\.js:9-10 -> src\/thing\.js:12-13 \(this branch inserted 3 lines above it and carried the whole range with it/);
+  // The report claims the move and stops there: it must not say the range is the block the row means.
+  assert.match(stdout, /This says those lines moved, not that the range is the block the sentence is about/);
+  assert.doesNotMatch(stdout, /the symbol is on the line it names/);
+  assert.equal(
+    fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'),
+    'The rule lives in `doTheThing` (`src/thing.js:12-13`).\n'
+  );
+  assert.equal(run(root).code, 0, 'the repair is only a repair if the check passes on it');
+});
+
+test('--fix --base refuses a range whose interior the branch rewrote, because then it was not carried', () => {
+  const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:9-10`).\n');
+  const thing = path.join(root, 'src', 'thing.js');
+  const lines = fs.readFileSync(thing, 'utf8').split('\n');
+  lines[9] = 'export function doTheThingRenamed() {}';
+  fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${lines.join('\n')}`);
+  git('add', '-A');
+  git('commit', '-qm', 'insert above the range and rewrite its last line');
+
   const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
   const { code, stderr } = run(root, ['--fix', '--base', base]);
   assert.equal(code, 1);
-  assert.match(stderr, /a range this branch moved to src\/thing\.js:12-13 \(inserted 3 lines above it\) - a range is left to a human/);
+  assert.match(stderr, /rewrote a line inside the range src\/thing\.js:9-10, so the range was not carried whole/);
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
 });
 

@@ -837,9 +837,12 @@ for (const file of outsideDocs) {
 // shift is read from the branch's own `git diff -U0` hunks, and the repair is taken only where the
 // row's symbol sits on the line the shift names and sat on the cited line at the base. Where it does
 // not, the citation is refused with the old and the new line side by side, because a shift that lands
-// on something else is not a shift. A range is never moved: the diff can say where a line went, not
-// which lines a sentence is about, so every shifted range is named with the address it would have
-// become and left to a human. This is the mode a person runs instead of doing the arithmetic.
+// on something else is not a shift. A range moves only when the move is provable: no hunk of the
+// branch's own diff touches any line of it, and both ends sit outside every hunk with the same shift,
+// which says the lines were carried and not rewritten. That proves the lines moved; it says nothing
+// about whether the range is the block the sentence is about, and the report claims only the move. A
+// range whose interior a hunk touches is left to a human with the address it would have become. This
+// is the mode a person runs instead of doing the arithmetic.
 // Did this branch move the line this continuation cites? For each resolved continuation, the number
 // of lines the branch inserted at or above its address; if the row's own identifiers sat in the range
 // at the merge-base and do not sit there now, the branch broke a citation that was correct, and that
@@ -1212,15 +1215,36 @@ if (process.argv.includes('--fix')) {
           const newRange = fileLines.slice(newStart - 1, newEnd).join('\n');
           const carries = failure.wanted.some((token) => containsWord(newRange, token));
           const wasRight = failure.wanted.some((token) => containsWord(oldText, token));
-          // A range is left to a human. The shift is still computed and printed, because that is the
-          // arithmetic nobody should be doing by hand, but a range's content is a claim about which
-          // lines the sentence is about, and the diff cannot answer that.
+          // A range moves only when the move is provable rather than inferred. Two facts make it
+          // provable: no hunk of this branch's own diff touches any line of [start, end], so the
+          // lines were carried and not rewritten, and both ends sit outside every hunk with the same
+          // shift, so they moved together by that amount. What that proves is that these lines moved.
+          // It does not prove the range is the block the sentence is about, and the report says the
+          // move and nothing more. A range whose interior a hunk touches stays a human repair.
           if (span > 0) {
+            const endMap = lineMap(failure.file, failure.end);
+            const touched = hunksOf(failure.file).some((h) => {
+              // A pure insertion (`-5,0`) sits after old line 5, so it falls inside the range only
+              // when its anchor is at or after the start and before the end.
+              if (h.oldCount === 0) return h.oldStart >= failure.start && h.oldStart < failure.end;
+              const oldEnd = h.oldStart + h.oldCount - 1;
+              return h.oldStart <= failure.end && oldEnd >= failure.start;
+            });
+            if (!touched && !endMap.inside && endMap.shift === shift && newEnd <= fileLines.length) {
+              const written = `${failure.rawPath}:${newStart}-${newEnd}`;
+              const line = docLines[failure.index];
+              const oldLine = line;
+              const newLine = line.slice(0, failure.column) + written + line.slice(failure.column + failure.cited.length);
+              docLines[failure.index] = newLine;
+              repaired.push({ failure, written, oldLine, newLine, newStart, shift, moved, rangeMoved: true });
+              continue;
+            }
             refused.push({
               failure,
-              why:
-                `a range this branch moved to ${failure.file}:${newStart}-${newEnd} (${moved} above it) - a range is left to a human, and the line it starts on ` +
-                `reads "${newText}". old: "${oldText}"`
+              why: touched
+                ? `this branch rewrote a line inside the range ${failure.cited}, so the range was not carried whole - a range whose interior a hunk touches is a human repair, and it would now start at ${failure.file}:${newStart}`
+                : `a range this branch moved to ${failure.file}:${newStart}-${newEnd} (${moved} above it) - a range is left to a human, and the line it starts on ` +
+                  `reads "${newText}". old: "${oldText}"`
             });
             continue;
           }
@@ -1285,11 +1309,13 @@ if (process.argv.includes('--fix')) {
     }
     if (!FIX_DRY) fs.writeFileSync(path.join(ROOT, doc), docLines.join('\n'));
   }
-  for (const { failure, written, oldLine, newLine, shift, moved } of repaired) {
+  for (const { failure, written, oldLine, newLine, shift, moved, rangeMoved } of repaired) {
     const why =
       shift === undefined
         ? `symbol at ${failure.file}:${failure.start === failure.end ? failure.start : `${failure.start}-${failure.end}`} -> ${written.split(':').slice(1).join(':')}`
-        : `this branch ${moved} above it and the symbol is on the line it names`;
+        : rangeMoved
+          ? `this branch ${moved} above it and carried the whole range with it: no hunk of this branch touches a line of it. This says those lines moved, not that the range is the block the sentence is about`
+          : `this branch ${moved} above it and the symbol is on the line it names`;
     console.log(`${failure.doc}:${failure.index + 1} ${failure.cited} -> ${written} (${why})`);
     console.log(`  old  ${oldLine}`);
     console.log(`  new  ${newLine}`);
