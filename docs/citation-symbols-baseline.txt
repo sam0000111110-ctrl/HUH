@@ -1,7 +1,6 @@
 # Citations the symbol-first rule fails today, by key: doc|citation as written|symbol. The
 # checker fails for a key that is not listed, and for a listed key that no longer fails, so this
 # list can only shrink. When it is empty, delete the file and drop --symbols-baseline from CI.
-docs/API_CHANGES.md|backend/src/callEngine.js:805-810|maxDurationSeconds
 docs/DEPLOY_RUNBOOK.md|:10143-10146|refused
 docs/DEPLOY_RUNBOOK.md|:10164-10175|refused
 docs/DEPLOY_RUNBOOK.md|:219|MODERATION_REPORTS_PER_DAY

@@ -495,6 +495,12 @@ export class AuthoritativeCallEngine {
     const todayKey = getDayKey(nowMs);
     const todayStartMs = Date.parse(`${todayKey}T00:00:00.000Z`);
     const monthKey = getMonthKey(nowMs);
+    // The month is a window, not a label: minutes are counted by when they were used, the same rule
+    // the daily cap follows below. Keying a call on the month it was accepted in gave away every
+    // minute a call used after midnight on the last day of the month, and the store loads rows by
+    // updated_at, so the row was there to count - the engine was the half that ignored it.
+    const monthStartMs = Date.parse(`${monthKey}-01T00:00:00.000Z`);
+    const monthEndMs = Date.UTC(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 1);
 
     let monthlyCost = 0;
     let dailyCost = 0;
@@ -511,7 +517,6 @@ export class AuthoritativeCallEngine {
 
     for (const call of this.calls.values()) {
       const refTs = call.acceptedAt || call.initiatedAt;
-      const cMonth = getMonthKey(refTs);
       const live = call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING;
       // A call in progress counts while it runs, not only when it ends. Summing the finished
       // duration meant a live call read as nothing against the daily limit and the monthly budget
@@ -523,16 +528,22 @@ export class AuthoritativeCallEngine {
         activeCallsCount++;
       }
 
-      if (cMonth === monthKey) {
-        monthlyCost += callCost;
-        monthlyTotalMinutes += durMin;
+      // Where the call's minutes ended, so the month and the day can each take their share of a
+      // call that spans a boundary instead of one of them claiming all of it.
+      const windowEndMs = live ? nowMs : refTs + (call.connectedDurationSeconds || 0) * 1000;
+      const monthOverlapMs = Math.max(0, Math.min(windowEndMs, monthEndMs) - Math.max(refTs, monthStartMs));
+      const monthMin = durMin > 0 ? Math.min(durMin, monthOverlapMs / 60000) : 0;
+      if (monthMin > 0) {
+        const monthCost = durMin > 0 ? callCost * (monthMin / durMin) : 0;
+        monthlyCost += monthCost;
+        monthlyTotalMinutes += monthMin;
         if (call.callType === CALL_TYPES.VIDEO) {
-          monthlyVideoMinutes += durMin;
+          monthlyVideoMinutes += monthMin;
         }
         for (const [uid, uname] of [[call.callerId, call.callerName], [call.calleeId, call.calleeName]]) {
           const prev = userMonthlyStats.get(uid) || { userId: uid, userName: uname, totalMinutes: 0, estimatedCost: 0, callCount: 0 };
-          prev.totalMinutes += durMin;
-          prev.estimatedCost += callCost / 2;
+          prev.totalMinutes += monthMin;
+          prev.estimatedCost += monthCost / 2;
           if (call.status === CALL_STATUS.ENDED || call.status === CALL_STATUS.ACTIVE) {
             prev.callCount += 1;
           }
@@ -545,7 +556,6 @@ export class AuthoritativeCallEngine {
       // on the acceptance day put all 40 in yesterday, so the daily limit and the video limit both
       // read zero just after midnight while the call kept billing. Every governor reads these maps,
       // so the overlap is computed once, here.
-      const windowEndMs = live ? nowMs : refTs + (call.connectedDurationSeconds || 0) * 1000;
       const overlapMs = Math.max(0, Math.min(windowEndMs, todayStartMs + 86400000) - Math.max(refTs, todayStartMs));
       const todayMin = durMin > 0 ? Math.min(durMin, overlapMs / 60000) : 0;
       if (todayMin > 0) {
