@@ -624,20 +624,21 @@ test('--fix says "deleted N lines" when the branch removed lines above the citat
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), 'The rule lives in `doTheThing` (`src/thing.js:7`).\n');
 });
 
-test('--fix does not claim every range was left to a human when its own resolver moved one', () => {
-  // Plain mode has no diff, and the resolver still moves a range when the symbol resolves to one
-  // line. The summary has to say so: a tool whose summary contradicts what it just did is the defect
-  // this whole pass exists to catch.
+test('--fix refuses a range instead of inventing its end from one matching line', () => {
+  // This used to pass by moving the range: `src/thing.js:1-2` with the symbol on line 10 was written
+  // as `:10-11`, and the second line was invented on the strength of a single match. The resolver
+  // knows the line the symbol is on, not where the block the row describes ends, so the plain route
+  // now refuses a range for the same reason the --base route does.
   const root = fixture({
     baseline: '# empty\n',
     docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:1-2`).\n' },
     files: { 'src/thing.js': `${THING}// tail\n` }
   });
   const { code, stderr } = run(root, ['--fix']);
-  assert.equal(code, 0, stderr);
-  assert.match(stderr, /1 of the repairs moved a range by the symbol resolver/);
-  assert.match(stderr, /without --base there is no diff to follow/);
-  assert.doesNotMatch(stderr, /every range was left to a human/);
+  assert.equal(code, 1, stderr);
+  assert.match(stderr, /not repaired: the row cites a range \(src\/thing\.js:1-2\) and one matching line cannot say where the range ends/);
+  assert.match(stderr, /0 of the repairs moved a range by the symbol resolver/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), 'The rule lives in `doTheThing` (`src/thing.js:1-2`).\n', 'the doc is untouched');
 });
 
 // An unlocatable citation used to fail the gate but never reach the failure list `--fix` iterates,

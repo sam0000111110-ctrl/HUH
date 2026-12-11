@@ -1226,6 +1226,17 @@ if (process.argv.includes('--fix')) {
         refused.push({ failure, why: `${failure.file} carries ${failure.wanted.join(', ')} on ${candidates.length} lines (${candidates.slice(0, 5).join(', ')}${candidates.length > 5 ? ', ...' : ''}) - a repair has to be one address, not a choice` });
         continue;
       }
+      // A range is two facts and the resolver knows one of them: it finds the line the symbol is on,
+      // not where the block the row describes ends. Writing `:10-11` from a single match invents the
+      // second line, which is the same guess the --base route refuses to make, so a range is left to
+      // a human on this route too. Single-line repairs are unaffected.
+      if (failure.end > failure.start) {
+        refused.push({
+          failure,
+          why: `the row cites a range (${failure.cited}) and one matching line cannot say where the range ends - the symbol is at ${failure.file}:${candidates[0]}, and the extent is the row's to re-derive`
+        });
+        continue;
+      }
       const newStart = candidates[0];
       const span = failure.end - failure.start;
       const newEnd = newStart + span;
