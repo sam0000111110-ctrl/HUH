@@ -18,6 +18,7 @@ import { MODERATION_STATUS } from './moderationService.js';
 import { deleteStorageObject } from './paidMediaTakedown.js';
 import { cascadeConfirmedChatMediaViolation } from './chatMediaViolation.js';
 import { DEVSTORAGE_SCOPE, PAID_MEDIA_PREFIX, paidTierObjectPath } from './paidMediaDelivery.js';
+import { isVideoDoc, hasVideoRenditionTiers } from './paidVideo.js';
 import { signStorageUrl } from './signedMediaUrl.js';
 
 export const CLEARANCE_COLLECTION = 'media_cleared';
@@ -25,7 +26,9 @@ export const CLEARANCE_COLLECTION = 'media_cleared';
 export const CHAT_MEDIA_REFUSAL_MESSAGES = {
   CHAT_MEDIA_MODERATION_BLOCKED: 'لم يُنشر المحتوى وحُذف، لأنه لم يجتز الفحص الآلي. جرّب رفع صورة أخرى.',
   CHAT_MEDIA_MODERATION_UNAVAILABLE:
-    'تعذّر فحص المحتوى الآن، فلم يُتِح للبيع. سيُراجع المحتوى، ولا حاجة لرفعه مرة أخرى.'
+    'تعذّر فحص المحتوى الآن، فلم يُتِح للبيع. سيُراجع المحتوى، ولا حاجة لرفعه مرة أخرى.',
+  CHAT_MEDIA_VIDEO_NOT_SCORED:
+    'الفيديو المدفوع لا يخضع للفحص الآلي، فلا يمكن عرضه للبيع وقت تشغيل فحص المحتوى.'
 };
 
 /** The chat and message a queue row came from, as `sampleContext` wrote them at upload. */
@@ -248,6 +251,16 @@ export async function verifyChatMediaUpload({
   // blocked verdict, deletes it, so it has to be the seller's own object for this message first.
   if (!paidTierObjectPath({ chatId: id, senderUid: String(sellerUid || fields.senderId || ''), messageId: msg, objectPath })) {
     return { cleared: false, code: 'CHAT_MEDIA_INVALID_PATH', status: 400, ...base, reason: 'BAD_SHAPE' };
+  }
+  // A video is never scored, and nothing used to say so. The provider scores one image; a client that
+  // asked anyway had an mp4 fetched as a picture, got a verdict on bytes it could not interpret, and
+  // was handed a clearance document that then made the video sellable. A clearance has to mean "these
+  // bytes were scored", so a video cannot have one: refused here, before a URL is signed or a sample
+  // is billed. The unlock refuses a video before it ever looks for a clearance, so this is the second
+  // of the two places that would have to agree, and they do.
+  if (isVideoDoc(fields) ||
+    hasVideoRenditionTiers({ tiers: fields.mediaTierPaths, chatId: id, sellerUid: String(sellerUid || fields.senderId || ''), messageId: msg })) {
+    return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_NOT_SCORED' };
   }
   if (!signer || !bucket) {
     return { cleared: false, code: 'CHAT_MEDIA_SIGNER_UNAVAILABLE', status: 503, ...base, reason: 'NO_SIGNER' };

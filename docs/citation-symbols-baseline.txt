@@ -28,7 +28,6 @@ docs/FINDINGS_INDEX.md|CallRecoveryLadder.kt:14-26|RECOVERY_EXHAUSTED
 docs/FINDINGS_INDEX.md|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:279-285|refused
 docs/FINDINGS_INDEX.md|backend/src/authMiddleware.js:49-50|refused
 docs/FINDINGS_INDEX.md|backend/src/authMiddleware.js:73-76|refused
-docs/FINDINGS_INDEX.md|backend/src/chatMediaClearance.js:53|NO_CHAT_CONTEXT
 docs/FINDINGS_INDEX.md|backend/src/imageNormalise.js:27|refused
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:11625|refused
 docs/FINDINGS_INDEX.md|backend/src/ledgerStore.js:3999|refused
