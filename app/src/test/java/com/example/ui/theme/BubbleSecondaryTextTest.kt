@@ -57,13 +57,24 @@ class BubbleSecondaryTextTest {
   }
 
   @Test
-  fun `the current look is kept wherever it already clears AA`() {
-    // On a white bubble black ink at 0.45 is 6.27:1, so nothing about the look has to change.
-    val chosen = BubbleSecondaryText.on(Color.White)
-    assertEquals(BubbleSecondaryText.PREFERRED_ALPHA, chosen.alpha, 0.001f)
-    assertEquals(0f, chosen.red, 0.001f)
-    assertEquals(0f, chosen.green, 0.001f)
-    assertEquals(0f, chosen.blue, 0.001f)
+  fun `45 percent clears AA on no background at all, which is why every bubble moves`() {
+    // The best any background can do for the old constant: white at 45% over a pure black bubble is
+    // 4.41:1, and black at 45% over a pure white one is 3.35:1. So it cannot pass anywhere, every
+    // bubble takes at least one step, and the smallest change this makes is 0.50.
+    assertTrue(contrastOf(Color.White.copy(alpha = 0.45f), Color.Black) < BubbleSecondaryText.MIN_CONTRAST)
+    assertTrue(contrastOf(Color.Black.copy(alpha = 0.45f), Color.White) < BubbleSecondaryText.MIN_CONTRAST)
+    for (r in 0..255 step 51) {
+      for (g in 0..255 step 51) {
+        for (b in 0..255 step 51) {
+          val bubble = Color(red = r / 255f, green = g / 255f, blue = b / 255f)
+          val chosen = BubbleSecondaryText.on(bubble)
+          assertTrue(
+            "bubble rgb($r,$g,$b) kept 45% at ${chosen.alpha}",
+            chosen.alpha > BubbleSecondaryText.PREFERRED_ALPHA
+          )
+        }
+      }
+    }
   }
 
   @Test

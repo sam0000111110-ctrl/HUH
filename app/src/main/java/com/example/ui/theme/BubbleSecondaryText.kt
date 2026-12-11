@@ -29,8 +29,11 @@ import androidx.compose.ui.graphics.luminance
  *
  * Black or white always clears AA: for any background the better of the two is at least 4.58:1, the
  * worst case sitting where the background's luminance is sqrt(0.0525) - 0.05, so no bubble colour can
- * defeat this. The current look is kept wherever it already passes, and the alpha is raised in
- * [ALPHA_STEP] steps until it does, so the line stays secondary instead of becoming a second primary.
+ * defeat this. The preferred alpha is tried first, so the change is only as large as AA needs. It turns
+ * out to clear nowhere - 4.41:1 is the best any background can do for white at 45%, over pure black, and
+ * black at 45% over pure white is 3.35:1 - so every bubble moves at least one step, and the alpha is
+ * raised in [ALPHA_STEP] steps from there so the line stays secondary instead of becoming a second
+ * primary.
  *
  * Callers in `ui/screens` use the qualified name on purpose: `PrivateChatMessageBubble.kt` is cited by
  * line number in docs, and an import there would move every address below it.
