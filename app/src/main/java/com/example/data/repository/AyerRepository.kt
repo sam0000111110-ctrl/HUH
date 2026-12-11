@@ -691,7 +691,7 @@ open class AyerRepository(
                 age = remoteDoc.age,
                 country = remoteDoc.country,
                 countryCode = remoteDoc.countryCode,
-                gender = remoteDoc.gender,
+                gender = remoteDoc.gender.orEmpty(),
                 pointsBalance = remoteDoc.pointsBalance,
                 totalAccumulatedPoints = remoteDoc.totalAccumulatedPoints,
                 totalPointsSpent = remoteDoc.totalPointsSpent,
@@ -831,7 +831,9 @@ open class AyerRepository(
                 bio = doc.bio.ifBlank { current.bio },
                 country = doc.country.ifBlank { current.country },
                 countryCode = doc.countryCode.ifBlank { current.countryCode },
-                gender = doc.gender.ifBlank { current.gender },
+                // Absent keeps the row, an explicit blank is the clear landing. Reading a blank as
+                // "no news" is what kept a withdrawn gender alive on every other device.
+                gender = doc.gender ?: current.gender,
                 age = if (doc.age > 0) doc.age else current.age,
                 dob = doc.dob ?: current.dob,
                 acceptedTermsAt = doc.acceptedTermsAt?.toDate()?.time ?: current.acceptedTermsAt,
