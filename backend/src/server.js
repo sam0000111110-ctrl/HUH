@@ -3362,7 +3362,7 @@ export function createCallServer({
         if (!effectiveUser.isAdmin || effectiveUser.adminRole === 'NONE') {
           return sendJson(res, 403, { error: 'FORBIDDEN_ADMIN', message: 'صلاحية الإدارة مطلوبة' });
         }
-        if (await handleAdminPermissionRoutes({ res, method, pathname, effectiveUser, ledger: activeLedger, sendJson })) return;
+        if (await handleAdminPermissionRoutes({ req, res, method, pathname, effectiveUser, ledger: activeLedger, sendJson, readJsonBody, env })) return;
         if (method === 'GET' && pathname === '/api/admin/live-hosts') {
           // The picker shows who is live and how many are watching, so it takes the stream-action
           // permission rather than the bare admin gate: an agency manager is a customer-side

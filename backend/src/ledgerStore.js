@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { resolveVerifiedContact } from './contactVerification.js'; import { normalizeAdminRole } from './authMiddleware.js'; // one line on purpose: a line of its own shifts every doc citation below it, and this file is cited by address
+import { resolveVerifiedContact } from './contactVerification.js'; import { normalizeAdminRole } from './authMiddleware.js'; import { ADMIN_PERMISSIONS as ADMIN_PERMISSION_NAMES, SUPER_ADMIN_EXCLUDED_PERMISSIONS, normalizeAdminPermissions, resolveAdminPermissions } from './authMiddleware.js'; const ADMIN_ROLES_WRITE_PERMISSION_NAME = ADMIN_PERMISSION_NAMES.ADMIN_ROLES_WRITE; // one line on purpose: a line of its own shifts every doc citation below it, and this file is cited by address
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12812,3 +12812,146 @@ function ageCooldownSentence(remainingMs) {
 function ageRateLimitedSentence(remainingMs) {
   return `تم تكرار محاولات التحقق من العمر. يمكنك المحاولة مرة أخرى بعد ${formatAgeWaitPhrase(remainingMs)}.`;
 }
+
+// ---------------------------------------------------------------------------
+// Per-admin permission grants (admin panel, phase 2).
+//
+// Defined here, after the last line any doc cites, rather than beside the role methods they belong
+// with: this file is cited by line number in 83 places in docs/, and a method inserted next to its
+// neighbours moves every citation below it. The behaviour is what the role methods would have done.
+//
+// The store owns the one refusal that needs the whole user set - the last holder of a permission
+// cannot lose it - because that is a question about everyone else, not about the target.
+// ---------------------------------------------------------------------------
+
+const grantKey = (uid) => String(uid || '').trim();
+
+// The store validates as strictly as the route does, because a direct caller is one more caller: a
+// list with an unknown name in it used to normalise to [] and empty the target's grants, which is the
+// silent narrowing this whole pass exists to catch, one layer below where it was first fixed.
+function assertGrantList(permissions) {
+  if (!Array.isArray(permissions)) {
+    throw new CallEngineError('INVALID_PERMISSIONS', 'قائمة الصلاحيات مطلوبة', 400);
+  }
+  const known = new Set(Object.values(ADMIN_PERMISSION_NAMES));
+  const unknown = permissions
+    .map((entry) => String(entry || '').trim().toUpperCase())
+    .filter((entry) => entry && !known.has(entry));
+  if (unknown.length > 0) {
+    throw new CallEngineError('UNKNOWN_PERMISSION', `صلاحيات غير معروفة: ${unknown.join(', ')}`, 400, { permissions: unknown });
+  }
+  return normalizeAdminPermissions(permissions) || [];
+}
+
+function holdersOfPermission(users, permission) {
+  const holders = [];
+  for (const user of users.values()) {
+    if (!user || !user.adminRole || user.adminRole === 'NONE') continue;
+    if (user.uid === PLATFORM_TREASURY_UID) continue;
+    const held = Array.isArray(user.adminPermissions)
+      ? user.adminPermissions.map((entry) => String(entry || '').toUpperCase())
+      : null;
+    // The super admin's set is implicit, so a row with no stored list still holds everything except
+    // the IBAN. Reading it through the same rule the checks use keeps the count honest.
+    const implicitSuper = user.adminRole === 'SUPER_ADMIN' && !SUPER_ADMIN_EXCLUDED_PERMISSIONS.includes(permission);
+    if (implicitSuper || (held && held.includes(permission))) holders.push(user.uid);
+  }
+  return holders;
+}
+
+MemoryLedgerStore.prototype.adminSetUserPermissions = function adminSetUserPermissions({
+  reviewerUid,
+  targetUid,
+  permissions,
+  approvedBy = null
+}) {
+  return this._withLock(() => {
+    // Validated inside the lock so a bad list is a rejection, like every other refusal here.
+    const next = assertGrantList(permissions);
+    const uid = grantKey(targetUid);
+    const user = this.users.get(uid);
+    if (!user) throw new CallEngineError('USER_NOT_FOUND', 'المستخدم غير موجود', 404);
+    const before = this._publicUser(user).adminPermissions || null;
+    const role = String(user.adminRole || 'NONE');
+    // A role that holds nothing has no grants to edit: a stored list beside NONE would read as a
+    // grant that does nothing, and the next reader would have to know that to understand the row.
+    if (role === 'NONE') {
+      throw new CallEngineError('NOT_AN_ADMIN', 'الحساب ليس إداريًا: عيّن دورًا أولًا.', 409);
+    }
+    const losingAdminRolesWrite = ADMIN_ROLES_WRITE_PERMISSION_NAME
+      && !next.includes(ADMIN_ROLES_WRITE_PERMISSION_NAME)
+      && holdersOfPermission(this.users, ADMIN_ROLES_WRITE_PERMISSION_NAME).includes(uid);
+    if (losingAdminRolesWrite) {
+      const others = holdersOfPermission(this.users, ADMIN_ROLES_WRITE_PERMISSION_NAME).filter((holder) => holder !== uid);
+      if (others.length === 0) {
+        throw new CallEngineError(
+          'LAST_PERMISSION_HOLDER_REFUSED',
+          'لا يمكن إزالة صلاحية إدارة الأدوار عن آخر حساب يحملها: امنحها لحساب آخر أولًا.',
+          409
+        );
+      }
+    }
+    user.adminPermissions = next;
+    user.updatedAtMs = this.now();
+    this.auditLogs.unshift({
+      id: this.auditLogs.length + 1,
+      action: 'ADMIN_PERMISSIONS_CHANGED',
+      actorUid: grantKey(reviewerUid),
+      targetId: uid,
+      // `approvedBy` is the uid the caller named for the two-person check, recorded so the gap between
+      // "a second holder exists" and "a second holder approved" is visible in the trail.
+      details: { previous: before, next, adminRole: role, approvedBy: approvedBy || null },
+      createdAtMs: this.now()
+    });
+    return { user: this._publicUser(user), previous: before, next };
+  });
+};
+
+PostgresLedgerStore.prototype.adminSetUserPermissions = async function adminSetUserPermissions({
+  reviewerUid,
+  targetUid,
+  permissions,
+  approvedBy = null
+}) {
+  const uid = grantKey(targetUid);
+  const next = assertGrantList(permissions);
+  return this._withTx(async (c) => {
+    const found = await c.query('SELECT * FROM users WHERE uid = $1', [uid]);
+    if (!found.rows[0]) throw new CallEngineError('USER_NOT_FOUND', 'المستخدم غير موجود', 404);
+    const target = this._mapUser(found.rows[0]);
+    if (!target.adminRole || target.adminRole === 'NONE') {
+      throw new CallEngineError('NOT_AN_ADMIN', 'الحساب ليس إداريًا: عيّن دورًا أولًا.', 409);
+    }
+    const previous = target.adminPermissions || null;
+    // The gate is the RESOLVED set, not the stored list: a super admin with no stored list holds
+    // ADMIN_ROLES_WRITE implicitly, and gating on `previous` skipped the count for exactly him.
+    const targetResolved = resolveAdminPermissions(target);
+    if (ADMIN_ROLES_WRITE_PERMISSION_NAME && !next.includes(ADMIN_ROLES_WRITE_PERMISSION_NAME)
+      && targetResolved.includes(ADMIN_ROLES_WRITE_PERMISSION_NAME)) {
+      // Counted in SQL rather than in memory: the holders are rows, and the treasury is a system row
+      // with no sign-in, so it can never be the admin that is left (same rule as LAST_ADMIN_REFUSED).
+      const others = await c.query(
+        `SELECT count(*)::int AS n FROM users
+         WHERE uid <> $1 AND uid <> $2 AND COALESCE(admin_role, 'NONE') <> 'NONE'
+           AND (COALESCE(admin_role, 'NONE') = 'SUPER_ADMIN' OR $3 = ANY(COALESCE(admin_permissions, '{}')))`,
+        [uid, PLATFORM_TREASURY_UID, ADMIN_ROLES_WRITE_PERMISSION_NAME]
+      );
+      if (Number(others.rows[0]?.n || 0) === 0) {
+        throw new CallEngineError(
+          'LAST_PERMISSION_HOLDER_REFUSED',
+          'لا يمكن إزالة صلاحية إدارة الأدوار عن آخر حساب يحملها: امنحها لحساب آخر أولًا.',
+          409
+        );
+      }
+    }
+    const res = await c.query(
+      'UPDATE users SET admin_permissions = $2, updated_at = NOW() WHERE uid = $1 RETURNING *',
+      [uid, next]
+    );
+    await c.query(
+      `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'ADMIN_PERMISSIONS_CHANGED',$2,$3)`,
+      [grantKey(reviewerUid), uid, JSON.stringify({ previous, next, adminRole: target.adminRole, approvedBy: approvedBy || null })]
+    );
+    return { user: this._mapUser(res.rows[0]), previous, next };
+  });
+};
