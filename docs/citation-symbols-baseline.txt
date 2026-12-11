@@ -43,12 +43,7 @@ docs/FINDINGS_INDEX.md|ui/AyerViewModel.kt:887|CallGovernanceManager
 docs/FINDINGS_INDEX.md|ui/screens/AgenciesScreen.kt:1351-1352|refused
 docs/account-deletion.md|:4976|refused
 docs/account-deletion.md|backend/src/server.js:4973|refused
-docs/legal/evidence-notes.md|:147|VisionSafeSearchProvider
 docs/legal/evidence-notes.md|:170|refused
-docs/legal/evidence-notes.md|:2051|assertUserCanOperate
-docs/legal/evidence-notes.md|:220|SightengineProvider
-docs/legal/evidence-notes.md|:346|resolveModerationProvider
-docs/legal/evidence-notes.md|:6|BOOST_DURATION_MS
 docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:643|refused
 docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:73-76|refused
 docs/legal/evidence-notes.md|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:823-836|refused
