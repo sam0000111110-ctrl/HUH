@@ -97,12 +97,24 @@ class NotificationIdentityTest {
         assertEquals("the second alert replaced the first", 2, posted().size)
     }
 
+    /**
+     * The file with its comments removed.
+     *
+     * The two files this guard reads keep the old expression in their comments on purpose: those
+     * comments are the record of why the change exists. A substring check over the whole file was
+     * tripped by them, so the check reads the code only - a comment cannot satisfy a guard, and it
+     * cannot break one either.
+     */
+    private fun codeOnly(source: String): String =
+        source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("//[^\n]*"), "")
+
     @Test
     fun `nothing derives a notification id from the clock any more`() {
         // The behaviour above is pinned where it can be run; this is the guard that the two call
         // sites which used the clock expression now use the allocator, because a push handler is not
         // reachable from a unit test.
-        val fcm = source("src/main/java/com/example/fcm/AyerFirebaseMessagingService.kt")
+        val fcm = codeOnly(source("src/main/java/com/example/fcm/AyerFirebaseMessagingService.kt"))
         assertTrue(
             "a push still builds its notification id from the clock",
             !fcm.contains("% 10000")
@@ -111,7 +123,7 @@ class NotificationIdentityTest {
             "the push handler does not use the shared allocator",
             fcm.contains("AyerNotificationManager.nextSystemNotificationId()")
         )
-        val manager = source("src/main/java/com/example/util/AyerNotificationManager.kt")
+        val manager = codeOnly(source("src/main/java/com/example/util/AyerNotificationManager.kt"))
         assertTrue(
             "the manager still derives a notification id from the clock",
             !manager.contains("% 10000")

@@ -112,9 +112,19 @@ class CallHangupAfterClearTest {
         // was launched on the cancelled scope and this row stayed unfinalized.
         store.clear()
         viewModel.endCallSession(reason = "HANGUP_FROM_NOTIFICATION")
-        advanceUntilIdle()
 
-        val record = db.callDao().getCallById(callId)
+        // finalizeCall reaches Room on the DAO's own executor, so the dispatch and the row write are
+        // two steps: drain the test dispatcher, give the write a moment, and repeat until the record
+        // says what it should. The bound is a bound, not a wait.
+        var record: CallRecordEntity? = null
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            advanceUntilIdle()
+            record = db.callDao().getCallById(callId)
+            if (record?.finalized == true) break
+            Thread.sleep(25)
+        }
+
         assertTrue("the call record is gone", record != null)
         assertTrue(
             "the end never reached finalizeCall: the hangup was dispatched on a scope the clear had " +
