@@ -89,7 +89,7 @@ Every feature below ships off, and the answers above assume they stay off for th
 
 | Feature | Default | What changes in this form |
 |---|---|---|
-| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number (`backend/src/server.js:1769-1789`) |
+| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number (`backend/src/server.js:1770-1789`) |
 | Paid media (`PAID_MEDIA_ENABLED`) | off | Photos and Videos rows become Required for sellers, and Videos for buyers |
 | Paid video (`PAID_VIDEO_ENABLED`) | off | as above |
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |
@@ -116,7 +116,7 @@ Precise or approximate location (no location permission in `app/src/main/Android
 
 - **Target audience**: 18 and over. Do not opt into child-directed or mixed audiences.
 - **Ads**: none.
-- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1858` and `:1988`), moderators act on reports (`backend/src/server.js:3916`), and live streams are checked automatically (`backend/src/server.js:2060`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
+- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1858` and `:1988`), moderators act on reports (`backend/src/server.js:3975`), and live streams are checked automatically (`backend/src/server.js:2092`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
 - **Financial features**: coins bought through Google Play and an optional subscription, both off unless switched on. No withdrawals, no loans, no crypto.
 - **Gambling**: none. Coins buy features and gifts; nothing in the app is decided by chance.
 - **Permissions and foreground services**: see `PLAY_CONSOLE_FACTS.md` and `content-rating-and-declarations.md`.
