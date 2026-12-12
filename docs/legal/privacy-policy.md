@@ -29,7 +29,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 | Reports and blocks you make, and reports other people make about you | You and other users | Safety and moderation |
 | Message text you ask us to translate | You, when you tap translate on a message, and the messages in a match chat while automatic translation is on. Automatic translation is on by default in match chats and can be switched off in the app | Show you the translation |
 | Push token and notification content | Your device and Google's notification service | Deliver call and message alerts. A message alert carries a short preview of the message |
-| A hashed device identifier and an app-integrity token | Your device | Limit the free daily reward to one per device, stop a device that failed the 18+ check from trying again, and block automated abuse |
+| A hashed device identifier and an app-integrity token | Your device | Limit the free daily reward to one per device, and block automated abuse |
 | Crash reports and diagnostics | Release builds only | Find and fix crashes |
 | Network address (IP) | Your connection to our servers | Rate limiting, security, and server access logs |
 
@@ -109,7 +109,7 @@ You can see and edit your profile, hide your profile, choose who may message you
 
 ## 10. Children
 
-HUH is for adults. We ask for your date of birth, refuse anyone under 18, and record on the device that it failed the check so the same device cannot simply try again with a different date. We do not ask for an ID document. A date of birth someone types is a declaration, not proof, so we also depend on reports, blocks and bans. If we learn that an account belongs to a child, we close it.
+HUH is for adults. We ask for your date of birth and refuse anyone under 18. We do not ask for an ID document. A date of birth someone types is a declaration, not proof, so we also depend on reports, blocks and bans. If we learn that an account belongs to a child, we close it.
 
 ## 11. Changes
 

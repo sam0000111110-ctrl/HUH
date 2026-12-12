@@ -43,7 +43,6 @@ Your sign-in record is deleted, and any session still open stops working. Nothin
 | A stream chat that is under an open report | It is evidence | Until the report closes |
 | Paid images another person already bought | It is their purchase | Stays with the buyer |
 | The emptied account record itself, which our reports, moderation records and payout rows point at | So those records still resolve | No fixed period. It holds the account's status, its role and the decisions taken about it, and no name, photo, contact details or date of birth |
-| A record that a device failed the 18+ check | So the same device cannot try again | `[[OWNER DECISION: the software sets no period. Decide one.]]` |
 | Backups of our database | Recovery | Up to 14 days |
 
 Apart from the emptied account record, the backup is the only place a deleted record can still exist, and only until those 14 days pass.

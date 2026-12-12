@@ -107,7 +107,7 @@
 
 ### نقاط النهاية والعقود الجديدة/المحدثة
 1. **التحقق من العمر +18 وقفل القاصرين وجسر Firebase Auth (B1):**
-   - **محدث `POST /api/age-verification/submit`:** يقبل ترويسة `X-Device-Id` (مجزأة بـ SHA-256)، ويحسب العمر على الخادم بتقويم UTC. عند وجود عمر `< 18` سنة يرفض الخادم الطلب بـ `403 UNDERAGE_LOCKED`، ويُثبّت `underage_locked = true` و`age_verification_status = 'REJECTED_UNDERAGE'` على الحساب وبصمة الجهاز (`underage_device_locks`)، كما يثبّت custom claim عبر Firebase Admin Bridge (`underageLocked: true`) ويوقف أي توثيق لاحق.
+   - **محدث `POST /api/age-verification/submit`:** يحسب العمر على الخادم بتقويم UTC. عند وجود عمر `< 18` سنة يرفض الخادم الطلب بـ `403 UNDERAGE_LOCKED`، ويُثبّت `underage_locked = true` و`age_verification_status = 'REJECTED_UNDERAGE'` على الحساب، كما يثبّت custom claim عبر Firebase Admin Bridge (`underageLocked: true`) ويوقف أي توثيق لاحق.
    - **منطق الاعتماد للبالغين (`>= 18`):** يعتمد الحالة `APPROVED` فوراً ما لم يُفعَّل `AGE_VERIFICATION_MANUAL_REVIEW=true`.
    - **إلزامية Auth Middleware:** عند دخول مستخدم مقفول القاصرين أو محظور أو موقوف تُرفض مسارات التطبيق بـ `403 UNDERAGE_FORBIDDEN` أو `403 ACCOUNT_BANNED` أو `403 ACCOUNT_SUSPENDED` وتُمسح جلساته النشطة.
 
