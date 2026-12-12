@@ -113,12 +113,22 @@ test('old ended-call billing retries hydrate outside the 2,000-call history wind
 });
 
 test('a month older than the boot window still counts, as compact usage rows', { skip: skipMonth }, async () => {
+  // The contract, stated so the fixture cannot assert something the load never promised: the payload
+  // query is live calls + the boot window + billing retries, plus the newest CALL_BOOT_HISTORY_LIMIT
+  // rows for the history view whatever their age (that branch predates this change and is what the
+  // dashboard lists). So the split is exercised by putting the history limit below the row count:
+  // five rows arrive as payloads because they are the newest five, and the other twenty-five arrive
+  // as compact usage rows. Both halves are counted by the caps.
   const pool = new pg.Pool({ connectionString: URL, max: 1 });
   try {
-    const store = new PostgresCallStore({ pool, env: { CALL_BOOT_WINDOW_HOURS: '24', CALL_BOOT_MAX_ROWS: '100' } });
+    const store = new PostgresCallStore({
+      pool,
+      env: { CALL_BOOT_WINDOW_HOURS: '24', CALL_BOOT_MAX_ROWS: '100', CALL_BOOT_HISTORY_LIMIT: '5' }
+    });
     await store.init();
     await pool.query(`DELETE FROM call_sessions WHERE call_id LIKE 'hydage%'`);
-    // 30 finished calls, three days old: inside the month, outside the 24-hour boot window.
+    // 30 finished calls, three days old: inside the month, outside the 24-hour boot window, each with
+    // its own updated_at so "the newest five" is a definite five rather than any five.
     await pool.query(
       `INSERT INTO call_sessions (call_id, room_name, caller_id, callee_id, call_type, status, payload_json, updated_at)
        SELECT 'hydage' || g, 'roomage' || g, 'u1', 'u2', 'AUDIO', 'ENDED',
@@ -129,15 +139,20 @@ test('a month older than the boot window still counts, as compact usage rows', {
                 'acceptedAt', (extract(epoch from ($1::timestamptz - (3 || ' days')::interval)) * 1000)::bigint,
                 'connectedDurationSeconds', 60, 'estimatedCost', $2::float8,
                 'currencyCode', 'EGP', 'finalized', true),
-              $1::timestamptz - (3 || ' days')::interval
+              $1::timestamptz - (3 || ' days')::interval - (g || ' minutes')::interval
          FROM generate_series(1, 30) g`,
       [new Date(NOW), COST_PER_CALL]
     );
     const loaded = await store.loadState();
-    const inCalls = loaded.calls.filter((c) => String(c.callId).startsWith('hydage')).length;
-    const inUsage = loaded.usageRows.filter((r) => String(r.callId).startsWith('hydage')).length;
-    assert.equal(inCalls, 0, 'the payloads stay out of memory');
-    assert.equal(inUsage, 30, 'and the month is still fully counted');
+    const inCalls = loaded.calls.filter((c) => String(c.callId).startsWith('hydage'));
+    const inUsage = loaded.usageRows.filter((r) => String(r.callId).startsWith('hydage'));
+    assert.equal(inCalls.length, 5, 'the newest five arrive as payloads, for the history view');
+    assert.equal(inUsage.length, 25, 'and the other twenty-five arrive as compact usage rows');
+    assert.equal(
+      new Set([...inCalls.map((c) => c.callId), ...inUsage.map((r) => r.callId)]).size,
+      30,
+      'every row of the month is counted exactly once, in one half or the other'
+    );
 
     const engine = new AuthoritativeCallEngine({ nowProvider: () => NOW });
     engine.hydrateState(loaded);
