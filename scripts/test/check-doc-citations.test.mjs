@@ -192,14 +192,55 @@ test('--fix does not invent an address when the named symbol is not in the file 
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
 });
 
-test('--fix refuses a citation whose symbol is on two lines, rather than pick one', () => {
+test('--fix repairs to the declaration when the other line only mentions the symbol', () => {
+  // Two lines carry the name: the declaration at :10 and a call site inside another function. Only
+  // one of them is the statement a row means, so the repair goes there instead of refusing.
   const root = fixture({
     files: { 'src/thing.js': `${THING}export function doTheThingAgain() { doTheThing(); }\n` }
+  });
+  const { code, stdout } = run(root, ['--fix']);
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /docs\/note\.md:1 src\/thing\.js:1 -> src\/thing\.js:10/);
+});
+
+test('--fix refuses when the only line carrying the symbol is a call site, and names it', () => {
+  // The reader's fixture: a row that says the symbol is declared here, and a file whose only mention
+  // of it is `const r = paintWidget(1);`. Repairing to that line produces an address that then passes
+  // the gate, which is the tool laundering a wrong claim into a green one.
+  const root = fixture({
+    docs: { 'note.md': 'The rule is declared at `paintWidget` (`src/thing.js:1`).\n' },
+    files: { 'src/thing.js': '// filler 1\n// filler 2\nconst r = paintWidget(1);\n' }
   });
   const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
   const { code, stderr } = run(root, ['--fix']);
   assert.equal(code, 1);
-  assert.match(stderr, /carries doTheThing on 2 lines/);
+  assert.match(stderr, /mentions it and none declares it/);
+  assert.match(stderr, /src\/thing\.js:3 reads "const r = paintWidget\(1\);"/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix refuses a name that appears only in a trailing comment, which the comment filter does not skip', () => {
+  // COMMENT_LINE only skips a line that begins with a marker, so a trailing comment was a candidate.
+  const root = fixture({
+    docs: { 'note.md': 'The rule is declared at `trailingMarker` (`src/thing.js:1`).\n' },
+    files: { 'src/thing.js': '// filler 1\nconst x = 1; // trailingMarker set by the loader\n' }
+  });
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /mentions it and none declares it/);
+  assert.match(stderr, /trailingMarker set by the loader/);
+  assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
+});
+
+test('--fix refuses when two lines both declare the symbol', () => {
+  const root = fixture({
+    files: { 'src/thing.js': `${THING}export function doTheThing() {}\n` }
+  });
+  const before = fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8');
+  const { code, stderr } = run(root, ['--fix']);
+  assert.equal(code, 1);
+  assert.match(stderr, /declares doTheThing on 2 lines/);
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'note.md'), 'utf8'), before);
 });
 
@@ -523,17 +564,22 @@ function shiftedFixture(doc) {
   return { root, base, git };
 }
 
-test('--fix --base repairs a citation the branch pushed down, where the resolver has two lines to choose from', () => {
+test('--fix --base repairs a citation the branch pushed down, to the same line the plain route finds', () => {
   const { root, base, git } = shiftedFixture('The rule lives in `doTheThing` (`src/thing.js:10`).\n');
   const thing = path.join(root, 'src', 'thing.js');
   fs.writeFileSync(thing, `// inserted 1\n// inserted 2\n// inserted 3\n${fs.readFileSync(thing, 'utf8')}`);
   git('add', '-A');
   git('commit', '-qm', 'insert above the cited line');
 
-  // Without the diff the resolver sees two lines and refuses; that is the case this mode exists for.
+  // Without the diff the resolver finds the declaration in the working tree and repairs to it; the
+  // diff route gets to the same address from the shift instead. Two lines mention the name, and only
+  // one of them declares it, so neither route has to guess.
   const plain = run(root, ['--fix']);
-  assert.equal(plain.code, 1);
-  assert.match(plain.stderr, /carries doTheThing on 2 lines/);
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.match(plain.stdout, /src\/thing\.js:10 -> src\/thing\.js:13/);
+  // The plain run repaired the doc; put the cited line back so the diff route starts from the same
+  // place rather than from a citation that is already right.
+  fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `doTheThing` (`src/thing.js:10`).\n');
 
   const { code, stdout, stderr } = run(root, ['--fix', '--base', base]);
   assert.equal(code, 0, stderr);
