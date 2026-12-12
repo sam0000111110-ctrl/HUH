@@ -18,7 +18,7 @@ import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchas
 import { buildSubscriptionView, subscriptionsEnabled } from './subscriptions.js';
 import { RealtimeBroadcastAndMatchEngine, calculateMatchCost } from './realtimeEngine.js';
 import { buildPricingView } from './pricingCatalog.js';
-import { reconcileLedgerSnapshot } from './reconcileLedger.js';
+import { reconcileLedgerFrom } from './reconcileLedger.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { entitlementClaimsFrom } from './entitlementClaims.js';
 import { ModerationService, MODERATION_STATUS, MODERATION_COVERAGE_REASON, callerSampleTypeFor } from './moderationService.js';
@@ -288,7 +288,9 @@ export function createCallServer({
   const tokenRevocationEnabled = String(env.AUTH_REVOKE_ON_LOGOUT || '').trim().toLowerCase() === 'true';
   const dataFile = env.DATA_FILE || '';
 
-  const roomClient = new LiveKitRoomClient({ livekitUrl, apiKey, apiSecret });
+  // fetchImpl is threaded in so a test can answer the provider without a network, and so the
+  // presence probe below is exercised through the same client the room closer uses.
+  const roomClient = new LiveKitRoomClient({ livekitUrl, apiKey, apiSecret, fetchImpl });
   const adminBridge = firebaseAdminBridge || new FirebaseAdminBridge({ env, fetchImpl });
   const push = pushService || new PushService({ env, bridge: adminBridge, fetchImpl });
   const modService = moderationService || new ModerationService({ env, fetchImpl, provider: moderationProvider });
@@ -299,6 +301,10 @@ export function createCallServer({
     apiSecret,
     coinsPerMinute: env.CALL_MINUTE_COINS !== undefined ? Number(env.CALL_MINUTE_COINS) : 5,
     roomCloser: (roomName) => roomClient.deleteRoom(roomName),
+    // P4-1: the provider's own list of who is in the room, for the sweep that ends a call nobody is
+    // on any more. It is the only presence answer that needs neither a client heartbeat (the app
+    // only sends one when CALL_RELIABILITY_STATE_MACHINE is on, which ships off) nor a webhook.
+    roomPresence: (roomName) => roomClient.listParticipants(roomName),
     ...(nowProvider ? { nowProvider } : {})
   });
 
@@ -613,7 +619,7 @@ export function createCallServer({
         if (!resolvedCallStore) {
           const pgPool = await getPool();
           resolvedCallStore = pgPool
-            ? new PostgresCallStore({ pool: pgPool, ...(nowProvider ? { nowProvider } : {}) })
+            ? new PostgresCallStore({ pool: pgPool, env, ...(nowProvider ? { nowProvider } : {}) })
             : new MemoryCallStore({ dataFile });
         }
         await resolvedCallStore.init();
@@ -703,6 +709,9 @@ export function createCallServer({
     rejoinWindowMs: callReliabilityConfig.stateMachine.rejoinWindowMs,
     zombieTimeoutMs: callReliabilityConfig.stateMachine.zombieTimeoutMs
   });
+  // The abandoned-call thresholds. Not a flag: a call nobody is on any more is ended whatever the
+  // reliability flags say, because the flags are exactly what is off when this matters.
+  callEngine.setAbandonmentPolicy(callReliabilityConfig.abandonment);
   callEngine.setAdmission({
     enabled: callReliabilityConfig.flags.admissionControl,
     maxConcurrentCalls: callReliabilityConfig.admission.maxConcurrentCalls
@@ -3759,7 +3768,21 @@ export function createCallServer({
         // from tests, so drift in production was invisible until a user complained.
         if (method === 'GET' && pathname === '/api/admin/ledger/reconcile') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AUDIT_LOGS_READ);
-          const report = reconcileLedgerSnapshot(await activeLedger.exportReconciliationSnapshot());
+          // P5-05: streamed, and an incomplete pass is not a pass. A statement timeout or a lost
+          // connection used to leave a 200 with no discrepancies on screen, which reads exactly like
+          // a clean ledger. It answers 503 with the reason instead.
+          const report = await reconcileLedgerFrom(activeLedger, {
+            batchSize: Number(env.LEDGER_RECONCILE_BATCH_SIZE || 500)
+          });
+          if (!report.complete) {
+            metrics.inc('ledger_reconciliation_incomplete_total');
+            logger.error('ledger_reconciliation_incomplete', { error: report.error || 'UNKNOWN' });
+            return sendJson(res, 503, {
+              error: 'LEDGER_RECONCILE_INCOMPLETE',
+              message: 'تعذر إكمال مطابقة السجل المالي. هذه ليست نتيجة نظيفة، أعد المحاولة.',
+              detail: report.error || null
+            });
+          }
           if (!report.ok) {
             metrics.inc('ledger_reconciliation_drift_total');
             logger.error('ledger_reconciliation_drift', {
@@ -4897,6 +4920,20 @@ export function createCallServer({
     });
     if (closed.length > 0) {
       await persistCallMutation({ calls: closed });
+      // An abandoned call is money: it was charged until the last moment the server had evidence
+      // anyone was present, and a reviewer answering a charge complaint needs to see why it stopped.
+      for (const ended of closed) {
+        if (ended?.failureReason !== 'ABANDONED_NO_PARTICIPANTS') continue;
+        metrics.inc('huh_calls_ended_abandoned_total');
+        logger.warn('call_ended_abandoned', {
+          callId: ended.callId,
+          callerId: ended.callerId,
+          calleeId: ended.calleeId,
+          billedMinutes: Number(ended.billedMinutes || 0),
+          connectedDurationSeconds: Number(ended.connectedDurationSeconds || 0),
+          endedAt: ended.endedAt ? new Date(ended.endedAt).toISOString() : null
+        });
+      }
     }
     // A broadcast whose host left and did not come back inside the grace window. Nothing to do
     // when `streamHostGrace` is off: the webhook already ended it as the leave arrived.
@@ -5107,7 +5144,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const runLedgerReconcile = async () => {
       try {
         const ledgerForReconcile = await getLedger();
-        const report = reconcileLedgerSnapshot(await ledgerForReconcile.exportReconciliationSnapshot());
+        // Streamed in batches, so a large ledger does not have to fit in memory (P5-05). An
+        // incomplete pass is reported as incomplete and never as a clean ledger: it used to be
+        // caught and logged while the drift metric stayed flat, so "no drift" and "the check did not
+        // finish" looked identical from outside.
+        const report = await reconcileLedgerFrom(ledgerForReconcile, {
+          batchSize: Number(env.LEDGER_RECONCILE_BATCH_SIZE || 500)
+        });
+        if (!report.complete) {
+          metrics.inc('ledger_reconciliation_incomplete_total');
+          logger.error('ledger_reconciliation_incomplete', { error: report.error || 'UNKNOWN' });
+          return;
+        }
         if (!report.ok) {
           metrics.inc('ledger_reconciliation_drift_total');
           logger.error('ledger_reconciliation_drift', {
@@ -5157,6 +5205,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       try {
         const summary = await runRetentionPurgeNow({});
         console.warn(`[ayer-calls-backend] retention purge: ${JSON.stringify(summary)}`);
+        // An account that cannot be deleted is a question for a person: the financial record is kept
+        // and the account is detached from it, or the row is parked. Either way it is not a number to
+        // leave in a log line nobody reads, so it gets its own error line and a metric.
+        if (Number(summary?.parked || 0) > 0) {
+          metrics.inc('huh_retention_accounts_parked_total', Number(summary.parked));
+          logger.error('retention_accounts_parked', {
+            parked: Number(summary.parked),
+            accounts: summary.parkedAccounts || []
+          });
+        }
+        if (Number(summary?.anonymisedPayouts || 0) > 0) {
+          metrics.inc('huh_retention_payouts_detached_total', Number(summary.anonymisedPayouts));
+        }
       } catch (err) {
         console.warn(`[ayer-calls-backend] retention purge failed: ${err?.message || 'UNKNOWN'}`);
       }
