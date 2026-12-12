@@ -11,8 +11,9 @@
 		-Server
 	}
 
-	# The backend's own /live endpoint answers 200 when it is up, which is what
-	# scripts/deploy.sh polls after the first deploy.
+	# The backend's own /ready endpoint answers 200 only when the ledger and the call store are
+	# there, which is what scripts/deploy.sh polls after the first deploy. /live answers before
+	# either is touched, so it says nothing about whether the stack can serve a request.
 	reverse_proxy backend:8080
 
 	log {

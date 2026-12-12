@@ -273,7 +273,7 @@ Storage. Firestore عندنا في `me-west1`، فالقريب منه أقل ت�
 **الخطوات:**
 1. خادم VPS ونطاق: وجّه سجل A للنطاق إلى عنوان الخادم، وافتح 80 و443.
 2. انشر: `./scripts/deploy.sh root@<server-ip> <domain>`. السكربت ينسخ الريبو، يولّد الأسرار في
-   `.env` على الخادم، يبني، وينتظر `https://<domain>/live`.
+   `.env` على الخادم، يبني، وينتظر `https://<domain>/ready`.
 3. TLS: Caddy يأخذ الشهادة تلقائياً من Let's Encrypt. لا تحتاج خطوة يدوية.
 4. المراقبة: ضع `METRICS_TOKEN`، واجمع `/metrics` مع الترويسة `x-metrics-token`. قواعد التنبيه في
    `deploy/alerts/huh-alerts.yml` (تعمل مع Prometheus أو أي متوافق معه)، ودليل التعامل
