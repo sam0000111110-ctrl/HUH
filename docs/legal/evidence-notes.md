@@ -42,7 +42,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | Retention job ships off | `backend/src/retentionPurge.js:53` (`dryRun: true`), `:54` (`enabled: false`) |
 | Backups up to 14 days | `deploy/backup.sh:21` (`HUH_BACKUP_KEEP_DAYS:-14`) |
 | Deletion: route and what it removes | `backend/src/server.js:2005` (`DELETE /api/account`), `backend/src/contentRetention.js:34` (streams, calls, unlocks, messages and their media), `backend/src/accountDocuments.js:16` (private settings, blocks, badges, activity, the age declaration), `backend/src/friendCleanup.js:12` (both copies of a friendship), `backend/src/paidMediaRetention.js:16` (inventory, keeping what a buyer paid for) |
-| Deletion: the account row is anonymised, not removed immediately | `backend/src/ledgerStore.js:11764` (`deleteUserAccount`), `:11745` (the `UPDATE users` that blanks the row) |
+| Deletion: the account row is anonymised, not removed immediately | `backend/src/ledgerStore.js:11764` (`deleteUserAccount`), `:11770` (the `UPDATE users` that blanks the row) |
 | Deletion: the profile document is emptied, not removed | `backend/src/profileAnonymize.js:18` (`ANONYMIZED_DISPLAY_NAME`), `:24` (`PROFILE_FIELDS_TO_REMOVE`), called from the deletion route at `backend/src/server.js:2086` |
 | Deletion: what the emptied profile document still holds | `backend/src/server.js:2038-2040` ("the account's status, its role and the decisions taken about it stays"), `backend/src/profileAnonymize.js:48` (the write is a merge, so unnamed fields survive), `backend/src/profileAnonymize.js:52` (`merge: true`) |
 | Deletion: email and date of birth go too, and the SQL row blanks them | `backend/src/profileAnonymize.js:24-31` (`PROFILE_FIELDS_TO_REMOVE` holds the email and the dob), `backend/src/accountDocuments.js:16-21` (`ACCOUNT_SCOPED_SUBCOLLECTIONS` lists the private_settings subcollection, so the identity document is swept with it). The writer that puts the readable email and date of birth there is `savePrivateIdentity` (`app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138`), `backend/src/ledgerStore.js:11770` (`email=''`, `phone_number=''`, `dob=NULL`) |
@@ -73,7 +73,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 |---|---|
 | In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:828-832` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:855` (button label), `:859-861` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
 | What is deleted, what is kept | the deletion rows in the Privacy Policy table above |
-| Other people see "deleted account" | `backend/src/ledgerStore.js:11745` (`display_name='حساب محذوف'`) |
+| Other people see "deleted account" | `backend/src/ledgerStore.js:11770` (`display_name='حساب محذوف'`) |
 | Deletion by email | there is no such inbox yet: `[[PRIVACY EMAIL]]` is an owner fact |
 
 | Users can report a person, a message, a stream or a call | `backend/src/server.js:1891` (`POST /api/reports`), `firestore.rules:646-655` (a report is created by its reporter and can only be read by them or an administrator) |
