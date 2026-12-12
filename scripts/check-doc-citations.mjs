@@ -299,6 +299,16 @@ const FROZEN = new Set([
   'docs/AUDIT_2026-12-06.md',
   'docs/AUDIT_TRANCHES_2026-12-07.md',
   'docs/COVERAGE_2026-12-06.md',
+  // Prompts and a readiness report that were sent to AI Studio, stored under a hash of their text.
+  // Their addresses were true of the tree they describe, editing them would rewrite the record, and
+  // the file name carries the hash of the text they hold. They used to sit in the "outside this rule"
+  // count and be read by nothing; the summary now prints their count and every address in them that
+  // does not resolve, so the number is visible rather than absent.
+  'public/assets/aistudio/AI_Studio_Prompt_Ayer_v2_5a5263c2.md',
+  'public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md',
+  'public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md',
+  'public/assets/aistudio/AI_Studio_Prompt_HUH_v4_a54c9d19.md',
+  'public/assets/aistudio/Ayer_HUH_release_readiness_report_bdb845dd.md'
 ]);
 
 // The row rule carries no ratchet. It used to: `docs/citation-baseline.txt` listed the citations
@@ -550,7 +560,14 @@ function addressIdentity(address) {
   return `${resolvedAddress.error ? address.path : resolvedAddress.file}|${address.start}`;
 }
 
-const docFiles = fs.existsSync(DOCS_DIR) ? docFilesUnder(DOCS_DIR) : [];
+// Every markdown file in the tree, not only the ones under docs/. The rule used to say "markdown
+// under docs/ only" and print how many citations sat outside it, which was honest and still meant 30
+// citations in 10 files were read by nothing. They are read now, by the same rules, and the files
+// that are records rather than maps are named in FROZEN instead of being counted and skipped.
+const docFiles = [
+  ...(fs.existsSync(DOCS_DIR) ? docFilesUnder(DOCS_DIR) : []),
+  ...files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'))
+];
 const problems = [];
 let checked = 0;
 let historical = 0;
@@ -957,7 +974,10 @@ for (const doc of docFiles) {
         auditRecorded.push(`${at} ${cited} (as audited at ${sha})`);
         continue;
       }
-      if (!bare) checked += 1;
+      if (!bare) {
+        checked += 1;
+        if (BASE && WARN_SHIFTS) shiftCandidates.push({ doc, index, rawPath, cited, text: line, start: Number(rawStart), end: Number(rawEnd || rawStart) });
+      }
       const own = subjectFor(line, match.index, match.index + cited.length);
       const ownSubject = own.symbol;
       // A continuation inherits the line's last symbol only when that symbol actually resolves in the
@@ -1149,6 +1169,38 @@ if (CHECK_INVENTORY) {
   for (const [key] of inventoryExpected) if (!inventorySeen.has(key)) inventoryStale += 1;
 }
 
+// What the frozen records say, and how far they have drifted. A frozen file is a record of the tree it
+// was written against, so its citations are not failed here - but a record nobody counts is how five
+// archived prompt files held 29 citations that no rule in this file had ever read.
+for (const doc of [...FROZEN].sort()) {
+  if (!files.includes(doc)) continue;
+  linesOf(doc).forEach((line, index) => {
+    for (const m of line.matchAll(CITATION)) {
+      if (m[1].endsWith('.md')) continue;
+      frozenCitations += 1;
+      const resolvedFrozen = resolve(m[1]);
+      if (resolvedFrozen.error) {
+        frozenDrift += 1;
+        frozenReport.push(`${doc}:${index + 1} \`${m[0]}\`: ${resolvedFrozen.error}`);
+        continue;
+      }
+      const frozenLines = linesOf(resolvedFrozen.file);
+      const last = lastLineOf(frozenLines);
+      const start = Number(m[2]);
+      const end = Number(m[3] || m[2]);
+      if (start > last || end > last) {
+        frozenDrift += 1;
+        frozenReport.push(`${doc}:${index + 1} \`${m[0]}\`: ${resolvedFrozen.file} has ${last} lines`);
+        continue;
+      }
+      if (frozenLines.slice(start - 1, end).join('').trim() === '') {
+        frozenDrift += 1;
+        frozenReport.push(`${doc}:${index + 1} \`${m[0]}\`: ${resolvedFrozen.file}:${start} is blank`);
+      }
+    }
+  });
+}
+
 // The write modes: mechanical, printed, and never an edit to a doc. What they rewrite is the record a
 // person reviews - a moved fingerprint line or a row whose count changed - so accepting drift is a
 // visible diff rather than a quiet pass.
@@ -1187,7 +1239,12 @@ if (WRITE_INVENTORY) {
 if (WRITE_FINGERPRINTS || WRITE_INVENTORY) process.exit(problems.length > 0 ? 1 : 0);
 
 // What this rule does not read, printed so the summary cannot be read as more than it is.
-const outsideDocs = files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'));
+// Markdown outside docs/ is checked by the same rules now, so this is no longer a list of what the
+// run does not read: it is the count of what it gained. The files left out are the frozen records,
+// counted separately below with the addresses in them that no longer resolve.
+const outsideAll = files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'));
+const outsideDocs = outsideAll.filter((f) => !FROZEN.has(f));
+const outsideFrozen = outsideAll.filter((f) => FROZEN.has(f));
 let outsideCitations = 0;
 for (const file of outsideDocs) {
   try {
@@ -1303,6 +1360,61 @@ if (BASE) {
     );
   }
   for (const line of drift) problems.push(line);
+}
+
+// 11. A citation a file moved under, reported and not failed.
+if (BASE && WARN_SHIFTS) {
+  const baseDocCache = new Map();
+  const baseDocLines = (doc) => {
+    if (!baseDocCache.has(doc)) {
+      let out = null;
+      try {
+        out = execFileSync('git', ['show', `${BASE}:${doc}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n');
+      } catch {
+        out = null;
+      }
+      baseDocCache.set(doc, out);
+    }
+    return baseDocCache.get(doc);
+  };
+  for (const candidate of shiftCandidates) {
+    const resolvedCandidate = resolve(candidate.rawPath);
+    if (resolvedCandidate.error) continue;
+    const { shift, inside } = lineMap(resolvedCandidate.file, candidate.start);
+    if (inside || shift === 0) continue;
+    const past = baseDocLines(candidate.doc);
+    if (!past) continue;
+    const { hash } = rowKey(candidate.text);
+    const span = candidate.end > candidate.start ? `${candidate.start}-${candidate.end}` : `${candidate.start}`;
+    const asWritten = `${candidate.rawPath}:${span}`;
+    const sameRow = past.filter((line) => addressCount(line) > 0 && rowKey(line).hash === hash);
+    if (sameRow.length === 0) continue;
+    const saidThen = sameRow.some((line) =>
+      addressesOn(line).some((address) => `${address.path}:${address.end > address.start ? `${address.start}-${address.end}` : `${address.start}`}` === asWritten)
+    );
+    if (!saidThen) continue;
+    shiftWarnings.push(
+      `${candidate.doc}:${candidate.index + 1} \`${candidate.cited}\`: ${resolvedCandidate.file} ` +
+        `${shift > 0 ? `gained ${shift} line${shift === 1 ? '' : 's'}` : `lost ${-shift} line${-shift === 1 ? '' : 's'}`} above this address since ${BASE}, ` +
+        `and the address did not change - the line it names now is ${resolvedCandidate.file}:${candidate.start + shift}. ` +
+        `Reported, not failed: this cannot prove the address is wrong, and the fingerprint rule is the one that fails when it is`
+    );
+  }
+}
+
+
+// The report mode stops here, before anything can fail: a warning that fails a PR is a warning people
+// route around, and the gate is the step that passes --check-fingerprints. What this mode exists for is
+// the sentence a reader needs when the fingerprint rule has just failed: the file moved and the number
+// did not follow it.
+if (BASE && WARN_SHIFTS) {
+  for (const warning of shiftWarnings) console.log(warning);
+  console.log(
+    `\n${shiftWarnings.length} citation${shiftWarnings.length === 1 ? '' : 's'} in a file that moved under it since ${BASE} with the address unchanged. ` +
+      `Reported, not failed: this cannot prove the address is wrong, and --warn-shifts is a report, so it exits 0 whatever the checks above found. ` +
+      `The rule that fails on a moved citation is the fingerprint one, and the gate passes --check-fingerprints.`
+  );
+  process.exit(0);
 }
 
 // Where a symbol is, given a file and the names a row uses: every line outside a comment that carries
@@ -1798,7 +1910,7 @@ if (problems.length > 0) {
 }
 // The summary is the honest description of what just passed, not a cheer.
 console.log(
-  `${checked + auditRecords} citations in markdown under docs/ only: ${checked} live claim${checked === 1 ? '' : 's'} checked and ${auditRecords} record${auditRecords === 1 ? '' : 's'} counted separately. ` +
+  `${checked + auditRecords} citations in ${docFiles.length} markdown files, under docs/ and outside it: ${checked} live claim${checked === 1 ? '' : 's'} checked and ${auditRecords} record${auditRecords === 1 ? '' : 's'} counted separately. ` +
   `Of the live claims, ${namedIdentifier} sit in a row that names an identifier the cited file contains, ` +
   `${namedPathOnly} name only a path segment, ${namedNothing} name nothing. ` +
   `Symbol rule (${STRICT ? 'cited line only' : `cited line, then +/-${WINDOW} lines outside comments`}): ` +
@@ -1809,7 +1921,7 @@ console.log(
   `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
   `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
-  `Outside this rule: ${outsideCitations} citations in ${outsideDocs.length} markdown files outside docs/, and ${unparsedCitations} citations in docs/ to extensions it does not parse (.toml, .gradle, .txt, .properties).` +
+  `Markdown outside docs/: ${outsideCitations} citations in ${outsideDocs.length} files are checked by the same rules now, and ${outsideFrozen.length} more are frozen records, counted below. ${unparsedCitations} citations in docs/ point at extensions this rule does not parse (.toml, .gradle, .txt, .properties).` +
   (!SYMBOLS
     ? ` This run did not check the symbol rule: a --strict run without --check-symbols is not the whole gate, and the complete gate is the one in .github/workflows/ci.yml.`
     : '') +
@@ -1843,4 +1955,12 @@ console.log(
     (CHECK_INVENTORY
       ? `Inventory: ${inventoryRows} row${inventoryRows === 1 ? '' : 's'} carrying addresses compared against docs/citation-inventory.txt, ${inventoryFailures.length} whose count or distinct-line count changed with the row's text unchanged, ${inventoryUnlisted} rows the file does not list (new text, nothing to compare), ${inventoryStale} listed rows no row carries any more.`
       : 'Inventory: not checked: this run did not pass --check-inventory, and the gate does.')
+);
+if (frozenReport.length > 0) {
+  console.log('Frozen records whose address does not resolve in this tree (a record is not edited: renumbering one falsifies it):');
+  for (const entry of frozenReport) console.log(`  ${entry}`);
+}
+console.log(
+  `Frozen records: ${frozenCitations} citation${frozenCitations === 1 ? '' : 's'} in ${[...FROZEN].filter((doc) => files.includes(doc)).length} file${[...FROZEN].filter((doc) => files.includes(doc)).length === 1 ? '' : 's'} that are records of the tree they were written against, ` +
+    `${frozenDrift} of which do not resolve in this tree. They are counted here rather than left outside the rule, and they are not edited: renumbering a record falsifies it.`
 );

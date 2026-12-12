@@ -125,6 +125,36 @@ test('the hygiene job runs the citation checker with --check-symbols', () => {
   );
 });
 
+// The two rules that need a recorded file are behind flags, the same shape --check-symbols uses, so
+// the flags are the whole of their wiring. A step that lost one would leave the file it reads unread
+// and the job green, which is how a rule ships inert.
+test('the hygiene job runs the citation checker with the fingerprint and inventory rules', () => {
+  const { command } = citationStep();
+  assert.match(command, /check-doc-citations\.mjs/, 'the step should run the citation checker');
+  assert.match(
+    command,
+    /--check-fingerprints\b/,
+    'the citation step must pass --check-fingerprints: without it every fingerprint in ' +
+      'docs/citation-fingerprints.txt is read by nothing and a moved address passes on a green exit code'
+  );
+  assert.match(
+    command,
+    /--check-inventory\b/,
+    'the citation step must pass --check-inventory: without it a row that lost a citation passes as ' +
+      'long as the one it kept still points at a real line'
+  );
+});
+
+test('the shift report is not the gate', () => {
+  const { command } = citationStep();
+  assert.doesNotMatch(
+    command,
+    /--warn-shifts\b/,
+    '--warn-shifts exits 0 whatever it finds, so a citation step that passed it would keep the job ' +
+      'green while nothing failed - the report belongs in its own step, beside the gate'
+  );
+});
+
 test('the citation step cannot be softened without failing this test', () => {
   const { step, command } = citationStep();
   assert.doesNotMatch(
