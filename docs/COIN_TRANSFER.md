@@ -58,7 +58,7 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
 
 - **The switch is the flag, and there is nothing else to flip back.** `users.coin_transfer_enabled`
   (`backend/sql/schema.sql:59-61`) is set only through the admin route
-  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:3489-3491`), which needs
+  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:3494-3496`), which needs
   `ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN` - a permission of its own, so an operator who may review a
   withdrawal is not thereby allowed to open a second way for an account to move earnings. Turning it
   on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2354-2355`) and

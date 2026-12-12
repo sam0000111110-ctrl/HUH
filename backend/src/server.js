@@ -3466,6 +3466,11 @@ export function createCallServer({
         const payoutDestinationMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-destination$/);
         if (method === 'POST' && payoutDestinationMatch) {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
+          // The same switch every other payout route answers to. Without it a PAYOUTS_REVIEW
+          // operator could store an account number for an account while withdrawals are off: a
+          // bank detail held for a feature that cannot run, which is the one thing the privacy
+          // policy now promises does not happen. The permission stays on top of the flag.
+          assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
           const body = await readJsonBody(req);
           const result = await activeLedger.setConfirmedPayoutDestination({
             actorUid: user.uid,

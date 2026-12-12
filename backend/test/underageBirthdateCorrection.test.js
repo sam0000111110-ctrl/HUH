@@ -51,6 +51,10 @@ test('an underage submission refuses with copy that says the date can be correct
   );
   const user = userRow(store, 'u_typo');
   assert.equal(user.underageLocked, true, 'the account is refused for now');
+  const locked = store.auditLogs.find((e) => e.action === 'UNDERAGE_ATTEMPT_LOCKED');
+  assert.ok(locked, 'the lock is on the trail');
+  assert.equal(locked.details.ageYears, 16, 'with the age that failed the rule');
+  assert.equal(JSON.stringify(locked.details).includes('2010-05-01'), false, 'and without the date of birth');
   assert.equal(user.underageLockedReason, 'UNDERAGE_SUBMISSION');
   assert.equal(store.underageDeviceLocks.size, 0, 'no device is locked for a birth-date error');
 });
@@ -68,7 +72,12 @@ test('a corrected adult date clears the lock and the person continues signup', a
   assert.equal(result.status, 'PENDING_REVIEW');
   const cleared = store.auditLogs.find((e) => e.action === 'UNDERAGE_LOCK_CLEARED_BY_CORRECTION');
   assert.ok(cleared, 'the clear is on the trail');
-  assert.equal(cleared.details.dob, '1995-05-01');
+  // The row records the decision, not the birth date. Nothing purges audit_logs, so a date here is
+  // the one copy of it that survives the account deletion that blanks users.dob and drops
+  // age_verifications - which is what the privacy policy promises does not happen.
+  assert.equal(cleared.details.ageYears, 31, 'the age the correction produced is on the row');
+  assert.equal('dob' in cleared.details, false, 'and the date of birth is not');
+  assert.equal(JSON.stringify(cleared.details).includes('1995-05-01'), false, 'not anywhere in the row');
 });
 
 test('exactly 18 counts as adult and clears the lock', async () => {

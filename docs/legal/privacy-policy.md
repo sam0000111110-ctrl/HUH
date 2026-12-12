@@ -22,7 +22,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 | Your 18+ declaration: the date of birth you entered and when you accepted these documents | You | Show that you confirmed your age and accepted the terms and this policy |
 | Private messages, images, voice notes and paid media you send | You | Deliver them to the person you sent them to, or sell them |
 | Live stream content: the stream listing, the chat in your stream, gifts sent in it | You and your viewers | Run the stream and its chat |
-| One frame of your camera every 45 seconds while you are live | Your device, while you broadcast | Check the stream against our rules. The app tells you this before you go live and asks you to agree; if you do not agree, frames are not sent |
+| One frame of your camera every 45 seconds while you are live | Your device, while you broadcast | Check the stream against our rules. The app shows you this sentence before you go live. The first time you go live it asks you to agree and keeps your answer for your account, so it does not ask a second time; without that agreement, frames are not sent |
 | Call records: who called whom, when, how long, how it ended, what it cost | Our server and the app | Show your call history, charge calls correctly, answer abuse reports |
 | Call and stream audio and video | Carried live between the people in the call or stream | Make the call or stream work. We do not record calls or streams |
 | Coin balance, purchases, gifts, spends, refunds, earnings inside the app | Google Play and our server | Run the balance, keep accounting records |
@@ -35,7 +35,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 
 We do **not** collect or use your precise or approximate location, and we do not work out where you are from your IP address. We do not collect your contacts, SMS, calendar, health data, files, browsing history or installed apps. We do not collect an ID document or a selfie. We do not use an advertising identifier, and the app has no advertising or analytics software other than crash reporting.
 
-We do not hold bank or card details. Payments go through Google Play, and money never passes through HUH. If we ever offer withdrawals, this policy changes first.
+We do not hold your card details: purchases go through Google Play, and a card number never reaches us. For withdrawals we hold the one bank detail a payout needs, which is the account number (IBAN) you give us, with the account holder's name and the bank's name. We hold it because that is where your earnings would be paid, and it is stored encrypted in our database. It is shown masked in our admin screens; the full number is shown only to a finance administrator, for one payout request at a time, and only after that person signs in again for that request. Withdrawals are switched off in the current version of the app, and while they are off we accept neither a withdrawal request nor a change to a payout destination.
 
 ## 3. How we use it
 
@@ -64,7 +64,7 @@ We do not sell your data. We do not use it for advertising.
 | Google Gemini through Firebase AI Logic | Message text you ask us to translate |
 | LiveKit | Audio and video of calls and streams while they are running |
 | Google Play | Purchases and subscriptions |
-| Our moderation provider: `[[MODERATION PROVIDER NAME, or "none, the built-in check only"]]` | The camera frames from live streams and the result of the check |
+| Our content-check provider: `[[MODERATION PROVIDER NAME]]` | The camera frames from live streams, and the result of the check on them. The frames go to the one provider we configure on our server, which is one of Google Cloud Vision, Sightengine or OpenAI. While no provider is configured, no frame leaves our own server |
 | Our hosting provider: `[[HOSTING PROVIDER AND REGION]]` | Our database and API |
 
 These providers process data on our instructions. Some of them operate outside your country; `[[OWNER: add the transfer wording your jurisdiction requires]]`.
