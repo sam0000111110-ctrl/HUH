@@ -597,11 +597,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS payout_requests_payment_reference_paid_uniq
   ON payout_requests (payment_reference)
   WHERE status = 'PAID';
 ALTER TABLE wallet_accounts
-  ADD COLUMN IF NOT EXISTS free_coins_remaining INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS host_earnings_withdrawable_coins INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS sub_agents_earnings_withdrawable_coins INTEGER NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS free_coins_remaining BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS host_earnings_withdrawable_coins BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS sub_agents_earnings_withdrawable_coins BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE ledger_holds
-  ADD COLUMN IF NOT EXISTS free_coins_held INTEGER NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS free_coins_held BIGINT NOT NULL DEFAULT 0;
 
 -- =====================================================================
 -- Objects below were missing from this file and are reproduced verbatim from backend/migrations,
@@ -651,3 +651,27 @@ CREATE INDEX IF NOT EXISTS idx_moderation_appeals_status ON moderation_appeals (
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_moderation_appeals_open_per_uid
     ON moderation_appeals (uid) WHERE status = 'PENDING';
+
+-- Coin provenance subset constraints and the ended-call retry index mirror production migrations.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'wallet_free_coins_within_balance') THEN
+    ALTER TABLE wallet_accounts ADD CONSTRAINT wallet_free_coins_within_balance
+      CHECK (free_coins_remaining >= 0 AND free_coins_remaining <= points_balance);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'wallet_host_withdrawable_within_earnings') THEN
+    ALTER TABLE wallet_accounts ADD CONSTRAINT wallet_host_withdrawable_within_earnings
+      CHECK (host_earnings_withdrawable_coins >= 0 AND host_earnings_withdrawable_coins <= host_earnings_coins);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'wallet_sub_agents_withdrawable_within_earnings') THEN
+    ALTER TABLE wallet_accounts ADD CONSTRAINT wallet_sub_agents_withdrawable_within_earnings
+      CHECK (sub_agents_earnings_withdrawable_coins >= 0 AND sub_agents_earnings_withdrawable_coins <= sub_agents_earnings_coins);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hold_free_coins_within_amount') THEN
+    ALTER TABLE ledger_holds ADD CONSTRAINT hold_free_coins_within_amount
+      CHECK (free_coins_held >= 0 AND free_coins_held <= amount_coins);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_call_sessions_ended_billing_retry ON call_sessions (call_id)
+  WHERE payload_json @> '{"endedBillingRetry":true}';
