@@ -2474,20 +2474,9 @@ export class MemoryLedgerStore {
       const transferId = `cointx_${crypto.randomUUID()}`;
       const usdCents = Math.floor((amount * 100) / rate);
       const nowMs = this.now();
-      // Two ledger rows, one move: the agent's earned coins out, the treasury's revenue in. Both
-      // carry the rate that was in force, because the rate is the part a later reader cannot
-      // reconstruct from the coin amount alone.
-      this._appendLedgerSync({
-        uid,
-        entryType: 'COIN_TRANSFER_DEBIT',
-        bucket: fromHost > 0 ? 'HOST_EARNINGS' : 'AGENCY_EARNINGS',
-        delta: -amount,
-        balanceAfter: (wallet.hostEarningsCoins || 0) + (wallet.subAgentsEarningsCoins || 0),
-        idempotencyKey: `coin-transfer-debit:${uid}:${key}`,
-        referenceId: transferId,
-        description: 'تحويل أرباح إلى المنصة',
-        metadata: { rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromSubAgents }
-      });
+      const debits = coinTransferDebits({ uid, key, fromHost, fromAgency: fromSubAgents, wallet, rate, usdCents });
+      for (const debit of debits) this._appendLedgerSync({ uid, entryType: 'COIN_TRANSFER_DEBIT', ...debit,
+        referenceId: transferId, description: 'تحويل أرباح إلى المنصة' });
       this._creditPlatformRevenueSync({
         amount,
         idempotencyKey: `coin-transfer-credit:${uid}:${key}`,
@@ -2770,7 +2759,11 @@ export class MemoryLedgerStore {
     });
   }
 
-  async captureHold({
+  async captureHold(args) {
+    return this._withLock(() => this._captureHoldSync(args));
+  }
+
+  _captureHoldSync({
     holdId,
     captureAmount = null,
     entryType = 'MATCH_SPEND',
@@ -2778,161 +2771,194 @@ export class MemoryLedgerStore {
     creditPlatformRevenue = true,
     idempotencyKey = null
   }) {
-    return this._withLock(() => {
-      const hold = this.holds.get(holdId);
-      if (!hold) {
-        throw new CallEngineError('HOLD_NOT_FOUND', 'سجل الحجز غير موجود', 404);
+    const hold = this.holds.get(holdId);
+    if (!hold) {
+      throw new CallEngineError('HOLD_NOT_FOUND', 'سجل الحجز غير موجود', 404);
+    }
+    const capKey = String(idempotencyKey || `capture_${holdId}`);
+    if (hold.status !== 'ACTIVE') {
+      if (hold.status === 'CAPTURED' && this.idempotencyKeys.has(`cap_mark_${capKey}`)) {
+        const { wallet } = this._ensureUserSync({ uid: hold.uid });
+        return { hold: { ...hold }, wallet: { ...wallet }, duplicate: true };
       }
-      const capKey = String(idempotencyKey || `capture_${holdId}`);
-      if (hold.status !== 'ACTIVE') {
-        if (hold.status === 'CAPTURED' && this.idempotencyKeys.has(`cap_mark_${capKey}`)) {
-          const { wallet } = this._ensureUserSync({ uid: hold.uid });
-          return { hold: { ...hold }, wallet: { ...wallet }, duplicate: true };
-        }
-        throw new CallEngineError('HOLD_ALREADY_SETTLED', 'تمت تسوية هذا الحجز مسبقاً', 409);
-      }
+      throw new CallEngineError('HOLD_ALREADY_SETTLED', 'تمت تسوية هذا الحجز مسبقاً', 409);
+    }
 
-      const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
-      const toCapture = captureAmount === null || captureAmount === undefined ? remaining : Number(captureAmount);
-      if (!Number.isInteger(toCapture) || toCapture < 0 || toCapture > remaining) {
-        throw new CallEngineError('INVALID_CAPTURE_AMOUNT', 'مبلغ الالتقاط يتجاوز الرصيد المحجوز', 400);
-      }
-      const toRelease = remaining - toCapture;
+    const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
+    const toCapture = captureAmount === null || captureAmount === undefined ? remaining : Number(captureAmount);
+    if (!Number.isInteger(toCapture) || toCapture < 0 || toCapture > remaining) {
+      throw new CallEngineError('INVALID_CAPTURE_AMOUNT', 'مبلغ الالتقاط يتجاوز الرصيد المحجوز', 400);
+    }
+    const toRelease = remaining - toCapture;
 
-      const { wallet } = this._ensureUserSync({ uid: hold.uid });
-      if (wallet.heldCoins < remaining) {
-        throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
-      }
+    const { wallet } = this._ensureUserSync({ uid: hold.uid });
+    if (wallet.heldCoins < remaining) {
+      throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
+    }
 
-      const nowMs = this.now();
-      // The captured coins are spent, so their free part leaves the hold without coming back; the
-      // released part returns to the wallet on the side it was taken from.
-      const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
-      const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
-      hold.freeCoinsHeld = (hold.freeCoinsHeld || 0) - freeOfCaptured - freeOfReleased;
-      wallet.heldCoins -= remaining;
-      wallet.pointsBalance += toRelease;
-      wallet.freeCoinsRemaining += freeOfReleased;
-      wallet.totalPointsSpent += toCapture;
-      wallet.updatedAtMs = nowMs;
+    const nowMs = this.now();
+    // The captured coins are spent, so their free part leaves the hold without coming back; the
+    // released part returns to the wallet on the side it was taken from.
+    const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
+    const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
+    hold.freeCoinsHeld = (hold.freeCoinsHeld || 0) - freeOfCaptured - freeOfReleased;
+    wallet.heldCoins -= remaining;
+    wallet.pointsBalance += toRelease;
+    wallet.freeCoinsRemaining += freeOfReleased;
+    wallet.totalPointsSpent += toCapture;
+    wallet.updatedAtMs = nowMs;
 
-      hold.capturedCoins += toCapture;
-      hold.releasedCoins += toRelease;
-      hold.status = 'CAPTURED';
-      hold.settledAtMs = nowMs;
-      this.idempotencyKeys.add(`cap_mark_${capKey}`);
+    hold.capturedCoins += toCapture;
+    hold.releasedCoins += toRelease;
+    hold.status = 'CAPTURED';
+    hold.settledAtMs = nowMs;
+    this.idempotencyKeys.add(`cap_mark_${capKey}`);
 
-      if (toRelease > 0) {
-        this._appendLedgerSync({
-          uid: hold.uid,
-          entryType: 'HOLD_RELEASE',
-          bucket: 'POINTS',
-          delta: toRelease,
-          balanceAfter: wallet.pointsBalance,
-          idempotencyKey: `${capKey}_rel`,
-          referenceId: holdId,
-          description: `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`,
-          metadata: { holdId, freeCoins: freeOfReleased }
-        });
-      }
+    if (toRelease > 0) {
+      this._appendLedgerSync({
+        uid: hold.uid,
+        entryType: 'HOLD_RELEASE',
+        bucket: 'POINTS',
+        delta: toRelease,
+        balanceAfter: wallet.pointsBalance,
+        idempotencyKey: `${capKey}_rel`,
+        referenceId: holdId,
+        description: `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`,
+        metadata: { holdId, freeCoins: freeOfReleased }
+      });
+    }
 
-      if (toCapture > 0) {
-        this._appendLedgerSync({
-          uid: hold.uid,
-          entryType,
-          bucket: 'HELD_POINTS',
-          delta: -toCapture,
-          balanceAfter: wallet.heldCoins,
-          idempotencyKey: `${capKey}_cap`,
+    if (toCapture > 0) {
+      this._appendLedgerSync({
+        uid: hold.uid,
+        entryType,
+        bucket: 'HELD_POINTS',
+        delta: -toCapture,
+        balanceAfter: wallet.heldCoins,
+        idempotencyKey: `${capKey}_cap`,
+        referenceId: hold.referenceId || holdId,
+        description: description || `تأكيد خصم محجوز (${toCapture} نقطة)`,
+        metadata: { holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }
+      });
+
+      if (creditPlatformRevenue) {
+        this._creditPlatformRevenueSync({
+          amount: toCapture,
+          idempotencyKey: `${capKey}_plat`,
           referenceId: hold.referenceId || holdId,
-          description: description || `تأكيد خصم محجوز (${toCapture} نقطة)`,
-          metadata: { holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }
+          description: `إيراد منصة من التزام محجوز (${entryType}) (+${toCapture} نقطة)`,
+          metadata: { uid: hold.uid, holdId, entryType }
         });
-
-        if (creditPlatformRevenue) {
-          this._creditPlatformRevenueSync({
-            amount: toCapture,
-            idempotencyKey: `${capKey}_plat`,
-            referenceId: hold.referenceId || holdId,
-            description: `إيراد منصة من التزام محجوز (${entryType}) (+${toCapture} نقطة)`,
-            metadata: { uid: hold.uid, holdId, entryType }
-          });
-        }
       }
+    }
 
-      return { hold: { ...hold }, wallet: { ...wallet }, duplicate: false };
-    });
+    return { hold: { ...hold }, wallet: { ...wallet }, duplicate: false };
   }
 
   /**
    * Give back coins that were already captured for a match that never started.
    * Used when the second capture of a pair fails after the first one took money.
    */
-  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
+  async refundMatchCapture(args) {
+    return this._withLock(() => this._refundMatchCaptureSync(args));
+  }
+
+  _refundMatchCaptureSync({ uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
     const safeAmount = Number(amount);
     if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
       throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
     }
     const key = `match_refund_${matchId}_${uid}`;
-    return this._withLock(() => {
-      if (this.idempotencyKeys.has(key)) {
-        const { wallet } = this._ensureUserSync({ uid });
-        return { wallet: { ...wallet }, duplicate: true };
-      }
+    if (this.idempotencyKeys.has(key)) {
       const { wallet } = this._ensureUserSync({ uid });
-      wallet.pointsBalance += safeAmount;
-      // A match capture is debited free-first, so its refund comes back on the free side.
-      wallet.freeCoinsRemaining += safeAmount;
-      wallet.totalPointsSpent = Math.max(0, wallet.totalPointsSpent - safeAmount);
-      wallet.updatedAtMs = this.now();
-      // _appendLedgerSync registers the key itself; registering it here would make
-      // the append a no-op and move the money without a ledger row.
-      this._appendLedgerSync({
-        uid,
-        entryType: 'MATCH_REFUND',
-        bucket: 'POINTS',
-        delta: safeAmount,
-        balanceAfter: wallet.pointsBalance,
-        idempotencyKey: key,
+      return { wallet: { ...wallet }, duplicate: true };
+    }
+    const { wallet } = this._ensureUserSync({ uid });
+    wallet.pointsBalance += safeAmount;
+    // A match capture is debited free-first, so its refund comes back on the free side.
+    wallet.freeCoinsRemaining += safeAmount;
+    wallet.totalPointsSpent = Math.max(0, wallet.totalPointsSpent - safeAmount);
+    wallet.updatedAtMs = this.now();
+    // _appendLedgerSync registers the key itself; registering it here would make
+    // the append a no-op and move the money without a ledger row.
+    this._appendLedgerSync({
+      uid,
+      entryType: 'MATCH_REFUND',
+      bucket: 'POINTS',
+      delta: safeAmount,
+      balanceAfter: wallet.pointsBalance,
+      idempotencyKey: key,
+      referenceId: matchId,
+      description: description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+      metadata: { matchId, reason, freeCoins: safeAmount }
+    });
+    // platform_revenue_coins cannot go below zero, so the reversal is clamped to what the treasury
+    // holds and the rest is minted as absorbed - the shape a paid-media refund already uses. The
+    // old code reversed the full amount with allowNegative and relied on a floor it did not have:
+    // on Postgres the CHECK rejected the UPDATE and the whole refund rolled back, leaving a user
+    // charged for a match that never started.
+    const { wallet: platWallet } = this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
+    const reversable = Math.min(safeAmount, Math.max(0, platWallet.platformRevenueCoins));
+    const absorbed = safeAmount - reversable;
+    if (reversable > 0) {
+      this._creditPlatformRevenueSync({
+        amount: -reversable,
+        idempotencyKey: `${key}_plat`,
         referenceId: matchId,
-        description: description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
-        metadata: { matchId, reason, freeCoins: safeAmount }
+        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
+        metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
+        allowNegative: true
       });
-      // platform_revenue_coins cannot go below zero, so the reversal is clamped to what the treasury
-      // holds and the rest is minted as absorbed - the shape a paid-media refund already uses. The
-      // old code reversed the full amount with allowNegative and relied on a floor it did not have:
-      // on Postgres the CHECK rejected the UPDATE and the whole refund rolled back, leaving a user
-      // charged for a match that never started.
-      const { wallet: platWallet } = this._ensureUserSync({ uid: PLATFORM_TREASURY_UID });
-      const reversable = Math.min(safeAmount, Math.max(0, platWallet.platformRevenueCoins));
-      const absorbed = safeAmount - reversable;
-      if (reversable > 0) {
-        this._creditPlatformRevenueSync({
-          amount: -reversable,
-          idempotencyKey: `${key}_plat`,
-          referenceId: matchId,
-          description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
-          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
-          allowNegative: true
-        });
+    }
+    if (absorbed > 0) {
+      const total = this.ledger
+        .filter((e) => e.uid === PLATFORM_TREASURY_UID && e.bucket === 'PLATFORM_ABSORBED_REFUNDS')
+        .reduce((a, e) => a + e.delta, 0) + absorbed;
+      this._appendLedgerSync({
+        uid: PLATFORM_TREASURY_UID,
+        entryType: 'PLATFORM_ABSORBED_REFUND',
+        bucket: 'PLATFORM_ABSORBED_REFUNDS',
+        delta: absorbed,
+        balanceAfter: total,
+        idempotencyKey: `${key}_absorbed`,
+        referenceId: matchId,
+        description: `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`,
+        metadata: { uid, matchId, reason, absorbedByPlatform: absorbed }
+      });
+    }
+    return { wallet: { ...wallet }, duplicate: false, absorbedByPlatform: absorbed };
+  }
+
+  async settleMatchHolds({ captures, refunds }) {
+    return this._withLock(() => {
+      // The memory store has no transaction engine. Journal only the objects these operations can
+      // change and restore them inside the same lock if either capture or any refund fails.
+      const holds = captures.map(({ holdId }) => [holdId, this.holds.get(holdId)]).filter(([, hold]) => hold);
+      const holdBefore = holds.map(([holdId, hold]) => [holdId, { ...hold }]);
+      const uids = new Set([PLATFORM_TREASURY_UID, ...holds.map(([, hold]) => hold.uid), ...refunds.map(({ uid }) => uid)]);
+      const walletBefore = [...uids].map((uid) => {
+        const wallet = this.wallets.get(uid);
+        return [uid, wallet ? { ...wallet } : null, this.users.has(uid)];
+      });
+      const oldLength = this.ledger.length;
+      const capMarks = captures.map(({ holdId, idempotencyKey }) => `cap_mark_${idempotencyKey || `capture_${holdId}`}`)
+        .filter((key) => !this.idempotencyKeys.has(key));
+      try {
+        let callerCapture;
+        for (const capture of captures) callerCapture = this._captureHoldSync(capture);
+        const filterRefunds = refunds.map((refund) => this._refundMatchCaptureSync(refund));
+        return { callerCapture, filterRefunds };
+      } catch (err) {
+        for (const [holdId, hold] of holdBefore) this.holds.set(holdId, hold);
+        for (const [uid, wallet, hadUser] of walletBefore) {
+          if (wallet) this.wallets.set(uid, wallet);
+          else this.wallets.delete(uid);
+          if (!hadUser) this.users.delete(uid);
+        }
+        for (const row of this.ledger.splice(0, this.ledger.length - oldLength)) this.idempotencyKeys.delete(row.idempotencyKey);
+        for (const mark of capMarks) this.idempotencyKeys.delete(mark);
+        throw err;
       }
-      if (absorbed > 0) {
-        const total = this.ledger
-          .filter((e) => e.uid === PLATFORM_TREASURY_UID && e.bucket === 'PLATFORM_ABSORBED_REFUNDS')
-          .reduce((a, e) => a + e.delta, 0) + absorbed;
-        this._appendLedgerSync({
-          uid: PLATFORM_TREASURY_UID,
-          entryType: 'PLATFORM_ABSORBED_REFUND',
-          bucket: 'PLATFORM_ABSORBED_REFUNDS',
-          delta: absorbed,
-          balanceAfter: total,
-          idempotencyKey: `${key}_absorbed`,
-          referenceId: matchId,
-          description: `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`,
-          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed }
-        });
-      }
-      return { wallet: { ...wallet }, duplicate: false, absorbedByPlatform: absorbed };
     });
   }
 
@@ -3408,7 +3434,7 @@ export class MemoryLedgerStore {
     return recruiter.uid;
   }
 
-  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false }) {
+  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false, mediaRecovery = null }) {
     return this._withLock(() => {
       if (!recipientUid || senderUid === recipientUid) {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
@@ -3560,7 +3586,7 @@ export class MemoryLedgerStore {
         description: giftDiscountPercent > 0
           ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})`
           : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`,
-        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins }
+        metadata: { recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins, ...(allowMediaUnlock && mediaRecovery ? { mediaRecovery } : {}) }
       });
 
       this._appendLedgerSync({
@@ -5960,6 +5986,10 @@ export class MemoryLedgerStore {
    * Public because the unlock route has to ask before it charges: a refunded purchase is finished,
    * and a retry that delivered the content anyway would hand the buyer the image and the coins.
    */
+  async paidMediaRecoveryCharges({ buyerUid, chatId, messageId }) {
+    return this._withLock(() => mediaRecoveryCharges(this.ledger, { buyerUid, chatId, messageId }));
+  }
+
   async mediaRefundFor({ buyerUid, messageId } = {}) {
     return this._withLock(() => this._existingMediaRefundSync({ buyerUid, messageId }));
   }
@@ -6367,7 +6397,7 @@ export class MemoryLedgerStore {
    * who sees the purchase, the price and the reason. Outside the window or over the cap it is
    * refused with the sentence the buyer will read. One pending request per (image, buyer).
    */
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null, recoveryTargetCoins = null }) {
     return this._withLock(() => {
       const purchase = this._paidMediaPurchaseSync({ buyerUid, messageId, sellerUid });
       // What a failed delivery refunds is the stages that were charged and never arrived, not the
@@ -6384,10 +6414,12 @@ export class MemoryLedgerStore {
       // The target is the cumulative total this request brings the purchase to, and it is also the
       // dedupe key: the stages that never arrived on top of what already went back, or the whole
       // purchase when nothing failed.
-      const refundTarget = owed === null ? purchase.paid : refundedSoFar + owed;
+      const refundTarget = recoveryTargetCoins === null
+        ? (owed === null ? purchase.paid : refundedSoFar + owed)
+        : Math.min(purchase.paid, Math.max(0, Number(recoveryTargetCoins) || 0));
       const refundState = this._mediaRefundStateSync({ buyerUid, messageId, target: refundTarget });
       // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
-      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
+      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= (recoveryTargetCoins ?? purchase.paid));
       const nowMs = this.now();
       // Distinct purchases, not refund entries: two refunds on one purchase are one purchase inside
       // the cap, which is what lets the second one complete the first.
@@ -8415,22 +8447,14 @@ export class PostgresLedgerStore {
         const after = this._mapWallet(upd.rows[0]);
         const transferId = `cointx_${crypto.randomUUID()}`;
         const usdCents = Math.floor((amount * 100) / rate);
-        await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
-           VALUES ($1,$2,'COIN_TRANSFER_DEBIT',$3,$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
-          [
-            crypto.randomUUID(),
-            uid,
-            fromHost > 0 ? 'HOST_EARNINGS' : 'AGENCY_EARNINGS',
-            -amount,
-            Number(after.hostEarningsCoins || 0) + Number(after.subAgentsEarningsCoins || 0),
-            `coin-transfer-debit:${uid}:${key}`,
-            transferId,
-            'تحويل أرباح إلى المنصة',
-            JSON.stringify({ rateCoinsPerUsd: rate, usdCents, fromHostCoins: fromHost, fromAgencyCoins: fromAgency }),
-            this.now()
-          ]
-        );
+        for (const debit of coinTransferDebits({ uid, key, fromHost, fromAgency, wallet: after, rate, usdCents })) {
+          await c.query(
+            `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+             VALUES ($1,$2,'COIN_TRANSFER_DEBIT',$3,$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
+            [crypto.randomUUID(), uid, debit.bucket, debit.delta, debit.balanceAfter, debit.idempotencyKey,
+              transferId, 'تحويل أرباح إلى المنصة', JSON.stringify(debit.metadata), this.now()]
+          );
+        }
         await this._creditPlatformRevenueTx(c, {
           amount,
           idempotencyKey: `coin-transfer-credit:${uid}:${key}`,
@@ -8720,7 +8744,11 @@ export class PostgresLedgerStore {
     });
   }
 
-  async captureHold({
+  async captureHold(args) {
+    return this._withTx((c) => this._captureHoldTx(c, args));
+  }
+
+  async _captureHoldTx(c, {
     holdId,
     captureAmount = null,
     entryType = 'MATCH_SPEND',
@@ -8728,163 +8756,173 @@ export class PostgresLedgerStore {
     creditPlatformRevenue = true,
     idempotencyKey = null
   }) {
-    return this._withTx(async (c) => {
-      const hRes = await c.query(`SELECT * FROM ledger_holds WHERE hold_id = $1 FOR UPDATE`, [holdId]);
-      if (hRes.rowCount === 0) throw new CallEngineError('HOLD_NOT_FOUND', 'سجل الحجز غير موجود', 404);
-      const hold = this._mapHold(hRes.rows[0]);
-      const capKey = String(idempotencyKey || `capture_${holdId}`);
+    const hRes = await c.query(`SELECT * FROM ledger_holds WHERE hold_id = $1 FOR UPDATE`, [holdId]);
+    if (hRes.rowCount === 0) throw new CallEngineError('HOLD_NOT_FOUND', 'سجل الحجز غير موجود', 404);
+    const hold = this._mapHold(hRes.rows[0]);
+    const capKey = String(idempotencyKey || `capture_${holdId}`);
 
-      if (hold.status !== 'ACTIVE') {
-        const existingCap = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key IN ($1, $2)`, [`${capKey}_cap`, `${capKey}_rel`]);
-        if (hold.status === 'CAPTURED' && existingCap.rowCount > 0) {
-          const { wallet } = await this._ensureUserTx(c, { uid: hold.uid });
-          return { hold, wallet, duplicate: true };
-        }
-        throw new CallEngineError('HOLD_ALREADY_SETTLED', 'تمت تسوية هذا الحجز مسبقاً', 409);
+    if (hold.status !== 'ACTIVE') {
+      const existingCap = await c.query(`SELECT 1 FROM ledger_entries WHERE idempotency_key IN ($1, $2)`, [`${capKey}_cap`, `${capKey}_rel`]);
+      if (hold.status === 'CAPTURED' && existingCap.rowCount > 0) {
+        const { wallet } = await this._ensureUserTx(c, { uid: hold.uid });
+        return { hold, wallet, duplicate: true };
       }
+      throw new CallEngineError('HOLD_ALREADY_SETTLED', 'تمت تسوية هذا الحجز مسبقاً', 409);
+    }
 
-      const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
-      const toCapture = captureAmount === null || captureAmount === undefined ? remaining : Number(captureAmount);
-      if (!Number.isInteger(toCapture) || toCapture < 0 || toCapture > remaining) {
-        throw new CallEngineError('INVALID_CAPTURE_AMOUNT', 'مبلغ الالتقاط يتجاوز الرصيد المحجوز', 400);
-      }
-      const toRelease = remaining - toCapture;
+    const remaining = hold.amountCoins - hold.capturedCoins - hold.releasedCoins;
+    const toCapture = captureAmount === null || captureAmount === undefined ? remaining : Number(captureAmount);
+    if (!Number.isInteger(toCapture) || toCapture < 0 || toCapture > remaining) {
+      throw new CallEngineError('INVALID_CAPTURE_AMOUNT', 'مبلغ الالتقاط يتجاوز الرصيد المحجوز', 400);
+    }
+    const toRelease = remaining - toCapture;
 
-      await this._ensureUserTx(c, { uid: hold.uid });
-      // The captured coins are spent, so their free part leaves the hold without coming back; the
-      // released part returns to the wallet on the side it was taken from.
-      const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
-      const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
-      const upd = await c.query(
-        `UPDATE wallet_accounts
-         SET held_coins = held_coins - $1,
-             points_balance = points_balance + $2,
-             total_points_spent = total_points_spent + $3,
-             free_coins_remaining = free_coins_remaining + $5,
-             updated_at = NOW()
-         WHERE uid = $4 AND held_coins >= $1
-         RETURNING *`,
-        [remaining, toRelease, toCapture, hold.uid, freeOfReleased]
+    await this._ensureUserTx(c, { uid: hold.uid });
+    // The captured coins are spent, so their free part leaves the hold without coming back; the
+    // released part returns to the wallet on the side it was taken from.
+    const freeOfCaptured = Math.min(hold.freeCoinsHeld || 0, toCapture);
+    const freeOfReleased = Math.min((hold.freeCoinsHeld || 0) - freeOfCaptured, toRelease);
+    const upd = await c.query(
+      `UPDATE wallet_accounts
+       SET held_coins = held_coins - $1,
+           points_balance = points_balance + $2,
+           total_points_spent = total_points_spent + $3,
+           free_coins_remaining = free_coins_remaining + $5,
+           updated_at = NOW()
+       WHERE uid = $4 AND held_coins >= $1
+       RETURNING *`,
+      [remaining, toRelease, toCapture, hold.uid, freeOfReleased]
+    );
+    if (upd.rowCount === 0) throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
+    const updatedWallet = this._mapWallet(upd.rows[0]);
+
+    const hUpd = await c.query(
+      `UPDATE ledger_holds
+       SET captured_coins = captured_coins + $1,
+           released_coins = released_coins + $2,
+           free_coins_held = GREATEST(0, free_coins_held - $4),
+           status = 'CAPTURED',
+           settled_at = NOW()
+       WHERE hold_id = $3 RETURNING *`,
+      [toCapture, toRelease, holdId, freeOfCaptured + freeOfReleased]
+    );
+
+    if (toRelease > 0) {
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId, freeCoins: freeOfReleased }),
+          this.now()
+        ]
       );
-      if (upd.rowCount === 0) throw new CallEngineError('HELD_BALANCE_CORRUPT', 'رصيد الحجز غير متطابق', 409);
-      const updatedWallet = this._mapWallet(upd.rows[0]);
-
-      const hUpd = await c.query(
-        `UPDATE ledger_holds
-         SET captured_coins = captured_coins + $1,
-             released_coins = released_coins + $2,
-             free_coins_held = GREATEST(0, free_coins_held - $4),
-             status = 'CAPTURED',
-             settled_at = NOW()
-         WHERE hold_id = $3 RETURNING *`,
-        [toCapture, toRelease, holdId, freeOfCaptured + freeOfReleased]
+    }
+    if (toCapture > 0) {
+      await c.query(
+        `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,$3,'HELD_POINTS',$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
+        [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }),
+          this.now()
+        ]
       );
-
-      if (toRelease > 0) {
-        await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
-           VALUES ($1,$2,'HOLD_RELEASE','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
-          [crypto.randomUUID(), hold.uid, toRelease, updatedWallet.pointsBalance, `${capKey}_rel`, holdId, `فك جزء غير مستخدم من الحجز (+${toRelease} نقطة)`, JSON.stringify({ holdId, freeCoins: freeOfReleased }),
-            this.now()
-          ]
-        );
+      if (creditPlatformRevenue) {
+        await this._creditPlatformRevenueTx(c, {
+          amount: toCapture,
+          idempotencyKey: `${capKey}_plat`,
+          referenceId: hold.referenceId || holdId,
+          description: `إيراد منصة من التزام محجوز (${entryType}) (+${toCapture} نقطة)`,
+          metadata: { uid: hold.uid, holdId, entryType }
+        });
       }
-      if (toCapture > 0) {
-        await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
-           VALUES ($1,$2,$3,'HELD_POINTS',$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))`,
-          [crypto.randomUUID(), hold.uid, entryType, -toCapture, updatedWallet.heldCoins, `${capKey}_cap`, hold.referenceId || holdId, description || `تأكيد خصم محجوز (${toCapture} نقطة)`, JSON.stringify({ holdId, purpose: hold.purpose, freeCoins: freeOfCaptured }),
-            this.now()
-          ]
-        );
-        if (creditPlatformRevenue) {
-          await this._creditPlatformRevenueTx(c, {
-            amount: toCapture,
-            idempotencyKey: `${capKey}_plat`,
-            referenceId: hold.referenceId || holdId,
-            description: `إيراد منصة من التزام محجوز (${entryType}) (+${toCapture} نقطة)`,
-            metadata: { uid: hold.uid, holdId, entryType }
-          });
-        }
-      }
+    }
 
-      return { hold: this._mapHold(hUpd.rows[0]), wallet: updatedWallet, duplicate: false };
-    });
+    return { hold: this._mapHold(hUpd.rows[0]), wallet: updatedWallet, duplicate: false };
   }
 
   /**
    * Give back coins that were already captured for a match that never started.
    * Used when the second capture of a pair fails after the first one took money.
    */
-  async refundMatchCapture({ uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
+  async refundMatchCapture(args) {
+    return this._withTx((c) => this._refundMatchCaptureTx(c, args));
+  }
+
+  async _refundMatchCaptureTx(c, { uid, amount, matchId, reason = 'MATCH_FAILED', description = null }) {
     const safeAmount = Number(amount);
     if (!Number.isInteger(safeAmount) || safeAmount <= 0) {
       throw new CallEngineError('INVALID_REFUND_AMOUNT', 'مبلغ الاسترداد غير صالح', 400);
     }
     const key = `match_refund_${matchId}_${uid}`;
-    return this._withTx(async (c) => {
-      await this._lockIdempotencyKeyTx(c, key);
-      const dupRes = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
-      if (dupRes.rowCount > 0) {
-        const { wallet } = await this._ensureUserTx(c, { uid });
-        return { wallet, duplicate: true };
-      }
-      const upd = await c.query(
-        `UPDATE wallet_accounts SET points_balance = points_balance + $1, free_coins_remaining = free_coins_remaining + $1, total_points_spent = GREATEST(0, total_points_spent - $1), updated_at = NOW() WHERE uid = $2 RETURNING *`,
-        [safeAmount, uid]
+    await this._lockIdempotencyKeyTx(c, key);
+    const dupRes = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
+    if (dupRes.rowCount > 0) {
+      const { wallet } = await this._ensureUserTx(c, { uid });
+      return { wallet, duplicate: true };
+    }
+    const upd = await c.query(
+      `UPDATE wallet_accounts SET points_balance = points_balance + $1, free_coins_remaining = free_coins_remaining + $1, total_points_spent = GREATEST(0, total_points_spent - $1), updated_at = NOW() WHERE uid = $2 RETURNING *`,
+      [safeAmount, uid]
+    );
+    await c.query(
+      `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+       VALUES ($1,$2,'MATCH_REFUND','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+      [
+        crypto.randomUUID(),
+        uid,
+        safeAmount,
+        Number(upd.rows[0].points_balance),
+        key,
+        matchId,
+        description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
+        JSON.stringify({ matchId, reason, freeCoins: safeAmount }),
+        this.now()
+      ]
+    );
+    // Clamp the reversal to what the treasury actually holds; wallet_accounts.platform_revenue_coins
+    // has CHECK (platform_revenue_coins >= 0), so reversing more than that used to violate the
+    // CHECK, roll the whole transaction back and leave the user charged for a match that never
+    // started. The uncovered part is minted as PLATFORM_ABSORBED_REFUND, which reconcileLedger
+    // already counts as a mint, so conservation stays exact.
+    await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
+    const treRes = await c.query(
+      `SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
+      [PLATFORM_TREASURY_UID]
+    );
+    const reversable = Math.min(safeAmount, Math.max(0, Number(treRes.rows[0]?.platform_revenue_coins || 0)));
+    const absorbed = safeAmount - reversable;
+    if (reversable > 0) {
+      await this._creditPlatformRevenueTx(c, {
+        amount: -reversable,
+        idempotencyKey: `${key}_plat`,
+        referenceId: matchId,
+        description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
+        metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
+        allowNegative: true
+      });
+    }
+    if (absorbed > 0) {
+      const tot = await c.query(
+        `SELECT COALESCE(SUM(delta), 0) AS total FROM ledger_entries WHERE uid = $1 AND bucket = 'PLATFORM_ABSORBED_REFUNDS'`,
+        [PLATFORM_TREASURY_UID]
       );
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
-         VALUES ($1,$2,'MATCH_REFUND','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
-        [
-          crypto.randomUUID(),
-          uid,
-          safeAmount,
-          Number(upd.rows[0].points_balance),
-          key,
-          matchId,
-          description || `استرداد نقاط مطابقة لم تبدأ (+${safeAmount} نقطة)`,
-          JSON.stringify({ matchId, reason, freeCoins: safeAmount }),
+         VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+        [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_absorbed`, matchId,
+          `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`, JSON.stringify({ uid, matchId, reason, absorbedByPlatform: absorbed }),
           this.now()
-        ]
+          ]
       );
-      // Clamp the reversal to what the treasury actually holds; wallet_accounts.platform_revenue_coins
-      // has CHECK (platform_revenue_coins >= 0), so reversing more than that used to violate the
-      // CHECK, roll the whole transaction back and leave the user charged for a match that never
-      // started. The uncovered part is minted as PLATFORM_ABSORBED_REFUND, which reconcileLedger
-      // already counts as a mint, so conservation stays exact.
-      await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
-      const treRes = await c.query(
-        `SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
-        [PLATFORM_TREASURY_UID]
-      );
-      const reversable = Math.min(safeAmount, Math.max(0, Number(treRes.rows[0]?.platform_revenue_coins || 0)));
-      const absorbed = safeAmount - reversable;
-      if (reversable > 0) {
-        await this._creditPlatformRevenueTx(c, {
-          amount: -reversable,
-          idempotencyKey: `${key}_plat`,
-          referenceId: matchId,
-          description: `تسوية إيراد منصة بعد استرداد مطابقة (-${reversable} نقطة)`,
-          metadata: { uid, matchId, reason, absorbedByPlatform: absorbed },
-          allowNegative: true
-        });
-      }
-      if (absorbed > 0) {
-        const tot = await c.query(
-          `SELECT COALESCE(SUM(delta), 0) AS total FROM ledger_entries WHERE uid = $1 AND bucket = 'PLATFORM_ABSORBED_REFUNDS'`,
-          [PLATFORM_TREASURY_UID]
-        );
-        await c.query(
-          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
-           VALUES ($1,$2,'PLATFORM_ABSORBED_REFUND','PLATFORM_ABSORBED_REFUNDS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
-          [crypto.randomUUID(), PLATFORM_TREASURY_UID, absorbed, Number(tot.rows[0].total) + absorbed, `${key}_absorbed`, matchId,
-            `المنصة تحملت فرق استرداد مطابقة (${absorbed} نقطة)`, JSON.stringify({ uid, matchId, reason, absorbedByPlatform: absorbed }),
-            this.now()
-            ]
-        );
-      }
-      return { wallet: this._mapWallet(upd.rows[0]), duplicate: false, absorbedByPlatform: absorbed };
+    }
+    return { wallet: this._mapWallet(upd.rows[0]), duplicate: false, absorbedByPlatform: absorbed };
+  }
+
+  async settleMatchHolds({ captures, refunds }) {
+    return this._withTx(async (c) => {
+      let callerCapture;
+      for (const capture of captures) callerCapture = await this._captureHoldTx(c, capture);
+      const filterRefunds = [];
+      for (const refund of refunds) filterRefunds.push(await this._refundMatchCaptureTx(c, refund));
+      return { callerCapture, filterRefunds };
     });
   }
 
@@ -9325,7 +9363,7 @@ export class PostgresLedgerStore {
     });
   }
 
-  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false }) {
+  async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempotencyKey, streamId = null, allowMediaUnlock = false, mediaRecovery = null }) {
     return this._withTx(async (c) => {
       if (!recipientUid || senderUid === recipientUid) {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
@@ -9461,7 +9499,7 @@ export class PostgresLedgerStore {
       await c.query(
         `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
          VALUES ($1,$2,'GIFT_SENT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
-        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins }),
+        [crypto.randomUUID(), senderUid, -cost, Number(sUpd.rows[0].points_balance), key, streamId || recipientUid, giftDiscountPercent > 0 ? `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة، خصم رتبة ${giftDiscountPercent}% من ${listCost})` : `إرسال هدية ${authoritativeGiftName} (-${cost} نقطة)`, JSON.stringify({ recipientUid, giftId: catalogGift.giftId, streamId, listCoinsCost: listCost, giftDiscountPercent, fundedFreeCoins, fundedPaidCoins, ...(allowMediaUnlock && mediaRecovery ? { mediaRecovery } : {}) }),
           this.now()
         ]
       );
@@ -11978,6 +12016,16 @@ export class PostgresLedgerStore {
   /** Postgres twin of `_refundOneBuyerSync`: one purchase, one buyer, paid once, whoever asks. */
   /** The refund the ledger already holds for this buyer and this message, or null. */
   /** The Postgres half of `mediaRefundFor`. */
+  async paidMediaRecoveryCharges({ buyerUid, chatId, messageId }) {
+    const rows = await this.pool.query(
+      `SELECT uid, delta, metadata, entry_type AS "entryType" FROM ledger_entries
+       WHERE uid = $1 AND entry_type = 'GIFT_SENT'
+         AND metadata->'mediaRecovery'->>'messageId' = $2 AND metadata->'mediaRecovery'->>'chatId' = $3`,
+      [buyerUid, messageId, chatId]
+    );
+    return mediaRecoveryCharges(rows.rows, { buyerUid, chatId, messageId });
+  }
+
   async mediaRefundFor({ buyerUid, messageId } = {}) {
     return this._withTx((c) => this._existingMediaRefundTx(c, { buyerUid, messageId }));
   }
@@ -12355,7 +12403,7 @@ export class PostgresLedgerStore {
     };
   }
 
-  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null }) {
+  async requestPaidMediaRefund({ buyerUid, messageId, sellerUid = null, deliveryFailed = false, undeliveredCoins = null, recoveryTargetCoins = null }) {
     return this._withTx(async (c) => {
       const purchase = await this._paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid });
       // Same arithmetic as the memory store: refund what was not delivered, capped at what is still
@@ -12365,10 +12413,12 @@ export class PostgresLedgerStore {
       const owed = deliveryFailed && Number.isFinite(owedCoins) && owedCoins > 0
         ? Math.min(owedCoins, Math.max(0, purchase.paid - refundedSoFar))
         : null;
-      const refundTarget = owed === null ? purchase.paid : refundedSoFar + owed;
+      const refundTarget = recoveryTargetCoins === null
+        ? (owed === null ? purchase.paid : refundedSoFar + owed)
+        : Math.min(purchase.paid, Math.max(0, Number(recoveryTargetCoins) || 0));
       const refundState = await this._mediaRefundStateTx(c, { buyerUid, messageId });
       // A purchase nobody paid for is not "already refunded": it is refused as nothing to refund.
-      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= purchase.paid);
+      const fullyRefunded = purchase.paid > 0 && (refundState.closed || refundedSoFar >= (recoveryTargetCoins ?? purchase.paid));
       const nowMs = this.now();
       // Distinct purchases, not refund entries, same as the memory half.
       const refundsInWindow = await this._refundedPurchasesInWindowTx(c, { buyerUid, nowMs });
@@ -13018,3 +13068,31 @@ PostgresLedgerStore.prototype.backfillAdminPermissions = async function backfill
   );
   return { byRole, updated, unresolved: left.rows.map((row) => ({ uid: row.uid, adminRole: row.admin_role })) };
 };
+
+// Keep the existing debit key on the row the old writer would name. A second debit gets its own
+// disjoint namespace only when both buckets moved; the transfer and treasury keys never change.
+function coinTransferDebits({ uid, key, fromHost, fromAgency, wallet, rate, usdCents }) {
+  return [
+    ['AGENCY_EARNINGS', fromAgency, wallet.subAgentsEarningsCoins, fromHost > 0 ? 'coin-transfer-agency-debit' : 'coin-transfer-debit'],
+    ['HOST_EARNINGS', fromHost, wallet.hostEarningsCoins, 'coin-transfer-debit']
+  ].filter(([, amount]) => amount > 0).map(([bucket, amount, balanceAfter, prefix]) => ({
+    bucket,
+    delta: -amount,
+    balanceAfter,
+    idempotencyKey: `${prefix}:${uid}:${key}`,
+    metadata: { rateCoinsPerUsd: rate, usdCents, withdrawableCoins: amount,
+      fromHostCoins: bucket === 'HOST_EARNINGS' ? amount : 0,
+      fromAgencyCoins: bucket === 'AGENCY_EARNINGS' ? amount : 0 }
+  }));
+}
+
+// Recovery provenance is part of the charge itself. There is no second write that can be lost
+// after money moves. The published chat message records which stages actually reached the buyer.
+function mediaRecoveryCharges(rows, { buyerUid, chatId, messageId }) {
+  return rows.flatMap((row) => {
+    if (row.uid !== buyerUid || row.entryType !== 'GIFT_SENT') return [];
+    const { mediaRecovery } = row.metadata || {};
+    if (mediaRecovery?.chatId !== chatId || mediaRecovery.messageId !== messageId) return [];
+    return [{ stage: mediaRecovery.stage, coins: -Number(row.delta) }];
+  });
+}

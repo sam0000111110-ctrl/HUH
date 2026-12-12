@@ -250,3 +250,36 @@ test('the request cannot claim the switch: the server reads the account, not the
     await new Promise((r) => server.close(r));
   }
 });
+
+test('a mixed earnings transfer reconciles and writes one debit per changed bucket', async () => {
+  const store = await storeWithAgent();
+  // Move a portion of one legitimate gift earning into the agency bucket in the test fixture.
+  // The initial supply still comes from the real purchase and gift ledger paths above.
+  const wallet = store.wallets.get('host_1');
+  const earning = store.ledger.find((e) => e.uid === 'host_1' && e.entryType === 'GIFT_RECEIVE');
+  const agency = earning.delta;
+  earning.bucket = 'AGENCY_EARNINGS';
+  wallet.hostEarningsCoins -= agency;
+  wallet.hostEarningsWithdrawableCoins -= agency;
+  wallet.subAgentsEarningsCoins += agency;
+  wallet.subAgentsEarningsWithdrawableCoins += agency;
+  await store.updateEconomyConfig({ reviewerUid: 'admin_a', coinTransferCoinsPerUsd: 200 });
+  await store.setCoinTransferSwitch({ actorUid: 'admin_a', uid: 'host_1', enabled: true, reason: 'pilot' });
+  const { reconcileLedgerSnapshot } = await import('../src/reconcileLedger.js');
+  assert.equal(reconcileLedgerSnapshot(await store.exportReconciliationSnapshot()).ok, true);
+  await store.createCoinTransfer({ uid: 'host_1', coins: agency + 400, clientRateCoinsPerUsd: 200, idempotencyKey: 'mix' });
+  const snapshot = await store.exportReconciliationSnapshot();
+  const report = reconcileLedgerSnapshot(snapshot);
+  assert.deepEqual(report.discrepancies, []);
+  const debits = snapshot.ledgerEntries.filter((e) => e.entryType === 'COIN_TRANSFER_DEBIT');
+  assert.deepEqual(debits.sort((a, b) => a.bucket.localeCompare(b.bucket)).map((e) => [e.bucket, e.delta, e.balanceAfter, e.metadata.withdrawableCoins]), [
+    ['AGENCY_EARNINGS', -agency, wallet.subAgentsEarningsCoins, agency],
+    ['HOST_EARNINGS', -400, wallet.hostEarningsCoins, 400]
+  ]);
+  // Keep historical, immutable combined rows reconcilable without rewriting ledger history.
+  const old = { ...debits[1], delta: -(agency + 400), metadata: { fromHostCoins: 400, fromAgencyCoins: agency } };
+  const legacyReport = reconcileLedgerSnapshot({ ...snapshot, ledgerEntries: [
+    ...snapshot.ledgerEntries.filter((e) => e.entryType !== 'COIN_TRANSFER_DEBIT'), old
+  ] });
+  assert.deepEqual(legacyReport.discrepancies, []);
+});

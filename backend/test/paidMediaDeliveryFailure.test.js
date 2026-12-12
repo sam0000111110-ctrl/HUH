@@ -467,3 +467,29 @@ test('a refund whose delivery check cannot be read is answered as retryable and 
     await s.close();
   }
 });
+
+test('failed Firestore recovery write cannot lose a staged buyer refund', async () => {
+  const s = await setup({ tiered: true, failCalls: [2] });
+  const realSet = s.bridge.setDocument;
+  s.bridge.setDocument = async (args) => {
+    if (args.path.includes('/unlocks/') && args.fields.undeliveredCoins > 0) {
+      throw new Error('synthetic Firestore recovery write outage');
+    }
+    return realSet(args);
+  };
+  try {
+    assert.equal((await s.unlock()).status, 502);
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(2));
+    const res = await s.refund();
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(body.status, 'REFUNDED');
+    assert.equal(body.refund.refundedCoins, stageTarget(2) - stageTarget(1));
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(1));
+    const retry = await (await s.refund()).json();
+    assert.equal(retry.status, 'ALREADY_REFUNDED');
+    assert.equal(await s.balance('buyerA'), s.startBalance - stageTarget(1), 'a refund retry leaves the delivered stage paid for');
+  } finally {
+    await s.close();
+  }
+});

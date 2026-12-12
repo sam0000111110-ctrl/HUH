@@ -78,6 +78,14 @@ test('the switch off changes nothing, and the switch on refuses the payout route
     const retry = await store.createCoinTransfer({ uid: 'host_1', coins: 500, clientRateCoinsPerUsd: 200, idempotencyKey: 'tx_1' });
     assert.equal(retry.duplicate, true);
     assert.equal(retry.transfer.id, sent.transfer.id, 'the resend answers with the transfer that exists');
+    const snapshot = await store.exportReconciliationSnapshot();
+    const { reconcileLedgerSnapshot } = await import('../src/reconcileLedger.js');
+    assert.deepEqual(reconcileLedgerSnapshot(snapshot).discrepancies, []);
+    const debit = snapshot.ledgerEntries.find((e) => e.entryType === 'COIN_TRANSFER_DEBIT');
+    assert.equal(debit.bucket, 'HOST_EARNINGS');
+    assert.equal(debit.balanceAfter, after.wallet.hostEarningsCoins);
+    assert.equal(debit.metadata.withdrawableCoins, 500);
+
 
     // The store refuses too, and this is the layer that enforces it on this database: the route's
     // guard is the earlier refusal, and this one holds for any caller that never reaches the route.

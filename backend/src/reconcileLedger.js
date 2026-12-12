@@ -137,6 +137,17 @@ export function reconcileLedgerSnapshot({
     if (delta > 0 && (entry.bucket === 'HOST_EARNINGS' || entry.bucket === 'AGENCY_EARNINGS')) {
       bump(withdrawableReplayByUid, entry.uid, num(meta.withdrawableCoins));
     }
+    if (entry.entryType === 'COIN_TRANSFER_DEBIT') {
+      // Old immutable rows put both draws in one bucket but recorded the split in metadata.
+      // New rows carry the withdrawable amount per bucket. A malformed row is a discrepancy,
+      // not evidence that can make a missing debit silently disappear from the replay.
+      const amount = Number(meta.withdrawableCoins ?? (num(meta.fromHostCoins) + num(meta.fromAgencyCoins)));
+      if (!Number.isSafeInteger(amount) || amount <= 0 || amount !== -delta) {
+        discrepancies.push(`Invalid coin transfer debit provenance for wallet ${entry.uid} (${entry.referenceId || 'unknown transfer'})`);
+      } else {
+        bump(withdrawableReplayByUid, entry.uid, -amount);
+      }
+    }
     if (entry.entryType === 'WITHDRAWAL_RESERVE') bump(withdrawableReplayByUid, entry.uid, -num(meta.withdrawableCoins));
     // A WITHDRAWAL_REFUND row is a HOST_EARNINGS or AGENCY_EARNINGS credit, so the rule above
     // already counts it; adding it again here would double the refund.

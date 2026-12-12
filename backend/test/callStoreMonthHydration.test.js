@@ -89,3 +89,19 @@ test('every call of the current month is loaded, not only the newest 2,000', { s
     await pool.end();
   }
 });
+
+test('old ended-call billing retries hydrate outside the 2,000-call history window', { skip: skipMonth }, async () => {
+  const pool = new pg.Pool({ connectionString: URL, max: 1 });
+  try {
+    const store = new PostgresCallStore({ pool });
+    await store.init();
+    await seed(pool);
+    await pool.query(`UPDATE call_sessions SET payload_json = payload_json || '{"endedBillingRetry":true}' WHERE call_id = 'hydold1'`);
+    const loaded = await store.loadState();
+    assert.equal(loaded.calls.some((c) => c.callId === 'hydold1' && c.endedBillingRetry), true);
+    assert.equal(loaded.calls.some((c) => c.callId === 'hydold2'), false);
+  } finally {
+    await pool.query(`DELETE FROM call_sessions WHERE call_id LIKE 'hyd%'`);
+    await pool.end();
+  }
+});
