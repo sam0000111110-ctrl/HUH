@@ -19,7 +19,7 @@ answer they can act on is the better product.
 
 Config: `MAX_CONCURRENT_CALLS` (0 or unset = no cap). The call-reliability config
 (`CALL_ADMISSION_*`) can also set the same cap; the env var wins when it is set. Code:
-Code: the env entry is read into `envMaxCalls` (`backend/src/server.js:675`) and handed to `setAdmission` (`backend/src/callEngine.js:293`), which refuses a new call once the in-progress count reaches `maxConcurrentCalls` (`:789-790`).
+Code: the env entry is read into `envMaxCalls` (`backend/src/server.js:682`) and handed to `setAdmission` (`backend/src/callEngine.js:293`), which refuses a new call once the in-progress count reaches `maxConcurrentCalls` (`:789-790`).
 
 ## Streams over the cap: a short queue, then a clear "busy"
 

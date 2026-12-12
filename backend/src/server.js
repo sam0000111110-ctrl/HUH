@@ -51,6 +51,7 @@ import { createAccountGate } from './accountGate.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
 import { createPubsubOidcVerifier, resolveRtdnAuthMode, bearerToken, RTDN_AUTH_MODES } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, appCheckBootWarning, APP_CHECK_MODES } from './appCheck.js';
+import { installOutboundFetchGuard } from './outboundHttp.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
@@ -257,6 +258,12 @@ export function createCallServer({
   fetchImpl = globalThis.fetch,
   paidMediaDeliverer = deliverPaidMediaToChat
 } = {}) {
+
+  // Every outbound call this process makes gets a deadline, from one place. Each module defaults its
+  // fetch to `globalThis.fetch` when it is called, so wrapping it here covers all 43 call sites -
+  // including the ones in files this change never opens. Budgets and the retry policy live in
+  // outboundHttp.js; the guard is idempotent, so a second server in the same process is a no-op.
+  installOutboundFetchGuard({ env });
 
   // At most three emergency stops per user per hour: a troll can no longer walk
   // through the live list shutting every stream down.

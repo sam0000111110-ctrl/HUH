@@ -13,10 +13,18 @@
  * PLAY_RTDN_OIDC_EMAIL (the push auth service account). Without both, OIDC fails closed.
  */
 import crypto from 'node:crypto';
+import { createTimedFetch, withOutboundRetry } from './outboundHttp.js';
 
 const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const JWKS_TTL_MS = 6 * 60 * 60 * 1000;
 const CLOCK_SKEW_SECONDS = 60;
+// This runs on the Play RTDN webhook, which Google retries on a schedule of its own, so a slow answer
+// is worse than a fast refusal: the push is redelivered and the reconciliation sweep is behind it.
+const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
+const DEFAULT_FAILURE_BACKOFF_MS = 15_000;
+// The floor between two forced refreshes, so a flood of tokens naming a key nobody has cannot turn
+// into a flood of calls to Google.
+const DEFAULT_MIN_REFRESH_INTERVAL_MS = 5_000;
 const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
 
 export const RTDN_AUTH_MODES = Object.freeze({ SECRET: 'secret', OIDC: 'oidc', EITHER: 'either' });
@@ -53,31 +61,82 @@ export function bearerToken(headerValue) {
   return m ? m[1].trim() : '';
 }
 
-export function createPubsubOidcVerifier({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+export function createPubsubOidcVerifier({
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+  now = () => Date.now(),
+  jwksTtlMs = JWKS_TTL_MS,
+  jwksTimeoutMs = DEFAULT_JWKS_TIMEOUT_MS,
+  failureBackoffMs = DEFAULT_FAILURE_BACKOFF_MS,
+  minRefreshIntervalMs = DEFAULT_MIN_REFRESH_INTERVAL_MS
+} = {}) {
   const audience = String(env.PLAY_RTDN_OIDC_AUDIENCE || '').trim();
   const email = String(env.PLAY_RTDN_OIDC_EMAIL || '').trim().toLowerCase();
   let keys = new Map();
   let until = 0;
+  let refreshBlockedUntil = 0;
+  let lastRefreshAt = 0;
+  let lastRefreshError = null;
 
-  async function loadKeys() {
-    if (keys.size > 0 && now() < until) return keys;
-    if (typeof fetchImpl !== 'function') throw new Error('no fetch implementation available');
-    const res = await fetchImpl(JWKS_URL, { headers: { Accept: 'application/json' } });
-    if (!res || !res.ok) throw new Error(`JWKS fetch failed (${res ? res.status : 'no response'})`);
-    const body = await res.json();
-    const next = new Map();
-    for (const jwk of body?.keys || []) {
-      if (!jwk?.kid) continue;
-      try {
-        next.set(jwk.kid, crypto.createPublicKey({ key: jwk, format: 'jwk' }));
-      } catch {
-        // skip keys we cannot parse
-      }
+  /**
+   * Google's published signing keys.
+   *
+   * A key rotation used to be answered from a six-hour cache: the new kid was simply not there, and
+   * every RTDN push in that window was refused as UNKNOWN_KEY_ID. Two things fix that. A kid we do
+   * not hold forces one refresh (rate-limited, so it cannot be driven by a flood of bad tokens), and
+   * the response's own `Cache-Control: max-age` decides how long the keys are trusted, instead of a
+   * constant this file picked.
+   *
+   * A refresh that fails keeps the keys already held: a Google outage must not stop the webhook, and
+   * the keys in hand are the ones that verified the last push.
+   */
+  async function loadKeys({ force = false } = {}) {
+    const nowMs = now();
+    if (!force && keys.size > 0 && nowMs < until) return keys;
+    const forced = force && nowMs - lastRefreshAt >= minRefreshIntervalMs;
+    if (nowMs < refreshBlockedUntil || (force && !forced)) {
+      if (keys.size > 0) return keys;
+      throw new Error(`JWKS refresh suppressed after a recent failure (${lastRefreshError || 'unknown error'})`);
     }
-    if (next.size === 0) throw new Error('JWKS returned no usable keys');
-    keys = next;
-    until = now() + JWKS_TTL_MS;
-    return keys;
+    if (typeof fetchImpl !== 'function') throw new Error('no fetch implementation available');
+
+    const timedFetch = createTimedFetch({ fetchImpl, timeoutMs: jwksTimeoutMs });
+    try {
+      const { next, ttlMs } = await withOutboundRetry(async () => {
+        lastRefreshAt = now();
+        const res = await timedFetch(JWKS_URL, { headers: { Accept: 'application/json' } });
+        if (!res || !res.ok) {
+          const err = new Error(`JWKS fetch failed (${res ? res.status : 'no response'})`);
+          err.status = res ? res.status : 0;
+          throw err;
+        }
+        const body = await res.json();
+        const parsed = new Map();
+        for (const jwk of body?.keys || []) {
+          if (!jwk?.kid) continue;
+          try {
+            parsed.set(jwk.kid, crypto.createPublicKey({ key: jwk, format: 'jwk' }));
+          } catch {
+            // skip keys we cannot parse
+          }
+        }
+        if (parsed.size === 0) throw new Error('JWKS returned no usable keys');
+        const cacheControl = String((res.headers && res.headers.get && res.headers.get('cache-control')) || '');
+        const maxAge = /max-age=(\d+)/i.exec(cacheControl);
+        const ttlMs = maxAge ? Math.max(60_000, Number(maxAge[1]) * 1000) : jwksTtlMs;
+        return { next: parsed, ttlMs };
+      }, { retries: 1, baseDelayMs: 150 });
+      keys = next;
+      until = now() + ttlMs;
+      refreshBlockedUntil = 0;
+      lastRefreshError = null;
+      return keys;
+    } catch (err) {
+      refreshBlockedUntil = now() + failureBackoffMs;
+      lastRefreshError = err?.code || err?.message || 'error';
+      if (keys.size > 0) return keys;
+      throw err;
+    }
   }
 
   async function verify(token) {
@@ -94,7 +153,17 @@ export function createPubsubOidcVerifier({ env = process.env, fetchImpl = global
     } catch (err) {
       return { ok: false, reason: 'JWKS_UNAVAILABLE', error: err.message };
     }
-    const pub = k.get(d.header.kid);
+    let pub = k.get(d.header.kid);
+    if (!pub) {
+      // The rotation case: Google signed this push with a key this process has never seen. Ask once
+      // more before refusing, instead of refusing for the rest of the cache's life.
+      try {
+        const refreshed = await loadKeys({ force: true });
+        pub = refreshed.get(d.header.kid);
+      } catch (err) {
+        return { ok: false, reason: 'JWKS_UNAVAILABLE', error: err.message };
+      }
+    }
     if (!pub) return { ok: false, reason: 'UNKNOWN_KEY_ID' };
     if (!crypto.verify('RSA-SHA256', Buffer.from(d.signingInput), pub, d.signature)) {
       return { ok: false, reason: 'INVALID_SIGNATURE' };
@@ -109,5 +178,15 @@ export function createPubsubOidcVerifier({ env = process.env, fetchImpl = global
     return { ok: true };
   }
 
-  return { verify, configured: Boolean(audience && email), resetKeyCache() { keys = new Map(); until = 0; } };
+  return {
+    verify,
+    configured: Boolean(audience && email),
+    resetKeyCache() {
+      keys = new Map();
+      until = 0;
+      refreshBlockedUntil = 0;
+      lastRefreshAt = 0;
+      lastRefreshError = null;
+    }
+  };
 }

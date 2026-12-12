@@ -16,10 +16,22 @@
  * that may call the API.
  */
 import crypto from 'node:crypto';
+import { createTimedFetch, withOutboundRetry } from './outboundHttp.js';
 
 const JWKS_URL = 'https://firebaseappcheck.googleapis.com/v1/jwks';
 const JWKS_TTL_MS = 6 * 60 * 60 * 1000;
 const CLOCK_SKEW_SECONDS = 60;
+// App Check runs before every /api/* request, so the JWKS call needs a short budget: a slow Google is
+// the same outage as a refused one when the keys already held are still good.
+const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
+// After a failed refresh, keep serving the keys in hand and do not call Google again for this long.
+// This is the negative cache the audit asked for: without it, in enforce mode every request during
+// an outage refetches, waits out its own deadline and fails, which is a queue that never drains
+// rather than a request that fails.
+const DEFAULT_JWKS_FAILURE_BACKOFF_MS = 15_000;
+// The floor between two forced refreshes, so a flood of tokens naming a key nobody has cannot turn
+// into a flood of calls to Google.
+const DEFAULT_MIN_REFRESH_INTERVAL_MS = 5_000;
 
 export const APP_CHECK_MODES = Object.freeze({ OFF: 'off', SHADOW: 'shadow', ENFORCE: 'enforce' });
 
@@ -57,7 +69,10 @@ export function createAppCheckVerifier({
   env = process.env,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
-  jwksTtlMs = JWKS_TTL_MS
+  jwksTtlMs = JWKS_TTL_MS,
+  jwksTimeoutMs = DEFAULT_JWKS_TIMEOUT_MS,
+  failureBackoffMs = DEFAULT_JWKS_FAILURE_BACKOFF_MS,
+  minRefreshIntervalMs = DEFAULT_MIN_REFRESH_INTERVAL_MS
 } = {}) {
   const mode = resolveAppCheckMode(env);
   const projectNumber = String(env.FIREBASE_PROJECT_NUMBER || '').trim();
@@ -68,26 +83,67 @@ export function createAppCheckVerifier({
 
   let cachedKeys = new Map();
   let cachedUntil = 0;
+  let refreshBlockedUntil = 0;
+  let lastRefreshAt = 0;
+  let lastRefreshError = null;
 
-  async function loadKeys() {
-    if (cachedKeys.size > 0 && now() < cachedUntil) return cachedKeys;
-    if (typeof fetchImpl !== 'function') throw new Error('no fetch implementation available');
-    const res = await fetchImpl(JWKS_URL, { headers: { Accept: 'application/json' } });
-    if (!res || !res.ok) throw new Error(`App Check JWKS fetch failed (${res ? res.status : 'no response'})`);
-    const body = await res.json();
-    const keys = new Map();
-    for (const jwk of body?.keys || []) {
-      if (!jwk?.kid) continue;
-      try {
-        keys.set(jwk.kid, crypto.createPublicKey({ key: jwk, format: 'jwk' }));
-      } catch {
-        // Ignore keys we cannot parse; a later rotation may add a usable one.
-      }
+  /**
+   * The published keys, with the three things an outage needs: a deadline, a retry, and the keys
+   * already held served instead of an error.
+   *
+   * `force` asks for a refresh because a token named a key we do not hold - the rotation case. It is
+   * allowed past the cached TTL, but not past the failure backoff or the forced-refresh floor.
+   */
+  async function loadKeys({ force = false } = {}) {
+    const nowMs = now();
+    if (!force && cachedKeys.size > 0 && nowMs < cachedUntil) return cachedKeys;
+    const forced = force && nowMs - lastRefreshAt >= minRefreshIntervalMs;
+    if (nowMs < refreshBlockedUntil || (force && !forced)) {
+      if (cachedKeys.size > 0) return cachedKeys;
+      throw new Error(
+        `App Check JWKS refresh suppressed after a recent failure (${lastRefreshError || 'unknown error'})`
+      );
     }
-    if (keys.size === 0) throw new Error('App Check JWKS returned no usable keys');
-    cachedKeys = keys;
-    cachedUntil = now() + jwksTtlMs;
-    return keys;
+    if (typeof fetchImpl !== 'function') throw new Error('no fetch implementation available');
+
+    const timedFetch = createTimedFetch({ fetchImpl, timeoutMs: jwksTimeoutMs });
+    try {
+      const body = await withOutboundRetry(async () => {
+        lastRefreshAt = now();
+        const res = await timedFetch(JWKS_URL, { headers: { Accept: 'application/json' } });
+        if (!res || !res.ok) {
+          const err = new Error(`App Check JWKS fetch failed (${res ? res.status : 'no response'})`);
+          err.status = res ? res.status : 0;
+          throw err;
+        }
+        return res.json();
+      }, { retries: 1, baseDelayMs: 150 });
+      const keys = new Map();
+      for (const jwk of body?.keys || []) {
+        if (!jwk?.kid) continue;
+        try {
+          keys.set(jwk.kid, crypto.createPublicKey({ key: jwk, format: 'jwk' }));
+        } catch {
+          // Ignore keys we cannot parse; a later rotation may add a usable one.
+        }
+      }
+      if (keys.size === 0) throw new Error('App Check JWKS returned no usable keys');
+      cachedKeys = keys;
+      cachedUntil = now() + jwksTtlMs;
+      refreshBlockedUntil = 0;
+      lastRefreshError = null;
+      return keys;
+    } catch (err) {
+      refreshBlockedUntil = now() + failureBackoffMs;
+      lastRefreshError = err?.code || err?.message || 'error';
+      if (cachedKeys.size > 0) {
+        // The keys in hand verified every token before the outage and are still the keys Google
+        // published. Serving them for the length of the outage is what keeps /api/* up; refusing
+        // them turns a Google outage into an outage of this API.
+        return cachedKeys;
+      }
+      throw err;
+    }
   }
 
   async function verify(token) {
@@ -106,7 +162,17 @@ export function createAppCheckVerifier({
       // A JWKS outage must not take the API down; the caller decides what to do.
       return { ok: false, reason: 'JWKS_UNAVAILABLE', error: err.message };
     }
-    const publicKey = keys.get(header.kid);
+    let publicKey = keys.get(header.kid);
+    if (!publicKey) {
+      // A key we do not hold is a rotation far more often than it is an attack, and the cache used to
+      // answer it with a refusal for the rest of its six hours. Refetch once, then decide.
+      try {
+        const refreshed = await loadKeys({ force: true });
+        publicKey = refreshed.get(header.kid);
+      } catch (err) {
+        return { ok: false, reason: 'JWKS_UNAVAILABLE', error: err.message };
+      }
+    }
     if (!publicKey) return { ok: false, reason: 'UNKNOWN_KEY_ID' };
 
     const verified = crypto.verify('RSA-SHA256', Buffer.from(signingInput), publicKey, signature);
@@ -140,6 +206,9 @@ export function createAppCheckVerifier({
     resetKeyCache() {
       cachedKeys = new Map();
       cachedUntil = 0;
+      refreshBlockedUntil = 0;
+      lastRefreshAt = 0;
+      lastRefreshError = null;
     }
   };
 }

@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createTimedFetch, withOutboundRetry } from './outboundHttp.js';
 
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+// A token mint is a small POST that several request paths wait on, so it gets a tighter budget than
+// the process default and one retry: it is a read of a credential, and a repeat cannot double it.
+const OAUTH_TIMEOUT_MS = 8_000;
 const IDENTITY_TOOLKIT_SCOPE = 'https://www.googleapis.com/auth/identitytoolkit';
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
 
@@ -181,14 +185,22 @@ export class FirebaseAdminBridge {
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion
     });
-    const res = await this.fetchImpl(OAUTH_TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString()
-    });
-    if (!res.ok) {
-      throw new Error(`Google OAuth token exchange failed: ${res.status}`);
-    }
+    const res = await withOutboundRetry(async () => {
+      const attempt = await createTimedFetch({ fetchImpl: this.fetchImpl, timeoutMs: OAUTH_TIMEOUT_MS })(
+        OAUTH_TOKEN_URL,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        }
+      );
+      if (!attempt.ok) {
+        const err = new Error(`Google OAuth token exchange failed: ${attempt.status}`);
+        err.status = attempt.status;
+        throw err;
+      }
+      return attempt;
+    }, { retries: 1, baseDelayMs: 200 });
     const json = await res.json();
     if (!json?.access_token) {
       throw new Error('Missing access_token from Google OAuth response');
