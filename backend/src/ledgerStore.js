@@ -3864,11 +3864,16 @@ export class MemoryLedgerStore {
           submittedAtMs: nowMs,
           reviewedAtMs: nowMs
         });
+        // The date of birth stays out of this row. Nothing purges audit_logs, so the row outlives the
+        // deletion that blanks users.dob and drops age_verifications: a birth date written here would
+        // be the one copy of it that survives the account. The age in years and the lock flag are
+        // what the row is for - they say which decision was taken and on which rule - and the date
+        // itself is on the submission row for as long as that row exists.
         this._auditSync({
           actorUid: uid,
           action: 'UNDERAGE_ATTEMPT_LOCKED',
           targetId: uid,
-          details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: false }
+          details: { ageYears: ageCheck.ageYears, deviceLocked: false }
         });
         return { underageLockedNow: true, ageYears: ageCheck.ageYears };
       }
@@ -3883,11 +3888,13 @@ export class MemoryLedgerStore {
         user.underageLocked = false;
         user.underageLockedReason = null;
         user.underageLockedAtMs = null;
+        // Same rule as the lock row above: the correction is on the trail as the age it produced,
+        // not as the date that was typed.
         this._auditSync({
           actorUid: uid,
           action: 'UNDERAGE_LOCK_CLEARED_BY_CORRECTION',
           targetId: uid,
-          details: { dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears }
+          details: { ageYears: ageCheck.ageYears }
         });
       }
       return { underageLockedNow: false, ageCheck };
@@ -9766,10 +9773,13 @@ export class PostgresLedgerStore {
              reviewed_at = NOW()`,
           [uid, user.displayName, user.email, ageCheck.normalizedDob, ageCheck.ageYears, Number(acceptedTermsAt || nowMs), Number(acceptedPrivacyAt || nowMs)]
         );
+        // No date of birth in the details, for the reason the memory store gives: audit_logs has no
+        // retention job, so this row is what survives the account, and the age in years is the part
+        // the row needs.
         await c.query(
           `INSERT INTO audit_logs (actor_uid, action, target_id, details)
            VALUES ($1,'UNDERAGE_ATTEMPT_LOCKED',$2,$3)`,
-          [uid, uid, JSON.stringify({ dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears, deviceLocked: false })]
+          [uid, uid, JSON.stringify({ ageYears: ageCheck.ageYears, deviceLocked: false })]
         );
         return { underageLockedNow: true, ageYears: ageCheck.ageYears };
       }
@@ -9786,7 +9796,7 @@ export class PostgresLedgerStore {
         await c.query(
           `INSERT INTO audit_logs (actor_uid, action, target_id, details)
            VALUES ($1,'UNDERAGE_LOCK_CLEARED_BY_CORRECTION',$2,$3)`,
-          [uid, uid, JSON.stringify({ dob: ageCheck.normalizedDob, ageYears: ageCheck.ageYears })]
+          [uid, uid, JSON.stringify({ ageYears: ageCheck.ageYears })]
         );
       }
 

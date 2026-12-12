@@ -507,3 +507,40 @@ test('Postgres: an approval is refused when the account destination moved after 
     await store.close?.();
   }
 });
+
+// The flag and the permission are two different walls, and this route had only the second one: a
+// FINANCE_ADMIN could store an account number for an account while withdrawals were switched off,
+// which is a bank detail held for a feature that cannot run. The privacy policy now says what is
+// held and why, so the "why" has to be true - with the switch off, nothing is accepted here.
+test('with withdrawals switched off the admin destination route refuses and stores nothing', async () => {
+  const ledger = makeLedger();
+  const env = {
+    NODE_ENV: 'test',
+    LIVEKIT_URL: 'wss://livekit.test.invalid',
+    LIVEKIT_API_KEY: 'lk_key',
+    LIVEKIT_API_SECRET: 'lk_secret_12345678901234567890',
+    BANK_ENCRYPTION_KEY: BANK_KEY,
+    // PAYOUTS_ENABLED is deliberately absent: that is how it ships.
+    PAYOUT_SETTLEMENT_HOLD_HOURS: '0'
+  };
+  const tokens = {
+    'session:finance': { uid: 'fin_1', name: 'Finance', email: 'f@huh.app', isAdmin: true, adminRole: 'FINANCE_ADMIN' }
+  };
+  const { server } = createCallServer({ env, ledger, tokenVerifier: async (t) => tokens[t] || null });
+  const base = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
+  try {
+    const res = await fetch(`${base}/api/admin/users/host_1/payout-destination`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer session:finance' },
+      body: JSON.stringify({
+        bankAccountHolder: 'هدى أحمد', bankName: 'بنك مصر', ibanOrAccount: IBAN_B, reason: 'كشف حساب موقّع'
+      })
+    });
+    assert.equal(res.status, 503, 'the switch, not the permission, is what refuses');
+    assert.equal((await res.json()).error, 'FEATURE_DISABLED');
+    assert.equal(ledger.confirmedPayoutDestinations.size, 0, 'no account number was stored');
+    assert.equal((await ledger.getAuditLogs({ action: 'PAYOUT_DESTINATION_CHANGED' })).length, 0, 'and no change was recorded');
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
