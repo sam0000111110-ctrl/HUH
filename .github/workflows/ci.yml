@@ -337,7 +337,11 @@ jobs:
             exit 1
           fi
       - name: Room schema (artifact, so the schema JSON can be committed)
-        if: needs.changes.outputs.app == 'true'
+        # !cancelled() and not the bare condition: GitHub's implicit success() means this upload is
+        # skipped on exactly the run that needs it - the one where a new schema was generated and the
+        # gate above (or the unit tests before it) went red on it. The artifact is how that generated
+        # JSON reaches a machine without an Android SDK, so it has to survive a failed job.
+        if: ${{ !cancelled() && needs.changes.outputs.app == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: room-schemas
