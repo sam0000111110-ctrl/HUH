@@ -605,6 +605,22 @@ const frozenReport = [];
 let frozenCitations = 0;
 let frozenDrift = 0;
 
+// `doc|path:span|hash|the cited line as it read when the fingerprint was taken`. The last field is for
+// the person reading the diff; only the first three are read back.
+const fingerprintKeys = new Map();
+if (fs.existsSync(FINGERPRINTS_FILE)) {
+  for (const entry of fs.readFileSync(FINGERPRINTS_FILE, 'utf8').split('\n')) {
+    if (!entry.trim() || entry.startsWith('#')) continue;
+    const [doc, rowHash, address, hash] = entry.split('|');
+    if (!doc || !rowHash || !address || !hash) continue;
+    const key = `${doc}|${rowHash}|${address}`;
+    const seen = fingerprintKeys.get(key);
+    if (seen && seen.hash !== hash) {
+      cheapInvariantProblems.push(`${key}: docs/citation-fingerprints.txt records two different fingerprints for one row's citation (${seen.hash} and ${hash}) - one of them is wrong, and a list that contradicts itself is not a record of anything`);
+    } else if (!seen) fingerprintKeys.set(key, { hash });
+  }
+}
+
 // `count|doc|row-hash|the row's text with its addresses removed`. One line per occurrence, so a
 // document that carries the same row twice costs two lines and both are compared.
 const inventoryExpected = new Map();
@@ -713,6 +729,50 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     else { namedNothing += 1; nothingNamed.push(`${at} ${cited}`); }
   }
   if (range.trim() === '') return unlocatable(`${at} cites ${label}: ${resolved.file}:${start} is blank`, `${resolved.file}:${start} is a blank line, so there is nothing for the row to be about and no nearby address to prefer`, { file: resolved.file });
+  // Rule 10. Collected on every run, checked only under --check-fingerprints, so the write mode can
+  // seed from a tree whose citations the check would also pass.
+  if (!bare) {
+    const span = end > start ? `${start}-${end}` : `${start}`;
+    const address = `${rawPath}:${span}`;
+    // Keyed by the row as well as the address. Without the row, two rows in one doc that swap their
+    // addresses leave the same set of keys behind and nothing changes: that is the definition-and-call
+    // swap this rule exists to catch, and a doc-only key would pass it.
+    const key = `${doc}|${rowKey(docLines[index]).hash}|${address}`;
+    const now = hashWindow(windowLines(fileLines, start, end));
+    if (!fingerprintNow.has(key)) {
+      fingerprintNow.set(key, {
+        key,
+        hash: now,
+        excerpt: (fileLines[start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 100)
+      });
+    }
+    if (CHECK_FINGERPRINTS) {
+      fingerprintChecked += 1;
+      const recorded = fingerprintKeys.get(key);
+      const width = end - start + 1;
+      if (!recorded) {
+        const sameAddress = [...fingerprintKeys.keys()].filter((k) => k.startsWith(`${doc}|`) && k.endsWith(`|${address}`)).length;
+        const why =
+          sameAddress > 0
+            ? `docs/citation-fingerprints.txt records this address for ${sameAddress} other row${sameAddress === 1 ? '' : 's'} in this doc and not for this one, so either the row's text changed or two rows traded addresses - both are a claim nobody has approved`
+            : 'docs/citation-fingerprints.txt records no fingerprint for it, and an address nobody hashed is an address nobody has shown is the line the row is about';
+        fingerprintMissing.push(
+          `${at} cites ${label}: ${why}. Run \`node scripts/check-doc-citations.mjs --write-fingerprints\` and review the lines it changes`
+        );
+      } else if (recorded.hash !== now) {
+        const hits = windowsHashingTo(fileLines, recorded.hash, width);
+        const proposal =
+          hits.length === 1
+            ? `the content it recorded is at ${resolved.file}:${hits[0]}${width > 1 ? `-${hits[0] + width - 1}` : ''}, which is a proposal for a person to approve and not a rewrite`
+            : hits.length > 1
+              ? `the content it recorded appears at ${hits.length} places in ${resolved.file} (${hits.slice(0, 5).join(', ')}), so there is no single number to propose and the row needs the hand that wrote it`
+              : `the content it recorded is not in ${resolved.file} any more, so the cited lines were rewritten and only a person can say whether the row is still true`;
+        fingerprintDrift.push(
+          `${at} cites ${label}: ${resolved.file}:${span} is not the text this citation recorded (${recorded.hash} -> ${now}); ${proposal}. Accepting it is two reviewed edits: the address in the row, then \`node scripts/check-doc-citations.mjs --write-fingerprints\``
+        );
+      }
+    }
+  }
   if (wanted.length === 0) {
     // Nothing the row names is in the file at all, so there is no symbol to look for. Counted, and
     // for a continuation printed, because this is the silence a dead pointer survives in.
@@ -976,6 +1036,9 @@ for (const [key, listed] of recordKeys) {
 // ---------------------------------------------------------------------------
 // Rule 10's failures, then the three invariants that need no recorded state, then the inventory.
 
+for (const line of fingerprintMissing) problems.push(line);
+for (const line of fingerprintDrift) problems.push(line);
+
 // 7. A colon followed by a non-numeric token is an address, not prose.
 for (const doc of docFiles) {
   linesOf(doc).forEach((line, index) => {
@@ -1089,6 +1152,21 @@ if (CHECK_INVENTORY) {
 // The write modes: mechanical, printed, and never an edit to a doc. What they rewrite is the record a
 // person reviews - a moved fingerprint line or a row whose count changed - so accepting drift is a
 // visible diff rather than a quiet pass.
+if (WRITE_FINGERPRINTS) {
+  const rows = [...fingerprintNow.values()].sort((a, b) => a.key.localeCompare(b.key));
+  const body = [
+    '# One line per citation: doc|sha1-16 of the row|path:line (or path:start-end)|sha1-16 of the window|the cited line as it read.',
+    '# Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is',
+    '# a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a',
+    '# citation with no line here, and on a mismatch that lands in more than one place in the file.',
+    ...rows.map((row) => `${row.key}|${row.hash}|${row.excerpt}`)
+  ];
+  fs.writeFileSync(FINGERPRINTS_FILE, `${body.join('\n')}\n`);
+  console.log(
+    `--write-fingerprints: ${rows.length} fingerprints written to docs/citation-fingerprints.txt, ` +
+      `${fingerprintSkipped} citation${fingerprintSkipped === 1 ? '' : 's'} could not be fingerprinted because their address does not resolve, is out of range or is blank, and the citation rule fails those separately.`
+  );
+}
 if (WRITE_INVENTORY) {
   const rows = [];
   for (const [key, seen] of [...inventorySeen].sort((a, b) => a[0].localeCompare(b[0]))) {
@@ -1751,6 +1829,13 @@ if (nothingNamed.length > 0) {
 
 // The three new rules get their own lines, printed even when the count is zero, so a green run states
 // what it proved rather than only that it did not fail.
+console.log(
+  `Fingerprints ${CHECK_FINGERPRINTS ? '(checked)' : '(not checked: this run did not pass --check-fingerprints, and the gate does)'}: ` +
+    `${fingerprintChecked} citation${fingerprintChecked === 1 ? '' : 's'} re-hashed against docs/citation-fingerprints.txt, ` +
+    `${fingerprintDrift.length} whose recorded content is not at the address any more, ${fingerprintMissing.length} with no fingerprint recorded. ` +
+    `${fingerprintNow.size} distinct address${fingerprintNow.size === 1 ? '' : 'es'} carry a fingerprint, ${fingerprintSkipped} citation${fingerprintSkipped === 1 ? '' : 's'} could not be fingerprinted at all because the address does not resolve, is out of range or is blank (the citation rule fails those). ` +
+    `A mismatch fails and proposes the line it found: the tool proves the line still exists and has not moved, and a person approves the diff.`
+);
 console.log(
   `Row invariants: ${anchorChecked} symbol anchor${anchorChecked === 1 ? '' : 's'} (\`path:symbol\`) checked against the file that must contain the symbol, ` +
     `${tokenRefused} non-numeric address token${tokenRefused === 1 ? '' : 's'} refused, ` +
