@@ -1,6 +1,6 @@
 # Where every claim comes from
 
-For checking, not for publishing. Each row names the file, the line and the symbol that makes the statement in `privacy-policy.md`, `terms-of-service.md` or `account-deletion-page.md` true, checked on `main` at `903c4704` (10 Dec 2026). The line is what was true that day; the symbol is the stable handle, so a row whose line has moved is still checkable by name.
+For checking, not for publishing. Each row names the file, the line and the symbol that makes the statement in `privacy-policy.md`, `terms-of-service.md` or `account-deletion-page.md` true, checked on `main` at `260a4269` (12 Dec 2026). The line is what was true that day; the symbol is the stable handle, so a row whose line has moved is still checkable by name.
 
 This file was first written against `a606fe5`, and that anchor is not evidence for anything: about thirty of the citations below were already wrong at `a606fe5` itself (eight past the end of the file, three in files that did not exist yet, the rest naming unrelated code). Re-check by symbol, never by number alone.
 
