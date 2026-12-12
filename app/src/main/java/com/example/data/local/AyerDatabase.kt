@@ -23,7 +23,7 @@ import com.example.data.model.UserProfile
         CallAdminAlertEntity::class,
         PendingWriteEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class AyerDatabase : RoomDatabase() {
@@ -94,6 +94,14 @@ abstract class AyerDatabase : RoomDatabase() {
             }
         }
 
+        // PROOF ONLY: a no-op 13 to 14 so a build generates a 14 schema that is not committed, which is
+        // the state the room-schemas artifact exists to rescue. Never merge this branch.
+        val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("SELECT 1")
+            }
+        }
+
         fun getDatabase(context: Context): AyerDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -102,7 +110,7 @@ abstract class AyerDatabase : RoomDatabase() {
                     "ayer_database"
                 )
                     .addMigrations(
-                        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
+                        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
                     )
                     .build()
                 INSTANCE = instance
