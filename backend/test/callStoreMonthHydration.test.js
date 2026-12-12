@@ -2,7 +2,13 @@
 // engine's in-memory call map (callEngine.js _computeUsageStats). On boot that map is filled from
 // PostgresCallStore.loadState, which used to read only the newest 2,000 call rows. At volume a
 // month holds far more than 2,000 calls, so after a restart the caps were recounted over a slice
-// and could silently stop biting. loadState now also loads every row of the current UTC month.
+// and could silently stop biting. loadState now counts every row of the current UTC month.
+//
+// P5-07 bounded how those rows arrive: the payloads are loaded for live calls, for anything touched
+// in the last CALL_BOOT_WINDOW_HOURS and for the newest CALL_BOOT_HISTORY_LIMIT rows, and the rest of
+// the month arrives as compact usage rows (callStore.loadState) that the caps count the same way. The
+// guarantee is unchanged - a restart still sees the whole month - and the third test below is what
+// pins the split.
 //
 // Runs only against a real Postgres (AUDIT_PG_URL or DATABASE_URL), like the other pg tests.
 process.env.NODE_ENV = 'test';
@@ -102,6 +108,46 @@ test('old ended-call billing retries hydrate outside the 2,000-call history wind
     assert.equal(loaded.calls.some((c) => c.callId === 'hydold2'), false);
   } finally {
     await pool.query(`DELETE FROM call_sessions WHERE call_id LIKE 'hyd%'`);
+    await pool.end();
+  }
+});
+
+test('a month older than the boot window still counts, as compact usage rows', { skip: skipMonth }, async () => {
+  const pool = new pg.Pool({ connectionString: URL, max: 1 });
+  try {
+    const store = new PostgresCallStore({ pool, env: { CALL_BOOT_WINDOW_HOURS: '24', CALL_BOOT_MAX_ROWS: '100' } });
+    await store.init();
+    await pool.query(`DELETE FROM call_sessions WHERE call_id LIKE 'hydage%'`);
+    // 30 finished calls, three days old: inside the month, outside the 24-hour boot window.
+    await pool.query(
+      `INSERT INTO call_sessions (call_id, room_name, caller_id, callee_id, call_type, status, payload_json, updated_at)
+       SELECT 'hydage' || g, 'roomage' || g, 'u1', 'u2', 'AUDIO', 'ENDED',
+              jsonb_build_object(
+                'callId', 'hydage' || g, 'roomName', 'roomage' || g, 'callerId', 'u1', 'calleeId', 'u2',
+                'callType', 'AUDIO', 'status', 'ENDED',
+                'initiatedAt', (extract(epoch from ($1::timestamptz - (3 || ' days')::interval)) * 1000)::bigint,
+                'acceptedAt', (extract(epoch from ($1::timestamptz - (3 || ' days')::interval)) * 1000)::bigint,
+                'connectedDurationSeconds', 60, 'estimatedCost', $2::float8,
+                'currencyCode', 'EGP', 'finalized', true),
+              $1::timestamptz - (3 || ' days')::interval
+         FROM generate_series(1, 30) g`,
+      [new Date(NOW), COST_PER_CALL]
+    );
+    const loaded = await store.loadState();
+    const inCalls = loaded.calls.filter((c) => String(c.callId).startsWith('hydage')).length;
+    const inUsage = loaded.usageRows.filter((r) => String(r.callId).startsWith('hydage')).length;
+    assert.equal(inCalls, 0, 'the payloads stay out of memory');
+    assert.equal(inUsage, 30, 'and the month is still fully counted');
+
+    const engine = new AuthoritativeCallEngine({ nowProvider: () => NOW });
+    engine.hydrateState(loaded);
+    const stats = engine._computeUsageStats(NOW);
+    assert.ok(
+      stats.monthlyTotalMinutes >= 30,
+      `the caps still see those minutes (counted ${stats.monthlyTotalMinutes})`
+    );
+  } finally {
+    await pool.query(`DELETE FROM call_sessions WHERE call_id LIKE 'hydage%'`);
     await pool.end();
   }
 });

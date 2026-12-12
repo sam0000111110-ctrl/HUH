@@ -1276,10 +1276,34 @@ function createStatefulPgHarness() {
       state.callGovernanceConfig = JSON.parse(params[0]);
       return { rowCount: 1, rows: [] };
     }
-    // Boot read: whole current month plus newest 2000 (callStore.js loadState). The shim has no
-    // clock column, so it answers with every stored session.
-    if (q.startsWith('SELECT payload_json FROM call_sessions') || q.includes('FROM call_sessions') && q.includes('UNION')) {
+    // Boot read, first half (callStore.js loadState): the payloads for live calls, recent calls,
+    // calls still retrying their billing and the newest rows for history, capped by the caller. The
+    // shim has no clock column and no LIMIT, so it answers with every stored session; the dedupe
+    // against the second half is the store's, and it is what these tests exercise.
+    if (q.startsWith('(SELECT payload_json FROM call_sessions') || q.includes('FROM call_sessions') && q.includes('UNION')) {
       const rows = Array.from(state.callSessions.values()).map((c) => ({ payload_json: JSON.parse(JSON.stringify(c)) }));
+      return { rowCount: rows.length, rows };
+    }
+    // Boot read, second half (P5-07): the current month reduced to the seven columns the daily and
+    // monthly caps read, instead of a JSON payload per call. Modelled as the projection it is, over
+    // the same stored rows and the same terminal-status filter the real query applies. The shim has
+    // no updated_at column, so "current month" cannot be expressed here; that is why the real SQL is
+    // also covered by callStoreMonthHydration.test.js against a real PostgreSQL.
+    if (q.startsWith('SELECT call_id,') && q.includes("payload_json->>'callerId'")) {
+      const terminal = new Set(['ENDED', 'REJECTED', 'MISSED', 'FAILED']);
+      const rows = Array.from(state.callSessions.entries())
+        .filter(([, c]) => terminal.has(String(c.status || '').toUpperCase()))
+        .map(([callId, c]) => ({
+          call_id: callId,
+          caller_id: c.callerId ?? null,
+          callee_id: c.calleeId ?? null,
+          call_type: c.callType ?? null,
+          status: c.status ?? null,
+          accepted_at: c.acceptedAt == null ? null : String(c.acceptedAt),
+          initiated_at: c.initiatedAt == null ? null : String(c.initiatedAt),
+          duration_seconds: c.connectedDurationSeconds == null ? null : String(c.connectedDurationSeconds),
+          estimated_cost: c.estimatedCost == null ? null : String(c.estimatedCost)
+        }));
       return { rowCount: rows.length, rows };
     }
     if (q.startsWith('INSERT INTO call_sessions')) {
@@ -1544,6 +1568,12 @@ function createStatefulPgHarness() {
     // is covered against real Postgres in giftDefaultVisibility.test.js, and the INSERT that names the
     // column is the shipped path either way.
     if (q.includes('ALTER TABLE gift_events ALTER COLUMN is_public SET DEFAULT FALSE')) return { rowCount: 0, rows: [] };
+    // Migration 050 detaches the payout rows from a deleted account (P5-04): uid becomes nullable,
+    // the foreign key becomes ON DELETE SET NULL, and users gains the three columns the deletion
+    // retry loop needs. The harness models these rows as plain objects, so the DDL is accepted rather
+    // than applied; the behaviour is covered by retentionPayoutDetach.test.js, and the real DDL by
+    // the schema drift test and by migration 050 itself.
+    if (q.includes('ADD COLUMN IF NOT EXISTS retention_attempts')) return { rowCount: 0, rows: [] };
     // Migration 042 adds the coin-transfer switch, its own nullable rate and the transfer rows. The
     // migrator sends a whole migration file as one query, so this keys on the table it creates
     // rather than on the first statement, and on nothing a runtime query would contain.
@@ -1782,10 +1812,18 @@ test('WP-3 C6: Versioned SQL migrations, schema.sql invariants, append-only ledg
   assert.ok(schemaSql.includes('trg_ledger_entries_immutable'));
   assert.ok(schemaSql.includes('BEFORE UPDATE OR DELETE ON ledger_entries'));
   assert.ok(schemaSql.includes('CREATE TABLE IF NOT EXISTS call_completions'));
+  // Every financial table refuses to lose its rows to a deleted account, except the one that has to
+  // be detached instead: payout_requests is kept as the record that money left the platform, but its
+  // foreign key must not block the deletion for ever (P5-04, migration 050). SET NULL detaches the
+  // person from the record; CASCADE would delete the record, which is the thing that must not happen.
+  const detachInsteadOfRestrict = new Set(['payout_requests']);
   for (const finTable of ['wallet_accounts', 'ledger_holds', 'ledger_entries', 'iap_transactions', 'payout_requests']) {
     const tableBlockMatch = schemaSql.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${finTable}[\\s\\S]*?\\);`));
     assert.ok(tableBlockMatch, `Missing ${finTable} in schema.sql`);
-    assert.ok(tableBlockMatch[0].includes('REFERENCES users(uid) ON DELETE RESTRICT'), `${finTable} must use ON DELETE RESTRICT`);
+    const expected = detachInsteadOfRestrict.has(finTable)
+      ? 'REFERENCES users(uid) ON DELETE SET NULL'
+      : 'REFERENCES users(uid) ON DELETE RESTRICT';
+    assert.ok(tableBlockMatch[0].includes(expected), `${finTable} must use ${expected.split(' ').slice(-3).join(' ')}`);
     assert.ok(!tableBlockMatch[0].includes('ON DELETE CASCADE'), `${finTable} must NOT use ON DELETE CASCADE`);
   }
 

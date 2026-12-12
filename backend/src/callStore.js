@@ -69,7 +69,7 @@ export class MemoryCallStore {
 }
 
 export class PostgresCallStore {
-  constructor({ pool, runSchemaMigrations = true, nowProvider = () => Date.now() } = {}) {
+  constructor({ pool, runSchemaMigrations = true, nowProvider = () => Date.now(), env = null } = {}) {
     if (!pool) {
       throw new Error('PostgresCallStore requires a pg Pool');
     }
@@ -80,6 +80,9 @@ export class PostgresCallStore {
     this.mode = 'postgres';
     this.pool = pool;
     this.runSchemaMigrations = runSchemaMigrations;
+    // How much of the call history boot loads, and how much of the month it reduces to counters.
+    // See loadState: these are the knobs that keep a large month out of process memory.
+    this.env = env || process.env;
     this._initPromise = null;
   }
 
@@ -97,20 +100,55 @@ export class PostgresCallStore {
 
   async loadState() {
     await this.init();
-    const [cfgRes, sessRes, alertRes, logRes] = await Promise.all([
+    // P5-07. Boot used to load every call of the current UTC month as a full JSON payload. The month
+    // is not optional - the monthly budget stop and the per-user daily and monthly minute caps are
+    // counted over these rows (callEngine._computeUsageStats), and reading only the newest 2,000 made
+    // the caps silently stop biting after a restart - but holding a month of payloads in memory to
+    // count minutes is what this splits in two:
+    //
+    //   * `calls` is what the engine acts on: live calls, anything touched in the last
+    //     CALL_BOOT_WINDOW_HOURS, ended calls still retrying their billing, and the newest
+    //     CALL_BOOT_HISTORY_LIMIT rows for history. Capped at CALL_BOOT_MAX_ROWS.
+    //   * `usageRows` is the rest of the month reduced to the seven fields the caps read, so the
+    //     governor still counts every call of the month while the payloads stay out of memory.
+    const nowMs = this.now();
+    const windowHours = Math.max(1, Number(this.env?.CALL_BOOT_WINDOW_HOURS || 48));
+    const historyLimit = Math.max(0, Number(this.env?.CALL_BOOT_HISTORY_LIMIT || 2000));
+    const maxRows = Math.max(1, Number(this.env?.CALL_BOOT_MAX_ROWS || 5000));
+    const usageCap = Math.max(1, Number(this.env?.CALL_BOOT_USAGE_MAX_ROWS || 200000));
+    const windowStartMs = nowMs - windowHours * 60 * 60 * 1000;
+
+    const [cfgRes, sessRes, usageRes, alertRes, logRes] = await Promise.all([
       this.pool.query(`SELECT config_json FROM call_governance_config WHERE id = 1`),
-      // The budget stop and the daily/monthly minute caps are counted over this.calls, so the
-      // whole current UTC month must be loaded, not only the newest 2000 rows. Older rows still
-      // come in up to the 2000 limit for history, plus ended calls with outstanding billing retries.
       this.pool.query(
         `(SELECT payload_json, updated_at FROM call_sessions
-            WHERE updated_at >= date_trunc('month', to_timestamp($1::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+            WHERE status NOT IN ('ENDED','REJECTED','MISSED','FAILED')
+               OR updated_at >= to_timestamp($1::double precision/1000) AT TIME ZONE 'UTC'
+               OR payload_json @> '{"endedBillingRetry":true}')
          UNION
-         (SELECT payload_json, updated_at FROM call_sessions ORDER BY updated_at DESC LIMIT 2000)
-         UNION
-         (SELECT payload_json, updated_at FROM call_sessions WHERE payload_json @> '{"endedBillingRetry":true}')
-         ORDER BY updated_at DESC`,
-        [this.now()]
+         (SELECT payload_json, updated_at FROM call_sessions ORDER BY updated_at DESC LIMIT $2::int)
+         ORDER BY updated_at DESC
+         LIMIT $3::int`,
+        [windowStartMs, historyLimit, maxRows]
+      ),
+      // The month, reduced to what the caps read. No payload, no names, no room: seven small columns
+      // per call instead of a JSON document per call.
+      this.pool.query(
+        `SELECT call_id,
+                payload_json->>'callerId' AS caller_id,
+                payload_json->>'calleeId' AS callee_id,
+                payload_json->>'callType' AS call_type,
+                payload_json->>'status' AS status,
+                payload_json->>'acceptedAt' AS accepted_at,
+                payload_json->>'initiatedAt' AS initiated_at,
+                payload_json->>'connectedDurationSeconds' AS duration_seconds,
+                payload_json->>'estimatedCost' AS estimated_cost
+           FROM call_sessions
+          WHERE updated_at >= date_trunc('month', to_timestamp($1::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+            AND status IN ('ENDED','REJECTED','MISSED','FAILED')
+          ORDER BY updated_at DESC
+          LIMIT $2::int`,
+        [nowMs, usageCap]
       ),
       this.pool.query(`SELECT payload_json FROM call_alerts ORDER BY created_at DESC LIMIT 200`),
       this.pool.query(`SELECT payload_json FROM call_completions ORDER BY logged_at DESC LIMIT 2000`)
@@ -121,7 +159,32 @@ export class PostgresCallStore {
     const alerts = alertRes.rows.map((r) => parseJsonCol(r.payload_json)).filter(Boolean);
     const callLogs = logRes.rows.map((r) => parseJsonCol(r.payload_json)).filter(Boolean);
 
-    return { config, calls, alerts, callLogs };
+    // A call that is in `calls` must not also arrive as a usage row, or the caps would count it twice.
+    const loadedIds = new Set(calls.map((c) => String(c.callId)));
+    const usageRows = usageRes.rows
+      .map((r) => ({
+        callId: String(r.call_id),
+        callerId: r.caller_id,
+        calleeId: r.callee_id,
+        callType: r.call_type,
+        status: r.status,
+        acceptedAt: r.accepted_at == null ? null : Number(r.accepted_at),
+        initiatedAt: r.initiated_at == null ? null : Number(r.initiated_at),
+        connectedDurationSeconds: Number(r.duration_seconds || 0),
+        estimatedCost: Number(r.estimated_cost || 0)
+      }))
+      .filter((row) => !loadedIds.has(row.callId));
+
+    return {
+      config,
+      calls,
+      usageRows,
+      // Visible on purpose: a month larger than the cap means the caps are counted over a slice, and
+      // that has to be seen rather than discovered after a budget was overrun.
+      usageTruncated: usageRes.rows.length >= usageCap,
+      alerts,
+      callLogs
+    };
   }
 
   async saveConfig(config) {

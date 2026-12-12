@@ -31,7 +31,11 @@ test('the call store has no month window or call_sessions stamp on the database 
 
 test('the store takes its clock from the same provider as the engine', () => {
   assert.match(source, /this\.now = nowProvider;/);
-  assert.match(serverSource, /new PostgresCallStore\(\{ pool: pgPool, \.\.\.\(nowProvider \? \{ nowProvider \} : \{\}\) \}\)/);
+  assert.match(
+    serverSource,
+    /new PostgresCallStore\(\{ pool: pgPool, env, \.\.\.\(nowProvider \? \{ nowProvider \} : \{\}\) \}\)/,
+    'the store is given the environment the boot-load bounds are read from'
+  );
 });
 
 // The window, by value. A source assertion cannot tell a window measured on the store clock from one
