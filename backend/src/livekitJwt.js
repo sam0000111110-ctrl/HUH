@@ -208,6 +208,53 @@ export class LiveKitRoomClient {
     return { ok: true };
   }
 
+  /**
+   * Who is in the room right now, according to the server that owns the room.
+   *
+   * This is the one presence answer that does not depend on a client heartbeat or on a webhook
+   * arriving, which is what makes it usable for the abandoned-call sweep: those are exactly the two
+   * signals that are missing when both parties vanish.
+   *
+   * An empty room and a room that no longer exists both answer "nobody is here". A provider that
+   * cannot be reached answers ok:false, which the caller must treat as "no evidence", never as an
+   * empty room.
+   */
+  async listParticipants(roomName) {
+    if (!this.isConfigured() || !roomName) {
+      return { ok: false, skipped: true, reason: 'LiveKit RoomClient not configured' };
+    }
+    const adminToken = createRoomAdminToken({
+      apiKey: this.apiKey,
+      apiSecret: this.apiSecret,
+      roomName
+    });
+    let res;
+    try {
+      res = await this.fetchImpl(`${this.httpUrl}/twirp/livekit.RoomService/ListParticipants`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ room: roomName })
+      });
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err || 'ListParticipants failed') };
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // A room the provider does not know is an empty room, not a failure to answer: the caller
+      // asked who is in it, and the answer is nobody.
+      if (res.status === 404) return { ok: true, participants: [], roomMissing: true };
+      return { ok: false, status: res.status, error: text };
+    }
+    const body = await res.json().catch(() => null);
+    const participants = Array.isArray(body?.participants)
+      ? body.participants.map((p) => ({ identity: p?.identity || '', state: p?.state ?? null }))
+      : [];
+    return { ok: true, participants };
+  }
+
   async removeParticipant(roomName, identity) {
     if (!this.isConfigured() || !roomName || !identity) {
       return { ok: false, skipped: true };

@@ -113,6 +113,13 @@ export const CALL_RELIABILITY_BOUNDS = Object.freeze({
   // The same window as the call webhook grace, on purpose: a leave means the same thing in both
   // places, and two different defaults for it is how the two drift apart.
   streamHostGraceMs: [0, 30000],
+  // P4-1, the abandoned-call sweep. These are not flags: the stop on a call nobody is on any more
+  // must not depend on an operator turning something on. The numbers are the configurable part.
+  // quietMs: how long the server may have no evidence of a participant before it asks the provider.
+  abandonedQuietMs: [60000, 3600000],
+  abandonedProbeIntervalMs: [15000, 1800000],
+  abandonedEmptyProbes: [1, 10],
+  abandonedMaxProbesPerSweep: [1, 500],
   // How long a host may go without a beat before the broadcast is treated as not publishing. 30 s is
   // ten beats at the app's 3 s interval: enough for a stalled frame, short enough that a dead
   // broadcast is not left looking live for minutes.
@@ -227,6 +234,16 @@ export function defaultCallReliabilityConfig() {
       pushRetryCount: 4,
       pushRetryIntervalMs: 5000,
       notificationTimeoutMs: 45000
+    },
+    // P4-1. Two minutes without a heartbeat or a webhook is long past the point where a live call
+    // should still be silent, and short enough that a dead call bills a minute or two rather than a
+    // balance. Two consecutive empty answers one probe interval apart, so a room that briefly empties
+    // during a full reconnection is not mistaken for an abandoned call.
+    abandonment: {
+      quietMs: 120000,
+      probeIntervalMs: 60000,
+      emptyProbes: 2,
+      maxProbesPerSweep: 20
     }
   };
 }
@@ -315,6 +332,15 @@ export function resolveCallReliabilityConfig(env = process.env) {
       pushRetryCount: bounded('incoming', 'pushRetryCount'),
       pushRetryIntervalMs: bounded('incoming', 'pushRetryIntervalMs'),
       notificationTimeoutMs: bounded('incoming', 'notificationTimeoutMs')
+    },
+    // Named in full rather than through bounded(): the env name is built from the key, and
+    // CALL_QUIET_MS / CALL_PROBE_INTERVAL_MS would be names no operator could tell apart from the
+    // stream and reconnect timers next to them.
+    abandonment: {
+      quietMs: envInt(env, 'CALL_ABANDONED_QUIET_MS', CALL_RELIABILITY_BOUNDS.abandonedQuietMs, base.abandonment.quietMs),
+      probeIntervalMs: envInt(env, 'CALL_ABANDONED_PROBE_INTERVAL_MS', CALL_RELIABILITY_BOUNDS.abandonedProbeIntervalMs, base.abandonment.probeIntervalMs),
+      emptyProbes: envInt(env, 'CALL_ABANDONED_EMPTY_PROBES', CALL_RELIABILITY_BOUNDS.abandonedEmptyProbes, base.abandonment.emptyProbes),
+      maxProbesPerSweep: envInt(env, 'CALL_ABANDONED_MAX_PROBES_PER_SWEEP', CALL_RELIABILITY_BOUNDS.abandonedMaxProbesPerSweep, base.abandonment.maxProbesPerSweep)
     }
   };
 }
