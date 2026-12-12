@@ -77,13 +77,15 @@ export function outboundTimeoutError(timeoutMs, url = '') {
 function createDeadline(timeoutMs, callerSignal) {
   const controller = new AbortController();
   let expired = false;
-  // The timer is deliberately not unref'd: it is the only thing that can end a request whose socket
-  // has gone quiet, and an unref'd timer lets the process drain while that request is still open. It
-  // is cleared as soon as the call settles.
+  // The timer is unref'd so a request that has already finished cannot hold the process open for the
+  // rest of its budget. A request still in flight holds the loop open itself through its own socket,
+  // so the deadline still fires; only a fetch that ignores the signal and its socket would outlive
+  // it, and no real fetch does that.
   const timer = setTimeout(() => {
     expired = true;
     controller.abort(outboundTimeoutError(timeoutMs));
   }, timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
 
   if (callerSignal) {
     if (callerSignal.aborted) {

@@ -136,7 +136,15 @@ test('the certificate fetch has a deadline, so a hanging Google does not hold th
   // nothing about the deadline.
   const never = (url, init = {}) =>
     new Promise((resolve, reject) => {
-      if (init.signal) init.signal.addEventListener('abort', () => reject(init.signal.reason));
+      // A real socket would hold the event loop open; this fake has to as well, or an unref'd
+      // deadline has nothing to fire into.
+      const keepAlive = setTimeout(() => {}, 2_000);
+      if (init.signal) {
+        init.signal.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          reject(init.signal.reason);
+        });
+      }
     });
   const startedAt = Date.now();
   await assert.rejects(

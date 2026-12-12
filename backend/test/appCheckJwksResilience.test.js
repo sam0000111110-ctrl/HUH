@@ -116,7 +116,13 @@ test('a flood of tokens naming a key Google does not publish cannot flood Google
 test('the JWKS fetch has a deadline, so a hanging Google does not hold every request', { timeout: 5_000 }, async () => {
   const never = (url, init = {}) =>
     new Promise((resolve, reject) => {
-      if (init.signal) init.signal.addEventListener('abort', () => reject(init.signal.reason));
+      const keepAlive = setTimeout(() => {}, 2_000);
+      if (init.signal) {
+        init.signal.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          reject(init.signal.reason);
+        });
+      }
     });
   const verifier = createAppCheckVerifier({ env: baseEnv, fetchImpl: never, jwksTimeoutMs: 60 });
   const startedAt = Date.now();

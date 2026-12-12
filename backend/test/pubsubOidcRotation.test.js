@@ -102,7 +102,13 @@ test('a Google outage after a warm cache still accepts the push', async () => {
 test('the JWKS fetch has a deadline', { timeout: 5_000 }, async () => {
   const never = (url, init = {}) =>
     new Promise((resolve, reject) => {
-      if (init.signal) init.signal.addEventListener('abort', () => reject(init.signal.reason));
+      const keepAlive = setTimeout(() => {}, 2_000);
+      if (init.signal) {
+        init.signal.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          reject(init.signal.reason);
+        });
+      }
     });
   const verifier = createPubsubOidcVerifier({ env: cfg, fetchImpl: never, jwksTimeoutMs: 60 });
   const startedAt = Date.now();
