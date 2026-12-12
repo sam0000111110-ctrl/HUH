@@ -90,7 +90,7 @@ class CallHangupAfterClearTest {
                 calleeId = "partner_1",
                 calleeName = "ريم",
                 callType = "AUDIO",
-                status = CallLifecycleState.CONNECTED.name,
+                status = CallLifecycleState.ACTIVE.name,
                 initiatedAtMs = 1_000L,
                 acceptedAtMs = 1_000L
             )
@@ -104,7 +104,7 @@ class CallHangupAfterClearTest {
                 roomName = "room_p6_03",
                 participantName = "ريم",
                 isVideo = false,
-                callState = CallLifecycleState.CONNECTED
+                callState = CallLifecycleState.ACTIVE
             )
         )
 

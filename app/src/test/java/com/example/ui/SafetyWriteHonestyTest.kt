@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.R
 import com.example.data.local.AyerDatabase
 import com.example.data.remote.BackendPlatformApi
 import com.example.data.remote.BlockedUsersResponseDto
