@@ -204,6 +204,12 @@ object AyerNotificationManager {
         initNotificationChannels(context)
         if (!hasNotificationPermission(context)) return
 
+        // Keyed on the conversation, not on the sender display name: two people with the same
+        // display name used to overwrite each other, and a rename produced a second notification
+        // for the same chat. Declared before the PendingIntent because the request code is that same
+        // key: the notification id and the intent that opens it must name one conversation.
+        val notificationKey = chatPartnerId?.takeIf { it.isNotBlank() } ?: senderName
+
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(NotificationNav.EXTRA_NAVIGATE_TO, NotificationNav.TARGET_CHAT)
@@ -236,10 +242,6 @@ object AyerNotificationManager {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
 
-        // Keyed on the conversation, not on the sender display name: two people with the same
-        // display name used to overwrite each other, and a rename produced a second notification
-        // for the same chat.
-        val notificationKey = chatPartnerId?.takeIf { it.isNotBlank() } ?: senderName
         try {
             NotificationManagerCompat.from(context).notify(
                 "chat_$notificationKey".hashCode(),
