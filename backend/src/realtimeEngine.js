@@ -918,8 +918,37 @@ export class RealtimeBroadcastAndMatchEngine {
     };
   }
 
-  leaveBroadcast({ streamId, viewerUid }) {
-    const stream = this.streams.get(streamId);
+  /**
+   * Adds or removes one viewer on a live stream's block list, for the host only.
+   *
+   * Two readers need this list and neither can be reached from a client: `joinBroadcast` refuses a
+   * blocked viewer a room token, and the stream-chat rule reads the mirror the server writes to
+   * Firestore. Nothing ever wrote this set before, so the token-side refusal never fired even when
+   * the host believed a viewer was blocked.
+   */
+  setStreamViewerBlocked({ streamId, hostUid, viewerUid, blocked = true }) {
+    const stream = this.streams.get(String(streamId || ''));
+    if (!stream || stream.status !== 'LIVE') {
+      throw new CallEngineError('STREAM_NOT_FOUND', 'هذا البث المباشر غير نشط حالياً', 404);
+    }
+    if (String(hostUid || '') !== stream.hostUid) {
+      throw new CallEngineError('NOT_HOSTING', 'مش إنت اللي بتبث في الغرفة دي', 403);
+    }
+    const target = String(viewerUid || '').trim();
+    if (!target) {
+      throw new CallEngineError('MISSING_VIEWER', 'معرّف المشاهد مطلوب', 400);
+    }
+    // The host blocking themselves would lock the room's own host out of its token mint on the next
+    // refresh, and it is never what the host meant.
+    if (target === stream.hostUid) {
+      throw new CallEngineError('CANNOT_BLOCK_HOST', 'مش ممكن تحظر نفسك', 400);
+    }
+    if (blocked) stream.blockedViewerUids.add(target);
+    else stream.blockedViewerUids.delete(target);
+    return { stream: this._serializeStream(stream), blockedViewerUids: Array.from(stream.blockedViewerUids) };
+  }
+
+  leaveBroadcast({ streamId, viewerUid }) {    const stream = this.streams.get(streamId);
     if (!stream) return { ok: true };
     if (stream.hostUid === viewerUid) {
       return this.endBroadcast({ streamId, actorUid: viewerUid, reason: 'HOST_LEFT' });

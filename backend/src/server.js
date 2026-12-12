@@ -2588,7 +2588,51 @@ export function createCallServer({
           agencyName: activeUser.agencyName || null,
           isVip: Boolean(activeUser.isHost || activeUser.isAgent)
         });
+        // The chat rules read this row for the two facts a Firestore rule cannot learn anywhere
+        // else: who hosts the stream, and which viewers the host has blocked. Written before the
+        // token is returned, so the host never starts commenting into a room whose row is not there.
+        await publishStreamChatRow(created.stream?.id).catch((rowErr) => {
+          logger.error('stream_chat_row_write_failed', {
+            streamId: created.stream?.id,
+            error: rowErr?.message || String(rowErr)
+          });
+        });
         return sendJson(res, 201, created);
+      }
+
+      // The host's block. It lives on the server because a block has two jobs, and only one of them
+      // is a Firestore write: the row the chat rules read, and the room's own token mint, which
+      // refuses a blocked viewer a new token. The app used to write the field straight into a
+      // Firestore row that nothing ever created, so the update failed and every comment in the room
+      // was refused with it.
+      const streamBlockMatch = pathname.match(/^\/api\/streams\/([^/]+)\/block$/);
+      if (method === 'POST' && streamBlockMatch) {
+        const blockStreamId = decodeURIComponent(streamBlockMatch[1]);
+        const blockBody = await readJsonBody(req);
+        const blockResult = realtimeEngine.setStreamViewerBlocked({
+          streamId: blockStreamId,
+          hostUid: user.uid,
+          viewerUid: blockBody.viewerUid,
+          blocked: blockBody.blocked !== false
+        });
+        const rowWritten = await publishStreamChatRow(blockStreamId)
+          .then((written) => written?.ok === true)
+          .catch((rowErr) => {
+            logger.error('stream_chat_row_write_failed', {
+              streamId: blockStreamId,
+              error: rowErr?.message || String(rowErr)
+            });
+            return false;
+          });
+        // The answer says whether the block is durable as well as applied: in memory it is already
+        // in force for the token mint, and `chatRowWritten: false` is the host's signal that the
+        // comment rule did not get it.
+        return sendJson(res, 200, {
+          ok: true,
+          streamId: blockStreamId,
+          blockedViewerUids: blockResult.blockedViewerUids || [],
+          chatRowWritten: rowWritten
+        });
       }
 
       const streamJoinMatch = pathname.match(/^\/api\/streams\/([^/]+)\/join$/);
@@ -4451,6 +4495,44 @@ export function createCallServer({
    * `streamEnded: false` with the reason, in the same shape the engine returns, so it can say the
    * room may still be live instead of implying it went down.
    */
+  /**
+   * The Firestore row the stream-chat rules read.
+   *
+   * A rule can read Firestore and nothing else, so the two facts it needs about a live room have to
+   * be there: `hostUid`, which the host-only rules compare against, and `blockedViewerUids`, which
+   * the message rule checks. The engine keeps both in memory and Postgres keeps the broadcast
+   * session, and a rule can read neither - which is why this row exists and why the backend is its
+   * only writer. The rules refuse a client write to either field, so there is no second writer to
+   * drift from this one.
+   *
+   * A failure here is logged by the caller and never fails the thing it was called for: the rules
+   * treat a row that is not there as "nobody blocked, no host named", so a room without it still
+   * accepts comments. What is lost is moderation, and that is visible to the host, not silent.
+   */
+  async function publishStreamChatRow(streamId) {
+    const id = String(streamId || '').trim();
+    if (!id) return { ok: false, skipped: true };
+    if (!adminBridge || typeof adminBridge.setDocument !== 'function') return { ok: false, skipped: true };
+    // The engine's own record, live or just ended: `getStream` answers only a LIVE room, and this
+    // row also has to be able to say ENDED.
+    const stream = realtimeEngine.streams.get(id);
+    if (!stream) return { ok: false, missing: true };
+    return adminBridge.setDocument({
+      path: `streams/${id}`,
+      fields: {
+        hostUid: String(stream.hostUid || ''),
+        hostName: String(stream.hostName || ''),
+        title: String(stream.title || ''),
+        roomName: String(stream.roomName || ''),
+        status: String(stream.status || 'LIVE'),
+        blockedViewerUids: Array.from(stream.blockedViewerUids || []).map(String),
+        startedAtMs: Number(stream.startedAtMs || 0),
+        updatedAtMs: Date.now()
+      },
+      merge: true
+    });
+  }
+
   async function endStreamForModeration(args) {
     let ended = null;
     try {
@@ -4472,6 +4554,15 @@ export function createCallServer({
     // it is reported on the answer as auditError instead.
     const closed = ended && (ended.streamEnded === true || ended.stream?.status === 'ENDED');
     if (closed) {
+      // The chat row says the room is over. Nothing in the rules reads `status`, so this is for the
+      // record and for whoever reads the row next, not a gate: a stale LIVE would be a sentence
+      // about a room that no longer exists.
+      await publishStreamChatRow(args.streamId).catch((rowErr) => {
+        logger.warn('stream_chat_row_end_write_failed', {
+          streamId: args.streamId,
+          error: rowErr?.message || String(rowErr)
+        });
+      });
       const ledger = await getLedger();
       try {
         const row = await ledger.recordStreamEndedAudit({
@@ -4510,6 +4601,13 @@ export function createCallServer({
   async function auditEngineStreamEnd({ stream, actorUid, endedRole, path }) {
     const id = String(stream?.id || '').trim();
     if (!id || stream?.status !== 'ENDED') return null;
+    // Same reason as the route ends: the chat row is closed out wherever the engine ends a room.
+    await publishStreamChatRow(id).catch((rowErr) => {
+      logger.warn('stream_chat_row_end_write_failed', {
+        streamId: id,
+        error: rowErr?.message || String(rowErr)
+      });
+    });
     const ledger = await getLedger();
     try {
       return await ledger.recordStreamEndedAudit({

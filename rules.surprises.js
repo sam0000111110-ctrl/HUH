@@ -38,7 +38,7 @@ async function check(label, expect, fn) {
     await setDoc(doc(s, "private_chats", [ALICE, BOB].sort().join("_"), "messages", "m1"), {
       senderId: ALICE, recipientId: BOB, participantIds: [ALICE, BOB], text: "hi", timestamp: new Date(),
     });
-    await setDoc(doc(s, "streams", "s1"), { hostId: ALICE, title: "Live", status: "LIVE" });
+    await setDoc(doc(s, "streams", "s1"), { hostUid: ALICE, title: "Live", status: "LIVE" });
     await setDoc(doc(s, "users", ALICE, "activity", "a1"), { kind: "ONLINE", at: new Date() });
   });
 
@@ -91,7 +91,7 @@ async function check(label, expect, fn) {
     updateDoc(doc(db(CAROL), "users", CAROL), { profileVisibility: "PRIVATE_HIDDEN", updatedAt: new Date() }));
   // The stream row is written by the backend; a client create is refused.
   await check("non-host creates a stream doc naming themself host", false, () =>
-    setDoc(doc(db(CAROL), "streams", "s_carol"), { hostId: CAROL, title: "Carol live", status: "LIVE" }));
+    setDoc(doc(db(CAROL), "streams", "s_carol"), { hostUid: CAROL, title: "Carol live", status: "LIVE" }));
   // Flipped: a call now needs the callee's users document, a callerName that matches the caller's own
   // profile, and no block in either direction. This row has none of them, so it is refused.
   await check("stranger creates a call doc ringing bob", false, () =>

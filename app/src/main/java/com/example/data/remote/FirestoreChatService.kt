@@ -365,10 +365,13 @@ class FirestoreChatService(private val context: Context) {
         }
         val path = "streams/$streamId/messages"
         try {
+            // The newest 300, not the oldest. Ascending order with a limit keeps the first 300
+            // comments the room ever had, so once a room passed 300 nobody's new comment was ever
+            // delivered: the listener was watching a window that had already closed.
             val query = fs.collection("streams")
                 .document(streamId)
                 .collection("messages")
-                .orderBy("timestamp", Query.Direction.ASCENDING)
+                .orderBy("timestamp", Query.Direction.DESCENDING)
                 .limit(300)
             val registration = query.addSnapshotListener { snapshot, error ->
                 if (error != null) {
@@ -376,7 +379,8 @@ class FirestoreChatService(private val context: Context) {
                     return@addSnapshotListener
                 }
                 if (snapshot != null) {
-                    val messages = snapshot.documents.mapNotNull { doc ->
+                    // Descending for the limit, oldest first for the screen.
+                    val messages = snapshot.documents.reversed().mapNotNull { doc ->
                         runCatching {
                             com.example.data.model.StreamMessage(
                                 id = doc.id,
@@ -485,30 +489,6 @@ class FirestoreChatService(private val context: Context) {
             Result.success(Unit)
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, "streams/$streamId/messages")
-            Result.failure(e)
-        }
-    }
-
-    /** Host action: blocks or unblocks one viewer uid for this stream. */
-    suspend fun setStreamViewerBlocked(
-        streamId: String,
-        viewerUid: String,
-        blocked: Boolean
-    ): Result<Unit> {
-        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        if (currentUid() == null) return Result.failure(AyerError(R.string.err_auth_required))
-        if (viewerUid.isBlank()) return Result.failure(AyerError(R.string.err_invalid_viewer_id))
-        return try {
-            val ref = fs.collection("streams").document(streamId)
-            val update = if (blocked) {
-                mapOf("blockedViewerUids" to FieldValue.arrayUnion(viewerUid))
-            } else {
-                mapOf("blockedViewerUids" to FieldValue.arrayRemove(viewerUid))
-            }
-            ref.update(update).await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, "streams/$streamId")
             Result.failure(e)
         }
     }

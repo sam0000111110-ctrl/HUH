@@ -124,6 +124,56 @@ async function settleUndeliveredStage({ adminBridge, path, fields = {}, stage, c
 }
 
 /** The request's device id, or a 400 explaining what is missing. Sends the refusal itself. */
+/**
+ * The gift line the whole room plays an animation for.
+ *
+ * Written by the server, in the same request that charged the buyer, because it is a money-backed
+ * claim: the chat rule refuses a client that stamps `isGift` on its own message, which is what let
+ * any viewer fake a gift for everyone. The wording stays the app's - it is localized there - and
+ * arrives as `lineText`; what the server supplies is the fact that a gift was paid for.
+ *
+ * Returns whether the line was published. A false is not a failed gift: the coins moved and the
+ * host was credited, and the buyer is told the line is the part that did not appear.
+ */
+async function publishStreamGiftLine({ adminBridge, streamId, senderUid, senderName, lineText, giftEmoji, giftId }) {
+  const id = String(streamId || '').trim();
+  const text = String(lineText || '').trim().slice(0, 1000);
+  const name = String(senderName || '').trim();
+  if (!id || !text || !name) return false;
+  if (!adminBridge || typeof adminBridge.setDocument !== 'function') return false;
+  const messageId = `smsg_gift_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+  await adminBridge.setDocument({
+    path: `streams/${id}/messages/${messageId}`,
+    fields: {
+      senderId: String(senderUid || ''),
+      senderName: name,
+      originalText: text,
+      timestamp: Date.now(),
+      isGift: true,
+      ...(giftEmoji ? { giftEmoji: String(giftEmoji).slice(0, 16) } : {}),
+      giftId: String(giftId || '')
+    },
+    merge: false
+  });
+  return true;
+}
+
+/**
+ * The name a stream line may carry, read from the buyer's own profile document.
+ *
+ * The message rule requires exactly this value, so a line posted under anything else is refused; the
+ * app used to send its local copy of the name, and any drift between the two refused every comment.
+ */
+async function trustedDisplayNameFor({ adminBridge, user }) {
+  const fromDoc = adminBridge && typeof adminBridge.getDocument === 'function'
+    ? await adminBridge.getDocument({ path: `users/${String(user?.uid || '')}` })
+      .then((doc) => String(doc?.fields?.displayName || '').trim())
+      .catch(() => '')
+    : '';
+  if (fromDoc) return fromDoc;
+  return String(user?.displayName || user?.name || '').trim();
+}
+
 function requireDeviceId(req, res, sendJson) {
   const raw = String(req.headers['x-device-id'] || '').trim();
   if (!raw) {
@@ -357,7 +407,30 @@ export function createWalletRoutes({
           coinsCost: result.coinsCost
         });
       }
-      return sendJson(res, 200, result);
+      // The line the room sees. A replayed gift already has its line from the first attempt, so a
+      // duplicate writes none: the buyer must not get a second animation for one charge.
+      let linePosted = true;
+      if (activeStream && !result.duplicate) {
+        const senderName = await trustedDisplayNameFor({ adminBridge, user });
+        linePosted = await publishStreamGiftLine({
+          adminBridge,
+          streamId: activeStream.id,
+          senderUid: user.uid,
+          senderName,
+          lineText: body.lineText,
+          giftEmoji: body.giftEmoji,
+          giftId: body.giftId
+        }).catch((lineErr) => {
+          console.error(JSON.stringify({
+            level: 'error',
+            msg: 'stream_gift_line_write_failed',
+            streamId: activeStream.id,
+            error: lineErr && lineErr.message ? lineErr.message : String(lineErr)
+          }));
+          return false;
+        });
+      }
+      return sendJson(res, 200, { ...result, linePosted });
     },
 
     // Paid private media: charge first (server-side price), then deliver the image.

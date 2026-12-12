@@ -12,7 +12,7 @@ const chatId = [ALICE, BOB].sort().join("_");
   await env.withSecurityRulesDisabled(async (c) => {
     const s = c.firestore();
     await s.doc(`users/${BOB}`).set({ uid: BOB, displayName: "Bob", profileVisibility: "PUBLIC" });
-    await s.doc(`streams/s1`).set({ hostId: ALICE, title: "Live", status: "LIVE" });
+    await s.doc(`streams/s1`).set({ hostUid: ALICE, title: "Live", status: "LIVE" });
     // The friends document is created by the server when a request is accepted; the client only ever
     // updates the preview on one that already exists, so the probe seeds it.
     await s.doc(`users/${ALICE}/friends/${BOB}`).set({
@@ -39,7 +39,7 @@ const EXPECT = {
   "calls create: client payload, callerName = profile name": "ALLOW",
   "calls create: same but callerName blank (profile not loaded)": "DENY",
   "calls update: status+lastActorId+seq by callee": "ALLOW",
-  "streams update: host sets blockedViewerUids": "ALLOW",
+  "streams update: host sets blockedViewerUids": "DENY",
   "stream message create: client payload": "ALLOW",
   "reports create: LIVE_STREAM payload": "ALLOW",
   "reports create: USER_PROFILE payload": "ALLOW",

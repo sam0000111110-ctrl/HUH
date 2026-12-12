@@ -689,16 +689,21 @@ test("Matches and streams enforce participant and host ownership boundaries", as
   );
 
   // Streams: the row is written by the backend, so a client create is refused even for the host who
-  // will appear on it. A client that can write it can publish any hostId and any counters.
+  // will appear on it. A client that can write it can publish any hostUid and any counters.
+  // `hostUid` is the field the engine's own record carries (realtimeEngine startBroadcast); the
+  // rules used to read `hostId`, which nothing has ever written, so the host-only paths below were
+  // refused for the host as well.
   const streamRow = {
-    hostId: ALICE_UID,
+    hostUid: ALICE_UID,
     hostName: "Alice",
     title: "Live Room",
     roomName: "lk_stream_1",
     status: "LIVE",
+    blockedViewerUids: [],
   };
   await assertFails(aliceDb.collection("streams").doc("stream_1").set(streamRow));
-  // The row the rest of this test works on is the one the backend would have written.
+  // The row the rest of this test works on is the one the server writes: same path, same fields
+  // (backend/src/server.js publishStreamChatRow), and a parity test keeps the two in step.
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("streams").doc("stream_1").set(streamRow);
   });
@@ -710,6 +715,12 @@ test("Matches and streams enforce participant and host ownership boundaries", as
     })
   );
   await assertFails(bobDb.collection("streams").doc("stream_1").update({ title: "Hijacked" }));
+  // The block list is not the host's to write: a block that never reached the room's token mint
+  // would look in place and stop nothing, so the server route is the only writer.
+  await assertFails(
+    aliceDb.collection("streams").doc("stream_1").update({ blockedViewerUids: [BOB_UID] })
+  );
+  await assertSucceeds(aliceDb.collection("streams").doc("stream_1").update({ title: "Live Room 2" }));
   await assertFails(bobDb.collection("streams").doc("stream_1").delete());
   await assertSucceeds(aliceDb.collection("streams").doc("stream_1").collection("messages").doc("sm1").delete());
   await assertSucceeds(aliceDb.collection("streams").doc("stream_1").delete());
@@ -717,18 +728,19 @@ test("Matches and streams enforce participant and host ownership boundaries", as
 
 
 test("A host block stops the blocked viewer from posting to the live chat", async () => {
-  await seedProfiles({ blocked_viewer_1: "Troll", host_block_1: "Host" });
+  await seedProfiles({ blocked_viewer_1: "Troll", host_block_1: "Host", other_viewer_1: "Other" });
   const BLOCKED_UID = "blocked_viewer_1";
   const HOST_UID = "host_block_1";
-  const hostDb = testEnv.authenticatedContext(HOST_UID, { email: `${HOST_UID}@huh.app` }).firestore();
   const viewerDb = testEnv.authenticatedContext(BLOCKED_UID, { email: `${BLOCKED_UID}@huh.app` }).firestore();
+  const otherDb = testEnv.authenticatedContext("other_viewer_1", { email: "other_viewer_1@huh.app" }).firestore();
 
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("streams").doc("stream_block").set({
-      hostId: HOST_UID,
+      hostUid: HOST_UID,
       hostName: "Host",
       title: "Moderated Room",
       status: "LIVE",
+      blockedViewerUids: [],
     });
   });
 
@@ -741,9 +753,14 @@ test("A host block stops the blocked viewer from posting to the live chat", asyn
     })
   );
 
-  await assertSucceeds(
-    hostDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [BLOCKED_UID] })
-  );
+  // The block is a server write (POST /api/streams/:id/block): it has to reach the room's token
+  // mint as well as this list, so the host's own client cannot be the writer. The old test wrote it
+  // from the host and passed, which is why the block looked enforced while nothing enforced it.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_block").update({
+      blockedViewerUids: [BLOCKED_UID],
+    });
+  });
 
   await assertFails(
     viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m2").set({
@@ -753,13 +770,27 @@ test("A host block stops the blocked viewer from posting to the live chat", asyn
       timestamp: Date.now(),
     })
   );
+  // A block is one viewer, not the room: everyone else keeps posting.
+  await assertSucceeds(
+    otherDb.collection("streams").doc("stream_block").collection("messages").doc("m2b").set({
+      senderId: "other_viewer_1",
+      senderName: "Other",
+      originalText: "still here",
+      timestamp: Date.now(),
+    })
+  );
+  // A blocked viewer cannot clear the block either, from the row or from a message of their own.
   await assertFails(
     viewerDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [] })
   );
-
-  await assertSucceeds(
-    hostDb.collection("streams").doc("stream_block").update({ blockedViewerUids: [] })
+  await assertFails(
+    viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m1").delete()
   );
+
+  // The server unblocks, and the viewer posts again.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("streams").doc("stream_block").update({ blockedViewerUids: [] });
+  });
   await assertSucceeds(
     viewerDb.collection("streams").doc("stream_block").collection("messages").doc("m3").set({
       senderId: BLOCKED_UID,
@@ -768,6 +799,55 @@ test("A host block stops the blocked viewer from posting to the live chat", asyn
       timestamp: Date.now(),
     })
   );
+});
+
+// P3-1. The row this rule used to read only ever existed in the test that seeded it with security
+// rules disabled: the engine keeps the room in memory and Postgres, and nothing wrote it to
+// Firestore. get() on a document that is not there is an error in rules, so every comment in
+// production was refused, and this test is the one that says so.
+test("a live comment posts before any Firestore stream row exists (P3-1)", async () => {
+  await seedProfiles({ [BOB_UID]: "Bob" });
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  await assertSucceeds(
+    bobDb.collection("streams").doc("stream_never_mirrored").collection("messages").doc("m1").set({
+      senderId: BOB_UID,
+      senderName: "Bob",
+      originalText: "first!",
+      timestamp: Date.now(),
+    })
+  );
+  // A row that is not there names no host, so the host-only paths refuse instead of erroring: the
+  // author of that comment cannot delete it, and no client can invent a host for the room.
+  await assertFails(
+    bobDb.collection("streams").doc("stream_never_mirrored").collection("messages").doc("m1").delete()
+  );
+  await assertFails(
+    bobDb.collection("streams").doc("stream_never_mirrored").update({ hostUid: BOB_UID })
+  );
+});
+
+// P3-2. A gift line makes every viewer play an animation, so it is a money-backed claim: the server
+// writes it after the ledger charged the buyer, and a client may not stamp one.
+test("a live comment cannot stamp a gift line (P3-2)", async () => {
+  await seedProfiles({ [BOB_UID]: "Bob" });
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const post = (id, extra) =>
+    bobDb.collection("streams").doc("stream_gift").collection("messages").doc(id).set({
+      senderId: BOB_UID,
+      senderName: "Bob",
+      originalText: "sent a gift to the host",
+      timestamp: Date.now(),
+      ...extra,
+    });
+
+  await assertSucceeds(post("plain", {}));
+  // An app that always sends the flag explicitly keeps posting ordinary comments.
+  await assertSucceeds(post("old_app", { isGift: false }));
+  // The forged animation: the whole hole, in one write.
+  await assertFails(post("fake_gift", { isGift: true, giftEmoji: "\u{1F451}" }));
+  await assertFails(post("fake_gift_no_emoji", { isGift: true }));
+  await assertFails(post("fake_emoji", { giftEmoji: "\u{1F451}" }));
 });
 
 test("Match participants cannot add themselves or others to participantIds", async () => {
@@ -1037,7 +1117,7 @@ test("stream chat: a message cannot be posted under another user's name", async 
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("users").doc(ALICE_UID).set({ uid: ALICE_UID, displayName: "Alice" });
-    await ctx.firestore().collection("streams").doc("stream_name_1").set({ hostId: BOB_UID, title: "t", blockedViewerUids: [] });
+    await ctx.firestore().collection("streams").doc("stream_name_1").set({ hostUid: BOB_UID, title: "t", blockedViewerUids: [] });
   });
   const msg = (senderId, name) => ({ senderId, senderName: name, originalText: "hi", createdAt: Date.now() });
   const msgs = aliceDb.collection("streams").doc("stream_name_1").collection("messages");
@@ -1058,7 +1138,7 @@ test("A live chat message cannot carry a VIP sticker label, but ordinary bracket
   // The stream row is written by the backend, so the test seeds it where a client cannot.
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("streams").doc("stream_labels").set({
-      hostId: ALICE_UID,
+      hostUid: ALICE_UID,
       title: "Labels",
       roomName: "lk_stream_labels",
       status: "LIVE",
@@ -1104,7 +1184,7 @@ test("A message may only carry the entitlement and level its sender's token clai
   // The stream row is written by the backend, so the test seeds it where a client cannot.
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("streams").doc("stream_claims").set({
-      hostId: ALICE_UID,
+      hostUid: ALICE_UID,
       title: "Claims",
       roomName: "lk_stream_claims",
       status: "LIVE",
