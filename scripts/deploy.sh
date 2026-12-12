@@ -8,7 +8,9 @@
 #   2. creates /opt/huh/deploy/.env once, with a generated database password and
 #      admin key, and empty blanks for Firebase/LiveKit values
 #   3. builds and starts PostgreSQL, runs migrations, then the backend behind Caddy
-#   4. waits for https://<domain>/live to answer and prints the result
+#   4. waits for https://<domain>/ready to answer and prints the result. /ready, not /live:
+#      /live answers before the ledger is touched, so a stack whose database never came up
+#      passed the old wait and the script called it a success.
 #
 # Re-running it deploys the current code again and keeps the existing .env and
 # database volume. It never touches a domain's DNS for you and never stores a
@@ -80,6 +82,11 @@ ADMIN_API_KEY=$ADMIN_KEY
 PUSH_ENABLED=false
 FIREBASE_SERVICE_ACCOUNT_JSON=
 GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=
+MODERATION_PROVIDER=
+GOOGLE_VISION_API_KEY=
+SIGHTENGINE_API_USER=
+SIGHTENGINE_API_SECRET=
+OPENAI_API_KEY=
 ENVEOF
 	chmod 600 "$ENV_FILE"
 	echo "    created $ENV_FILE (mode 600)"
@@ -93,20 +100,21 @@ else
 	ssh "$TARGET" "cd '$REMOTE_DIR/deploy' && docker compose --env-file .env -f docker-compose.prod.yml up -d --build"
 fi
 
-echo "==> waiting for https://$DOMAIN/live"
+echo "==> waiting for https://$DOMAIN/ready"
 for attempt in $(seq 1 30); do
-	if curl -fsS --max-time 5 "https://$DOMAIN/live" >/dev/null 2>&1; then
-		echo "==> backend is live at https://$DOMAIN"
-		curl -fsS "https://$DOMAIN/live" || true
+	if curl -fsS --max-time 5 "https://$DOMAIN/ready" >/dev/null 2>&1; then
+		echo "==> backend is ready at https://$DOMAIN"
+		curl -fsS "https://$DOMAIN/ready" || true
 		echo
 		echo "Next: fill the blanks in $TARGET:$REMOTE_DIR/deploy/.env"
-		echo "      (LiveKit keys, ADMIN_UIDS, Firebase service account), then run:"
+		echo "      (LiveKit keys, ADMIN_UIDS, Firebase service account, and a moderation provider:"
+		echo "      MODERATION_PROVIDER plus its key, or heuristic_local to accept keyword-only moderation), then run:"
 		echo "      ssh $TARGET \"cd $REMOTE_DIR/deploy && docker compose --env-file .env -f docker-compose.prod.yml up -d\""
 		exit 0
 	fi
 	sleep 5
 done
 
-echo "the stack started but https://$DOMAIN/live did not answer yet." >&2
+echo "the stack started but https://$DOMAIN/ready did not answer yet." >&2
 echo "check: ssh $TARGET \"cd $REMOTE_DIR/deploy && docker compose -f docker-compose.prod.yml logs --tail=80 caddy backend\"" >&2
 exit 1

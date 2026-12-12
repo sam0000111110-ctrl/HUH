@@ -62,7 +62,21 @@ compose exec -T "$SERVICE" pg_dump -U "$DB_USER" -d "$DB_NAME" \
 
 # A dump that cannot be read back is not a backup, and a full disk produces exactly
 # that: a tiny gzip file. Fail loudly and keep nothing.
-if ! gunzip -c "$target" | head -c 2000000 | grep -qE '^(CREATE|SET|DROP|--)' ; then
+#
+# Both checks read the gzip stream to the end on purpose. `gunzip -c | head -c N | grep -q` looks
+# like a cheaper version of this and is not one: grep -q exits at the first match, head exits after
+# N bytes, and gunzip dies of SIGPIPE with 141. Under `set -o pipefail` that 141 is the pipeline's
+# status, and the leading `!` read it as "the dump looks empty" - so every valid dump larger than
+# those N bytes was deleted here, and the nightly run reported "backup looks empty" every night.
+# grep without -q consumes its whole input, so nothing upstream is cut off early, and `gunzip -t`
+# is a second pass over the whole stream that fails on a truncated or corrupt archive, which the
+# grep on its own would report as an empty dump.
+if ! gunzip -t "$target" 2>/dev/null; then
+  echo "backup is not a readable gzip archive: $target" >&2
+  rm -f "$target"
+  exit 1
+fi
+if ! gunzip -c "$target" | grep -E '^(CREATE|SET|DROP|--)' >/dev/null; then
   echo "backup looks empty: $target" >&2
   rm -f "$target"
   exit 1

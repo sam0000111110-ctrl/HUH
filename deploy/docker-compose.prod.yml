@@ -54,6 +54,13 @@ services:
       PORT: "8080"
       DATABASE_URL: postgres://huh:${HUH_DB_PASSWORD}@db:5432/huh
       PG_SSL: "false"
+      # Caddy is the only thing in front of this container and it lives in this file, so the address
+      # the backend sees is the proxy's, never the caller's. Unset, every request arrived carrying
+      # the Caddy container IP: the whole platform shared one rate-limit bucket of 120 a minute and
+      # every request log line had the same ip. TRUST_PROXY_HOPS is how many trusted proxies the
+      # backend skips from the right of X-Forwarded-For, and there is exactly one Caddy.
+      TRUST_PROXY: "true"
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID must be set in .env}
       ANDROID_PACKAGE_NAME: ${ANDROID_PACKAGE_NAME:-com.aistudio.ayer.live}
       LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL must be set in .env}
@@ -66,6 +73,18 @@ services:
       PUSH_ENABLED: ${PUSH_ENABLED:-false}
       FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}
+      # Content moderation. backend/src/hardening.js:143-151 refuses to start in production with no
+      # provider: an image sample would come back CLEAN with the note "external key unset", so the
+      # gate in front of the content Play reviews would pass everything. The provider is required
+      # here rather than defaulted, so a deployment has to say out loud which one it runs, and the
+      # key itself is never written in this file: it comes from deploy/.env, which scripts/deploy.sh
+      # generates and git ignores. Values: vision_safesearch, sightengine, openai_moderation, or
+      # heuristic_local to accept keyword-only moderation.
+      MODERATION_PROVIDER: "${MODERATION_PROVIDER:?MODERATION_PROVIDER must be set in .env: vision_safesearch, sightengine, openai_moderation, or heuristic_local to accept keyword-only moderation}"
+      GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
+      SIGHTENGINE_API_USER: ${SIGHTENGINE_API_USER:-}
+      SIGHTENGINE_API_SECRET: ${SIGHTENGINE_API_SECRET:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     expose:
       - "8080"
     restart: unless-stopped
