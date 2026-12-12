@@ -798,11 +798,14 @@ for (const file of outsideDocs) {
 }
 
 // `--fix` repairs the one failure it can prove: a citation whose symbol is now somewhere else in
-// the same file, at exactly one address. It rewrites the address and nothing else - the row's words,
-// its identifiers and the doc's line count stay as they were, so the claim the row makes is the claim
-// it made before. Everything else is refused and named: a symbol that is gone, a symbol that is in
-// two places, a doc that is frozen, an entry the baseline already excuses. Refusing is the point -
-// a repair tool that guesses is how a citation gets pointed at a plausible wrong line.
+// the same file, at exactly one address, and where that address DECLARES the symbol rather than
+// mentioning it. It rewrites the address and nothing else - the row's words, its identifiers and the
+// doc's line count stay as they were, so the claim the row makes is the claim it made before.
+// Everything else is refused and named: a symbol that is gone, a symbol that is declared in two
+// places, a symbol whose only lines mention it (a call site, a read, a name in a trailing comment), a
+// doc that is frozen. Refusing is the point - a repair tool that guesses is how a citation gets
+// pointed at a plausible wrong line, and a mention is the most plausible wrong line there is, because
+// the address it produces passes the symbol rule and lands on code the sentence is not about.
 //
 // With `--base <ref>` it also repairs the commonest defect of all, a line this branch pushed down: the
 // shift is read from the branch's own `git diff -U0` hunks, and the repair is taken only where the
@@ -960,6 +963,31 @@ function linesCarrying(file, wanted, includeComments = false) {
     if (wanted.every((token) => containsWord(line, token))) hits.push(i + 1);
   });
   return { hits, last };
+}
+
+// A repair has to land on the line that DECLARES the symbol, not on one that mentions it. A call
+// site, a read, and a name inside a trailing comment all carry the identifier, and none of them is
+// the statement a row means when it says the symbol is declared here. This is the difference between
+// a repair and a plausible wrong address that then passes the gate: the checker's symbol rule asks
+// only that the cited line carries an identifier the row names, so a repair that lands on a mention
+// is green and wrong.
+//
+// The trailing comment is the case that makes the comment filter insufficient: COMMENT_LINE skips a
+// line that begins with a marker, and `const x = 1; // trailingMarker set by the loader` does not
+// begin with one, so it was a candidate before this existed. The line is read with any trailing
+// `//` removed, which is the same heuristic the rest of this file uses and is wrong exactly where a
+// `//` sits inside a string - telling those apart needs a parser, and this is not one.
+const DECLARED_BY_KEYWORD = (t) =>
+  new RegExp(`\\b(?:function|fun|def|class|interface|object|enum|struct|type|const|let|var|val)\\s+${t}\\b`);
+const MODIFIERS = /^\s*(?:(?:public|private|protected|internal|open|override|suspend|static|final|inline|abstract|async|export|default|lateinit|const)\s+)*/;
+function declaresSymbol(line, token) {
+  const cut = line.indexOf('//');
+  const code = cut === -1 ? line : line.slice(0, cut);
+  const t = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (DECLARED_BY_KEYWORD(t).test(code)) return true;
+  // A method, a Kotlin function with a body, a property with a type: `_publicUser(user) {`,
+  // `fun getBearerHeader(): String? =`, `val subscriptionStatus =`.
+  return new RegExp(`^${t}\\s*[:(=]`).test(code.replace(MODIFIERS, ''));
 }
 
 // Which symbol a citation is about, in the order the docs actually write it: the parenthetical that
@@ -1238,8 +1266,20 @@ if (process.argv.includes('--fix')) {
         refused.push({ failure, why: `no line outside a comment in ${failure.file} carries ${failure.wanted.join(', ')} - the symbol is gone, and moving the address would be a guess` });
         continue;
       }
-      if (candidates.length > 1) {
-        refused.push({ failure, why: `${failure.file} carries ${failure.wanted.join(', ')} on ${candidates.length} lines (${candidates.slice(0, 5).join(', ')}${candidates.length > 5 ? ', ...' : ''}) - a repair has to be one address, not a choice` });
+      const declarers = candidates.filter((n) => failure.wanted.some((token) => declaresSymbol(fileLines[n - 1], token)));
+      if (declarers.length === 0) {
+        const shown = candidates
+          .slice(0, 3)
+          .map((n) => `${failure.file}:${n} reads "${(fileLines[n - 1] || '').trim().replace(/\s+/g, ' ').slice(0, 90)}"`)
+          .join('; ');
+        refused.push({
+          failure,
+          why: `every line carrying ${failure.wanted.join(', ')} mentions it and none declares it - ${shown} - so the address it would get is a call site or a comment, not the declaration the row is about`
+        });
+        continue;
+      }
+      if (declarers.length > 1) {
+        refused.push({ failure, why: `${failure.file} declares ${failure.wanted.join(', ')} on ${declarers.length} lines (${declarers.slice(0, 5).join(', ')}${declarers.length > 5 ? ', ...' : ''}) - a repair has to be one address, not a choice` });
         continue;
       }
       // A range is two facts and the resolver knows one of them: it finds the line the symbol is on,
@@ -1249,11 +1289,11 @@ if (process.argv.includes('--fix')) {
       if (failure.end > failure.start) {
         refused.push({
           failure,
-          why: `the row cites a range (${failure.cited}) and one matching line cannot say where the range ends - the symbol is at ${failure.file}:${candidates[0]}, and the extent is the row's to re-derive`
+          why: `the row cites a range (${failure.cited}) and one matching line cannot say where the range ends - the symbol is declared at ${failure.file}:${declarers[0]}, and the extent is the row's to re-derive`
         });
         continue;
       }
-      const newStart = candidates[0];
+      const newStart = declarers[0];
       const span = failure.end - failure.start;
       const newEnd = newStart + span;
       if (newEnd > lastLine) {
