@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">ابحث في السجل المحمّل</string>
     <string name="tx_filter_all">الكل (%1$d)</string>
     <string name="tx_showing_latest">عرض أحدث %1$d من %2$d</string>
+    <string name="tx_total_earned_windowed">أرباح آخر %1$d حركة</string>
+    <string name="tx_total_spent_windowed">إنفاق آخر %1$d حركة</string>
+    <string name="tx_history_window">عرض أحدث %1$d حركة. الحركات الأقدم غير محفوظة على هذا الجهاز، والأرقام أعلاه تخص هذه الحركات.</string>
+    <string name="tx_filter_windowed">الأحدث (%1$d)</string>
     <string name="tx_load_older">تحميل الأقدم</string>
     <string name="tx_load_older_failed">تعذّر التحميل — إعادة المحاولة</string>
     <string name="tx_filter_earned">الأرباح والمكافآت (+)</string>
@@ -1219,6 +1223,9 @@
     <string name="vm_role_no_resolve_reports">دورك الإداري لا يملك صلاحية حسم البلاغات</string>
     <string name="vm_user_blocked_hidden">تم حظر المستخدم وإخفاء محتواه عنك 🛡️</string>
     <string name="vm_block_removed">تم إلغاء الحظر</string>
+    <string name="vm_privacy_save_failed">تعذر حفظ إعدادات الخصوصية. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="vm_block_failed">تعذر حظر المستخدم. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="vm_unblock_failed">تعذر إلغاء الحظر. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="vm_account_deleted">تم حذف حسابك وجميع بياناتك نهائياً ✅</string>
     <string name="vm_notifications_marked_read">تم تعيين جميع الإشعارات كمقروءة.</string>
     <string name="vm_notifications_cleared">تم مسح سجل الإشعارات.</string>

@@ -108,8 +108,6 @@ import com.example.util.SecurityUtils
 import com.example.util.SharedPreferencesAppCopyCache
 import com.example.util.trustedStreamStartMillis
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.UUID
@@ -197,6 +195,15 @@ open class AyerRepository(
     private val bearerTokenProvider: suspend () -> String? = { firebaseIdToken() }
 ) {
     companion object {
+        /**
+         * How many ledger entries one wallet summary asks for: the most the server will send.
+         *
+         * The response carries a page, not the ledger, so the history screen has to treat the rows
+         * it holds as a window (P6-01). Asking for the ceiling is what makes that window as wide as
+         * the server allows rather than fifty rows wide.
+         */
+        internal const val WALLET_LEDGER_LIMIT = 200
+
         /**
          * The coins the next tap will actually take, from the server's own schedule.
          *
@@ -329,6 +336,16 @@ open class AyerRepository(
     /** Lifetime earned and spent, computed over the whole table so the page size cannot skew them. */
     val totalEarned: Flow<Long> = transactionDao.getTotalEarned()
     val totalSpent: Flow<Long> = transactionDao.getTotalSpent()
+
+    /**
+     * True when the rows above are a page of the account's ledger rather than all of it (P6-01).
+     *
+     * The wallet summary sends at most [WALLET_LEDGER_LIMIT] entries, and the table is replaced with
+     * exactly those on every refresh, so on a long-lived account the two aggregates above cover the
+     * last page only. The screen has to say so instead of printing them as lifetime figures.
+     */
+    private val _historyWindowTruncated = MutableStateFlow(false)
+    val historyWindowTruncated: StateFlow<Boolean> = _historyWindowTruncated.asStateFlow()
 
     /**
      * One page of transactions older than the given row, for the history list's "load older".
@@ -658,6 +675,9 @@ open class AyerRepository(
                 )
             }
         }
+        // P6-01: a full page means the server has older entries it did not send, so the rows in the
+        // table are a window and the two totals computed from them are that window's totals.
+        _historyWindowTruncated.value = ledgerEntries != null && ledgerEntries.size >= WALLET_LEDGER_LIMIT
     }
 
     suspend fun syncAuthenticatedUser(firebaseUser: FirebaseUser): Result<UserProfile> {
@@ -1057,6 +1077,9 @@ open class AyerRepository(
         clearStep("call_records") { callDao?.clearAllCallRecords() }
         clearStep("call_admin_alerts") { callDao?.clearAllAlerts() }
         clearStep("pending_writes") { pendingWriteDao?.clearAll() }
+        // The profile write waiting to be re-pushed belongs to the account that is leaving: it holds
+        // that account's name, bio and country, and sign-out clears everything else about it.
+        clearStep("pending_profile_write") { pendingProfileStore.clearAll() }
         clearStep("engagement") { _engagementState.value = UserEngagementState() }
         clearStep("blocked_users") { _blockedUserIds.value = emptySet() }
         clearStep("sub_agents") { _subAgents.value = emptyList() }
@@ -1483,7 +1506,7 @@ open class AyerRepository(
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
         val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
         return try {
-            val res = api.getWalletSummary(bearer)
+            val res = api.getWalletSummary(bearer, WALLET_LEDGER_LIMIT)
             if (res.isSuccessful && res.body() != null) {
                 val body = res.body()!!
                 _featureFlags.value = body.featureFlags
@@ -2559,34 +2582,57 @@ open class AyerRepository(
         }
         val api = platformApi
         val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            val res = runCatching { api.blockUser(bearer, BlockUserRequestDto(blockedUid)) }.getOrNull()
-            if (res?.isSuccessful == true && res.body() != null) {
-                val updated = res.body()!!.blockedUsers.toSet()
-                _blockedUserIds.value = updated
-                return Result.success(updated)
-            }
+        if (api == null || bearer == null) {
+            return Result.failure(AyerError(R.string.err_login_required))
         }
-        val next = _blockedUserIds.value + blockedUid
-        _blockedUserIds.value = next
-        return Result.success(next)
+        val res = try {
+            api.blockUser(bearer, BlockUserRequestDto(blockedUid))
+        } catch (t: kotlinx.coroutines.CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            // Offline, or the request never got an answer. The block did not land, so neither does
+            // the claim that it did.
+            return Result.failure(AyerError(R.string.vm_block_failed))
+        }
+        if (res.isSuccessful && res.body() != null) {
+            val updated = res.body()!!.blockedUsers.toSet()
+            _blockedUserIds.value = updated
+            return Result.success(updated)
+        }
+        // P6-04: this used to answer success with the uid only in memory, so a block made offline
+        // was announced as done and then disappeared from the next snapshot. A safety control that
+        // cannot reach the server has not been applied, and says so.
+        return Result.failure(
+            IllegalStateException(
+                BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_block_failed) }
+            )
+        )
     }
 
     suspend fun unblockUser(blockedUid: String): Result<Set<String>> {
         // The server deletes the block document (DELETE api/blocks below); nothing is written here.
         val api = platformApi
         val bearer = getBearerHeader()
-        if (api != null && bearer != null) {
-            val res = runCatching { api.unblockUser(bearer, blockedUid) }.getOrNull()
-            if (res?.isSuccessful == true && res.body() != null) {
-                val updated = res.body()!!.blockedUsers.toSet()
-                _blockedUserIds.value = updated
-                return Result.success(updated)
-            }
+        if (api == null || bearer == null) {
+            return Result.failure(AyerError(R.string.err_login_required))
         }
-        val next = _blockedUserIds.value - blockedUid
-        _blockedUserIds.value = next
-        return Result.success(next)
+        val res = try {
+            api.unblockUser(bearer, blockedUid)
+        } catch (t: kotlinx.coroutines.CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            return Result.failure(AyerError(R.string.vm_unblock_failed))
+        }
+        if (res.isSuccessful && res.body() != null) {
+            val updated = res.body()!!.blockedUsers.toSet()
+            _blockedUserIds.value = updated
+            return Result.success(updated)
+        }
+        return Result.failure(
+            IllegalStateException(
+                BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_unblock_failed) }
+            )
+        )
     }
 
     /**
@@ -2622,16 +2668,44 @@ open class AyerRepository(
             )
         }
         val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-        if (currentUser != null) {
+        // P6-14: the server deletes the Firebase Auth record itself and says so in this answer, so
+        // the client delete is only a second attempt at something the server may already have done.
+        // It used to decide the whole outcome: a network failure there reported "deletion failed"
+        // for an account that was already gone, and the user was left with a failure, a live session
+        // and no way to retry.
+        val deleteBody = res?.body()
+        val serverReportsAuthRecordGone = deleteBody?.authRecordGone == true ||
+            deleteBody?.signInStillPossible == false
+        var authDeleteFailure: Throwable? = null
+        if (currentUser != null && !serverReportsAuthRecordGone) {
             try {
                 currentUser.delete().await()
-            } catch (_: FirebaseAuthRecentLoginRequiredException) {
-                return Result.failure(AyerError(R.string.err_account_delete_reauth))
-            } catch (_: FirebaseAuthInvalidUserException) {
-                // No such user: what a retry after a partial run looks like, and already the goal.
-            } catch (_: Exception) {
-                return Result.failure(AyerError(R.string.err_account_delete_auth_failed))
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                authDeleteFailure = t
             }
+        }
+        when (
+            AccountDeletionAuth.classify(
+                serverReportsAuthRecordGone,
+                AccountDeletionAuth.refusalOf(authDeleteFailure)
+            )
+        ) {
+            AccountDeletionAuth.Step.REAUTH_REQUIRED ->
+                return Result.failure(AyerError(R.string.err_account_delete_reauth))
+            AccountDeletionAuth.Step.LEFT_BEHIND ->
+                // The account and its data are gone; only the credential record is left, and the
+                // server already refuses sign-in for a deleted account. Recorded, not reported as
+                // a failed deletion.
+                authDeleteFailure?.let {
+                    Log.w(
+                        "AyerRepository",
+                        "Account deleted; the auth record could not be removed on this device",
+                        it
+                    )
+                }
+            AccountDeletionAuth.Step.ALREADY_GONE, AccountDeletionAuth.Step.DELETED -> Unit
         }
         clearLocalSessionData()
         return Result.success(Unit)

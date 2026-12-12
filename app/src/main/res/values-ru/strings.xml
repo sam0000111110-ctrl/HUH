@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Поиск по загруженной истории</string>
     <string name="tx_filter_all">Все (%1$d)</string>
     <string name="tx_showing_latest">Показаны последние %1$d из %2$d</string>
+    <string name="tx_total_earned_windowed">Доход, последние %1$d операций</string>
+    <string name="tx_total_spent_windowed">Расход, последние %1$d операций</string>
+    <string name="tx_history_window">Показаны последние %1$d операций. Более старые на этом устройстве не хранятся, и цифры выше относятся только к ним.</string>
+    <string name="tx_filter_windowed">Последние (%1$d)</string>
     <string name="tx_load_older">Загрузить старые</string>
     <string name="tx_load_older_failed">Не удалось загрузить - повторить</string>
     <string name="tx_filter_earned">Начисления и награды (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Ваша роль администратора не может закрывать жалобы.</string>
     <string name="vm_user_blocked_hidden">Пользователь заблокирован, его контент скрыт от вас 🛡️</string>
     <string name="vm_block_removed">Блокировка снята</string>
+    <string name="vm_privacy_save_failed">Не удалось сохранить настройки приватности. Проверьте соединение и повторите попытку.</string>
+    <string name="vm_block_failed">Не удалось заблокировать пользователя. Проверьте соединение и повторите попытку.</string>
+    <string name="vm_unblock_failed">Не удалось разблокировать пользователя. Проверьте соединение и повторите попытку.</string>
     <string name="vm_account_deleted">Ваш аккаунт и все данные удалены безвозвратно ✅</string>
     <string name="vm_notifications_marked_read">Все уведомления отмечены как прочитанные.</string>
     <string name="vm_notifications_cleared">История уведомлений очищена.</string>

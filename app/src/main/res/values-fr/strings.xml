@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Rechercher dans l’historique chargé</string>
     <string name="tx_filter_all">Tout (%1$d)</string>
     <string name="tx_showing_latest">Affichage des %1$d plus récents sur %2$d</string>
+    <string name="tx_total_earned_windowed">Gains, %1$d derniers mouvements</string>
+    <string name="tx_total_spent_windowed">Dépenses, %1$d derniers mouvements</string>
+    <string name="tx_history_window">Affichage des %1$d derniers mouvements. Les plus anciens ne sont pas conservés sur cet appareil et les chiffres ci-dessus ne couvrent que ceux-ci.</string>
+    <string name="tx_filter_windowed">Récents (%1$d)</string>
     <string name="tx_load_older">Charger les plus anciens</string>
     <string name="tx_load_older_failed">Échec du chargement - réessayer</string>
     <string name="tx_filter_earned">Gains et récompenses (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Ton rôle d\'administrateur ne peut pas traiter les signalements.</string>
     <string name="vm_user_blocked_hidden">Utilisateur bloqué, son contenu est masqué pour toi 🛡️</string>
     <string name="vm_block_removed">Blocage levé</string>
+    <string name="vm_privacy_save_failed">Impossible d\'enregistrer les réglages de confidentialité. Vérifiez votre connexion et réessayez.</string>
+    <string name="vm_block_failed">Impossible de bloquer cet utilisateur. Vérifiez votre connexion et réessayez.</string>
+    <string name="vm_unblock_failed">Impossible de débloquer cet utilisateur. Vérifiez votre connexion et réessayez.</string>
     <string name="vm_account_deleted">Ton compte et toutes tes données ont été définitivement supprimés ✅</string>
     <string name="vm_notifications_marked_read">Toutes les notifications sont marquées comme lues.</string>
     <string name="vm_notifications_cleared">Historique des notifications effacé.</string>

@@ -28,4 +28,15 @@ internal class PendingProfileWriteStore(private val context: Context) {
       if (raw == null) remove(uid) else putString(uid, raw)
     }.commit()
   }
+
+  /**
+   * Drops every waiting write, on sign-out.
+   *
+   * The record holds the departing account's name, bio and country, and sign-out clears the row and
+   * every other copy of them from this device. Leaving it behind also meant a write composed before
+   * the sign-out could be pushed at that account's next sign-in, long after the edit it described.
+   */
+  fun clearAll() {
+    prefs().edit().clear().commit()
+  }
 }

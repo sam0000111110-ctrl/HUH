@@ -604,7 +604,7 @@ fun LiveStreamBrowseList(
                 },
                 confirmButton = {
                     Button(
-                        enabled = disclosureChecked,
+                        enabled = canStartBroadcast(disclosureChecked, disclosureAlreadyAccepted),
                         onClick = {
                             showStartBroadcastDialog = false
                             ModerationDisclosure.recordAccepted(context, broadcastUid)
@@ -646,6 +646,17 @@ fun StreamCard(
         onShareClick = onShareClick
     )
 }
+
+/**
+ * Whether the start button may run, given the two ways the camera-frame notice can be satisfied.
+ *
+ * P6: the checkbox is hidden once the account has already answered the notice, and the button still
+ * required the checkbox, so a host who had accepted once could never start a second broadcast - the
+ * button stayed disabled for good with nothing on screen left to tick. The rule is the answer, not the
+ * control that collects it: ticked now, or answered earlier by this account.
+ */
+internal fun canStartBroadcast(disclosureChecked: Boolean, alreadyAccepted: Boolean): Boolean =
+    disclosureChecked || alreadyAccepted
 
 /**
  * H50. The top-bar search submitted, switched to the Live tab and cleared itself: the query was

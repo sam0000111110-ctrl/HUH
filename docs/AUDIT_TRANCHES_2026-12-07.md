@@ -286,7 +286,7 @@ What is wrong: ConnectingStatusBanner shows `"${latencyMs}ms ⚡"` with latencyM
 Correct: pass real measured RTT (or hide the latency pill when none exists - no default), and drive the phase text from actual call state if any exists; otherwise drop the phase line rather than script it. The encryption claim should only appear if the call path really is P2P-encrypted (see H69 on STUN-only ICE).
 Test: call the banner with no arguments. Today: "24ms" and a rotating set of technical stages.
 
-H80 - MEDIUM - user-visible + safety - LiveStreamModerationSheet.kt:661-670, with strings.xml:1068, 1070-1071
+H80 - MEDIUM - user-visible + safety - LiveStreamModerationSheet.kt:661-670, with strings.xml:1072, 1070-1071
 What is wrong: the sheet's bottom panel is a fixed "نظام الحماية الفوري نشط" card whose description says every comment is checked the moment it is sent against the restricted keywords and blocked users; the clear-chat card says clearing deletes all previous messages from the stream screen for all viewers in real time. The sheet's own contract is local sets (blockedUsers: Set<String>, restrictedKeywords: Set<String>) with callbacks onBlockUser/onAddKeyword/onClearChat, so unless the caller pushes these to the server, both statements describe effects the client cannot produce: a blocked viewer's messages still reach other viewers, and keyword filtering only affects the host's own view.
 Correct: if enforcement is server-side, the sheet is fine and I could not confirm it from these files - then the moderation endpoints must be the authority: the stream-chat send handler must check the room's blocked-user list and keyword list before accepting a message (so the message never reaches any viewer), and clear-chat must be a server call that deletes the room's messages for everyone and emits the system notice. If enforcement is client-only, both strings must be rewritten to say what actually happens ("messages from these users are hidden on your device").
 Test: from account A block account B in the sheet, then have B post from another device while a third account watches. If the third account sees B's message, the panel is false.
@@ -448,17 +448,17 @@ What is wrong: for a remote voice note (an https URL, which is now the normal ca
 Correct: use prepareAsync() with an OnPreparedListener that calls start(), keep the @Synchronized scope to the state handoff rather than the network call, and stop/release the player on failure or cancellation.
 Test: tap play on a voice note received from another device on a slow connection; the UI freezes for the duration of the fetch.
 
-H108 - MEDIUM - privacy - AyerNotificationManager.kt:123-133
+H108 - MEDIUM - privacy - AyerNotificationManager.kt:136-146
 What is wrong: the chat notification puts the full message text in the notification, with BigTextStyle and setDefaults(DEFAULT_ALL), and never sets a visibility. On Android that means the message body is shown on the lock screen to anyone holding the phone.
 Correct: set VISIBILITY_PRIVATE (or SECRET) so the body is hidden until unlock, and let a user preference choose whether previews appear at all. The same applies to the mission and system notifications, though those carry no other person's words.
 Test: lock the device, have another account send a message; the text appears on the lock screen.
 
-H109 - LOW - user-visible - AyerNotificationManager.kt:136-139
+H109 - LOW - user-visible - AyerNotificationManager.kt:149-152
 What is wrong: the notification id is `("chat_$senderName".hashCode())`, keyed on the sender's display name. Two different people with the same display name overwrite each other's notification, and a sender who changes their name produces a second notification for the same conversation.
 Correct: key on the chat id (or the sender uid) so one conversation is one notification.
 Test: two accounts with the same display name message you; only one notification remains.
 
-H110 - LOW - AyerNotificationManager.kt:179-186, 124
+H110 - LOW - AyerNotificationManager.kt:192-199, 124
 What is wrong: sendSystemNotification takes `coinsBadge: String?` and never uses it - callers passing a coin amount get a notification without it. All five builders also use R.drawable.ic_launcher_foreground as the small icon, which is an adaptive-icon foreground (a colour image) and is rendered by the system as a white silhouette, so the status bar shows a blank blob.
 Correct: use a dedicated monochrome notification icon, and either use coinsBadge in the subText or remove the parameter.
 Test: trigger any notification and look at the status bar icon.

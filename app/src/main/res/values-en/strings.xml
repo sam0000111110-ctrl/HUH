@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Search the loaded history</string>
     <string name="tx_filter_all">All (%1$d)</string>
     <string name="tx_showing_latest">Showing the latest %1$d of %2$d</string>
+    <string name="tx_total_earned_windowed">Earnings, last %1$d movements</string>
+    <string name="tx_total_spent_windowed">Spending, last %1$d movements</string>
+    <string name="tx_history_window">Showing the latest %1$d movements. Older ones are not kept on this device, and the figures above cover only these.</string>
+    <string name="tx_filter_windowed">Latest (%1$d)</string>
     <string name="tx_load_older">Load older</string>
     <string name="tx_load_older_failed">Could not load - retry</string>
     <string name="tx_filter_earned">Earnings and rewards (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Your admin role cannot resolve reports.</string>
     <string name="vm_user_blocked_hidden">User blocked and their content is hidden from you 🛡️</string>
     <string name="vm_block_removed">Block removed</string>
+    <string name="vm_privacy_save_failed">Couldn\'t save your privacy settings. Check your connection and try again.</string>
+    <string name="vm_block_failed">Couldn\'t block this user. Check your connection and try again.</string>
+    <string name="vm_unblock_failed">Couldn\'t unblock this user. Check your connection and try again.</string>
     <string name="vm_account_deleted">Your account and all your data were permanently deleted ✅</string>
     <string name="vm_notifications_marked_read">All notifications marked as read.</string>
     <string name="vm_notifications_cleared">Notification history cleared.</string>

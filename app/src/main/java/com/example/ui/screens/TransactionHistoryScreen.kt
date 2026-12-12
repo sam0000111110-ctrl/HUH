@@ -109,6 +109,11 @@ fun TransactionHistoryScreen(
     val transactionCount by viewModel.transactionCount.collectAsStateWithLifecycle()
     val totalEarned by viewModel.totalEarned.collectAsStateWithLifecycle()
     val totalSpent by viewModel.totalSpent.collectAsStateWithLifecycle()
+    // P6-01: the table itself is only a page. The wallet summary carries the newest 200 entries and
+    // replaces the table with them, so on a long-lived account the two figures above are the totals
+    // of those 200 movements and not of the account. When the server filled the page, the screen says
+    // which window the numbers cover instead of printing them as lifetime figures.
+    val historyWindowTruncated by viewModel.historyWindowTruncated.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val walletLoadState by viewModel.walletLoadState.collectAsStateWithLifecycle()
     // The history comes from the local database, which the server summary keeps current.
@@ -279,7 +284,11 @@ fun TransactionHistoryScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.tx_total_earned),
+                                    text = if (historyWindowTruncated) {
+                                        stringResource(R.string.tx_total_earned_windowed, transactionCount)
+                                    } else {
+                                        stringResource(R.string.tx_total_earned)
+                                    },
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -318,7 +327,11 @@ fun TransactionHistoryScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.tx_total_gifts),
+                                    text = if (historyWindowTruncated) {
+                                        stringResource(R.string.tx_total_spent_windowed, transactionCount)
+                                    } else {
+                                        stringResource(R.string.tx_total_gifts)
+                                    },
                                     fontSize = 11.sp,
                                     color = HuhTheme.colors.textSecondary
                                 )
@@ -373,7 +386,15 @@ fun TransactionHistoryScreen(
                     FilterChip(
                         selected = selectedFilter == TransactionFilterType.ALL,
                         onClick = { selectedFilter = TransactionFilterType.ALL },
-                        label = { Text(stringResource(R.string.tx_filter_all, transactionCount), fontSize = 12.sp) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (historyWindowTruncated) R.string.tx_filter_windowed else R.string.tx_filter_all,
+                                    transactionCount
+                                ),
+                                fontSize = 12.sp
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = HuhTheme.colors.primary,
                             selectedLabelColor = Color.White
@@ -517,14 +538,18 @@ fun TransactionHistoryScreen(
 
             // The page is not the history. Say how much of it is on screen instead of letting the
             // end of the list read as the beginning of the account.
-            if (transactionCount > transactions.size) {
+            if (transactionCount > transactions.size || historyWindowTruncated) {
                 item {
                     Text(
-                        text = stringResource(
-                            R.string.tx_showing_latest,
-                            transactions.size,
-                            transactionCount
-                        ),
+                        text = if (historyWindowTruncated) {
+                            stringResource(R.string.tx_history_window, transactions.size)
+                        } else {
+                            stringResource(
+                                R.string.tx_showing_latest,
+                                transactions.size,
+                                transactionCount
+                            )
+                        },
                         fontSize = 12.sp,
                         color = HuhTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
