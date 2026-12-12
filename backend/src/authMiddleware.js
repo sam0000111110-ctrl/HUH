@@ -628,3 +628,26 @@ function refuseReservedUid(user) {
   }
   return user;
 }
+
+/**
+ * The roles firestore.rules treats as staff.
+ *
+ * Three of the four, and AGENCY_MANAGER is the one left out on purpose: its permissions are backend
+ * routes and it has no Firestore path (firestore.rules, the note at the end of that file). Exported
+ * so the one backend route that has to answer the same question the rules answer - the public
+ * profile API, which must honour PRIVATE_HIDDEN the way the users get rule does - reads this list
+ * instead of re-deriving it, and so a role added here is a decision made once.
+ *
+ * Declared at the end of the module with the treasury constant's reason: docs cite this file by
+ * line, and nothing above should move for a list nothing above reads.
+ */
+export const PLATFORM_STAFF_ROLES = Object.freeze([
+  ADMIN_ROLES.SUPER_ADMIN,
+  ADMIN_ROLES.FINANCE_ADMIN,
+  ADMIN_ROLES.MODERATION_ADMIN
+]);
+
+/** Whether this account holds a role the Firestore rules treat as staff. */
+export function isPlatformStaff(user) {
+  return PLATFORM_STAFF_ROLES.includes(resolveEffectiveAdminRole(user));
+}

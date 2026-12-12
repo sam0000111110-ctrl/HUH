@@ -353,9 +353,12 @@ function createStatefulPgHarness() {
       }
       return { rowCount: totals.size, rows: Array.from(totals, ([activity_type, total]) => ({ activity_type, total })) };
     }
-    if (q.startsWith('SELECT uid, display_name FROM users WHERE uid = $1')) {
+    if (q.startsWith('SELECT uid, display_name, profile_visibility FROM users WHERE uid = $1')) {
+      // getPublicProfile reads the privacy setting with the name, because it has to answer
+      // PRIVATE_HIDDEN the way firestore.rules does; a fake that still knew the old two-column
+      // shape would answer a query the store no longer runs.
       const u = state.users.get(params[0]);
-      return { rowCount: u ? 1 : 0, rows: u ? [{ uid: u.uid, display_name: u.display_name }] : [] };
+      return { rowCount: u ? 1 : 0, rows: u ? [{ uid: u.uid, display_name: u.display_name, profile_visibility: u.profile_visibility || 'PUBLIC' }] : [] };
     }
     // Hot-path indexes (migration 007). Indexes change no query result, so the
     // harness only has to accept the DDL and move on.

@@ -149,8 +149,33 @@ service cloud.firestore {
     // claim and never writes this field, and no Admin SDK path writes it either. The branch is gone
     // so the field cannot become authority by accident, and the rule no longer spends a document
     // read on every admin check.
+    //
+    // A claim is the role, but a claim outlives the role: an ID token lasts an hour and the backend
+    // cannot take one back. So the backend stamps the moment of every role change twice, from one
+    // instant: on the account's claims (`adminRoleChangedAtMs`, written with the role) and in
+    // staff_authority/{uid} (Admin SDK only: no client path reads or writes it, and the account
+    // cannot write its own). The token carries the answer as of the moment it was minted; the
+    // document carries the current one. A token whose copy is older than the document was minted
+    // before a change and no longer speaks for the role it carries, so a demoted moderator does not
+    // keep every call site below for up to an hour - the update on any user's document included.
+    //
+    // A missing document means no change has been recorded - the state of every account that was
+    // never demoted - so this changes nothing for them, and a stamp the backend could not write is a
+    // logged backend failure (reported on the admin response) rather than a lockout. A token with no
+    // copy at all reads as 0, which is older than any stamp: that is the right answer for a token
+    // minted before this shipped, and it cannot arise for one minted after a role change, because the
+    // change writes the claim in the same call as the stamp.
+    function staffAuthorityChangedAtMs(uid) {
+      return get(/databases/$(database)/documents/staff_authority/$(uid)).data.get('changedAtMs', 0);
+    }
+
+    function staffTokenIsCurrent() {
+      return !exists(/databases/$(database)/documents/staff_authority/$(request.auth.uid)) ? true :
+        request.auth.token.get('adminRoleChangedAtMs', 0) >= staffAuthorityChangedAtMs(request.auth.uid);
+    }
+
     function isStaff() {
-      return isAuthenticated() && (
+      return isAuthenticated() && staffTokenIsCurrent() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
         ('role' in request.auth.token && request.auth.token.role == 'admin') ||
         ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN'])
@@ -210,12 +235,22 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    function isSafeUserSelfUpdate() {
-      // vipActive and broadcastLevel are claims the server computes (the subscription view and the
-      // badge level) and puts on the token; the stream-chat rule reads them there. Nothing reads
-      // them from this document today, and they are closed here anyway: the next person to read one
-      // from the profile would inherit an entitlement its owner can grant himself.
-      let restrictedFields = [
+    // The fields on a profile only the backend may write: the role, the account status, the age gate,
+    // the money, and the two entitlement claims the server computes.
+    //
+    // They were refused on the owner's own write and allowed on the staff one, which is the wrong way
+    // round for the age gate: a MODERATION_ADMIN token could clear `underageLocked` or set
+    // `ageVerified` on any account, and the age_verifications create rule reads `underageLocked` off
+    // this document - so clearing it reopened age submission with no audit row and no reviewer. Staff
+    // change these through the backend routes (USER_STATUS, AGE_REVIEWS), which audit every one, and
+    // no client path in app/ writes any of them as staff.
+    //
+    // vipActive and broadcastLevel are claims the server computes (the subscription view and the badge
+    // level) and puts on the token; the stream-chat rule reads them there. Nothing reads them from
+    // this document today, and they are closed here anyway: the next person to read one from the
+    // profile would inherit an entitlement its owner can grant himself.
+    function privilegedProfileFields() {
+      return [
         'uid',
         'isAdmin',
         'adminRole',
@@ -242,11 +277,20 @@ service cloud.firestore {
         'broadcastLevel',
         'createdAt'
       ];
+    }
+
+    function isSafeUserSelfUpdate() {
       return isTokenAccountActive() &&
         profileHasNoNewPii() &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(restrictedFields) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields()) &&
         request.resource.data.updatedAt is timestamp &&
         request.resource.data.updatedAt <= request.time;
+    }
+
+    // Staff may write another account's profile - a moderation note, a display name, the fields the
+    // app edits - but not the privileged ones: those are the backend's, on the routes that audit them.
+    function isSafeStaffUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields());
     }
 
     // One query for a user's own messages, across every chat.
@@ -275,7 +319,7 @@ service cloud.firestore {
         isAuthenticated() && resource.data.profileVisibility == 'PUBLIC'
       );
       allow create: if isOwner(userId) && isSafeUserSelfCreate(request.resource.data, userId);
-      allow update: if isStaff() || (isOwner(userId) && isSafeUserSelfUpdate());
+      allow update: if (isStaff() && isSafeStaffUpdate()) || (isOwner(userId) && isSafeUserSelfUpdate());
       // Deleting the document is how an account used to disappear, and it took the profile with it
       // while the calls, messages and memberships stayed. The server anonymises in place through the
       // Admin SDK, which bypasses these rules; an admin-only delete here would reopen the hole for
@@ -721,6 +765,12 @@ service cloud.firestore {
 // rules - a payout row cannot be created by a client at all, and the seven balance fields are
 // refused on the profile document - but it is not obvious, and anyone who reads "revoked" as
 // "no longer an admin to Firestore" is wrong.
+//
+// A ROLE change does reach these rules, at the moment it happens: the backend stamps it in
+// staff_authority/{uid}, and staffTokenIsCurrent() refuses a token minted before the stamp. The
+// window a demoted admin keeps is therefore the time between the change and the stamp write, not
+// the hour an ID token lives - and a stamp that could not be written leaves the old window rather
+// than locking a working admin out, which is why the backend returns it on the admin response.
 //
 // Three roles are staff: SUPER_ADMIN, FINANCE_ADMIN and MODERATION_ADMIN. AGENCY_MANAGER is not, and
 // that is the whole point of the split. Its permission set is HOST_APPLICATIONS and AGENCY_ROLES_WRITE

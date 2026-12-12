@@ -11,7 +11,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
-import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, parseConfiguredAdminRoleMap } from './authMiddleware.js'; import { handleAdminPermissionRoutes } from './routes/adminPermissions.js'; // one line: this file is cited by line number in 129 places in docs/
+import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, isPlatformStaff, parseConfiguredAdminRoleMap } from './authMiddleware.js'; import { handleAdminPermissionRoutes } from './routes/adminPermissions.js'; // one line: this file is cited by line number in 129 places in docs/
 import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerStore, isChildSafetyReport, MemoryLedgerStore, MODERATION_REPORTS_PER_DAY, PostgresLedgerStore, resolveAdminRoleSync, URGENT_TARGETS_PER_HOUR } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { verifyGooglePlayProductPurchase, acknowledgeAndConsumeGooglePlayPurchase, verifyGooglePlaySubscription, acknowledgeGooglePlaySubscription } from './playBillingVerifier.js';
@@ -359,6 +359,37 @@ export function createCallServer({
       return { ok: false, skipped: Boolean(result?.skipped), reason };
     }
     return { ok: true };
+  }
+
+  /**
+   * Records, in a document firestore.rules reads, when an account's admin role last changed.
+   *
+   * The claim is rewritten at the moment of the change (`applyClaimsWrite`) and the refresh tokens are
+   * revoked with it, but an ID token already minted stays valid for up to an hour and keeps the role
+   * it was minted with - so a demoted moderator kept every staff call site in the rules, including the
+   * update on any user document, until it expired. The rules compare the token's `iat` against this
+   * stamp, so a token minted before the change stops being staff at the change instead of an hour
+   * later. `staff_authority` is written by the Admin SDK only; no client path reaches it, and the
+   * owner of the document cannot write it.
+   *
+   * Best effort on purpose: a stamp that cannot be written leaves the old behaviour (a stale token is
+   * staff until it expires) rather than locking a working admin out, and the failure is logged and
+   * returned so the admin response carries it.
+   */
+  async function stampStaffRoleChange(uid, adminRole, changedAtMs = Date.now()) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid || !adminBridge) return { ok: false, reason: 'MIRROR_UNAVAILABLE' };
+    try {
+      await adminBridge.setDocument({
+        path: `staff_authority/${safeUid}`,
+        fields: { changedAtMs, adminRole: String(adminRole || 'NONE') },
+        merge: true
+      });
+      return { ok: true };
+    } catch (err) {
+      logger.warn('staff_authority_stamp_failed', { uid: safeUid, reason: String(err?.message || err) });
+      return { ok: false, reason: String(err?.message || err) };
+    }
   }
 
   /**
@@ -1391,7 +1422,14 @@ export function createCallServer({
         if (!targetUid) {
           throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
         }
-        return sendJson(res, 200, await activeLedger.getPublicProfile(targetUid));
+        // The rules refuse a PRIVATE_HIDDEN profile to everyone but its owner and staff, and this API
+        // answered it to any signed-in account: the display name and the gift history of an account
+        // that had asked to be hidden. Same question, same answer - the caller's identity and the
+        // staff role go down to the store, which owns the profile row.
+        return sendJson(res, 200, await activeLedger.getPublicProfile(targetUid, {
+          viewerUid: user.uid,
+          viewerIsStaff: isPlatformStaff(effectiveUser)
+        }));
       }
 
       // Admin copy overrides (write and delete); the read route is public and handled
@@ -2864,14 +2902,26 @@ export function createCallServer({
 
       const streamEndMatch = pathname.match(/^\/api\/streams\/([^/]+)\/end$/);
       if (method === 'POST' && streamEndMatch) {
-        // The host's own end, and it has to reach the room. `allowUntracked` is only for an admin:
-        // with no record there is nothing to check the host against, and closing a room on anyone's
-        // word would let any caller end someone else's stream by id.
+        // The host's own end, and it has to reach the room. `allowUntracked` is only for a caller that
+        // may end any stream: with no record there is nothing to check the host against, and closing a
+        // room on anyone's word would let any caller end someone else's stream by id.
+        //
+        // "May end any stream" is STREAM_TERMINATE, not `isAdmin`. `isAdmin` is `adminRole !== NONE`
+        // (the gate above), which FINANCE_ADMIN and AGENCY_MANAGER both satisfy - and this route used
+        // to hand either of them the admin path, so a finance admin or an agency manager could end
+        // any host's broadcast and close an untracked room. The emergency-stop sibling reads the
+        // permission, and this route now reads the same one.
+        //
+        // A host may still end their own stream: that is the normal end button, it is not a
+        // termination of someone else's broadcast, and with `isAdmin` false the engine checks the host
+        // itself. A caller without the permission therefore keeps the host path and is refused for a
+        // stream they do not host - nothing here widens for them.
+        const canTerminate = hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
         const ended = await endStreamForModeration({
           streamId: decodeURIComponent(streamEndMatch[1]),
           actorUid: user.uid,
-          isAdmin: Boolean(effectiveUser.isAdmin),
-          allowUntracked: Boolean(effectiveUser.isAdmin),
+          isAdmin: canTerminate,
+          allowUntracked: canTerminate,
           reason: 'HOST_ENDED'
         });
         return sendJson(res, 200, {
@@ -3599,6 +3649,10 @@ export function createCallServer({
           const editingOwnRate = isEditingCommission && String(roleMatch[1]) === String(effectiveUser.uid);
           const isEditingAdminPrivilege = body.isAdmin !== undefined || body.adminRole !== undefined
             || body.hostCommissionPercent !== undefined || editingOwnRate;
+          // A role edit is the only edit that can change what the token's role claim says, so it is
+          // the only one that has to invalidate a token already minted. A commission edit rewrites
+          // the same claim with the same value and stamps nothing.
+          const isEditingRole = body.isAdmin !== undefined || body.adminRole !== undefined;
           assertAdminPermission(
             effectiveUser,
             isEditingAdminPrivilege ? ADMIN_PERMISSIONS.ADMIN_ROLES_WRITE : ADMIN_PERMISSIONS.AGENCY_ROLES_WRITE
@@ -3620,17 +3674,25 @@ export function createCallServer({
           // A role change must not wait out the gate cache: the new role applies on the next request.
           accountGate.invalidate(targetUid);
           let claimsSync = null;
+          let staffAuthorityStamp = null;
           if (isEditingAdminPrivilege) {
+            // One instant for both halves: the claim carries it on the next token, the stamp is the
+            // current answer the rules compare that claim against.
+            const roleChangedAtMs = Date.now();
             claimsSync = await applyClaimsWrite(targetUid, {
-              adminRole: updatedUser.adminRole
+              adminRole: updatedUser.adminRole,
+              ...(isEditingRole ? { adminRoleChangedAtMs: roleChangedAtMs } : {})
             });
+            // The claim above fixes the next token; this stamp fixes the one already in the caller's
+            // pocket, whose copy of the change time is older than the stamp.
+            staffAuthorityStamp = isEditingRole ? await stampStaffRoleChange(targetUid, updatedUser.adminRole, roleChangedAtMs) : null;
             await adminBridge.disableAndRevokeUser({
               uid: targetUid,
               disabled: updatedUser.status !== 'ACTIVE',
               revokeTokens: true
             }).catch(() => {});
           }
-          return sendJson(res, 200, { user: updatedUser, claimsSync });
+          return sendJson(res, 200, { user: updatedUser, claimsSync, staffAuthorityStamp });
         }
 
         const userStatusMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/status$/);
