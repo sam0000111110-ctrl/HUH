@@ -140,6 +140,10 @@ export class AuthoritativeCallEngine {
     apiKey = 'dev_key',
     apiSecret = 'dev_secret_change_me',
     roomCloser = async () => ({ ok: true }),
+    // The provider's own answer to "who is in this room right now". Used by the abandoned-call
+    // sweep below, which is the only end-of-call decision that cannot wait for a client heartbeat
+    // or a webhook: those are exactly the two things that are missing when both parties vanish.
+    roomPresence = null,
     nowProvider = () => Date.now(),
     coinsPerMinute = 5,
     initialState = null,
@@ -155,6 +159,20 @@ export class AuthoritativeCallEngine {
     // authoritative acceptedAt clock. Caller pays; the callee is never charged.
     this.coinsPerMinute = Number.isFinite(Number(coinsPerMinute)) ? Math.max(0, Math.trunc(Number(coinsPerMinute))) : 5;
     this.roomCloser = roomCloser;
+    this.roomPresence = typeof roomPresence === 'function' ? roomPresence : null;
+    // Always on, and deliberately not a reliability flag. The flags in callReliability.js are
+    // behaviour changes an operator turns on; this one is the stop on a call that nobody is on any
+    // more, and a switch that ships off is the same as no stop at all. Its numbers are the only
+    // configurable part.
+    this.abandonment = {
+      quietMs: 120_000,
+      probeIntervalMs: 60_000,
+      emptyProbes: 2,
+      maxProbesPerSweep: 20
+    };
+    // Per call: when the provider was last asked, and how many consecutive answers said the room
+    // was empty. A call's entry is dropped the moment the provider says someone is there.
+    this.abandonmentProbes = new Map();
     this.now = nowProvider;
     // Server-observed presence decides what is billed. On (the production default) a client's own
     // CONNECTED/RECONNECTING claim can neither start, stop nor pause a charge: the free part of a
@@ -181,6 +199,11 @@ export class AuthoritativeCallEngine {
       blockedUserIds: [...(initialState?.config?.blockedUserIds || [])]
     };
     this.calls = new Map();
+    // The rest of the current month, reduced to the fields the caps read (see PostgresCallStore
+    // loadState). They are not calls the engine acts on - they are already finished - they exist so
+    // the monthly budget and the per-user caps still count a whole month without a whole month of
+    // payloads being held in memory.
+    this.usageRows = [];
     this.alerts = [];
     this.callLogs = [];
     this.rateLimits = new Map(); // userId -> number[] timestamps
@@ -203,6 +226,25 @@ export class AuthoritativeCallEngine {
    * The reconnect policy, set once at boot from the call-reliability config. `honestConnected`
    * is the switch: on, billing reads server evidence; off, it believes the client.
    */
+  /**
+   * The abandoned-call thresholds. Set once at boot; every value is clamped, because a typo in an
+   * environment must not be able to make the platform end live calls in a tight loop.
+   */
+  setAbandonmentPolicy({ quietMs = null, probeIntervalMs = null, emptyProbes = null, maxProbesPerSweep = null } = {}) {
+    const num = (value, min, max, fallback) => {
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.min(max, Math.max(min, Math.round(parsed)));
+    };
+    this.abandonment = {
+      quietMs: num(quietMs, 60_000, 3_600_000, this.abandonment.quietMs),
+      probeIntervalMs: num(probeIntervalMs, 15_000, 1_800_000, this.abandonment.probeIntervalMs),
+      emptyProbes: num(emptyProbes, 1, 10, this.abandonment.emptyProbes),
+      maxProbesPerSweep: num(maxProbesPerSweep, 1, 500, this.abandonment.maxProbesPerSweep)
+    };
+    return this.abandonment;
+  }
+
   setReconnectPolicy({ honestConnected = null, rejoinWindowMs = null, zombieTimeoutMs = null } = {}) {
     if (honestConnected != null) this.honestConnected = Boolean(honestConnected);
     if (Number.isFinite(Number(rejoinWindowMs)) && Number(rejoinWindowMs) >= 0) {
@@ -348,6 +390,12 @@ export class AuthoritativeCallEngine {
       for (const c of initialState.calls) {
         if (c?.callId) this.calls.set(c.callId, { ...c });
       }
+    }
+    if (Array.isArray(initialState.usageRows)) {
+      // A row that is also a loaded call would be counted twice by the caps.
+      this.usageRows = initialState.usageRows
+        .filter((row) => row?.callId && !this.calls.has(row.callId))
+        .map((row) => ({ ...row }));
     }
     if (Array.isArray(initialState.alerts)) {
       this.alerts = initialState.alerts.map((a) => ({ ...a }));
@@ -519,7 +567,13 @@ export class AuthoritativeCallEngine {
     const userDailyVideoMinutes = new Map();
     const userMonthlyStats = new Map();
 
-    for (const call of this.calls.values()) {
+    // The loaded calls first, then the compact month rows the store could not keep as payloads. The
+    // same loop, the same arithmetic: a finished call contributes exactly what it would have
+    // contributed as a full row.
+    const usageSource = this.usageRows.length > 0
+      ? [...this.calls.values(), ...this.usageRows]
+      : this.calls.values();
+    for (const call of usageSource) {
       const refTs = call.acceptedAt || call.initiatedAt;
       const live = call.status === CALL_STATUS.ACTIVE || call.status === CALL_STATUS.RECONNECTING;
       // A call in progress counts while it runs, not only when it ends. Summing the finished
@@ -1335,6 +1389,7 @@ export class AuthoritativeCallEngine {
     const nowMs = this.now();
     const durationLimit = this.callDurationLimit();
     const closed = [];
+    const probeBudget = { count: 0 };
     const reconnectExpiryMs = Math.max(this.reconnectWindows.rejoinWindowMs, this.reconnectWindows.zombieTimeoutMs);
     for (const call of this.calls.values()) {
       if (TERMINAL_STATUSES.has(call.status)) continue;
@@ -1359,6 +1414,28 @@ export class AuthoritativeCallEngine {
             reason: neverObserved ? 'NEVER_JOINED' : 'RECONNECT_EXPIRED',
             systemOverride: true,
             endedAtMs: this.honestConnected && !neverObserved ? this._reconnectEndAt(call, nowMs) : nowMs
+          });
+          closed.push(res.call);
+          continue;
+        }
+      }
+      if (call.status === CALL_STATUS.ACTIVE) {
+        // P4-1. The zombie and silence sweeps in callStateMachine.js need a client heartbeat, and the
+        // client only beats when CALL_RELIABILITY_STATE_MACHINE is on, which ships off. So the stop on
+        // a call that both parties walked away from cannot live behind that flag: it asks the provider
+        // who is in the room, which needs nothing from either phone and nothing from the webhook that
+        // went missing. See _sweepAbandonedCall for the thresholds and the two-probe rule.
+        const abandoned = await this._sweepAbandonedCall(call, nowMs, probeBudget);
+        if (abandoned) {
+          const res = await this.endCall({
+            callId: call.callId,
+            actorId: 'system',
+            finalStatus: CALL_STATUS.ENDED,
+            reason: abandoned.reason,
+            systemOverride: true,
+            // Billed up to the last moment the server had evidence anyone was there, not up to this
+            // sweep: the minutes after that are exactly the ones nobody was present for.
+            endedAtMs: abandoned.endedAtMs
           });
           closed.push(res.call);
           continue;
@@ -1405,8 +1482,83 @@ export class AuthoritativeCallEngine {
     return closed;
   }
 
-  recordProviderError(message) {
-    const nowMs = this.now();
+  /**
+   * P4-1: is this ACTIVE call still a call at all?
+   *
+   * The money leak this closes: when both parties vanish and the LiveKit webhook is late or lost,
+   * nothing ended the call. The state-machine sweeps need a client heartbeat, the client only beats
+   * when a flag that ships off is on, and sweepStaleCalls itself only ended an ACTIVE call at
+   * maxCallDurationMinutes - which the owner may set to 0, meaning no cap at all. So tickBilling kept
+   * charging every minute until the balance ran out.
+   *
+   * What it does instead: once the server has had no evidence of a participant for `quietMs`, it asks
+   * the provider who is in the room. That answer needs nothing from either phone and nothing from the
+   * webhook that went missing. Two consecutive empty answers `probeIntervalMs` apart end the call at
+   * the last moment the server had evidence, so the minutes nobody was present for are not billed.
+   *
+   * What it deliberately does not do:
+   *  - it never ends a call the provider says has a participant in it;
+   *  - it never ends a call on a failed probe. A provider we cannot reach is not a provider that says
+   *    the room is empty, and guessing here would hang up live calls during an outage;
+   *  - it does not touch maxCallDurationMinutes. A no-cap setting is the owner's choice; this is a
+   *    stop that does not depend on the cap existing.
+   */
+  async _sweepAbandonedCall(call, nowMs, probeBudget) {
+    if (!this.roomPresence) return null;
+    const callId = String(call?.callId || '');
+    if (!callId) return null;
+    const lastEvidenceAt = Math.max(
+      Number(call.lastServerObservationAt || 0),
+      Number(call.acceptedAt || 0)
+    );
+    // A call the server has never seen anyone in is judged from the moment it was accepted: that is
+    // the only start there is.
+    if (!(lastEvidenceAt > 0)) return null;
+    if (nowMs - lastEvidenceAt < this.abandonment.quietMs) return null;
+    const state = this.abandonmentProbes.get(callId) || { lastProbeAt: 0, emptyCount: 0, lastError: null };
+    if (nowMs - Number(state.lastProbeAt || 0) < this.abandonment.probeIntervalMs) return null;
+    if (probeBudget && probeBudget.count >= this.abandonment.maxProbesPerSweep) return null;
+    if (probeBudget) probeBudget.count += 1;
+    state.lastProbeAt = nowMs;
+    this.abandonmentProbes.set(callId, state);
+
+    let answer = null;
+    try {
+      answer = await this.roomPresence(call.roomName, { callId });
+    } catch (err) {
+      state.lastError = String(err?.message || err || 'presence probe failed').slice(0, 200);
+      return null;
+    }
+    if (!answer || answer.ok !== true) {
+      // Unreachable, unauthorised, timed out: no evidence either way, so no ending. The next sweep
+      // asks again; the call keeps billing until the cap or the balance, which is the state we
+      // started from and not a reason to hang up on someone.
+      state.lastError = String(answer?.error || answer?.status || 'presence probe unavailable').slice(0, 200);
+      return null;
+    }
+    state.lastError = null;
+    const participants = Array.isArray(answer.participants) ? answer.participants : [];
+    if (participants.length > 0) {
+      // The provider saw someone. That is server evidence, so it refreshes the clock the reconnect
+      // path bills against and the next probe waits another quiet window.
+      state.emptyCount = 0;
+      this.noteServerObservation({ callId, atMs: nowMs, source: 'provider_presence' });
+      return null;
+    }
+    state.emptyCount = Number(state.emptyCount || 0) + 1;
+    if (state.emptyCount < this.abandonment.emptyProbes) return null;
+    this.abandonmentProbes.delete(callId);
+    return {
+      callId,
+      reason: 'ABANDONED_NO_PARTICIPANTS',
+      status: CALL_STATUS.ENDED,
+      endedAtMs: lastEvidenceAt,
+      emptyProbes: state.emptyCount,
+      lastError: state.lastError || null
+    };
+  }
+
+  recordProviderError(message) {    const nowMs = this.now();
     this.providerErrors.push(nowMs);
     this._emitAlert({
       code: 'PROVIDER_CONNECTION_ERROR',

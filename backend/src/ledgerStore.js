@@ -6732,6 +6732,28 @@ export class PostgresLedgerStore {
     });
   }
 
+  /**
+   * A read that needs no transaction.
+   *
+   * BEGIN/COMMIT around a single SELECT costs a round trip, holds a transaction id, and - the part
+   * that matters at the concurrency this platform is sized for - keeps the connection checked out of
+   * the pool for the whole round trip instead of returning it between statements. At the 1,000
+   * concurrent calls the capacity target names, that is the difference between a pool of 20 serving
+   * the read traffic and a pool of 20 queueing it.
+   *
+   * It runs on a checked-out client so the `_...Tx` helpers it reuses see exactly the interface they
+   * already expect. Anything that writes, locks a row, or reads more than one statement that must
+   * agree with itself stays on _withTx.
+   */
+  async _read(fn) {
+    const client = await this.pool.connect();
+    try {
+      return await fn(client);
+    } finally {
+      client.release();
+    }
+  }
+
   async _withTxOnce(fn) {
     const client = await this.pool.connect();
     try {
@@ -7086,7 +7108,8 @@ export class PostgresLedgerStore {
   }
 
   async getEconomyConfig() {
-    return this._withTx((c) => this._getEconomyConfigTx(c));
+    // A read: no transaction (see _read).
+    return this._read((c) => this._getEconomyConfigTx(c));
   }
   // ---------------------------------------------------------------------------
   // Paid gift catalog, gift feed and account ranks (Postgres store)
@@ -7168,7 +7191,9 @@ export class PostgresLedgerStore {
   }
 
   async getGiftDiscountPercent(uid) {
-    return this._withTx((c) => this._giftDiscountPercentTx(c, uid));
+    // Two reads that do not have to agree with each other to be useful: a tier that changes between
+    // them changes a discount by one step, and the price still comes from the server.
+    return this._read((c) => this._giftDiscountPercentTx(c, uid));
   }
 
   async replaceGiftCatalog(entries, { actorUid = 'system' } = {}) {
@@ -7343,7 +7368,7 @@ export class PostgresLedgerStore {
   }
 
   async getRankTiers() {
-    return this._withTx((c) => this._getRankTiersTx(c));
+    return this._read((c) => this._getRankTiersTx(c));
   }
 
   /**
@@ -7732,7 +7757,7 @@ export class PostgresLedgerStore {
   }
 
   async getBadgeLevels() {
-    return this._withTx((c) => this._getBadgeLevelsTx(c));
+    return this._read((c) => this._getBadgeLevelsTx(c));
   }
 
   async updateBadgeLevels({ reviewerUid, levels }) {
@@ -8207,13 +8232,13 @@ export class PostgresLedgerStore {
   }
 
   async getSubscription(uid) {
-    return this._withTx((c) => this._subscriptionViewTx(c, uid));
+    return this._read((c) => this._subscriptionViewTx(c, uid));
   }
 
   /** Which account already redeemed this Play purchase token, or null. See the memory store's. */
   async getSubscriptionUidByPurchaseToken(purchaseToken) {
     if (!purchaseToken) return null;
-    return this._withTx(async (c) => {
+    return this._read(async (c) => {
       const res = await c.query(
         `SELECT uid FROM subscription_grants WHERE purchase_token = $1 LIMIT 1`,
         [purchaseToken]
@@ -12674,6 +12699,87 @@ export class PostgresLedgerStore {
         debtCoins: updatedWallet.debtCoins
       };
     });
+  }
+
+  /**
+   * The same snapshot, read in pages instead of all at once.
+   *
+   * exportReconciliationSnapshot reads every wallet, every ledger row, every hold and every payout
+   * into one array in one statement, under PG_STATEMENT_TIMEOUT_MS (5 s by default). That is the only
+   * path that detects ledger drift, and at the size this platform is aimed at it is an out-of-memory
+   * risk - the one control that proves the books balance is the one that stops working first.
+   *
+   * This reads the same four tables through server-side cursors, one batch at a time, inside a
+   * READ ONLY REPEATABLE READ transaction: every page is the same instant, so a gift that lands
+   * mid-pass cannot be read as drift, and memory is one batch instead of the whole ledger. Each FETCH
+   * is its own statement, so the 5 s statement timeout still applies per batch rather than being
+   * lifted for the whole pass.
+   *
+   * It holds one connection for the duration of the pass. That is the deliberate trade: the daily
+   * reconcile is one long-lived reader against many small writers, which is cheaper for the pool than
+   * the same work in a single query that cannot be paged.
+   */
+  async streamReconciliationSnapshot({ batchSize = 500, onBatch } = {}) {
+    if (typeof onBatch !== 'function') {
+      throw new Error('streamReconciliationSnapshot needs onBatch(kind, rows)');
+    }
+    const size = Math.min(5000, Math.max(1, Math.floor(Number(batchSize) || 500)));
+    const client = await this.pool.connect();
+    const declared = [];
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      // Order matters to the verifier: the wallet check replays the ledger, so the ledger tables are
+      // streamed first and wallets last. Each table is still one pass with one cursor.
+      const sources = [
+        {
+          kind: 'ledgerEntries',
+          // Ordered by the serial key the table already has: the cursor needs a stable order, and
+          // entry_uuid's unique index would mean a second index scan for no benefit.
+          sql: 'SELECT * FROM ledger_entries ORDER BY id',
+          map: (e) => ({
+            entryUuid: e.entry_uuid,
+            uid: e.uid,
+            entryType: e.entry_type,
+            bucket: e.bucket,
+            delta: Number(e.delta),
+            balanceAfter: Number(e.balance_after),
+            metadata: e.metadata ?? null
+          })
+        },
+        { kind: 'holds', sql: 'SELECT * FROM ledger_holds ORDER BY hold_id', map: (r) => this._mapHold(r) },
+        // Wallets last: see the note above the sources.
+        {
+          kind: 'payoutRequests',
+          sql: `SELECT p.*, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid ORDER BY p.id`,
+          map: (r) => this._mapPayoutRequest(r)
+        },
+        { kind: 'wallets', sql: 'SELECT * FROM wallet_accounts ORDER BY uid', map: (r) => this._mapWallet(r) }
+      ];
+      let rows = 0;
+      for (const source of sources) {
+        const cursor = `recon_${source.kind}`;
+        await client.query(`DECLARE ${cursor} NO SCROLL CURSOR FOR ${source.sql}`);
+        declared.push(cursor);
+        for (;;) {
+          const page = await client.query(`FETCH FORWARD ${size} FROM ${cursor}`);
+          const pageRows = page.rows || [];
+          if (pageRows.length === 0) break;
+          await onBatch(source.kind, pageRows.map(source.map));
+          rows += pageRows.length;
+          if (pageRows.length < size) break;
+        }
+        await client.query(`CLOSE ${cursor}`);
+      }
+      await client.query('COMMIT');
+      return { ok: true, rows, batchSize: size, tables: sources.map((s) => s.kind) };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      // The caller must see this as "the pass did not finish", never as "nothing to report": a
+      // reconcile that silently reads as a pass is worse than one that fails loudly.
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async exportReconciliationSnapshot() {

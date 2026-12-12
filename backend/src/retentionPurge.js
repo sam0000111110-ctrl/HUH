@@ -51,7 +51,11 @@ export const RETENTION_DEFAULTS = {
   moderationEvidenceDays: 180,
   batchSize: 200,
   dryRun: true,
-  enabled: false
+  enabled: false,
+  // A deletion that fails for a permanent reason (a foreign key, a constraint, a row that cannot be
+  // detached) used to retry on every pass for ever with nothing said. Five passes is a transient
+  // problem, not a permanent one; after that the account is parked and reported.
+  maxDeletionAttempts: 5
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,13 +79,69 @@ export function resolveRetentionConfig(env = {}) {
     callRecordMonths: num(env.RETENTION_CALL_RECORD_MONTHS, RETENTION_DEFAULTS.callRecordMonths),
     streamRecordMonths: num(env.RETENTION_STREAM_RECORD_MONTHS, RETENTION_DEFAULTS.streamRecordMonths),
     moderationEvidenceDays: num(env.RETENTION_MODERATION_EVIDENCE_DAYS, RETENTION_DEFAULTS.moderationEvidenceDays),
-    batchSize: Math.min(1000, Math.max(1, Math.floor(num(env.RETENTION_BATCH_SIZE, RETENTION_DEFAULTS.batchSize))))
+    batchSize: Math.min(1000, Math.max(1, Math.floor(num(env.RETENTION_BATCH_SIZE, RETENTION_DEFAULTS.batchSize)))),
+    // How many passes may fail on the same account before it is parked for a person to look at.
+    maxDeletionAttempts: Math.min(
+      100,
+      Math.max(1, Math.floor(num(env.RETENTION_MAX_DELETION_ATTEMPTS, RETENTION_DEFAULTS.maxDeletionAttempts)))
+    )
   };
 }
 
 /** Ids go into logs hashed: a retention log does not need to name the people it covered. */
 export function hashId(value) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
+}
+
+/**
+ * The key that keeps a retained payout row attributable to one account without naming it.
+ *
+ * A full-length digest, not the 12-character log id: two accounts must not collide here, and the
+ * rows of one account must still group together for reconciliation after the account is gone. It is
+ * keyed by a fixed domain string rather than by a secret, and that is enough because the input is a
+ * Firebase uid - a random identifier, not a phone number or an email - so the digest cannot be
+ * looked up in any table of people.
+ */
+export function payoutUidFingerprint(uid) {
+  return createHash('sha256').update(`payout_uid:${String(uid)}`).digest('hex');
+}
+
+/**
+ * A deletion that failed. Counts the attempt and, past the configured limit, parks the account so
+ * it stops being retried every night without anyone knowing.
+ *
+ * Written outside the transaction on purpose: the failure is exactly what rolled it back, so a row
+ * written inside would roll back too. A failure to record the failure must not throw out of the
+ * purge, which never throws.
+ */
+async function recordDeletionFailure({ query, uid, error, config, summary }) {
+  const message = String(error?.message || error || 'unknown').slice(0, 500);
+  const limit = Number(config?.maxDeletionAttempts) > 0 ? Number(config.maxDeletionAttempts) : 5;
+  try {
+    const res = await query(
+      `UPDATE users
+          SET retention_attempts = retention_attempts + 1,
+              retention_last_error = $2,
+              retention_permanent_failure_at = CASE
+                WHEN retention_permanent_failure_at IS NOT NULL THEN retention_permanent_failure_at
+                WHEN retention_attempts + 1 >= $3 THEN NOW()
+                ELSE NULL
+              END
+        WHERE uid = $1 AND deleted_at IS NOT NULL
+        RETURNING retention_attempts, retention_permanent_failure_at IS NOT NULL AS parked`,
+      [uid, message, limit]
+    );
+    const row = res?.rows?.[0];
+    if (!row) return;
+    if (row.parked) {
+      summary.parked += 1;
+      if (summary.parkedAccounts.length < 20) {
+        summary.parkedAccounts.push({ id: hashId(uid), attempts: Number(row.retention_attempts || 0), error: message });
+      }
+    }
+  } catch {
+    // The attempt could not be recorded. The account stays in the next batch, which is where it was.
+  }
 }
 
 /**
@@ -109,6 +169,11 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     graceCutoff: graceCutoff.toISOString(),
     /** The record windows, one entry per table, filled by the second half of the pass. */
     records: {},
+    /** Payout rows detached from a deleted account, and kept as financial records. */
+    anonymisedPayouts: 0,
+    /** Accounts that will never be deletable and have been parked for a person to look at. */
+    parked: 0,
+    parkedAccounts: [],
     ok: false
   };
   if (typeof query !== 'function') return summary;
@@ -118,6 +183,9 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     const res = await query(
       `SELECT uid FROM users
         WHERE deleted_at IS NOT NULL AND deleted_at < $1
+          -- An account parked after RETENTION_MAX_DELETION_ATTEMPTS failures is not retried: it
+          -- needs a person, and retrying it every night said nothing to anyone.
+          AND retention_permanent_failure_at IS NULL
         ORDER BY deleted_at ASC
         LIMIT $2`,
       [graceCutoff.getTime(), resolved.batchSize]
@@ -167,6 +235,7 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
       continue;
     }
 
+    let detachedCount = 0;
     try {
       if (typeof withTransaction !== 'function') throw new Error('a transaction runner is required to delete');
       await withTransaction(async (tx) => {
@@ -183,17 +252,43 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
         );
         await tx.query(`DELETE FROM ledger_holds WHERE uid = $1 AND status <> 'ACTIVE'`, [uid]);
         await tx.query(`DELETE FROM wallet_accounts WHERE uid = $1`, [uid]);
+        // The payout rows stay: they are the record that money left the platform. What goes is the
+        // person - the row is detached from the account and keeps a keyed fingerprint so its rows
+        // still group together for reconciliation. Deleting them instead, or letting the foreign key
+        // refuse the delete (which is what ON DELETE RESTRICT did), both lose something: the first
+        // loses the record, the second loses the deletion.
+        const detached = await tx.query(
+          `UPDATE payout_requests
+              SET uid = NULL,
+                  uid_fingerprint = COALESCE(uid_fingerprint, $2),
+                  anonymised_at = NOW()
+            WHERE uid = $1`,
+          [uid, payoutUidFingerprint(uid)]
+        );
+        detachedCount = Number(detached?.rowCount || 0);
         await tx.query(`DELETE FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [uid]);
         await tx.query(
           `INSERT INTO retention_purge_deletions (uid, table_name, row_count, money_cutoff)
            VALUES ($1,'ledger_entries',$2,$3), ($1,'iap_transactions',$4,$3)`,
           [uid, ledgerDeleted?.rowCount || 0, moneyCutoff.toISOString(), iapDeleted?.rowCount || 0]
         );
+        if (detachedCount > 0) {
+          await tx.query(
+            `INSERT INTO retention_purge_deletions (uid, table_name, row_count, money_cutoff, window_name)
+             VALUES (NULL, 'payout_requests', $1, $2, 'detachedFromDeletedAccount')`,
+            [detachedCount, moneyCutoff.toISOString()]
+          );
+        }
       });
       summary.purged += 1;
-    } catch {
-      // The transaction rolled back, so this account is untouched and stays in the next batch.
+      summary.anonymisedPayouts += detachedCount;
+    } catch (err) {
+      // The transaction rolled back, so this account is untouched. It used to stay in the next batch
+      // for ever, which is how an account with a payout row failed every night in silence: the
+      // foreign key refused the delete and nothing counted or said so. Now the attempt is recorded
+      // and an account that cannot succeed is parked and reported.
       summary.failed += 1;
+      await recordDeletionFailure({ query, uid, error: err, config: resolved, summary });
     }
   }
 
@@ -403,9 +498,16 @@ async function countWouldDelete({ query, uid, moneyCutoff }) {
     `SELECT count(*)::int AS n FROM iap_transactions WHERE uid = $1 AND verified_at <= $2`,
     [uid, moneyCutoff.toISOString()]
   );
+  // A real pass detaches these rather than deleting them, and the dry run says so before it happens:
+  // this is the row count that used to make the delete impossible.
+  const payouts = await query(
+    `SELECT count(*)::int AS n FROM payout_requests WHERE uid = $1`,
+    [uid]
+  );
   return {
     ledgerEntries: Number(ledger?.rows?.[0]?.n || 0),
-    iapTransactions: Number(iap?.rows?.[0]?.n || 0)
+    iapTransactions: Number(iap?.rows?.[0]?.n || 0),
+    payoutRowsDetached: Number(payouts?.rows?.[0]?.n || 0)
   };
 }
 
@@ -417,6 +519,9 @@ async function writeRunLog({ query, summary, dryRun }) {
     purged: summary.purged,
     kept: summary.kept,
     failed: summary.failed,
+    anonymisedPayouts: summary.anonymisedPayouts,
+    parked: summary.parked,
+    parkedAccounts: summary.parkedAccounts,
     dryRun,
     moneyCutoff: summary.moneyCutoff,
     graceCutoff: summary.graceCutoff,

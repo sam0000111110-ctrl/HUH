@@ -17,11 +17,25 @@ export function isRetryablePgError(err) {
   return RETRYABLE_PG_CODES.has(code);
 }
 
+/**
+ * One integer from the environment, or the documented default when the value is missing, empty or
+ * not a number. `Math.max(1, Number('oops'))` is NaN, and a NaN pool size is not a pool size: it
+ * reached pg as `max: NaN`, which is the kind of setting that fails at the worst moment rather than
+ * at boot. The sizing guidance for these values is docs/POSTGRES_POOL.md.
+ */
+function envIntOr(env, name, fallback, minimum = 0) {
+  const raw = env?.[name];
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(minimum, Math.round(parsed));
+}
+
 export function buildPoolConfig(env = process.env) {
-  const max = Math.max(1, Number(env.PG_POOL_MAX || 20));
-  const statementTimeoutMs = Math.max(0, Number(env.PG_STATEMENT_TIMEOUT_MS || 5000));
-  const lockTimeoutMs = Math.max(0, Number(env.PG_LOCK_TIMEOUT_MS || 2000));
-  const idleInTxTimeoutMs = Math.max(0, Number(env.PG_IDLE_IN_TX_TIMEOUT_MS || 10000));
+  const max = envIntOr(env, 'PG_POOL_MAX', 20, 1);
+  const statementTimeoutMs = envIntOr(env, 'PG_STATEMENT_TIMEOUT_MS', 5000, 0);
+  const lockTimeoutMs = envIntOr(env, 'PG_LOCK_TIMEOUT_MS', 2000, 0);
+  const idleInTxTimeoutMs = envIntOr(env, 'PG_IDLE_IN_TX_TIMEOUT_MS', 10000, 0);
   const serverOptions = [
     statementTimeoutMs > 0 ? `-c statement_timeout=${statementTimeoutMs}` : null,
     lockTimeoutMs > 0 ? `-c lock_timeout=${lockTimeoutMs}` : null,
@@ -32,8 +46,8 @@ export function buildPoolConfig(env = process.env) {
 
   return {
     max,
-    idleTimeoutMillis: Math.max(0, Number(env.PG_IDLE_TIMEOUT_MS || 10000)),
-    connectionTimeoutMillis: Math.max(0, Number(env.PG_CONNECT_TIMEOUT_MS || 5000)),
+    idleTimeoutMillis: envIntOr(env, 'PG_IDLE_TIMEOUT_MS', 10000, 0),
+    connectionTimeoutMillis: envIntOr(env, 'PG_CONNECT_TIMEOUT_MS', 5000, 0),
     application_name: String(env.PG_APP_NAME || 'huh-backend'),
     ...(serverOptions ? { options: serverOptions } : {})
   };
