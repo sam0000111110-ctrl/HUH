@@ -263,10 +263,49 @@ test('a new row is not a change to a reviewed row', () => {
   // The inventory is the rule under test here: a row nobody has counted before is a row with nothing to
   // compare, so it is reported and not failed. Its citation still needs a reviewed fingerprint, which is
   // the separate rule the case after this one covers.
-  const result = run(root, ['--strict', '--check-symbols', '--check-inventory']);
+  const result = run(root, ['--check-inventory']);
   assert.equal(result.code, 0, `adding a row is not changing one: ${result.stderr}`);
   assert.match(result.stdout, /1 rows the file does not list/);
   const withFingerprints = run(root, GATE);
   assert.equal(withFingerprints.code, 1, 'a new citation still needs a fingerprint a person has seen');
   assert.match(withFingerprints.stderr, /docs\/citation-fingerprints\.txt records no fingerprint for it/);
+});
+
+// The form a person types by hand has to be the gate. `--strict` used to mean only "the symbol is on
+// the cited line", so it printed "Fingerprints (not checked)" and exited 0 on a citation whose lines
+// had been rewritten - a false green out of the short invocation, which is the defect these rules
+// exist to remove, one level up.
+test('--strict alone is the gate: it carries the fingerprint rule', () => {
+  const root = fixture({ doc: 'The rule lives in `doTheThing` (`src/thing.js:2`).\n' });
+  seed(root);
+  fs.writeFileSync(docPath(root), 'The rule lives in `doTheThing` (`src/thing.js:11`).\n');
+
+  const short = run(root, ['--strict']);
+  assert.equal(short.code, 1, `--strict alone must refuse a moved address: ${short.stdout}`);
+  assert.match(short.stderr, /src\/thing\.js:11: docs\/citation-fingerprints\.txt records no fingerprint for it/);
+  assert.doesNotMatch(short.stdout, /Fingerprints \(not checked/);
+});
+
+test('--strict alone is the gate: it carries the inventory rule', () => {
+  // Two lines that both carry the row's word, so the only rule this tree breaks is the one under test.
+  const root = fixture({ doc: 'The rules live in `doTheThing` (`src/thing.js:2`, `src/thing.js:11`).\n' });
+  seed(root);
+  fs.writeFileSync(docPath(root), 'The rules live in `doTheThing` (`src/thing.js:2`, `src/thing.js:2`).\n');
+
+  const short = run(root, ['--strict']);
+  assert.equal(short.code, 1, `--strict alone must refuse the collapsed pair: ${short.stdout}`);
+  assert.match(short.stderr, /two facts collapsed onto one address|two facts have been collapsed onto one address/);
+});
+
+test('a run that skips a rule is not a verdict, and exits 2 rather than 0', () => {
+  const root = fixture({ doc: 'The rule lives in `doTheThing` (`src/thing.js:2`).\n' });
+  seed(root);
+  fs.writeFileSync(docPath(root), 'The rule lives in `doTheThing` (`src/thing.js:11`).\n');
+
+  // The address moved and the symbol rule is satisfied by it, so the only rule that would fail this
+  // tree is the one being switched off. The run must not report that as a pass.
+  const opted = run(root, ['--strict', '--no-fingerprints']);
+  assert.equal(opted.code, 2, `an opted-out run exits 2, not 0 and not 1: ${opted.stdout}${opted.stderr}`);
+  assert.match(opted.stdout, /This run is not a verdict: it skipped the fingerprint rule \(--no-fingerprints\)/);
+  assert.match(opted.stdout, /it exits 2 for that reason rather than 0/);
 });

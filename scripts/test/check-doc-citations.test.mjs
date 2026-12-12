@@ -45,6 +45,18 @@ function fixture({ records, docs = {}, files = {}, git = false } = {}) {
     run('add', '-A');
     run('commit', '-qm', 'fixture');
   }
+  // `--strict` is the whole gate now, so it reads the two recorded files. A fixture without them would
+  // be testing the gate with two of its three rules off, and the cases here are about the row and the
+  // symbol rules. Seeded from the tree as it stands: the write modes are tools, not verdicts, so their
+  // exit status is ignored - a fixture that is deliberately broken cannot seed cleanly, and does not
+  // need to.
+  for (const mode of ['--write-fingerprints', '--write-inventory']) {
+    spawnSync('node', [CHECKER, mode], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, DOC_CITATIONS_ROOT: root }
+    });
+  }
   return root;
 }
 
@@ -67,15 +79,17 @@ test('a wrong citation that is not in the baseline fails', () => {
 
 test('--list-unchecked prints the citations the symbol rule cannot check, and still fails the run', () => {
   // A row whose subject was renamed away entirely: the identifiers it names are in no line of the
-  // file, so the symbol rule has nothing to look for and the citation is counted, not failed. The
-  // number was the whole of what a reader got; the flag has to give them the citation itself.
+  // file, so the row rule has nothing to look for and counts it rather than failing it. The number was
+  // the whole of what a reader got; the flag has to give them the citation itself. The run still fails,
+  // because the gate carries the symbol rule too: a row naming a symbol the file does not contain is a
+  // dead pointer, and the listing is how a reader finds out which one.
   const root = fixture({ docs: { 'note.md': 'The rule lives in `vanishedThing` (`src/thing.js:1`).\n' } });
   const listed = run(root, ['--strict', '--list-unchecked']);
   assert.match(listed.stdout, /docs\/note\.md:1 src\/thing\.js:1: src\/thing\.js:1-1 - the row names identifiers and not one of them is in that file/);
   assert.match(listed.stdout, /1 citations the symbol rule cannot check: 1 name no identifier the cited file contains/);
   // Listing is not excusing: the run that printed the list still exits on the citation it could not check.
-  assert.equal(listed.code, 0, 'this citation is counted, not failed, so the run is green - the flag is what makes it reviewable');
-  assert.equal(run(root, ['--strict']).code, 0);
+  assert.equal(listed.code, 1, 'the listing flag reports, and the gate still fails the row it listed');
+  assert.match(listed.stderr, /`vanishedThing` is not in src\/thing\.js/);
 });
 
 test('the row rule bites with nothing excused: a baseline file lying beside the doc changes no verdict', () => {
