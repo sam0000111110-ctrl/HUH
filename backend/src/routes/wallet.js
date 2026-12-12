@@ -168,6 +168,22 @@ export function createWalletRoutes({
   env = process.env
 }) {
   const videoConfig = resolveVideoConfig(env);
+  // The deployment is single-instance. Serialize an unlock and refund for the same purchase so a
+  // refund cannot read a charge while that request is still publishing the purchased tier.
+  const inFlight = new Map();
+  const serializePurchase = (handler) => async (ctx) => {
+    const body = await readJsonBody(ctx.req);
+    const key = JSON.stringify([ctx.user.uid, String(body.chatId || '').trim(), String(body.messageId || '').trim()]);
+    const previous = inFlight.get(key);
+    // Register synchronously before waiting on the earlier request.
+    const next = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() => handler(ctx, body));
+    inFlight.set(key, next);
+    try {
+      return await next;
+    } finally {
+      if (inFlight.get(key) === next) inFlight.delete(key);
+    }
+  };
   return {
     'GET /api/wallet/summary': async ({ res, parsedUrl, user, activeLedger }) => {
       const limit = Number(parsedUrl.searchParams.get('limit') || '50');
@@ -179,34 +195,23 @@ export function createWalletRoutes({
     // monthly cap all come from the ledger; the request only says which message. Whether the
     // delivery failed is the server's own answer from the chat documents, so a client cannot
     // claim it to skip the review.
-    'POST /api/paid-media/refund': async ({ req, res, user, activeLedger }) => {
+    'POST /api/paid-media/refund': serializePurchase(async ({ res, user, activeLedger }, body) => {
       assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'المحتوى المدفوع');
-      const body = await readJsonBody(req);
       const chatId = String(body.chatId || '').trim();
       const messageId = String(body.messageId || '').trim();
       if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
         throw new CallEngineError('INVALID_REQUEST', 'معرّف المحادثة والرسالة مطلوبان', 400);
       }
-      const deliveryFailed = await paidMediaDeliveryFailed({ adminBridge, chatId, messageId, buyerUid: user.uid });
-      // The refund pays what the delivery record says is still owed, not the whole purchase: the
-      // stages that arrived are the buyer's, and handing their coins back as a failed delivery
-      // would pay twice for content they have.
-      const undeliveredCoins = await paidMediaUndeliveredCoins({ adminBridge, chatId, messageId, buyerUid: user.uid });
-      // Either read coming back null means the answer depends on a document nobody could read, so
-      // there is no honest verdict: the money stays put and the buyer is told to retry. When the
-      // delivery is fine the record is not part of the decision, and a failed read of it changes
-      // nothing.
-      if (deliveryFailed === null || (deliveryFailed === true && undeliveredCoins === null)) {
-        // The record could not be read, so nobody knows what is still owed. Paying a guessed number,
-        // or queueing an admin to decide on one nobody has, is worse than the money staying put: the
-        // buyer is told to retry, and the retry reads the record again.
+      const charges = await activeLedger.paidMediaRecoveryCharges({ buyerUid: user.uid, chatId, messageId });
+      const recovery = await paidMediaRecoveryView({ adminBridge, chatId, messageId, buyerUid: user.uid, charges });
+      if (!recovery) {
         return sendJson(res, 503, {
           error: 'REFUND_RETRY_LATER',
           message: 'تعذر قراءة سجل الشراء الآن. حاول الاسترداد مرة أخرى بعد قليل.',
           retryable: true
         });
       }
-      const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, deliveryFailed, undeliveredCoins });
+      const result = await activeLedger.requestPaidMediaRefund({ buyerUid: user.uid, messageId, ...recovery });
       if (result.status === 'REFUNDED') {
         // The money is back; the copies the buyer was handed have to go too, or the refund hides a
         // bubble while the file stays one URL away. Reported in the response, never thrown: the
@@ -221,7 +226,7 @@ export function createWalletRoutes({
         }).catch((err) => ({ revoked: false, complete: false, error: String((err && err.message) || err) }));
       }
       return sendJson(res, result.status === 'REFUSED' ? 409 : 200, result);
-    },
+    }),
 
     'POST /api/wallet/daily-bonus': async ({ req, res, user, activeLedger }) => {
       const deviceId = requireDeviceId(req, res, sendJson);
@@ -356,9 +361,8 @@ export function createWalletRoutes({
     },
 
     // Paid private media: charge first (server-side price), then deliver the image.
-    'POST /api/paid-media/unlock': async ({ req, res, user, activeLedger }) => {
+    'POST /api/paid-media/unlock': serializePurchase(async ({ res, user, activeLedger }, body) => {
       assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'فتح الوسائط المدفوعة');
-      const body = await readJsonBody(req);
       const chatId = String(body.chatId || '').trim();
       const messageId = String(body.messageId || '').trim();
       if (!chatId || !messageId) {
@@ -745,7 +749,8 @@ export function createWalletRoutes({
               coinsCost: delta,
               idempotencyKey: `unlock_${messageId}_${user.uid}_s${nextStage}`,
               streamId: null,
-              allowMediaUnlock: true
+              allowMediaUnlock: true,
+              mediaRecovery: { chatId, messageId, stage: nextStage }
             });
             duplicate = duplicate || Boolean(stageResult.duplicate);
           }
@@ -856,7 +861,8 @@ export function createWalletRoutes({
         coinsCost: lockedPriceCoins,
         idempotencyKey: `unlock_${messageId}_${user.uid}`,
         streamId: null,
-        allowMediaUnlock: true
+        allowMediaUnlock: true,
+        mediaRecovery: { chatId, messageId, stage: 0 }
       });
       // Deliver the image only after the money moved. Paid uploads sit on a storage
       // prefix clients can never read, so the backend copies the object into the chat
@@ -924,7 +930,7 @@ export function createWalletRoutes({
         duplicate: Boolean(unlockResult.duplicate),
         priceCoins: lockedPriceCoins
       });
-    }
+    })
   };
 }
 
@@ -962,4 +968,36 @@ async function clearSellerDeliveryFailure({ adminBridge, chatId, messageId }) {
   const before = Number(doc.fields?.deliveryFailureCount);
   if (!(Number.isFinite(before) && before > 0)) return;
   await adminBridge.setDocument({ path, fields: { deliveryFailureCount: 0 } }).catch(() => {});
+}
+
+async function paidMediaRecoveryView({ adminBridge, chatId, messageId, buyerUid, charges }) {
+  const scope = { adminBridge, chatId, messageId, buyerUid };
+  if (charges.length > 0) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const [message, protectedDoc] = await Promise.all([
+          adminBridge.getDocument({ path: `private_chats/${chatId}/messages/${messageId}` }),
+          adminBridge.getDocument({ path: `private_chats/${chatId}/protected/${messageId}` })
+        ]);
+        const removed = [message, protectedDoc].some((doc) => doc?.exists &&
+          (doc.fields?.mediaRemovedByModeration === true || doc.fields?.deleted === true));
+        // Removed content keeps the legacy policy. For live content, determine exactly which
+        // paid stages were not published, rather than relying on a best-effort mirror write.
+        if (removed || (!message?.exists && !protectedDoc?.exists)) break;
+        const deliveredStage = Number(message?.fields?.deliveredStage || 0);
+        const recoveryTargetCoins = charges.reduce((sum, { stage, coins }) =>
+          sum + ((stage === 0 ? message?.fields?.isUnlocked !== true : stage > deliveredStage) ? coins : 0), 0);
+        return recoveryTargetCoins > 0
+          ? { deliveryFailed: true, recoveryTargetCoins }
+          : { deliveryFailed: false, undeliveredCoins: 0 };
+      } catch {
+        if (attempt === 1) return null;
+      }
+    }
+  }
+  // Historical charges do not have ledger recovery metadata. Do not change their refund rules.
+  const deliveryFailed = await paidMediaDeliveryFailed(scope);
+  const undeliveredCoins = await paidMediaUndeliveredCoins(scope);
+  return deliveryFailed === null || (deliveryFailed && undeliveredCoins === null)
+    ? null : { deliveryFailed, undeliveredCoins };
 }

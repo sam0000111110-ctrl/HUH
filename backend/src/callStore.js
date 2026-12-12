@@ -101,12 +101,14 @@ export class PostgresCallStore {
       this.pool.query(`SELECT config_json FROM call_governance_config WHERE id = 1`),
       // The budget stop and the daily/monthly minute caps are counted over this.calls, so the
       // whole current UTC month must be loaded, not only the newest 2000 rows. Older rows still
-      // come in up to the 2000 limit for history. Rows are keyed by callId when hydrated.
+      // come in up to the 2000 limit for history, plus ended calls with outstanding billing retries.
       this.pool.query(
         `(SELECT payload_json, updated_at FROM call_sessions
             WHERE updated_at >= date_trunc('month', to_timestamp($1::double precision/1000) AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
          UNION
          (SELECT payload_json, updated_at FROM call_sessions ORDER BY updated_at DESC LIMIT 2000)
+         UNION
+         (SELECT payload_json, updated_at FROM call_sessions WHERE payload_json @> '{"endedBillingRetry":true}')
          ORDER BY updated_at DESC`,
         [this.now()]
       ),

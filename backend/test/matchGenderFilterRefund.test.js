@@ -46,7 +46,7 @@ async function fundedLedger() {
 
 async function boot() {
   const ledger = await fundedLedger();
-  const { server } = createCallServer({
+  const { server, realtimeEngine } = createCallServer({
     env: {
       LIVEKIT_URL: 'wss://t.local',
       LIVEKIT_API_KEY: 'k',
@@ -69,7 +69,7 @@ async function boot() {
     });
     return { status: r.status, body: await r.json().catch(() => ({})) };
   };
-  return { ledger, post, close: () => new Promise((r) => server.close(r)) };
+  return { ledger, post, realtimeEngine, close: () => new Promise((r) => server.close(r)) };
 }
 
 const balance = async (ledger, uid) => (await ledger.getWalletSummary(uid, 20)).wallet.pointsBalance;
@@ -205,3 +205,35 @@ test('a retry moves no money, and the refund primitive cannot pay the same match
     await s.close();
   }
 });
+
+for (const failAt of ['caller capture', 'filter refund']) {
+  test(`match money is all-or-nothing when ${failAt} fails`, async () => {
+    const s = await boot();
+    const append = s.ledger._appendLedgerSync.bind(s.ledger);
+    const join = s.realtimeEngine.joinMatchQueue.bind(s.realtimeEngine);
+    s.realtimeEngine.joinMatchQueue = (...args) => {
+      const match = join(...args);
+      if (failAt === 'filter refund' && match.status === 'MATCHED') match.filterRefundCoins = 1;
+      return match;
+    };
+    s.ledger._appendLedgerSync = (row) => {
+      if ((row.entryType === 'MATCH_REFUND') || (failAt === 'caller capture' && row.entryType === 'MATCH_SPEND' && row.uid === CALLER)) {
+        throw new Error('synthetic wallet write outage');
+      }
+      return append(row);
+    };
+    try {
+      const waiting = await s.post('/api/match/join', 'tok_partner', { chatType: 'VOICE' });
+      assert.equal(waiting.body.status, 'WAITING');
+      const failed = await s.post('/api/match/join', 'tok_caller', { chatType: 'VOICE' });
+      assert.equal(failed.status, 500, 'a failed wallet settlement must not advertise a paid match');
+      assert.equal(await balance(s.ledger, PARTNER), START_COINS, 'partner paid nothing for the aborted match');
+      assert.equal(await balance(s.ledger, CALLER), START_COINS, 'caller hold returned');
+      assert.equal((await spendRows(s.ledger, PARTNER)).length, 0);
+      assert.equal((await spendRows(s.ledger, CALLER)).length, 0);
+      assert.equal(s.realtimeEngine.getActiveMatch(PARTNER), null);
+    } finally {
+      await s.close();
+    }
+  });
+}

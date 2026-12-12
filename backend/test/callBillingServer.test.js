@@ -96,3 +96,53 @@ test('a live call is charged by its own timer only, and the backstop leaves it a
     srv.server.close();
   }
 });
+
+test('an ended minute survives a ledger outage past ten minutes and restart', async (t) => {
+  const dbFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'huh-retry-')), 'calls.json');
+  let now = Date.UTC(2026, 11, 12, 18);
+  const { ledger } = boot(dbFile);
+  const make = () => createCallServer({ env: env(dbFile), ledger, nowProvider: () => now });
+  const first = make();
+  await first.getCallStore();
+  const { call: { callId } } = first.callEngine.initiateCall({ callerId: 'caller_1', calleeId: 'callee_1', callType: 'AUDIO' });
+  first.callEngine.acceptCall({ callId, calleeId: 'callee_1' });
+  const c = first.callEngine.calls.get(callId);
+  now += 120_000;
+  Object.assign(c, { status: 'ENDED', finalized: true, endedAt: now });
+  await first.persistCallMutation({ calls: [c] });
+  const spend = ledger.spendCoins.bind(ledger);
+  const warn = t.mock.method(console, 'warn', () => {});
+  ledger.spendCoins = async () => { throw Object.assign(new Error('synthetic connection outage'), { code: '08006' }); };
+  const failed = await first.billEndedCallMinutes();
+  assert.equal(failed.charged, 0);
+  now += 20 * 60_000;
+  ledger.spendCoins = spend;
+  const after = make();
+  try {
+    await after.getCallStore();
+    assert.equal((await after.billEndedCallMinutes()).charged, 2, 'the expired lookback cannot drop known unbilled minutes');
+    assert.equal((await after.billEndedCallMinutes()).charged, 0, 'the retry leaves no second charge');
+    assert.equal(ledger.ledger.filter((r) => r.entryType === 'CALL_MINUTE_CHARGE').length, 2);
+    assert.ok(warn.mock.calls.some(({ arguments: [line] }) => JSON.parse(line).msg === 'ended_call_billing_failed'));
+  } finally {
+    first.server.close();
+    after.server.close();
+  }
+});
+
+test('a definitive wallet refusal does not become a delayed charge', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'huh-refusal-'));
+  const { srv, ledger } = boot(path.join(dir, 'calls.json'));
+  t.after(() => { srv.server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const { call: { callId } } = srv.callEngine.initiateCall({ callerId: 'caller_1', calleeId: 'callee_1', callType: 'AUDIO' });
+  srv.callEngine.acceptCall({ callId, calleeId: 'callee_1' });
+  const c = srv.callEngine.calls.get(callId);
+  c.acceptedAt = srv.callEngine.now() - 60_100;
+  Object.assign(c, { status: 'ENDED', finalized: true, endedAt: srv.callEngine.now() });
+  const wallet = ledger.wallets.get('caller_1');
+  wallet.pointsBalance = 0;
+  assert.equal((await srv.billEndedCallMinutes()).charged, 0);
+  wallet.pointsBalance = 100;
+  assert.equal((await srv.billEndedCallMinutes()).charged, 0);
+  assert.equal(wallet.pointsBalance, 100);
+});

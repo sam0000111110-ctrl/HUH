@@ -595,6 +595,7 @@ export function createCallServer({
   // answer says the call exists and is ringing; when the first request died before its row landed,
   // the repeat is the only chance to write it.
   const persistedCallIds = new Set();
+  const pendingMatchSettlements = new Set();
   const persistCallMutation = async ({ calls = [], config = null, alerts = [] } = {}) => {
     const store = await getCallStoreAndHydrate();
     if (config) {
@@ -2414,6 +2415,7 @@ export function createCallServer({
         await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
         const activeExisting = realtimeEngine.getActiveMatch(user.uid);
         if (activeExisting) {
+          if (pendingMatchSettlements.has(activeExisting.matchId)) return sendJson(res, 200, { status: 'WAITING' });
           const summary = await activeLedger.getWalletSummary(user.uid, 5);
           return sendJson(res, 200, { ...activeExisting, wallet: summary.wallet });
         }
@@ -2462,88 +2464,47 @@ export function createCallServer({
           throw err;
         }
 
-        await releaseExpiredQueueHolds(activeLedger, matchResult.expiredEntries);
-
         if (matchResult.status === 'MATCHED' && matchResult.newlyMatched) {
-          if (matchResult.partnerHoldId) {
-            try {
-              await activeLedger.captureHold({
-                holdId: matchResult.partnerHoldId,
-                captureAmount: matchResult.partnerCostCoins,
-                entryType: 'MATCH_SPEND',
-                description: `مطابقة عشوائية (${matchResult.chatType})`,
-                creditPlatformRevenue: true,
-                idempotencyKey: `match_${matchResult.matchId}_${matchResult.partnerUid}`
-              });
-            } catch (partnerErr) {
-              realtimeEngine.abortMatch(matchResult.matchId);
-              await releaseHoldSafely(activeLedger, matchResult.callerHoldId, 'PARTNER_HOLD_CAPTURE_FAILED');
-              throw partnerErr;
-            }
-          }
-
-          let callerCapture;
+          const { matchId, partnerUid, partnerHoldId, callerHoldId, chatType } = matchResult;
+          pendingMatchSettlements.add(matchId);
+          const capture = (uid, holdId, captureAmount) => ({
+            holdId, captureAmount, entryType: 'MATCH_SPEND', description: `مطابقة عشوائية (${chatType})`,
+            creditPlatformRevenue: true, idempotencyKey: `match_${matchId}_${uid}`
+          });
+          const captures = [
+            ...(partnerHoldId ? [capture(partnerUid, partnerHoldId, matchResult.partnerCostCoins)] : []),
+            capture(user.uid, callerHoldId, matchResult.costCoins)
+          ];
+          // The current engine cannot skip a requested gender filter. If it supplies a difference,
+          // however, the refund must commit with the captures, never be owed after a partial write.
+          const refunds = [[user.uid, matchResult.filterRefundCoins], [partnerUid, matchResult.partnerFilterRefundCoins]]
+            .filter(([uid, amount]) => uid && Number.isInteger(amount) && amount > 0)
+            .map(([uid, amount]) => ({ uid, amount, matchId, reason: 'GENDER_FILTER_UNAVAILABLE',
+              description: `استرداد فرق فلتر الجنس لأن الطرف الآخر لم يعلن جنسه (+${amount} نقطة)` }));
           try {
-            callerCapture = await activeLedger.captureHold({
-              holdId: matchResult.callerHoldId,
-              captureAmount: matchResult.costCoins,
-              entryType: 'MATCH_SPEND',
-              description: `مطابقة عشوائية (${matchResult.chatType})`,
-              creditPlatformRevenue: true,
-              idempotencyKey: `match_${matchResult.matchId}_${user.uid}`
-            });
-          } catch (callerErr) {
-            realtimeEngine.abortMatch(matchResult.matchId);
-            await releaseHoldSafely(activeLedger, matchResult.callerHoldId, 'CALLER_HOLD_CAPTURE_FAILED');
-            // The partner's hold was already captured before this one, so without
-            // this they would pay for a match that never started.
-            if (matchResult.partnerHoldId && matchResult.partnerUid) {
-              try {
-                await activeLedger.refundMatchCapture({
-                  uid: matchResult.partnerUid,
-                  amount: matchResult.partnerCostCoins,
-                  matchId: matchResult.matchId,
-                  reason: 'CALLER_HOLD_CAPTURE_FAILED'
-                });
-              } catch (refundErr) {
-                console.error(
-                  `MATCH_PARTNER_REFUND_FAILED match=${matchResult.matchId} partner=${matchResult.partnerUid}`,
-                  refundErr?.message || refundErr
-                );
+            await releaseExpiredQueueHolds(activeLedger, matchResult.expiredEntries);
+            const { callerCapture, filterRefunds } = await activeLedger.settleMatchHolds({ captures, refunds });
+            matchResult.wallet = callerCapture.wallet;
+            if (filterRefunds.length) {
+              matchResult.filterRefunds = filterRefunds.map((result, i) => ({
+                uid: refunds[i].uid, coins: refunds[i].amount, duplicate: Boolean(result.duplicate)
+              }));
+              const callerRefund = filterRefunds[refunds.findIndex(({ uid }) => uid === user.uid)];
+              if (callerRefund?.wallet) matchResult.wallet = callerRefund.wallet;
+            }
+          } catch (err) {
+            realtimeEngine.abortMatch(matchId);
+            const releases = await Promise.allSettled([callerHoldId, partnerHoldId].map((holdId) =>
+              releaseHoldSafely(activeLedger, holdId, 'MATCH_SETTLEMENT_FAILED')));
+            for (const [index, result] of releases.entries()) {
+              if (result.status === 'rejected') {
+                logger.error('match_hold_release_failed', { matchId, holdId: [callerHoldId, partnerHoldId][index], code: result.reason?.code || 'UNKNOWN' });
               }
             }
-            throw callerErr;
+            throw err;
+          } finally {
+            pendingMatchSettlements.delete(matchId);
           }
-
-          // H146's refund is unreachable after the engine stopped matching a gender filter against
-          // a side that never declared one, so `filterRefundCoins` is 0 by construction there. It
-          // stays: rows already written with GENDER_FILTER_UNAVAILABLE have to keep explaining
-          // themselves, and a money path that returns coins is the last thing to delete on a guess.
-          const filterRefunds = [];
-          for (const [refundUid, coins] of [
-            [user.uid, matchResult.filterRefundCoins],
-            [matchResult.partnerUid, matchResult.partnerFilterRefundCoins]
-          ]) {
-            if (!refundUid || !Number.isInteger(coins) || coins <= 0) continue;
-            try {
-              const refundRes = await activeLedger.refundMatchCapture({
-                uid: refundUid,
-                amount: coins,
-                matchId: matchResult.matchId,
-                reason: 'GENDER_FILTER_UNAVAILABLE',
-                description: `استرداد فرق فلتر الجنس لأن الطرف الآخر لم يعلن جنسه (+${coins} نقطة)`
-              });
-              filterRefunds.push({ uid: refundUid, coins, duplicate: Boolean(refundRes?.duplicate) });
-              if (refundUid === user.uid && refundRes?.wallet) matchResult.wallet = refundRes.wallet;
-            } catch (refundErr) {
-              console.error(
-                `MATCH_FILTER_REFUND_FAILED match=${matchResult.matchId} uid=${refundUid}`,
-                refundErr?.message || refundErr
-              );
-            }
-          }
-          if (filterRefunds.length > 0) matchResult.filterRefunds = filterRefunds;
-          if (!matchResult.wallet) matchResult.wallet = callerCapture.wallet;
 
           // The app's in-match chat lives in Firestore matches/{matchId}/messages and
           // firestore.rules resolves participants from the parent doc. Only the server
@@ -2573,8 +2534,9 @@ export function createCallServer({
           if (matchResult.partnerUid) {
             await activeLedger.recordServerActivity({ uid: matchResult.partnerUid, activityType: 'MATCH_COMPLETED', count: 1 });
           }
-        } else if (matchResult.status === 'WAITING') {
-          matchResult.wallet = holdRes.wallet;
+        } else {
+          await releaseExpiredQueueHolds(activeLedger, matchResult.expiredEntries);
+          if (matchResult.status === 'WAITING') matchResult.wallet = holdRes.wallet;
         }
         return sendJson(res, 200, matchResult);
       }
@@ -2583,6 +2545,7 @@ export function createCallServer({
         const pollRes = realtimeEngine.pollMatchQueue(user.uid);
         await releaseExpiredQueueHolds(activeLedger, pollRes.expiredEntries);
         if (pollRes.status === 'MATCHED') {
+          if (pendingMatchSettlements.has(pollRes.matchId)) return sendJson(res, 200, { status: 'WAITING' });
           const summary = await activeLedger.getWalletSummary(user.uid, 5);
           pollRes.wallet = summary.wallet;
         }
@@ -4628,32 +4591,37 @@ export function createCallServer({
     maxInFlight: Math.max(1, Number(env.CALL_BILLING_MAX_IN_FLIGHT || 16))
   });
 
-  /**
-   * Charges the last minutes of a call that has already ended. A per-call timer fires at the
-   * minute boundary plus a jitter of up to CALL_BILLING_SPREAD_MS, so a call that ends inside
-   * that window would otherwise never be billed for the minute it just used. This runs from the
-   * sweeper over calls that ended in the last ten minutes, through the same idempotency key, so
-   * it charges each ended minute exactly once whatever ended the call.
-   */
-  async function billEndedCallMinutes({ lookbackMs = 10 * 60 * 1000 } = {}) {
+  // Recent endings use the existing backstop. Once a technical failure is observed, the call
+  // remains eligible after that window and across restarts. Do not reopen historical calls that
+  // never had a retry marker, or extend collection after a definitive wallet refusal.
+  const endedBillingPersistence = new Set();
+  let endedBillingInFlight = null;
+  function billEndedCallMinutes(opts) {
+    // The interval may tick again during an outage. One pass owns the retry marker and ledger work.
+    if (!endedBillingInFlight) endedBillingInFlight = runEndedBilling(opts).finally(() => { endedBillingInFlight = null; });
+    return endedBillingInFlight;
+  }
+
+  async function runEndedBilling({ lookbackMs = 10 * 60 * 1000 } = {}) {
     const nowMs = callEngine.now();
     const ended = [];
     for (const call of callEngine.calls.values()) {
-      if (call.status === 'ACTIVE' || !call.finalized) continue;
+      if (call.status === 'ACTIVE' || !call.finalized || call.endedBillingRetry === 'closed') continue;
       if (call.acceptedAt == null || call.endedAt == null) continue;
-      if (nowMs - call.endedAt > lookbackMs) continue;
+      if (endedBillingPersistence.has(call.callId)) {
+        await persistEndedBilling(call);
+      }
+      if (!call.endedBillingRetry && nowMs - call.endedAt > lookbackMs) continue;
       const elapsedMinutes = Math.floor(callEngine._connectedMs(call, call.endedAt) / 60000);
-      if (elapsedMinutes <= Number(call.billedMinutes || 0)) continue;
-      ended.push(call);
+      if (elapsedMinutes > Number(call.billedMinutes || 0)) ended.push({ call, elapsedMinutes });
     }
-    if (ended.length === 0) return { charged: 0 };
-    const ledger = await getLedger();
+    if (ended.length === 0 || !(callEngine.coinsPerMinute > 0)) return { charged: 0 };
     let charged = 0;
-    for (const call of ended) {
-      const elapsedMinutes = Math.floor(callEngine._connectedMs(call, call.endedAt) / 60000);
+    for (const { call, elapsedMinutes } of ended) {
       const billed = Number(call.billedMinutes || 0);
       for (let minuteIndex = billed + 1; minuteIndex <= elapsedMinutes; minuteIndex += 1) {
         try {
+          const ledger = await getLedger();
           await ledger.spendCoins({
             uid: call.callerId,
             amount: callEngine.coinsPerMinute,
@@ -4666,14 +4634,34 @@ export function createCallServer({
           });
           callEngine.confirmBilled(call.callId, minuteIndex);
           charged += 1;
-        } catch {
-          // Out of coins or a failed write: the call is already over, nothing more to collect.
+        } catch (err) {
+          const retryable = !(err instanceof CallEngineError && err.statusCode < 500);
+          if (!call.endedBillingRetry || !retryable) {
+            logger.warn('ended_call_billing_failed', { callId: call.callId, minuteIndex, code: err?.code || 'UNKNOWN', retryable });
+          }
+          metrics.inc('huh_ended_call_billing_failures_total', { retryable });
+          // A definitive refusal (out of coins, debt, closed account) is not a delayed charge.
+          call.endedBillingRetry = retryable ? true : 'closed';
           break;
         }
       }
-      await persistCallMutation({ calls: [call] }).catch(() => {});
+      if (Number(call.billedMinutes || 0) >= elapsedMinutes) call.endedBillingRetry = false;
+      await persistEndedBilling(call);
     }
     return { charged };
+  }
+
+  async function persistEndedBilling(call) {
+    try {
+      await persistCallMutation({ calls: [call] });
+      endedBillingPersistence.delete(call.callId);
+    } catch (err) {
+      if (!endedBillingPersistence.has(call.callId)) {
+        logger.warn('ended_call_billing_persist_failed', { callId: call.callId, code: err?.code || 'UNKNOWN' });
+      }
+      endedBillingPersistence.add(call.callId);
+      metrics.inc('huh_ended_call_billing_persist_failures_total');
+    }
   }
 
   /**

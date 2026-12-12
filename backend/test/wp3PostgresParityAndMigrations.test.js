@@ -253,6 +253,13 @@ function createStatefulPgHarness() {
     if (q.includes('CREATE INDEX IF NOT EXISTS idx_call_sessions_updated_at')) {
       return { rowCount: 0, rows: [] };
     }
+    // Migrations 048 and 049 widen existing columns and add an index. This JS harness does not
+    // model integer widths or indexes. Both effects are tested with PostgreSQL separately.
+    if (q.includes('ALTER COLUMN free_coins_remaining TYPE BIGINT') &&
+        q.includes('ALTER COLUMN free_coins_held TYPE BIGINT') ||
+        q.includes('CREATE INDEX IF NOT EXISTS idx_call_sessions_ended_billing_retry')) {
+      return { rowCount: 0, rows: [] };
+    }
     // App copy overrides (migration 006). These tests exercise the ledger and the call
     // store, so the copy table only has to exist and answer with nothing.
     if (
