@@ -297,7 +297,7 @@ jobs:
       # no result at all. Both run on failure too, because a red is exactly when the evidence matters.
       - name: Unit test results (artifact, kept even when a test fails)
         if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-results
           path: app/build/test-results/testDebugUnitTest
@@ -342,7 +342,7 @@ jobs:
         # gate above (or the unit tests before it) went red on it. The artifact is how that generated
         # JSON reaches a machine without an Android SDK, so it has to survive a failed job.
         if: ${{ !cancelled() && needs.changes.outputs.app == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: room-schemas
           path: app/schemas
@@ -443,7 +443,7 @@ jobs:
       # after the workspace is gone. Play needs its own copy at upload time (docs/RUNBOOK.md).
       - name: R8 mapping (artifact)
         if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: r8-mapping
           path: app/build/mapping
@@ -515,7 +515,7 @@ jobs:
           node scripts/check-doc-citations.mjs --list-bare | tee citation-continuations.txt
       - name: Keep the continuation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: citation-continuations
           path: citation-continuations.txt
