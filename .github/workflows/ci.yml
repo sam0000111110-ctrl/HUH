@@ -489,9 +489,10 @@ jobs:
       # it decays the moment a file moves. This resolves each one against this tree - every markdown
       # file under docs/, recursively - and fails when the file does not resolve, the line or the
       # range end is outside it, or the range is blank. The symbol rule runs in --strict: the symbol
-      # has to be on the cited line, not within the +/-2 window the checker allows by default, with
-      # docs/citation-baseline.txt as a ratchet for the citations that fail it today, and the job's
-      # own output states what it could not check. Plain mode is what this job used to run, and a
+      # has to be on the cited line, not within the +/-2 window the checker allows by default, and
+      # nothing excuses it: the row-identifier ratchet that used to list the citations failing it
+      # today was retired on 12 December, when its last two entries proved stale. The job's own
+      # output states what it could not check. Plain mode is what this job used to run, and a
       # citation whose symbol sat one line off the address it named passed it: on 10 December
       # docs/account-deletion.md:37 was exit 0 plain and exit 1 strict on the same tree.
       # Thirteen citations had drifted by the time anyone counted, and 172 more were invisible until

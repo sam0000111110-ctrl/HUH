@@ -39,7 +39,6 @@ function fixture() {
     '// a\n// b\nexport function nearby() {}\n// c\nexport function elsewhere() {}\n'
   );
   fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `nearby` (`src/window.js:5`).\n');
-  fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), '# empty\n');
   return root;
 }
 

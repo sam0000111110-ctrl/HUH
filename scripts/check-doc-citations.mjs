@@ -237,24 +237,15 @@ const FROZEN = new Set([
   'docs/COVERAGE_2026-12-06.md'
 ]);
 
-// The ratchet. `docs/citation-baseline.txt` lists the citations whose symbol is not where the row
-// says it is - the debt the rule was turned on with. It fails for a wrong citation that is not
-// listed, and for a listed citation that is now correct, so the list can only shrink.
+// The row rule carries no ratchet. It used to: `docs/citation-baseline.txt` listed the citations
+// whose symbol was not where the row said, failing for a wrong citation that was not listed and for
+// a listed one that had been fixed. The docs pass that burned it down finished on 2026-12-11 and the
+// file is gone. Both of its last two entries turned out to be stale - the citations they excused
+// passed with the file emptied - so removing it changed no verdict on the tree.
 //
-// The key is the claim, not the address: the doc, the citation as written, and the identifiers the
-// row names. It deliberately does not contain the doc's own line number, because inserting a blank
-// line at the top of a table must not renumber every claim below it - a ratchet that has to be
-// regenerated after a blank line is a rubber stamp. And it is not just the address, because a row
-// rewritten to claim something else while keeping its `file:line` is exactly the failure this
-// exists to catch: that changes the identifier set, so the key changes, so the entry stops matching
-// and the citation has to be fixed or the baseline re-argued in review.
-const BASELINE_FILE = path.join(ROOT, 'docs', 'citation-baseline.txt');
-const baseline = new Set(
-  (fs.existsSync(BASELINE_FILE) ? fs.readFileSync(BASELINE_FILE, 'utf8').split('\n') : [])
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'))
-);
-const seenInBaseline = new Set();
+// What is left is the rule with nothing excusing it: a citation whose row names no identifier the
+// cited file contains fails outright. The file that used to soften that is not read, and there is no
+// mode that writes one.
 // A record is a reviewed change, not something a row grants itself. `docs/citation-records.txt` lists
 // every citation allowed to carry `(as audited at <sha>)`, keyed exactly like the baseline: the doc,
 // the citation as written, and the identifiers the row names. Without a list, the marker is a way to
@@ -275,16 +266,10 @@ for (const line of (fs.existsSync(RECORDS_FILE) ? fs.readFileSync(RECORDS_FILE, 
   recordKeys.set(key, (recordKeys.get(key) || 0) + 1);
 }
 const seenRecords = new Map();
-let baselinedFailures = 0;
-let rowStale = 0;
-const failingKeys = [];
 // Every failure, with what a repair needs: which doc line it sits on, the address as written, the
 // symbol the row names, and where that symbol is in the file the citation resolved to. Only `--fix`
 // reads this; the check itself is unchanged by it.
 const failures = [];
-// How many citations each entry excuses. One entry excusing three identical claims is a review
-// question, not a detail: copying an excused row multiplies the excused citations silently.
-const excusedPerKey = new Map();
 
 // Every markdown file under docs/, not just the ones directly in it: `docs/legal/` and
 // `docs/call-reliability/` hold 119 citations, and the first version of this walked one level and
@@ -482,7 +467,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   // pass can say why it refused instead of quietly skipping.
   const unlocatable = (message, why, extra = {}) => {
     fail(message);
-    failures.push({ doc, index, column, cited, rawPath, bare, start, end, baselined: false, message, unfixable: why, ...extra });
+    failures.push({ doc, index, column, cited, rawPath, bare, start, end, message, unfixable: why, ...extra });
   };
   const resolved = resolve(rawPath);
   if (resolved.error) return unlocatable(`${at} cites ${label}: ${resolved.error}`, `the cited path does not resolve (${resolved.error}), so there is no line to move the address to`);
@@ -587,7 +572,6 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     return;
   }
   strictFailures += 1;
-  failingKeys.push(key);
   const from = Math.max(1, start - WINDOW);
   const to = Math.min(lastLine, end + WINDOW);
   const message = `${at} cites ${label}: ${resolved.file}:${from}-${to} mentions none of ${wanted.slice(0, 6).join(', ')}`;
@@ -603,16 +587,9 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     wanted,
     key,
     bare,
-    baselined: baseline.has(key),
     message
   });
-  if (baseline.has(key)) {
-    baselinedFailures += 1;
-    seenInBaseline.add(key);
-    excusedPerKey.set(key, (excusedPerKey.get(key) || 0) + 1);
-  } else {
-    fail(message);
-  }
+  fail(message);
 }
 
 for (const doc of docFiles) {
@@ -801,17 +778,6 @@ for (const doc of docFiles) {
   }
 }
 
-// An entry that is no longer failing is a fixed citation still being excused: the ratchet has to
-// tighten on its own or nobody will tighten it. Only under --strict, because that is the mode the
-// baseline is seeded in: plain mode's +/-2 window lets two of these pass, so a plain run would call
-// them stale and exit 1 - which it did, in the `--list-bare` step that runs beside the gate.
-for (const key of STRICT ? baseline : []) {
-  if (!seenInBaseline.has(key)) {
-    rowStale += 1;
-    problems.push(`${key}: listed in docs/citation-baseline.txt but no longer fails - remove it so the ratchet holds`);
-  }
-}
-
 // A record the tree no longer carries is a list describing a tree that has moved on: the citation
 // was re-pointed or the marker was dropped, and the entry has to go with it or the list becomes a
 // permission nobody can see the reason for.
@@ -823,8 +789,6 @@ for (const [key, listed] of recordKeys) {
 }
 
 // What this rule does not read, printed so the summary cannot be read as more than it is.
-const sharedKeys = [...excusedPerKey.values()].filter((n) => n > 1).length;
-const worstShare = excusedPerKey.size > 0 ? Math.max(...excusedPerKey.values()) : 0;
 const outsideDocs = files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'));
 let outsideCitations = 0;
 for (const file of outsideDocs) {
@@ -1165,10 +1129,8 @@ if (process.argv.includes('--fix')) {
   }
   const repaired = [];
   const refused = [];
-  // A citation the baseline already excuses is not this pass's business: repairing it would leave an
-  // entry that no longer fails, which the ratchet refuses. Counted separately so a run on a tree that
-  // still carries debt exits zero for the debt and one only for what it could not prove.
-  const skipped = [];
+  // Nothing is excused here: every failure in this list is either repaired or refused, and a refusal
+  // is why the mode exits non-zero.
   const byDoc = new Map();
   for (const failure of failures) {
     if (!byDoc.has(failure.doc)) byDoc.set(failure.doc, []);
@@ -1184,10 +1146,6 @@ if (process.argv.includes('--fix')) {
     for (const failure of [...list].sort((a, b) => b.index - a.index || b.column - a.column)) {
       if (failure.unfixable) {
         refused.push({ failure, why: failure.unfixable });
-        continue;
-      }
-      if (failure.baselined) {
-        skipped.push({ failure, why: `listed in docs/citation-baseline.txt: repairing it would leave an entry that no longer fails, so it is fixed by hand with its entry deleted` });
         continue;
       }
       // A continuation does not say which file it means - it inherits the row's path - so a new
@@ -1346,29 +1304,14 @@ if (process.argv.includes('--fix')) {
   const shifted = repaired.filter((entry) => entry.shift !== undefined).length;
   const resolverRanges = repaired.filter((entry) => entry.shift === undefined && entry.span > 0).length;
   console.error(
-    `\n--fix: ${repaired.length} repaired, ${refused.length} refused, ${skipped.length} skipped as already excused by the baseline, ` +
+    `\n--fix: ${repaired.length} repaired, ${refused.length} refused, ` +
       `of ${failures.length} failing citations. ` +
       (BASE
         ? `${shifted} of the repairs followed this branch's own diff, ${resolverRanges} moved a range by the symbol resolver, and every range a shifted line was in was left to a human. `
         : `${resolverRanges} of the repairs moved a range by the symbol resolver; without --base there is no diff to follow. `) +
-      `docs/citation-baseline.txt was not touched.`
+      `No baseline file is read or written: the row rule has nothing excusing it.`
   );
   process.exit(refused.length > 0 ? 1 : 0);
-}
-
-if (process.argv.includes('--write-baseline')) {
-  const unique = [...new Set(failingKeys)].sort();
-  fs.writeFileSync(
-    BASELINE_FILE,
-    '# Citations whose symbol is not where the row says it is. The checker fails for a wrong citation\n' +
-      '# that is not listed here, and for a listed citation that is now correct, so this list can only\n' +
-      '# shrink. Key: doc|citation as written|the identifiers the row names. It contains no line number,\n' +
-      '# so inserting a line above a row does not invalidate the entry.\n' +
-      unique.join('\n') +
-      '\n'
-  );
-  console.log(`${unique.length} entries written to docs/citation-baseline.txt`);
-  process.exit(0);
 }
 
 if (process.argv.includes('--list-bare')) {
@@ -1406,7 +1349,7 @@ if (problems.length > 0) {
       ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
         `${symbolGone.length} name a symbol the file does not contain, ${symbolAmbiguous.length} need the enclosing function named. ` +
         `Symbol-first: ${symbolWrong.length + symbolGone.length + symbolAmbiguous.length + symbolRefused.length} failures, none excused. ` +
-        `Row-identifier: ${baseline.size} known, ${fullFailures + bareFailures} new, ${rowStale} stale.`
+        `Row-identifier: ${fullFailures + bareFailures} failures, none excused.`
       : '')
   );
   if (nothingNamed.length > 0) {
@@ -1422,8 +1365,7 @@ console.log(
   `Symbol rule (${STRICT ? 'cited line only' : `cited line, then +/-${WINDOW} lines outside comments`}): ` +
   `${namedIdentifier - strictFailures} of the first group have their symbol there, ` +
   `${windowOnlyPasses} of them only inside the window; ` +
-  `${baselinedFailures} of the failures are listed in the baseline, which holds ${baseline.size} entries` +
-  (sharedKeys > 0 ? `, ${sharedKeys} of them excusing more than one citation (the worst ${worstShare})` : '') + '. ' +
+  `Every failure is a failure: the row rule has nothing excusing it. ` +
   `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
   `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
   `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
@@ -1433,7 +1375,7 @@ console.log(
     ? ` This run did not check the symbol rule: a --strict run without --check-symbols is not the whole gate, and the complete gate is the one in .github/workflows/ci.yml.`
     : '') +
   (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol. ` +
-    `Symbol-first: 0 failures, none excused. Row-identifier: ${baseline.size} known, 0 new, 0 stale.` : '') +
+    `Symbol-first: 0 failures, none excused. Row-identifier: 0 failures, none excused.` : '') +
   (historical > 0 ? ` ${historical} citations are marked as pointing at code that was deleted, each by a marker on its own citation.` : '')
 );
 // The record count gets its own line and is printed even when it is zero, so the live number and the
