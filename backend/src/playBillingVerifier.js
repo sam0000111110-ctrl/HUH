@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
+import { createTimedFetch, withOutboundRetry } from './outboundHttp.js';
+
+// Minting a Play access token is a small POST on the buyer's path, so it gets a tighter budget than
+// the process default.
+const PLAY_OAUTH_TIMEOUT_MS = 8_000;
 
 /**
  * Authoritative Coin Package Catalog (Server-side source of truth).
@@ -64,6 +69,10 @@ export async function getGooglePlayAccessToken(env, fetchImpl = globalThis.fetch
   if (env.GOOGLE_PLAY_ACCESS_TOKEN) {
     return env.GOOGLE_PLAY_ACCESS_TOKEN;
   }
+  // Minting an access token is a read of a credential: it has no side effect a repeat could double,
+  // so it is one of the few calls in this backend that is retried. The API call that spends the
+  // token is not, because a repeated purchase verification would credit twice.
+  const timedFetch = createTimedFetch({ fetchImpl, timeoutMs: PLAY_OAUTH_TIMEOUT_MS });
   const rawJson = env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
   if (!rawJson) {
     return null;
@@ -85,17 +94,22 @@ export async function getGooglePlayAccessToken(env, fetchImpl = globalThis.fetch
   const sig = signer.sign(creds.private_key);
   const assertion = `${signingInput}.${base64UrlEncode(sig)}`;
 
-  const tokenRes = await fetchImpl(claim.aud, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion
-    })
-  });
-  if (!tokenRes.ok) {
-    throw new CallEngineError('PLAY_OAUTH_FAILED', 'تعذر الحصول على رمز مصادقة Google Play Developer API', 502);
-  }
+  const tokenRes = await withOutboundRetry(async () => {
+    const res = await timedFetch(claim.aud, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion
+      })
+    });
+    if (!res.ok) {
+      const err = new CallEngineError('PLAY_OAUTH_FAILED', 'تعذر الحصول على رمز مصادقة Google Play Developer API', 502);
+      err.status = res.status;
+      throw err;
+    }
+    return res;
+  }, { retries: 1, baseDelayMs: 200 });
   const tokenJson = await tokenRes.json();
   return tokenJson.access_token;
 }

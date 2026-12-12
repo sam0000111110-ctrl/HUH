@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 import { objectPathFromDownloadUrl } from './signedMediaUrl.js';
+import { OUTBOUND_TIMEOUT_OPTION, UPLOAD_OUTBOUND_TIMEOUT_MS } from './outboundHttp.js';
+
+// A moderation call posts image bytes (up to the 5MB delivered-image cap, base64 in the body), so it
+// gets the upload budget rather than the process default.
+const UPLOAD_OPTIONS = Object.freeze({ [OUTBOUND_TIMEOUT_OPTION]: UPLOAD_OUTBOUND_TIMEOUT_MS });
 
 /**
  * Why a sample is not coverage. A sample that no provider annotated still carries a verdict, and
@@ -155,7 +160,8 @@ export class VisionSafeSearchProvider {
               features: [{ type: 'SAFE_SEARCH_DETECTION' }]
             }
           ]
-        })
+        }),
+        ...UPLOAD_OPTIONS
       }
     );
     if (!res.ok) {
@@ -220,7 +226,8 @@ export class SightengineProvider {
     const res = await this.fetchImpl('https://api.sightengine.com/1.0/check.json', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form.toString()
+      body: form.toString(),
+      ...UPLOAD_OPTIONS
     });
     if (!res.ok) {
       throw new Error(`Sightengine error: ${res.status}`);
@@ -269,7 +276,8 @@ export class OpenAIModerationProvider {
         Authorization: `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ model: 'omni-moderation-latest', input: inputs })
+      body: JSON.stringify({ model: 'omni-moderation-latest', input: inputs }),
+      ...UPLOAD_OPTIONS
     });
     if (!res.ok) {
       throw new Error(`OpenAI moderation error: ${res.status}`);

@@ -1,10 +1,24 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 import { getClientIp } from './hardening.js';
+import { createTimedFetch, withOutboundRetry } from './outboundHttp.js';
 
 const GOOGLE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+// The certificate fetch is on the path of every authenticated request, so its budget is short on
+// purpose: a slow answer from Google is the same outage as a refused one, and the cached keys are
+// good for another hour of serving.
+const DEFAULT_CERTS_TIMEOUT_MS = 5_000;
+// After a failed refresh, serve the keys already held and do not call Google again for this long.
+// Without it every request during an outage queues on its own 5s attempt, which is the stuck queue
+// the audit found rather than a failed request.
+const DEFAULT_CERTS_RETRY_BACKOFF_MS = 15_000;
+// The floor between two forced refreshes, so a flood of tokens naming a key nobody has cannot turn
+// into a flood of calls to Google.
+const MIN_FORCED_REFRESH_INTERVAL_MS = 5_000;
 let cachedCerts = null;
 let cachedCertsExpiresAt = 0;
+let certsRefreshBlockedUntil = 0;
+let certsLastRefreshAt = 0;
 
 export const ADMIN_ROLES = Object.freeze({
   NONE: 'NONE',
@@ -226,21 +240,74 @@ function decodeBase64UrlBuffer(segment) {
   return Buffer.from(padded, 'base64');
 }
 
-async function fetchFirebaseCerts(fetchImpl = globalThis.fetch) {
-  const now = Date.now();
-  if (cachedCerts && now < cachedCertsExpiresAt) {
+/**
+ * The Firebase signing certificates, with the three things an outage needs: a deadline, a retry, and
+ * the keys already held served instead of an error.
+ *
+ * `force` asks for a refresh because a token named a key we do not hold - the rotation case. It is
+ * allowed past the cached expiry, but not past the failure backoff or the forced-refresh floor: a
+ * refresh that keeps failing, or one per request, is how a key rotation becomes an outage of its
+ * own.
+ */
+async function fetchFirebaseCerts(
+  fetchImpl = globalThis.fetch,
+  {
+    timeoutMs = DEFAULT_CERTS_TIMEOUT_MS,
+    failureBackoffMs = DEFAULT_CERTS_RETRY_BACKOFF_MS,
+    minForcedRefreshMs = MIN_FORCED_REFRESH_INTERVAL_MS,
+    force = false,
+    now = () => Date.now()
+  } = {}
+) {
+  const nowMs = now();
+  if (!force && cachedCerts && nowMs < cachedCertsExpiresAt) {
     return cachedCerts;
   }
-  const res = await fetchImpl(GOOGLE_CERTS_URL);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch Firebase public keys: ${res.status}`);
+  const forced = force && nowMs - certsLastRefreshAt >= minForcedRefreshMs;
+  if (nowMs < certsRefreshBlockedUntil || (force && !forced)) {
+    if (cachedCerts) return cachedCerts;
+    throw new Error('Failed to fetch Firebase public keys: refresh suppressed after a recent failure');
   }
-  const cacheControl = res.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
-  cachedCerts = await res.json();
-  cachedCertsExpiresAt = now + maxAgeSec * 1000;
-  return cachedCerts;
+
+  const timedFetch = createTimedFetch({ fetchImpl, timeoutMs });
+  try {
+    const { keys, maxAgeSec } = await withOutboundRetry(async () => {
+      certsLastRefreshAt = Date.now();
+      const res = await timedFetch(GOOGLE_CERTS_URL);
+      if (!res.ok) {
+        const err = new Error(`Failed to fetch Firebase public keys: ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      const cacheControl = res.headers.get('cache-control') || '';
+      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+      return { keys: await res.json(), maxAgeSec: maxAgeMatch ? Number(maxAgeMatch[1]) : 3600 };
+    }, { retries: 1, baseDelayMs: 150 });
+    cachedCerts = keys;
+    cachedCertsExpiresAt = nowMs + maxAgeSec * 1000;
+    certsRefreshBlockedUntil = 0;
+    return cachedCerts;
+  } catch (err) {
+    certsRefreshBlockedUntil = Date.now() + failureBackoffMs;
+    if (cachedCerts) {
+      // The keys in hand verified every token before the outage and are still the keys Google
+      // published; serving them for the length of an outage is what keeps the API up.
+      // eslint-disable-next-line no-console
+      console.error(
+        `firebase_certs_stale: serving the cached signing keys because the refresh failed (${err?.code || err?.message || 'error'}). Refusing a refresh for ${Math.round(failureBackoffMs / 1000)}s.`
+      );
+      return cachedCerts;
+    }
+    throw err;
+  }
+}
+
+/** Test seam: the certificate cache is process state, and a test that pins a fetch must start clean. */
+export function resetFirebaseCertCache() {
+  cachedCerts = null;
+  cachedCertsExpiresAt = 0;
+  certsRefreshBlockedUntil = 0;
+  certsLastRefreshAt = 0;
 }
 
 export function parseConfiguredAdminRoleMap(env) {
@@ -303,7 +370,15 @@ function isIpAllowedForAdminKey(clientIp, env) {
 /**
  * Verifies a Firebase Auth RS256 ID Token against Google's X.509 certificates.
  */
-export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = globalThis.fetch } = {}) {
+export async function verifyFirebaseIdToken(
+  idToken,
+  {
+    projectId,
+    fetchImpl = globalThis.fetch,
+    timeoutMs = DEFAULT_CERTS_TIMEOUT_MS,
+    minForcedRefreshMs = MIN_FORCED_REFRESH_INTERVAL_MS
+  } = {}
+) {
   if (!idToken || typeof idToken !== 'string') {
     throw new Error('Missing Firebase ID token');
   }
@@ -335,8 +410,14 @@ export async function verifyFirebaseIdToken(idToken, { projectId, fetchImpl = gl
     }
   }
 
-  const certs = await fetchFirebaseCerts(fetchImpl);
-  const certPem = certs[header.kid];
+  let certs = await fetchFirebaseCerts(fetchImpl, { timeoutMs, minForcedRefreshMs });
+  let certPem = certs[header.kid];
+  if (!certPem) {
+    // A key we do not hold is a rotation far more often than it is an attack, and the cache used to
+    // answer it with a refusal for the rest of its hour. Refetch once, then decide.
+    certs = await fetchFirebaseCerts(fetchImpl, { timeoutMs, minForcedRefreshMs, force: true });
+    certPem = certs[header.kid];
+  }
   if (!certPem) {
     throw new Error('Unknown Firebase signing key ID');
   }

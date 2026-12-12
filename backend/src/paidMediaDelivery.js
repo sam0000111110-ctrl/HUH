@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { CallEngineError } from './callEngine.js';
 import { normaliseChatImage, sniffMediaType } from './imageNormalise.js';
 import { inspectMp4Structure, inspectMp4StructureRanged } from './mp4Structure.js';
+import { MEDIA_OUTBOUND_TIMEOUT_MS, OUTBOUND_TIMEOUT_OPTION } from './outboundHttp.js';
 
 export const DEVSTORAGE_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write';
 export const PAID_MEDIA_PREFIX = 'paid_media/';
@@ -151,7 +152,13 @@ export async function readPaidMediaSource({ adminBridge, fetchImpl = globalThis.
   const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
   const res = await fetchImpl(
     `${GCS_API}/b/${encodeURIComponent(resolvedBucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
-    { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      // A paid video is up to 25MB: this is a transfer, not a credential read, so it gets the media
+      // budget rather than the process default.
+      [OUTBOUND_TIMEOUT_OPTION]: MEDIA_OUTBOUND_TIMEOUT_MS
+    }
   );
   if (!res.ok) {
     throw new CallEngineError('MEDIA_DELIVERY_FAILED', 'تعذر قراءة المحتوى المدفوع.', 502, { status: res.status });
@@ -235,7 +242,8 @@ async function readPaidMediaRange({ fetchImpl = globalThis.fetch, bucket, object
     `${GCS_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(objectPath)}?alt=media`,
     {
       method: 'GET',
-      headers: { Authorization: `Bearer ${accessToken}`, Range: `bytes=${at}-${at + len - 1}` }
+      headers: { Authorization: `Bearer ${accessToken}`, Range: `bytes=${at}-${at + len - 1}` },
+      [OUTBOUND_TIMEOUT_OPTION]: MEDIA_OUTBOUND_TIMEOUT_MS
     }
   );
   if (!res.ok) {
