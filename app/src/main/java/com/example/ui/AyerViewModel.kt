@@ -646,14 +646,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     internal var giftSendCall: (suspend (GiftItem) -> com.example.data.repository.AyerRepository.GiftSendResult)? = null
 
     /**
-     * Test seam for the gift's chat line, posted after the spend. The notice the buyer sees depends
-     * on whether that line published, so the seam has to exist for the duplicate case to be reachable
-     * from a test at all.
-     */
-    @androidx.annotation.VisibleForTesting
-    internal var giftLineCall: (suspend (String) -> Result<Unit>)? = null
-
-    /**
      * Test seam: the name the gift line will post under, read from the buyer's own profile document.
      * Null means the document carries no name, and then the gift is refused before any coins move.
      */
@@ -1856,7 +1848,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendStreamMessage(text: String) {
         if (text.isBlank()) return
-        val sender = userProfile.value?.name ?: msg(R.string.vm_default_self_name)
 
         // Check if sender is blocked by creator - by uid, because that is what the block is keyed on
         val myUid = userProfile.value?.uid.orEmpty()
@@ -1878,6 +1869,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         val streamId = _selectedLiveStream.value?.id
         if (streamId.isNullOrBlank()) return
         viewModelScope.launch {
+            // The rule accepts a comment only under the displayName on the sender's own profile
+            // document, so the name is read from there and never from the local profile copy: any
+            // drift between the two refused every comment. The gift path already worked this way.
+            val sender = repository.ownDisplayNameForPublish()
+            if (sender == null) {
+                _uiNotice.value = msg(R.string.vm_comment_send_failed)
+                return@launch
+            }
             val res = repository.sendStreamMessage(streamId, sender, text)
             if (res.isFailure) {
                 _uiNotice.value = noticeFor(res.exceptionOrNull(), R.string.vm_comment_send_failed)
@@ -2056,7 +2055,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     gift = gift,
                     streamHost = stream.hostName,
                     recipientUid = stream.hostUid,
-                    streamId = stream.id
+                    streamId = stream.id,
+                    lineText = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji),
+                    giftEmoji = gift.emoji
                 )
             } finally {
                 giftInFlight.exit()
@@ -2064,19 +2065,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (result.sent) {
                 _selectedLiveStream.value = stream.copy(diamondsReceived = stream.diamondsReceived + gift.pointsCost)
                 playGiftEffect(gift)
-                // Everyone in the stream sees the gift as a chat line (the ledger
-                // already credited the host; the animation stays sender-side).
-                val lineText = msg(R.string.vm_gift_sent_to_host, giftDisplayName(gift), gift.emoji)
-                val published = giftLineCall?.invoke(lineText) ?: repository.sendStreamMessage(
-                    streamId = stream.id,
-                    senderName = senderName,
-                    text = lineText,
-                    isGift = true,
-                    giftEmoji = gift.emoji
-                )
-                // The host already has the coins, so a line that did not publish is said out loud
-                // rather than logged and forgotten.
-                if (published.isFailure) {
+                // The line the whole room plays an animation for is written by the server, in the
+                // request that charged the coins: a chat line marked as a gift is a money-backed
+                // claim, and the rule now refuses one from a client. The host already has the
+                // coins either way, so a line that did not publish is said out loud.
+                if (!result.linePosted) {
                     _uiNotice.value = msg(R.string.vm_gift_line_failed)
                 } else if (result.duplicate) {
                     // The server already had this gift under the same key: the first answer was lost,

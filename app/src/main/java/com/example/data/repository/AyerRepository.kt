@@ -85,6 +85,7 @@ import com.example.data.remote.ReviewHostApplicationRequestDto
 import com.example.data.remote.ReviewModerationSampleRequestDto
 import com.example.data.remote.ReviewPayoutRequestDto
 import com.example.data.remote.SendGiftRequestDto
+import com.example.data.remote.StreamViewerBlockRequestDto
 import com.example.data.remote.PaidMediaRefundRequestDto
 import com.example.data.remote.StartStreamRequestDto
 import com.example.data.remote.StreamSessionResponseDto
@@ -1577,9 +1578,24 @@ open class AyerRepository(
      * gift and its charge happened once, and this call added nothing. The app used to drop the flag
      * and treat the replay as an ordinary send, which is the right outcome but an unspoken one.
      */
-    data class GiftSendResult(val sent: Boolean, val duplicate: Boolean = false)
+    data class GiftSendResult(
+        val sent: Boolean,
+        val duplicate: Boolean = false,
+        /**
+         * Whether the gift's chat line was published. The server writes that line in the request
+         * that charged the coins, so this is the server's answer and not a second send from here.
+         */
+        val linePosted: Boolean = true
+    )
 
-    suspend fun sendGift(gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null): GiftSendResult {
+    suspend fun sendGift(
+        gift: GiftItem,
+        streamHost: String,
+        recipientUid: String = "",
+        streamId: String? = null,
+        lineText: String? = null,
+        giftEmoji: String? = null
+    ): GiftSendResult {
         val api = platformApi ?: return GiftSendResult(sent = false)
         val bearer = getBearerHeader() ?: return GiftSendResult(sent = false)
         if (recipientUid.isBlank() && streamId.isNullOrBlank()) return GiftSendResult(sent = false)
@@ -1592,14 +1608,16 @@ open class AyerRepository(
                     giftName = "${gift.name} ${gift.emoji}",
                     coinsCost = gift.pointsCost,
                     idempotencyKey = "gift_${UUID.randomUUID()}",
-                    streamId = streamId
+                    streamId = streamId,
+                    lineText = lineText,
+                    giftEmoji = giftEmoji
                 )
             )
         }.getOrNull() ?: return GiftSendResult(sent = false)
         val body = res.body()
         if (res.isSuccessful && body != null) {
             refreshWalletFromBackend()
-            return GiftSendResult(sent = true, duplicate = body.duplicate)
+            return GiftSendResult(sent = true, duplicate = body.duplicate, linePosted = body.linePosted)
         }
         return GiftSendResult(sent = false)
     }
@@ -2634,8 +2652,29 @@ open class AyerRepository(
 
     suspend fun clearStreamMessages(streamId: String) = firestoreChatService.clearStreamMessages(streamId)
 
-    suspend fun setStreamViewerBlocked(streamId: String, viewerUid: String, blocked: Boolean) =
-        firestoreChatService.setStreamViewerBlocked(streamId, viewerUid, blocked)
+    suspend fun setStreamViewerBlocked(streamId: String, viewerUid: String, blocked: Boolean): Result<Unit> {
+        val api = platformApi ?: return Result.failure(IllegalStateException("Backend unavailable"))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_auth_required))
+        if (viewerUid.isBlank()) return Result.failure(AyerError(R.string.err_invalid_viewer_id))
+        return try {
+            val res = api.setStreamViewerBlocked(
+                bearer,
+                streamId,
+                StreamViewerBlockRequestDto(viewerUid = viewerUid, blocked = blocked)
+            )
+            if (res.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    IllegalStateException(
+                        BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invalid_viewer_id) }
+                    )
+                )
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
 
     suspend fun markNotificationAsRead(id: Long) = notificationDao.markAsRead(id)
     suspend fun markAllNotificationsAsRead() = notificationDao.markAllAsRead()

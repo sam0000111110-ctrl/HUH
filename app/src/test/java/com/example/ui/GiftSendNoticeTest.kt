@@ -26,7 +26,8 @@ import org.robolectric.annotation.Config
  * What the buyer is told after a gift send returns. A replayed send (the server already had this
  * gift under the same key) must read as "already sent", and a chat line that did not publish must
  * still win, because the host has the coins either way and the missing line is the thing the buyer
- * can act on.
+ * can act on. The line is written by the server in the request that charged the coins, so whether it
+ * published arrives on the answer as `linePosted` rather than being a second call this screen makes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +67,6 @@ class GiftSendNoticeTest {
             val app = ApplicationProvider.getApplicationContext<Application>()
             val viewModel = viewModel(app)
             viewModel.giftSendCall = { AyerRepository.GiftSendResult(sent = true, duplicate = true) }
-            viewModel.giftLineCall = { Result.success(Unit) }
 
             viewModel.sendGiftToStream(freeGift())
             advanceUntilIdle()
@@ -82,8 +82,9 @@ class GiftSendNoticeTest {
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
             val viewModel = viewModel(app)
-            viewModel.giftSendCall = { AyerRepository.GiftSendResult(sent = true, duplicate = true) }
-            viewModel.giftLineCall = { Result.failure(IllegalStateException("rules refused the line")) }
+            viewModel.giftSendCall = {
+                AyerRepository.GiftSendResult(sent = true, duplicate = true, linePosted = false)
+            }
 
             viewModel.sendGiftToStream(freeGift())
             advanceUntilIdle()
@@ -100,7 +101,6 @@ class GiftSendNoticeTest {
             val app = ApplicationProvider.getApplicationContext<Application>()
             val viewModel = viewModel(app)
             viewModel.giftSendCall = { AyerRepository.GiftSendResult(sent = true) }
-            viewModel.giftLineCall = { Result.success(Unit) }
 
             viewModel.sendGiftToStream(freeGift())
             advanceUntilIdle()

@@ -297,7 +297,16 @@ data class SendGiftRequestDto(
     val giftName: String,
     val coinsCost: Int,
     val idempotencyKey: String,
-    val streamId: String? = null
+    val streamId: String? = null,
+    /**
+     * The line the room shows for this gift, in the sender's language.
+     *
+     * The server writes that line itself, in the request that charges the coins, because a chat
+     * line marked as a gift is what every viewer plays an animation for. The wording is still the
+     * app's; only the authority to publish it is the server's.
+     */
+    val lineText: String? = null,
+    val giftEmoji: String? = null
 )
 
 @Keep
@@ -306,7 +315,28 @@ data class SendGiftResponseDto(
     val senderWallet: BackendWalletDto,
     val recipientEarningsAdded: Int = 0,
     val agentCommissionAdded: Int = 0,
-    val duplicate: Boolean = false
+    val duplicate: Boolean = false,
+    /**
+     * Whether the gift's chat line was published. The coins moved either way, so a false is not a
+     * failed gift: it is the part of the send the buyer can still act on.
+     */
+    val linePosted: Boolean = true
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class StreamViewerBlockRequestDto(
+    val viewerUid: String,
+    val blocked: Boolean
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class StreamViewerBlockResponseDto(
+    val ok: Boolean = false,
+    val blockedViewerUids: List<String> = emptyList(),
+    /** False when the block is in force in the room but the chat row it also needs was not written. */
+    val chatRowWritten: Boolean = true
 )
 
 @Keep
@@ -1330,6 +1360,13 @@ suspend fun setSubAgentCommission(
         @Path("id") streamId: String,
         @Body body: EmergencyStopStreamRequestDto
     ): Response<EmergencyStopStreamResponseDto>
+
+    @POST("api/streams/{id}/block")
+    suspend fun setStreamViewerBlocked(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") streamId: String,
+        @Body body: StreamViewerBlockRequestDto
+    ): Response<StreamViewerBlockResponseDto>
 
     // Admin Endpoints
     @GET("api/admin/age-verifications")

@@ -12,7 +12,7 @@ Run it (needs the emulator, no credentials):
 The script exits non-zero when any row disagrees with its expectation, or when a row has no
 expectation at all - a new payload cannot pass unmeasured. CI runs it in the `firestore-rules` job.
 
-Seed: `users/bob_456` (displayName Bob, PUBLIC), `streams/s1` (hostId alice_123), and
+Seed: `users/bob_456` (displayName Bob, PUBLIC), `streams/s1` (hostUid alice_123), and
 `users/alice_123/friends/bob_456` (the server creates that document when a request is accepted; the
 client only ever updates the preview on one that exists).
 
@@ -31,7 +31,7 @@ client only ever updates the preview on one that exists).
 | 11 | calls create, callerName = the users document displayName (:50-63) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (:68-82) | ALLOW |
-| 14 | streams update, host sets blockedViewerUids (setStreamViewerBlocked, :472-489) | ALLOW |
+| 14 | streams update, host sets blockedViewerUids (setStreamViewerBlocked, :472-489) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
 | 15 | streams/{id}/messages create, client payload (:437-447) | ALLOW |
 | 16 | reports create, LIVE_STREAM payload (:535-552) | ALLOW |
 | 17 | reports create, USER_PROFILE payload (:570-588) | ALLOW |
