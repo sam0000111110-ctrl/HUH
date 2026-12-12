@@ -661,6 +661,7 @@ export class FirebaseAdminBridge {
     status = null,
     banned = null,
     adminRole = null,
+    adminRoleChangedAtMs = null,
     vipActive = null,
     broadcastLevel = null
   }) {
@@ -681,6 +682,13 @@ export class FirebaseAdminBridge {
       claims.adminRole = normalized;
       claims.admin = normalized !== 'NONE';
       claims.role = normalized !== 'NONE' ? 'admin' : 'user';
+    }
+    // When the role last changed. The claim is a mirror of the ledger's answer at the moment this
+    // token was minted, and firestore.rules compares it with the current stamp the role write leaves
+    // in staff_authority/{uid}: a token whose copy is older than the stamp was minted before a
+    // change, so it no longer speaks for the role it carries.
+    if (Number.isInteger(adminRoleChangedAtMs) && adminRoleChangedAtMs > 0) {
+      claims.adminRoleChangedAtMs = adminRoleChangedAtMs;
     }
     // The two claims the stream-chat rule reads. Explicit false and 0 are written on purpose: a
     // lapsed subscription has to take the badge away, not leave the last true behind.

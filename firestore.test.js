@@ -1581,3 +1581,104 @@ test("A random-chat message carries no image of its own either", async () => {
   await assertFails(ref(aliceDb, "with_media").set(message({ mediaUri: "data:image/jpeg;base64,abc" })));
   await assertSucceeds(ref(aliceDb, "text_only").set(message({})));
 });
+
+// A role change has to reach the token the account already holds. The backend rewrites the role claim
+// and revokes the refresh tokens at the moment of the change, but an ID token lives an hour and keeps
+// the role it was minted with - so a demoted moderator stayed staff in this file for up to an hour,
+// with the update on any user document among the call sites. The backend now stamps the moment of the
+// change twice from one instant: on the claims (`adminRoleChangedAtMs`) and in staff_authority/{uid}
+// (Admin SDK only; no client path reaches it). The token carries the answer as of its own mint, the
+// document carries the current one, and an older copy is not staff.
+test("a staff token minted before the account's role changed is not staff", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice" });
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").set({
+      email: "alice@example.com"
+    });
+  });
+
+  const changedAtMs = Date.now();
+  const staffRead = (uid, claim) =>
+    testEnv.authenticatedContext(uid, claim).firestore()
+      .collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get();
+
+  // No stamp: no change has been recorded, which is every account that was never demoted.
+  await assertSucceeds(staffRead("staff_never_changed", { adminRole: "MODERATION_ADMIN" }));
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("staff_authority").doc("staff_changed").set({
+      changedAtMs,
+      adminRole: "NONE"
+    });
+  });
+
+  // A token minted after the change carries the same instant: still staff. This is the control that
+  // stops the rule from refusing every staff token once anything has been stamped.
+  await assertSucceeds(
+    staffRead("staff_changed", { adminRole: "MODERATION_ADMIN", adminRoleChangedAtMs: changedAtMs })
+  );
+  // A token minted before it carries an older instant: the demotion landed after this token, so the
+  // role it carries is no longer the account's role.
+  await assertFails(
+    staffRead("staff_changed", { adminRole: "MODERATION_ADMIN", adminRoleChangedAtMs: changedAtMs - 60 * 1000 })
+  );
+  // And a token with no copy at all, which is what a token minted before this shipped carries.
+  await assertFails(staffRead("staff_changed", { adminRole: "MODERATION_ADMIN" }));
+  // The two older claim forms are companions of the role, and they are refused on the same terms: a
+  // build that reads only those must not outlive a demotion either.
+  await assertFails(staffRead("staff_changed", { admin: true }));
+  await assertFails(staffRead("staff_changed", { role: "admin" }));
+});
+
+// Staff may write another account's profile, but not the fields the backend owns. The staff branch was
+// an unrestricted update while the owner's branch refused 27 named fields, so a MODERATION_ADMIN token
+// could clear `underageLocked` or set `ageVerified` on any account - and the age_verifications create
+// rule reads `underageLocked` off this document, so clearing it reopened age submission with no audit
+// row and no reviewer. Staff change these through the backend routes that audit them.
+test("a staff update may not write the age gate, the status, the role or the money", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice" });
+  // The lock starts set, so clearing it is a real change and not a no-op write that a diff cannot see.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).update({ underageLocked: true });
+  });
+  const staffDb = testEnv.authenticatedContext(ADMIN_UID, { adminRole: "MODERATION_ADMIN" }).firestore();
+  const target = () => staffDb.collection("users").doc(ALICE_UID);
+
+  const REFUSED = [
+    ["underageLocked", false, "the age lock"],
+    ["underageLockedReason", "cleared by hand", "why the lock was set"],
+    ["ageVerified", true, "the age attestation"],
+    ["ageVerificationStatus", "VERIFIED", "the verification state"],
+    ["status", "ACTIVE", "the account status"],
+    ["statusReason", "cleared", "why the status changed"],
+    ["adminRole", "SUPER_ADMIN", "the role itself"],
+    ["isAdmin", true, "the admin flag"],
+    ["pointsBalance", 100000, "a balance"],
+    ["vipActive", true, "an entitlement the token is supposed to carry"]
+  ];
+  for (const [field, value, what] of REFUSED) {
+    await assertFails(target().update({ [field]: value }));
+  }
+
+  // The branch is not dead: a field that is not privileged still goes through, which is what a
+  // moderation note or a rename by staff writes.
+  await assertSucceeds(target().update({ displayName: "Renamed by staff" }));
+
+  // The consequence the finding named, end to end: the lock is set above, the staff write that would
+  // clear it is refused, and the account's own submission stays refused because the lock is still
+  // there.
+  await assertFails(target().update({ underageLocked: false }));
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(
+    aliceDb.collection("age_verifications").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      status: "PENDING_REVIEW",
+      dob: "1995-03-15",
+      ageYears: 31,
+      acceptedTermsAt: new Date(),
+      acceptedPrivacyAt: new Date(),
+      submittedAt: new Date()
+    })
+  );
+});

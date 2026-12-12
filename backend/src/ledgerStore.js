@@ -1702,9 +1702,12 @@ export class MemoryLedgerStore {
     });
   }
 
-  async getPublicProfile(uid) {
+  async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
     return this._withLock(() => {
       const { user } = this._ensureUserSync({ uid });
+      if (isProfileHiddenFrom(user, { viewerUid, viewerIsStaff })) {
+        throw new CallEngineError('PROFILE_HIDDEN', 'هذا الحساب اختار إخفاء ملفه الشخصي', 403);
+      }
       const inputs = this._rankInputsFor(uid);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights), this.rankTiers);
       const received = this.giftEvents.filter((e) => e.recipientUid === uid && isPublicGiftEvent(e));
@@ -7582,9 +7585,13 @@ export class PostgresLedgerStore {
     });
   }
 
-  async getPublicProfile(uid) {
+  async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
     return this._withTx(async (c) => {
-      const userRes = await c.query(`SELECT uid, display_name FROM users WHERE uid = $1`, [uid]);
+      const userRes = await c.query(`SELECT uid, display_name, profile_visibility FROM users WHERE uid = $1`, [uid]);
+      const profileRow = userRes.rows[0];
+      if (isProfileHiddenFrom(profileRow && { uid: profileRow.uid, profileVisibility: profileRow.profile_visibility }, { viewerUid, viewerIsStaff })) {
+        throw new CallEngineError('PROFILE_HIDDEN', 'هذا الحساب اختار إخفاء ملفه الشخصي', 403);
+      }
       const inputs = await this._rankInputsTx(c, uid);
       const tiers = await this._getRankTiersTx(c);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS), tiers);
@@ -13105,4 +13112,24 @@ function mediaRecoveryCharges(rows, { buyerUid, chatId, messageId }) {
     if (mediaRecovery?.chatId !== chatId || mediaRecovery.messageId !== messageId) return [];
     return [{ stage: mediaRecovery.stage, coins: -Number(row.delta) }];
   });
+}
+
+/**
+ * Whether a profile is hidden from this caller.
+ *
+ * The same question firestore.rules answers for a direct read of users/{uid}: a PRIVATE_HIDDEN
+ * profile is readable by its owner and by staff, and by nobody else. The public profile API is the
+ * other door to the same document - display name, rank and the gifts an account received - and it
+ * answered every signed-in account whatever the setting said, so a user who chose "completely
+ * hidden" was hidden in the app's lists and still served by the API that the profile screen and the
+ * gift feed call. Unknown uids keep the answer they had (nothing is hidden about a row that does not
+ * exist), and the owner always sees their own.
+ *
+ * Declared at the end of the module so no line above moves: docs cite this file by line number.
+ */
+function isProfileHiddenFrom(user, { viewerUid = null, viewerIsStaff = false } = {}) {
+  if (!user) return false;
+  if (String(user.profileVisibility || 'PUBLIC').toUpperCase() !== 'PRIVATE_HIDDEN') return false;
+  if (viewerIsStaff) return false;
+  return !(viewerUid && String(viewerUid) === String(user.uid));
 }
