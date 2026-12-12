@@ -60,8 +60,18 @@ CREATE TABLE IF NOT EXISTS users (
     -- The send-coins switch, per account. Off means the option does not exist for that account.
     coin_transfer_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     coin_transfer_enabled_at TIMESTAMPTZ,
-    coin_transfer_enabled_by TEXT
+    coin_transfer_enabled_by TEXT,
+    -- The deletion retry loop (migration 050). A soft-deleted account the purge could not remove
+    -- counts its attempts, keeps the last error, and is parked once it can never succeed, so it
+    -- stops being retried every night in silence.
+    retention_attempts INT NOT NULL DEFAULT 0,
+    retention_last_error TEXT,
+    retention_permanent_failure_at TIMESTAMPTZ
 );
+
+CREATE INDEX IF NOT EXISTS idx_users_retention_parked
+  ON users (retention_permanent_failure_at)
+  WHERE retention_permanent_failure_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS wallet_accounts (
     uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE RESTRICT,
@@ -137,8 +147,15 @@ CREATE TABLE IF NOT EXISTS economy_config (
     min_platform_percent INT NOT NULL DEFAULT 15,
     coins_per_usd INT NOT NULL DEFAULT 250,
     min_payout_coins INT NOT NULL DEFAULT 500,
-    payout_hold_hours INT NOT NULL DEFAULT 24,
-    daily_free_reward_cap_coins INT NOT NULL DEFAULT 25,
+    -- Nullable with no default since migration 018: NULL means "no operator has chosen", and the
+    -- money path answers it with PAYOUT_SETTLEMENT_HOLD_HOURS (48 hours by default). The 24 that
+    -- used to sit here was a published number nothing enforced, so a database built from this file
+    -- applied a 24-hour hold that the migrations' database does not. An operator's number wins.
+    payout_hold_hours INT,
+    -- 30, not the 25 this file carried: 25 is exactly what the three daily missions pay, so the
+    -- most engaged user was told they were at the limit the moment they finished them. Migration
+    -- 017 sets both this default and the rows still holding 25.
+    daily_free_reward_cap_coins INT NOT NULL DEFAULT 30,
     -- Nullable: the send-coins rate is its own commercial setting, and null means the option is not
     -- priced. It is not coins_per_usd, which is NOT NULL with a default and cannot express "unset".
     coin_transfer_coins_per_usd INT,
@@ -231,7 +248,10 @@ CREATE TABLE IF NOT EXISTS agency_memberships (
 
 CREATE TABLE IF NOT EXISTS payout_requests (
     id TEXT PRIMARY KEY,
-    uid TEXT NOT NULL REFERENCES users(uid) ON DELETE RESTRICT,
+    -- Nullable with ON DELETE SET NULL since migration 050: the row is a financial record and is
+    -- kept, but it must not stop the account row from being deleted. Deleting the row would erase
+    -- the evidence that money left; detaching it keeps that evidence and drops the person.
+    uid TEXT REFERENCES users(uid) ON DELETE SET NULL,
     amount_coins BIGINT NOT NULL CHECK (amount_coins >= 0),
     usd_equivalent_cents BIGINT NOT NULL CHECK (usd_equivalent_cents >= 0),
     payout_method TEXT NOT NULL,
@@ -251,7 +271,11 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     reviewed_at TIMESTAMPTZ,
     cancelled_at TIMESTAMPTZ,
-    client_request_key TEXT
+    client_request_key TEXT,
+    -- A keyed hash of the account, so the retained rows of one account still group together for
+    -- reconciliation after the account itself is gone. Set by the deletion path, never by a request.
+    uid_fingerprint TEXT,
+    anonymised_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests (status, created_at DESC);
@@ -265,6 +289,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_payout_request_client_key
   ON payout_requests (uid, client_request_key) WHERE client_request_key IS NOT NULL;
 -- Per-user payout history (migration 007).
 CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_fingerprint
+  ON payout_requests (uid_fingerprint, created_at DESC);
 
 -- The destination a human confirmed for an account (migration 034). A payout request cannot name a
 -- different holder, bank or account number; a change goes through the admin route, which needs the
@@ -581,7 +607,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON mod
 
 CREATE TABLE IF NOT EXISTS retention_purge_deletions (
     id BIGSERIAL PRIMARY KEY,
-    uid TEXT NOT NULL,
+    -- Nullable since migration 013: the record windows purge rows that belong to no account
+    -- (call and stream records), so a NOT NULL here refused those deletions.
+    uid TEXT,
     table_name TEXT NOT NULL,
     row_count INT NOT NULL,
     money_cutoff TIMESTAMPTZ NOT NULL,

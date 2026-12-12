@@ -167,7 +167,11 @@ test('dry run is the default and deletes nothing', async () => {
   // The record windows run in dry run too: counts only, no deletes anywhere.
   assert.equal(summary.records.callCompletions.ok, true);
   // The counts it would delete are recorded, and the id is hashed rather than named.
-  assert.deepEqual(summary.wouldDelete, [{ id: hashId('gone'), ledgerEntries: 1, iapTransactions: 0 }]);
+  // The payout rows a real pass would detach are part of what it says it would do: they are the row
+  // that used to make the delete impossible (P5-04).
+  assert.deepEqual(summary.wouldDelete, [
+    { id: hashId('gone'), ledgerEntries: 1, iapTransactions: 0, payoutRowsDetached: 0 }
+  ]);
   assert.ok(!JSON.stringify(summary).includes('gone"'));
 });
 
