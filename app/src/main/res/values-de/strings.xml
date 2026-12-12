@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Geladene Historie durchsuchen</string>
     <string name="tx_filter_all">Alle (%1$d)</string>
     <string name="tx_showing_latest">Die neuesten %1$d von %2$d werden angezeigt</string>
+    <string name="tx_total_earned_windowed">Einnahmen, letzte %1$d Bewegungen</string>
+    <string name="tx_total_spent_windowed">Ausgaben, letzte %1$d Bewegungen</string>
+    <string name="tx_history_window">Die letzten %1$d Bewegungen. Ältere werden auf diesem Gerät nicht gespeichert, die Zahlen oben betreffen nur diese.</string>
+    <string name="tx_filter_windowed">Neueste (%1$d)</string>
     <string name="tx_load_older">Ältere laden</string>
     <string name="tx_load_older_failed">Laden fehlgeschlagen - erneut versuchen</string>
     <string name="tx_filter_earned">Einnahmen und Belohnungen (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Deine Admin-Rolle darf Meldungen nicht abschließen.</string>
     <string name="vm_user_blocked_hidden">Nutzer blockiert, die Inhalte sind für dich ausgeblendet 🛡️</string>
     <string name="vm_block_removed">Blockierung aufgehoben</string>
+    <string name="vm_privacy_save_failed">Datenschutzeinstellungen konnten nicht gespeichert werden. Verbindung prüfen und erneut versuchen.</string>
+    <string name="vm_block_failed">Der Nutzer konnte nicht blockiert werden. Verbindung prüfen und erneut versuchen.</string>
+    <string name="vm_unblock_failed">Die Blockierung konnte nicht aufgehoben werden. Verbindung prüfen und erneut versuchen.</string>
     <string name="vm_account_deleted">Dein Konto und alle deine Daten wurden endgültig gelöscht ✅</string>
     <string name="vm_notifications_marked_read">Alle Benachrichtigungen als gelesen markiert.</string>
     <string name="vm_notifications_cleared">Benachrichtigungsverlauf gelöscht.</string>

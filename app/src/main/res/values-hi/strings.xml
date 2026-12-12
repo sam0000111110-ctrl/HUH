@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">लोड किए गए इतिहास में खोजें</string>
     <string name="tx_filter_all">सभी (%1$d)</string>
     <string name="tx_showing_latest">नवीनतम %1$d / %2$d दिखाए जा रहे हैं</string>
+    <string name="tx_total_earned_windowed">कमाई, पिछले %1$d लेन-देन</string>
+    <string name="tx_total_spent_windowed">खर्च, पिछले %1$d लेन-देन</string>
+    <string name="tx_history_window">नवीनतम %1$d लेन-देन दिख रहे हैं। पुराने इस डिवाइस पर सहेजे नहीं जाते, और ऊपर के आँकड़े सिर्फ़ इन्हीं के हैं।</string>
+    <string name="tx_filter_windowed">नवीनतम (%1$d)</string>
     <string name="tx_load_older">पुराने लोड करें</string>
     <string name="tx_load_older_failed">लोड नहीं हुआ - फिर कोशिश करें</string>
     <string name="tx_filter_earned">कमाई और इनाम (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">आपकी एडमिन भूमिका रिपोर्ट हल नहीं कर सकती।</string>
     <string name="vm_user_blocked_hidden">उपयोगकर्ता ब्लॉक किया गया और उसकी सामग्री आपसे छिपा दी गई 🛡️</string>
     <string name="vm_block_removed">ब्लॉक हटाया गया</string>
+    <string name="vm_privacy_save_failed">प्राइवेसी सेटिंग्स सेव नहीं हो सकीं। कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="vm_block_failed">उपयोगकर्ता को ब्लॉक नहीं किया जा सका। कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="vm_unblock_failed">उपयोगकर्ता को अनब्लॉक नहीं किया जा सका। कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="vm_account_deleted">आपका खाता और सारा डेटा स्थायी रूप से हटा दिया गया ✅</string>
     <string name="vm_notifications_marked_read">सभी सूचनाएँ पढ़ी हुई के रूप में चिह्नित की गईं।</string>
     <string name="vm_notifications_cleared">सूचना इतिहास साफ़ किया गया।</string>

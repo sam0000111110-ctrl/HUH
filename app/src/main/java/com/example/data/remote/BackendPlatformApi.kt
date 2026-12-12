@@ -880,7 +880,17 @@ data class BlockedUsersResponseDto(
 @JsonClass(generateAdapter = true)
 data class DeleteAccountResponseDto(
     val deleted: Boolean = false,
-    val uid: String = ""
+    val uid: String = "",
+    /**
+     * The server's own answer to "is the Firebase Auth record gone". The server deletes it through
+     * the Admin SDK and reports the result here; the client's delete is only a second attempt.
+     */
+    val authRecordGone: Boolean = false,
+    /**
+     * Whether the credential still works at Firebase. Absent from an older server, so it stays null
+     * rather than defaulting to a claim about sign-in that nothing made.
+     */
+    val signInStillPossible: Boolean? = null
 )
 
 @Keep

@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Cari di riwayat yang dimuat</string>
     <string name="tx_filter_all">Semua (%1$d)</string>
     <string name="tx_showing_latest">Menampilkan %1$d terbaru dari %2$d</string>
+    <string name="tx_total_earned_windowed">Pendapatan, %1$d transaksi terakhir</string>
+    <string name="tx_total_spent_windowed">Pengeluaran, %1$d transaksi terakhir</string>
+    <string name="tx_history_window">Menampilkan %1$d transaksi terbaru. Yang lebih lama tidak disimpan di perangkat ini, dan angka di atas hanya mencakup ini.</string>
+    <string name="tx_filter_windowed">Terbaru (%1$d)</string>
     <string name="tx_load_older">Muat lebih lama</string>
     <string name="tx_load_older_failed">Gagal memuat - coba lagi</string>
     <string name="tx_filter_earned">Pemasukan dan hadiah (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Peran admin Anda tidak bisa menyelesaikan laporan.</string>
     <string name="vm_user_blocked_hidden">Pengguna diblokir dan kontennya disembunyikan dari Anda 🛡️</string>
     <string name="vm_block_removed">Blokir dibuka</string>
+    <string name="vm_privacy_save_failed">Pengaturan privasi tidak dapat disimpan. Periksa koneksi lalu coba lagi.</string>
+    <string name="vm_block_failed">Pengguna tidak dapat diblokir. Periksa koneksi lalu coba lagi.</string>
+    <string name="vm_unblock_failed">Blokir pengguna tidak dapat dibuka. Periksa koneksi lalu coba lagi.</string>
     <string name="vm_account_deleted">Akun dan semua data Anda dihapus permanen ✅</string>
     <string name="vm_notifications_marked_read">Semua notifikasi ditandai sudah dibaca.</string>
     <string name="vm_notifications_cleared">Riwayat notifikasi dihapus.</string>

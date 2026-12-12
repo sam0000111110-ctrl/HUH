@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Yüklenen geçmişte ara</string>
     <string name="tx_filter_all">Tümü (%1$d)</string>
     <string name="tx_showing_latest">En son %1$d / %2$d gösteriliyor</string>
+    <string name="tx_total_earned_windowed">Kazanç, son %1$d hareket</string>
+    <string name="tx_total_spent_windowed">Harcama, son %1$d hareket</string>
+    <string name="tx_history_window">Son %1$d hareket gösteriliyor. Daha eskileri bu cihazda saklanmıyor ve yukarıdaki sayılar yalnızca bunları kapsıyor.</string>
+    <string name="tx_filter_windowed">Son (%1$d)</string>
     <string name="tx_load_older">Daha eskileri yükle</string>
     <string name="tx_load_older_failed">Yüklenemedi - tekrar dene</string>
     <string name="tx_filter_earned">Kazanç ve ödüller (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Yönetici rolünüz bildirimleri sonuçlandıramaz.</string>
     <string name="vm_user_blocked_hidden">Kullanıcı engellendi ve içeriği sizden gizlendi 🛡️</string>
     <string name="vm_block_removed">Engel kaldırıldı</string>
+    <string name="vm_privacy_save_failed">Gizlilik ayarları kaydedilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="vm_block_failed">Kullanıcı engellenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="vm_unblock_failed">Engel kaldırılamadı. Bağlantını kontrol edip tekrar dene.</string>
     <string name="vm_account_deleted">Hesabınız ve tüm verileriniz kalıcı olarak silindi ✅</string>
     <string name="vm_notifications_marked_read">Tüm bildirimler okundu olarak işaretlendi.</string>
     <string name="vm_notifications_cleared">Bildirim geçmişi temizlendi.</string>

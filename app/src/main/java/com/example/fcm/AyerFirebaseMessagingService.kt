@@ -127,7 +127,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 val body = notification?.body ?: (data["amount"] ?: getString(R.string.notif_fallback_earnings_body))
                 AyerNotificationManager.sendSystemNotification(
                     context = applicationContext,
-                    notificationId = (System.currentTimeMillis() % 10000).toInt(),
+                    notificationId = AyerNotificationManager.nextSystemNotificationId(),
                     title = title,
                     message = body,
                     type = NotificationType.COMMISSION_PAYOUT
@@ -138,7 +138,7 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                 val body = notification?.body ?: data["body"] ?: getString(R.string.notif_fallback_generic_body)
                 AyerNotificationManager.sendSystemNotification(
                     context = applicationContext,
-                    notificationId = (System.currentTimeMillis() % 10000).toInt(),
+                    notificationId = AyerNotificationManager.nextSystemNotificationId(),
                     title = title,
                     message = body,
                     type = NotificationType.SYSTEM_ALERT

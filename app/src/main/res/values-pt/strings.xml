@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Pesquisar no histórico carregado</string>
     <string name="tx_filter_all">Todos (%1$d)</string>
     <string name="tx_showing_latest">Mostrando os %1$d mais recentes de %2$d</string>
+    <string name="tx_total_earned_windowed">Ganhos, últimos %1$d movimentos</string>
+    <string name="tx_total_spent_windowed">Gastos, últimos %1$d movimentos</string>
+    <string name="tx_history_window">Mostrando os últimos %1$d movimentos. Os anteriores não ficam neste dispositivo e os números acima cobrem apenas estes.</string>
+    <string name="tx_filter_windowed">Recentes (%1$d)</string>
     <string name="tx_load_older">Carregar mais antigos</string>
     <string name="tx_load_older_failed">Não foi possível carregar - tentar de novo</string>
     <string name="tx_filter_earned">Ganhos e recompensas (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Seu papel de administrador não pode resolver denúncias.</string>
     <string name="vm_user_blocked_hidden">Usuário bloqueado e o conteúdo dele está oculto para você 🛡️</string>
     <string name="vm_block_removed">Bloqueio removido</string>
+    <string name="vm_privacy_save_failed">Não foi possível salvar as configurações de privacidade. Verifique sua conexão e tente novamente.</string>
+    <string name="vm_block_failed">Não foi possível bloquear o usuário. Verifique sua conexão e tente novamente.</string>
+    <string name="vm_unblock_failed">Não foi possível desbloquear o usuário. Verifique sua conexão e tente novamente.</string>
     <string name="vm_account_deleted">Sua conta e todos os seus dados foram excluídos permanentemente ✅</string>
     <string name="vm_notifications_marked_read">Todas as notificações foram marcadas como lidas.</string>
     <string name="vm_notifications_cleared">Histórico de notificações apagado.</string>

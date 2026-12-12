@@ -183,6 +183,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val totalSpent: StateFlow<Long>
 
     /**
+     * True when the ledger rows on this device are a page of the account's history rather than all
+     * of it (P6-01). The screen says so instead of presenting the page's sums as lifetime figures.
+     */
+    val historyWindowTruncated: StateFlow<Boolean>
+
+    /**
      * The wallet history as the screen shows it: the newest page followed by every older page the
      * user has asked for. [transactions] stays the newest page on its own, because the profile and
      * the wallet store only ever render the newest few rows.
@@ -290,6 +296,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private var activePrivateChatFriendId: String? = null
     private var authSessionSyncJob: Job? = null
     private var friendsSyncJob: Job? = null
+
+    /**
+     * Where a call end is dispatched, and deliberately not [viewModelScope].
+     *
+     * The notification's hang-up button can fire after this view model is cleared, and a job
+     * launched on a cancelled scope never runs: the end never reached the server and the call kept
+     * billing until a server rule caught it (P6-03). A scope of its own outlives the clear, and each
+     * job in it is one bounded request, so nothing is retained once it finishes. It is not cancelled
+     * in [onCleared] for the same reason: a clear and a hang-up can arrive in either order.
+     */
+    private val callEndScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Whether the friend list (the chat list) has loaded, is still loading, or failed to load. */
     enum class FriendsLoadState { LOADING, READY, FAILED }
@@ -1014,6 +1031,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             SharingStarted.WhileSubscribed(5000),
             0L
         )
+
+        historyWindowTruncated = repository.historyWindowTruncated
 
         historyTransactions = combine(transactions, olderHistory, transactionCount) { newest, older, total ->
             // If the table now holds fewer rows than were loaded, the loaded pages describe a
@@ -2216,15 +2235,26 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun blockUser(targetUid: String) {
         viewModelScope.launch {
-            repository.blockUser(targetUid)
-            _uiNotice.value = msg(R.string.vm_user_blocked_hidden)
+            // P6-04: the answer is read. The repository used to answer success with the block only
+            // in memory, so a block made offline was announced as done and then disappeared from
+            // the next snapshot - the one claim a safety control must never make without the write.
+            val result = repository.blockUser(targetUid)
+            _uiNotice.value = if (result.isSuccess) {
+                msg(R.string.vm_user_blocked_hidden)
+            } else {
+                noticeFor(result.exceptionOrNull(), R.string.vm_block_failed)
+            }
         }
     }
 
     fun unblockUser(targetUid: String) {
         viewModelScope.launch {
-            repository.unblockUser(targetUid)
-            _uiNotice.value = msg(R.string.vm_block_removed)
+            val result = repository.unblockUser(targetUid)
+            _uiNotice.value = if (result.isSuccess) {
+                msg(R.string.vm_block_removed)
+            } else {
+                noticeFor(result.exceptionOrNull(), R.string.vm_unblock_failed)
+            }
         }
     }
 
@@ -3075,7 +3105,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             // Money is owned by the server ledger; the local record keeps 0 here.
             val pointsSpent = 0
 
-            viewModelScope.launch {
+            callEndScope.launch {
                 val finalizedRecord = callGovernanceManager.finalizeCall(
                     callId = endedSession.callId,
                     actorId = resolvedActor,
@@ -3382,6 +3412,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         _friendsLoadState.value = FriendsLoadState.LOADING
         privateChatJob?.cancel()
         privateChatJob = null
+        // P6-02: four more loops outlived the session they were polling with. The stream chat and
+        // stream block observers, the stream heartbeat and the match queue poll all keep talking to
+        // the backend with the bearer of the account that just left, and this view model stays in the
+        // activity's store keyed by uid, so nothing else was going to stop them.
+        streamChatJob?.cancel()
+        streamChatJob = null
+        streamBlockJob?.cancel()
+        streamBlockJob = null
+        streamHeartbeatJob?.cancel()
+        streamHeartbeatJob = null
+        matchPollingJob?.cancel()
+        matchPollingJob = null
 
         signOutScope.launch {
             signOutLatch.releaseOnExit {
@@ -4067,42 +4109,80 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _hideLocationInMatch = MutableStateFlow(false)
     val hideLocationInMatch = _hideLocationInMatch.asStateFlow()
 
-    private fun persistPrivacyToFirestore() {
+    /**
+     * Writes the four privacy switches to the account document and reports whether the write landed.
+     *
+     * P6-04: the switch used to say "saved" before the request left the device and the answer was
+     * dropped on the floor, so an offline tap promised a setting the next snapshot quietly took back.
+     */
+    private suspend fun persistPrivacyToFirestore(): Result<Unit> {
         val uid = currentUserUid()
-        if (uid.isBlank()) return
-        viewModelScope.launch {
-            repository.updatePrivacySettings(
-                uid = uid,
-                profileVisibility = _profileVisibility.value.name,
-                directMessagePermission = _directMessagePermission.value.name,
-                showOnlineStatus = _showOnlineStatus.value,
-                hideLocationInMatch = _hideLocationInMatch.value
-            )
-        }
+        if (uid.isBlank()) return Result.failure(com.example.data.AyerError(R.string.err_login_required))
+        return repository.updatePrivacySettings(
+            uid = uid,
+            profileVisibility = _profileVisibility.value.name,
+            directMessagePermission = _directMessagePermission.value.name,
+            showOnlineStatus = _showOnlineStatus.value,
+            hideLocationInMatch = _hideLocationInMatch.value
+        )
     }
 
     fun setProfileVisibility(option: com.example.data.model.ProfileVisibilityOption) {
+        val previous = _profileVisibility.value
         _profileVisibility.value = option
-        persistPrivacyToFirestore()
-        _uiNotice.value = msg(R.string.vm_profile_visibility_saved, option.title)
+        viewModelScope.launch {
+            val result = persistPrivacyToFirestore()
+            if (result.isSuccess) {
+                _uiNotice.value = msg(R.string.vm_profile_visibility_saved, option.title)
+            } else {
+                // The switch goes back to the value the account still holds, so the screen and the
+                // document never disagree about who can see what.
+                _profileVisibility.value = previous
+                _uiNotice.value = noticeFor(result.exceptionOrNull(), R.string.vm_privacy_save_failed)
+            }
+        }
     }
 
     fun setDirectMessagePermission(permission: com.example.data.model.DirectMessagePermission) {
+        val previous = _directMessagePermission.value
         _directMessagePermission.value = permission
-        persistPrivacyToFirestore()
-        _uiNotice.value = msg(R.string.vm_dm_permissions_saved, permission.title)
+        viewModelScope.launch {
+            val result = persistPrivacyToFirestore()
+            if (result.isSuccess) {
+                _uiNotice.value = msg(R.string.vm_dm_permissions_saved, permission.title)
+            } else {
+                _directMessagePermission.value = previous
+                _uiNotice.value = noticeFor(result.exceptionOrNull(), R.string.vm_privacy_save_failed)
+            }
+        }
     }
 
     fun setShowOnlineStatus(enabled: Boolean) {
+        val previous = _showOnlineStatus.value
         _showOnlineStatus.value = enabled
-        persistPrivacyToFirestore()
-        _uiNotice.value = if (enabled) msg(R.string.vm_online_status_visible) else msg(R.string.vm_online_status_hidden)
+        viewModelScope.launch {
+            val result = persistPrivacyToFirestore()
+            if (result.isSuccess) {
+                _uiNotice.value = if (enabled) msg(R.string.vm_online_status_visible) else msg(R.string.vm_online_status_hidden)
+            } else {
+                _showOnlineStatus.value = previous
+                _uiNotice.value = noticeFor(result.exceptionOrNull(), R.string.vm_privacy_save_failed)
+            }
+        }
     }
 
     fun setHideLocationInMatch(enabled: Boolean) {
+        val previous = _hideLocationInMatch.value
         _hideLocationInMatch.value = enabled
-        persistPrivacyToFirestore()
-        _uiNotice.value = if (enabled) msg(R.string.vm_match_location_hidden) else msg(R.string.vm_match_location_shown)
+        viewModelScope.launch {
+            val result = persistPrivacyToFirestore()
+            if (result.isSuccess) {
+                _uiNotice.value = if (enabled) msg(R.string.vm_match_location_hidden) else msg(R.string.vm_match_location_shown)
+            } else {
+                _hideLocationInMatch.value = previous
+                _uiNotice.value = noticeFor(result.exceptionOrNull(), R.string.vm_privacy_save_failed)
+            }
+        }
     }
 
     fun submitUserReport(targetUserId: String, targetUserName: String, reason: String, details: String, chatId: String? = null, messageId: String? = null) {
@@ -4405,6 +4485,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        // P6-03: the notification's hang-up button reaches this view model through a static field.
+        // A handler left there after the clear runs on a cancelled scope, so the end never reached
+        // the server and the call kept billing. Clearing it first makes the service end the call
+        // itself, which is the path it already takes when the process was recreated.
+        CallForegroundService.onHangupFromNotification = null
         super.onCleared()
         runCatching { playBillingManager.endConnection() }
         try {

@@ -30,6 +30,19 @@ object AyerNotificationManager {
     private const val PREFS_NAME = "ayer_notification_state"
     private const val KEY_SIGNED_OUT = "signed_out"
 
+    /**
+     * Notification ids for the alerts that have no conversation to key on.
+     *
+     * P10-5: these used to be `System.currentTimeMillis() % 10000`, so two alerts posted inside the
+     * same ten seconds shared an id and the second silently replaced the first - the earlier payout or
+     * system notice simply disappeared from the tray. A counter cannot repeat within a run, and the
+     * base keeps these away from the small ids the call notifications use.
+     */
+    private val systemNotificationIds = java.util.concurrent.atomic.AtomicInteger(20_000)
+
+    /** The next id for an alert with no conversation key. Unique for the life of the process. */
+    fun nextSystemNotificationId(): Int = systemNotificationIds.incrementAndGet()
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -198,7 +211,11 @@ object AyerNotificationManager {
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            (System.currentTimeMillis() % 10000).toInt(),
+            // P10-5: the request code was `currentTimeMillis() % 10000`, so two messages inside ten
+            // seconds shared one PendingIntent and FLAG_UPDATE_CURRENT rewrote its extras: tapping
+            // the older notification opened the newer conversation. Keyed on the conversation, every
+            // notification carries the partner it was posted for.
+            ("chat_$notificationKey").hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -532,7 +549,7 @@ object AyerNotificationManager {
             .setContentIntent(pendingIntent)
 
         try {
-            NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % 10000).toInt() + 9500, builder.build())
+            NotificationManagerCompat.from(context).notify(nextSystemNotificationId(), builder.build())
         } catch (_: SecurityException) {
         }
     }

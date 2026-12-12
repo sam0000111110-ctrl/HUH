@@ -388,6 +388,10 @@
     <string name="tx_search_hint_loaded">Buscar en el historial cargado</string>
     <string name="tx_filter_all">Todos (%1$d)</string>
     <string name="tx_showing_latest">Mostrando los últimos %1$d de %2$d</string>
+    <string name="tx_total_earned_windowed">Ganancias, últimos %1$d movimientos</string>
+    <string name="tx_total_spent_windowed">Gastos, últimos %1$d movimientos</string>
+    <string name="tx_history_window">Mostrando los últimos %1$d movimientos. Los anteriores no se guardan en este dispositivo y las cifras de arriba solo cubren estos.</string>
+    <string name="tx_filter_windowed">Recientes (%1$d)</string>
     <string name="tx_load_older">Cargar anteriores</string>
     <string name="tx_load_older_failed">No se pudo cargar - reintentar</string>
     <string name="tx_filter_earned">Ganancias y recompensas (+)</string>
@@ -1217,6 +1221,9 @@
     <string name="vm_role_no_resolve_reports">Tu rol de administrador no puede resolver reportes.</string>
     <string name="vm_user_blocked_hidden">Usuario bloqueado y su contenido queda oculto para ti 🛡️</string>
     <string name="vm_block_removed">Bloqueo eliminado</string>
+    <string name="vm_privacy_save_failed">No se pudieron guardar los ajustes de privacidad. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="vm_block_failed">No se pudo bloquear al usuario. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="vm_unblock_failed">No se pudo desbloquear al usuario. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="vm_account_deleted">Tu cuenta y todos tus datos se eliminaron de forma permanente ✅</string>
     <string name="vm_notifications_marked_read">Todas las notificaciones marcadas como leídas.</string>
     <string name="vm_notifications_cleared">Historial de notificaciones borrado.</string>
