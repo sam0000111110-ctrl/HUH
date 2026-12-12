@@ -1,0 +1,576 @@
+# One line per row that carries an address: occurrences|distinct lines|doc|sha1-16 of the row with
+# its addresses removed|the row. Written by `node scripts/check-doc-citations.mjs --write-inventory`.
+# A row that keeps this key and changes either number is a citation that was lost, added or collapsed,
+# and --check-inventory fails on it.
+6|6|docs/account-deletion.md|02072b8b59487490|**G1. the server call can be skipped silently.** Closed. `deleteAccountPermanently` (``) cannot reach the Auth delete wi
+1|1|docs/account-deletion.md|090d56c5eb7436f1|4. `accountGate.invalidate` (``) drops the gate's cached user object for this uid, so the deleted account stops passing 
+1|1|docs/account-deletion.md|231438a491c607b7|`DELETE /api/account` at `` runs these in order:
+2|2|docs/account-deletion.md|294444bdf576b587|| 1 | `DELETE api/account` with the bearer token | `` | any non-2xx stops the flow: nothing else is deleted and the user
+1|1|docs/account-deletion.md|3d6caf3fc2ad9e32|| 2 | Confirmation dialog: title `up_delete_confirm_title` ("تأكيد حذف الحساب نهائياً"), body `up_delete_confirm_body` (
+1|1|docs/account-deletion.md|3f7ef44714a055bb|**G4. messages, chat media and stream content survive deletion.** Closed by `contentRetention.js`, which the server runs
+1|1|docs/account-deletion.md|4ff128500e0ac7ae|1. `activeLedger.getAccountDeletionMoneySummary` (``) reads what the account still holds while it exists, so the person 
+9|9|docs/account-deletion.md|53cb2e8955efbb76|**G2. Firestore failures are ignored.** Closed, and the sentence it used to carry has no referent: the app's flow makes 
+5|5|docs/account-deletion.md|5aaef2bafa6a4e3c|**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is draine
+1|1|docs/account-deletion.md|5f9e2adacc2eaa98|| 3 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset enga
+3|3|docs/account-deletion.md|7115a7dcc6875404|**G3. a recent-login failure leaves the account half-deleted.** Closed. The re-authentication runs **before** anything i
+2|2|docs/account-deletion.md|79ad117dd2efe6a8|3. `activeLedger.deleteUserAccount` (`` for Postgres, `` for the in-memory store) is a **soft** delete: sets `deleted_at
+1|1|docs/account-deletion.md|7fed6266b8df47c7|| 3 | Confirm calls `onDeleteAccount()` → `viewModel.deleteAccountPermanently()` | `` |
+1|1|docs/account-deletion.md|a3c516d40cf6860d|2. `terminateAllUserRealtimeSessions` (``) drops the user's live streams and calls.
+1|1|docs/account-deletion.md|c84402b45598f387|8. `deleteAccountScopedDocuments` (``) deletes the identity subcollections the client sweep used to cover - `private_set
+2|2|docs/account-deletion.md|d541e1dcd08320e2|10. `markAccessRevoked` with `'DELETED'` (``, defined at ``) writes the revocation mark on the surviving profile documen
+1|1|docs/account-deletion.md|d657be3f3a94c9a6|| 1 | Profile tab, account card, a red text button "حذف الحساب وجميع البيانات نهائياً" (`up_delete_account`), testTag `b
+5|5|docs/account-deletion.md|da6262d518c5b1df|`AyerViewModel.deleteAccountPermanently` (``) re-authenticates first (``, the `reauthenticate` parameter it is handed at
+1|1|docs/account-deletion.md|dbaced5daacf34fa|On success the ViewModel logs the user out and shows `vm_account_deleted` (``).
+4|4|docs/account-deletion.md|df5ecec4c90722b5|5. `deleteAuthUserForDeletedAccount` (``, defined at ``) deletes the Firebase Auth record rather than disabling it: a di
+1|1|docs/account-deletion.md|ea1519525146515c|7. `deleteFriendsForDeletedUser` (``) deletes both copies of a friendship, because one of them lives in the other person
+1|1|docs/account-deletion.md|ebe441800520142b|9. `anonymizeProfileForDeletedUser` (``) keeps the `users/{uid}` document as the referent every report, moderation recor
+2|2|docs/account-deletion.md|f136516e66d6c6cf|| 2 | `FirebaseAuth.currentUser.delete()` | `` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل ال
+1|1|docs/API_CHANGES.md|180f242655afa3b0|- **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status"
+2|1|docs/API_CHANGES.md|803adba71677fd0a|* `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث. وقدرته على 
+3|3|docs/API_CHANGES.md|f1cefda8e1859aad|- **إعادة البدء لنفس المستقبل والمكالمة الأولى ما زالت `DIALING`:** الاستجابة `200 OK` بنفس شكل البدء الأول: `call.callI
+2|2|docs/AUDIT_2026-12-06.md|010e5f3357d09260|| 4 | Medium | No (Play data-safety must match) | `GET /api/users/<uid>/public` is unauthenticated. It returns display n
+1|1|docs/AUDIT_2026-12-06.md|058c35d07fb2b4f1|cost of a call. Call, match and stream state live in process Maps (``,
+3|3|docs/AUDIT_2026-12-06.md|0d7507c01e53c1dd|| 6 | Medium | No | Money safety switches are not enforced at boot. `validateProductionEnv` does not refuse `ALLOW_MISSI
+1|1|docs/AUDIT_2026-12-06.md|1542b5109b3f3d2e|instance" (``).
+1|1|docs/AUDIT_2026-12-06.md|16fb2e6188b48ad8|- Every route after the auth gate requires a verified Firebase token and an active account: ``. Public routes are the 14
+2|2|docs/AUDIT_2026-12-06.md|19eddaec24ee08f4|Withdrawn from pass 1 / corrected: the account-deletion gaps (server call skipped, Firestore result ignored, recent-logi
+3|3|docs/AUDIT_2026-12-06.md|1f5d68491cd32269|Read in full. `isAuthenticated()` requires a token that is not banned or suspended (``). `isAdmin()` accepts an admin cl
+2|2|docs/AUDIT_2026-12-06.md|284aa0cc052ed3b1|| 11 | Low | No | Firebase ID token verification does not check revocation, so a disabled or banned account keeps a vali
+2|2|docs/AUDIT_2026-12-06.md|3318e78940df6154|| 16 | Low | No | **The phone number survives account deletion.** `deleteUserAccount` blanks name, email, date of birth,
+1|1|docs/AUDIT_2026-12-06.md|3bdc6023e52bd575|- Admin routes sit behind `FORBIDDEN_ADMIN` plus per-route `assertAdminPermission` (one exception, finding 9). Role matr
+1|1|docs/AUDIT_2026-12-06.md|3e71374b51f6237a|- Mission rewards are checked against server-recorded activity, with per-account and per-device daily caps: ``.
+1|1|docs/AUDIT_2026-12-06.md|4c4dfa6efcfb4832|| 17 | Low | No | **Stream chat display name is client-supplied.** The rule checks `senderId`, length and blocked viewer
+1|1|docs/AUDIT_2026-12-06.md|51e7d1f8e7f58675|- Payout request and review logic, KYC and limits. Refund path (`paidMediaRefund.js`, ``).
+1|1|docs/AUDIT_2026-12-06.md|522c89da8c4f0261|implementation (``) runs `_withTx((c) => this._ensureUserTx(c, { uid }))`. That is
+1|1|docs/AUDIT_2026-12-06.md|55589d7fa649eaeb|| **none** | `GET /api/admin/call-telemetry/summary` (``). This is finding 9: any admin role can read call telemetry, in
+1|1|docs/AUDIT_2026-12-06.md|583d9279c01443ec|`GET /api/users/<uid>/public` (``) is signed-in only since #280; it returns the public profile of any uid to any signed-
+4|4|docs/AUDIT_2026-12-06.md|601b32406c34ef8a|| 12 | High | No (blocks payouts) | **A payout can never be paid out.** The IBAN is encrypted on write and the decrypt f
+2|2|docs/AUDIT_2026-12-06.md|6347f21bf6268f70|| 14 | Medium | No | **Payout approval is not idempotent.** The status guard rejects only `PAID` and `REJECTED`, so a re
+2|2|docs/AUDIT_2026-12-06.md|690de1a1a5a3faff|- `x-admin-key` is refused in production and boot refuses `ALLOW_ADMIN_API_KEY_IN_PROD` and `ALLOW_DEV_AUTH`: ``, ``.
+1|1|docs/AUDIT_2026-12-06.md|6aa770e13aa3173b|| `private_chats/{chatId}/{uid}/{file}` | a participant of the chat, from the chat id (``); images and audio only, 5 MB 
+1|1|docs/AUDIT_2026-12-06.md|6b407f30d77ecd0f|`PG_POOL_MAX` default 20 with a 5 s connect timeout (`,36`).
+1|1|docs/AUDIT_2026-12-06.md|6d5852e9e41315b3|| 10 | Low | No | A user can delete their own `users/{uid}` document (`allow delete: if isOwner`). Whether this clears a
+1|1|docs/AUDIT_2026-12-06.md|73757a0b5c298a16|`wallet_accounts`, then `SELECT ... FOR UPDATE` on both (``). Pool is
+1|1|docs/AUDIT_2026-12-06.md|739748e472a907da|`` is the one semgrep hit that is left as is. `buildPostgresSsl` returns `rejectUnauthorized: false` only when `PG_SSL_R
+1|1|docs/AUDIT_2026-12-06.md|7586bc53ca80f677|| 8 | Low | No | Users can write their own `users/{uid}/badges/*` and `activity/*` documents. Badges are visible to ever
+2|2|docs/AUDIT_2026-12-06.md|781399831f3def38|| 13 | Medium | No | **A retried idempotent spend can return a 500 instead of the original result.** `spendCoins` reads 
+2|2|docs/AUDIT_2026-12-06.md|7c5ba2d55029c781|- SQL: no user input is concatenated into a query. The only interpolations are fixed column lists and fixed table names 
+1|1|docs/AUDIT_2026-12-06.md|7e438da5607c0ac5|- Account deletion completeness (`DELETE /api/account`, ``): what is purged and what is kept.
+2|2|docs/AUDIT_2026-12-06.md|7f2d9fe95df42d2a|- Billing is a 15 s `setInterval` (``, whose tick bills at ``) that sweeps all active calls and bills each
+1|1|docs/AUDIT_2026-12-06.md|8d0467181456a39e|- Request body capped at 64 KB: ``.
+1|1|docs/AUDIT_2026-12-06.md|8d3ecf8750e0e941|- Token minting is a local JWT (``), no network call, so the backend is not the
+1|1|docs/AUDIT_2026-12-06.md|8f979a9be2fd7376|| 18 | Low | No | **A gift to a uid that does not exist creates a user row.** `sendGiftAtomic` calls `_ensureUserTx` for
+2|2|docs/AUDIT_2026-12-06.md|98003c6b26471eac|- Android: cleartext off, backup off, only the main activity exported, release minify on: ``, `network_security_config.x
+2|2|docs/AUDIT_2026-12-06.md|984be948d2dd0f2b|| 1 | Medium | No | LiveKit webhook accepts any validly signed token with any body. The JWT `sha256` body claim is not c
+2|2|docs/AUDIT_2026-12-06.md|9af84d08e02f9d39|| 2 | Medium | No | Per-IP rate limit and the admin-key IP allowlist trust the FIRST `X-Forwarded-For` entry when `TRUST
+2|2|docs/AUDIT_2026-12-06.md|a53f0e91e30cbb5e|- Firestore: owner profile writes cannot set money, role, status or age fields: ``. Paid media before payment is unreada
+1|1|docs/AUDIT_2026-12-06.md|b203ced850d8292c|- Play purchases: package name check, product from the server catalog, purchase state, consumption state and account bin
+1|1|docs/AUDIT_2026-12-06.md|b81c9350cf3d4cce|``), and with `REDIS_URL` set the server warns that this build has no Redis
+1|1|docs/AUDIT_2026-12-06.md|b9b9c89384be4e34|| 5 | Medium | Yes if undeclared | `USE_FULL_SCREEN_INTENT` and foreground services of type camera and microphone. Play 
+3|3|docs/AUDIT_2026-12-06.md|baa38454d5893367|| 3 | Medium | No | Storage: any signed-in user can read any `private_chats/**` object and any `delivered_paid/**` objec
+2|2|docs/AUDIT_2026-12-06.md|bb02c17923ed65ed|| 7 | Low | No | Free-coin device cap trusts a client-supplied `x-device-id` header (or body field). Omitting or rotatin
+1|1|docs/AUDIT_2026-12-06.md|cddc4b81a15b0ab3|| 19 | Info | No | **The "PostgreSQL parity" tests never ran SQL.** `wp3PostgresParityAndMigrations.test.js` drives a ha
+3|3|docs/AUDIT_2026-12-06.md|d454e0de10132691|| semgrep 1.188.0 `p/javascript` `p/nodejs` `p/secrets` | `backend/src`, `backend/scripts` | 4 results: `gcm-no-tag-leng
+1|1|docs/AUDIT_2026-12-06.md|d93367844285528f|`` calls `activeLedger.getUserGateState(uid)` after auth, and the Postgres
+1|1|docs/AUDIT_2026-12-06.md|dbb56e3d84041508|The default limiter is `RATE_LIMIT_PER_MINUTE` = 120 per IP (``), so a shared
+1|1|docs/AUDIT_2026-12-06.md|e163d8801293b123|- Push reads the recipient's FCM token from Firestore per send (``); dedupe and
+1|1|docs/AUDIT_2026-12-06.md|e3028651ce1907e6|**Signed in (26 routes):** every other non-admin route after line 764. The user comes from the verified token, never fro
+1|1|docs/AUDIT_2026-12-06.md|e6313e6db4c29e83|| 9 | Low | No | `GET /api/admin/call-telemetry/summary` checks "is some admin" but no permission scope, so MODERATION_A
+2|2|docs/AUDIT_2026-12-06.md|f07db9e78e840735|- Spend and gift routes require an idempotency key and price on the server: `,144-174`. Self-gifting is refused: `,4715`
+4|0|docs/AUDIT_2026-12-06.md|f59e4e9152c31826|| `users/{uid}` | owner, admin, or any signed-in user unless `profileVisibility == 'PRIVATE_HIDDEN'` (``). A profile wit
+2|2|docs/AUDIT_2026-12-06.md|fc0a3d93f8d10146|The auth gate is `authenticateRequest` at ``. Everything registered before it is public; everything after it needs a ver
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|03686904bcf91bf4|H105 - MEDIUM - crash -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|06f13a39039a7863|H89 - MEDIUM - user-visible - , 251-263
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|076e781b20024937|H58 LOW, i18n. Hardcoded strings in a 10-language app: ("Preferences & App Settings"); (the five Arabic highlight tags, 
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|07e4afaeab64bee8|Clean in tranche 2, with what I checked: ProfileSettingsRows.kt (pure SettingRow composable, no state); AyerViewModelTyp
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|096c0398efe05c46|H34 MEDIUM, user-visible. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|09c35b99048f5a40|H27 HIGH, user-visible, money. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|0a14d08fb4b0ede4|H94 - LOW - user-visible -
+6|6|docs/AUDIT_TRANCHES_2026-12-07.md|0c994b34e8989c5a|H36 LOW, user-visible, i18n. Hardcoded strings that bypass the 10-language resources: ("تم حذف هذا المحتوى بواسطة الإشرا
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|0f43b68b895dfca3|H52 MEDIUM, user-visible, invented metric. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|0fbdc76319b6fc6e|H73 LOW, privacy at rest. : the queued write payload is a plain TEXT column, so report text, chat ids and whatever else 
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|1cefbf41cf1fe804|H62 LOW, money display. : the payout confirmation notice again hardcodes `amountCoins / 250.0` (same defect as H29), and
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|25c8bf97f3fd76cf|H92 - LOW - user-visible - , 80
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|279d5bb2ca719db9|H63 MEDIUM, safety, fails open. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|289415707095cfff|H104 - MEDIUM - privacy -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|28acffa2e1ce1a65|H75 - HIGH - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|3a6da0586621f80a|H87 - MEDIUM - privacy -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|3c45eb6207a7da75|H109 - LOW - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|3c9aa5c976b153dd|H48 MEDIUM, wrong-person risk. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|3cfe51dd14571b39|H74 LOW, user-visible. : when native WebRTC did not initialise, switchCamera takes the "mock" branch, flips isFrontCamer
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|40ef72ce042fdf1b|H47 MEDIUM, privacy. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|45505793e3589fab|H69 MEDIUM, production reliability - conditional on use. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|4d9fd16f995712c2|H50 MEDIUM, user-visible, dead control. and 688.
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|4fc79bdf99fbbcd6|H93 - LOW - safety -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|551294dc4036538f|H110 - LOW - , 124
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|553fae00e6d537f9|H107 - MEDIUM - ANR/crash -
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|5a52025abf603a5f|H68 MEDIUM, privacy. (and the caller: tapping "translate" on a private message, ).
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|5a82254ae5cb510d|H99 - LOW - user-visible -
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|61b936a0fe12974e|H43 HIGH, fail-open. , and the parameter default at .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|6258ccced96832c6|H46 MEDIUM, reward threshold. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|62cd93ff859c4591|H61 LOW, crash. : `val notif = res.getOrNull()!!` on a Result that can be success with a null body - an NPE in the recru
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|634013b80e1b7c02|H71 MEDIUM, money - needs the caller check that I cannot do from my tranches. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|63e1e7efd7dc2ca4|H115 - LOW -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|66811532e4833e80|H86 - MEDIUM - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|67c304c598ed84d7|H57 MEDIUM, user-visible, link nobody verified. (also ui/components/LiveStreamShareSheet.kt).
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|6a85cfd99c9a3575|H32 MEDIUM, user-visible. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|6b04f8409c877cdc|H116 - MEDIUM - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|6bc51052c8147f98|Correct: reference the resource directly (R.string.default_web_client_id) so the shrinker keeps it, or add tools:keep="@
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|70c2aff0c136ff65|H96 - LOW - user-visible - , 303-305, 197, 210, 273
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|725bc713ad70be06|H35 MEDIUM. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|7328f1013cadb920|H45 MEDIUM, admin-visible, money default. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|73f0750b2ddcf721|H103 - MEDIUM -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|7482616c92c8b698|H54 MEDIUM, data integrity. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|79e6eb10e4e4ae5b|H106 - MEDIUM - privacy -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|7b934f4e750a5008|What is wrong: resolveWebClientId() looks the Google client id up by name - `context.resources.getIdentifier("default_we
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|7cec8bf6f9fd8758|H88 - MEDIUM - user-visible - vs
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|84765ea43f671d81|H90 - MEDIUM - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|852aef5fad1a329b|H97 - LOW - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|8595e26df39c5951|H76 - HIGH - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|8a8be05ddd4a36ed|H65 MEDIUM, user-visible, invented number. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|9077c758d9ae617a|H56 MEDIUM, consent + server-side authority. and 394; data/remote/BackendPlatformApi.kt SubmitAgeVerificationRequestDto.
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|91b82a237411b8ce|H28 HIGH, user-visible, money. .
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|920f6093216d6e25|H44 MEDIUM, fail-open. with the when at .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|9377bf7c5972f877|H114 - LOW -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|93f0a7ddac1998ce|H95 - LOW - user-visible - , 498
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|95aaadec6ce062e6|H111 - LOW -
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|9a54ebed2f122e5b|H41 HIGH, user-visible, security. + .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|9c90bc2c932ff596|What is wrong: coin amounts render as "+${amountCoins} 💎". Everywhere else in the app coins are 🪙 ("1🪙 سريع", gift co
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|9e3d070923b8e0f4|H83 - MEDIUM - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|9f6fcde1574b9508|H51 MEDIUM, user-visible, invented data. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|a1f05ee0535cbc41|H66 MEDIUM, user-visible, fabricated identifiers. .
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|a2ac3bf375be7a3c|H40 LOW, user-visible. . `remember { mutableStateOf(liveStreams.firstOrNull()) }` is not keyed on the list, so a dialog 
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|a624c89524cba788|H79 - MEDIUM - user-visible - , 327-331
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|a63ec07b4be2aff8|H26 HIGH, user-visible, paywall bypass. (blur at 314).
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|ab53ea6f09d95f75|H55 MEDIUM, user-visible, invented data. , 700, 793, 828.
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|b347aadf1ee10311|H60 LOW, fail-open. : `userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"` and `underageLocked != true`. A profile tha
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|b58502d735986dc7|H100 - LOW - cosmetic - , 944-972
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|bce8554e8ec617de|H81 - MEDIUM - safety - , 257-261, 296
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|befe6c290161f9c7|H25 HIGH, user-visible. (label at ).
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|bf13020217fae624|H38 UPGRADE (from tranche 1, now confirmed at MEDIUM/HIGH). seeds the admin commission slider from `userProfile.agentCom
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|bf97a421823e6a0f|H77 - MEDIUM - user-visible -
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|c16498b9c85da15f|H37 LOW, user-visible, invented status. shows a "VIP Agent" badge to every agency user; nothing computes it. renders ite
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|c2f53872da177b63|H80 - MEDIUM - user-visible + safety - , with , 1070-1071
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|c328d44206aefdb7|H31 MEDIUM, user-visible, money. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|c7335bce65acd231|H102 - HIGH (release vs debug) -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|ca03ec52039b722f|H72 LOW. : getAllTransactions() has no limit and the table is never pruned except clearAll(), so a long-lived account gr
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|cb63464981a3ae92|H78 - MEDIUM - user-visible -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|cc228ff3897d56d0|H42 HIGH, admin-visible, money and audit trail. .
+5|0|docs/AUDIT_TRANCHES_2026-12-07.md|d11f4d172e48a0cb|What is wrong: the local Room copy of the profile carries the money fields and exposes queries that mint or move them on
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|d3bfe83c2fad2217|H30 MEDIUM, user-visible, invented data. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|da2397b44dc7a2a6|H91 - MEDIUM - user-visible - , 396
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|dab28e934f7d9fed|H49 MEDIUM, user-visible, invented number. .
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|dbb46c241460d302|H33 MEDIUM, user-visible, money. and 96; .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|dce603854b4f9701|H82 - MEDIUM - data integrity -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|e013c17286c9c4d2|H67 MEDIUM, user-visible, client-side price list for money items. .
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|e21248e0ad71f2ea|H53 MEDIUM, user-visible, claim nothing computed. and 321-333.
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|e7a1f95b4498c1cb|H98 - LOW - user-visible - , 136, 249
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|e9bd40f6ac577657|H85 - MEDIUM - user-visible - and
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|eb6c1df7000f1180|H108 - MEDIUM - privacy -
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|f0ff1d4c910a5db2|H29 HIGH, user-visible, money. and .
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|f465b8bf5a2824b4|H59 LOW, user-visible gap. : FriendCard accepts `onUnfriend` and never renders a control for it, so there is no way to u
+1|0|docs/AUDIT_TRANCHES_2026-12-07.md|f5596dcca264e651|What is wrong: the security card always renders a green "account protected" badge and an "active session" pill, and show
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|f5b0efea728ab667|H84 - MEDIUM - user-visible - , 169-176
+2|2|docs/AUDIT_TRANCHES_2026-12-07.md|f64ce4fdba29f3fc|H38 LOW. and : the modal labelled as the platform commission ratio is seeded from the signed-in user's own `agentCommiss
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|f86d0d50875a510f|H112 - LOW - fail-open by design, enforcement must be server-side -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|fcbce7bc368e981c|H101 - LOW -
+1|1|docs/AUDIT_TRANCHES_2026-12-07.md|fcfd1cb058fc92e7|H70 LOW, privacy. and 269.
+1|1|docs/BACKUP_AND_RESTORE.md|e869205cb410d728|| Ledger reconcile (`node scripts/reconcile.mjs`) | hourly at | `/var/log/huh-reconcile.log` |
+1|1|docs/CACHE_AND_MONEY.md|011b1734b7aec71d|| Firebase scoped tokens | `` | Google token expiry | OAuth access tokens for FCM and Firebase admin | **No.** Not money
+2|2|docs/CACHE_AND_MONEY.md|1a62d1d2e57d8580|| In-memory ledger | `MemoryLedgerStore` at `` | process lifetime | The whole ledger, in Maps | **Only in tests and loca
+1|1|docs/CACHE_AND_MONEY.md|354afe0a8dd441b8|| App Check key cache | `` | key expiry from Google | Firebase App Check public keys | **No.** It can refuse a money POS
+1|1|docs/CACHE_AND_MONEY.md|4f7ffea442041193|| Call prewarm cache | `` | per-entry expiry | Prewarmed call tokens | **No.** Tokens only; the charge is the per-minute
+1|1|docs/CACHE_AND_MONEY.md|75a37644c288e40c|| FCM token cache and push dedupe | `` | token TTL, dedupe window | Device tokens, notification dedupe keys | **No.** No
+1|1|docs/CACHE_AND_MONEY.md|94a1cdfb99f36159|| App copy rows | `` | process lifetime | Admin text overrides | **No.** Text only | read at the line |
+3|3|docs/CACHE_AND_MONEY.md|9cb987209575497b|| Call telemetry, call state machine, stream/match state | ``, ``, `` | process lifetime | Live call/stream bookkeeping 
+5|3|docs/CACHE_AND_MONEY.md|c0fdfe1403294251|| Account gate | ``, created at `` | `GATE_CACHE_TTL_MS`, default 10 s | Profile status, role, and a wallet snapshot | *
+1|1|docs/CACHE_AND_MONEY.md|c1d6cf32025ac656|- ``: `freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest`.
+2|2|docs/CACHE_AND_MONEY.md|c53ec303dcd8ff45|| Rate limiters (per user, per IP, per phone) | ``, `` | rolling 60 s window | Request counts | **No.** They can only re
+1|1|docs/CACHE_AND_MONEY.md|f831ab3a392c325b|- `MONEY_ROUTES` (``): wallet spend, gift, daily bonus, mission reward, Play purchase,
+1|1|docs/CALL_RELIABILITY.md|0faad8c7ab5d0855|| `audioPriority` | Audio keeps priority over video in the sender: on a poor or lost connection the camera is switched o
+1|1|docs/CALL_RELIABILITY.md|181bc484fbd2ea9a|| `degradationLadder` | Step down and step back up, with hysteresis and cooldown: the call engine feeds connection quali
+1|1|docs/CALL_RELIABILITY.md|63575ab89513c9ff|| `signalingReliability` | Sequenced signaling with ack, resend and dedupe, plus negotiation generations: a sequence on 
+1|1|docs/call-reliability/FLAG_AUDIT.md|1820a19cca326ef1|| `stateMachine` | `` | Server-authoritative call state, zombie sweep, rejoin window |
+1|1|docs/call-reliability/FLAG_AUDIT.md|198bff2fc6932f75|| `interruptions` | `` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
+3|3|docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|| `osSurvival` | ``; ``, released at `` | A live call holds a partial wake lock, released when the call ends. Off: nothi
+1|1|docs/call-reliability/FLAG_AUDIT.md|347ed4ba0d62de3a|| `honestConnected` | `` | "Connected" only once media is confirmed both ways |
+2|2|docs/call-reliability/FLAG_AUDIT.md|5040d9a7bfd274e0|| `graceHangup` | `,1071`; `,2741` | A transient peer or room loss waits instead of ending the call |
+1|1|docs/call-reliability/FLAG_AUDIT.md|66b17e435b0d00d5|| `signalingReliability` | `,113,148` | Stamps a sequence on every status write, drops a status that is older than the l
+2|2|docs/call-reliability/FLAG_AUDIT.md|88f04334da15a37b|| `networkChangeTrigger` | `` (`CallNetworkWatcher.start`); `` | A network change starts recovery immediately |
+2|2|docs/call-reliability/FLAG_AUDIT.md|b17328af5187d6d9|| `fastDeathDetection` | ``; `` | Heartbeat and packet-stall detection |
+1|1|docs/call-reliability/FLAG_AUDIT.md|beb36b585f8dd3db|| `degradationLadder` | `` | A tick every two seconds feeds the connection quality to `CallDegradationLadder`, which ste
+1|1|docs/call-reliability/FLAG_AUDIT.md|c33600de504b3f61|| `audioPriority` | `` | On a poor or lost connection the camera is switched off and comes back when the link does. Audi
+2|2|docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|| `telemetry` | ``; `` | Per-call timeline and quality samples |
+3|3|docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|| `startupSpeed` | ``; `CallPrewarm` in ``, `` | Pre-warmed token; callee prepares on ring |
+1|1|docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|| `admissionControl` | `` | Refuses a NEW call with 503 once the concurrent cap is reached |
+2|2|docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|| `incomingCallUi` | ``; `` | Answer/decline notification, ring ack and push retries |
+3|3|docs/CAPACITY_LIMITS.md|4e9419656376d577|Code: the env entry is read into `envMaxCalls` (``) and handed to `setAdmission` (``), which refuses a new call once the
+1|1|docs/COIN_TRANSFER.md|171d6d17fe9073e7|`isCoinTransferEnabled` (``) called with the authenticated
+1|1|docs/COIN_TRANSFER.md|4a5e0469af6519ae|`POST /api/admin/users/<uid>/coin-transfer` (``), which needs
+1|1|docs/COIN_TRANSFER.md|7040e7cf903bf48e|on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, ``) and
+1|1|docs/COIN_TRANSFER.md|7f855df001ac355d|(``) is nullable and separate from the payout rate, so it can be set,
+1|1|docs/COIN_TRANSFER.md|80d1d179bfb90ec5|uid (``), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
+1|1|docs/COIN_TRANSFER.md|84d413b91ff6c8ae|(``) takes an `idempotency-key` header; the Postgres path holds the
+1|1|docs/COIN_TRANSFER.md|988477813c6dc7bb|writes an audit row naming the actor (`_auditSync`, ``).
+1|1|docs/COIN_TRANSFER.md|e00db06af39980cf|``). Null means no rate and the transfer refuses; it never
+1|1|docs/COIN_TRANSFER.md|f8bad79397e9a4d0|(``) is set only through the admin route
+1|0|docs/COVERAGE_2026-12-06.md|05199b435c12e9f8|| H4 | low | `markCallAccepted` accepts the caller as the accepting actor (``), so the caller's own device can start the
+1|0|docs/COVERAGE_2026-12-06.md|07d6eaeeb0a63040|| H2 | low | `providerHealthHealthy` was only ever written `false` (``). After one provider error the admin dashboard sh
+1|1|docs/COVERAGE_2026-12-06.md|37a966d8c9409da7|| H8 | medium, price display | The wallet balance card printed `≈ $X USD` computed as `balance / 250.0` (``). The cheape
+1|1|docs/COVERAGE_2026-12-06.md|43953a92cc89825a|| H21 | low in production, medium in staging | The x-admin-key path took the admin role from the `x-admin-actor-role` re
+1|1|docs/COVERAGE_2026-12-06.md|450b52345c58ac4b|| F1 | low-medium, buyer money | `POST /api/paid-media/unlock` charges the price stored on the seller's protected docume
+2|2|docs/COVERAGE_2026-12-06.md|46fc8a2b0ca7a811|| C5 | none | Runtime `CAMERA` / `RECORD_AUDIO` are requested before use (``, ``), so the declared call permissions have
+1|1|docs/COVERAGE_2026-12-06.md|47ef57f7f160754a|| C1 | none, Play | `targetSdk = 36`, `compileSdk 36.1`, `minSdk 24` (``), so the Play target-API requirement is met | v
+3|3|docs/COVERAGE_2026-12-06.md|4d0170144fecea61|| F2 | none | `POST /api/wallet/spend` and `/gift`: price comes from the server (`resolveClientSpendPrice` at ``, `_reso
+1|1|docs/COVERAGE_2026-12-06.md|6699ad8d226bc37e|| H78 | medium, user-visible | The stream chat pill drew "Lv.7" on every message because no message payload ever carried
+3|3|docs/COVERAGE_2026-12-06.md|6eabb0aeda2e53d3|| E2 | none | `` and ``: a coin pack tap goes only to Play billing with the signed-in uid; the client sends no amount an
+2|2|docs/COVERAGE_2026-12-06.md|73234e7b87333ab7|| D1 | low-medium, money | Hang-up from the ongoing-call notification goes through a static callback set by the view mod
+2|2|docs/COVERAGE_2026-12-06.md|79f32c5d99cf201a|| H91a | high, user-visible trust claim | The gold **VIP** chip in stream chat is painted from the message's `isGift` fi
+1|1|docs/COVERAGE_2026-12-06.md|991646e4d9c148bc|| E3 | none, honest limit | `CallGovernanceManager.kt` READ end to end (941 lines at read time, 959 after this audit's H
+1|1|docs/COVERAGE_2026-12-06.md|9e5551af93a8f626|| C6 | low, clarity | `` computes an `estimatedCost` on the device from a rate in the governance config, and sums it for
+1|1|docs/COVERAGE_2026-12-06.md|b1ea8f5014e870f0|| E1 | low, display | `,575` falls back to the server's `priceUsd` text when Play has not returned a localized price. Th
+1|1|docs/COVERAGE_2026-12-06.md|b832d9dcb8cfb37e|| C3 | submission step | `USE_FULL_SCREEN_INTENT` is declared with no `maxSdkVersion` (``). Since Android 14 Play grants
+7|7|docs/COVERAGE_2026-12-06.md|b90f1b5f5dfbdf34|| C4 | none, security | The backend base URL is rejected unless it starts with `https://` outside debug builds, at all s
+3|3|docs/COVERAGE_2026-12-06.md|d1eaea434e17a6a1|| C7 | medium, cost control | The monthly call budget and the per-user daily and monthly minute limits are computed from
+6|6|docs/COVERAGE_2026-12-06.md|e2b69a7199ddd04a|| G1 | none | `playBillingVerifier.js` READ in full. Coins credited come from the server catalog (`SERVER_COIN_CATALOG`)
+1|1|docs/COVERAGE_2026-12-06.md|ed01f3676cef3bc8|| H91b | high, money | A gift chat line is authored by the client. `` calls `repository.sendGift(...)` and, on success, 
+3|3|docs/COVERAGE_2026-12-06.md|fc3880cbc24a2f4e|| H1 | medium, cap | The monthly video cap was compared against `totalVideoMinutes`, which sums every call record ever, 
+1|1|docs/DEPLOY_RUNBOOK.md|0015612f890947ab|- The Android release build reads its API address from a file in the repo, so plan to set it before the build you instal
+1|1|docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|### 1a. Required in production (``)
+1|1|docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (``) |
+1|1|docs/DEPLOY_RUNBOOK.md|16608b1693919a66|Off by default. With it on, a token minted before a sign-out is refused with `401 TOKEN_REVOKED`. The app already reads 
+3|3|docs/DEPLOY_RUNBOOK.md|1c83dd8555035f54|`FINANCE_ADMIN`, not `SUPER_ADMIN`, is the role to give it. `SUPER_ADMIN` holds every permission except `PAYOUTS_IBAN_RE
+2|2|docs/DEPLOY_RUNBOOK.md|2283962533a12ed0|- the FINANCE_ADMIN approves it (`POST /api/admin/payouts/<id>/review`, `{"decision":"APPROVED"}`, `200`), then tries to
+2|2|docs/DEPLOY_RUNBOOK.md|2372bae9bb6af64d|- the other admin's token marks the same request `PAID` and gets `200`. One person cannot approve and pay the same reque
+1|1|docs/DEPLOY_RUNBOOK.md|237a9861b43e5d1d|One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or
+4|4|docs/DEPLOY_RUNBOOK.md|2f3737745974561d|4. Verify three things with that account's own token, in this order. The second and third both need a request that exist
+1|1|docs/DEPLOY_RUNBOOK.md|30563e9a326fb835|- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value ca
+1|1|docs/DEPLOY_RUNBOOK.md|45034f00aca1a37f|| `FIREBASE_PROJECT_ID` | Must match the Android app's Firebase project | Placeholder values rejected (``) |
+1|1|docs/DEPLOY_RUNBOOK.md|47e2bd7d4888b9a5|### 1b. Must stay off in production (`validateProductionEnv`, ``)
+1|1|docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|What this does not give you: a guard on the last admin. Nothing stops the two admins from demoting each other, and re-ru
+1|1|docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|| `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (``) |
+1|1|docs/DEPLOY_RUNBOOK.md|5348344c8a1628bb|- it can reveal an account number: `POST /api/admin/payouts/<request-id>/reveal-iban` answers `200`. That route needs a 
+2|2|docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|The two-person rule on payouts refuses a request its own owner reviews (`403 SELF_APPROVAL_FORBIDDEN`, `` memory and `` 
+2|2|docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|The app does not take a server address at runtime. `` (`dotEnvFile`) reads the repo-root `.env` at configure time and ``
+1|1|docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|- **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (``).
+1|1|docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|`SELF_APPROVAL_FORBIDDEN` (``) is a different rule - it refuses a reviewer who owns the request - and it fires on a sing
+3|3|docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (``), called at startu
+1|1|docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (``) |
+2|2|docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|**The app calls the route as of this release.** Before it, nothing under `app/` posted to `/api/auth/logout`: the sign-o
+4|4|docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|- Chat-media moderation: `CHAT_MEDIA_MODERATION_ENABLED` (false). Turning it on needs a provider key or the process refu
+4|4|docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|- it must be **more than 24 hours old**. Every request is stamped `earliestReviewAtMs = now + payoutHoldMs` (``, `PAYOUT
+1|1|docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (``) |
+4|3|docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `co
+1|1|docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state
+1|1|docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|``), so a retry, a double timer or a second instance cannot bill the same minute
+1|1|docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|serial loop on the main thread (``). At 1,000 calls that is ~250 charges in one burst
+1|1|docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|| Match queue, active matches, user's active match | `` | A waiting user and the matching instance differ | Seconds to m
+1|1|docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|| Live streams (`streamId -> stream`) | `` | Viewer on instance B must see a stream started on A | Minutes |
+2|2|docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|| Rate limits (global IP, authed IP, per user, money, strict money) | ``, `` | Each instance would give every caller a f
+1|1|docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|Today a 15 s `setInterval` (``) calls `billActiveCallMinutes`, which asks
+1|1|docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|| Call records (`callId -> call`) | `` `this.calls` | A call's webhook can land on any instance | Minutes |
+1|1|docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|stay per process (``). This document says exactly what has to leave the process, what
+1|1|docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|| Push dedupe and chat windows | `` | Two instances each send the same notification | 5 min |
+1|1|docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|- The "Run a single instance" warning at `` becomes: with `STATE_STORE=redis` the
+1|1|docs/FINDINGS_INDEX.md|003ac7093faafa99|| H50 | MEDIUM | submitting the top-bar search only switches to the Live tab and clears the query; the query is never pa
+6|3|docs/FINDINGS_INDEX.md|038644d749fadbb9|| H146 | MEDIUM | a gender filter the buyer paid for is skipped when the partner never declared a gender: `calculateMatc
+7|5|docs/FINDINGS_INDEX.md|03b9f234c6d0be57|| H161 | MEDIUM | `` `agency_err_min` hardcodes a 500-coin withdrawal floor while `minPayoutCoins` is published, so the 
+1|1|docs/FINDINGS_INDEX.md|03c36632f6f89b63|| H35 | MEDIUM | the drag handler advances `lastRequestedStage = stage` before the charge is known to have succeeded. If
+2|2|docs/FINDINGS_INDEX.md|03ccfbec25a2841d|| H228 | HIGH | the screen half of H226: a viewer whose credential expired sat on "Connecting to host..." for ever becau
+7|7|docs/FINDINGS_INDEX.md|0477757c16db5789|| H150 | LOW | an operator action is recorded in the audit log with words the operator did not write: when the reason bo
+1|1|docs/FINDINGS_INDEX.md|08b524560c5fb2fe|| H79 | MEDIUM | ConnectingStatusBanner shows `"${latencyMs}ms ⚡"` with latencyMs defaulting to 24, and cycles three pha
+2|2|docs/FINDINGS_INDEX.md|0e162a9ab08c0b84|| H226 | HIGH | a viewer whose credential expired sat on "Connecting to host..." for ever: the engine exposed `isConnect
+2|2|docs/FINDINGS_INDEX.md|11a51d01c0f1d3b3|| H116 | MEDIUM | `UserProfile.agencyLevelText()` falls back to a badge when the profile has no agency level: R.string.r
+1|1|docs/FINDINGS_INDEX.md|127a7dfacdb5864d|| H105 | MEDIUM | the VideoSink stores the incoming VideoFrame in an AtomicReference and the loop reads it up to 45 seco
+1|1|docs/FINDINGS_INDEX.md|13ec3926bec5a372|| H99 | LOW | the follow button on the host chip is labelled stringResource(R.string.livestream_resume) = "متابعة" - "re
+2|1|docs/FINDINGS_INDEX.md|152170e879c7c803|| H114 | LOW | preWarmReviewInfo is a process-wide static fetched once at init and consumed once; Play's ReviewInfo is t
+2|1|docs/FINDINGS_INDEX.md|15341115d287ecc3|| H70 | LOW | `setEnableInternalTracer(true)` is on in every build, and `Log.d(TAG, "New ICE candidate: ${it.sdp}")` wri
+1|1|docs/FINDINGS_INDEX.md|17aec1bc505f473d|| H108 | MEDIUM | the chat notification puts the full message text in the notification, with BigTextStyle and setDefault
+2|2|docs/FINDINGS_INDEX.md|1902fe5bb059ce0d|| H76 | HIGH | `stream.previewBadge.ifBlank { "💎 بث معتمد" }` - when the server sends no preview badge, the client inve
+4|4|docs/FINDINGS_INDEX.md|19cb44e2ea7877c3|| H218 | HIGH | the delivery step handed the buyer whatever bytes the seller had uploaded: `copyTo` moved the object to 
+2|2|docs/FINDINGS_INDEX.md|1ad4d0c4bfc4ba35|| H49 | MEDIUM | `completedMissionsCount = completedMissionsClaimCount.coerceAtLeast(1)` passes at least 1 to RateUsDial
+1|1|docs/FINDINGS_INDEX.md|1cab4f3eb713f04f|| H235 | MEDIUM | the middleware still attached a role to the request identity: `authenticateRequest` resolved `configur
+4|4|docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|| H42 | HIGH | `paymentRefInput.ifBlank { "PAY-${System.currentTimeMillis()}" }` - if the admin has not typed a wire ref
+1|1|docs/FINDINGS_INDEX.md|202f705b05297a1d|| H78 | MEDIUM | the chat pill renders `if (message.isGift) "VIP" else "Lv.7"`. Every ordinary chat message therefore ca
+24|18|docs/FINDINGS_INDEX.md|21259827a61cf14e|| H239 | LOW | five display-only defaults fill a missing value with the benign-looking one, so a reader is told somethin
+7|7|docs/FINDINGS_INDEX.md|22b5ae5836f690e2|| H98 | LOW | the sound plays from LaunchedEffect(soundName) and the trails/particles are remembered on gift.id. Sending
+1|1|docs/FINDINGS_INDEX.md|23953f12851e9136|| H89 | MEDIUM | country selection is computed inside an awaitPointerEventScope loop that runs on every pointer event wh
+4|4|docs/FINDINGS_INDEX.md|283da30fcf462ad1|| H236 | MEDIUM | the badge admin list threw away the verification flag: `listBadgeUsers` has returned `phoneVerified` a
+3|3|docs/FINDINGS_INDEX.md|2b1e665be438d9df|| H44 | MEDIUM | when the role allows no section at all, selectedSection falls back to AUDIT_LOGS, the LaunchedEffect on
+5|3|docs/FINDINGS_INDEX.md|2c704389fab8b850|| H159 | MEDIUM | the country-filter surcharge has three definitions, and they agree only because all three are 2: `` ch
+3|3|docs/FINDINGS_INDEX.md|3217635a251ffa76|| H164 | LOW | a refund request waiting for a reviewer reached the buyer as a bare sentence: the ledger returns `status`
+2|1|docs/FINDINGS_INDEX.md|3278df0a822c2889|| H72 | LOW | LOW. : getAllTransactions() has no limit and the table is never pruned except clearAll(), so a long-lived 
+9|7|docs/FINDINGS_INDEX.md|33753d7db46145c7|| H131 | LOW | the five highlight tags are Arabic literals that are also the values stored with a highlight, so the chip
+3|2|docs/FINDINGS_INDEX.md|34116c3cb2293695|| H58 | LOW | LOW, i18n. Hardcoded strings in a 10-language app: ("Preferences & App Settings"); | `` | fixed, PR #441 e
+4|4|docs/FINDINGS_INDEX.md|3b028f90c17df55e|| H135 | MEDIUM | the payout path ignores the economy config it publishes: `createPayoutRequest` floors the amount at th
+2|1|docs/FINDINGS_INDEX.md|3d76f350a5c5c88c|| H73 | LOW | LOW, privacy at rest. : the queued write payload is a plain TEXT column, so report text, chat ids and what
+1|1|docs/FINDINGS_INDEX.md|3ea7da339e3fba5c|| H176 | MEDIUM | a retention scrub whose collection-group query failed reported the same summary as a scrub that found 
+2|2|docs/FINDINGS_INDEX.md|40b7af57fd96cc9c|| H113 | LOW | the +18 gate is entirely client-side. evaluateDob is well built (non-lenient calendar catches 31 February
+2|2|docs/FINDINGS_INDEX.md|41569f41ce214a3d|| H103 | MEDIUM | hashSecret uses PBKDF2-HMAC-SHA256 at 31,000 iterations, and the hashing happens on the client. 31k is
+1|1|docs/FINDINGS_INDEX.md|417217a152661038|| H94 | LOW | status: MyBadgeStatusDto? is nullable, and when it is null the widget renders level "—" with 0:00 broadcas
+2|2|docs/FINDINGS_INDEX.md|46039d2ca1a190e6|| H95 | LOW | nothing is cached. The card waits initCacheDelayMillis (350ms by default) and then shows an ambient gradie
+6|5|docs/FINDINGS_INDEX.md|461b31ffe9002244|| H216 | MEDIUM | an unrecognised `profileVisibility` is unsettled on both sides, and today the two sides agree only by 
+1|1|docs/FINDINGS_INDEX.md|48e59b14525f29a5|| H52 | MEDIUM | the "profile completion %" is computed on the device from arbitrary weights (avatar 15, name 15, bio 20
+6|6|docs/FINDINGS_INDEX.md|4cd120b493e5221a|| H149 | LOW | a modifier carries two `testTag` calls, so one of the two names is unreachable and a test written against
+6|5|docs/FINDINGS_INDEX.md|4d54ca37c212b241|| H38 | LOW | `ui/screens/AgenciesScreen.kt` (the commission-ratio modal): the modal labelled as the platform commission
+5|5|docs/FINDINGS_INDEX.md|4d84333a2740568c|| H242 | LOW | the payout path closes per account, not by a flag: `POST /api/payouts/request` refuses an account whose c
+1|1|docs/FINDINGS_INDEX.md|4e4d358c6a83ffa7|| H68 | MEDIUM | the full text of a private chat message is sent to a generative model (Firebase AI Logic / Gemini) with
+2|2|docs/FINDINGS_INDEX.md|4eb13d77715670e7|| H41 | HIGH | MainActivity is the exported launcher activity, and handleCallIntent() takes EXTRA_CALL_ANSWER, EXTRA_CAL
+2|2|docs/FINDINGS_INDEX.md|4f00d8b6c9a35296|| H66 | MEDIUM | a missing call_id becomes "call_${System.currentTimeMillis()}", a missing room_name becomes "ayer_1on1_
+3|2|docs/FINDINGS_INDEX.md|510ea85f601089fe|| H71 | MEDIUM | the local Room copy of the profile carries the money fields and exposes queries that mint or move them 
+6|3|docs/FINDINGS_INDEX.md|54b6710e4ccc3850|| H243 | MEDIUM | a call could keep its row and never get a telemetry record, and no repeat could repair it: the duplica
+2|2|docs/FINDINGS_INDEX.md|558419a1dff54cfb|| H175 | MEDIUM | the index guard read three retention files and nothing else, so a collection-group query anywhere else
+2|1|docs/FINDINGS_INDEX.md|575e15646a8c4d85|| H40 | LOW | LOW, user-visible. . `remember { mutableStateOf(liveStreams.firstOrNull()) }` is not keyed on the list, so
+2|2|docs/FINDINGS_INDEX.md|5abd2de38f6df8d0|| H168 | HIGH | confirming a moderation violation on a paid chat image refunded every buyer from the same request that r
+7|7|docs/FINDINGS_INDEX.md|5af5916032164769|| H241 | LOW | a deletion can stop half-finished and stay that way on one warn line: a queued purge row that fails `MAX_
+1|1|docs/FINDINGS_INDEX.md|5b429d2a5321379f|| H110 | LOW | sendSystemNotification takes `coinsBadge: String?` and never uses it - callers passing a coin amount get 
+6|6|docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|| H217 | HIGH | the chat-image gate is complete and unreachable, so the record overstated the control: the clearance mac
+2|1|docs/FINDINGS_INDEX.md|5c355adcd41088dc|| H130 | LOW | LOW, i18n. renders the button that opens the call admin dashboard with a hardcoded English label, `"Call 
+2|1|docs/FINDINGS_INDEX.md|5cf97404ac5b06e9|| H45 | MEDIUM | `commissionInput.toIntOrNull()?.coerceIn(5, 50) ?: 20`. Clearing the field, or typing something the dig
+2|2|docs/FINDINGS_INDEX.md|5efd7d5a09d5cdd0|| H39 | LOW | LOW, fabricated defaults in DTOs. data/remote/BackendPlatformApi.kt: MatchPartnerDto.age = 21 and countryC
+1|1|docs/FINDINGS_INDEX.md|623c5c8574554970|| H107 | MEDIUM | for a remote voice note (an https URL, which is now the normal case after Storage upload) the player i
+1|1|docs/FINDINGS_INDEX.md|6312ec0713e41f04|| H197 | MEDIUM | `PaidVideoBubble` kept the buyer's paid-stage count in a `remember` with no key, so the count outlived
+4|4|docs/FINDINGS_INDEX.md|63a416ebfdef982f|| H147 | LOW | the call duration cap uses 0 to mean "no cap" and to mean "unlimited", so the setting that reads as safet
+2|2|docs/FINDINGS_INDEX.md|656441bdb39d2165|| H109 | LOW | the notification id is `("chat_$senderName".hashCode())`, keyed on the sender's display name. Two differe
+1|1|docs/FINDINGS_INDEX.md|65878e68848dfa59|| H53 | MEDIUM | the security card always renders a green "account protected" badge and an "active session" pill, and sh
+2|2|docs/FINDINGS_INDEX.md|681419deac0f478e|| H48 | MEDIUM | suspend, ban and reactivate all act on a raw UID typed into a text field, with no lookup, no display of
+4|3|docs/FINDINGS_INDEX.md|68d7fb851e60c586|| H29 | HIGH | the USD equivalent of the withdrawable balance is computed as `withdrawableCoins / 250.0`, a hardcoded 25
+3|3|docs/FINDINGS_INDEX.md|6a26599396a9d51f|| H132 | LOW | LOW, misleading control. `ui/screens/AgenciesScreen.kt` (the economy-config modal): the modal that writes
+2|2|docs/FINDINGS_INDEX.md|6a9956078021f2ff|| H143 | MEDIUM | CI builds the backend image and never starts it, so an image that builds but cannot run passes the job
+23|17|docs/FINDINGS_INDEX.md|6b071508b56d9ced|| H233 | MEDIUM | the moderation sample route takes a caller-named sample type and a streamless sample, so any signed-in
+1|1|docs/FINDINGS_INDEX.md|6b5bf71cc56fa401|| H25 | HIGH | the deck takes one `matchCost` int and renders it only on the VIDEO pill. The voice-match card hardcodes 
+3|2|docs/FINDINGS_INDEX.md|6b6407e55a710a22|| H61 | LOW | LOW, crash. : `val notif = res.getOrNull()!!` on a Result that can be success with a null body - an NPE in
+1|1|docs/FINDINGS_INDEX.md|6fb9162097b17b17|| H65 | MEDIUM | `val rewardCoins = data["reward_coins"]?.toIntOrNull() ?: 50` - when the push does not carry the amount
+1|1|docs/FINDINGS_INDEX.md|72b11b9926e62118|| H57 | MEDIUM | the profile QR and the copyable profile link are built as `https://ayer.app/u/${userProfile.id}`, a har
+9|9|docs/FINDINGS_INDEX.md|760906476b011648|| H138 | MEDIUM | the settlement hold that gates every payout was an env setting resolved once at startup, and the `payo
+4|3|docs/FINDINGS_INDEX.md|769b1a93235aeb58|| H86 | MEDIUM | `val streamShareUrl = "https://ayer.app/live/${stream.id}"` - the share target is assembled on the clie
+2|2|docs/FINDINGS_INDEX.md|78221885df20fc98|| H30 | MEDIUM | the admin "add agency stream" dialog builds a LiveStreamRoom entirely on the client - id "agency_admin_
+1|1|docs/FINDINGS_INDEX.md|78e3316832dec798|| H183 | LOW | the index guard read only single-quoted literals and decided a pair was a subcollection read by looking a
+1|1|docs/FINDINGS_INDEX.md|798a8e992c8fab25|| H97 | LOW | the delta popup is shown, then `delay(1200)` then hidden, inside LaunchedEffect(baseCount). A second count
+2|2|docs/FINDINGS_INDEX.md|7bfc9b7b7415197b|| H54 | MEDIUM | five of the six report reasons are sent to the server as the localized display label ("سلوك غير لائق", 
+2|2|docs/FINDINGS_INDEX.md|7c97c18c1e141cfb|| H93 | LOW | AgeVerifiedBadge() takes no parameters and always renders the green "verified adult" chip. Correctness dep
+5|4|docs/FINDINGS_INDEX.md|7ee37938e1752f30|| H238 | LOW | a streamless `CHAT_TEXT` sample skips the interval pacing: the pacing is keyed on `sampleStream.id` (``),
+8|8|docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|| H231 | LOW | a cancelled token fetch is swallowed and answered as a signed-out one: `firebaseIdToken()` catches `Throw
+6|6|docs/FINDINGS_INDEX.md|87015e2dea57dc3b|| H240 | LOW | the three replace-concurrency tests forced their interleaving with a 200 ms sleep rather than a lock wait
+1|1|docs/FINDINGS_INDEX.md|8893a46cb5b231de|| H127 | LOW | the offline write queue's payload was a plain TEXT column, so report text and chat ids sat readable in th
+1|1|docs/FINDINGS_INDEX.md|89faa8e9cf5b1829|| H74 | LOW | LOW, user-visible. `WebRTCManager.kt` lines 530-545: when native WebRTC did not initialise, switchCamera t
+2|2|docs/FINDINGS_INDEX.md|8d05a6e1894c1c51|| H139 | LOW | `GET /api/admin/call-telemetry/summary` was the one admin route with no `assertAdminPermission`: the oute
+9|9|docs/FINDINGS_INDEX.md|8e31d244664749be|| H28 | HIGH | the sub-agent card shows the agent's commission as `(item.monthlyRevenueCoins * commissionPercent) / 100`
+1|1|docs/FINDINGS_INDEX.md|8fd775b76c67e1d0|| H177 | HIGH | the email half of #749 wiped the stored address: `_ensureUserTx`'s ON CONFLICT CASE had no empty guard o
+3|3|docs/FINDINGS_INDEX.md|90311129935da81b|| H165 | HIGH | the daily moderation sample cap is one number for the whole day and nothing measured who spent it, while
+1|1|docs/FINDINGS_INDEX.md|90cfd5887eb26da9|| H111 | LOW | `content.trim().ifBlank { "https://ayer.app" }` - a blank input silently produces a valid, scannable QR c
+2|2|docs/FINDINGS_INDEX.md|921c62dbf7813885|| H69 | MEDIUM | the ICE server list is five Google STUN servers and no TURN. Peer-to-peer media then fails whenever eit
+8|8|docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|| H244 | HIGH | a paid video was broken in both directions while chat-media moderation was on. One handler gates every p
+4|4|docs/FINDINGS_INDEX.md|94a050c1e4e195ac|| H140 | HIGH | an agency manager could re-price any host, or themselves: `POST /api/admin/users/:uid/roles` asked only 
+4|4|docs/FINDINGS_INDEX.md|94e64c6e72141873|| H142 | MEDIUM | the backend job's Docker build step was gated on `if: github.runner_environment == 'github-hosted'`. `
+3|3|docs/FINDINGS_INDEX.md|95add1a8bcabe22e|| H221 | HIGH | a PNG on the paid path was charged for and then refused: `storage.rules` accepted `image/.*` at the `pai
+3|2|docs/FINDINGS_INDEX.md|95ff49d0aa9f4744|| H85 | MEDIUM | coin amounts render as "+${amountCoins} 💎". Everywhere else in the app coins are 🪙 ("1🪙 سريع", gift 
+2|2|docs/FINDINGS_INDEX.md|96bf59ca3c616d6a|| H51 | MEDIUM | sendFriendRequest sends a name and country the sender typed, defaulting to "unknown user" and "world", 
+1|1|docs/FINDINGS_INDEX.md|984dffabce9c8370|| H83 | MEDIUM | selectedReason defaults to reportReasons[0], and child safety is deliberately first because the backend
+3|2|docs/FINDINGS_INDEX.md|998a3517cf5ae2a4|| H145 | HIGH | the ledger's own conservation verifier was called only from tests: `reconcileLedgerSnapshot` checks ever
+1|1|docs/FINDINGS_INDEX.md|9cb02e14867a3d33|| H55 | MEDIUM | every activity row is built with `viewsCount = 0, likesCount = 0`, and the row renders the views count 
+5|5|docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|| H210 | HIGH | the age-verification rule read `underageLocked` with a default of `false`, so a user document without th
+2|1|docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|| H62 | LOW | LOW, money display. The payout confirmation notice hardcoded `amountCoins / 250.0` (same defect as H29), a
+2|2|docs/FINDINGS_INDEX.md|a111c86619b939a7|| H153 | MEDIUM | the highlight dialog reports a publication that never happens: `CreateNewHighlightDialog` collects a t
+5|3|docs/FINDINGS_INDEX.md|a1919410cb610d6f|| H34 | MEDIUM | `playable = ... message.mediaUri!!.contains("delivered_paid")` - entitlement is decided by a substring 
+19|15|docs/FINDINGS_INDEX.md|a201571b31b34dee|| H234 | LOW | a cancelled token fetch on the two rejoin paths is swallowed and answered as a refusal: `CallReconnectSou
+8|8|docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|| H56 | MEDIUM | two things. (a) The terms and privacy checkboxes start checked whenever the profile carries any previou
+7|7|docs/FINDINGS_INDEX.md|a5b7e31391849bcc|| H137 | MEDIUM | a banned or suspended account keeps collecting gift earnings, and a block between two users is never c
+5|4|docs/FINDINGS_INDEX.md|a8a804e93b63949c|| H27 | HIGH | `withdrawableCoins = userProfile.subAgentsEarningsCoins + userProfile.hostEarningsCoins`. BackendWalletDt
+2|2|docs/FINDINGS_INDEX.md|a8e74262e19d1802|| H101 | LOW | streamId and streamTitle are parameters of the dialog and neither is referenced in the body (only hostNam
+1|1|docs/FINDINGS_INDEX.md|a9cd246d0ca3ee61|| H81 | MEDIUM | blocking is keyed on the display string. blockedUsers and activeViewers are List<String>/Set<String> of
+1|1|docs/FINDINGS_INDEX.md|a9e229ea0f933130|| H46 | MEDIUM | `(hoursInputs[level] ?: "0").toLongOrNull() ?: 0L` and the same for views. Clearing one box writes a th
+7|6|docs/FINDINGS_INDEX.md|aa1b9a089acf29e6|| H60 | LOW | LOW, fail-open. : `userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"` and `underageLocked != true`. A p
+19|19|docs/FINDINGS_INDEX.md|aab8b0da81065285|| H232 | HIGH | the ledger could not say an account was deleted: `users.status` is CHECK (ACTIVE, SUSPENDED, BANNED) and
+9|9|docs/FINDINGS_INDEX.md|ab1ab4775024da3e|| H178 | HIGH | `POST /api/payouts/request` carried no idempotency key, and the client's OkHttp inherited OkHttp's own d
+1|1|docs/FINDINGS_INDEX.md|abdad982632979b0|| H90 | MEDIUM | with enableGestures = true (the default), clicks are detected from `onDragEnd` when totalDragDistance <
+3|3|docs/FINDINGS_INDEX.md|ac3cefa197a05455|| H63 | MEDIUM | startStreamModerationSampling waits up to 20s for the host's local video track and then `?: return@laun
+1|1|docs/FINDINGS_INDEX.md|b29d75addaa2c0d1|| H201 | LOW | A storage rule that proves a chat is real must not read a chat or message document: a message document is
+2|1|docs/FINDINGS_INDEX.md|b379dffcbdda862e|| H36 | LOW | LOW, user-visible, i18n. Hardcoded strings that bypass the 10-language resources: ("تم حذف هذا المحتوى بوا
+2|2|docs/FINDINGS_INDEX.md|b5105f62894e5635|| H115 | LOW | picked photos are compressed to a base64 data URI up to 175 KB and (per StorageMediaHelper's own comment)
+3|3|docs/FINDINGS_INDEX.md|b74ad81eb1198d23|| H219 | MEDIUM | a chat message document can carry a `mediaUri` with no price, no `protected` document and no delivery 
+7|7|docs/FINDINGS_INDEX.md|b8b9333178eb60a7|| H152 | MEDIUM | the paid-video listing price is validated only by the Firestore rule, which cannot read the backend's 
+1|1|docs/FINDINGS_INDEX.md|bb51cf97fa685462|| H88 | MEDIUM | two different matching rules for the same category. The chip count uses `it.category.equals(alias, igno
+1|1|docs/FINDINGS_INDEX.md|be4243e93c99370f|| H106 | MEDIUM | the app now sends a JPEG of the broadcaster's live camera to the backend every 45 seconds. Nothing in 
+2|2|docs/FINDINGS_INDEX.md|bf96470f2fa4a08d|| H96 | LOW | tapping a language calls onLanguageSelected immediately and the Apply button calls it again on the same va
+2|1|docs/FINDINGS_INDEX.md|c7aab7b2b69799bb|| H37 | LOW | LOW, user-visible, invented status. shows a "VIP Agent" badge to every agency user; nothing computes it. u
+4|4|docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|| H31 | MEDIUM | `val p = (priceStr.toIntOrNull() ?: 50).coerceAtLeast(1)`. Emptying the price field and tapping send se
+5|4|docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|| H194 | HIGH | `POST /api/paid-media/refund` answered a repeat of a refund that had already paid out with a refusal - `
+1|1|docs/FINDINGS_INDEX.md|ccf785af4dd978b7|| H43 | HIGH | `val effectiveRole = if (adminRole in AdminRoleScopes.ASSIGNABLE_ROLES) adminRole else AdminRoleScopes.SU
+1|1|docs/FINDINGS_INDEX.md|cd0a414372e8df86|| H129 | MEDIUM | the report dialog's bridge to `viewModel.submitStreamReport` waits under `withTimeoutOrNull(15_000L)` 
+3|2|docs/FINDINGS_INDEX.md|d207c330e213c44e|| H157 | MEDIUM | the call-recovery documentation described staged recovery the code did not perform, and credited a cir
+1|1|docs/FINDINGS_INDEX.md|d27e29c315e44c26|| H87 | MEDIUM | this component is documented as the background for the login and registration screens and it renders fu
+2|2|docs/FINDINGS_INDEX.md|d39daf3119fe6a43|| H77 | MEDIUM | LiveStreamBasicLayout ships invented defaults that render as real data: streamTitle "بث مباشر تعارف وتو
+1|1|docs/FINDINGS_INDEX.md|d7f675e95f560c18|| H82 | MEDIUM | the reason list pairs a label with a value, and only child safety uses a stable token (ReportReasons.CH
+1|1|docs/FINDINGS_INDEX.md|d8ef3d74ba85683d|| H84 | MEDIUM | the corner widget that shows the user their own account always draws R.drawable.img_user_avatar (a bund
+1|1|docs/FINDINGS_INDEX.md|da00dd82d0c0b2d1|| H213 | HIGH | an unrecognised DM permission was open in the app while the rule closed it: `evaluateDirectMessageGate` 
+1|1|docs/FINDINGS_INDEX.md|dac35c82ecb78cbe|| H156 | LOW | the direct peer-to-peer path is unreachable in production: `WebRTCManager`'s `createPeerConnection`, `cre
+1|1|docs/FINDINGS_INDEX.md|dbcb8cf06a760aab|| H26 | HIGH | a locked paid image is loaded for real with AsyncImage and hidden only by `Modifier.blur(22.dp)`. Two pro
+1|1|docs/FINDINGS_INDEX.md|dc65aa8ba77914db|| H32 | MEDIUM | the video picker button promises "اختر فيديو (4 إلى 30 ثانية)" and nothing in the dialog or its send pa
+8|5|docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|| H155 | MEDIUM | the client derives a money ceiling from a config field the server does not enforce: the commission cei
+4|2|docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|| H160 | MEDIUM | `` `wallet_daily_bonus_title` hardcodes "(+10 نقاط)" while the server publishes `dailyBonusCoins` (``)
+1|1|docs/FINDINGS_INDEX.md|e14d11e65c36973f|| H102 | HIGH | resolveWebClientId() looks the Google client id up by name - `context.resources.getIdentifier("default_w
+5|4|docs/FINDINGS_INDEX.md|e2ac68312668dd58|| H47 | MEDIUM | `req.ibanMasked.ifBlank { req.ibanOrAccount }` - when the server has not produced a mask, the admin scr
+1|1|docs/FINDINGS_INDEX.md|e32c57786afec5a2|| H121 | HIGH | a push is addressed to one account, but the payload never named it: `sendToUser` sent `{ ...data, type }
+10|9|docs/FINDINGS_INDEX.md|e547e5419db992a0|| H214 | LOW | the gift debit is one guarded UPDATE (`points_balance >= $1 AND free_coins_remaining >= $3`), and the cod
+2|1|docs/FINDINGS_INDEX.md|e58def26b9fab473|| H33 | MEDIUM | the per-stage price the buyer sees is computed on the device, `Math.round(price * s / 4f)` differences,
+2|2|docs/FINDINGS_INDEX.md|e90a375c1884e1cf|| H67 | MEDIUM | `resolveCatalog(serverGifts, bundled)` returns the bundled list whenever the server list is empty or ev
+2|1|docs/FINDINGS_INDEX.md|ec2598e75f7424e2|| H141 | LOW | the sheet's null-link path has no automated regression guard. H86's fix is real and verified by reading t
+5|5|docs/FINDINGS_INDEX.md|ecc4e34824bdadd0|| H154 | LOW | the call-prewarm endpoint answers 200 with three explicit nulls by design when its flag is off, and no Ko
+1|1|docs/FINDINGS_INDEX.md|f0d9c811cbaf8cd3|| H91 | MEDIUM | the VIP sticker set is bundled in the client with hardcoded badges ("VIP", "SUPER", "TOP 1", "EXCLUSIVE
+4|4|docs/FINDINGS_INDEX.md|f157472817b6aaf1|| H163 | MEDIUM | a refund that paid out while the paid copy could not be withdrawn told the buyer only that the coins w
+2|2|docs/FINDINGS_INDEX.md|f2dd4f801c65abd7|| H100 | LOW | LiveStreamGlobeBackground accepts backgroundStreams and onSelectStream and never uses either, so a caller
+2|1|docs/FINDINGS_INDEX.md|f58c7c378fa23c95|| H59 | LOW | LOW, user-visible gap. : FriendCard accepts `onUnfriend` and never renders a control for it, so there is n
+17|14|docs/FINDINGS_INDEX.md|f8dd0da493786e2b|| H158 | MEDIUM | the app prices things the server also prices, from bundled constants, so a screen can show a price the
+1|1|docs/FINDINGS_INDEX.md|fb0db0e62b9b74a4|| H92 | LOW | rating is preselected at 5 and completedMissionsCount defaults to 3. A user can press submit without choos
+4|4|docs/FINDINGS_INDEX.md|fb2ea531343b0915|| H136 | MEDIUM | the two stores disagree on the daily free-coin cap and a routine admin save moves it: the Postgres `ec
+1|1|docs/FINDINGS_INDEX.md|fb7b5dfa6bf7dd8c|| H80 | MEDIUM | the sheet's bottom panel is a fixed "نظام الحماية الفوري نشط" card whose description says every comment
+1|1|docs/FINDINGS_INDEX.md|fc1af904fe0fb2bf|| H75 | HIGH | the submit button sets isSubmittedSuccess = true on the same line it fires onSubmitReport, and isSubmitti
+4|3|docs/FINDINGS_INDEX.md|fe542de7ef2c456a|| H112 | LOW | when a token cannot be fetched within 4 seconds (or Firebase is not initialised), the request proceeds wi
+2|1|docs/FINDINGS_INDEX.md|ff1e2b22dc75137f|| H134 | MEDIUM | MEDIUM. : the role-assignment save button sent `commissionInput.toIntOrNull()?.coerceIn(5, 50) ?: 20`,
+1|1|docs/FINDINGS_INDEX.md|ff38378bc090ac78|| H104 | MEDIUM | the code documents that private chat media lives under private_chats/{chatId}/{uid}/{messageId}.{ext} 
+1|1|docs/KNOWN-ISSUES.md|c8acf515036d2e3c|| H91 | the VIP sticker set carries no client-authored tier label and is offered only when the caller passes an active s
+1|1|docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|The answers above are written for an app that allows users to share images and video in private chat, and the store list
+3|3|docs/legal/data-safety-answer-sheet.md|003677a9060030d1|| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like t
+1|1|docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|| Account creation | Google sign-in through Firebase Authentication | no other method exists: `` (`signInWithCredential`
+1|1|docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording f
+1|1|docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database (
+1|1|docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|- **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile fiel
+6|6|docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|1. **Which moderation provider does production run, and what do its terms say?** The code implements three named provide
+4|4|docs/legal/data-safety-answer-sheet.md|9bcbdaf92bc12560|- **User-generated content**: yes. Report and block exist in the app (`` and ``), moderators act on reports (``), and li
+1|1|docs/legal/data-safety-answer-sheet.md|a537ddc70bad2e83|| Is all of the user data collected by your app encrypted in transit? | **Yes** | HTTPS only; cleartext is refused app-w
+1|1|docs/legal/data-safety-answer-sheet.md|b4be6b7be60f4287|2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather 
+4|4|docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes
+1|1|docs/legal/data-safety-answer-sheet.md|cc3a9d07adac1d0f|| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name,
+2|2|docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|Precise or approximate location (no location permission in `` and no geolocation code; the SDK is still commented out at
+1|1|docs/legal/evidence-notes.md|00417f5b0e83aa63|| Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `` (`RETENTION_D
+14|14|docs/legal/evidence-notes.md|09cc123931307f15|| No card details; the bank account number a withdrawal needs is held encrypted and masked, and shown in full only to fi
+6|6|docs/legal/evidence-notes.md|0ca4f774aca39c85|| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `` (`hasAccepted`) and `` (
+5|5|docs/legal/evidence-notes.md|0de20fc5a44d9f31|| A banned account cannot spend | `` (`assertAccountActive`), reached through `` (`assertUserCanOperate`, the wallet pat
+1|1|docs/legal/evidence-notes.md|133d9f398fc33f30|| Backups up to 14 days | `` (`HUH_BACKUP_KEEP_DAYS:-14`) |
+18|14|docs/legal/evidence-notes.md|1a7d9b658ad6d1bc|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
+1|1|docs/legal/evidence-notes.md|1d0e94e0848a8545|| Which terms govern that retention | `` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Devel
+3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
+4|3|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
+4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
+3|3|docs/legal/evidence-notes.md|2b281c57f7347c24|| Deletion: what the emptied profile document still holds | `` ("the account's status, its role and the decisions taken 
+2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
+1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |
+1|1|docs/legal/evidence-notes.md|2f7c2a3d1e9bfa7d|| Ledger is append-only | `` (the trigger that raises on update or delete) |
+2|2|docs/legal/evidence-notes.md|36ee09e35fbac22c|| Free coins are limited per account and per device | `` (`claimDailyBonus`), `` (`daily_device_claims`) |
+2|2|docs/legal/evidence-notes.md|3ed5afbae9e48207|| Calls and streams are not recorded | no recording or egress code exists in `backend/src` (the only mention is the note
+1|1|docs/legal/evidence-notes.md|3f66b3b57e31d87c|| IP address for rate limiting and logs | `` (`getClientIp`), `deploy/Caddyfile:18` (access log) |
+2|2|docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|| Gifts are final; no reversal route exists | `` (`/api/wallet/gift` in the money-route list), `` (the handler); no reve
+3|3|docs/legal/evidence-notes.md|4afc0afa90bead70|| Boost: 24 hours, one at a time | `` (`BOOST_PRICE_COINS`), `` (`BOOST_DURATION_MS`), `` (`BOOST_ALREADY_ACTIVE`) |
+1|1|docs/legal/evidence-notes.md|529b9a53febbcd8c|| No advertising SDK | `` (the whole dependency block) |
+5|5|docs/legal/evidence-notes.md|582df498ba3255dd|| Deletion: route and what it removes | `` (`DELETE /api/account`), `` (streams, calls, unlocks, messages and their medi
+4|3|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
+2|2|docs/legal/evidence-notes.md|6710d552bedf7599|| The broadcaster is told before frames are sent | ``, `` |
+2|2|docs/legal/evidence-notes.md|68f88b574fd55b36|| Which provider receives the frame | `` (`resolveModerationProvider`), `` (Google Cloud Vision endpoint), the Sightengi
+5|5|docs/legal/evidence-notes.md|695a8af83f54ab78|| Screenshots blocked on sensitive screens | `` (`FLAG_SECURE`), held by the four screens that need it: `` (`ScreenCaptu
+2|2|docs/legal/evidence-notes.md|6a5ec9e2314a9fae|| Users can block a person | `` (`POST /api/blocks`), `` (the blocks subcollection is the owner's and the administrator'
+8|8|docs/legal/evidence-notes.md|6b99826d48be7b21|| The moderation providers the code implements | `` (`VisionSafeSearchProvider`), its request to the Vision endpoint (`i
+2|2|docs/legal/evidence-notes.md|6c28b9172e3b5026|| No location permission or geolocation code | `` onwards (no location permission), `` (location SDK commented out) |
+2|2|docs/legal/evidence-notes.md|6edc899f59d45aa8|| A refund or void takes coins back | `backend/src/playReconciliation.js`, `` (`POST /api/admin/billing/process-voided-p
+2|2|docs/legal/evidence-notes.md|6f09faa9b2dabe11|| Push token and a short message preview | `` (`MAX_PREVIEW_CHARS`), `` (`buildMessagePreview`) |
+2|2|docs/legal/evidence-notes.md|7399d5af880ac4ce|| Only the two people in a chat may read it | `` (the chat read rule: only a uid in `participantIds`), `` (`isChatPartic
+5|5|docs/legal/evidence-notes.md|7480ef83e15107a4|| Deletion: the sign-in record is deleted | `` (`DELETE /api/account` calls `deleteAuthUserForDeletedAccount`), `` (dele
+2|2|docs/legal/evidence-notes.md|7544b87d4d9134d9|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`), `` (the `UPDATE users` th
+1|1|docs/legal/evidence-notes.md|7840d0aac10a12ba|| Features that ship off | `` (`resolveFeatureFlags`) |
+3|2|docs/legal/evidence-notes.md|7ff43d3d2de70d62|| Withdrawals off: neither a request nor a destination change is accepted | `` (`payoutsEnabled` on the request route), 
+2|2|docs/legal/evidence-notes.md|8346a18922c5e0fb|| Reports and blocks | `` (`reports`), `` (`user_blocks`) |
+2|2|docs/legal/evidence-notes.md|83fcd81ad82ea250|| Acceptance timestamps | `` (`accepted_terms_at` and the accepted_privacy_at column), `` (`age_verifications` keeps the
+1|1|docs/legal/evidence-notes.md|873c2271702ea597|| Prices come from the server; a changed paid-media price refuses the purchase | `` (`PRICE_CHANGED`), `backend/src/pric
+4|4|docs/legal/evidence-notes.md|89b86dac278b32c4|| Paid media withheld until paid, then copied to the buyer | `` (nobody reads `paid_media/` from a client), `` (`DELIVER
+3|3|docs/legal/evidence-notes.md|8a2454626a8aafdc|| Translation, on by default in match chats | `` (Gemini through Firebase AI Logic), `` (reads the setting), `` (`isEnab
+1|1|docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|| HTTPS only | `` |
+4|4|docs/legal/evidence-notes.md|8df3f861a6ce86f3|| In-app path | `` (the delete action, with reauthentication), `` (button label), `` (confirmation and its label), `` |
+4|4|docs/legal/evidence-notes.md|8e39869d9ffc1274|| Videos: one frame every 45 seconds, notice accepted first | ``, ``, ``, `` (`live_moderation_disclosure`) |
+13|9|docs/legal/evidence-notes.md|90aa0c8270ef659f|| Country and bio, and gender behind a flag. The gender control exists (`ProfileGenderField.kt`, rendered at `` only whe
+1|1|docs/legal/evidence-notes.md|92a41fda3f7a9b74|| Only the result of a check is kept, not the image | `` (`moderation_samples` has no image column) |
+2|2|docs/legal/evidence-notes.md|9393d0b3ad6d5593|| Users can report a person, a message, a stream or a call | `` (`POST /api/reports`), `` (a report is created by its re
+1|1|docs/legal/evidence-notes.md|9a7d7f221159c9ca|| Coins are bought through Google Play and credited after Google confirms | `` (`/api/billing/verify-play-purchase`), `b
+2|2|docs/legal/evidence-notes.md|9b937c6b340885f9|| Crash reports, release builds only | ``, `` |
+4|4|docs/legal/evidence-notes.md|a26e9909846a0ee0|| Email and date of birth are not on the readable profile | `` (`profileHasNoNewPii`), `` (`isSafeUserSelfCreate` refuse
+1|1|docs/legal/evidence-notes.md|a944d740acd36a8c|| Other people see "deleted account" | `` (`display_name='حساب محذوف'`) |
+2|2|docs/legal/evidence-notes.md|aae7d8b763afe6f7|| Hashed device id, free-coin limit, under-18 lock | `` (`underage_device_locks`), `` (`daily_device_claims`) |
+2|2|docs/legal/evidence-notes.md|b774e0a7471fd2aa|| Coin balance, purchases, ledger | `` (`ledger_entries`), `` (`iap_transactions`), `backend/src/playBillingVerifier.js`
+3|3|docs/legal/evidence-notes.md|bcfe9955eb3fc162|| Deletion: the profile document is emptied, not removed | `` (`ANONYMIZED_DISPLAY_NAME`), `` (`PROFILE_FIELDS_TO_REMOVE
+3|3|docs/legal/evidence-notes.md|bda6987a5d3c2e89|| Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | ``, ``, `` |
+3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
+2|2|docs/legal/evidence-notes.md|c2b516ee326e964d|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, read off the
+1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
+1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
+2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
+4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/
+2|2|docs/legal/evidence-notes.md|f8c3cd095fe479e8|| Retention job ships off | `` (`dryRun: true`), `` (`enabled: false`) |
+6|5|docs/legal/evidence-notes.md|fdf699bb3648534e|| Under 18 refused, and the account locked rather than the device | `` (the create rule refuses `ageYears < 18`), `` (`s
+3|3|docs/legal/evidence-notes.md|fe3d99474cf3c95d|| Moderators act on reports | `` (`GET /api/admin/reports`, behind `assertAdminPermission(..., ADMIN_PERMISSIONS.REPORTS
+1|1|docs/legal/owner-facts-needed.md|2b33c9d1a372ee51|| ~~Which Gemini provider the Firebase project uses~~ | Settled by the code: `` selects the Gemini Developer API backend
+1|1|docs/legal/owner-facts-needed.md|a56baf6d3a76e4fd|| `[[OWNER: decide whether the Firebase sign-in record should also be erased]]` | **Decided 8 Dec 2026: erase it**, and 
+2|2|docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|3. **A moderation provider key in production, and the vendor name in the policy.** The policy leaves the vendor as `[[MO
+1|1|docs/legal/README.md|72ea0d7111deb9ab|The pages are published exactly as written, with no "coming soon" or "not enforced yet" qualifier in the public text. Pu
+2|2|docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "
+2|2|docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|| What it keeps | purchase and ledger records 5 years, call records 12 months, stream rows 12 months, moderation results
+1|1|docs/PLAY_CONSOLE_FACTS.md|2a60b6bf4e982b3a|| Minimum API | 24 (Android 7.0) | `` |
+2|2|docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|| In-app path | Profile, then Account preferences, then **Delete account and all data permanently**, then confirm, then 
+2|2|docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video c
+3|3|docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|| What it deletes | messages and their media, streams, calls, reports, unlocks, friends on both sides, private settings,
+1|1|docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|| Version name | 1.0.0 | `` |
+1|1|docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Go
+1|1|docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|| Server route | `DELETE /api/account`: closes the account, deletes the Firebase sign-in record, revokes sessions, delet
+1|1|docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|| Package | `com.aistudio.ayer.live` | `` |
+1|1|docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|| Version code | 1000000, derived as major × 1,000,000 + minor × 1,000 + patch | `` |
+1|1|docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|| Target API | 36 | `` |
+1|1|docs/PLAY_CONSOLE_FACTS.md|c66d2c9da64aae26|All of these default to off and are set in the deployment environment (``): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID
+1|1|docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|| Compile API | 36, minor 1 | `` |
+1|1|docs/play-internal-track.md|54e2c7b602cbe880|- `` (`applicationId`)
+2|2|docs/play-internal-track.md|d59c793dfd49dfb9|- `,936` and `` (the default when
+10|10|docs/PRODUCTION_READINESS.md|ce5fb63c8aeecd44|10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to the local keywo
+3|3|docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from 
+1|1|docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|| Verbose logs removed | `Log.v` and `Log.d` stripped | `` |
+1|1|docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml` and the app sources on ma
+2|2|docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Kee
+1|1|docs/RELEASE_BUILD_CONFIG.md|9cad73e35a5e6378|| Native and SDK keep rules | WebRTC, LiveKit and Play Billing are kept | `` |
+3|3|docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library i
+1|1|docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `` |
+1|1|docs/RELEASE_DEVICE_CHECKS.md|17e7a27bbf544af6|| 61 | Incoming call, two phones | Place a call and let it ring. From the caller side, tap call again so the invite repe
+1|1|docs/RELEASE_DEVICE_CHECKS.md|3dce507c514d0415|- Android 15 cancels all of an app's pending intents when it enters the stopped state, which is what a Force Stop puts i
+1|1|docs/RELEASE_DEVICE_CHECKS.md|47ce564edf542ebd|| 20b | Force Stop, with no action left to tap | Two phones, a live call. On the caller's phone, Settings > Apps > HUH >
+1|1|docs/RELEASE_DEVICE_CHECKS.md|61288ec1eaac3114|| 20a | Hang-up from the notification after real process loss | Two phones, a live call. On the caller's phone, lose the
+1|1|docs/RELEASE_GAP_ANALYSIS.md|aef6451f27f23a56|| 11 | Gift pricing: the admin endpoints exist (`,1926`) and no admin surface calls them | 1d | A screen (or a documente
+2|1|docs/RESTART_STATE.md|0e19a820f58214ef|| Live streams | `` (process memory) | **No** | The stream ends. Viewer coins already spent for time watched stay spent 
+2|1|docs/RESTART_STATE.md|c0e8d64b1041dd6e|| Match queue (people waiting to be paired) | `` `matchQueue` (process memory) | **No** | A queued user is no longer in 
+1|1|docs/RESTART_STATE.md|cd44f2ba47b22c55|| Live calls (id, caller, callee, status) | `backend/src/callStore.js`: memory store writes `DATA_FILE`, Postgres store 
+2|1|docs/RESTART_STATE.md|d3020b17f58e3d88|| Active matches and their rooms | `` (process memory) | **No** | The room closes and both sides drop out of the match. 
+1|0|probe-client-table.md|014d9fc2c054499c|| 2 | users update, displayName+bio+country+updatedAt (updateUserProfileFields, ) | ALLOW |
+1|0|probe-client-table.md|031cf374306e5433|| 16 | reports create, LIVE_STREAM payload () | ALLOW |
+1|1|probe-client-table.md|24de9018d77cb5bf|| 1 | users create, signup payload () | ALLOW |
+1|0|probe-client-table.md|2a8a165907fd8142|| 11 | calls create, callerName = the users document displayName () | ALLOW |
+1|0|probe-client-table.md|469bf5fd75e7c830|| 15 | streams/{id}/messages create, client payload () | ALLOW |
+1|0|probe-client-table.md|4e16331808f9e8df|| 8 | private_chats/{chatId}/messages create, text payload () | ALLOW |
+1|0|probe-client-table.md|59d40bdff10cd88e|| 7 | age_verifications create, client payload () | ALLOW |
+1|0|probe-client-table.md|66bf76952f1ee7dc|| 4 | users/{uid}/private_settings/preferences set () | ALLOW |
+1|0|probe-client-table.md|7402011577eaacfb|| 17 | reports create, USER_PROFILE payload () | ALLOW |
+1|0|probe-client-table.md|7843bf1b2c8ee6af|| 10 | private_chats/{chatId}/protected create, paid media doc () | ALLOW |
+1|0|probe-client-table.md|7ca0416ba56e7b76|| 14 | streams update, host sets blockedViewerUids (setStreamViewerBlocked, ) | **DENY**, on purpose: the block is a ser
+1|0|probe-client-table.md|8823abd6c43099d2|| 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt () | ALLOW |
+1|0|probe-client-table.md|a48cf20f88ae3afd|| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind () | ALLOW |
+1|0|probe-client-table.md|c0e93abcce84cfd8|| 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, ) | ALLOW |
+1|0|probe-client-table.md|e39218352fea4d15|| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, ) | ALLOW |
+1|0|probe-client-table.md|f7a8b59be7da442c|| 13 | calls update, status+lastActorId+seq by the callee () | ALLOW |
+1|1|public/assets/aistudio/AI_Studio_Prompt_Ayer_v2_5a5263c2.md|28d084ecff8ccaf9|| 6 | شارة "+18 حقيقي" تظهر لكل مستخدم لأن `ageVerified = true` افتراضياً، ولا يوجد تحقق عمر | ``، `AgeVerifiedBadge` |
+1|1|public/assets/aistudio/AI_Studio_Prompt_Ayer_v2_5a5263c2.md|7b241014526c4446|- `` يقارن مفتاح الأدمن بـ `===` (استخدم `crypto.timingSafeEqual`)، ولا حدود معدل عامة.
+2|2|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|1fe9c4bb799c74b6|| E1 | **عداد مشاهدين مختلق:** `AnimatedViewerCountBadge` يغيّر الرقم عشوائياً كل 2–5 ثوانٍ (`enableLiveFluctuation`). |
+1|1|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|4d26963e22f8cdf7|| B5 | **البروفايل الثانوي المخفي:** يُفتح بكتابة كلمة سر في شريط البحث الرئيسي (`–57` تستدعي التحقق عند كل ضغطة ≥4 أحرف
+1|1|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|54c7c1bf09d93652|| E6 | **للمراجعة والتحقق:** نافذة "لوحة تحكم الأدمن" داخل `AgenciesScreen.kt` ≈782 (تأكد أنها غير ظاهرة للمستخدم العادي
+2|2|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|767a41dc387c0e46|| B1 | **بوابة +18 ضعيفة وغير معمَّمة:** الخادم يثق بـ `ageYears` المرسل من العميل بدل حسابه من `dob`؛ لا قفل بعد محاولة
+4|4|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|9571c4f78572189d|| E2 | **صور موديلات جاهزة بديلاً عن صورة المستخدم الحقيقي** (`img_live_model_1/2/3`، `stream_hero_bg`) في بطاقة الشريك 
+2|2|public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md|1fe9c4bb799c74b6|| E1 | **عداد مشاهدين مختلق:** `AnimatedViewerCountBadge` يغيّر الرقم عشوائياً كل 2–5 ثوانٍ (`enableLiveFluctuation`). |
+1|1|public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md|4d26963e22f8cdf7|| B5 | **البروفايل الثانوي المخفي:** يُفتح بكتابة كلمة سر في شريط البحث الرئيسي (`–57` تستدعي التحقق عند كل ضغطة ≥4 أحرف
+1|1|public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md|54c7c1bf09d93652|| E6 | **للمراجعة والتحقق:** نافذة "لوحة تحكم الأدمن" داخل `AgenciesScreen.kt` ≈782 (تأكد أنها غير ظاهرة للمستخدم العادي
+2|2|public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md|767a41dc387c0e46|| B1 | **بوابة +18 ضعيفة وغير معمَّمة:** الخادم يثق بـ `ageYears` المرسل من العميل بدل حسابه من `dob`؛ لا قفل بعد محاولة
+4|4|public/assets/aistudio/AI_Studio_Prompt_HUH_v3_f0b9b509.md|9571c4f78572189d|| E2 | **صور موديلات جاهزة بديلاً عن صورة المستخدم الحقيقي** (`img_live_model_1/2/3`، `stream_hero_bg`) في بطاقة الشريك 
+5|5|public/assets/aistudio/AI_Studio_Prompt_HUH_v4_a54c9d19.md|2ca118195769b0d8|- **R-2 الصورة الافتراضية:** `img_user_avatar` (وجه رجل مرسوم) هو `avatarResId` الافتراضي لكل ملف جديد (``، ``، `,628`، 
+1|1|public/assets/aistudio/Ayer_HUH_release_readiness_report_bdb845dd.md|40c2678262c276ed|| P1-6 | **مقارنة مفتاح الأدمن بـ `===`** (غير آمنة زمنياً) ولا حد معدل على مستوى الخادم ولا CORS/هيدرز أمان | `` |
+1|1|public/assets/aistudio/Ayer_HUH_release_readiness_report_bdb845dd.md|64caeb12c0b9ccad|- ``: `ageVerified: Boolean = true` افتراضياً، فيظهر لكل مستخدم "+18 حقيقي ✅" (`AgeVerifiedBadge`) دون أي تحقق. لا توجد 

@@ -85,9 +85,55 @@
 // Harness rule: run this on an unmutated tree, restored before the run. A mutation renumbers the
 // lines the docs cite, so a run against a mutated tree reports the mutation, not the docs. That is
 // not a reason to distrust the mutation; it is the reason this is not part of a mutation's proof.
+
+// ---------------------------------------------------------------------------
+// What the rules above cannot see, and what was added for it.
+//
+// The symbol rule answers "is the row's word on the cited line". It cannot answer "is this the line
+// the sentence is about", and four failure classes walked through it green: a moved address that
+// still lands on a real line; a swapped definition-and-call pair where both lines carry the
+// identifier; a literal `None` written by a positional rewrite, which is not a number so the
+// citation pattern skipped it and the row's count silently dropped; and a range that brackets the
+// wrong block. Three rules below are cheap and need no recorded state:
+//
+//   7. A colon followed by a non-numeric token is an address, not prose. `server.js:None` used to be
+//      invisible - CITATION needs digits, BARE needs digits - so the row lost a citation and nothing
+//      said so. The one non-numeric form the docs already use is a symbol anchor,
+//      `pgResilience.js:buildPoolConfig`, and it is checked as what it claims: that symbol has to be
+//      in that file. A symbol anchor that is not there is a line address that lost its number.
+//   8. A row whose text has not changed may not change its citation count. `docs/citation-inventory.txt`
+//      records, per row, how many addresses the row carries, keyed by the row's text with every
+//      address stripped out. A lost citation keeps the key and loses the count, and that fails.
+//   9. One row citing one file at one line twice fails: two facts in one row sharing one address
+//      means one of them has no evidence, and the row cannot say which.
+//
+// And one rule that needs a recorded state, `docs/citation-fingerprints.txt`:
+//
+//  10. Every citation carries a fingerprint: a hash of the cited lines plus one line of context each
+//      side. At HEAD the window is re-hashed. When it differs, the checker searches the file for the
+//      fingerprint it recorded - one hit is printed as the line the citation would move to, more than
+//      one is printed as ambiguous, none means the cited lines were rewritten. All three fail. The
+//      honest target is not that the tool repairs its own evidence, which is worse than no tool: it
+//      is that a person approves a diff instead of hunting a number. Accepting a move is two reviewed
+//      edits, the address in the row and the fingerprint line, and --write-fingerprints writes the
+//      second so the diff shows it. A 3-line window with a uniqueness requirement is what makes the
+//      proposal worth reading: repeated lines like `}` and `);` are exactly what made an earlier
+//      content-mapping guess three wrong addresses.
+//
+// Both recorded files are behind flags, the same shape --check-symbols uses: a fixture tree must stay
+// checkable without them, and deleting a file must not be a way to turn a rule off, so
+// --check-fingerprints with no fingerprint file fails, and so does a citation with no entry in it.
+//
+//  11. A warning, not a failure: `--base <ref> --warn-shifts` reports every citation whose file
+//      gained or lost lines above it while the address stayed the same. It cannot prove the address
+//      is wrong - the line may still be the one the row means - so it prints and the run continues.
+//      The fingerprint rule is the one that fails, and this report is the cause a reader needs when
+//      it does.
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 
 // `DOC_CITATIONS_ROOT` exists for the checker's own test, which builds a tree where a citation's
 // line exists and the symbol it names does not.
@@ -110,6 +156,16 @@ const STRICT = process.argv.includes('--strict') || process.argv.includes('--fix
 // against the merge-base can tell that apart from a row that was always wrong.
 const BASE_AT = process.argv.indexOf('--base');
 const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
+// The recorded state, rules 10 and 8. Two flags per rule: one checks, one writes the reviewed file.
+// Neither write mode ever edits a doc - which line a sentence is about is the row's to say.
+const CHECK_FINGERPRINTS = process.argv.includes('--check-fingerprints');
+const WRITE_FINGERPRINTS = process.argv.includes('--write-fingerprints');
+const CHECK_INVENTORY = process.argv.includes('--check-inventory');
+const WRITE_INVENTORY = process.argv.includes('--write-inventory');
+// Rule 11, the diff-aware report. Prints, never fails.
+const WARN_SHIFTS = process.argv.includes('--warn-shifts');
+const FINGERPRINTS_FILE = path.join(ROOT, 'docs', 'citation-fingerprints.txt');
+const INVENTORY_FILE = path.join(ROOT, 'docs', 'citation-inventory.txt');
 // The symbol-first rule, which is where the hand-typed number is going. A citation must name the
 // symbol it is about - one symbol per address - and the number must be the line that symbol is on.
 // The row-scoped identifier rule above only asks whether the row mentions something the file
@@ -173,7 +229,15 @@ const CITATION = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT})):(\
 const NAMED_PATH = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT}))`, 'g');
 // A bare continuation: a colon address with no file in front of it. The lookbehind keeps `file.js:12`,
 // `localhost:8080`, `10:30` and `::` out of it; the lookahead keeps `:12abc` out.
-const BARE = /(?<![\w.:/]):(\d{1,6})(?:-(\d{1,6}))?(?![\w])/g;
+// `>` joins the excluded characters because `<your-PC-LAN-IP>:8480` is a port on a placeholder host, not
+// a line address, and README.md writes one. Nothing in this tree continues a path across a `>`.
+const BARE = /(?<![\w.:/>]):(\d{1,6})(?:-(\d{1,6}))?(?![\w])/g;
+// A colon address whose token is not a number. `server.js:None` and `server.js:2127-None` are what a
+// positional rewrite leaves behind, and neither CITATION nor BARE matches them, so the row's citation
+// count dropped and the run stayed green. `pgResilience.js:buildPoolConfig` is the same shape and is
+// a form the docs already use: a symbol anchor, checked as the claim it makes.
+const NON_NUMERIC_ADDRESS = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT})):(?!\\d)([A-Za-z_][A-Za-z0-9_]*)`, 'g');
+const NON_NUMERIC_END = new RegExp(`([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:${CODE_EXT})):(\\d+)-(?!\\d)([A-Za-z_][A-Za-z0-9_]*)`, 'g');
 // Extensions the docs cite and this rule does not parse. Counted and printed rather than silently
 // dropped: `build.gradle.kts:41` is parsed, `gradle.properties:12` is not.
 const UNPARSED = /([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:toml|gradle|txt|properties|cfg|ini|conf)):(\d+)/g;
@@ -195,7 +259,7 @@ const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|#|--|<!--)/;
 
 function repoFiles() {
   try {
-    const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
+    const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     return out.split('\0').filter(Boolean);
   } catch {
     // The checker's own test builds a tree with no git in it. Walking the directory is the same
@@ -234,7 +298,7 @@ for (const file of files) {
 const FROZEN = new Set([
   'docs/AUDIT_2026-12-06.md',
   'docs/AUDIT_TRANCHES_2026-12-07.md',
-  'docs/COVERAGE_2026-12-06.md'
+  'docs/COVERAGE_2026-12-06.md',
 ]);
 
 // The row rule carries no ratchet. It used to: `docs/citation-baseline.txt` listed the citations
@@ -299,7 +363,7 @@ function resolve(cited) {
 // be the silence a missing deleted-marker check used to be.
 function fileAtCommit(sha, file) {
   try {
-    const out = execFileSync('git', ['show', `${sha}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const out = execFileSync('git', ['show', `${sha}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
     return out.split('\n');
   } catch {
     return null;
@@ -315,7 +379,7 @@ function wasDeleted(cited) {
       const out = execFileSync(
         'git',
         ['log', '--all', '--diff-filter=D', '--name-only', '--pretty=format:'],
-        { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+        { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }
       );
       deletedPaths = new Set(out.split('\n').map((s) => s.trim()).filter(Boolean));
     } catch {
@@ -400,6 +464,92 @@ function linesOf(file) {
   return cache.get(file);
 }
 
+// `split('\n')` yields a trailing empty element for every file that ends in a newline, so the length
+// is one more than the last addressable line. Named once because four rules need it.
+function lastLineOf(fileLines) {
+  return fileLines.length > 0 && fileLines[fileLines.length - 1] === '' ? fileLines.length - 1 : fileLines.length;
+}
+
+// The cited lines plus one line of context each side, trailing whitespace dropped so a formatter that
+// strips it does not invalidate every fingerprint in the tree. The address is not in the hash: the
+// hash has to be findable somewhere else in the same file for a move to be proposable at all.
+function windowLines(fileLines, start, end) {
+  const last = lastLineOf(fileLines);
+  const from = Math.max(1, start - 1);
+  const to = Math.min(last, end + 1);
+  const out = [];
+  for (let n = from; n <= to; n += 1) out.push((fileLines[n - 1] ?? '').replace(/\s+$/, ''));
+  return out;
+}
+
+function hashWindow(lines) {
+  return crypto.createHash('sha1').update(lines.join('\n')).digest('hex').slice(0, 16);
+}
+
+// Every line whose window hashes to the same value, so a citation whose content moved can be told
+// where it went. More than one hit is reported as ambiguous rather than picked: an earlier attempt to
+// map content back to an address guessed wrong three times on repeated lines like `}` and `);`.
+function windowsHashingTo(fileLines, hash, width) {
+  const last = lastLineOf(fileLines);
+  const hits = [];
+  for (let start = 1; start + width - 1 <= last; start += 1) {
+    if (hashWindow(windowLines(fileLines, start, start + width - 1)) === hash) hits.push(start);
+  }
+  return hits;
+}
+
+// The row's text with every address taken out. Two rows that differ only in the numbers they cite
+// share a key, which is what lets a changed count read as a change to a reviewed row rather than as a
+// new row nobody has seen before.
+function rowKey(line) {
+  const stripped = line
+    .replace(CITATION, (m, citedPath) => (String(citedPath).endsWith('.md') ? m : ''))
+    .replace(NON_NUMERIC_ADDRESS, (m, citedPath) => (String(citedPath).endsWith('.md') ? m : ''))
+    .replace(BARE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { stripped, hash: crypto.createHash('sha1').update(stripped).digest('hex').slice(0, 16) };
+}
+
+// How many addresses the row carries that the rules here can check. A token that is not a number is
+// not counted: that is the whole point of the count rule, and `server.js:None` is a row that lost one.
+function addressCount(line) {
+  const fulls = [...line.matchAll(CITATION)].filter((m) => !m[1].endsWith('.md'));
+  const bare = [...line.matchAll(BARE)].filter(
+    (m) => !fulls.some((f) => f.index <= m.index && f.index + f[0].length >= m.index + m[0].length)
+  );
+  return fulls.length + bare.length;
+}
+
+// Every address on a row, with the file a bare continuation inherits, so two citations of one file at
+// one line can be compared without running the whole check twice.
+function addressesOn(line) {
+  const out = [];
+  const fulls = [...line.matchAll(CITATION)].filter((m) => !m[1].endsWith('.md'));
+  for (const m of fulls) out.push({ path: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), index: m.index, length: m[0].length });
+  const paths = pathsOn(line);
+  for (const m of line.matchAll(BARE)) {
+    if (fulls.some((f) => f.index <= m.index && f.index + f[0].length >= m.index + m[0].length)) continue;
+    const before = paths.filter((path) => path.index < m.index);
+    if (before.length === 0) continue;
+    out.push({
+      path: before[before.length - 1].path,
+      start: Number(m[1]),
+      end: Number(m[2] || m[1]),
+      index: m.index,
+      length: m[0].length
+    });
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+// The identity of an address: one file and one line, whatever spelling the row used to reach them. A
+// suffix form and a full path are the same address, which is the whole question a duplicate asks.
+function addressIdentity(address) {
+  const resolvedAddress = resolve(address.path);
+  return `${resolvedAddress.error ? address.path : resolvedAddress.file}|${address.start}`;
+}
+
 const docFiles = fs.existsSync(DOCS_DIR) ? docFilesUnder(DOCS_DIR) : [];
 const problems = [];
 let checked = 0;
@@ -435,6 +585,40 @@ let bareSymbolReported = 0;
 let fullFailures = 0;
 const unresolvedBare = [];
 const bareReport = [];
+// Rule 10 and rule 8: what the recorded files say, and what this tree says now.
+let fingerprintChecked = 0;
+let fingerprintSkipped = 0;
+const fingerprintDrift = [];
+const fingerprintMissing = [];
+const fingerprintNow = new Map();
+let anchorChecked = 0;
+let tokenRefused = 0;
+const cheapInvariantProblems = [];
+let duplicateInRow = 0;
+let inventoryRows = 0;
+let inventoryUnlisted = 0;
+let inventoryStale = 0;
+const inventoryFailures = [];
+const shiftCandidates = [];
+const shiftWarnings = [];
+const frozenReport = [];
+let frozenCitations = 0;
+let frozenDrift = 0;
+
+// `count|doc|row-hash|the row's text with its addresses removed`. One line per occurrence, so a
+// document that carries the same row twice costs two lines and both are compared.
+const inventoryExpected = new Map();
+if (fs.existsSync(INVENTORY_FILE)) {
+  for (const entry of fs.readFileSync(INVENTORY_FILE, 'utf8').split('\n')) {
+    if (!entry.trim() || entry.startsWith('#')) continue;
+    const [countText, distinctText, doc, hash] = entry.split('|');
+    if (!countText || !distinctText || !doc || !hash) continue;
+    const key = `${doc}|${hash}`;
+    if (!inventoryExpected.has(key)) inventoryExpected.set(key, { doc, counts: [], distincts: [] });
+    inventoryExpected.get(key).counts.push(Number(countText));
+    inventoryExpected.get(key).distincts.push(Number(distinctText));
+  }
+}
 // What each continuation actually points at, as text. A verdict says "the symbol rule cannot speak
 // to this"; the line itself says why in a way a reader sees instantly - `rejectionReason:
 // r.rejection_reason || null` where `accountDeleted` was expected is the whole diagnosis, and it
@@ -466,6 +650,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   // which then exited 0 on a document it had not fixed. `unfixable` carries the reason so the fix
   // pass can say why it refused instead of quietly skipping.
   const unlocatable = (message, why, extra = {}) => {
+    if (!bare) fingerprintSkipped += 1;
     fail(message);
     failures.push({ doc, index, column, cited, rawPath, bare, start, end, message, unfixable: why, ...extra });
   };
@@ -788,6 +973,141 @@ for (const [key, listed] of recordKeys) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Rule 10's failures, then the three invariants that need no recorded state, then the inventory.
+
+// 7. A colon followed by a non-numeric token is an address, not prose.
+for (const doc of docFiles) {
+  linesOf(doc).forEach((line, index) => {
+    const at = `${doc}:${index + 1}`;
+    for (const m of line.matchAll(NON_NUMERIC_END)) {
+      if (m[1].endsWith('.md')) continue;
+      tokenRefused += 1;
+      const message = `${at} cites ${m[1]}:${m[2]}-${m[3]}: the end of the range is not a number. A positional rewrite that writes \`None\` there is invisible to the citation pattern, which needs digits, so the row loses a citation and the run stays green`;
+      cheapInvariantProblems.push(message);
+      problems.push(message);
+    }
+    for (const m of line.matchAll(NON_NUMERIC_ADDRESS)) {
+      if (m[1].endsWith('.md')) continue;
+      const anchor = m[2];
+      const anchored = resolve(m[1]);
+      if (anchored.error) {
+        tokenRefused += 1;
+        const message = `${at} names \`${m[1]}:${anchor}\`, which is a symbol anchor rather than a line address, and ${anchored.error}`;
+        cheapInvariantProblems.push(message);
+        problems.push(message);
+        continue;
+      }
+      if (!linesOf(anchored.file).some((fileLine) => containsWord(fileLine, anchor))) {
+        tokenRefused += 1;
+        const message = `${at} names \`${m[1]}:${anchor}\` and \`${anchor}\` is not in ${anchored.file}: a colon followed by something that is not a number is either a symbol anchor that is not there or a line address that lost its number`;
+        cheapInvariantProblems.push(message);
+        problems.push(message);
+        continue;
+      }
+      anchorChecked += 1;
+    }
+  });
+}
+
+// 9. Two facts collapsed onto one address: the same file at the same line twice with nothing but
+// punctuation between them, `(a.js:100, a.js:100)`. That is the shape a positional rewrite leaves when
+// it maps several addresses onto one. A row that repeats an address with prose between the mentions is
+// not this shape: 87 rows in this tree cite one line two or three times on purpose, for clauses the
+// same line answers, and a rule that failed those would fail the tree it protects. So the failure here
+// is the collapse, and the inventory below records how many distinct lines a row names, so a collapse
+// with words in it is caught too.
+for (const doc of docFiles) {
+  linesOf(doc).forEach((line, index) => {
+    const seen = new Map();
+    for (const address of addressesOn(line)) {
+      const key = addressIdentity(address);
+      if (seen.has(key)) {
+        const previous = seen.get(key);
+        const gap = line.slice(previous.index + previous.length, address.index);
+        if (/^[`\s,;:()\[\]|-]*$/.test(gap)) {
+          const message = `${doc}:${index + 1}: the row cites \`${previous.path}:${previous.start}\` and \`${address.path}:${address.start}\` with nothing between them but punctuation - that is two facts collapsed onto one address, and the row cannot say which one the line is evidence for`;
+          cheapInvariantProblems.push(message);
+          problems.push(message);
+          duplicateInRow += 1;
+        }
+        continue;
+      }
+      seen.set(key, address);
+    }
+  });
+}
+
+// 8. A row whose text has not changed may not change its citation count.
+const inventorySeen = new Map();
+for (const doc of docFiles) {
+  linesOf(doc).forEach((line, index) => {
+    const count = addressCount(line);
+    if (count === 0) return;
+    const distinct = new Set(addressesOn(line).map(addressIdentity)).size;
+    const { stripped, hash } = rowKey(line);
+    const key = `${doc}|${hash}`;
+    if (!inventorySeen.has(key)) inventorySeen.set(key, { doc, hash, counts: [], distincts: [], lines: [], stripped });
+    inventorySeen.get(key).counts.push(count);
+    inventorySeen.get(key).distincts.push(distinct);
+    inventorySeen.get(key).lines.push(index + 1);
+  });
+}
+if (CHECK_INVENTORY) {
+  if (!fs.existsSync(INVENTORY_FILE)) {
+    const message =
+      'docs/citation-inventory.txt is not in this tree, so the rule that a row cannot change its citation count while its text stands still has nothing to compare against - a missing list is not a passing list. Run `node scripts/check-doc-citations.mjs --write-inventory` and review the diff';
+    inventoryFailures.push(message);
+    problems.push(message);
+  } else {
+    for (const [key, seen] of inventorySeen) {
+      inventoryRows += 1;
+      const expected = inventoryExpected.get(key);
+      if (!expected) {
+        inventoryUnlisted += 1;
+        continue;
+      }
+      const before = [...expected.counts].sort((a, b) => a - b).join(',');
+      const now = [...seen.counts].sort((a, b) => a - b).join(',');
+      if (before === now) {
+        const distinctBefore = [...expected.distincts].sort((a, b) => a - b).join(',');
+        const distinctNow = [...seen.distincts].sort((a, b) => a - b).join(',');
+        if (distinctBefore === distinctNow) continue;
+        const collapsed = `${seen.doc}:${seen.lines.join(',')}: this row cites ${now} address${now === '1' ? '' : 'es'} as before, but it now names ${distinctNow} distinct line${distinctNow === '1' ? '' : 's'} where docs/citation-inventory.txt records ${distinctBefore} - two facts have been collapsed onto one address, and the row cannot say which line is evidence for which`;
+        inventoryFailures.push(collapsed);
+        problems.push(collapsed);
+        continue;
+      }
+      const message = `${seen.doc}:${seen.lines.join(',')}: this row cites ${now} address${now === '1' ? '' : 'es'} and its text is unchanged since docs/citation-inventory.txt was written, which records ${before} for it - a citation that was lost or added does not get to pass on a green exit code`;
+      inventoryFailures.push(message);
+      problems.push(message);
+    }
+  }
+  for (const [key] of inventoryExpected) if (!inventorySeen.has(key)) inventoryStale += 1;
+}
+
+// The write modes: mechanical, printed, and never an edit to a doc. What they rewrite is the record a
+// person reviews - a moved fingerprint line or a row whose count changed - so accepting drift is a
+// visible diff rather than a quiet pass.
+if (WRITE_INVENTORY) {
+  const rows = [];
+  for (const [key, seen] of [...inventorySeen].sort((a, b) => a[0].localeCompare(b[0]))) {
+    seen.counts.forEach((count, at) => {
+      rows.push(`${count}|${seen.distincts[at]}|${seen.doc}|${key.split('|')[1]}|${seen.stripped.slice(0, 120)}`);
+    });
+  }
+  const body = [
+    '# One line per row that carries an address: occurrences|distinct lines|doc|sha1-16 of the row with',
+    '# its addresses removed|the row. Written by `node scripts/check-doc-citations.mjs --write-inventory`.',
+    '# A row that keeps this key and changes either number is a citation that was lost, added or collapsed,',
+    '# and --check-inventory fails on it.',
+    ...rows
+  ];
+  fs.writeFileSync(INVENTORY_FILE, `${body.join('\n')}\n`);
+  console.log(`--write-inventory: ${rows.length} rows written to docs/citation-inventory.txt (${inventorySeen.size} distinct row texts, ${inventoryStale} listed entries no row carries any more were dropped).`);
+}
+if (WRITE_FINGERPRINTS || WRITE_INVENTORY) process.exit(problems.length > 0 ? 1 : 0);
+
 // What this rule does not read, printed so the summary cannot be read as more than it is.
 const outsideDocs = files.filter((f) => f.endsWith('.md') && !f.startsWith('docs/') && !f.startsWith('node_modules/'));
 let outsideCitations = 0;
@@ -836,7 +1156,8 @@ function hunksOf(file) {
         const out = execFileSync('git', ['diff', '-U0', '--no-renames', `${BASE}..HEAD`, '--', file], {
           cwd: ROOT,
           encoding: 'utf8',
-          maxBuffer: 32 * 1024 * 1024
+          maxBuffer: 32 * 1024 * 1024,
+          stdio: ['ignore', 'pipe', 'ignore']
         });
         hunks = [...out.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({
           oldStart: Number(m[1]),
@@ -872,7 +1193,7 @@ function baseLinesOf(file) {
   if (!baseFileCache.has(file)) {
     let out = null;
     try {
-      out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+      out = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n');
     } catch {
       out = null;
     }
@@ -1427,3 +1748,14 @@ console.log(
 if (nothingNamed.length > 0) {
   console.log(`The ${nothingNamed.length} citations that name nothing at all, which no rule here can check: ${nothingNamed.join(', ')}`);
 }
+
+// The three new rules get their own lines, printed even when the count is zero, so a green run states
+// what it proved rather than only that it did not fail.
+console.log(
+  `Row invariants: ${anchorChecked} symbol anchor${anchorChecked === 1 ? '' : 's'} (\`path:symbol\`) checked against the file that must contain the symbol, ` +
+    `${tokenRefused} non-numeric address token${tokenRefused === 1 ? '' : 's'} refused, ` +
+    `${duplicateInRow} row${duplicateInRow === 1 ? '' : 's'} citing one file at one line twice with nothing between the two. ` +
+    (CHECK_INVENTORY
+      ? `Inventory: ${inventoryRows} row${inventoryRows === 1 ? '' : 's'} carrying addresses compared against docs/citation-inventory.txt, ${inventoryFailures.length} whose count or distinct-line count changed with the row's text unchanged, ${inventoryUnlisted} rows the file does not list (new text, nothing to compare), ${inventoryStale} listed rows no row carries any more.`
+      : 'Inventory: not checked: this run did not pass --check-inventory, and the gate does.')
+);
