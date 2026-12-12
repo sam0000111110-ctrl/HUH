@@ -12,15 +12,13 @@
 //      row-identifier rule any more - it used to, and twenty citations at 964990de passed that way;
 //   3. a citation is checked against the symbol in its own parenthetical, not the one written before
 //      it - in a comma list the two are one space apart and the rule used to take the wrong one;
-//   4. plain mode exits 0 on a row baseline seeded under --strict, because the report step that runs
-//      beside the gate is plain and a red report step fails the job;
-//   5. a citation with a prose parenthetical, or with another address written before it, is not
+//   4. a citation with a prose parenthetical, or with another address written before it, is not
 //      checked against a symbol borrowed from its neighbour - that borrow invented debt and hid
 //      real citations behind a symbol that belonged to a different file;
-//   6. a symbol the file carries only in a comment is reported as that, not as missing from the file;
-//   7. the citations that name nothing are listed by name, not only counted;
-//   8. a run without --check-symbols says the gate it ran is not the whole one;
-//   9. SQL keywords are not symbols: one real symbol beside `UPDATE` resolves to the real symbol, and
+//   5. a symbol the file carries only in a comment is reported as that, not as missing from the file;
+//   6. the citations that name nothing are listed by name, not only counted;
+//   7. a run without --check-symbols says the gate it ran is not the whole one;
+//   8. SQL keywords are not symbols: one real symbol beside `UPDATE` resolves to the real symbol, and
 //      keywords alone name nothing rather than being refused as a choice between two.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +43,6 @@ function fixture() {
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'thing.js'), THING);
   fs.writeFileSync(path.join(root, 'docs', 'note.md'), DOC);
-  fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), '# empty\n');
   return root;
 }
 
@@ -94,26 +91,6 @@ test('a citation is checked against the symbol in its own parenthetical, not the
   assert.equal(code, 1, 'the citation must be checked against the symbol its own parenthetical names');
   assert.match(stderr, /`beta` is not in src\/b\.js/);
   assert.doesNotMatch(stderr, /`alpha` is at src\/b\.js/, 'alpha belongs to the citation before it');
-});
-
-test('plain mode exits 0 on a row baseline seeded under --strict', () => {
-  // The baseline is seeded in the mode CI runs, --strict, and it holds citations the row-identifier
-  // rule fails there. Plain mode's +/-2 window lets some of them pass, so a plain run saw them as
-  // fixed-but-still-excused and failed as stale. The `--list-bare` report step is plain and runs
-  // under pipefail, so that reddened the job on a tree where the gate itself was green.
-  const root = fixture();
-  fs.writeFileSync(
-    path.join(root, 'src', 'window.js'),
-    '// a\n// b\nexport function nearby() {}\n// c\nexport function elsewhere() {}\n'
-  );
-  fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'The rule lives in `nearby` (`src/window.js:5`).\n');
-  fs.writeFileSync(path.join(root, 'docs', 'citation-baseline.txt'), '# debt\ndocs/note.md|src/window.js:5|nearby\n');
-
-  const plain = run(root);
-  assert.equal(plain.code, 0, `plain mode must not call a strict-seeded entry stale: ${plain.stderr}`);
-
-  const strict = run(root, ['--strict']);
-  assert.equal(strict.code, 0, `--strict excuses the listed citation: ${strict.stderr}`);
 });
 
 test('a continuation whose own parenthetical names several symbols is refused, not given the line symbol', () => {
