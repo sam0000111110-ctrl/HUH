@@ -15,7 +15,7 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Release refuses a missing Firebase config | A task stops the build when `app/google-services.json` is absent | `build.gradle.kts` after `googleServices {}` |
 | No cleartext traffic | `cleartextTrafficPermitted="false"` | `res/xml/network_security_config.xml` |
 | Verbose logs removed | `Log.v` and `Log.d` stripped | `proguard-rules.pro:40-46` |
-| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Keep`; 94 of the 119 `@JsonClass` DTOs carry `@Keep`; `com.example.data.model.**` and the call DTO, request and response classes are kept by rule | `Models.kt:619-621,690`, `proguard-rules.pro:9-16` |
+| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Keep`; 94 of the 119 `@JsonClass` DTOs carry `@Keep`; `com.example.data.model.**` and the call DTO, request and response classes are kept by rule | `Models.kt:622-624,690`, `proguard-rules.pro:9-16` |
 | Native and SDK keep rules | WebRTC, LiveKit and Play Billing are kept | `proguard-rules.pro:27-37` |
 | Signing | Release signing reads local `keystore.properties`; with none, the build is unsigned. This repo never holds the keystore | `build.gradle.kts` `signingConfigs`, `scripts/build-release.sh` |
 

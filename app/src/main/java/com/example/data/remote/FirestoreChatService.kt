@@ -640,6 +640,40 @@ class FirestoreChatService(private val context: Context) {
         val hideLocationInMatch: Boolean = false
     )
 
+    /**
+     * Writes only the fields named, for a retry that must not speak for the ones it does not name.
+     * `updateUserProfileFields` always writes displayName, bio and country, which is right for a save
+     * and wrong for a retry: a field the document moved in the meantime would be overwritten with the
+     * value this device had before.
+     */
+    suspend fun updateUserProfileFieldsPartial(
+        uid: String,
+        displayName: String? = null,
+        bio: String? = null,
+        country: String? = null,
+        gender: String? = null
+    ): Result<Unit> {
+        val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        val authUid = currentUid()
+        if (authUid == null || authUid != uid) {
+            return Result.failure(IllegalStateException("Not signed in as $uid"))
+        }
+        val payload = hashMapOf<String, Any>(
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        displayName?.let { payload["displayName"] = it.trim().ifBlank { "مستخدم HUH" }.take(80) }
+        bio?.let { payload["bio"] = it.trim().take(500) }
+        country?.let { payload["country"] = it.trim().take(80) }
+        gender?.let { payload["gender"] = it.trim().uppercase() }
+        return try {
+            fs.collection("users").document(uid).set(payload, SetOptions.merge()).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$uid")
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateUserProfileFields(
         uid: String,
         displayName: String,

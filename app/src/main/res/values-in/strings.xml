@@ -1125,6 +1125,7 @@
     <string name="vm_daily_missions_min_points">Kumpulkan minimal 100 poin interaksi untuk mengambil hadiah harian 🎯</string>
     <string name="vm_profile_updated">Profil dan foto diperbarui ✅</string>
     <string name="vm_profile_save_failed">Profil Anda tidak dapat disimpan. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="vm_profile_edit_replaced">Perubahan Anda di perangkat ini digantikan oleh perubahan yang lebih baru dari perangkat lain.</string>
     <string name="vm_match_connect_failed">Tidak bisa menghubungi server pencocokan. Periksa koneksimu dan coba lagi.</string>
     <string name="vm_reconnecting">Menghubungkan ulang...</string>
     <string name="vm_stream_reconnecting">Memulihkan koneksi siaran...</string>

@@ -81,7 +81,10 @@ data class UserProfile(
     val avatarResId: Int = com.example.R.drawable.img_user_avatar,
     val avatarCustomUri: String? = null,
     val profileVisibility: String = "PUBLIC",
-    val directMessagePermission: String = "EVERYONE"
+    val directMessagePermission: String = "EVERYONE",
+    // A profile write whose document write failed, as the base values that write carried. Null means
+    // nothing is pending. See PendingProfileWrite.kt for what the sync does with it.
+    val pendingProfileWrite: String? = null
 )
 
 /**
