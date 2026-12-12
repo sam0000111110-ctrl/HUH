@@ -114,35 +114,36 @@ test('the hygiene job runs the citation checker with --strict', () => {
   );
 });
 
-test('the hygiene job runs the citation checker with --check-symbols', () => {
-  const { command } = citationStep();
-  assert.match(command, /check-doc-citations\.mjs/, 'the step should run the citation checker');
+// This used to read the flag off the command line, `--check-symbols`, because the rule was inert
+// without it. `--strict` carries the rule now, so the guarantee is asserted where it can be seen: the
+// same fixture, the same tree, and the symbol rule refusing it under the flag the step passes.
+test('--strict alone carries the symbol rule, which is the flag the gate passes', () => {
+  const root = fixture();
+  const strict = run(root, ['--strict']);
+  assert.equal(strict.code, 1, `--strict alone must apply the symbol rule: ${strict.stdout}`);
   assert.match(
-    command,
-    /--check-symbols\b/,
-    'the citation step must pass --check-symbols: without it the symbol-first rule and its baseline ' +
-      'are both inert, and the job stays green while nothing checks the rule it was added for'
+    strict.stderr,
+    /cites src\/window\.js:5: src\/window\.js:5-5 mentions none of nearby/,
+    'the refusal has to be the symbol rule, not the fingerprint rule failing the same tree for its own reason'
   );
+  const { command } = citationStep();
+  assert.match(command, /--strict\b/, 'the step passes --strict, which is what carries all three rules');
 });
 
-// The two rules that need a recorded file are behind flags, the same shape --check-symbols uses, so
-// the flags are the whole of their wiring. A step that lost one would leave the file it reads unread
-// and the job green, which is how a rule ships inert.
-test('the hygiene job runs the citation checker with the fingerprint and inventory rules', () => {
+// `--strict` carries all three rules now, so the step passes nothing else. What has to stay true is
+// that the step does not opt out of one: an opt-out exits 2, and a job that quietly asked for less than
+// the short invocation would be the same defect one level down.
+test('the hygiene job does not opt the citation gate out of a rule', () => {
   const { command } = citationStep();
   assert.match(command, /check-doc-citations\.mjs/, 'the step should run the citation checker');
-  assert.match(
-    command,
-    /--check-fingerprints\b/,
-    'the citation step must pass --check-fingerprints: without it every fingerprint in ' +
-      'docs/citation-fingerprints.txt is read by nothing and a moved address passes on a green exit code'
-  );
-  assert.match(
-    command,
-    /--check-inventory\b/,
-    'the citation step must pass --check-inventory: without it a row that lost a citation passes as ' +
-      'long as the one it kept still points at a real line'
-  );
+  for (const optOut of ['--no-symbols', '--no-fingerprints', '--no-inventory']) {
+    assert.doesNotMatch(
+      command,
+      new RegExp(`${optOut}\\b`),
+      `the citation step must not pass ${optOut}: --strict carries the symbol, fingerprint and ` +
+        'inventory rules, and a run that skips one exits 2 rather than reporting a pass'
+    );
+  }
 });
 
 test('the shift report is not the gate', () => {

@@ -149,6 +149,25 @@ const ROOT = process.env.DOC_CITATIONS_ROOT
 // the one-line shift the gate fails - the commonest case there is - and do nothing about it. A tool
 // that is silent exactly where it is needed is worse than no tool.
 const STRICT = process.argv.includes('--strict') || process.argv.includes('--fix');
+// One flag is the gate, and it is the short one. `--strict` used to mean only "the symbol has to be on
+// the cited line", so `--strict` alone printed "Fingerprints (not checked)" and exited 0 on a citation
+// whose lines had been rewritten - a green out of the form a person types by hand, which is the same
+// defect this whole file exists to remove, one level up. The gate is `--strict` now, and it carries all
+// three rules.
+//
+// The modes that report or repair - --fix, --fix-symbols, --write-*, --list-*, --resolve - are tools,
+// not verdicts, so they do not imply the gate: --fix has to run on the tree whose fingerprints are
+// stale, which is exactly the tree that needs repairing. And --no-symbols, --no-fingerprints and
+// --no-inventory are the explicit opt-out, for a fixture or a one-off look. A run that uses one is not
+// a verdict: it says which check it skipped and it exits 2 rather than 0.
+const TOOL_MODE = ['--fix', '--fix-symbols', '--write-fingerprints', '--write-inventory', '--resolve']
+  .some((flag) => process.argv.includes(flag));
+const GATE = process.argv.includes('--strict') && !TOOL_MODE;
+const SKIPPED = [
+  process.argv.includes('--no-symbols') && 'the symbol rule (--no-symbols)',
+  process.argv.includes('--no-fingerprints') && 'the fingerprint rule (--no-fingerprints)',
+  process.argv.includes('--no-inventory') && 'the inventory rule (--no-inventory)'
+].filter(Boolean);
 // `--base <ref>` adds the question a full-tree check cannot ask: did this branch's own insertions
 // move a line a continuation cites? The tree can be consistent with itself and still have been
 // broken by the commit under review - the row named line 6296 of a file, the branch added 18 lines
@@ -158,9 +177,9 @@ const BASE_AT = process.argv.indexOf('--base');
 const BASE = BASE_AT >= 0 ? process.argv[BASE_AT + 1] : null;
 // The recorded state, rules 10 and 8. Two flags per rule: one checks, one writes the reviewed file.
 // Neither write mode ever edits a doc - which line a sentence is about is the row's to say.
-const CHECK_FINGERPRINTS = process.argv.includes('--check-fingerprints');
+const CHECK_FINGERPRINTS = process.argv.includes('--check-fingerprints') || (GATE && !process.argv.includes('--no-fingerprints'));
 const WRITE_FINGERPRINTS = process.argv.includes('--write-fingerprints');
-const CHECK_INVENTORY = process.argv.includes('--check-inventory');
+const CHECK_INVENTORY = process.argv.includes('--check-inventory') || (GATE && !process.argv.includes('--no-inventory'));
 const WRITE_INVENTORY = process.argv.includes('--write-inventory');
 // Rule 11, the diff-aware report. Prints, never fails.
 const WARN_SHIFTS = process.argv.includes('--warn-shifts');
@@ -177,7 +196,7 @@ const INVENTORY_FILE = path.join(ROOT, 'docs', 'citation-inventory.txt');
 // one symbol it can attach, and the continuations inherit it - so a write mode collapses five
 // distinct addresses onto one line. That is worse than the defect it was built to fix, and the
 // information needed to tell the five apart is in the prose, not in the citation.
-const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols');
+const SYMBOLS = process.argv.includes('--check-symbols') || process.argv.includes('--fix-symbols') || (GATE && !process.argv.includes('--no-symbols'));
 const FIX_SYMBOLS = process.argv.includes('--fix-symbols');
 // `--fix --dry-run` prints the repairs it would make and writes nothing, so a test can assert that a
 // tree with an honest seed has nothing to repair without risking an edit to the docs.
@@ -1236,7 +1255,12 @@ if (WRITE_INVENTORY) {
   fs.writeFileSync(INVENTORY_FILE, `${body.join('\n')}\n`);
   console.log(`--write-inventory: ${rows.length} rows written to docs/citation-inventory.txt (${inventorySeen.size} distinct row texts, ${inventoryStale} listed entries no row carries any more were dropped).`);
 }
-if (WRITE_FINGERPRINTS || WRITE_INVENTORY) process.exit(problems.length > 0 ? 1 : 0);
+if (WRITE_FINGERPRINTS || WRITE_INVENTORY) {
+  // The problems are printed before the exit: a write mode that says how many lines it wrote and
+  // nothing about the citation it could not read is the silence this file is about.
+  for (const problem of problems) console.error(problem);
+  process.exit(problems.length > 0 ? 1 : 0);
+}
 
 // What this rule does not read, printed so the summary cannot be read as more than it is.
 // Markdown outside docs/ is checked by the same rules now, so this is no longer a list of what the
@@ -1923,7 +1947,7 @@ console.log(
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Markdown outside docs/: ${outsideCitations} citations in ${outsideDocs.length} files are checked by the same rules now, and ${outsideFrozen.length} more are frozen records, counted below. ${unparsedCitations} citations in docs/ point at extensions this rule does not parse (.toml, .gradle, .txt, .properties).` +
   (!SYMBOLS
-    ? ` This run did not check the symbol rule: a --strict run without --check-symbols is not the whole gate, and the complete gate is the one in .github/workflows/ci.yml.`
+    ? ` This run did not check the symbol rule: only --strict does, and the complete gate is the one in .github/workflows/ci.yml.`
     : '') +
   (SYMBOLS ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address, so the number can be resolved from the symbol. ` +
     `Symbol-first: 0 failures, none excused. Row-identifier: 0 failures, none excused.` : '') +
@@ -1939,10 +1963,20 @@ if (nothingNamed.length > 0) {
   console.log(`The ${nothingNamed.length} citations that name nothing at all, which no rule here can check: ${nothingNamed.join(', ')}`);
 }
 
+// A run that skipped a rule has not passed anything, and a 0 out of it is the false green that started
+// all of this. It says which rule it skipped and exits 2, which is neither a pass nor a failure.
+if (SKIPPED.length > 0) {
+  console.log(
+    `This run is not a verdict: it skipped ${SKIPPED.join(', ')}, and it exits 2 for that reason rather than 0. ` +
+      'The gate is `--strict`, which checks all three.'
+  );
+  process.exit(2);
+}
+
 // The three new rules get their own lines, printed even when the count is zero, so a green run states
 // what it proved rather than only that it did not fail.
 console.log(
-  `Fingerprints ${CHECK_FINGERPRINTS ? '(checked)' : '(not checked: this run did not pass --check-fingerprints, and the gate does)'}: ` +
+  `Fingerprints ${CHECK_FINGERPRINTS ? '(checked)' : '(not checked: this run did not pass --strict or --check-fingerprints, so it is a report and not a verdict)'}: ` +
     `${fingerprintChecked} citation${fingerprintChecked === 1 ? '' : 's'} re-hashed against docs/citation-fingerprints.txt, ` +
     `${fingerprintDrift.length} whose recorded content is not at the address any more, ${fingerprintMissing.length} with no fingerprint recorded. ` +
     `${fingerprintNow.size} distinct address${fingerprintNow.size === 1 ? '' : 'es'} carry a fingerprint, ${fingerprintSkipped} citation${fingerprintSkipped === 1 ? '' : 's'} could not be fingerprinted at all because the address does not resolve, is out of range or is blank (the citation rule fails those). ` +
@@ -1954,7 +1988,7 @@ console.log(
     `${duplicateInRow} row${duplicateInRow === 1 ? '' : 's'} citing one file at one line twice with nothing between the two. ` +
     (CHECK_INVENTORY
       ? `Inventory: ${inventoryRows} row${inventoryRows === 1 ? '' : 's'} carrying addresses compared against docs/citation-inventory.txt, ${inventoryFailures.length} whose count or distinct-line count changed with the row's text unchanged, ${inventoryUnlisted} rows the file does not list (new text, nothing to compare), ${inventoryStale} listed rows no row carries any more.`
-      : 'Inventory: not checked: this run did not pass --check-inventory, and the gate does.')
+      : 'Inventory: not checked: this run did not pass --strict or --check-inventory, so it is a report and not a verdict.')
 );
 if (frozenReport.length > 0) {
   console.log('Frozen records whose address does not resolve in this tree (a record is not edited: renumbering one falsifies it):');
