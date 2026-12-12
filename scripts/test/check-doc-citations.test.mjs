@@ -274,8 +274,11 @@ test('a bare continuation whose symbol is not on the line is reported, not faile
 });
 
 test('a bare continuation that points at the right line passes, and the summary counts it', () => {
+  // The continuation used to repeat the full citation's own number, `(src/thing.js:10, :10)`, which is
+  // the shape the collapse rule refuses: one address named twice with nothing between the two. The
+  // continuation is a different line here so this case tests what it says it tests.
   const { code, stdout } = run(
-    fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:10`).\n' } })
+    fixture({ docs: { 'note.md': 'The rule lives in `doTheThing` (`src/thing.js:10`, `:3`).\n' } })
   );
   assert.equal(code, 0, stdout);
   assert.match(stdout, /1 bare continuations \(`:NNN` with no file of its own\) were resolved against the path their row names: 1 checked and 0 wrong, 0 naming no path earlier on their line/);
