@@ -58,9 +58,6 @@ interface UserDao {
         id: Long = 1L
     )
 
-    @Query("UPDATE users SET pendingProfileWrite = :pending WHERE id = :id")
-    suspend fun setPendingProfileWrite(pending: String?, id: Long = 1L)
-
     @Query("UPDATE users SET ageVerified = :ageVerified, ageVerificationStatus = :status, dob = :dob, age = :age, acceptedTermsAt = :acceptedTermsAt, acceptedPrivacyAt = :acceptedPrivacyAt, underageLocked = :underageLocked WHERE id = :id")
     suspend fun updateAgeVerificationState(
         ageVerified: Boolean,

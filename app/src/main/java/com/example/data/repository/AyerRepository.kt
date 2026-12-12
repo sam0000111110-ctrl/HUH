@@ -385,6 +385,8 @@ open class AyerRepository(
     // public address, and then the profile shows no QR code and offers no link (H57).
     // The sentence for a first-sync failure the account mapping has no state for. Without it the
     // user was never told the sync failed and the app carried on with a token-built profile.
+    private val pendingProfileStore = PendingProfileWriteStore(context.applicationContext)
+
     private val _syncNotice = MutableStateFlow<String?>(null)
     val syncNotice = _syncNotice.asStateFlow()
     fun clearSyncNotice() { _syncNotice.value = null }
@@ -688,7 +690,7 @@ open class AyerRepository(
         // other device reads, so it wins wherever the two disagree. No clock is compared - the base is
         // the document's own content at the moment of the edit, so the question is "did this field
         // move", which both sides can answer.
-        val pendingBase = decodePendingProfileWrite(localExisting?.pendingProfileWrite)
+        val pendingBase = decodePendingProfileWrite(pendingProfileStore.read(firebaseUser.uid))
         var retriedFields: PendingProfileWrite? = null
         var droppedPendingFields = false
         if (remoteDoc != null && pendingBase != null) {
@@ -708,10 +710,10 @@ open class AyerRepository(
                 // the edit in silence, which is the defect this exists to remove.
                 if (pushed?.isSuccess == true) {
                     retriedFields = survivors
-                    userDao.setPendingProfileWrite(null, 1L)
+                    pendingProfileStore.write(firebaseUser.uid, null)
                 }
             } else {
-                userDao.setPendingProfileWrite(null, 1L)
+                pendingProfileStore.write(firebaseUser.uid, null)
             }
         }
         val resolvedProfile = if (remoteDoc != null) {
@@ -1364,7 +1366,8 @@ open class AyerRepository(
         // it with the unpushed row would make the retry push the row's own value as if it were the
         // document's.
         val before = userDao.getUserProfileSync()
-        val base = decodePendingProfileWrite(before?.pendingProfileWrite)
+        val editingUid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull().orEmpty()
+        val base = decodePendingProfileWrite(pendingProfileStore.read(editingUid))
             ?: PendingProfileWrite(
                 displayName = before?.name,
                 bio = before?.bio,
@@ -1383,7 +1386,7 @@ open class AyerRepository(
         if (uid.isNullOrBlank()) return Result.success(Unit)
         val written = firestoreChatService
             .updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry, gender)
-        userDao.setPendingProfileWrite(if (written.isSuccess) null else base.encode(), 1L)
+        pendingProfileStore.write(editingUid, if (written.isSuccess) null else base.encode())
         return written
     }
 
