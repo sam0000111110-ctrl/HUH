@@ -1125,6 +1125,7 @@
     <string name="vm_daily_missions_min_points">दैनिक इनाम पाने के लिए कम से कम 100 इंटरैक्शन अंक जमा करें 🎯</string>
     <string name="vm_profile_updated">प्रोफ़ाइल और फ़ोटो अपडेट हो गए ✅</string>
     <string name="vm_profile_save_failed">आपकी प्रोफ़ाइल सहेजी नहीं जा सकी। अपना कनेक्शन जाँचें और फिर से प्रयास करें।</string>
+    <string name="vm_profile_edit_replaced">इस डिवाइस पर आपका बदलाव किसी दूसरे डिवाइस के नए बदलाव से बदल दिया गया है।</string>
     <string name="vm_match_connect_failed">मैचिंग सर्वर से संपर्क नहीं हुआ। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="vm_reconnecting">फिर से कनेक्ट हो रहा है...</string>
     <string name="vm_stream_reconnecting">स्ट्रीम कनेक्शन बहाल हो रहा है...</string>

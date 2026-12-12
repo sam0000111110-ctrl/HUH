@@ -385,6 +385,8 @@ open class AyerRepository(
     // public address, and then the profile shows no QR code and offers no link (H57).
     // The sentence for a first-sync failure the account mapping has no state for. Without it the
     // user was never told the sync failed and the app carried on with a token-built profile.
+    private val pendingProfileStore = PendingProfileWriteStore(context.applicationContext)
+
     private val _syncNotice = MutableStateFlow<String?>(null)
     val syncNotice = _syncNotice.asStateFlow()
     fun clearSyncNotice() { _syncNotice.value = null }
@@ -683,15 +685,46 @@ open class AyerRepository(
             }
             documentName = fallback
         }
+        // A profile write whose document write failed left its base on the row. Re-push only the
+        // fields the document has not moved since, and drop the ones it has: the document is what every
+        // other device reads, so it wins wherever the two disagree. No clock is compared - the base is
+        // the document's own content at the moment of the edit, so the question is "did this field
+        // move", which both sides can answer.
+        val pendingBase = decodePendingProfileWrite(pendingProfileStore.read(firebaseUser.uid))
+        var retriedFields: PendingProfileWrite? = null
+        var droppedPendingFields = false
+        if (remoteDoc != null && pendingBase != null) {
+            val survivors = survivingPendingFields(pendingBase, remoteDoc)
+            droppedPendingFields = survivors != pendingBase
+            if (survivors != null) {
+                val pushed = runCatching {
+                    firestoreChatService.updateUserProfileFieldsPartial(
+                        uid = firebaseUser.uid,
+                        displayName = survivors.displayName,
+                        bio = survivors.bio,
+                        country = survivors.country,
+                        gender = survivors.gender
+                    )
+                }.getOrNull()
+                // Kept for the next sign-in when the retry itself failed: clearing it here would drop
+                // the edit in silence, which is the defect this exists to remove.
+                if (pushed?.isSuccess == true) {
+                    retriedFields = survivors
+                    pendingProfileStore.write(firebaseUser.uid, null)
+                }
+            } else {
+                pendingProfileStore.write(firebaseUser.uid, null)
+            }
+        }
         val resolvedProfile = if (remoteDoc != null) {
             UserProfile(
                 id = 1L,
                 uid = firebaseUser.uid,
-                name = documentName,
+                name = retriedFields?.displayName ?: documentName,
                 age = remoteDoc.age,
-                country = remoteDoc.country,
+                country = retriedFields?.country ?: remoteDoc.country,
                 countryCode = remoteDoc.countryCode,
-                gender = remoteDoc.gender ?: localExisting?.gender.orEmpty(),
+                gender = retriedFields?.gender ?: remoteDoc.gender ?: localExisting?.gender.orEmpty(),
                 pointsBalance = remoteDoc.pointsBalance ?: localExisting?.pointsBalance ?: 0,
                 totalAccumulatedPoints = remoteDoc.totalAccumulatedPoints ?: localExisting?.totalAccumulatedPoints ?: 0,
                 totalPointsSpent = remoteDoc.totalPointsSpent ?: localExisting?.totalPointsSpent ?: 0,
@@ -744,7 +777,7 @@ open class AyerRepository(
                 hostEarningsCoins = remoteDoc.hostEarningsCoins ?: localExisting?.hostEarningsCoins ?: 0,
                 totalMatchesCount = localExisting?.totalMatchesCount ?: 0,
                 agencyLevel = localExisting?.agencyLevel ?: "Lv.1 🌟",
-                bio = remoteDoc.bio,
+                bio = retriedFields?.bio ?: remoteDoc.bio,
                 phoneNumber = localExisting?.phoneNumber ?: "",
                 email = remoteDoc.email.ifBlank { firebaseUser.email.orEmpty() },
                 avatarResId = localExisting?.avatarResId ?: com.example.R.drawable.img_user_avatar,
@@ -813,6 +846,9 @@ open class AyerRepository(
             if (!fcmToken.isNullOrBlank()) {
                 firestoreChatService.saveFcmToken(firebaseUser.uid, fcmToken)
             }
+        }
+        if (droppedPendingFields) {
+            _syncNotice.value = context.getString(R.string.vm_profile_edit_replaced)
         }
         if (remoteResult.isFailure && localExisting == null) {
             return Result.failure(remoteResult.exceptionOrNull() ?: IllegalStateException("Sync failed"))
@@ -1325,6 +1361,19 @@ open class AyerRepository(
         val cleanName = name.trim()
         val cleanBio = bio.trim()
         val cleanCountry = country.trim()
+        // The document's values at the moment of this edit are what a retry compares against. A record
+        // already on the row is kept: it holds the base from the edit that failed first, and replacing
+        // it with the unpushed row would make the retry push the row's own value as if it were the
+        // document's.
+        val before = userDao.getUserProfileSync()
+        val editingUid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull().orEmpty()
+        val base = decodePendingProfileWrite(pendingProfileStore.read(editingUid))
+            ?: PendingProfileWrite(
+                displayName = before?.name,
+                bio = before?.bio,
+                country = before?.country,
+                gender = before?.gender
+            )
         userDao.updateAccountSettings(
             name = cleanName,
             bio = cleanBio,
@@ -1335,8 +1384,10 @@ open class AyerRepository(
         )
         val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
         if (uid.isNullOrBlank()) return Result.success(Unit)
-        return firestoreChatService
+        val written = firestoreChatService
             .updateUserProfileFields(uid, cleanName, cleanBio, cleanCountry, gender)
+        pendingProfileStore.write(editingUid, if (written.isSuccess) null else base.encode())
+        return written
     }
 
     /** Server-side profile boost state: when it runs out and what one costs. */

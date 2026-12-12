@@ -1125,6 +1125,7 @@
     <string name="vm_daily_missions_min_points">Collect at least 100 engagement points to claim the daily reward 🎯</string>
     <string name="vm_profile_updated">Profile and photo updated ✅</string>
     <string name="vm_profile_save_failed">Could not save your profile. Check your connection and try again.</string>
+    <string name="vm_profile_edit_replaced">Your edit on this device was replaced by a newer change from another device.</string>
     <string name="vm_match_connect_failed">Could not reach the matchmaking server. Check your connection and try again.</string>
     <string name="vm_reconnecting">Reconnecting...</string>
     <string name="vm_stream_reconnecting">Restoring the stream connection...</string>
