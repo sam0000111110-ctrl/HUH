@@ -948,15 +948,15 @@ docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:4335|265d415
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftCatalogMapper.kt:57-61|2924bf71f188d76b|fun animationResourceName(gift: GiftItem): String? {
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftSoundPlayer.kt:21|9bb813b3f83678ae|val resId = context.resources.getIdentifier(name, "raw", context.packageName)
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|LiveGiftAnimationOverlay.kt:348-350|cfc2201174ff8be5|val animRes = remember(gift.id, gift.animationKey) {
-docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|proguard-rules.pro:40-46|2ba74e9c1f348b60|
+docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|proguard-rules.pro:40-48|a7ea560a6d3d124c|
+docs/RELEASE_BUILD_CONFIG.md|7319318f8abfadef|Models.kt:619-621|2a5333dcaa82ea31|@Keep
+docs/RELEASE_BUILD_CONFIG.md|7319318f8abfadef|proguard-rules.pro:9-16|7967e96ce6d5d95e|}
 docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|github/workflows/ci.yml:374-376|031704557430425b|- name: R8 release build (enforced)
-docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|Models.kt:619-621|2a5333dcaa82ea31|@Keep
-docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|proguard-rules.pro:9-16|7967e96ce6d5d95e|}
-docs/RELEASE_BUILD_CONFIG.md|9cad73e35a5e6378|proguard-rules.pro:27-37|a9b16a57f24f1656|@retrofit2.http.* <methods>;
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|app/build.gradle.kts:335-336|fb0bd5c9642df802|implementation(libs.firebase.appcheck.playintegrity)
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|AppCheckInitializer.kt:28-51|4d8741c4bd33c691|if (BuildConfig.DEBUG) {
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|CallBackendApi.kt:256-259|8ec2f005dc64eda1|level = if (com.example.BuildConfig.DEBUG) {
 docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|app/build.gradle.kts:90-93|d48e32e8cfbdcdd9|val url = System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: ""
+docs/RELEASE_BUILD_CONFIG.md|f63a79528a58f305|proguard-rules.pro:27-37|a9b16a57f24f1656|@retrofit2.http.* <methods>;
 docs/RELEASE_DEVICE_CHECKS.md|17e7a27bbf544af6|app/src/main/java/com/example/util/AyerNotificationManager.kt:426|c912015d4570de8e|.setOnlyAlertOnce(true)
 docs/RELEASE_DEVICE_CHECKS.md|3dce507c514d0415|CallForegroundService.kt:221-225|2788b1f8cf81f9c6|}
 docs/RELEASE_DEVICE_CHECKS.md|47ce564edf542ebd|backend/src/callEngine.js:52|bf63d148dcb12792|maxCallDurationMinutes: 30,
