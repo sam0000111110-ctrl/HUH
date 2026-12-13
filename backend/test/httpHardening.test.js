@@ -39,6 +39,11 @@ test('weakEtag is stable per body and differs across bodies', () => {
   assert.equal(a, weakEtag(Buffer.from('{"a":1}', 'utf8')));
   assert.notEqual(a, weakEtag('{"a":2}'));
   assert.ok(a.startsWith('W/"'));
+  // SHA-256 in base64url, unpadded: 43 characters. Pinned because the digest is what a scan reads
+  // as the algorithm, and a quiet return to a 28-character SHA-1 digest is exactly the change this
+  // test exists to catch.
+  const digest = a.slice(a.indexOf('-') + 1, -1);
+  assert.equal(digest.length, 43, 'the ETag digest is SHA-256, not a shorter one');
 });
 
 test('etagMatches does a weak comparison across a list', () => {
