@@ -95,7 +95,7 @@ Every feature below ships off, and the answers above assume they stay off for th
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |
 | VIP subscription (`SUBSCRIPTIONS_ENABLED`) | off | Purchase history gains a subscription; no new type |
 | Agencies (`AGENCIES_ENABLED`) | off | no change to data types |
-| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:190`), and the route it gates is `POST /api/chat/media-verify` (`:3198`). It scores an image and never a video: with the switch on a paid video cannot be bought (`PAID_VIDEO_NOT_MODERATED`, `backend/src/routes/wallet.js:548`), so no video is collected for scoring |
+| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:190`), and the route it gates is `POST /api/chat/media-verify` (`:3256`). It scores an image and never a video: with the switch on a paid video cannot be bought (`PAID_VIDEO_NOT_MODERATED`, `backend/src/routes/wallet.js:548`), so no video is collected for scoring |
 
 ## 5. Where the code cannot settle the answer
 
@@ -116,7 +116,7 @@ Precise or approximate location (no location permission in `app/src/main/Android
 
 - **Target audience**: 18 and over. Do not opt into child-directed or mixed audiences.
 - **Ads**: none.
-- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1945` and `:2043`), moderators act on reports (`backend/src/server.js:4079`), and live streams are checked automatically (`backend/src/server.js:2228-2235`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
+- **User-generated content**: yes. Report and block exist in the app (`backend/src/server.js:1945` and `:2043`), moderators act on reports (`backend/src/server.js:4137`), and live streams are checked automatically (`backend/src/server.js:2228-2235`). The listing needs a moderation contact: `[[SUPPORT EMAIL]]`.
 - **Financial features**: coins bought through Google Play and an optional subscription, both off unless switched on. No withdrawals, no loans, no crypto.
 - **Gambling**: none. Coins buy features and gifts; nothing in the app is decided by chance.
 - **Permissions and foreground services**: see `PLAY_CONSOLE_FACTS.md` and `content-rating-and-declarations.md`.
