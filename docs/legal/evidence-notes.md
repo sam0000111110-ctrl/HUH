@@ -30,11 +30,11 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | Translation, on by default in match chats | `app/src/main/java/com/example/ai/AiTranslationService.kt:79` (Gemini through Firebase AI Logic), `app/src/main/java/com/example/ui/AyerViewModel.kt:560` (reads the setting), `app/src/main/java/com/example/ui/screens/TranslationNotice.kt:54` (`isEnabled` defaults to true) |
 | Push token and a short message preview | `backend/src/pushService.js:6` (`MAX_PREVIEW_CHARS`), `backend/src/pushService.js:47` (`buildMessagePreview`) |
 | Hashed device id, free-coin limit, under-18 lock | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17` (`underage_device_locks`), `backend/migrations/002_wp2_wp1_economy_and_holds.sql:33` (`daily_device_claims`) |
-| App-integrity token | `app/build.gradle.kts:311` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
-| Crash reports, release builds only | `app/build.gradle.kts:302`, `app/src/debug/AndroidManifest.xml:7` |
+| App-integrity token | `app/build.gradle.kts:335` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
+| Crash reports, release builds only | `app/build.gradle.kts:326`, `app/src/debug/AndroidManifest.xml:7` |
 | IP address for rate limiting and logs | `backend/src/hardening.js:27` (`getClientIp`), `deploy/Caddyfile:18` (access log) |
-| No location permission or geolocation code | `app/src/main/AndroidManifest.xml:5` onwards (no location permission), `app/build.gradle.kts:318` (location SDK commented out) |
-| No advertising SDK | `app/build.gradle.kts:263-339` (the whole dependency block) |
+| No location permission or geolocation code | `app/src/main/AndroidManifest.xml:5` onwards (no location permission), `app/build.gradle.kts:342` (location SDK commented out) |
+| No advertising SDK | `app/build.gradle.kts:287-363` (the whole dependency block) |
 | Screenshots blocked on sensitive screens | `app/src/main/java/com/example/ui/screens/ScreenCaptureGuard.kt:58` (`FLAG_SECURE`), held by the four screens that need it: `CallScreen.kt:208` (`ScreenCapture.acquire`), `PrivateChatScreen.kt:178`, `WalletStoreScreen.kt:81`, `AgenciesScreen.kt:132` |
 | HTTPS only | `app/src/main/res/xml/network_security_config.xml:3` |
 | The app does not back itself up | `app/src/main/AndroidManifest.xml:22` (`allowBackup="false"`) |

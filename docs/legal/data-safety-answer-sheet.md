@@ -110,7 +110,7 @@ These are open questions, not guesses. Each one changes an answer above if it go
 
 ## 6. Do not declare
 
-Precise or approximate location (no location permission in `app/src/main/AndroidManifest.xml:5-16` and no geolocation code; the SDK is still commented out at `app/build.gradle.kts:318`), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and, while withdrawals stay off, bank details.
+Precise or approximate location (no location permission in `app/src/main/AndroidManifest.xml:5-16` and no geolocation code; the SDK is still commented out at `app/build.gradle.kts:342`), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and, while withdrawals stay off, bank details.
 
 ## 7. The rest of App content
 

@@ -116,7 +116,7 @@ docs/COIN_TRANSFER.md|84d413b91ff6c8ae|backend/src/server.js:1870|8d7c31bbf6cb19
 docs/COIN_TRANSFER.md|988477813c6dc7bb|backend/src/ledgerStore.js:2371-2376|9a4d1a083d92b0a1|user.coinTransferEnabled = next;
 docs/COIN_TRANSFER.md|e00db06af39980cf|backend/src/ledgerStore.js:1765-1788|21762bc4a16be79b|});
 docs/COIN_TRANSFER.md|f8bad79397e9a4d0|backend/sql/schema.sql:59-61|5fbdbc817f8286e6|updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-docs/DEPLOY_RUNBOOK.md|0015612f890947ab|app/build.gradle.kts:18|385ca0ec60d8b863|val callBackendUrl: String = run {
+docs/DEPLOY_RUNBOOK.md|0015612f890947ab|app/build.gradle.kts:42|385ca0ec60d8b863|val callBackendUrl: String = run {
 docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|backend/src/hardening.js:134|129fea031ac8a9d4|if (url && !/^wss:\/\//i.test(url)) problems.push('LIVEKIT_URL must use wss://');
 docs/DEPLOY_RUNBOOK.md|16608b1693919a66|app/src/main/java/com/example/util/SessionRevocationInterceptor.kt:68|8f244013d4a49fbb|addInterceptor(SessionRevocationInterceptor())
@@ -140,8 +140,8 @@ docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|backend/src/hardening.js:138|1707782e742
 docs/DEPLOY_RUNBOOK.md|5348344c8a1628bb|backend/src/server.js:3507-3525|7623a22ed3d87c9b|const requestId = decodeURIComponent(revealIbanMatch[1]);
 docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:10235|f122029342e48338|requestId: String(requestId),
 docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:4286|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
-docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:109|421931d02885b93d|buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
-docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:16-22|95c6a042738f0af6|val dotEnvFile = layout.projectDirectory.file(".env")
+docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:133|421931d02885b93d|buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
+docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:40-46|95c6a042738f0af6|val dotEnvFile = layout.projectDirectory.file(".env")
 docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|backend/src/hardening.js:149-150|ecf2c78002bade71|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:4286|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
@@ -463,8 +463,8 @@ docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:1799-1812|6fc4461d
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:1809|b6d0d6a3989102f3|isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:3656|dec4508c8170157b|const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent
 docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:296-306|4c366154328782e2|- name: Room schema (artifact, so the schema JSON can be committed)
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:401-407|c190b814ddca881a|- name: R8 mapping (artifact)
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:408-410|f4a3e05335b7831b|- name: Lint findings (text)
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:409-415|c190b814ddca881a|- name: R8 mapping (artifact)
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:416-418|f4a3e05335b7831b|- name: Lint findings (text)
 docs/FINDINGS_INDEX.md|94e64c6e72141873|github/workflows/ci.yml:102-108|d008e395d2516d92|- name: Docker build
 docs/FINDINGS_INDEX.md|95add1a8bcabe22e|backend/src/paidVideo.js:52|c5dcbf054bf28cfd|maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
 docs/FINDINGS_INDEX.md|95add1a8bcabe22e|storage.rules:66|e670c44c70419b3e|match /paid_media/{chatId}/{uid}/{fileName} {
@@ -710,7 +710,7 @@ docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/accountAuthD
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/firebaseAdminBridge.js:706|b272947b92594971|return this.customTransport('accounts:delete', payload);
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
 docs/legal/data-safety-answer-sheet.md|cc3a9d07adac1d0f|backend/src/server.js:1809-1828|af3023cc8e42f957|isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
-docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|app/build.gradle.kts:318|3a8fe4e87206d25c|// implementation(libs.play.services.location)
+docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|app/build.gradle.kts:342|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
 docs/legal/evidence-notes.md|00417f5b0e83aa63|backend/src/retentionPurge.js:46|2749ae6ef840a85b|export const RETENTION_DEFAULTS = {
 docs/legal/evidence-notes.md|09cc123931307f15|backend/migrations/001_initial_schema.sql:105|7710f1b92ebe4eb6|bank_account_holder TEXT NOT NULL,
@@ -764,7 +764,7 @@ docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/server.js:219|9ea2a0a6
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:6|251d597f3e7c4ae6|export const BOOST_PRICE_COINS = 100;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:7|21c630f7d711fa43|export const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/routes/wallet.js:330|8b947b19e359b2fc|error: 'BOOST_ALREADY_ACTIVE',
-docs/legal/evidence-notes.md|529b9a53febbcd8c|app/build.gradle.kts:263-339|eb75cb1e6d68f823|dependencies {
+docs/legal/evidence-notes.md|529b9a53febbcd8c|app/build.gradle.kts:287-363|eb75cb1e6d68f823|dependencies {
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/accountDocuments.js:16|55af2883999763b2|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
@@ -793,7 +793,7 @@ docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:2
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:255|00cf41dacf094e8d|export class OpenAIModerationProvider {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:299|e84afeeb012dae2a|export class LocalHeuristicModerationProvider {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:329-346|31274ffec23d9de3|verdict: MODERATION_STATUS.CLEAN,
-docs/legal/evidence-notes.md|6c28b9172e3b5026|app/build.gradle.kts:318|3a8fe4e87206d25c|// implementation(libs.play.services.location)
+docs/legal/evidence-notes.md|6c28b9172e3b5026|app/build.gradle.kts:342|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/legal/evidence-notes.md|6c28b9172e3b5026|app/src/main/AndroidManifest.xml:5|42d2a0d9aa47da92|<uses-permission android:name="android.permission.INTERNET" />
 docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/ledgerStore.js:6566|ce6d88c585ca5eea|async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND', actorUid = 'system' }) {
 docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/server.js:4062|e96f3bbaf3928de5|const result = await activeLedger.processVoidedPurchase({
@@ -849,7 +849,7 @@ docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identit
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/server.js:1945|d7d7e2129d90d835|if (method === 'POST' && pathname === '/api/reports') {
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:646-655|daf27bf452faa0d4|allow read: if isAuthenticated();
 docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/server.js:1556|b5a156e715d24220|if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
-docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:302|f52334d976a724e8|implementation(libs.firebase.crashlytics)
+docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:326|f52334d976a724e8|implementation(libs.firebase.crashlytics)
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
 docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:210|6847d17aa332c20c|function profileHasNoNewPii() {
@@ -890,7 +890,7 @@ docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2147-2156|f8
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2147-2164|b26864a9c5e3eef1|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3198-3199|07363a3d3d71dc05|if (method === 'POST' && pathname === '/api/chat/media-verify') {
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3219|c5b06f5f228a6759|const verdict = await verifyChatMediaUpload({
-docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:311|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
+docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:335|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
 docs/legal/evidence-notes.md|e166c407e3ee618d|backend/migrations/008_gift_catalog_and_ranks.sql:26|023080fac5ed3f81|CREATE TABLE IF NOT EXISTS gift_events (
 docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:631-687|3d1af06959ce98a8|match /streams/{streamId} {
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:178|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
@@ -916,7 +916,7 @@ docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|app/src/main/AndroidManifest.xml:55|
 docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|app/src/main/java/com/example/calls/StreamForegroundService.kt:95|ce7eda73614c185b|ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
 docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|backend/src/retentionPurge.js:46|2749ae6ef840a85b|export const RETENTION_DEFAULTS = {
 docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
-docs/PLAY_CONSOLE_FACTS.md|2a60b6bf4e982b3a|app/build.gradle.kts:104|beb6fb9174445de6|minSdk = 24
+docs/PLAY_CONSOLE_FACTS.md|2a60b6bf4e982b3a|app/build.gradle.kts:128|beb6fb9174445de6|minSdk = 24
 docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:828|34906849da2144ed|onDeleteAccount = {
 docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|app/src/main/res/values-en/strings.xml:845-851|b66d2e35632e0cf7|<string name="up_account_protected">Account protected</string>
 docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|app/src/main/AndroidManifest.xml:51|9d39940e09a5c0af|android:name="com.example.calls.CallForegroundService"
@@ -924,15 +924,15 @@ docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|app/src/main/java/com/example/calls/
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/accountDocuments.js:16|55af2883999763b2|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
-docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|app/build.gradle.kts:92-95|4f91f43905dc6689|val appVersionMajor = 1
-docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|app/build.gradle.kts:318|3a8fe4e87206d25c|// implementation(libs.play.services.location)
+docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|app/build.gradle.kts:116-119|4f91f43905dc6689|val appVersionMajor = 1
+docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|app/build.gradle.kts:342|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|backend/src/server.js:2059-2065|51019972bd6e0dc2|if (method === 'DELETE' && pathname === '/api/account') {
-docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|app/build.gradle.kts:103|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
-docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|app/build.gradle.kts:96|a86c56251db3eea7|val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
-docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|app/build.gradle.kts:105|a9b14e58e46095bc|targetSdk = 36
+docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|app/build.gradle.kts:127|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
+docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|app/build.gradle.kts:120|a86c56251db3eea7|val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
+docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|app/build.gradle.kts:129|a9b14e58e46095bc|targetSdk = 36
 docs/PLAY_CONSOLE_FACTS.md|c66d2c9da64aae26|backend/src/server.js:177-186|e75ced5a3f299d91|return {
-docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:100|622e744d7f722eca|compileSdk { version = release(36) { minorApiLevel = 1 } }
-docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:103|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
+docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:124|622e744d7f722eca|compileSdk { version = release(36) { minorApiLevel = 1 } }
+docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:127|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/play-internal-track.md|d59c793dfd49dfb9|backend/src/playReconciliation.js:41|4b10a6417f5dd382|const pkg = packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
 docs/play-internal-track.md|d59c793dfd49dfb9|backend/src/server.js:864|531956ac9f4c6194|requestId,
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3833|2b33b60148f27b21|repository.verifyPaidChatUpload(
@@ -953,10 +953,10 @@ docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|github/workflows/ci.yml:169-171|c7
 docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|Models.kt:619-621|2a5333dcaa82ea31|@Keep
 docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|proguard-rules.pro:9-16|7967e96ce6d5d95e|}
 docs/RELEASE_BUILD_CONFIG.md|9cad73e35a5e6378|proguard-rules.pro:27-37|a9b16a57f24f1656|@retrofit2.http.* <methods>;
-docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|app/build.gradle.kts:311-312|fb0bd5c9642df802|implementation(libs.firebase.appcheck.playintegrity)
+docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|app/build.gradle.kts:335-336|fb0bd5c9642df802|implementation(libs.firebase.appcheck.playintegrity)
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|AppCheckInitializer.kt:28-51|4d8741c4bd33c691|if (BuildConfig.DEBUG) {
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|CallBackendApi.kt:256-259|8ec2f005dc64eda1|level = if (com.example.BuildConfig.DEBUG) {
-docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|app/build.gradle.kts:66-69|d48e32e8cfbdcdd9|val url = System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: ""
+docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|app/build.gradle.kts:90-93|d48e32e8cfbdcdd9|val url = System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: ""
 docs/RELEASE_DEVICE_CHECKS.md|17e7a27bbf544af6|app/src/main/java/com/example/util/AyerNotificationManager.kt:426|c912015d4570de8e|.setOnlyAlertOnce(true)
 docs/RELEASE_DEVICE_CHECKS.md|3dce507c514d0415|CallForegroundService.kt:221-225|2788b1f8cf81f9c6|}
 docs/RELEASE_DEVICE_CHECKS.md|47ce564edf542ebd|backend/src/callEngine.js:52|bf63d148dcb12792|maxCallDurationMinutes: 30,
