@@ -14,8 +14,8 @@ NOT READ = not verified.
 | Call-reliability config and call logs | `callStore.js` (same file/table as calls) | Yes | Nothing | READ `callStore.js` |
 | Wallets, balances, coin spends, payouts | Postgres ledger, not the process | Yes | Nothing | READ `ledgerStore.js` |
 | Match queue (people waiting to be paired) | `realtimeEngine.js:103` `matchQueue` (process memory) | **No** | A queued user is no longer in the queue; they have to tap again. Nobody is charged for waiting | READ `realtimeEngine.js:103`, no persistence call anywhere in that file |
-| Active matches and their rooms | `realtimeEngine.js:37-38` (process memory) | **No** | The room closes and both sides drop out of the match. No coin is spent on a match that never had a stream | READ `realtimeEngine.js:37-38` |
-| Live streams | `realtimeEngine.js:39` (process memory) | **No** | The stream ends. Viewer coins already spent for time watched stay spent (they were spent for time actually watched) | READ `realtimeEngine.js:39` |
+| Active matches and their rooms | `realtimeEngine.js:104-105` (process memory) | **No** | The room closes and both sides drop out of the match. No coin is spent on a match that never had a stream | READ `realtimeEngine.js:104-105` |
+| Live streams | `realtimeEngine.js:106` (process memory) | **No** | The stream ends. Viewer coins already spent for time watched stay spent (they were spent for time actually watched) | READ `realtimeEngine.js:106` |
 | Rate-limit counters (per user, per IP, per phone) | `hardening.js` (process memory) | **No**, they start empty | At worst a burst window reopens for a few seconds; the per-minute money limit is still enforced by the ledger | READ `hardening.js` |
 | FCM token cache, gate cache, rank tier cache | Process memory, rebuilt on demand | No, and that is fine: every one of them is a cache in front of Postgres, and none of them decides money (see `docs/AUDIT_2026-12-06.md`) | Nothing | READ the cache call sites; the "no cache decides money" rule is covered by the tests added in #290 |
 

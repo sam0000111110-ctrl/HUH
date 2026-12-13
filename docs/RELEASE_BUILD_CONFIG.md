@@ -20,7 +20,7 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Signing | Release signing reads local `keystore.properties`; with none, the build is unsigned. This repo never holds the keystore | `build.gradle.kts` `signingConfigs`, `scripts/build-release.sh` |
 
 ## Found and fixed in this pass
-- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from the server catalog (`GiftCatalogMapper.kt:52-56`, `GiftSoundPlayer.kt:21`, `LiveGiftAnimationOverlay.kt:354-356`) and looked up with `getIdentifier`. Resource shrinking cannot see such names and may remove `res/raw/gift_*`, which would only show up in a release build. `app/src/main/res/raw/keep.xml` now keeps all of `res/raw`. The size cost is the 12 files in that folder.
+- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from the server catalog (`GiftCatalogMapper.kt:57-61`, `GiftSoundPlayer.kt:21`, `LiveGiftAnimationOverlay.kt:354-356`) and looked up with `getIdentifier`. Resource shrinking cannot see such names and may remove `res/raw/gift_*`, which would only show up in a release build. `app/src/main/res/raw/keep.xml` now keeps all of `res/raw`. The size cost is the 12 files in that folder.
 
 ## Not verified, needs a real release build
 1. After `./scripts/build-release.sh`, list the AAB's `res/raw` entries (for example `bundletool` or unzip the base module). All 12 files (`gift_anim_*.json`, `gift_*.ogg`) must be there.
