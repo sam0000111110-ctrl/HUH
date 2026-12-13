@@ -29,6 +29,12 @@ android {
     minSdk = 28
     targetSdk = 36
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Macrobenchmark refuses to run on an emulator by default, and it is right to: an emulator is
+    // not a phone. The numbers this module produces are therefore emulator numbers, and
+    // docs/BASELINE_PROFILES.md says so next to them. Without this the benchmark fails before it
+    // measures anything, which is how the first attempt to measure this profile went.
+    testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
   }
 
   // The module under test.
