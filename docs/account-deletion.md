@@ -30,7 +30,7 @@ The order matters: step 1 runs **before** step 2, so a failure at step 2 leaves 
 
 ## 3. What the server does
 
-`DELETE /api/account` at `backend/src/server.js:2005` runs these in order:
+`DELETE /api/account` at `backend/src/server.js:2059` runs these in order:
 
 1. `activeLedger.getAccountDeletionMoneySummary` (`backend/src/server.js:2063`) reads what the account still holds while it exists, so the person is told in their own numbers what goes with the account. A read: it never blocks the deletion.
 2. `terminateAllUserRealtimeSessions` (`backend/src/server.js:665`) drops the user's live streams and calls.
