@@ -798,7 +798,7 @@ open class AyerRepository(
                 hostEarningsCoins = remoteDoc.hostEarningsCoins ?: localExisting?.hostEarningsCoins ?: 0,
                 totalMatchesCount = localExisting?.totalMatchesCount ?: 0,
                 agencyLevel = localExisting?.agencyLevel ?: "Lv.1 🌟",
-                bio = retriedFields?.bio ?: remoteDoc.bio,
+                bio = retriedFields?.bio ?: remoteDoc.bio.orEmpty(),
                 phoneNumber = localExisting?.phoneNumber ?: "",
                 email = remoteDoc.email.ifBlank { firebaseUser.email.orEmpty() },
                 avatarResId = localExisting?.avatarResId ?: com.example.R.drawable.img_user_avatar,
@@ -885,7 +885,7 @@ open class AyerRepository(
                 uid = doc.uid.ifBlank { current.uid },
                 name = doc.displayName.ifBlank { current.name },
                 email = doc.email.ifBlank { current.email },
-                bio = doc.bio.ifBlank { current.bio },
+                bio = doc.bio ?: current.bio,
                 country = doc.country.ifBlank { current.country },
                 countryCode = doc.countryCode.ifBlank { current.countryCode },
                 // Absent keeps the row, an explicit blank is the clear landing. Reading a blank as

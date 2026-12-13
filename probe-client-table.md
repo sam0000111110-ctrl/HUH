@@ -19,7 +19,7 @@ client only ever updates the preview on one that exists).
 | # | Client write (source) | Verdict |
 |---|---|---|
 | 1 | users create, signup payload (FirestoreChatService.kt:79-100) | ALLOW |
-| 2 | users update, displayName+bio+country+updatedAt (updateUserProfileFields, FirestoreChatService.kt:669-680) | ALLOW |
+| 2 | users update, displayName+bio+country+updatedAt, bio only when the caller states it (updateUserProfileFields, FirestoreChatService.kt:669-683) | ALLOW |
 | 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, FirestoreChatService.kt:701-708) | ALLOW |
 | 4 | users/{uid}/private_settings/preferences set (FirestoreChatService.kt:710-722) | ALLOW |
 | 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:138-145) | ALLOW |
