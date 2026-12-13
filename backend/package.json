@@ -9,7 +9,8 @@
     "migrate": "node scripts/migrate.mjs",
     "reconcile": "node scripts/reconcile.mjs",
     "test": "node --test test/*.test.js",
-    "lint": "eslint src scripts test"
+    "lint": "eslint src scripts test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**/*.js' --test-coverage-lines=87 --test-coverage-branches=79 --test-coverage-functions=83 test/*.test.js"
   },
   "dependencies": {
     "pg": "^8.13.1"
