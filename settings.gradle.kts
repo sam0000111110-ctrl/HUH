@@ -52,3 +52,8 @@ dependencyResolutionManagement {
 rootProject.name = "HUH"
 
 include(":app")
+
+// The Baseline Profile generator: a com.android.test module that drives the app on an emulator and
+// writes the profile the release build ships (docs/BASELINE_PROFILES.md). It has no APK of its own
+// and nothing in :app depends on it at build time, so including it changes no existing output.
+include(":baselineprofile")
