@@ -1,0 +1,259 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :app:generateReleaseBaselineProfile
+
+> Configure project :app
+WARNING: The option setting 'android.testoptions.manageddevices.emulator.gpu=swiftshader_indirect' is experimental.
+
+> Task :app:generateNonMinifiedReleaseAssets UP-TO-DATE
+> Task :baselineprofile:preBuild UP-TO-DATE
+> Task :baselineprofile:preNonMinifiedReleaseBuild UP-TO-DATE
+> Task :app:requireGoogleServicesConfig
+> Task :app:preBuild
+> Task :app:preNonMinifiedReleaseBuild
+> Task :app:injectCrashlyticsMappingFileIdNonMinifiedRelease
+> Task :baselineprofile:checkTestedAppObfuscationNonMinifiedRelease
+> Task :app:processNonMinifiedReleaseGoogleServices
+> Task :app:generateNonMinifiedReleaseBuildConfig
+> Task :app:generateNonMinifiedReleaseResources
+> Task :app:extractNonMinifiedReleaseVersionControlInfo
+> Task :app:injectCrashlyticsVersionControlInfoNonMinifiedRelease
+> Task :app:packageNonMinifiedReleaseResources
+> Task :app:javaPreCompileNonMinifiedRelease
+> Task :app:mapNonMinifiedReleaseSourceSetPaths
+> Task :app:checkNonMinifiedReleaseDuplicateClasses
+> Task :app:createNonMinifiedReleaseCompatibleScreenManifests
+> Task :app:processNonMinifiedReleaseNavigationResources
+> Task :app:extractDeepLinksNonMinifiedRelease
+> Task :app:checkNonMinifiedReleaseAarMetadata
+> Task :app:compileNonMinifiedReleaseNavigationResources
+> Task :app:desugarNonMinifiedReleaseFileDependencies
+> Task :app:mergeNonMinifiedReleaseStartupProfile
+> Task :app:parseNonMinifiedReleaseLocalResources
+> Task :app:generateNonMinifiedReleaseRFile
+> Task :app:processNonMinifiedReleaseMainManifest
+> Task :app:processNonMinifiedReleaseManifest
+> Task :app:processNonMinifiedReleaseManifestForPackage
+> Task :app:mergeNonMinifiedReleaseResources
+> Task :app:mergeExtDexNonMinifiedRelease
+> Task :app:kspNonMinifiedReleaseKotlin
+> Task :app:mergeNonMinifiedReleaseArtProfile
+> Task :app:mergeNonMinifiedReleaseAssets
+> Task :app:compressNonMinifiedReleaseAssets
+> Task :app:mergeNonMinifiedReleaseJniLibFolders
+> Task :app:mergeNonMinifiedReleaseNativeLibs
+
+> Task :app:stripNonMinifiedReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libjnidispatch.so, liblivekit_ffi.so, liblkjingle_peerconnection_so.so. Run with --info option to learn more.
+
+> Task :app:processNonMinifiedReleaseResources
+> Task :app:validateSigningNonMinifiedRelease
+> Task :app:writeNonMinifiedReleaseAppMetadata
+> Task :app:writeNonMinifiedReleaseSigningConfigVersions
+> Task :baselineprofile:generateNonMinifiedReleaseResources
+> Task :baselineprofile:packageNonMinifiedReleaseResources
+> Task :app:optimizeNonMinifiedReleaseResources
+> Task :baselineprofile:javaPreCompileNonMinifiedRelease
+> Task :baselineprofile:generateNonMinifiedReleaseAssets UP-TO-DATE
+> Task :baselineprofile:processNonMinifiedReleaseNavigationResources
+> Task :baselineprofile:parseNonMinifiedReleaseLocalResources
+> Task :baselineprofile:mergeNonMinifiedReleaseAssets
+> Task :baselineprofile:generateNonMinifiedReleaseRFile
+> Task :baselineprofile:compressNonMinifiedReleaseAssets
+> Task :baselineprofile:checkNonMinifiedReleaseDuplicateClasses
+> Task :baselineprofile:desugarNonMinifiedReleaseFileDependencies
+> Task :baselineprofile:mergeLibDexNonMinifiedRelease
+> Task :baselineprofile:checkNonMinifiedReleaseAarMetadata
+> Task :baselineprofile:mapNonMinifiedReleaseSourceSetPaths
+> Task :baselineprofile:compileNonMinifiedReleaseNavigationResources FROM-CACHE
+> Task :baselineprofile:mergeNonMinifiedReleaseResources
+> Task :baselineprofile:processNonMinifiedReleaseManifest
+> Task :baselineprofile:processNonMinifiedReleaseResources
+> Task :baselineprofile:mergeNonMinifiedReleaseJniLibFolders
+> Task :baselineprofile:mergeNonMinifiedReleaseNativeLibs
+
+> Task :baselineprofile:stripNonMinifiedReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libbenchmarkNative.so, libtracing_perfetto.so. Run with --info option to learn more.
+
+> Task :baselineprofile:validateSigningNonMinifiedRelease
+> Task :baselineprofile:writeNonMinifiedReleaseSigningConfigVersions
+
+> Task :baselineprofile:pixel6Api34Setup
+The device "pixel6Api34" does not specify a "testedAbi".
+This currently defaults to "x86_64", but will change to "arm64-v8a" in AGP 10.0.
+
+The system image configured for "pixel6Api34" does not support NDK translation,
+so it will be unable to run tests built for "arm64-v8a".
+
+To keep the current behavior and prevent test failures in AGP 10.0,
+explicitly set the ABI: testedAbi = "x86_64"
+Checking the license for package Android Emulator in /usr/local/lib/android/sdk/licenses
+License for package Android Emulator accepted.
+Preparing "Install Android Emulator v.37.3.10".
+
+> Task :baselineprofile:compileNonMinifiedReleaseKotlin
+> Task :baselineprofile:compileNonMinifiedReleaseJavaWithJavac NO-SOURCE
+> Task :baselineprofile:processNonMinifiedReleaseJavaRes
+> Task :baselineprofile:mergeExtDexNonMinifiedRelease
+> Task :baselineprofile:dexBuilderNonMinifiedRelease
+> Task :baselineprofile:mergeProjectDexNonMinifiedRelease
+> Task :baselineprofile:mergeNonMinifiedReleaseJavaResource
+> Task :baselineprofile:packageNonMinifiedRelease
+> Task :baselineprofile:createNonMinifiedReleaseApkListingFileRedirect
+
+> Task :baselineprofile:pixel6Api34Setup
+"Install Android Emulator v.37.3.10" ready.
+Installing Android Emulator in /usr/local/lib/android/sdk/emulator
+"Install Android Emulator v.37.3.10" complete.
+"Install Android Emulator v.37.3.10" finished.
+Checking the license for package Intel x86_64 Atom System Image in /usr/local/lib/android/sdk/licenses
+License for package Intel x86_64 Atom System Image accepted.
+Preparing "Install Intel x86_64 Atom System Image API 34 (revision 4)".
+"Install Intel x86_64 Atom System Image API 34 (revision 4)" ready.
+Installing Intel x86_64 Atom System Image in /usr/local/lib/android/sdk/system-images/android-34/default/x86_64
+"Install Intel x86_64 Atom System Image API 34 (revision 4)" complete.
+"Install Intel x86_64 Atom System Image API 34 (revision 4)" finished.
+
+> Task :app:compileNonMinifiedReleaseKotlin
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/calls/CallModels.kt:156:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/AyerError.kt:17:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:271:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:272:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:355:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:513:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:514:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/model/Models.kt:515:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:154:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/remote/DirectMessagePolicy.kt:13:24 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/data/repository/AyerRepository.kt:866:60 'val token: Task<String!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/fcm/AyerFirebaseMessagingService.kt:40:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/fcm/AyerFirebaseMessagingService.kt:41:15 'fun onNewToken(p0: String): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/CachedLiveStreamVideoCard.kt:532:65 'val Icons.Filled.VolumeOff: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeOff.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/DailyMissionsCard.kt:400:38 'val Icons.Filled.Chat: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Chat.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/DailyMissionsCard.kt:403:39 'val Icons.Filled.Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Login.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/LiveStreamEmojiPicker.kt:78:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/LiveStreamEmojiPicker.kt:84:26 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/LiveStreamShareSheet.kt:70:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/MinimalCallOverlay.kt:476:86 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/MinimalCallOverlay.kt:476:114 'val Icons.Filled.VolumeDown: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeDown.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/components/StreamCategoryFilterBar.kt:117:30 'val Icons.Filled.Chat: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Chat.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/CallScreen.kt:847:72 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/CallScreen.kt:847:100 'val Icons.Filled.VolumeDown: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeDown.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/FriendsScreen.kt:134:36 'fun Indicator(modifier: Modifier = ..., height: Dp = ..., color: Color = ...): Unit' is deprecated. Use SecondaryIndicator instead.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/FriendsScreen.kt:388:49 'val Icons.Filled.Message: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Message.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/MatchActiveContent.kt:837:74 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/MatchActiveContent.kt:837:102 'val Icons.Filled.VolumeOff: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeOff.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/PrivateChatScreen.kt:689:61 'val Icons.Filled.Send: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Send.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/PrivateChatScreen.kt:884:68 'val Icons.Filled.CallMissed: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.CallMissed.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/PrivateChatScreen.kt:917:53 'val Icons.Filled.PhoneCallback: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.PhoneCallback.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/TransactionHistoryScreen.kt:511:61 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/TransactionHistoryScreen.kt:619:65 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/TransactionHistoryScreen.kt:730:36 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/screens/UserProfileStatsCards.kt:942:57 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/ui/text/UiText.kt:22:23 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/util/AppImageCache.kt:46:45 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/HUH/HUH/app/src/main/java/com/example/util/PushRegistrationCleanup.kt:50:59 'fun deleteToken(): Task<Void!>' is deprecated. Deprecated in Java.
+
+> Task :app:processNonMinifiedReleaseJavaRes
+> Task :app:mergeNonMinifiedReleaseJavaResource
+> Task :app:compileNonMinifiedReleaseJavaWithJavac
+> Task :app:dexBuilderNonMinifiedRelease
+> Task :app:mergeNonMinifiedReleaseGlobalSynthetics
+> Task :app:mergeDexNonMinifiedRelease
+> Task :app:compileNonMinifiedReleaseArtProfile
+> Task :app:packageNonMinifiedRelease
+> Task :app:createNonMinifiedReleaseApkListingFileRedirect
+Starting 3 tests on pixel6Api34
+> Task :baselineprofile:pixel6Api34NonMinifiedReleaseAndroidTest
+
+pixel6Api34 Tests 0/3 completed. (0 skipped) (0 failed)
+
+com.example.baselineprofile.StartupBenchmarks > startupNoCompilation[pixel6Api34] [33mSKIPPED [0m
+
+com.example.baselineprofile.StartupBenchmarks > startupWithBaselineProfile[pixel6Api34] [33mSKIPPED [0m
+Finished 5 tests on pixel6Api34
+
+> Task :baselineprofile:mergeNonMinifiedReleaseTestResultProtos
+Test execution completed. See the report at: file:///home/runner/work/HUH/HUH/baselineprofile/build/reports/androidTests/managedDevice/nonminifiedrelease/allDevices/index.html
+
+> Task :baselineprofile:collectNonMinifiedReleaseBaselineProfile
+> Task :app:mergeReleaseBaselineProfile
+
+> Task :app:copyReleaseBaselineProfileIntoSrc
+
+A baseline profile was generated for the variant `release`:
+file:///home/runner/work/HUH/HUH/app/src/release/generated/baselineProfiles/baseline-prof.txt
+
+A startup profile was generated for the variant `release`:
+file:///home/runner/work/HUH/HUH/app/src/release/generated/baselineProfiles/startup-prof.txt
+
+> Task :app:generateReleaseBaselineProfile
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797180584659.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/HUH/HUH/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 8m 31s
+84 actionable tasks: 83 executed, 1 from cache
+Configuration cache entry stored.

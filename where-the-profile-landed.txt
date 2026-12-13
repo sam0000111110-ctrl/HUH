@@ -1,0 +1,15 @@
+--- any generated profile in the tree:
+./app/build/intermediates/merged_art_profile/nonMinifiedRelease/mergeNonMinifiedReleaseArtProfile/baseline-prof.txt
+./app/build/intermediates/baselineprofiles/release/merged/baseline-prof.txt
+./app/build/intermediates/combined_art_profile/nonMinifiedRelease/compileNonMinifiedReleaseArtProfile/baseline-prof.txt
+./app/src/release/generated/baselineProfiles/baseline-prof.txt
+--- app/src/release:
+app/src/release:
+generated
+
+app/src/release/generated:
+baselineProfiles
+
+app/src/release/generated/baselineProfiles:
+baseline-prof.txt
+startup-prof.txt
