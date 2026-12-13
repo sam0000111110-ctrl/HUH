@@ -1045,10 +1045,49 @@ jobs:
         if: needs.changes.outputs.app != 'true'
         run: echo "This change touches no app/ or Gradle files, so there is no release configuration to store."
 
+  backend-lint:
+    name: backend lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      # Every finding this reports on the current tree is recorded in
+      # backend/eslint-suppressions.json, so the step is green today and red on a new
+      # one. That is the point: a name that does not resolve only throws on the code
+      # path that reads it, and no test runs `node src/server.js` past the HTTP 200
+      # the container check waits for. Regenerate the file only after fixing a
+      # suppressed finding: npx eslint src scripts test --suppress-all
+      - name: ESLint
+        working-directory: backend
+        run: npm run lint
+
+  dependency-review:
+    name: dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
   gate:
     name: CI gate
     if: always()
-    needs: [changes, backend, firestore-rules, android, android-static, release-apk, release-config-cache, secret-scan, hygiene, postgres-money]
+    needs: [changes, backend, backend-lint, firestore-rules, android, android-static, release-apk, release-config-cache, secret-scan, hygiene, postgres-money, dependency-review]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
