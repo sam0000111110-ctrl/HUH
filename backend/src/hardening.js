@@ -222,13 +222,18 @@ export function compressPayload(body, { acceptEncoding = '', thresholdBytes = CO
  * Weak ETag for a response body: stable for identical bytes, cheap to compare.
  *
  * A cache validator, and nothing else: the digest is computed per response, returned to the client
- * that already has the body it describes, never stored, and no authorisation decision reads it. That
- * is why the algorithm's strength buys nothing here, and why it is still SHA-256 rather than SHA-1 -
- * a weak hash in a scan is a high-severity alert every run, and an alert everybody has learned to
- * dismiss is worth less than the twelve bytes this costs.
+ * that already has the body it describes, never stored, and no authorisation decision reads it.
+ * Collision resistance is the one property an ETag needs - two different bodies must never share a
+ * validator - and SHA-1 does not have it, so this is SHA-256. A password hash needs more than that,
+ * which is why a plain digest is the right tool here rather than a shortcut.
  */
 export function weakEtag(body) {
   const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  // A cache validator over a response body, not a secret hash: the client already holds the body
+  // this describes, the digest is never stored and never compared against a secret, and no
+  // authorisation decision reads it. CodeQL reaches this line only because the bodies hashed here
+  // carry uid-derived fields.
+  // codeql[js/insufficient-password-hash]
   const digest = crypto.createHash('sha256').update(raw).digest('base64url');
   return `W/"${raw.length.toString(36)}-${digest}"`;
 }
