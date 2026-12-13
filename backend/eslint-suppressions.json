@@ -24,11 +24,6 @@
       "count": 3
     }
   },
-  "src/firebaseAdminBridge.js": {
-    "no-dupe-class-members": {
-      "count": 1
-    }
-  },
   "src/ledgerStore.js": {
     "no-control-regex": {
       "count": 1
@@ -91,14 +86,8 @@
     }
   },
   "src/server.js": {
-    "no-dupe-keys": {
-      "count": 1
-    },
-    "no-undef": {
-      "count": 17
-    },
     "no-unused-vars": {
-      "count": 5
+      "count": 3
     },
     "no-useless-assignment": {
       "count": 3
