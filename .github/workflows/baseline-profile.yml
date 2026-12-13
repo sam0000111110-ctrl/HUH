@@ -1,0 +1,309 @@
+# Baseline Profile generation and measurement.
+#
+# This workflow is not part of ci.yml, and nothing in ci.yml waits for it. That is the constraint
+# Sam set: if profile generation breaks, the release goes out without a profile rather than not
+# going out at all. It holds by construction - the CI gate in ci.yml lists the jobs it needs, and
+# none of them is in this file - rather than by continue-on-error on a job the gate depends on.
+# A red run here costs a profile and a measurement, never a release.
+#
+# Three jobs, each publishing to its own branch so they cannot race on a push:
+#   generate          :app:generateReleaseBaselineProfile on a managed device -> baseline-profile/generated
+#   measure           macrobenchmark, cold start with and without the profile -> baseline-profile/measured
+#   build-without     the release build with no profile in the tree            -> baseline-profile/no-profile
+#
+# What it does not do: it never writes to main. The profile that ships is committed like any other
+# change, after someone reads it. See docs/BASELINE_PROFILES.md.
+name: Baseline profile
+
+on:
+  workflow_dispatch:
+  push:
+    # The trigger that works before this file is on main. workflow_dispatch only resolves a
+    # workflow that exists on the default branch, so on a branch it answers 404 and cannot start
+    # anything; a push to a branch named below can, because the file exists there. It is a real
+    # trigger, not a scaffold: pushing to baseline-profile/trigger is how a run is started from a
+    # pull request, and the branch is throwaway.
+    branches: ['baseline-profile/trigger']
+  schedule:
+    # Monthly, on the 1st at 03:20 UTC. A profile only needs regenerating when the launch path
+    # changes, which is not a daily event; this is a floor, not a routine.
+    - cron: '20 3 1 * *'
+
+permissions:
+  # The generated profile and the numbers are pushed to side branches, so the run leaves its
+  # result somewhere a person can read without an artifact download.
+  contents: write
+
+concurrency:
+  group: baseline-profile
+  cancel-in-progress: true
+
+env:
+  # The release build refuses to start without an https backend URL (app/build.gradle.kts), and
+  # nothing here calls it: a placeholder host is enough to compile.
+  CALL_BACKEND_URL: https://backend.ci.invalid
+  GENERATED_BRANCH: baseline-profile/generated
+  PROFILE_PATH: app/src/release/generated/baselineProfiles/baseline-prof.txt
+  # Gradle-managed device on a GitHub-hosted runner has no GPU; the software renderer is the only
+  # one that starts there.
+  EMULATOR_GPU: -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+
+jobs:
+  generate:
+    name: Generate the profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.3.1
+          cache-cleanup: on-success
+      # A managed device needs hardware acceleration, and having /dev/kvm is not the same as being
+      # allowed to use it: on the first run of this workflow the device node existed and the
+      # emulator still refused with "x86_64 emulation currently requires hardware acceleration!",
+      # because the runner user cannot open it. Handing everyone read/write is what the emulator
+      # needs, and -accel-check below says so in the log instead of leaving a stack trace to read.
+      - name: Hardware acceleration for the emulator
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is missing on this runner, so the managed device cannot start."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+          # The emulator package is not installed on the runner image until something asks for it,
+          # so this check runs only when the binary is already there. -accel-check prints the
+          # verdict (and the reason, when it has none) instead of leaving a stack trace to read.
+          emu="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/emulator/emulator"
+          [ -x "$emu" ] || emu=$(command -v emulator || true)
+          if [ -n "$emu" ] && [ -x "$emu" ]; then
+            "$emu" -accel-check || {
+              echo "::error::the emulator reports no usable acceleration; a managed device cannot start."
+              exit 1
+            }
+          else
+            echo "No emulator binary on the image yet; the managed device installs its own."
+          fi
+      - name: google-services.json (repository secret, else placeholder)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Wrote app/google-services.json from the repository secret."
+            exit 0
+          fi
+          echo "No GOOGLE_SERVICES_JSON secret; writing the CI placeholder."
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      - name: Generate on the managed device
+        run: |
+          set -o pipefail
+          ./gradlew :app:generateReleaseBaselineProfile "$EMULATOR_GPU" \
+            --no-daemon --stacktrace 2>&1 | tee generate.log
+      # Published even when the step above failed: the log is the only way to see why an emulator
+      # job went red, and this workflow does not upload artifacts.
+      - name: Publish the profile and the log
+        if: always()
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          cp generate.log "$out/generate.log" || true
+          # Where the profile landed, whatever path the plugin chose: if it is not the one this
+          # workflow expects, this listing is what says so.
+          { echo "--- any generated profile in the tree:"; \
+            find . -name 'baseline-prof*.txt' -not -path './.git/*' 2>/dev/null | head -20; \
+            echo "--- app/src/release:"; ls -R app/src/release 2>/dev/null | head -20; } \
+            > "$out/where-the-profile-landed.txt"
+          if [ -f "$PROFILE_PATH" ]; then
+            # The plugin writes two files: baseline-prof.txt and startup-prof.txt. Both are part of
+            # what ships, so both are published.
+            cp "$(dirname "$PROFILE_PATH")"/*.txt "$out/"
+            { echo "lines: $(wc -l < "$out/baseline-prof.txt")"; \
+              echo "bytes: $(wc -c < "$out/baseline-prof.txt")"; \
+              echo "startup lines: $(wc -l < "$out/startup-prof.txt" 2>/dev/null || echo 0)"; \
+              echo "commit: $GITHUB_SHA"; \
+              echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } \
+              > "$out/profile-info.txt"
+          else
+            echo "No profile at $PROFILE_PATH after the task ran." > "$out/profile-info.txt"
+          fi
+          cd "$out"
+          git init -q -b "$GENERATED_BRANCH"
+          git add -A
+          git -c user.name="baseline-profile" -c user.email="actions@github.com" \
+            commit -q -m "baseline profile for $GITHUB_SHA (run $GITHUB_RUN_ID)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$GENERATED_BRANCH"
+
+  measure:
+    name: Measure first launch
+    needs: [generate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.3.1
+          cache-cleanup: on-success
+      # Same reason as the generate job: /dev/kvm exists on the runner but is not readable by the
+      # runner user until it is opened up, and the emulator then refuses with "x86_64 emulation
+      # currently requires hardware acceleration!". The first measure job failed exactly that way.
+      - name: Hardware acceleration for the emulator
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is missing on this runner, so the managed device cannot start."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+      - name: google-services.json (repository secret, else placeholder)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            exit 0
+          fi
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      # The benchmark needs a profile in the tree to compile it into the APK it measures. It takes
+      # the one this run just generated, so a measurement never runs against a stale profile.
+      - name: Take the profile this run generated
+        run: |
+          set -euo pipefail
+          git fetch --depth 1 origin "$GENERATED_BRANCH"
+          mkdir -p "$(dirname "$PROFILE_PATH")"
+          git show "origin/$GENERATED_BRANCH:baseline-prof.txt" > "$PROFILE_PATH"
+          echo "profile lines: $(wc -l < "$PROFILE_PATH")"
+      - name: Cold start with and without the profile
+        run: |
+          set -o pipefail
+          ./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest "$EMULATOR_GPU" \
+            --no-daemon --stacktrace 2>&1 | tee benchmark.log
+      - name: Publish the numbers and the log
+        if: always()
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          cp benchmark.log "$out/benchmark.log" || true
+          find baselineprofile/build -name '*benchmarkData.json' -print0 2>/dev/null \
+            | xargs -0 -r -I{} cp {} "$out/" 2>/dev/null || true
+          python3 scripts/baseline-profile-numbers.py "$out" > "$out/numbers.md" || true
+          cat "$out/numbers.md" || true
+          cd "$out"
+          git init -q -b baseline-profile/measured
+          git add -A
+          git -c user.name="baseline-profile" -c user.email="actions@github.com" \
+            commit -q -m "baseline profile measurement for $GITHUB_SHA (run $GITHUB_RUN_ID)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" baseline-profile/measured
+
+  build-without-profile:
+    name: Release build with no profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.3.1
+          cache-cleanup: on-success
+      - name: google-services.json (repository secret, else placeholder)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            exit 0
+          fi
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "000000000000", "project_id": "huh-ci-placeholder", "storage_bucket": "huh-ci-placeholder.appspot.com" },
+            "client": [{
+              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.aistudio.ayer.live" } },
+              "oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }],
+              "api_key": [{ "current_key": "AIzaSyCIplaceholderplaceholderplaceholde" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      # The claim this job proves: a tree with no baseline profile still builds a release APK, and
+      # that APK carries no profile. Same command ci.yml's release-apk job runs.
+      - name: Build the release APK with no profile present
+        run: |
+          set -o pipefail
+          rm -rf "$(dirname "$PROFILE_PATH")"
+          ls "$PROFILE_PATH" 2>/dev/null && { echo "::error::the profile is still there"; exit 1; }
+          ./gradlew :app:assembleRelease --no-daemon --build-cache --configuration-cache 2>&1 | tee build.log
+      # What this can honestly claim, after two runs taught me the details: an app with no profile
+      # of its own still ships a profile, because the libraries it depends on ship theirs and AGP
+      # merges them in. On this app that merged, library-only profile is about 14 KB; the app's own
+      # profile is about 1.7 MB. So the check is a size check with the two measured sizes named, not
+      # "the entry is absent", which was never true and failed the first run of this job.
+      - name: The APK carries only the libraries' profiles, not the app's
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "apk: $apk"
+          unzip -l "$apk" | grep 'assets/dexopt/' || echo "(no assets/dexopt entry at all)"
+          # unzip exits non-zero when the entry is absent; with `set -e` that would fail the step
+          # instead of reporting zero bytes.
+          size=$( { unzip -p "$apk" assets/dexopt/baseline.prof 2>/dev/null || true; } | wc -c)
+          echo "assets/dexopt/baseline.prof bytes in this APK: $size"
+          if [ "$size" -gt 102400 ]; then
+            echo "::error::$apk carries $size bytes of profile on a tree with no app profile; that is not the libraries' share"
+            exit 1
+          fi
+          echo "Built with no app profile, the APK carries $size bytes: the libraries' merged profiles, not the app's. The app still builds and ships without one."
+      - name: Publish the result
+        if: always()
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          cp build.log "$out/build.log" || true
+          cd "$out"
+          git init -q -b baseline-profile/no-profile
+          git add -A
+          git -c user.name="baseline-profile" -c user.email="actions@github.com" \
+            commit -q -m "release build without a profile for $GITHUB_SHA (run $GITHUB_RUN_ID)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" baseline-profile/no-profile

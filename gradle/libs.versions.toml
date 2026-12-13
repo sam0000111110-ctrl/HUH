@@ -42,6 +42,13 @@ credentials = "1.5.0"
 googleid = "1.1.1"
 zxingCore = "3.5.3"
 detekt = "1.23.8"
+# Baseline Profiles. The Gradle plugin and the macrobenchmark library ship as one release train
+# (androidx.benchmark), so they carry the same version. 1.5.0 is the first stable release whose
+# plugin no longer needs `android.newDsl=false` on AGP 9 (benchmark release notes, 1.5.0-alpha01:
+# "Baseline Profile Gradle Plugin no longer requires newDsl=false in AGP 9.0"), which is the AGP
+# this build uses.
+baselineProfile = "1.5.0"
+benchmarkMacroJunit4 = "1.5.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -106,6 +113,9 @@ media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "medi
 media3-transformer = { group = "androidx.media3", name = "media3-transformer", version.ref = "media3" }
 livekit-android = { group = "io.livekit", name = "livekit-android", version = "2.30.0" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
+# Macrobenchmark: the BaselineProfileRule that writes the profile, and the startup timing that
+# measures it. Both live in this artifact; :baselineprofile is the only module that uses it.
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacroJunit4" }
 
 
 [plugins]
@@ -117,3 +127,4 @@ secrets = { id = "com.google.android.libraries.mapsplatform.secrets-gradle-plugi
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlyticsPlugin" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineProfile" }

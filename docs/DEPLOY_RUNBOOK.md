@@ -12,7 +12,7 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 - An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:158-163`).
 - A Postgres database. It can be on the same VPS or managed.
 - A Firebase project, a LiveKit project, a Google Play service account with the `androidpublisher` scope, and either a moderation provider key or a deliberate decision to run keyword-only moderation.
-- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:42`, see step 5).
+- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:61`, see step 5).
 
 ## 1. What the server reads from the environment
 
@@ -293,7 +293,7 @@ sudo systemctl restart huh-backend
 
 ### 3g. On the build machine: the address the app calls
 
-The app does not take a server address at runtime. `app/build.gradle.kts:40-46` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:133` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
+The app does not take a server address at runtime. `app/build.gradle.kts:59-65` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:152` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
 
 ```
 CALL_BACKEND_URL=https://<DOMAIN>
