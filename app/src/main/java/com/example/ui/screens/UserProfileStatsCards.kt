@@ -699,8 +699,14 @@ fun UserStatsChipsRow(
     engagementState: com.example.data.model.UserEngagementState,
     modifier: Modifier = Modifier
 ) {
+    // The one number in the app where the device locale is the right answer, so it is passed
+    // explicitly rather than left implicit: this is a plain quantity shown with a unit each locale
+    // translates (up_hours_short is "h" in English, "س" in Arabic, "ч" in Russian), so the digits
+    // and the decimal separator have to be the reader's own. The other formats fixed in this
+    // change are ASCII on purpose, because each of them is a clock readout, a USD figure or the
+    // Latin k-form of a viewer count.
     val totalHoursStreamed = remember(userProfile.totalMatchesCount, engagementState.todayStreamMinutes) {
-        String.format("%.1f", (userProfile.totalMatchesCount * 0.8 + 18.5))
+        String.format(Locale.getDefault(), "%.1f", (userProfile.totalMatchesCount * 0.8 + 18.5))
     }
     val totalFriendsCount = remember(userProfile.totalMatchesCount) {
         (userProfile.totalMatchesCount * 3 + 28).coerceAtLeast(14)

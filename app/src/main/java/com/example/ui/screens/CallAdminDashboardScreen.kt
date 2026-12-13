@@ -901,7 +901,8 @@ private fun CallLogItemCard(record: CallRecordEntity) {
                 Spacer(modifier = Modifier.height(4.dp))
                 val dur = record.connectedDurationSeconds
                 Text(
-                    text = "${String.format("%02d:%02d", dur / 60, dur % 60)} • ${String.format(Locale.US, "%.3f", record.estimatedCost)} ${record.currencyCode}",
+                    // The timer takes the same locale as the cost beside it: one line, one convention.
+                    text = "${String.format(Locale.US, "%02d:%02d", dur / 60, dur % 60)} • ${String.format(Locale.US, "%.3f", record.estimatedCost)} ${record.currencyCode}",
                     color = HuhTheme.colors.textPrimary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold

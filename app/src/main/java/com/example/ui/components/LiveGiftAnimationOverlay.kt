@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -238,15 +237,10 @@ private fun CenterGiftHeroStage(
         ),
         label = "pulse_scale"
     )
-    val auraRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "aura_rotation"
-    )
+    // No rotation animation here, on purpose: the aura is a radial gradient drawn inside a circle,
+    // and a radial gradient is the same picture at every angle, so animating a rotation would
+    // redraw the identical pixels. The pulse above is the aura's whole animation; the shockwave
+    // rings and the particle burst carry the rest of the motion in this stage.
 
     // Particle explosion state
     val particles = remember(gift.sendId) {

@@ -1,4 +1,25 @@
 pluginManagement {
+  // detekt is resolved from its module coordinate, not through the plugin marker in the Gradle
+  // Plugin Portal. The marker is a second repository this build otherwise never reads, and on
+  // 2026-12-13 one CI job could not resolve it - "Plugin [id: 'io.gitlab.arturbosch.detekt',
+  // version: '1.23.8'] was not found ... Searched in Google, MavenRepo, Gradle Central Plugin
+  // Repository" - while three other jobs on the same commit resolved it and built. A gate that
+  // rests on a repository the build does not otherwise depend on fails for reasons that have
+  // nothing to do with the code.
+  //
+  // io.gitlab.arturbosch.detekt:detekt-gradle-plugin is published to Maven Central, which every
+  // other dependency here already comes from. The version is still the catalog's: it is the version
+  // the alias in gradle/libs.versions.toml asked for, so nothing is pinned in two places. The rule
+  // matches this one plugin id and nothing else; every other plugin resolves exactly as before.
+  resolutionStrategy {
+    eachPlugin {
+      val pluginId = requested.id.id
+      val pluginVersion = requested.version
+      if (pluginId == "io.gitlab.arturbosch.detekt" && pluginVersion != null) {
+        useModule("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:$pluginVersion")
+      }
+    }
+  }
   repositories {
     google {
       content {

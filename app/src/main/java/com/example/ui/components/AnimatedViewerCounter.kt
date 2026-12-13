@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AyerCyan
 import com.example.ui.theme.AyerGold
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -59,6 +60,12 @@ private const val DELTA_POPUP_HOLD_MS = 1200L
 
 /**
  * Format timestamp duration elapsed into human readable format (e.g., "14:20" or "01:25:30").
+ *
+ * ASCII digits and the ASCII colon whatever language the device is set to. A duration is a clock
+ * readout, not a quantity in the reader's language, and this one is printed in four places: the
+ * live badge here, the call overlay, the private-chat call log and the admin call table. The badge
+ * next to it (BroadcastBadgeWidget) and the admin table (AdminLiveHostsScreen) already format with
+ * Locale.US, so a device set to Arabic was showing two renderings of one duration.
  */
 fun formatStreamDuration(elapsedMillis: Long): String {
     val totalSeconds = (elapsedMillis / 1000).coerceAtLeast(0)
@@ -66,9 +73,9 @@ fun formatStreamDuration(elapsedMillis: Long): String {
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
     return if (hours > 0) {
-        String.format("%02d:%02d:%02d", hours, minutes, seconds)
+        String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     } else {
-        String.format("%02d:%02d", minutes, seconds)
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 }
 
@@ -131,12 +138,17 @@ fun StreamLiveDurationBadge(
 
 /**
  * Format count with comma or k-format if over 10,000.
+ *
+ * Locale.US in both branches, and they have to agree: the k-form is Latin by construction
+ * ("12.3k"), and the same count is drawn by LiveStreamLayout and BroadcastBadgeWidget, which
+ * already format with Locale.US. Formatting the plain branch with the device locale instead would
+ * change digit set and grouping separator at the 10,000 threshold, inside one badge.
  */
 fun formatViewerCount(count: Int): String {
     return when {
-        count >= 100_000 -> String.format("%.1fk", count / 1000.0)
-        count >= 10_000 -> String.format("%.1fk", count / 1000.0)
-        else -> String.format("%,d", count)
+        count >= 100_000 -> String.format(Locale.US, "%.1fk", count / 1000.0)
+        count >= 10_000 -> String.format(Locale.US, "%.1fk", count / 1000.0)
+        else -> String.format(Locale.US, "%,d", count)
     }
 }
 
@@ -168,7 +180,9 @@ fun CountUpText(
     val formattedText = if (formatAsViewerString) {
         formatViewerCount(displayedValue)
     } else {
-        String.format("%,d", displayedValue)
+        // Same convention as formatViewerCount: this text sits in the viewer badge, which switches
+        // to the Latin k-form above 10,000, so the plain count cannot use the device's digits.
+        String.format(Locale.US, "%,d", displayedValue)
     }
 
     Text(

@@ -9,6 +9,30 @@ plugins {
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
   alias(libs.plugins.firebase.crashlytics)
+  alias(libs.plugins.detekt)
+}
+
+// Static analysis for the Kotlin sources: detekt over app/src/main and app/src/test (412 Kotlin
+// files), configured by config/detekt. detekt's Android variant integration does not engage on
+// AGP 9 (it is written against com.android.build.gradle.api.BaseVariant, which AGP 9 removed), so
+// the task falls back to its default source set; app/src/androidTest is not analyzed. Its one file
+// is covered by the instrumented-test build, which is commented out in this module.
+//
+// The config is layered over detekt's defaults rather than replacing them, so a rule this file
+// does not mention keeps working. The three rules that were switched off and the two thresholds
+// that were raised are explained in config/detekt/detekt.yml, next to the numbers that justified
+// them.
+//
+// baseline.xml records the findings that existed when detekt was introduced. It exists so that a
+// new finding fails the build instead of being lost in a few hundred old ones; it is not a list of
+// accepted defects, and every entry in it was read once by hand. Adding to it is a decision, so
+// generate it only when the code changed in a way that makes an entry stale:
+//   ./gradlew :app:detektBaseline
+// and then look at the diff before committing it.
+detekt {
+  buildUponDefaultConfig = true
+  config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+  baseline = rootProject.file("config/detekt/baseline.xml")
 }
 
 // The repo-root .env, as a plain value the configuration cache can store. Nothing below reads

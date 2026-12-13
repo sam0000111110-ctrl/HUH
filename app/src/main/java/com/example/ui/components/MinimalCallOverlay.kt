@@ -79,6 +79,7 @@ import com.example.ui.text.participantHeadline
 import com.example.ui.theme.AyerGold
 import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.AyerSurfaceElevated
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -284,7 +285,9 @@ fun MinimalCallOverlay(
                             val minutes = callSession.durationSeconds / 60
                             val seconds = callSession.durationSeconds % 60
                             Text(
-                                text = String.format("%02d:%02d", minutes, seconds),
+                                // ASCII digits and colon, the same as the call screen's own
+                                // duration badge this overlay minimises.
+                                text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
                                 color = AyerGold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold

@@ -360,6 +360,14 @@ jobs:
             "configuration_version": "1"
           }
           JSON
+      # Static analysis for the Kotlin sources. Its own task in its own step: the lint and R8 steps
+      # below keep running the exact commands they ran before, so a detekt failure can only fail
+      # this step and cannot change what those two report. config/detekt/baseline.xml holds the
+      # findings that existed when detekt was added, so this fails on a new finding and passes on
+      # the old ones.
+      - name: detekt (enforced)
+        if: needs.changes.outputs.app == 'true'
+        run: ./gradlew :app:detekt --no-daemon --build-cache
       - name: Lint (enforced)
         if: needs.changes.outputs.app == 'true'
         run: ./gradlew :app:lintDebug --no-daemon --build-cache
