@@ -261,7 +261,14 @@ CREATE TABLE IF NOT EXISTS agency_invites (
     expires_at TIMESTAMPTZ NOT NULL,
     decided_at TIMESTAMPTZ,
     accepted_uid TEXT,
-    CONSTRAINT agency_invites_has_a_contact CHECK (invitee_phone <> '' OR invitee_email <> ''),
+    -- When the contact was erased (migration 052). NULL means it is still there.
+    contact_cleared_at TIMESTAMPTZ,
+    -- A digest of the erased contact, so the row still says which person the offer went to.
+    invitee_contact_hash TEXT,
+    -- The contact is needed while the offer can still be answered; a decided one may carry none.
+    CONSTRAINT agency_invites_has_a_contact CHECK (
+      state <> 'PENDING' OR invitee_phone <> '' OR invitee_email <> ''
+    ),
     CONSTRAINT agency_invites_rate_range CHECK (commission_percent BETWEEN 0 AND 100),
     CONSTRAINT agency_invites_decision_consistent CHECK (
       (state = 'PENDING' AND decided_at IS NULL AND accepted_uid IS NULL)
