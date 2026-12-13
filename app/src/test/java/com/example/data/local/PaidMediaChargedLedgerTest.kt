@@ -97,6 +97,30 @@ class PaidMediaChargedLedgerTest {
         assertEquals(unknown, PaidMediaChargedLedger.decode("m_unknown"))
     }
 
+    /**
+     * The server's answer after a restart: the debts it names are added, the ones already held keep
+     * their place and their chat, and nothing is dropped - a settled purchase is removed by the
+     * caller, which is the only side that knows the answer said so.
+     */
+    @Test
+    fun `merging the server answer adds what is missing and keeps what is held`() {
+        val held = listOf(entry("friend_1", "m1"))
+        val merged = PaidMediaChargedLedger.merge(held, listOf(entry("", "m2"), entry("", "m1")))
+        assertEquals(listOf(entry("friend_1", "m1"), entry("", "m2")), merged)
+        // Nothing new: the same list, so the caller can skip a write.
+        assertEquals(held, PaidMediaChargedLedger.merge(held, listOf(entry("", "m1"))))
+        assertEquals(held, PaidMediaChargedLedger.merge(held, emptyList()))
+    }
+
+    @Test
+    fun `a merge that goes past the cap drops the oldest`() {
+        val held = (1..PaidMediaChargedLedger.MAX_IDS).map { entry("friend_1", "m$it") }
+        val merged = PaidMediaChargedLedger.merge(held, listOf(entry("", "m_new")))
+        assertEquals(PaidMediaChargedLedger.MAX_IDS, merged.size)
+        assertEquals("m2", merged.first().messageId)
+        assertEquals("m_new", merged.last().messageId)
+    }
+
     @Test
     fun `the persisted form round-trips with its chat`() {
         val entries = listOf(entry("chat_1", "m1"), entry("chat_2", "m2"))

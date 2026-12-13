@@ -54,6 +54,34 @@ Every refusal has one sentence, in `PAID_MEDIA_REFUND_MESSAGES`: window closed, 
 already refunded, nothing paid, under review, or refunded. `POST /api/paid-media/refund` answers 200
 with `status: REFUNDED | PENDING` and 409 with the reason when it is refused.
 
+The bubble carries the request itself, for a buyer who paid or was charged and did not receive the
+copy (`onRequestRefund` in `app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:605`):
+tapping it is the whole of the client's part, and the server decides everything after that.
+
+## After a restart
+
+An action the buyer cannot see is no action. The request used to be reachable only in the session
+that watched the delivery fail, so closing the app hid it while the charge stayed on the ledger. Two
+things keep it reachable.
+
+The app records the message ids it was charged for and did not receive in its own preferences store,
+and the bubble offers the request from that record (`PaidMediaChargedLedger.merge`,
+`app/src/main/java/com/example/data/local/PaidMediaChargedLedger.kt:54`). That covers a normal
+restart.
+
+The server read covers the rest - a write lost to a process death, a reinstall, a charge made on
+another device: `GET /api/paid-media/recovery` answers the caller's own paid-media purchases
+(`backend/src/routes/wallet.js:291`), built from the charge rows themselves
+(`backend/src/ledgerStore.js:6011` memory, `:12090` Postgres). Each purchase carries the coins still
+owed. Zero means the content arrived or the money already went back, and that answer is what lets the
+app drop an action it should no longer show; a purchase the server could not read is left out
+entirely, and the app keeps whatever it holds rather than reading an omission as a settlement.
+
+The read is not a second refund route. It takes no body, it moves nothing, and paying is still
+`POST /api/paid-media/refund` above with the same checks behind it. Its answer is scoped by the
+caller's uid in the query, so another buyer's purchase has no path into it: both stores are tested
+for that, `backend/test/paidMediaRecoveryRead.test.js` on the memory store and its Postgres twin.
+
 ## Admin side
 
 - `GET /api/admin/paid-media/refunds?status=PENDING` returns the queue, newest first, with the
@@ -66,9 +94,9 @@ with `status: REFUNDED | PENDING` and 409 with the reason when it is refused.
 
 ## Still open
 
-- **No button in the app yet.** The route exists and is tested; the paid-media sheet has no
-  "request a refund" action, so a buyer can only reach it through support until that UI lands. That
-  is a device-tested UI change, not a backend one.
+- **Device check.** The bubble's refund action and the restart path are covered by unit tests
+  (`PaidMediaRefundActionTest`, `PaidMediaRecoverySeedTest`); neither has been through a real device
+  yet, and the app-side strings still need the native review the other new strings get.
 - **The Postgres path** is written to the same contract as the memory path and its table is created
   by migration 014, but the buyer-refund flow is exercised in tests on the memory store only. It
   needs one staging run against real Postgres before paid media is turned on.

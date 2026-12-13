@@ -1927,6 +1927,71 @@ open class AyerRepository(
         }
     }
 
+    /**
+     * One paid-media purchase the server holds a charge for, and whether it still owes the buyer.
+     *
+     * `undeliveredCoins` is zero when the content arrived or the money already went back; those are
+     * settlements and the app stops offering the refund on them.
+     */
+    data class PaidMediaChargedPurchase(
+        val chatId: String,
+        val messageId: String,
+        val undeliveredCoins: Int,
+        val refunded: Boolean
+    )
+
+    /**
+     * The buyer's own paid-media purchases, so the refund action on a message can be rebuilt after
+     * the app restarts.
+     *
+     * The affordance used to be remembered only in the session that watched the delivery fail, so
+     * closing the app took away the visible way to ask for coins the server had already taken. The
+     * server keeps the charge rows and knows which stages never arrived; this asks it. It reads
+     * nothing and decides nothing: the refund is still `requestPaidMediaRefund`, and the server
+     * still owns whether it pays.
+     */
+    suspend fun paidMediaChargedPurchases(): Result<List<PaidMediaChargedPurchase>> {
+        if (!_featureFlags.value.paidMediaEnabled) {
+            return Result.failure(AyerError(R.string.err_paid_content_paused))
+        }
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
+        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
+        return try {
+            val res = api.getPaidMediaRecovery(bearer)
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                Result.success(
+                    body.purchases.orEmpty().mapNotNull { row ->
+                        val chatId = row.chatId?.trim().orEmpty()
+                        val messageId = row.messageId?.trim().orEmpty()
+                        // A row that names nothing is not a purchase: it cannot be shown, and
+                        // guessing what it meant would put an action on the wrong message.
+                        if (chatId.isBlank() || messageId.isBlank()) {
+                            null
+                        } else {
+                            PaidMediaChargedPurchase(
+                                chatId = chatId,
+                                messageId = messageId,
+                                undeliveredCoins = row.undeliveredCoins ?: 0,
+                                refunded = row.refunded == true
+                            )
+                        }
+                    }
+                )
+            } else {
+                Result.failure(
+                    IllegalStateException(
+                        BackendPlatformApi.extractErrorMessage(res) {
+                            context.getString(R.string.vm_refund_request_failed)
+                        }
+                    )
+                )
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
     suspend fun refreshAgencyDashboard(): Result<Unit> {
         if (!_featureFlags.value.agenciesEnabled) {
             return Result.failure(AyerError(R.string.err_agency_panel_paused))

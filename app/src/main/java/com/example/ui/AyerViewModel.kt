@@ -653,6 +653,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     // cannot leave it held.
     private val boostInFlight = com.example.util.InFlightGate()
     private val giftInFlight = com.example.util.InFlightGate()
+    // One recovery read at a time: opening a second chat while the first answer is in flight must
+    // not stack requests that write the same record.
+    private val paidMediaRecoveryInFlight = com.example.util.InFlightGate()
 
     /** Test seam for the boost request. The app always goes through the repository. */
     @androidx.annotation.VisibleForTesting
@@ -671,6 +674,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     /** Test seam for the paid-media unlock call. Null uses the repository. */
     @androidx.annotation.VisibleForTesting
     internal var unlockCall: (suspend (String, String, Int?, Int) -> Result<AyerRepository.PaidMediaStageContract>)? = null
+
+    /** Test seam for the server read that rebuilds the paid-media debt record. Null uses the repository. */
+    @androidx.annotation.VisibleForTesting
+    internal var paidMediaRecoveryCall: (suspend () -> Result<List<AyerRepository.PaidMediaChargedPurchase>>)? = null
 
     /** Test seam for the authoritative wallet refresh. Null uses the repository. */
     @androidx.annotation.VisibleForTesting
@@ -3567,6 +3574,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 _privateChatMessages.value = map
             }
         }
+        // The refund action on a paid message is rebuilt from the server's own record, so it does
+        // not depend on this device having watched the delivery fail.
+        viewModelScope.launch { seedPaidMediaChargedFromServer() }
     }
 
     fun closePrivateChat() {
@@ -4283,6 +4293,53 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         paidMediaChargedEntries = next
         _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(next)
         viewModelScope.launch { runCatching { preferencesStore.setPaidMediaChargedMessageIds(next) } }
+    }
+
+    /**
+     * Rebuilds the paid-media debt record from the server's own charge rows.
+     *
+     * The local record only knows what this device watched fail, and its write can be lost to a
+     * process death between the charge and the disk. The server has the charge itself and knows
+     * which stages never arrived, so a restart asks it and the refund action comes back on the
+     * message it belongs to.
+     *
+     * An answer settles two things and leaves a third alone: a purchase the server says is still
+     * owed is added, one it says is settled is dropped - the content arrived, or the money is
+     * already back - and a purchase it did not answer for keeps whatever this record holds. Dropping
+     * on an omission would take away the only visible way to claim coins nobody has verified either
+     * way, which is the loss this record exists to prevent.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun seedPaidMediaChargedFromServer() {
+        if (!(paidMediaEnabledForTesting ?: featureFlags.value.paidMediaEnabled)) return
+        if (!paidMediaRecoveryInFlight.tryEnter()) return
+        try {
+            val res = paidMediaRecoveryCall?.invoke() ?: repository.paidMediaChargedPurchases()
+            val purchases = res.getOrNull() ?: return
+            var next = paidMediaChargedEntries
+            for (purchase in purchases) {
+                next = if (purchase.refunded || purchase.undeliveredCoins <= 0) {
+                    com.example.data.local.PaidMediaChargedLedger.remove(next, purchase.messageId)
+                } else {
+                    // The chat is left empty on purpose: this record's chat column is the friend id
+                    // the prune keys on, and the server answers with the chat document's id. These
+                    // entries are settled by the server's own answer, which is what also covers the
+                    // message having been deleted.
+                    com.example.data.local.PaidMediaChargedLedger.merge(
+                        next,
+                        listOf(com.example.data.local.PaidMediaChargedLedger.Entry("", purchase.messageId))
+                    )
+                }
+            }
+            if (next == paidMediaChargedEntries) return
+            paidMediaChargedEntries = next
+            // Screen first, then the store, for the same reason the session record does it: the
+            // bubble must not wait on a disk write to show the action the buyer is owed.
+            _paidMediaChargedMessages.value = com.example.data.local.PaidMediaChargedLedger.messageIds(next)
+            runCatching { preferencesStore.setPaidMediaChargedMessageIds(next) }
+        } finally {
+            paidMediaRecoveryInFlight.exit()
+        }
     }
 
     /**

@@ -291,6 +291,26 @@ data class PaidMediaRefundResponseDto(
     val refundedCoins: Int? = null
 )
 
+/**
+ * One paid-media purchase the server holds a charge for, and whether it still owes the buyer.
+ *
+ * `undeliveredCoins` is zero when the content arrived or the money already went back, which is the
+ * server's way of telling the app a debt is over; `refunded` names the second case on its own. A
+ * purchase the server could not read is left out entirely, and the app keeps whatever it holds for
+ * it rather than reading an omission as a settlement.
+ */
+data class PaidMediaRecoveryPurchaseDto(
+    val chatId: String? = null,
+    val messageId: String? = null,
+    val undeliveredCoins: Int? = null,
+    val refunded: Boolean? = null
+)
+
+data class PaidMediaRecoveryResponseDto(
+    val count: Int? = null,
+    val purchases: List<PaidMediaRecoveryPurchaseDto>? = null
+)
+
 data class SendGiftRequestDto(
     val recipientUid: String,
     val giftId: String,
@@ -1225,6 +1245,16 @@ suspend fun setSubAgentCommission(
         @Header("Authorization") bearerToken: String,
         @Body body: PaidMediaRefundRequestDto
     ): Response<PaidMediaRefundResponseDto>
+
+    /**
+     * The caller's own paid-media purchases, so the refund action on a message can be rebuilt after
+     * the app restarts. Read only: it answers what a refund would pay, and the refund itself is
+     * still the POST above with the server's own decision behind it.
+     */
+    @GET("api/paid-media/recovery")
+    suspend fun getPaidMediaRecovery(
+        @Header("Authorization") bearerToken: String
+    ): Response<PaidMediaRecoveryResponseDto>
 
     @POST("api/billing/verify-play-subscription")
     suspend fun verifyPlaySubscription(

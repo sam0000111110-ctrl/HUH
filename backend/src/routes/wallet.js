@@ -278,6 +278,44 @@ export function createWalletRoutes({
       return sendJson(res, result.status === 'REFUSED' ? 409 : 200, result);
     }),
 
+    // The buyer's own paid-media purchases, so the refund affordance survives an app restart. Read
+    // only by construction: it answers what the refund route would pay and no path from here moves
+    // a coin. The list comes from the caller's own ledger rows, so another buyer's purchase has no
+    // way into the answer, and the refund itself stays gated exactly where it was.
+    //
+    // A purchase the server has settled - delivered, or already paid back - is answered with the
+    // amount still owed at zero rather than left out, because the app has to be able to tell "this
+    // debt is over" from "the server could not say". The second one is an omission and the app
+    // keeps what it holds; the first is an answer and the app drops it. Saying nothing about a
+    // settled purchase would leave a refund button on a delivered image for ever.
+    'GET /api/paid-media/recovery': async ({ res, user, activeLedger }) => {
+      assertFeatureEnabled(featureFlags.paidMediaEnabled, 'PAID_MEDIA_ENABLED', 'المحتوى المدفوع');
+      const charged = await activeLedger.paidMediaChargedPurchases({ buyerUid: user.uid });
+      const answered = await Promise.all(charged.map(async (purchase) => {
+        const settled = { chatId: purchase.chatId, messageId: purchase.messageId, undeliveredCoins: 0, refunded: true };
+        // The money is already back: settled by the ledger, without a delivery check to disagree
+        // with it.
+        if (purchase.refunded) return settled;
+        // The same reading the refund route makes of one purchase: which charged stages never
+        // reached the buyer. Null is "could not read", and a read that cannot answer says nothing
+        // rather than claiming either that money is owed or that it is not.
+        const recovery = await paidMediaRecoveryView({
+          adminBridge,
+          chatId: purchase.chatId,
+          messageId: purchase.messageId,
+          buyerUid: user.uid,
+          charges: purchase.charges
+        });
+        if (!recovery) return null;
+        const undeliveredCoins = recovery.deliveryFailed === true
+          ? Math.max(0, Number(recovery.recoveryTargetCoins) || 0)
+          : 0;
+        return { chatId: purchase.chatId, messageId: purchase.messageId, undeliveredCoins, refunded: false };
+      }));
+      const purchases = answered.filter(Boolean);
+      return sendJson(res, 200, { count: purchases.length, purchases });
+    },
+
     'POST /api/wallet/daily-bonus': async ({ req, res, user, activeLedger }) => {
       const deviceId = requireDeviceId(req, res, sendJson);
       if (!deviceId) return;
