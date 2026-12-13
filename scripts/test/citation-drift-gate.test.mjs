@@ -309,3 +309,26 @@ test('a run that skips a rule is not a verdict, and exits 2 rather than 0', () =
   assert.match(opted.stdout, /This run is not a verdict: it skipped the fingerprint rule \(--no-fingerprints\)/);
   assert.match(opted.stdout, /it exits 2 for that reason rather than 0/);
 });
+
+test('strict fails for the exact live continuation whose fingerprint entry alone is removed', () => {
+  const root = fixture({ doc: 'The evidence is `src/thing.js:2` and `:11`.\n' });
+  seed(root);
+  assert.equal(run(root, ['--strict']).code, 0);
+  const manifest = path.join(root, 'docs', 'citation-fingerprints.txt');
+  const lines = fs.readFileSync(manifest, 'utf8').split('\n');
+  const remove = 'src/thing.js:11';
+  assert.equal(lines.filter((line) => line.split('|')[2] === remove).length, 1);
+  fs.writeFileSync(manifest, lines.filter((line) => line.split('|')[2] !== remove).join('\n'));
+  const result = run(root, ['--strict']);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /docs\/note\.md:1 cites :11 \(continuing src\/thing\.js\): docs\/citation-fingerprints\.txt records no fingerprint for it/);
+  assert.doesNotMatch(result.stderr, /cites src\/thing\.js:2:/);
+});
+
+test('strict refuses a continuation with no preceding file to fingerprint', () => {
+  const root = fixture({ doc: 'The evidence is at `:11`.\n' });
+  seed(root);
+  const result = run(root, ['--strict']);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /docs\/note\.md:1 cites :11: no preceding file on this line/);
+});

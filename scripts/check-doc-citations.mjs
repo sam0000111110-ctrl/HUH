@@ -3,7 +3,11 @@
 // moment the file moves. A citation that points at a blank line, at a different function, or past
 // the end of the file is worse than no citation: it reads as evidence and it is not.
 //
-// This resolves each one and fails when the claim does not hold:
+// This resolves each one and fails when the claim does not hold. Strict mode also checks two narrow
+// drift signatures on live citations: a server address outside the named API handler (unless it
+// cites one exact line containing the named evidence), and a comment/punctuation-only address when
+// a named identifier appears as code elsewhere in that file. A concept missing from the file's
+// vocabulary is not itself an error. Frozen audit files and reviewed historical citations are exempt.
 //
 //   1. The file exists (resolved repo-relative, or by a unique path suffix, because the docs cite
 //      `ui/screens/AgenciesScreen.kt` as well as `app/src/main/java/com/example/ui/...`).
@@ -21,8 +25,9 @@
 //      named before it, with or without a line address of its own: a row that says
 //      `ui/screens/X.kt` and then `:1226` means X.kt's line 1226, and one that says
 //      `backend/src/ledgerStore.js:3598-3605 memory, :9038-9048 Postgres` means both are the ledger.
-//      A continuation with no path earlier on its line is counted and listed, not failed: the row
+//      A continuation with no path earlier on its line is counted and listed in report mode: the row
 //      never said which file it meant, and picking one is the guess this checker exists to refuse.
+//      Strict refuses these unhashable addresses; report mode lists them.
 //      This population used to be invisible - not counted, not checked, not printed - so a row could
 //      carry twenty continuations pointing at blank lines while every full citation in it was green.
 //      What a continuation is not checked for, and cannot be: which file it lands in, and whether it
@@ -109,7 +114,7 @@
 //
 // And one rule that needs a recorded state, `docs/citation-fingerprints.txt`:
 //
-//  10. Every citation carries a fingerprint: a hash of the cited lines plus one line of context each
+//  10. Every resolved live citation, including a continuation, carries a fingerprint: a hash of the cited lines plus one line of context each
 //      side. At HEAD the window is re-hashed. When it differs, the checker searches the file for the
 //      fingerprint it recorded - one hit is printed as the line the citation would move to, more than
 //      one is printed as ambiguous, none means the cited lines were rewritten. All three fail. The
@@ -336,8 +341,8 @@ const FROZEN = new Set([
 // file is gone. Both of its last two entries turned out to be stale - the citations they excused
 // passed with the file emptied - so removing it changed no verdict on the tree.
 //
-// What is left is the rule with nothing excusing it: a citation whose row names no identifier the
-// cited file contains fails outright. The file that used to soften that is not read, and there is no
+// What is left is the rule with nothing excusing it: a citation whose row names an identifier in the file, but not at the cited code, fails the row rule.
+// If the row names no identifier the file contains, the checker reports it without failing. The file that used to soften that is not read, and there is no
 // mode that writes one.
 // A record is a reviewed change, not something a row grants itself. `docs/citation-records.txt` lists
 // every citation allowed to carry `(as audited at <sha>)`, keyed exactly like the baseline: the doc,
@@ -481,6 +486,60 @@ function namedForCitation(docLines, index, line) {
     if (fromAbove.identifiers.length > 0) return fromAbove;
   }
   return own;
+}
+
+function isCommentOrBrace(line) {
+  return COMMENT_LINE.test(line) || /^[\s{}()[\];,]*$/.test(line);
+}
+
+function apiRoutesOn(row) {
+  return [...row.matchAll(/(?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+)?(\/api\/(?:[\w-]+|[:][\w-]+|<[\w-]+>|\{[\w-]+\})(?:\/(?:[\w-]+|[:][\w-]+|<[\w-]+>|\{[\w-]+\}))*)(?![\w/-])/g)]
+    .map(([, method, route]) => ({ method, route: route.replace(/\/(:[\w-]+|<[\w-]+>|\{[\w-]+\})/g, '/:param') }));
+}
+
+// Initialized before the live citation scan.
+const routeBlockCache = new WeakMap();
+function routeBlocks(lines) {
+  if (routeBlockCache.has(lines)) return routeBlockCache.get(lines);
+  const routes = [];
+  const bindings = new Map();
+  const matchCapture = String.raw`([^/]+)`;
+  for (const [i, line] of lines.entries()) {
+    const binding = /^\s*const (\w+) =/.exec(line);
+    if (!binding) continue;
+    const expression = lines.slice(i, i + 2).join('\n');
+    const routePattern = /pathname\.match\(\/\^(.+?)\$\/\)/.exec(expression)?.[1];
+    if (routePattern && expression.includes(String.raw`\/api\/`)) {
+      bindings.set(binding[1], { from: i + 1, route: routePattern.replaceAll(String.raw`\/`, '/').replaceAll(matchCapture, ':param') });
+    }
+    const dispatch = /pathname === ['"](\/api\/[^'"]+)['"]\s*\?/.exec(line);
+    if (dispatch) bindings.set(binding[1], { from: i + 1, route: dispatch[1] });
+  }
+  for (const [i, line] of lines.entries()) {
+    const indent = /^(\s*)if\s*\(/.exec(line)?.[1];
+    if (indent === undefined) continue;
+    // Follow the source's formatted condition and its closing brace at the same indentation.
+    // This avoids interpreting braces in string literals, regexes, templates, and nested blocks.
+    let headerEnd = i;
+    while (headerEnd < i + 12 && headerEnd < lines.length && !/\)\s*\{\s*(?:\/\/.*)?$/.test(lines[headerEnd])) {
+      headerEnd += 1;
+      if (lines[headerEnd]?.startsWith(`${indent}if `) || lines[headerEnd]?.trim() === '') break;
+    }
+    if (!lines[headerEnd] || !/\)\s*\{\s*(?:\/\/.*)?$/.test(lines[headerEnd])) continue;
+    const header = lines.slice(i, headerEnd + 1).join('\n');
+    const method = /\bmethod\s*===\s*['"]([A-Z]+)['"]/.exec(header)?.[1];
+    const matches = [...header.matchAll(/\bpathname\s*===\s*['"](\/api\/[^'"]+)['"]/g)].map(([, route]) => ({ route, from: i + 1 }));
+    const prefixSuffix = /pathname\.startsWith\(['"](\/api\/[^'"]+\/)['"]\)\s*&&\s*pathname\.endsWith\(['"](\/[^'"]+)['"]\)/.exec(header);
+    if (prefixSuffix) matches.push({ route: `${prefixSuffix[1]}:param${prefixSuffix[2]}`, from: i + 1 });
+    for (const [name, binding] of bindings) {
+      if (i + 1 - binding.from <= 4 && i + 1 > binding.from && containsWord(header, name)) matches.push(binding);
+    }
+    if (matches.length === 0) continue;
+    const end = lines.findIndex((candidate, n) => n > headerEnd && candidate.startsWith(`${indent}}`) && !/^\s*}\s*else\b/.test(candidate));
+    if (end >= 0) for (const match of matches) routes.push({ ...match, method, to: end + 1 });
+  }
+  routeBlockCache.set(lines, routes);
+  return routes;
 }
 
 function containsWord(text, word) {
@@ -702,7 +761,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   // which then exited 0 on a document it had not fixed. `unfixable` carries the reason so the fix
   // pass can say why it refused instead of quietly skipping.
   const unlocatable = (message, why, extra = {}) => {
-    if (!bare) fingerprintSkipped += 1;
+    fingerprintSkipped += 1;
     fail(message);
     failures.push({ doc, index, column, cited, rawPath, bare, start, end, message, unfixable: why, ...extra });
   };
@@ -765,9 +824,35 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     else { namedNothing += 1; nothingNamed.push(`${at} ${cited}`); }
   }
   if (range.trim() === '') return unlocatable(`${at} cites ${label}: ${resolved.file}:${start} is blank`, `${resolved.file}:${start} is a blank line, so there is nothing for the row to be about and no nearby address to prefer`, { file: resolved.file });
-  // Rule 10. Collected on every run, checked only under --check-fingerprints, so the write mode can
-  // seed from a tree whose citations the check would also pass.
-  if (!bare) {
+  const rangeLines = range.split('\n');
+  if (STRICT && wanted.length > 0 && rangeLines.every(isCommentOrBrace)) {
+    const elsewhere = fileLines.flatMap((line, i) =>
+      (i + 1 < start || i + 1 > end) && !isCommentOrBrace(line) && wanted.some((token) => containsWord(line.split(/\s\/\//, 1)[0], token)) ? [i + 1] : []);
+    if (elsewhere.length > 0) {
+      fail(`${at} cites ${label}: rule B (comment or brace only); named code elsewhere in ${resolved.file} at ${elsewhere.slice(0, 8).join(', ')}`);
+    }
+  }
+  if (STRICT && resolved.file === 'backend/src/server.js') {
+    const rowRoutes = apiRoutesOn(docLines[index]);
+    if (rowRoutes.length > 0) {
+      const blocks = routeBlocks(fileLines);
+      const handlers = blocks.filter((route) => rowRoutes.some((row) =>
+        row.route === route.route && (!row.method || !route.method || row.method === route.method)));
+      // An exact line that states the cited identifier or route literal (a flag, dispatch list, etc.)
+      // is independent evidence, not a claim about the handler. A wide range cannot use one token as cover.
+      const namedLine = start === end && !isCommentOrBrace(range) && (
+        identifiers.some((token) => containsWord(range.split(/\s\/\//, 1)[0], token)) ||
+        (!blocks.some(({ from, to }) => start >= from && end <= to) &&
+          rowRoutes.some((row) => range.includes(`'${row.route}'`) || range.includes(`"${row.route}"`)))
+      );
+      if (!namedLine && !handlers.some(({ from, to }) => start >= from && end <= to)) {
+        fail(`${at} cites ${label}: rule A (route anchor); ${resolved.file}:${start}-${end} is outside ${handlers.length ? handlers.map(({ route, from, to }) => `${route}:${from}-${to}`).join(', ') : `the handler for ${rowRoutes.map(({ route }) => route).join(', ')}`}`);
+      }
+    }
+  }
+  // Record every live address that resolves, including continuations, under the inherited path.
+  // The write mode gathers fingerprints without treating old values as its verdict.
+  {
     const span = end > start ? `${start}-${end}` : `${start}`;
     const address = `${rawPath}:${span}`;
     // Keyed by the row as well as the address. Without the row, two rows in one doc that swap their
@@ -779,7 +864,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
       fingerprintNow.set(key, {
         key,
         hash: now,
-        excerpt: (fileLines[start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 100)
+        excerpt: (fileLines[start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 100).trimEnd()
       });
     }
     if (CHECK_FINGERPRINTS) {
@@ -914,6 +999,7 @@ for (const doc of docFiles) {
           bareUnresolved += 1;
           unresolvedBare.push(`${at} ${cited}: the row names no file before it, so there is nothing to continue`);
           bareReport.push(`${at} ${cited}: UNRESOLVED - no path earlier on this line`);
+          if (GATE) problems.push(`${at} cites ${cited}: no preceding file on this line, so the address cannot be fingerprinted; name the file explicitly`);
           continue;
         }
         rawPath = before[before.length - 1].path;
@@ -1914,11 +2000,12 @@ if (process.argv.includes('--list-unchecked')) {
 }
 
 if (problems.length > 0) {
+  if (STRICT) console.error('Frozen audit records are exempt from the live route-anchor and comment-or-brace rules.');
   for (const problem of problems) console.error(problem);
   console.error(
     `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
     `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file, ${bareFailures} of those are wrong and ` +
-    `${bareUnresolved} name no path earlier on their line so nothing was checked; ${bareSymbolReported} more carry none of the row's identifiers ` +
+    `${bareUnresolved} name no path earlier on their line so there was nothing to fingerprint; ${bareSymbolReported} more carry none of the row's identifiers ` +
     `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.` +
     (SYMBOLS
       ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
@@ -1943,7 +2030,7 @@ console.log(
   `Every failure is a failure: the row rule has nothing excusing it. ` +
   `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
   `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
-  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
+  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so ${GATE ? 'strict rejects them' : 'not checked in report mode'}; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Markdown outside docs/: ${outsideCitations} citations in ${outsideDocs.length} files are checked by the same rules now, and ${outsideFrozen.length} more are frozen records, counted below. ${unparsedCitations} citations in docs/ point at extensions this rule does not parse (.toml, .gradle, .txt, .properties).` +
   (!SYMBOLS
@@ -1996,5 +2083,5 @@ if (frozenReport.length > 0) {
 }
 console.log(
   `Frozen records: ${frozenCitations} citation${frozenCitations === 1 ? '' : 's'} in ${[...FROZEN].filter((doc) => files.includes(doc)).length} file${[...FROZEN].filter((doc) => files.includes(doc)).length === 1 ? '' : 's'} that are records of the tree they were written against, ` +
-    `${frozenDrift} of which do not resolve in this tree. They are counted here rather than left outside the rule, and they are not edited: renumbering a record falsifies it.`
+    `${frozenDrift} of which do not resolve in this tree. Frozen audit records are exempt from the live route-anchor and comment-or-brace rules, and they are not edited: renumbering a record falsifies it.`
 );
