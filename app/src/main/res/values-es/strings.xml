@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">La app usa FLAG_SECURE para bloquear la grabación de pantalla y las capturas, protegiendo al máximo a tus anfitriones y usuarios.</string>
     <string name="agency_invite_sub_title">Invita a un nuevo subagente a tu red</string>
     <string name="agency_my_invites_title">Invitaciones de agencia esperando tu respuesta</string>
-    <string name="agency_pending_invites_title">Invitaciones pendientes (%1$d)</string>
     <string name="agency_invite_phone_label">Número de teléfono del invitado</string>
     <string name="agency_invite_phone_placeholder">+34600000000</string>
     <string name="agency_invite_email_label">Correo electrónico (en lugar del teléfono)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">Aceptar la invitación</string>
     <string name="agency_invite_decline">Rechazar</string>
     <string name="agency_invite_cancel">Retirar la invitación</string>
+    <string name="notif_agency_invite_title">Invitación de agencia 📩</string>
+    <string name="notif_agency_invite_body">Tienes una invitación para unirte a una agencia con %1$d%% de comisión. Abre la pantalla de agencia para aceptar o rechazar.</string>
+    <string name="notif_agency_invite_push_body">%1$s te invitó a unirte a su agencia con %2$d%% de comisión.</string>
+    <string name="agency_invites_all_title">Invitaciones (%1$d)</string>
+    <string name="agency_invite_state_pending">Pendiente</string>
+    <string name="agency_invite_state_accepted">Aceptada</string>
+    <string name="agency_invite_state_declined">Rechazada</string>
+    <string name="agency_invite_state_expired">Caducada</string>
+    <string name="agency_invite_state_cancelled">Retirada</string>
+    <string name="agency_invite_contact_removed">Contacto eliminado</string>
     <string name="vm_subagent_invited">La invitación se envió a %1$s</string>
     <string name="vm_invite_accepted">Invitación aceptada. Ahora eres subagente.</string>
     <string name="vm_invite_accept_failed">No se pudo aceptar la invitación</string>

@@ -1152,6 +1152,17 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                                 _uiNotice.value = notice
                                 repository.clearSyncNotice()
                             }
+                            // An offer addressed to this account is said out loud once, at sign-in,
+                            // through the banner the app already shows for its own notices. The card
+                            // on the agency screen is where it is answered; this is how the person
+                            // finds out there is one.
+                            repository.myAgencyInvites.value.firstOrNull()?.let { offer ->
+                                _activeInAppNotification.value = AppNotification(
+                                    title = msg(R.string.notif_agency_invite_title),
+                                    message = msg(R.string.notif_agency_invite_body, offer.commissionPercent ?: 0),
+                                    type = NotificationType.SYSTEM_ALERT
+                                )
+                            }
                             launch {
                                 repository.observeRemoteUserDoc(firebaseUser.uid).collect { remoteDoc ->
                                     if (remoteDoc != null) {

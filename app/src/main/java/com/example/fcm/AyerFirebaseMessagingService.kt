@@ -133,6 +133,24 @@ class AyerFirebaseMessagingService : FirebaseMessagingService() {
                     type = NotificationType.COMMISSION_PAYOUT
                 )
             }
+            // An agency offer. The payload carries who is asking and at what rate and nothing else:
+            // the contact the inviter typed belongs to the person holding this phone, and a
+            // notification that read it back would put somebody else's number on a lock screen.
+            "agency_invite" -> {
+                val inviterName = data["inviter_name"]?.trim().orEmpty()
+                val rate = data["commission_percent"]?.toIntOrNull() ?: 0
+                AyerNotificationManager.sendSystemNotification(
+                    context = applicationContext,
+                    notificationId = AyerNotificationManager.nextSystemNotificationId(),
+                    title = getString(R.string.notif_agency_invite_title),
+                    message = if (inviterName.isNotBlank()) {
+                        getString(R.string.notif_agency_invite_push_body, inviterName, rate)
+                    } else {
+                        getString(R.string.notif_agency_invite_body, rate)
+                    },
+                    type = NotificationType.SYSTEM_ALERT
+                )
+            }
             else -> {
                 val title = notification?.title ?: data["title"] ?: "HUH Live"
                 val body = notification?.body ?: data["body"] ?: getString(R.string.notif_fallback_generic_body)

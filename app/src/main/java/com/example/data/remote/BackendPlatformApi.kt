@@ -193,7 +193,13 @@ data class WalletSummaryResponseDto(
      */
     val duplicate: Boolean = false,
     /** How many stages the server holds as paid for this message, on a replay. */
-    val chargedStages: Int = 0
+    val chargedStages: Int = 0,
+    /**
+     * The agency offers addressed to this account's verified contact, carried by the sign-in call so an
+     * invitee learns they were invited without opening a screen they have no reason to know about yet.
+     * Empty on a server build that predates invites, and empty when nothing is pending.
+     */
+    val pendingAgencyInvites: List<AgencyInviteDto> = emptyList()
 )
 
 @Keep

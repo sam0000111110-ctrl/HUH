@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">Aplikasi memakai FLAG_SECURE untuk memblokir rekaman layar dan tangkapan layar, menjaga privasi host dan pengguna Anda.</string>
     <string name="agency_invite_sub_title">Undang sub-agen baru ke jaringan Anda</string>
     <string name="agency_my_invites_title">Undangan agensi menunggu jawaban Anda</string>
-    <string name="agency_pending_invites_title">Undangan tertunda (%1$d)</string>
     <string name="agency_invite_phone_label">Nomor telepon yang diundang</string>
     <string name="agency_invite_phone_placeholder">+628000000000</string>
     <string name="agency_invite_email_label">Email (sebagai ganti telepon)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">Terima undangan</string>
     <string name="agency_invite_decline">Tolak</string>
     <string name="agency_invite_cancel">Tarik undangan</string>
+    <string name="notif_agency_invite_title">Undangan agensi 📩</string>
+    <string name="notif_agency_invite_body">Kamu punya undangan untuk bergabung dengan agensi dengan komisi %1$d%%. Buka layar agensi untuk menerima atau menolak.</string>
+    <string name="notif_agency_invite_push_body">%1$s mengundangmu bergabung dengan agensinya dengan komisi %2$d%%.</string>
+    <string name="agency_invites_all_title">Undangan (%1$d)</string>
+    <string name="agency_invite_state_pending">Menunggu</string>
+    <string name="agency_invite_state_accepted">Diterima</string>
+    <string name="agency_invite_state_declined">Ditolak</string>
+    <string name="agency_invite_state_expired">Kedaluwarsa</string>
+    <string name="agency_invite_state_cancelled">Ditarik</string>
+    <string name="agency_invite_contact_removed">Kontak dihapus</string>
     <string name="vm_subagent_invited">Undangan dikirim ke %1$s</string>
     <string name="vm_invite_accepted">Undangan diterima. Anda sekarang sub-agen.</string>
     <string name="vm_invite_accept_failed">Undangan tidak dapat diterima</string>

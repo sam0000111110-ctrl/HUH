@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">ऐप FLAG_SECURE के साथ चलता है, जो स्क्रीन रिकॉर्डिंग और स्क्रीनशॉट रोककर आपके होस्ट और उपयोगकर्ताओं की निजता बचाता है।</string>
     <string name="agency_invite_sub_title">अपने नेटवर्क में नया सब-एजेंट आमंत्रित करें</string>
     <string name="agency_my_invites_title">एजेंसी आमंत्रण जो आपके उत्तर की प्रतीक्षा में हैं</string>
-    <string name="agency_pending_invites_title">लंबित आमंत्रण (%1$d)</string>
     <string name="agency_invite_phone_label">आमंत्रित व्यक्ति का फ़ोन नंबर</string>
     <string name="agency_invite_phone_placeholder">+919000000000</string>
     <string name="agency_invite_email_label">ईमेल (फ़ोन के बजाय)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">आमंत्रण स्वीकार करें</string>
     <string name="agency_invite_decline">अस्वीकार करें</string>
     <string name="agency_invite_cancel">आमंत्रण वापस लें</string>
+    <string name="notif_agency_invite_title">एजेंसी निमंत्रण 📩</string>
+    <string name="notif_agency_invite_body">आपके पास %1$d%% कमीशन पर एजेंसी में शामिल होने का निमंत्रण है। स्वीकार या अस्वीकार करने के लिए एजेंसी स्क्रीन खोलें।</string>
+    <string name="notif_agency_invite_push_body">%1$s ने आपको %2$d%% कमीशन पर अपनी एजेंसी में शामिल होने के लिए आमंत्रित किया है।</string>
+    <string name="agency_invites_all_title">निमंत्रण (%1$d)</string>
+    <string name="agency_invite_state_pending">लंबित</string>
+    <string name="agency_invite_state_accepted">स्वीकृत</string>
+    <string name="agency_invite_state_declined">अस्वीकृत</string>
+    <string name="agency_invite_state_expired">समाप्त</string>
+    <string name="agency_invite_state_cancelled">वापस लिया गया</string>
+    <string name="agency_invite_contact_removed">संपर्क हटाया गया</string>
     <string name="vm_subagent_invited">आमंत्रण %1$s को भेजा गया</string>
     <string name="vm_invite_accepted">आमंत्रण स्वीकार हुआ। अब आप सब-एजेंट हैं।</string>
     <string name="vm_invite_accept_failed">आमंत्रण स्वीकार नहीं हो सका</string>

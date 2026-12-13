@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">The app runs FLAG_SECURE to block screen recording and screenshots, keeping your hosts and users as private as possible.</string>
     <string name="agency_invite_sub_title">Invite a new sub-agent to your network</string>
     <string name="agency_my_invites_title">Agency invites waiting for your answer</string>
-    <string name="agency_pending_invites_title">Pending invites (%1$d)</string>
     <string name="agency_invite_phone_label">Invitee phone number</string>
     <string name="agency_invite_phone_placeholder">+15550000000</string>
     <string name="agency_invite_email_label">Email (instead of a phone)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">Accept the invite</string>
     <string name="agency_invite_decline">Decline</string>
     <string name="agency_invite_cancel">Withdraw the invite</string>
+    <string name="notif_agency_invite_title">Agency invite 📩</string>
+    <string name="notif_agency_invite_body">You have an invite to join an agency at %1$d%% commission. Open the agency screen to accept or decline.</string>
+    <string name="notif_agency_invite_push_body">%1$s invited you to join their agency at %2$d%% commission.</string>
+    <string name="agency_invites_all_title">Invites (%1$d)</string>
+    <string name="agency_invite_state_pending">Pending</string>
+    <string name="agency_invite_state_accepted">Accepted</string>
+    <string name="agency_invite_state_declined">Declined</string>
+    <string name="agency_invite_state_expired">Expired</string>
+    <string name="agency_invite_state_cancelled">Withdrawn</string>
+    <string name="agency_invite_contact_removed">Contact removed</string>
     <string name="vm_subagent_invited">The invite went to %1$s</string>
     <string name="vm_invite_accepted">Invite accepted. You are a sub-agent now.</string>
     <string name="vm_invite_accept_failed">The invite could not be accepted</string>

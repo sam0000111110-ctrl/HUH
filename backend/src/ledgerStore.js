@@ -5411,6 +5411,105 @@ export class MemoryLedgerStore {
   }
 
   /**
+   * The account that has proved it holds this contact, or null.
+   *
+   * Delivery needs the one thing an invite cannot know: whether the person it is addressed to already
+   * has an account. The answer is a uid and nothing else - no name, no count, no state - so nothing
+   * about that account reaches the inviter beyond whether a notification was sent.
+   *
+   * Only a verified contact matches. An invite addressed to a number somebody typed into a profile
+   * without proving it is not an invite to that account, which is the same rule the accept route and
+   * the invitee's own list apply.
+   */
+  async findVerifiedAccountByContact({ phone = '', email = '' } = {}) {
+    return this._withLock(() => this._findVerifiedAccountByContactSync({ phone, email }));
+  }
+
+  _findVerifiedAccountByContactSync({ phone = '', email = '' } = {}) {
+    const targetPhone = normalizeInvitePhone(phone);
+    const targetEmail = normalizeInviteEmail(email);
+    if (!targetPhone && !targetEmail) return null;
+    for (const user of this.users.values()) {
+      if (!user || user.deletedAt) continue;
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      if ((targetPhone && ownPhone === targetPhone) || (targetEmail && ownEmail === targetEmail)) {
+        return { uid: user.uid };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The digest kept after an invite's contact is erased.
+   *
+   * Of the contact, not of the row: two offers to the same person produce the same digest, which is
+   * what makes it useful in a dispute about who an offer went to and useless as a contact list. The
+   * domain prefix keeps a phone digest from ever equalling an email digest.
+   */
+  _inviteContactFingerprintSync(phone, email) {
+    const value = phone ? `phone:${normalizeInvitePhone(phone)}` : `email:${normalizeInviteEmail(email)}`;
+    return crypto.createHash('sha256').update(value).digest('hex');
+  }
+
+  /** Erase one invite's contact, keeping the row, its state and a digest of what the contact was. */
+  _clearInviteContactSync(invite) {
+    if (!invite || invite.contactClearedAtMs) return false;
+    invite.inviteeContactHash = this._inviteContactFingerprintSync(invite.inviteePhone, invite.inviteeEmail);
+    invite.inviteePhone = '';
+    invite.inviteeEmail = '';
+    invite.contactClearedAtMs = this.now();
+    return true;
+  }
+
+  /**
+   * Erase the contact on every invite that has stopped needing one.
+   *
+   * A decided invite whose decision is older than the window, and nothing else. An undecided invite
+   * past its expiry is expired first, because expiry is a decision the row records and the window
+   * runs from the decision - otherwise an offer nobody answered would keep a stranger's contact for
+   * ever, which is the case this exists for.
+   */
+  async clearDecidedInviteContacts({ olderThanMs = 0 } = {}) {
+    return this._withLock(() => {
+      let cleared = 0;
+      for (const invite of this.agencyInvites.values()) {
+        this._expireInviteIfStaleSync(invite);
+        if (invite.state === 'PENDING') continue;
+        if (Number(invite.decidedAtMs || 0) > Number(olderThanMs || 0)) continue;
+        if (this._clearInviteContactSync(invite)) cleared += 1;
+      }
+      return { cleared };
+    });
+  }
+
+  /**
+   * An account is being deleted: every contact this account is on either side of goes now.
+   *
+   * Both sides, because the contact is somebody else's personal data whichever end of the offer it
+   * sits on: the offers this account sent, and the offers addressed to it. A standing offer cannot
+   * survive its own addressee or its sender, so it is withdrawn first - that is the deletion deciding
+   * it, not the flow - and then its contact is erased, which the row's own rule allows only once it
+   * is decided.
+   */
+  _clearInviteContactsForDeletedAccountSync({ uid, phone = '', email = '' }) {
+    const ownPhone = normalizeInvitePhone(phone);
+    const ownEmail = normalizeInviteEmail(email);
+    let cleared = 0;
+    for (const invite of this.agencyInvites.values()) {
+      const addressed = (ownPhone && normalizeInvitePhone(invite.inviteePhone) === ownPhone)
+        || (ownEmail && normalizeInviteEmail(invite.inviteeEmail) === ownEmail);
+      if (invite.inviterUid !== uid && !addressed) continue;
+      if (invite.state === 'PENDING') {
+        invite.state = 'CANCELLED';
+        invite.decidedAtMs = this.now();
+      }
+      if (this._clearInviteContactSync(invite)) cleared += 1;
+    }
+    return cleared;
+  }
+
+  /**
    * Accept an offer: this is the only place a sub-agent membership is written for a real account.
    *
    * The checks are the ones the offer cannot make for itself: that the account is the one the offer
@@ -6220,6 +6319,13 @@ export class MemoryLedgerStore {
   async deleteUserAccount({ uid }) {
     return this._withLock(() => {
       const user = this.users.get(uid);
+      // Read before the row is anonymised: after this the account no longer knows which contact it
+      // held, and the invites addressed to it are the ones that have to be erased.
+      this._clearInviteContactsForDeletedAccountSync({
+        uid,
+        phone: user?.phoneVerified ? user.phoneNumber : '',
+        email: user?.emailVerified ? user.email : ''
+      });
       if (user) {
         user.deletedAt = this.now();
         user.displayName = 'حساب محذوف';
@@ -11917,6 +12023,67 @@ export class PostgresLedgerStore {
   }
 
   /**
+   * The account that has proved it holds this contact, or null.
+   *
+   * The same answer the memory store gives, from one query: a uid, never a name. `regexp_replace`
+   * mirrors `normalizeInvitePhone`, so a number stored as `0020...` and the same number stored as
+   * `+20...` are the one number they are; only a verified contact matches, which is the rule the
+   * accept route and the invitee's own list apply.
+   */
+  async findVerifiedAccountByContact({ phone = '', email = '' } = {}) {
+    const targetPhone = normalizeInvitePhone(phone);
+    const targetEmail = normalizeInviteEmail(email);
+    if (!targetPhone && !targetEmail) return null;
+    const digits = targetPhone.replace(/^\+/, '');
+    return this._withTx(async (c) => {
+      const rows = await c.query(
+        `SELECT uid FROM users
+          WHERE deleted_at IS NULL
+            AND (
+              ($1 <> '' AND phone_verified = true
+                AND regexp_replace(regexp_replace(phone_number, '[^0-9]', '', 'g'), '^00', '') = $1)
+              OR ($2 <> '' AND email_verified = true AND lower(email) = $2)
+            )
+          ORDER BY created_at ASC
+          LIMIT 1`,
+        [digits, targetEmail]
+      );
+      if (rows.rowCount === 0) return null;
+      return { uid: rows.rows[0].uid };
+    });
+  }
+
+  /**
+   * Erase the contact on every invite that has stopped needing one.
+   *
+   * Expire first, then clear: an offer nobody answered past its expiry is a decided row, and the
+   * window runs from the decision. `sha256` of the contact itself, so two offers to one person carry
+   * the same digest - which is what makes it usable in a dispute and useless as a contact list.
+   */
+  async clearDecidedInviteContacts({ olderThanMs = 0 } = {}) {
+    return this._withTx(async (c) => {
+      await c.query(
+        `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+          WHERE state = 'PENDING' AND expires_at <= NOW()`
+      );
+      const res = await c.query(
+        `UPDATE agency_invites
+            SET invitee_contact_hash = encode(sha256(convert_to(
+                  CASE WHEN invitee_phone <> '' THEN 'phone:' || invitee_phone
+                       ELSE 'email:' || lower(invitee_email) END, 'UTF8')), 'hex'),
+                invitee_phone = '',
+                invitee_email = '',
+                contact_cleared_at = NOW()
+          WHERE state <> 'PENDING'
+            AND contact_cleared_at IS NULL
+            AND decided_at <= to_timestamp($1::double precision/1000)`,
+        [Number(olderThanMs) || 0]
+      );
+      return { cleared: Number(res?.rowCount || 0) };
+    });
+  }
+
+  /**
    * Accept an offer: this is the only place a sub-agent membership is written for a real account.
    *
    * The checks are the ones the offer cannot make for itself: that the account is the one the offer
@@ -12710,6 +12877,37 @@ export class PostgresLedgerStore {
 
   async deleteUserAccount({ uid }) {
     return this._withTx(async (c) => {
+      // Read before the row is anonymised: after this the account no longer knows which contact it
+      // held, and the invites addressed to it are the ones that have to be erased.
+      const contactRes = await c.query(
+        `SELECT phone_number, phone_verified, email, email_verified FROM users WHERE uid = $1`,
+        [uid]
+      );
+      const contact = contactRes.rowCount ? contactRes.rows[0] : null;
+      const ownPhone = contact?.phone_verified ? normalizeInvitePhone(contact.phone_number) : '';
+      const ownEmail = contact?.email_verified ? normalizeInviteEmail(contact.email) : '';
+      // A standing offer cannot outlive its sender or its addressee, so the deletion withdraws it and
+      // then erases its contact - the row's own rule allows a contact to be absent only once decided.
+      await c.query(
+        `UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
+          WHERE state = 'PENDING'
+            AND (inviter_uid = $1 OR ($2 <> '' AND lower(invitee_phone) = $2)
+                 OR ($3 <> '' AND lower(invitee_email) = $3))`,
+        [uid, ownPhone, ownEmail]
+      );
+      await c.query(
+        `UPDATE agency_invites
+            SET invitee_contact_hash = encode(sha256(convert_to(
+                  CASE WHEN invitee_phone <> '' THEN 'phone:' || invitee_phone
+                       ELSE 'email:' || lower(invitee_email) END, 'UTF8')), 'hex'),
+                invitee_phone = '',
+                invitee_email = '',
+                contact_cleared_at = NOW()
+          WHERE contact_cleared_at IS NULL
+            AND (inviter_uid = $1 OR ($2 <> '' AND lower(invitee_phone) = $2)
+                 OR ($3 <> '' AND lower(invitee_email) = $3))`,
+        [uid, ownPhone, ownEmail]
+      );
       await c.query(
         // phone_number is the identifier a person is known by: a deleted account keeps none of it,
         // along with the rest of the profile text. Money rows (wallet, ledger, payouts) stay for the

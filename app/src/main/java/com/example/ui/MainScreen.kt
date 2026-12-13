@@ -274,10 +274,16 @@ fun MainScreen(viewModel: AyerViewModel) {
     }
 
     val isAgentUser = userProfile?.isAgent == true
+    // An invitee is not an agent yet, and the agency screen is the only place an offer can be
+    // answered. Hiding the tab from them hid the answer along with it, so the tab is there for
+    // anyone holding an offer as well.
+    val myAgencyInvites by viewModel.repository.myAgencyInvites.collectAsStateWithLifecycle()
+    val hasPendingAgencyInvite = myAgencyInvites.isNotEmpty()
 
-    // Conditional Agency tab: Only visible when influencer account is promoted to Agent
-    val navItems = remember(isAgentUser) {
-        if (isAgentUser) {
+    // Conditional Agency tab: for an influencer account promoted to Agent, and for an invitee who
+    // has an offer waiting on their answer.
+    val navItems = remember(isAgentUser, hasPendingAgencyInvite) {
+        if (isAgentUser || hasPendingAgencyInvite) {
             listOf(
                 AyerScreen.Match,
                 AyerScreen.Live,
@@ -296,8 +302,8 @@ fun MainScreen(viewModel: AyerViewModel) {
     }
 
     // Safety fallback: If downgraded from Agent while on Agency screen, redirect to Profile
-    LaunchedEffect(isAgentUser) {
-        if (!isAgentUser && currentScreen == AyerScreen.Agency) {
+    LaunchedEffect(isAgentUser, hasPendingAgencyInvite) {
+        if (!isAgentUser && !hasPendingAgencyInvite && currentScreen == AyerScreen.Agency) {
             currentScreen = AyerScreen.Profile
         }
     }

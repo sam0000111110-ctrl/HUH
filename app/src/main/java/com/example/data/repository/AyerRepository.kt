@@ -850,6 +850,10 @@ open class AyerRepository(
                     _subscriptionStatus.value = body.subscription
                     _profileShareUrl.value = body.profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
+                    // The offers addressed to this account come with the sign-in answer, so an invitee
+                    // finds out on the call every account makes rather than by opening a screen they
+                    // have no reason to know about yet.
+                    surfaceSignInInvites(body.pendingAgencyInvites)
                 } else {
                     // The error body can be read once, so the code and the sentence come from one read.
                     val (code, sentence) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_account_sync_failed) }
@@ -2127,6 +2131,36 @@ open class AyerRepository(
             Result.failure(
                 IllegalStateException(
                     BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }
+                )
+            )
+        }
+    }
+
+    /**
+     * The agency offers the sign-in answer carried, put where the person will see them.
+     *
+     * The list is the screen's own state, so the accept card is there the first time the screen is
+     * opened, and a notification row says it out loud. The row is written once per offer: an unread
+     * row for the same sentence means this offer has already been announced on this device, and a
+     * second sign-in does not stack a second copy of it. Nothing here decides anything about the
+     * offer - the server does that, and the card is what answers it.
+     */
+    private suspend fun surfaceSignInInvites(invites: List<AgencyInviteDto>) {
+        val pending = invites.filter { it.state == "PENDING" }
+        _myAgencyInvites.value = pending
+        val offer = pending.firstOrNull() ?: return
+        val title = context.getString(R.string.notif_agency_invite_title)
+        val message = context.getString(R.string.notif_agency_invite_body, offer.commissionPercent ?: 0)
+        val alreadyAnnounced = runCatching {
+            notifications.firstOrNull()?.any { !it.isRead && it.message == message } == true
+        }.getOrDefault(false)
+        if (alreadyAnnounced) return
+        runCatching {
+            notificationDao.insertNotification(
+                AppNotification(
+                    title = title,
+                    message = message,
+                    type = NotificationType.SYSTEM_ALERT
                 )
             )
         }

@@ -407,8 +407,8 @@
 1|1|docs/FINDINGS_INDEX.md|dac35c82ecb78cbe|| H156 | LOW | the direct peer-to-peer path is unreachable in production: `WebRTCManager`'s `createPeerConnection`, `cre
 1|1|docs/FINDINGS_INDEX.md|dbcb8cf06a760aab|| H26 | HIGH | a locked paid image is loaded for real with AsyncImage and hidden only by `Modifier.blur(22.dp)`. Two pro
 1|1|docs/FINDINGS_INDEX.md|dc65aa8ba77914db|| H32 | MEDIUM | the video picker button promises "اختر فيديو (4 إلى 30 ثانية)" and nothing in the dialog or its send pa
-8|5|docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|| H155 | MEDIUM | the client derives a money ceiling from a config field the server does not enforce: the commission cei
 4|2|docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|| H160 | MEDIUM | `` `wallet_daily_bonus_title` hardcodes "(+10 نقاط)" while the server publishes `dailyBonusCoins` (``)
+8|5|docs/FINDINGS_INDEX.md|df4a7a8b780d11a7|| H155 | MEDIUM | the client derives a money ceiling from a config field the server does not enforce: the commission cei
 1|1|docs/FINDINGS_INDEX.md|e14d11e65c36973f|| H102 | HIGH | resolveWebClientId() looks the Google client id up by name - `context.resources.getIdentifier("default_w
 5|4|docs/FINDINGS_INDEX.md|e2ac68312668dd58|| H47 | MEDIUM | `req.ibanMasked.ifBlank { req.ibanOrAccount }` - when the server has not produced a mask, the admin scr
 1|1|docs/FINDINGS_INDEX.md|e32c57786afec5a2|| H121 | HIGH | a push is addressed to one account, but the payload never named it: `sendToUser` sent `{ ...data, type }
@@ -450,7 +450,7 @@
 1|1|docs/legal/evidence-notes.md|133d9f398fc33f30|| Backups up to 14 days | `` (`HUH_BACKUP_KEEP_DAYS:-14`) |
 1|1|docs/legal/evidence-notes.md|1d0e94e0848a8545|| Which terms govern that retention | `` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Devel
 3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
-4|3|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
+4|4|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
 2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
 1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |

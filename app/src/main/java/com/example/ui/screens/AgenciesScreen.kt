@@ -597,23 +597,28 @@ fun AgenciesScreen(
         }
 
         if (selectedTab == 0) {
-            // The offers still standing, before the sub-agents they will become: a primary waiting on
-            // an answer needs to see what it is waiting on, and to be able to withdraw it.
-            val pendingInvites = agencyInvites.filter { it.state == "PENDING" }
-            if (pendingInvites.isNotEmpty()) {
+            // Every offer this agency has sent, with the state each one is in. A primary waiting on an
+            // answer needs to see what it is waiting on, and one that was answered, refused, expired
+            // or withdrawn is the answer: showing only the pending rows made those invisible, so the
+            // only way to learn what happened to an offer was to ask somebody.
+            if (agencyInvites.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Text(
-                            text = stringResource(R.string.agency_pending_invites_title, pendingInvites.size),
+                            text = stringResource(R.string.agency_invites_all_title, agencyInvites.size),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = AyerGold,
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
-                        pendingInvites.forEach { invite ->
+                        agencyInvites.forEach { invite ->
                             AgencyPendingInviteRow(
                                 invite = invite,
-                                onCancel = { viewModel.cancelAgencyInvite(invite.id) }
+                                onCancel = if (invite.state == "PENDING") {
+                                    { viewModel.cancelAgencyInvite(invite.id) }
+                                } else {
+                                    null
+                                }
                             )
                         }
                     }
@@ -1481,14 +1486,15 @@ private fun AgencyMyInviteCard(
 }
 
 /**
- * One offer this agency is waiting on. It shows the contact the offer went to, because that is the
- * only thing that tells a primary which person has not answered, and the one action that matters:
- * withdrawing it.
+ * One offer this agency has sent: the contact it went to, the rate on it, and the state it is in.
+ *
+ * The contact is what tells a primary which person has not answered. The state is what tells them what
+ * happened when one did, and withdrawing is offered only while the offer still stands.
  */
 @Composable
 private fun AgencyPendingInviteRow(
     invite: AgencyInviteDto,
-    onCancel: () -> Unit
+    onCancel: (() -> Unit)?
 ) {
     Row(
         modifier = Modifier
@@ -1500,19 +1506,62 @@ private fun AgencyPendingInviteRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = invite.inviteePhone.ifBlank { invite.inviteeEmail },
+                // Thirty days after the offer was answered the contact is erased, which is a normal
+                // outcome and not a missing value: the row says so rather than rendering blank.
+                text = invite.inviteePhone.ifBlank { invite.inviteeEmail }
+                    .ifBlank { stringResource(R.string.agency_invite_contact_removed) },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White
             )
-            Text(
-                text = stringResource(R.string.agency_invite_rate_line, invite.commissionPercent ?: 0),
-                fontSize = 11.sp,
-                color = Color.LightGray
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.agency_invite_rate_line, invite.commissionPercent ?: 0),
+                    fontSize = 11.sp,
+                    color = Color.LightGray
+                )
+                // The state is the answer to "what happened to the offer I sent", so it sits on the
+                // row itself. PENDING is the only state that can still be withdrawn, which is why
+                // the button is the only thing that depends on it.
+                Text(
+                    text = AgencyInviteStateLabel(invite.state),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AgencyInviteStateColour(invite.state),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .testTag("invite_state_${invite.id}")
+                )
+            }
         }
-        TextButton(onClick = onCancel, modifier = Modifier.testTag("cancel_invite_${invite.id}")) {
-            Text(stringResource(R.string.agency_invite_cancel), fontSize = 11.sp, color = AyerGold)
+        if (onCancel != null) {
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("cancel_invite_${invite.id}")) {
+                Text(stringResource(R.string.agency_invite_cancel), fontSize = 11.sp, color = AyerGold)
+            }
         }
     }
+}
+
+/**
+ * What the state on an invite row says, in the reader's language.
+ *
+ * The server sends one of five words and nothing else, so an unknown one is not guessed at: it is
+ * shown as the server's own word rather than silently reading as pending.
+ */
+@Composable
+private fun AgencyInviteStateLabel(state: String): String = when (state) {
+    "PENDING" -> stringResource(R.string.agency_invite_state_pending)
+    "ACCEPTED" -> stringResource(R.string.agency_invite_state_accepted)
+    "DECLINED" -> stringResource(R.string.agency_invite_state_declined)
+    "EXPIRED" -> stringResource(R.string.agency_invite_state_expired)
+    "CANCELLED" -> stringResource(R.string.agency_invite_state_cancelled)
+    else -> state
+}
+
+@Composable
+private fun AgencyInviteStateColour(state: String): Color = when (state) {
+    "PENDING" -> AyerGold
+    "ACCEPTED" -> Color(0xFF00E676)
+    "DECLINED" -> Color(0xFFFF6B6B)
+    else -> Color.LightGray
 }

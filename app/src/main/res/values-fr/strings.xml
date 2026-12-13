@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">L\'application utilise FLAG_SECURE pour bloquer l\'enregistrement d\'écran et les captures, pour protéger au mieux vos hôtes et vos utilisateurs.</string>
     <string name="agency_invite_sub_title">Inviter un nouvel sous-agent dans votre réseau</string>
     <string name="agency_my_invites_title">Invitations d\'agence en attente de votre réponse</string>
-    <string name="agency_pending_invites_title">Invitations en attente (%1$d)</string>
     <string name="agency_invite_phone_label">Numéro de téléphone de l\'invité</string>
     <string name="agency_invite_phone_placeholder">+33600000000</string>
     <string name="agency_invite_email_label">E-mail (au lieu d\'un téléphone)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">Accepter l\'invitation</string>
     <string name="agency_invite_decline">Refuser</string>
     <string name="agency_invite_cancel">Retirer l\'invitation</string>
+    <string name="notif_agency_invite_title">Invitation agence 📩</string>
+    <string name="notif_agency_invite_body">Vous avez une invitation pour rejoindre une agence avec %1$d%% de commission. Ouvrez la page agence pour accepter ou refuser.</string>
+    <string name="notif_agency_invite_push_body">%1$s vous invite à rejoindre son agence avec %2$d%% de commission.</string>
+    <string name="agency_invites_all_title">Invitations (%1$d)</string>
+    <string name="agency_invite_state_pending">En attente</string>
+    <string name="agency_invite_state_accepted">Acceptée</string>
+    <string name="agency_invite_state_declined">Refusée</string>
+    <string name="agency_invite_state_expired">Expirée</string>
+    <string name="agency_invite_state_cancelled">Retirée</string>
+    <string name="agency_invite_contact_removed">Contact supprimé</string>
     <string name="vm_subagent_invited">L\'invitation a été envoyée à %1$s</string>
     <string name="vm_invite_accepted">Invitation acceptée. Vous êtes maintenant sous-agent.</string>
     <string name="vm_invite_accept_failed">L\'invitation n\'a pas pu être acceptée</string>

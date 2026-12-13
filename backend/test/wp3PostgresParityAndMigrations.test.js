@@ -1445,6 +1445,26 @@ function createStatefulPgHarness() {
     if (q.includes('daily_free_reward_cap_coins SET DEFAULT')) return { rowCount: 0, rows: [] };
 
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 FOR UPDATE')) return { rowCount: 1, rows: [{ locked: 1 }] };
+    // Migration 052: the account-deletion path reads the contact before it anonymises the row, because
+    // the invites addressed to that contact have to be erased and the row no longer knows it afterwards.
+    if (q.startsWith('SELECT phone_number, phone_verified, email, email_verified FROM users WHERE uid = $1')) {
+      const u = state.users.get(params[0]);
+      if (!u) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [{
+          phone_number: u.phone_number || '',
+          phone_verified: u.phone_verified === true,
+          email: u.email || '',
+          email_verified: u.email_verified === true
+        }]
+      };
+    }
+    // The two invite statements that follow it. The harness keeps no invite rows, so nothing is
+    // withdrawn and nothing is erased; the behaviour itself is proven on the memory store and on real
+    // Postgres in agencyInviteContactRetention.test.js.
+    if (q.includes("UPDATE agency_invites SET state = 'CANCELLED'")
+      || q.includes('SET invitee_contact_hash = encode(sha256(convert_to(')) return { rowCount: 0, rows: [] };
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NULL')) return { rowCount: 1, rows: [{ exists: 1 }] };
     // D5: the payout review reads the requester's account state before deciding. These harnesses
     // model no deleted accounts, so the answer here is "not deleted".
@@ -1583,6 +1603,14 @@ function createStatefulPgHarness() {
     // than applied; the behaviour is covered by retentionPayoutDetach.test.js, and the real DDL by
     // the schema drift test and by migration 050 itself.
     if (q.includes('ADD COLUMN IF NOT EXISTS retention_attempts')) return { rowCount: 0, rows: [] };
+    // Migration 052 stops a decided invite from keeping the contact it was addressed to: the 051 CHECK
+    // is replaced by one that only an undecided offer has to satisfy, and the row gains the time its
+    // contact was erased and a digest of what it was. The harness models invite rows as plain objects,
+    // so the DDL is accepted rather than applied; the behaviour is covered against real Postgres in
+    // agencyInviteContactRetention.test.js, and the columns by the schema drift test.
+    if (q.includes('agency_invites DROP CONSTRAINT IF EXISTS agency_invites_has_a_contact')
+      || q.includes('ADD COLUMN IF NOT EXISTS contact_cleared_at')
+      || q.includes('ADD COLUMN IF NOT EXISTS invitee_contact_hash')) return { rowCount: 0, rows: [] };
     // Migration 042 adds the coin-transfer switch, its own nullable rate and the transfer rows. The
     // migrator sends a whole migration file as one query, so this keys on the table it creates
     // rather than on the first statement, and on nothing a runtime query would contain.

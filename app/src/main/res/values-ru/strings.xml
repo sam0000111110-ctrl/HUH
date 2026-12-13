@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">Приложение использует FLAG_SECURE, чтобы блокировать запись экрана и скриншоты и защитить ваших ведущих и пользователей.</string>
     <string name="agency_invite_sub_title">Пригласите нового субагента в свою сеть</string>
     <string name="agency_my_invites_title">Приглашения агентств, ожидающие вашего ответа</string>
-    <string name="agency_pending_invites_title">Ожидающие приглашения (%1$d)</string>
     <string name="agency_invite_phone_label">Номер телефона приглашённого</string>
     <string name="agency_invite_phone_placeholder">+79000000000</string>
     <string name="agency_invite_email_label">Эл. почта (вместо телефона)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">Принять приглашение</string>
     <string name="agency_invite_decline">Отклонить</string>
     <string name="agency_invite_cancel">Отозвать приглашение</string>
+    <string name="notif_agency_invite_title">Приглашение агентства 📩</string>
+    <string name="notif_agency_invite_body">У вас есть приглашение вступить в агентство с комиссией %1$d%%. Откройте экран агентства, чтобы принять или отклонить.</string>
+    <string name="notif_agency_invite_push_body">%1$s приглашает вас вступить в агентство с комиссией %2$d%%.</string>
+    <string name="agency_invites_all_title">Приглашения (%1$d)</string>
+    <string name="agency_invite_state_pending">Ожидает</string>
+    <string name="agency_invite_state_accepted">Принято</string>
+    <string name="agency_invite_state_declined">Отклонено</string>
+    <string name="agency_invite_state_expired">Истекло</string>
+    <string name="agency_invite_state_cancelled">Отозвано</string>
+    <string name="agency_invite_contact_removed">Контакт удалён</string>
     <string name="vm_subagent_invited">Приглашение отправлено на %1$s</string>
     <string name="vm_invite_accepted">Приглашение принято. Теперь вы субагент.</string>
     <string name="vm_invite_accept_failed">Не удалось принять приглашение</string>

@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">التطبيق مفعل عليه ميزة FLAG_SECURE لحظر تسجيل الشاشة أو التقاط لقطات لضمان أقصى درجات الخصوصية والأمان لمضيفاتك ومستخدميك.</string>
     <string name="agency_invite_sub_title">دعوة وكيل فرعي جديد لشبكتك</string>
     <string name="agency_my_invites_title">دعوات وكالة في انتظار قرارك</string>
-    <string name="agency_pending_invites_title">دعوات معلّقة (%1$d)</string>
     <string name="agency_invite_phone_label">رقم هاتف المدعو</string>
     <string name="agency_invite_phone_placeholder">+201000000000</string>
     <string name="agency_invite_email_label">البريد الإلكتروني (بديل عن الهاتف)</string>
@@ -483,6 +482,16 @@
     <string name="agency_invite_accept">قبول الدعوة</string>
     <string name="agency_invite_decline">رفض</string>
     <string name="agency_invite_cancel">سحب الدعوة</string>
+    <string name="notif_agency_invite_title">دعوة وكالة 📩</string>
+    <string name="notif_agency_invite_body">لديك دعوة للانضمام إلى وكالة بنسبة عمولة %1$d%%. افتح صفحة الوكالة للقبول أو الرفض.</string>
+    <string name="notif_agency_invite_push_body">دعاك %1$s للانضمام إلى وكالته بنسبة عمولة %2$d%%.</string>
+    <string name="agency_invites_all_title">الدعوات (%1$d)</string>
+    <string name="agency_invite_state_pending">قيد الانتظار</string>
+    <string name="agency_invite_state_accepted">مقبولة</string>
+    <string name="agency_invite_state_declined">مرفوضة</string>
+    <string name="agency_invite_state_expired">منتهية</string>
+    <string name="agency_invite_state_cancelled">مسحوبة</string>
+    <string name="agency_invite_contact_removed">أُزيلت بيانات التواصل</string>
     <string name="vm_subagent_invited">تم إرسال الدعوة إلى %1$s</string>
     <string name="vm_invite_accepted">تم قبول الدعوة وأصبحت وكيلاً فرعياً</string>
     <string name="vm_invite_accept_failed">تعذر قبول الدعوة</string>

@@ -58,7 +58,7 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
 
 - **The switch is the flag, and there is nothing else to flip back.** `users.coin_transfer_enabled`
   (`backend/sql/schema.sql:59-61`) is set only through the admin route
-  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:3662`), which needs
+  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:3720`), which needs
   `ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN` - a permission of its own, so an operator who may review a
   withdrawal is not thereby allowed to open a second way for an account to move earnings. Turning it
   on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2469-2470`) and
@@ -82,10 +82,10 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   agent saw is the number he is paid on, and a later rate change does not reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
   `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2500-2501`) called with the authenticated
-  uid (`backend/src/server.js:1902`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
+  uid (`backend/src/server.js:1960`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
   Nothing in the body can claim the switch.
 - **One transaction, and a resend cannot move the coins twice.** `POST /api/coin-transfer`
-  (`backend/src/server.js:1928`) takes an `idempotency-key` header; the Postgres path holds the
+  (`backend/src/server.js:1986`) takes an `idempotency-key` header; the Postgres path holds the
   wallet row `FOR UPDATE` and a unique index on the client key settles a racing resend. The wallet
   payload carries a `coinTransfer` block only for an account whose switch is on - absent, not
   `false`, for every other account.

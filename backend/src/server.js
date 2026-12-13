@@ -820,6 +820,39 @@ export function createCallServer({
   const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
   const metrics = createMetrics();
+  /**
+   * Tell the person an invite is for, when they already have an account to be told on.
+   *
+   * Delivery is not part of the offer. The row is created first and stands whatever this returns, and
+   * a failed lookup or a phone with no device token is a notification that did not go out, not a
+   * refused invite. The contact is used to find the account and goes nowhere else: the payload carries
+   * the inviter's name and the rate, and the phone that receives it already belongs to the person it
+   * is about.
+   */
+  const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
+    if (!invite?.id) return { sent: false, reason: 'NO_INVITE' };
+    let target;
+    try {
+      target = await ledger.findVerifiedAccountByContact({
+        phone: invite.inviteePhone || '',
+        email: invite.inviteeEmail || ''
+      });
+    } catch (err) {
+      // The contact is not in this line either. The invite id is enough to find the row.
+      logger.error('agency_invite_contact_lookup_failed', {
+        inviteId: invite.id,
+        reason: String(err?.message || err).slice(0, 200)
+      });
+      return { sent: false, reason: 'LOOKUP_FAILED' };
+    }
+    if (!target?.uid) return { sent: false, reason: 'NO_VERIFIED_ACCOUNT' };
+    return push.notifyAgencyInvite({
+      inviteId: invite.id,
+      recipientUid: target.uid,
+      inviterName,
+      commissionPercent: invite.commissionPercent
+    });
+  };
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
   // Said out loud at boot, once, because "App Check is off" is invisible otherwise and the limits it
@@ -1512,10 +1545,28 @@ export function createCallServer({
         }
         // The app's own public profile link, built here from the configured origin. The client used
         // to assemble https://ayer.app/u/<id> itself, a domain this product does not run (H57).
+        //
+        // An invitee learns they were invited here, on the call every account makes when it signs in,
+        // rather than by opening a screen they have no reason to know about yet. This is the same read
+        // /api/agency/invites/mine answers; failing to make it is not a failed sign-in, because the
+        // account has signed in either way and the screen that lists invites asks for itself.
+        let pendingAgencyInvites = [];
+        if (featureFlags.agenciesEnabled) {
+          try {
+            const mine = await activeLedger.listMySubAgentInvites({ uid: user.uid });
+            pendingAgencyInvites = Array.isArray(mine?.invites) ? mine.invites : [];
+          } catch (err) {
+            logger.error('sync_pending_invites_failed', {
+              uid: user.uid,
+              reason: String(err?.message || err).slice(0, 200)
+            });
+          }
+        }
         return sendJson(res, 200, {
           ...summary,
           featureFlags,
-          profileShareUrl: realtimeEngine.profileShareUrl(user.uid)
+          profileShareUrl: realtimeEngine.profileShareUrl(user.uid),
+          pendingAgencyInvites
         });
       }
 
@@ -1817,12 +1868,16 @@ export function createCallServer({
         // This route used to mint a uid nobody could sign in as. It now creates an invite, which the
         // invitee accepts from their own account. The URL is kept as an alias so an app build that
         // still calls it cannot go back to minting; the canonical route is POST /api/agency/invites.
-        return sendJson(res, 201, await activeLedger.createSubAgentInvite({
+        const created = await activeLedger.createSubAgentInvite({
           agentUid: user.uid,
           inviteePhone: body.inviteePhone || '',
           inviteeEmail: body.inviteeEmail || '',
           commissionPercent: body.commissionPercent ?? null
-        }));
+        });
+        // The offer stands whether or not this reaches anyone: delivery never decides that.
+        await deliverAgencyInvite({ ledger: activeLedger, invite: created?.invite, inviterName: user.name || '' })
+          .catch(() => {});
+        return sendJson(res, 201, created);
       }
 
       // ----------------------------------------------------------------------------------------
@@ -1842,12 +1897,15 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/agency/invites') {
         assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
         const body = await readJsonBody(req);
-        return sendJson(res, 201, await activeLedger.createSubAgentInvite({
+        const created = await activeLedger.createSubAgentInvite({
           agentUid: user.uid,
           inviteePhone: body.inviteePhone || '',
           inviteeEmail: body.inviteeEmail || '',
           commissionPercent: body.commissionPercent ?? null
-        }));
+        });
+        await deliverAgencyInvite({ ledger: activeLedger, invite: created?.invite, inviterName: user.name || '' })
+          .catch(() => {});
+        return sendJson(res, 201, created);
       }
 
       const inviteAcceptMatch = pathname.match(/^\/api\/agency\/invites\/([^/]+)\/accept$/);

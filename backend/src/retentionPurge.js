@@ -49,6 +49,9 @@ export const RETENTION_DEFAULTS = {
   callRecordMonths: 12,
   streamRecordMonths: 12,
   moderationEvidenceDays: 180,
+  // How long an invite keeps the phone or email somebody typed about another person after the offer
+  // is decided. An undecided invite expires at 14 days and the window runs from there.
+  agencyInviteContactDays: 30,
   batchSize: 200,
   dryRun: true,
   enabled: false,
@@ -79,6 +82,7 @@ export function resolveRetentionConfig(env = {}) {
     callRecordMonths: num(env.RETENTION_CALL_RECORD_MONTHS, RETENTION_DEFAULTS.callRecordMonths),
     streamRecordMonths: num(env.RETENTION_STREAM_RECORD_MONTHS, RETENTION_DEFAULTS.streamRecordMonths),
     moderationEvidenceDays: num(env.RETENTION_MODERATION_EVIDENCE_DAYS, RETENTION_DEFAULTS.moderationEvidenceDays),
+    agencyInviteContactDays: num(env.RETENTION_AGENCY_INVITE_CONTACT_DAYS, RETENTION_DEFAULTS.agencyInviteContactDays),
     batchSize: Math.min(1000, Math.max(1, Math.floor(num(env.RETENTION_BATCH_SIZE, RETENTION_DEFAULTS.batchSize)))),
     // How many passes may fail on the same account before it is parked for a person to look at.
     maxDeletionAttempts: Math.min(
@@ -300,9 +304,60 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     summary.failed += 1;
   }
 
+  // The contact on an agency invite is somebody else's personal data, and it is only needed while
+  // the offer can still be answered. This runs with the other windows rather than on a schedule of
+  // its own, and it is a separate pass because it is not an account deletion and not a record.
+  try {
+    await purgeInviteContacts({ query, config: resolved, now, summary });
+  } catch {
+    summary.failed += 1;
+  }
+
   summary.ok = summary.failed === 0;
   await writeRunLog({ query, summary, dryRun: summary.dryRun });
   return summary;
+}
+
+/**
+ * Erase the contact on an agency invite once the offer has been answered and the window has passed.
+ *
+ * An undecided invite past its expiry is expired first: expiry is a decision the row records, and the
+ * window runs from the decision, so an offer nobody answered does not keep a stranger's contact for
+ * ever. A decided row keeps its state, its rate and a digest of the contact, so what happened to the
+ * offer survives and the phone number does not. A dry run counts and changes nothing.
+ */
+async function purgeInviteContacts({ query, config, now, summary }) {
+  const cutoff = new Date(now - config.agencyInviteContactDays * DAY_MS);
+  summary.inviteContacts = { cleared: 0, wouldClear: 0, windowDays: config.agencyInviteContactDays };
+  if (summary.dryRun) {
+    const would = await query(
+      `SELECT count(*)::int AS n FROM agency_invites
+        WHERE contact_cleared_at IS NULL
+          AND (state <> 'PENDING' OR expires_at <= NOW())
+          AND COALESCE(decided_at, expires_at) <= $1`,
+      [cutoff.toISOString()]
+    );
+    summary.inviteContacts.wouldClear = Number(would?.rows?.[0]?.n || 0);
+    return;
+  }
+  await query(
+    `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+      WHERE state = 'PENDING' AND expires_at <= NOW()`
+  );
+  const cleared = await query(
+    `UPDATE agency_invites
+        SET invitee_contact_hash = encode(sha256(convert_to(
+              CASE WHEN invitee_phone <> '' THEN 'phone:' || invitee_phone
+                   ELSE 'email:' || lower(invitee_email) END, 'UTF8')), 'hex'),
+            invitee_phone = '',
+            invitee_email = '',
+            contact_cleared_at = NOW()
+      WHERE state <> 'PENDING'
+        AND contact_cleared_at IS NULL
+        AND decided_at <= $1`,
+    [cutoff.toISOString()]
+  );
+  summary.inviteContacts.cleared = Number(cleared?.rowCount || 0);
 }
 
 /** A calendar-month cutoff: 12 months before `now` is the same day last year, not 365 days back. */
