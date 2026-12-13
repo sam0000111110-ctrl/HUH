@@ -2163,7 +2163,7 @@ open class AyerRepository(
         } else {
             Result.failure(
                 IllegalStateException(
-                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_accept_failed) }
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_accept_failed) }
                 )
             )
         }
@@ -2177,7 +2177,7 @@ open class AyerRepository(
         } else {
             Result.failure(
                 IllegalStateException(
-                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_decline_failed) }
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_decline_failed) }
                 )
             )
         }
@@ -2192,7 +2192,7 @@ open class AyerRepository(
         } else {
             Result.failure(
                 IllegalStateException(
-                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_cancel_failed) }
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_cancel_failed) }
                 )
             )
         }
