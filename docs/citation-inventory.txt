@@ -297,14 +297,13 @@
 1|1|docs/FINDINGS_INDEX.md|23953f12851e9136|| H89 | MEDIUM | country selection is computed inside an awaitPointerEventScope loop that runs on every pointer event wh
 4|4|docs/FINDINGS_INDEX.md|283da30fcf462ad1|| H236 | MEDIUM | the badge admin list threw away the verification flag: `listBadgeUsers` has returned `phoneVerified` a
 3|3|docs/FINDINGS_INDEX.md|2b1e665be438d9df|| H44 | MEDIUM | when the role allows no section at all, selectedSection falls back to AUDIT_LOGS, the LaunchedEffect on
-5|3|docs/FINDINGS_INDEX.md|2c704389fab8b850|| H159 | MEDIUM | the country-filter surcharge has three definitions, and they agree only because all three are 2: `` ch
-3|3|docs/FINDINGS_INDEX.md|3000701fdac3ad21|| H145 | HIGH | the ledger's own conservation verifier was called only from tests: `reconcileLedgerSnapshot` checks ever
+2|2|docs/FINDINGS_INDEX.md|2cc157e9b5cec8ce|| H72 | LOW | LOW. before #395, the transaction DAO's `getAllTransactions` query had no limit and the table was never pr
+3|3|docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|| H145 | HIGH | the ledger's own conservation verifier was called only from tests: `reconcileLedgerSnapshot` checks ever
 3|3|docs/FINDINGS_INDEX.md|3217635a251ffa76|| H164 | LOW | a refund request waiting for a reviewer reached the buyer as a bare sentence: the ledger returns `status`
-2|1|docs/FINDINGS_INDEX.md|3278df0a822c2889|| H72 | LOW | LOW. : getAllTransactions() has no limit and the table is never pruned except clearAll(), so a long-lived 
 9|7|docs/FINDINGS_INDEX.md|33753d7db46145c7|| H131 | LOW | the five highlight tags are Arabic literals that are also the values stored with a highlight, so the chip
-3|2|docs/FINDINGS_INDEX.md|34116c3cb2293695|| H58 | LOW | LOW, i18n. Hardcoded strings in a 10-language app: ("Preferences & App Settings"); | `` | fixed, PR #441 e
 4|4|docs/FINDINGS_INDEX.md|3b028f90c17df55e|| H135 | MEDIUM | the payout path ignores the economy config it publishes: `createPayoutRequest` floors the amount at th
 2|1|docs/FINDINGS_INDEX.md|3d76f350a5c5c88c|| H73 | LOW | LOW, privacy at rest. : the queued write payload is a plain TEXT column, so report text, chat ids and what
+5|5|docs/FINDINGS_INDEX.md|3e235ff37697cdcd|| H159 | MEDIUM | before #544 the country filter charged a literal 2, the gender filter used its own constant, and the A
 1|1|docs/FINDINGS_INDEX.md|3ea7da339e3fba5c|| H176 | MEDIUM | a retention scrub whose collection-group query failed reported the same summary as a scrub that found 
 2|2|docs/FINDINGS_INDEX.md|40b7af57fd96cc9c|| H113 | LOW | the +18 gate is entirely client-side. evaluateDob is well built (non-lenient calendar catches 31 February
 2|2|docs/FINDINGS_INDEX.md|41569f41ce214a3d|| H103 | MEDIUM | hashSecret uses PBKDF2-HMAC-SHA256 at 31,000 iterations, and the hashing happens on the client. 31k is
@@ -368,6 +367,7 @@
 3|2|docs/FINDINGS_INDEX.md|95ff49d0aa9f4744|| H85 | MEDIUM | coin amounts render as "+${amountCoins} 💎". Everywhere else in the app coins are 🪙 ("1🪙 سريع", gift 
 2|2|docs/FINDINGS_INDEX.md|96bf59ca3c616d6a|| H51 | MEDIUM | sendFriendRequest sends a name and country the sender typed, defaulting to "unknown user" and "world", 
 1|1|docs/FINDINGS_INDEX.md|984dffabce9c8370|| H83 | MEDIUM | selectedReason defaults to reportReasons[0], and child safety is deliberately first because the backend
+3|3|docs/FINDINGS_INDEX.md|99c180b96f11fc04|| H58 | LOW | LOW, i18n. Hardcoded strings in a 10-language app: the preferences card's former hardcoded title ("Prefere
 1|1|docs/FINDINGS_INDEX.md|9cb02e14867a3d33|| H55 | MEDIUM | every activity row is built with `viewsCount = 0, likesCount = 0`, and the row renders the views count 
 5|5|docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|| H210 | HIGH | the age-verification rule read `underageLocked` with a default of `false`, so a user document without th
 2|1|docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|| H62 | LOW | LOW, money display. The payout confirmation notice hardcoded `amountCoins / 250.0` (same defect as H29), a
@@ -448,12 +448,10 @@
 6|6|docs/legal/evidence-notes.md|0ca4f774aca39c85|| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `` (`hasAccepted`) and `` (
 5|5|docs/legal/evidence-notes.md|0de20fc5a44d9f31|| A banned account cannot spend | `` (`assertAccountActive`), reached through `` (`assertUserCanOperate`, the wallet pat
 1|1|docs/legal/evidence-notes.md|133d9f398fc33f30|| Backups up to 14 days | `` (`HUH_BACKUP_KEEP_DAYS:-14`) |
-18|14|docs/legal/evidence-notes.md|1a7d9b658ad6d1bc|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|1d0e94e0848a8545|| Which terms govern that retention | `` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Devel
 3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
 4|3|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
-3|3|docs/legal/evidence-notes.md|2b281c57f7347c24|| Deletion: what the emptied profile document still holds | `` ("the account's status, its role and the decisions taken 
 2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
 1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |
 1|1|docs/legal/evidence-notes.md|2f7c2a3d1e9bfa7d|| Ledger is append-only | `` (the trigger that raises on update or delete) |
@@ -493,6 +491,7 @@
 2|2|docs/legal/evidence-notes.md|9b937c6b340885f9|| Crash reports, release builds only | ``, `` |
 4|4|docs/legal/evidence-notes.md|a26e9909846a0ee0|| Email and date of birth are not on the readable profile | `` (`profileHasNoNewPii`), `` (`isSafeUserSelfCreate` refuse
 1|1|docs/legal/evidence-notes.md|a944d740acd36a8c|| Other people see "deleted account" | `` (`display_name='حساب محذوف'`) |
+3|3|docs/legal/evidence-notes.md|a9dabc1bb30514db|| Deletion: what the emptied profile document still holds | `` (why the profile survives with status, role and moderatio
 2|2|docs/legal/evidence-notes.md|aae7d8b763afe6f7|| Hashed device id, free-coin limit, under-18 lock | `` (`underage_device_locks`), `` (`daily_device_claims`) |
 2|2|docs/legal/evidence-notes.md|b774e0a7471fd2aa|| Coin balance, purchases, ledger | `` (`ledger_entries`), `` (`iap_transactions`), `backend/src/playBillingVerifier.js`
 3|3|docs/legal/evidence-notes.md|bcfe9955eb3fc162|| Deletion: the profile document is emptied, not removed | `` (`ANONYMIZED_DISPLAY_NAME`), `` (`PROFILE_FIELDS_TO_REMOVE
@@ -500,6 +499,7 @@
 3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
 2|2|docs/legal/evidence-notes.md|c2b516ee326e964d|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, read off the
 1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
+18|14|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
 4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/
@@ -526,7 +526,7 @@
 1|1|docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|| Compile API | 36, minor 1 | `` |
 1|1|docs/play-internal-track.md|54e2c7b602cbe880|- `` (`applicationId`)
 2|2|docs/play-internal-track.md|d59c793dfd49dfb9|- `,936` and `` (the default when
-10|10|docs/PRODUCTION_READINESS.md|ce5fb63c8aeecd44|10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to the local keywo
+10|10|docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to the local keywo
 3|3|docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from 
 1|1|docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|| Verbose logs removed | `Log.v` and `Log.d` stripped | `` |
 1|1|docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml` and the app sources on ma

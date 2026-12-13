@@ -3,7 +3,11 @@
 // moment the file moves. A citation that points at a blank line, at a different function, or past
 // the end of the file is worse than no citation: it reads as evidence and it is not.
 //
-// This resolves each one and fails when the claim does not hold:
+// This resolves each one and fails when the claim does not hold. Strict mode also checks two narrow
+// drift signatures on live citations: a server address outside the named API handler (unless it
+// cites one exact line containing the named evidence), and a comment/punctuation-only address when
+// a named identifier appears as code elsewhere in that file. A concept missing from the file's
+// vocabulary is not itself an error. Frozen audit files and reviewed historical citations are exempt.
 //
 //   1. The file exists (resolved repo-relative, or by a unique path suffix, because the docs cite
 //      `ui/screens/AgenciesScreen.kt` as well as `app/src/main/java/com/example/ui/...`).
@@ -336,8 +340,8 @@ const FROZEN = new Set([
 // file is gone. Both of its last two entries turned out to be stale - the citations they excused
 // passed with the file emptied - so removing it changed no verdict on the tree.
 //
-// What is left is the rule with nothing excusing it: a citation whose row names no identifier the
-// cited file contains fails outright. The file that used to soften that is not read, and there is no
+// What is left is the rule with nothing excusing it: a citation whose row names an identifier in the file, but not at the cited code, fails the row rule.
+// If the row names no identifier the file contains, the checker reports it without failing. The file that used to soften that is not read, and there is no
 // mode that writes one.
 // A record is a reviewed change, not something a row grants itself. `docs/citation-records.txt` lists
 // every citation allowed to carry `(as audited at <sha>)`, keyed exactly like the baseline: the doc,
@@ -481,6 +485,60 @@ function namedForCitation(docLines, index, line) {
     if (fromAbove.identifiers.length > 0) return fromAbove;
   }
   return own;
+}
+
+function isCommentOrBrace(line) {
+  return COMMENT_LINE.test(line) || /^[\s{}()[\];,]*$/.test(line);
+}
+
+function apiRoutesOn(row) {
+  return [...row.matchAll(/(?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+)?(\/api\/(?:[\w-]+|[:][\w-]+|<[\w-]+>|\{[\w-]+\})(?:\/(?:[\w-]+|[:][\w-]+|<[\w-]+>|\{[\w-]+\}))*)(?![\w/-])/g)]
+    .map(([, method, route]) => ({ method, route: route.replace(/\/(:[\w-]+|<[\w-]+>|\{[\w-]+\})/g, '/:param') }));
+}
+
+// Initialized before the live citation scan.
+const routeBlockCache = new WeakMap();
+function routeBlocks(lines) {
+  if (routeBlockCache.has(lines)) return routeBlockCache.get(lines);
+  const routes = [];
+  const bindings = new Map();
+  const matchCapture = String.raw`([^/]+)`;
+  for (const [i, line] of lines.entries()) {
+    const binding = /^\s*const (\w+) =/.exec(line);
+    if (!binding) continue;
+    const expression = lines.slice(i, i + 2).join('\n');
+    const routePattern = /pathname\.match\(\/\^(.+?)\$\/\)/.exec(expression)?.[1];
+    if (routePattern && expression.includes(String.raw`\/api\/`)) {
+      bindings.set(binding[1], { from: i + 1, route: routePattern.replaceAll(String.raw`\/`, '/').replaceAll(matchCapture, ':param') });
+    }
+    const dispatch = /pathname === ['"](\/api\/[^'"]+)['"]\s*\?/.exec(line);
+    if (dispatch) bindings.set(binding[1], { from: i + 1, route: dispatch[1] });
+  }
+  for (const [i, line] of lines.entries()) {
+    const indent = /^(\s*)if\s*\(/.exec(line)?.[1];
+    if (indent === undefined) continue;
+    // Follow the source's formatted condition and its closing brace at the same indentation.
+    // This avoids interpreting braces in string literals, regexes, templates, and nested blocks.
+    let headerEnd = i;
+    while (headerEnd < i + 12 && headerEnd < lines.length && !/\)\s*\{\s*(?:\/\/.*)?$/.test(lines[headerEnd])) {
+      headerEnd += 1;
+      if (lines[headerEnd]?.startsWith(`${indent}if `) || lines[headerEnd]?.trim() === '') break;
+    }
+    if (!lines[headerEnd] || !/\)\s*\{\s*(?:\/\/.*)?$/.test(lines[headerEnd])) continue;
+    const header = lines.slice(i, headerEnd + 1).join('\n');
+    const method = /\bmethod\s*===\s*['"]([A-Z]+)['"]/.exec(header)?.[1];
+    const matches = [...header.matchAll(/\bpathname\s*===\s*['"](\/api\/[^'"]+)['"]/g)].map(([, route]) => ({ route, from: i + 1 }));
+    const prefixSuffix = /pathname\.startsWith\(['"](\/api\/[^'"]+\/)['"]\)\s*&&\s*pathname\.endsWith\(['"](\/[^'"]+)['"]\)/.exec(header);
+    if (prefixSuffix) matches.push({ route: `${prefixSuffix[1]}:param${prefixSuffix[2]}`, from: i + 1 });
+    for (const [name, binding] of bindings) {
+      if (i + 1 - binding.from <= 4 && i + 1 > binding.from && containsWord(header, name)) matches.push(binding);
+    }
+    if (matches.length === 0) continue;
+    const end = lines.findIndex((candidate, n) => n > headerEnd && candidate.startsWith(`${indent}}`) && !/^\s*}\s*else\b/.test(candidate));
+    if (end >= 0) for (const match of matches) routes.push({ ...match, method, to: end + 1 });
+  }
+  routeBlockCache.set(lines, routes);
+  return routes;
 }
 
 function containsWord(text, word) {
@@ -765,6 +823,32 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
     else { namedNothing += 1; nothingNamed.push(`${at} ${cited}`); }
   }
   if (range.trim() === '') return unlocatable(`${at} cites ${label}: ${resolved.file}:${start} is blank`, `${resolved.file}:${start} is a blank line, so there is nothing for the row to be about and no nearby address to prefer`, { file: resolved.file });
+  const rangeLines = range.split('\n');
+  if (STRICT && wanted.length > 0 && rangeLines.every(isCommentOrBrace)) {
+    const elsewhere = fileLines.flatMap((line, i) =>
+      (i + 1 < start || i + 1 > end) && !isCommentOrBrace(line) && wanted.some((token) => containsWord(line.split(/\s\/\//, 1)[0], token)) ? [i + 1] : []);
+    if (elsewhere.length > 0) {
+      fail(`${at} cites ${label}: rule B (comment or brace only); named code elsewhere in ${resolved.file} at ${elsewhere.slice(0, 8).join(', ')}`);
+    }
+  }
+  if (STRICT && resolved.file === 'backend/src/server.js') {
+    const rowRoutes = apiRoutesOn(docLines[index]);
+    if (rowRoutes.length > 0) {
+      const blocks = routeBlocks(fileLines);
+      const handlers = blocks.filter((route) => rowRoutes.some((row) =>
+        row.route === route.route && (!row.method || !route.method || row.method === route.method)));
+      // An exact line that states the cited identifier or route literal (a flag, dispatch list, etc.)
+      // is independent evidence, not a claim about the handler. A wide range cannot use one token as cover.
+      const namedLine = start === end && !isCommentOrBrace(range) && (
+        identifiers.some((token) => containsWord(range.split(/\s\/\//, 1)[0], token)) ||
+        (!blocks.some(({ from, to }) => start >= from && end <= to) &&
+          rowRoutes.some((row) => range.includes(`'${row.route}'`) || range.includes(`"${row.route}"`)))
+      );
+      if (!namedLine && !handlers.some(({ from, to }) => start >= from && end <= to)) {
+        fail(`${at} cites ${label}: rule A (route anchor); ${resolved.file}:${start}-${end} is outside ${handlers.length ? handlers.map(({ route, from, to }) => `${route}:${from}-${to}`).join(', ') : `the handler for ${rowRoutes.map(({ route }) => route).join(', ')}`}`);
+      }
+    }
+  }
   // Rule 10. Collected on every run, checked only under --check-fingerprints, so the write mode can
   // seed from a tree whose citations the check would also pass.
   if (!bare) {
@@ -779,7 +863,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
       fingerprintNow.set(key, {
         key,
         hash: now,
-        excerpt: (fileLines[start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 100)
+        excerpt: (fileLines[start - 1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 100).trimEnd()
       });
     }
     if (CHECK_FINGERPRINTS) {
@@ -1914,6 +1998,7 @@ if (process.argv.includes('--list-unchecked')) {
 }
 
 if (problems.length > 0) {
+  if (STRICT) console.error('Frozen audit records are exempt from the live route-anchor and comment-or-brace rules.');
   for (const problem of problems) console.error(problem);
   console.error(
     `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
@@ -1996,5 +2081,5 @@ if (frozenReport.length > 0) {
 }
 console.log(
   `Frozen records: ${frozenCitations} citation${frozenCitations === 1 ? '' : 's'} in ${[...FROZEN].filter((doc) => files.includes(doc)).length} file${[...FROZEN].filter((doc) => files.includes(doc)).length === 1 ? '' : 's'} that are records of the tree they were written against, ` +
-    `${frozenDrift} of which do not resolve in this tree. They are counted here rather than left outside the rule, and they are not edited: renumbering a record falsifies it.`
+    `${frozenDrift} of which do not resolve in this tree. Frozen audit records are exempt from the live route-anchor and comment-or-brace rules, and they are not edited: renumbering a record falsifies it.`
 );

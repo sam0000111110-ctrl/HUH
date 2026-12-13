@@ -760,3 +760,72 @@ test('--fix exits 1 on a citation to a blank line', () => {
   assert.equal(code, 1);
   assert.match(stderr, /not repaired: src\/thing\.js:9 is a blank line/);
 });
+
+test('strict rejects an off-route address even with fresh fingerprints, but allows exact named flag evidence', () => {
+  const server = [
+    'const launchSwitch = false;',
+    'function serve() {',
+    "  if (method === 'GET' && pathname === '/api/status') {",
+    '    return reportStatus();',
+    '  }',
+    "  if (method === 'POST' && pathname === '/api/status') {",
+    '    return updateStatus();',
+    '  }',
+    '}', ''
+  ].join('\n');
+  const check = (row) => run(fixture({
+    files: { 'backend/src/server.js': server },
+    docs: { 'note.md': `${row}\n` }
+  }), ['--strict']);
+  const wrong = check('`GET /api/status` is served at `backend/src/server.js:7`.');
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.stderr, /rule A \(route anchor\).*outside \/api\/status:3-5/);
+  assert.match(wrong.stderr, /Frozen audit records are exempt/);
+  assert.equal(check('`GET /api/status` is served at `backend/src/server.js:4`.').code, 0);
+  assert.equal(check('`GET /api/status` is gated by `launchSwitch` at `backend/src/server.js:1`.').code, 0);
+  assert.match(check('`GET /api/status` is gated by `launchSwitch` at `backend/src/server.js:1-2`.').stderr, /rule A/);
+});
+
+test('strict tracks parameterized route handlers, not the next handler', () => {
+  const server = [
+    String.raw`const widgetMatch = pathname.match(/^\/api\/widgets\/([^/]+)\/detail$/);`,
+    "if (method === 'GET' && widgetMatch) {",
+    '  return showWidget(widgetMatch[1]);',
+    '}',
+    "if (method === 'GET' && pathname === '/api/other') {",
+    '  return showOther();',
+    '}', ''
+  ].join('\n');
+  const check = (line) => run(fixture({ files: { 'backend/src/server.js': server }, docs: {
+    'note.md': `The \`GET /api/widgets/<wid>/detail\` handler is at \`backend/src/server.js:${line}\`.\n`
+  } }), ['--strict']);
+  assert.equal(check(3).code, 0);
+  assert.match(check(6).stderr, /rule A \(route anchor\).*\/api\/widgets\/:param\/detail:1-4/);
+});
+
+test('strict rejects a comment or a brace continuation only when named code is elsewhere in that file', () => {
+  const check = (address, name = 'publishResult') => run(fixture({
+    files: { 'src/thing.js': 'function publishResult() {\n  // published output\n  return compute();\n}\n' },
+    docs: { 'note.md': `The \`${name}\` evidence is at \`src/thing.js:1\` and \`:${address}\`.\n` }
+  }), ['--strict']);
+  for (const line of [2, 4]) {
+    const bad = check(line);
+    assert.equal(bad.code, 1);
+    assert.match(bad.stderr, /rule B \(comment or brace only\).*src\/thing.js at 1/);
+  }
+  assert.equal(check(3).code, 0);
+  assert.equal(check(2, 'frontendConcept').code, 0);
+});
+
+test('frozen audit files are counted but exempt from both live address rules', () => {
+  const root = fixture({
+    files: { 'backend/src/server.js': "const launchSwitch = false;\n// old handler\nif (pathname === '/api/status') {\n  return reportStatus();\n}\n" },
+    docs: {
+      'note.md': 'A live reference (`src/thing.js:10`).\n',
+      'AUDIT_2026-12-06.md': '`GET /api/status` gated by `launchSwitch` at `backend/src/server.js:2`.\n'
+    }
+  });
+  const result = run(root, ['--strict']);
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /Frozen audit records are exempt from the live route-anchor and comment-or-brace rules/);
+});
