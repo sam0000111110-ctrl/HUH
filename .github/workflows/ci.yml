@@ -178,7 +178,7 @@ jobs:
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
           # Each suite keeps its own Node process and runs in order; a failing process stops the job.
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "bash scripts/run-rules-tests.sh"
+          npx -y firebase-tools@13.35.1 emulators:exec --only firestore,storage --project demo-no-project "bash scripts/run-rules-tests.sh"
       # Every query the app runs, checked against the index file, with no emulator. The emulator builds
       # indexes on demand, so a missing composite index passes every test in this job and answers
       # FAILED_PRECONDITION in production; the private chat thread shipped that way once. query-indexes.js
