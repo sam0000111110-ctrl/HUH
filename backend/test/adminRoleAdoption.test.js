@@ -15,14 +15,14 @@ const BASE_ENV = {
   ANDROID_PACKAGE_NAME: 'com.aistudio.ayer.live'
 };
 
-async function boot(env, claimRole = null) {
+async function boot(env, claimRole = null, firebaseAdminBridge = null) {
   const ledger = new MemoryLedgerStore({ nowProvider: () => 1_750_000_000_000 });
   const tokenVerifier = async (token) => {
     if (!token.startsWith('u:')) return null;
     const uid = token.slice(2);
     return claimRole ? { uid, name: uid, adminRole: claimRole } : { uid, name: uid };
   };
-  const { server } = createCallServer({ env, ledger, tokenVerifier });
+  const { server } = createCallServer({ env, ledger, tokenVerifier, firebaseAdminBridge });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const sync = async (uid) => {
@@ -63,6 +63,38 @@ test('adoption writes the ledger role and an audit row naming the account and th
     assert.equal(rows[0].actorUid, 'system_role_bootstrap');
     assert.equal(rows[0].details.role, 'MODERATION_ADMIN');
     assert.equal(rows[0].details.source, 'ADMIN_ROLE_MAP');
+  } finally {
+    await close();
+  }
+});
+
+test('configuration adoption changes the ledger without writing Firebase claims or staff authority', async () => {
+  const claimWrites = [];
+  const documentWrites = [];
+  const firebaseAdminBridge = {
+    syncUserClaims: async (args) => {
+      claimWrites.push(args);
+      return { ok: true };
+    },
+    setDocument: async (args) => {
+      documentWrites.push(args);
+      return { ok: true };
+    }
+  };
+  const env = { ...BASE_ENV, ADMIN_ROLE_MAP: 'who_admin:MODERATION_ADMIN' };
+  const { ledger, sync, close } = await boot(env, null, firebaseAdminBridge);
+  try {
+    const res = await sync('who_admin');
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.equal(res.json.user.adminRole, 'MODERATION_ADMIN');
+    assert.equal(ledger.users.get('who_admin').adminRole, 'MODERATION_ADMIN');
+    assert.equal(adoptions(ledger, 'who_admin').length, 1);
+    assert.deepEqual(claimWrites, [], 'login does not grant a Firebase staff claim');
+    assert.deepEqual(
+      documentWrites.filter(({ path }) => path.startsWith('staff_authority/')),
+      [],
+      'login does not stamp authority without writing a matching claim'
+    );
   } finally {
     await close();
   }

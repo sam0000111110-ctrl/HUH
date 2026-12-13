@@ -53,7 +53,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 
 | Claim | Evidence |
 |---|---|
-| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1502` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
+| Coins are bought through Google Play and credited after Google confirms | `backend/src/server.js:1556` (`/api/billing/verify-play-purchase`), `backend/src/playBillingVerifier.js` |
 | A refund or void takes coins back | `backend/src/playReconciliation.js`, `backend/src/server.js:4062` (`POST /api/admin/billing/process-voided-purchase` calls `processVoidedPurchase`), `backend/src/ledgerStore.js:6566` (`processVoidedPurchase`, the clawback) |
 | Prices come from the server; a changed paid-media price refuses the purchase | `backend/src/routes/wallet.js:619` (`PRICE_CHANGED`), `backend/src/pricingCatalog.js` (`buildMatchPriceTable`) |
 | Ledger is append-only | `backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql:37-45` (the trigger that raises on update or delete) |

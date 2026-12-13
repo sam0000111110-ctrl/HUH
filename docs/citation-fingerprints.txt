@@ -685,7 +685,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1282|cb5911a0
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/server.js:1891|447bbd4ae0cc9f01|// The host's own escape hatch. Only their own request, and only while it is still waiting or
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:646-655|daf27bf452faa0d4|allow read: if isAuthenticated();
-docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/server.js:1502|c2e3b84acc2eed2a|// The ledger is the authority on what an account may do and the token's claim is a mirror of
+docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/server.js:1556|b5a156e715d24220|if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:302|f52334d976a724e8|implementation(libs.firebase.crashlytics)
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
 docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
