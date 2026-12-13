@@ -2063,70 +2063,86 @@ open class AyerRepository(
     }
 
     /**
+     * The gate every agency-invite call passes before it reaches the server: the feature flag, a
+     * configured backend and a signed-in account.
+     *
+     * One place rather than six, because six copies of a guard is six chances for one of them to
+     * report the wrong reason. The `when` is deliberate: detekt's ReturnCount limit is two, and a
+     * chain of early returns here would be the rule's exception rather than its point.
+     */
+    private suspend fun <T> agencyInviteCall(block: suspend (BackendPlatformApi, String) -> Result<T>): Result<T> {
+        val api = platformApi
+        val bearer = getBearerHeader()
+        return when {
+            !_featureFlags.value.agenciesEnabled -> Result.failure(AyerError(R.string.err_subagents_paused))
+            api == null -> Result.failure(AyerError(R.string.err_agency_server_unavailable))
+            bearer == null -> Result.failure(AyerError(R.string.err_login_required))
+            else -> try {
+                block(api, bearer)
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+        }
+    }
+
+    /**
      * Offer a real account a place under this agency.
      *
      * There is no uid here on purpose: the server creates no account and invents none. The invitee
      * signs up, proves the contact this offer was addressed to, and accepts in their own account -
      * which is what makes the commission land somewhere a person can actually withdraw it from.
      */
-    suspend fun inviteSubAgent(phone: String, email: String = "", commissionPercent: Int? = null): Result<AgencyInviteDto> {
-        if (!_featureFlags.value.agenciesEnabled) {
-            return Result.failure(AyerError(R.string.err_subagents_paused))
-        }
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.createAgencyInvite(
-                bearer,
-                CreateAgencyInviteRequestDto(
-                    inviteePhone = phone.trim(),
-                    inviteeEmail = email.trim(),
-                    commissionPercent = commissionPercent
+    suspend fun inviteSubAgent(
+        phone: String,
+        email: String = "",
+        commissionPercent: Int? = null
+    ): Result<AgencyInviteDto> = agencyInviteCall { api, bearer ->
+        val res = api.createAgencyInvite(
+            bearer,
+            CreateAgencyInviteRequestDto(
+                inviteePhone = phone.trim(),
+                inviteeEmail = email.trim(),
+                commissionPercent = commissionPercent
+            )
+        )
+        if (res.isSuccessful && res.body() != null) {
+            refreshAgencyDashboard()
+            loadAgencyInvites()
+            Result.success(res.body()!!.invite)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subagent_add_failed) }
                 )
             )
-            if (res.isSuccessful && res.body() != null) {
-                refreshAgencyDashboard()
-                loadAgencyInvites()
-                Result.success(res.body()!!.invite)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subagent_add_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
         }
     }
 
-    suspend fun loadAgencyInvites(): Result<Unit> {
-        if (!_featureFlags.value.agenciesEnabled) return Result.success(Unit)
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getAgencyInvites(bearer)
-            if (res.isSuccessful && res.body() != null) {
-                _agencyInvites.value = res.body()!!.invites
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
+    suspend fun loadAgencyInvites(): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.getAgencyInvites(bearer)
+        if (res.isSuccessful && res.body() != null) {
+            _agencyInvites.value = res.body()!!.invites
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }
+                )
+            )
         }
     }
 
-    suspend fun loadMyAgencyInvites(): Result<Unit> {
-        if (!_featureFlags.value.agenciesEnabled) return Result.success(Unit)
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getMyAgencyInvites(bearer)
-            if (res.isSuccessful && res.body() != null) {
-                _myAgencyInvites.value = res.body()!!.invites
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
+    suspend fun loadMyAgencyInvites(): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.getMyAgencyInvites(bearer)
+        if (res.isSuccessful && res.body() != null) {
+            _myAgencyInvites.value = res.body()!!.invites
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }
+                )
+            )
         }
     }
 
@@ -2137,57 +2153,48 @@ open class AyerRepository(
      * membership against this account. The refresh after the call is what puts the new sub-agent on
      * the primary's list, because the row did not exist before this moment.
      */
-    suspend fun acceptAgencyInvite(inviteId: String): Result<AgencyInviteDto> {
-        if (!_featureFlags.value.agenciesEnabled) return Result.failure(AyerError(R.string.err_subagents_paused))
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.acceptAgencyInvite(bearer, inviteId)
-            if (res.isSuccessful && res.body() != null) {
-                loadMyAgencyInvites()
-                refreshAgencyDashboard()
-                refreshWalletFromBackend()
-                Result.success(res.body()!!.invite)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_accept_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
+    suspend fun acceptAgencyInvite(inviteId: String): Result<AgencyInviteDto> = agencyInviteCall { api, bearer ->
+        val res = api.acceptAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful && res.body() != null) {
+            loadMyAgencyInvites()
+            refreshAgencyDashboard()
+            refreshWalletFromBackend()
+            Result.success(res.body()!!.invite)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_accept_failed) }
+                )
+            )
         }
     }
 
-    suspend fun declineAgencyInvite(inviteId: String): Result<Unit> {
-        if (!_featureFlags.value.agenciesEnabled) return Result.failure(AyerError(R.string.err_subagents_paused))
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.declineAgencyInvite(bearer, inviteId)
-            if (res.isSuccessful) {
-                loadMyAgencyInvites()
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_decline_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
+    suspend fun declineAgencyInvite(inviteId: String): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.declineAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful) {
+            loadMyAgencyInvites()
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_decline_failed) }
+                )
+            )
         }
     }
 
-    suspend fun cancelAgencyInvite(inviteId: String): Result<Unit> {
-        if (!_featureFlags.value.agenciesEnabled) return Result.failure(AyerError(R.string.err_subagents_paused))
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.cancelAgencyInvite(bearer, inviteId)
-            if (res.isSuccessful) {
-                loadAgencyInvites()
-                refreshAgencyDashboard()
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_cancel_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
+    suspend fun cancelAgencyInvite(inviteId: String): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.cancelAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful) {
+            loadAgencyInvites()
+            refreshAgencyDashboard()
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_invite_cancel_failed) }
+                )
+            )
         }
     }
 
