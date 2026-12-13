@@ -1682,3 +1682,103 @@ test("a staff update may not write the age gate, the status, the role or the mon
     })
   );
 });
+
+// The token a real AGENCY_MANAGER carries, and what it may read.
+//
+// The case in "a person's private documents are readable by each platform role..." above uses the bare
+// role claim, and that is not the shape the backend mints. firebaseAdminBridge.js `_syncUserClaimsUnlocked`
+// writes `admin: normalized !== 'NONE'` and `role: normalized !== 'NONE' ? 'admin' : 'user'` beside every
+// role, so an agency manager's token carries `admin: true` and `role: "admin"` as well. While isStaff()
+// read those two forms as a grant in their own right, the companion undid the staff split: the role was
+// refused by the `adminRole` branch and admitted by the line above it. The bare-claim case could not see
+// that, because it never sends the claims the backend sends.
+test("an agency manager's real token shape reads nobody's private documents, and keeps its own work", async () => {
+  await seedProfiles({ [ALICE_UID]: "Alice", [BOB_UID]: "Bob", agency_mgr_1: "Agency" });
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("users").doc(ALICE_UID).update({ profileVisibility: "PRIVATE_HIDDEN" });
+    await db.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").set({
+      email: "alice@example.com"
+    });
+    await db.collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).set({ blockedUid: BOB_UID });
+    await db.collection("users").doc("agency_mgr_1").collection("private_settings").doc("identity").set({
+      email: "agency@example.com"
+    });
+    await db.collection("private_chats").doc("mgr_chat").collection("messages").doc("mgr_m1").set({
+      senderId: ALICE_UID,
+      recipientId: BOB_UID,
+      participantIds: [ALICE_UID, BOB_UID],
+      text: "hello",
+      timestamp: new Date()
+    });
+    await db.collection("private_chats").doc("mgr_chat").collection("media_cleared").doc("mgr_m1").set({
+      clearedAtMs: Date.now()
+    });
+    await db.collection("agencies").doc("ag_1").set({
+      id: "ag_1", ownerUid: "agency_mgr_1", name: "Agency", status: "ACTIVE"
+    });
+  });
+
+  const minted = { adminRole: "AGENCY_MANAGER", admin: true, role: "admin" };
+  const mgr = testEnv.authenticatedContext("agency_mgr_1", minted).firestore();
+
+  const refused = [
+    ["another person's PRIVATE_HIDDEN user document", () => mgr.collection("users").doc(ALICE_UID).get()],
+    ["another person's private_settings", () => mgr.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get()],
+    ["another person's blocks", () => mgr.collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).get()],
+    ["a private chat message they are not in", () => mgr.collection("private_chats").doc("mgr_chat").collection("messages").doc("mgr_m1").get()],
+    ["the staff-only media_cleared marker", () => mgr.collection("private_chats").doc("mgr_chat").collection("media_cleared").doc("mgr_m1").get()],
+    ["another person's activity feed", () => mgr.collection("users").doc(ALICE_UID).collection("activity").doc("a1").get()]
+  ];
+  for (const [what, read] of refused) {
+    let allowed = false;
+    try {
+      await read();
+      allowed = true;
+    } catch (e) {
+      allowed = false;
+    }
+    assert.equal(allowed, false, `a minted AGENCY_MANAGER token must not read ${what}`);
+  }
+
+  // The write half of the same grant: a rename on someone else's profile.
+  let wrote = false;
+  try {
+    await mgr.collection("users").doc(ALICE_UID).update({ displayName: "Renamed by an agency manager" });
+    wrote = true;
+  } catch (e) {
+    wrote = false;
+  }
+  assert.equal(wrote, false, "a minted AGENCY_MANAGER token must not write another person's profile");
+
+  // The work the role exists for, as far as these rules can see it: its own account, a public profile
+  // and the agencies directory. Its agency actions are backend calls (HOST_APPLICATIONS and
+  // AGENCY_ROLES_WRITE), which the rules never see.
+  await assertSucceeds(mgr.collection("users").doc("agency_mgr_1").collection("private_settings").doc("identity").get());
+  await assertSucceeds(mgr.collection("users").doc("agency_mgr_1").update({ displayName: "Agency Ltd", updatedAt: new Date() }));
+  await assertSucceeds(mgr.collection("users").doc(BOB_UID).get());
+  await assertSucceeds(mgr.collection("agencies").doc("ag_1").get());
+
+  // The platform roles keep the wide path in the same minted shape, so the fix cannot pass by staff
+  // having stopped working altogether.
+  const superAdmin = testEnv.authenticatedContext("staff_uid", { adminRole: "SUPER_ADMIN", admin: true, role: "admin" }).firestore();
+  await assertSucceeds(superAdmin.collection("users").doc(ALICE_UID).get());
+  await assertSucceeds(superAdmin.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get());
+  await assertSucceeds(superAdmin.collection("users").doc(ALICE_UID).collection("blocks").doc(BOB_UID).get());
+  await assertSucceeds(superAdmin.collection("private_chats").doc("mgr_chat").collection("messages").doc("mgr_m1").get());
+  await assertSucceeds(superAdmin.collection("users").doc(ALICE_UID).update({ displayName: "Renamed by staff" }));
+
+  // The two legacy forms on a token with no role claim keep the reach they had: that is the build that
+  // predates the role, and dropping them would leave it with nothing.
+  for (const claim of [{ admin: true }, { role: "admin" }]) {
+    const legacy = testEnv.authenticatedContext("legacy_staff_uid", claim).firestore();
+    await assertSucceeds(legacy.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get());
+  }
+
+  // A normal account is unchanged: no reach into anyone else's documents, its own still open.
+  // A third account, not BOB_UID: Bob is a participant in mgr_chat and may read that message.
+  const plain = testEnv.authenticatedContext("plain_user_1").firestore();
+  await assertFails(plain.collection("users").doc(ALICE_UID).collection("private_settings").doc("identity").get());
+  await assertFails(plain.collection("private_chats").doc("mgr_chat").collection("messages").doc("mgr_m1").get());
+  await assertSucceeds(plain.collection("users").doc("plain_user_1").collection("private_settings").doc("identity").get());
+});

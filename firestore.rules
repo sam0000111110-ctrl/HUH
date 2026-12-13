@@ -174,11 +174,11 @@ service cloud.firestore {
         request.auth.token.get('adminRoleChangedAtMs', 0) >= staffAuthorityChangedAtMs(request.auth.uid);
     }
 
-    function isStaff() {
+    function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only without it.
       return isAuthenticated() && staffTokenIsCurrent() && (
-        ('admin' in request.auth.token && request.auth.token.admin == true) ||
-        ('role' in request.auth.token && request.auth.token.role == 'admin') ||
-        ('adminRole' in request.auth.token && request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN'])
+        ('adminRole' in request.auth.token) ?
+          request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN'] :
+          (('admin' in request.auth.token && request.auth.token.admin == true) || ('role' in request.auth.token && request.auth.token.role == 'admin'))
       );
     }
 
@@ -784,10 +784,13 @@ service cloud.firestore {
 // user's document, any private_settings and blocks, and every private-chat message in the database.
 //
 // The two older claim forms are minted, not historical: firebaseAdminBridge.js:667-671 writes
-// `adminRole`, `admin` and `role` in one Identity Toolkit `accounts:update` call, so a token carries
-// all three and the two older shapes are redundant companions of the role rather than a separate
-// grant. They stay accepted because a build that predates the role still reads them, and dropping them
-// would leave such a token with nothing at all.
+// `adminRole`, `admin` and `role` in one Identity Toolkit `accounts:update` call, and it sets `admin`
+// and `role` from `adminRole !== 'NONE'`, which is true for AGENCY_MANAGER as well. So on a real
+// agency manager's token they are not companions of a staff role - they are a wider grant than the
+// role, and reading them as a grant in their own right admitted the role this file excludes, one line
+// above the branch that refuses it. That is why isStaff() asks the role first and reads the two older
+// forms only on a token with no `adminRole`: a build that predates the role still sends them, and a
+// token that carries the role is answered by the role.
 //
 // Consequence for a new role: every call site above assumes the role's preset is a superset of what
 // the site needs, and that the role is meant to read other people's documents at all. Check both
