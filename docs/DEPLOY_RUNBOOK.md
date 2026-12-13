@@ -41,7 +41,7 @@ One more is required in effect: a moderation provider. The server refuses produc
 ### 1c. Optional, with a default (all from `backend/.env.example`)
 
 - Server: `PORT` (8080), `DATA_FILE`, `TRUST_PROXY` (false; set true only behind this nginx), `RATE_LIMIT_PER_MINUTE` (120), `MONEY_RATE_LIMIT_PER_MINUTE` (30), `LOG_LEVEL` (info), `METRICS_TOKEN` and `METRICS_PUBLIC` (false).
-- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:253-262`).
+- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:252-261`).
 - Postgres: `PG_SSL`, `PG_SSL_CA`, `PG_SSL_REJECT_UNAUTHORIZED` (true), `PG_SSL_ALLOW_INSECURE` (false; refused in production), `PG_POOL_MAX` (20), `PG_IDLE_TIMEOUT_MS`, `PG_CONNECT_TIMEOUT_MS`, `PG_STATEMENT_TIMEOUT_MS`, `PG_LOCK_TIMEOUT_MS`, `PG_IDLE_IN_TX_TIMEOUT_MS`, `PG_APP_NAME` (`backend/src/pgResilience.js`).
 - Firebase admin, needed for custom claims and push: `FIREBASE_SERVICE_ACCOUNT_JSON`, or `FIREBASE_SERVICE_ACCOUNT_FILE` / `GOOGLE_APPLICATION_CREDENTIALS` with a mounted file.
 - Admin: `ADMIN_UIDS`, `ADMIN_ROLE_MAP`, `ADMIN_API_KEY`, `ADMIN_KEY_ALLOWED_IPS`, `ADMIN_CONSOLE_ACTOR_UIDS`. The second admin account needs one line here before the first payout; see 1f.
