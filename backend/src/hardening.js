@@ -233,8 +233,7 @@ export function weakEtag(body) {
   // this describes, the digest is never stored and never compared against a secret, and no
   // authorisation decision reads it. CodeQL reaches this line only because the bodies hashed here
   // carry uid-derived fields.
-  // codeql[js/insufficient-password-hash]
-  const digest = crypto.createHash('sha256').update(raw).digest('base64url');
+  const digest = crypto.createHash('sha256').update(raw).digest('base64url'); // codeql[js/insufficient-password-hash]
   return `W/"${raw.length.toString(36)}-${digest}"`;
 }
 
