@@ -1782,3 +1782,85 @@ test("an agency manager's real token shape reads nobody's private documents, and
   await assertFails(plain.collection("private_chats").doc("mgr_chat").collection("messages").doc("mgr_m1").get());
   await assertSucceeds(plain.collection("users").doc("plain_user_1").collection("private_settings").doc("identity").get());
 });
+// Cross the server/Firestore boundary without fabricating a streams document in the test.
+// Backend requests use the real bridge and REST serialization. Only cloud authorization
+// is substituted, with the emulator's local admin credential, never a live service account.
+test('a real backend stream publishes the row the live chat rules use', { timeout: 20_000 }, async (t) => {
+  assert.equal(PROJECT_ID, 'demo-no-project', 'only run against the demo project');
+  assert.equal(emulatorHost, '127.0.0.1', 'only run against a loopback emulator');
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'start the emulator with firebase emulators:exec');
+  const { createCallServer } = await import('./backend/src/server.js');
+  const { FirebaseAdminBridge } = await import('./backend/src/firebaseAdminBridge.js');
+  const host = 'wire_host';
+  const viewer = 'wire_viewer';
+  const other = 'wire_other';
+  const emulator = `http://${emulatorHost}:${emulatorPort}`;
+  const firestoreFetch = (url, init) => {
+    const target = new URL(url);
+    assert.equal(target.origin, 'https://firestore.googleapis.com');
+    assert.ok(target.pathname.startsWith(`/v1/projects/${PROJECT_ID}/databases/(default)/documents/`));
+    return fetch(`${emulator}${target.pathname}${target.search}`, init);
+  };
+  const bridge = new FirebaseAdminBridge({ env: { FIREBASE_PROJECT_ID: PROJECT_ID }, fetchImpl: firestoreFetch });
+  // The Firestore emulator accepts its local Admin authorization token on REST calls.
+  bridge.getAccessTokenForScope = async () => 'owner';
+  const env = {
+    FIREBASE_PROJECT_ID: PROJECT_ID,
+    LIVEKIT_URL: 'wss://livekit.test.invalid',
+    LIVEKIT_API_KEY: 'demo-key',
+    LIVEKIT_API_SECRET: 'demo-secret',
+    LOG_LEVEL: 'warn'
+  };
+  const { server, getLedger } = createCallServer({
+    env,
+    firebaseAdminBridge: bridge,
+    fetchImpl: firestoreFetch,
+    tokenVerifier: async (uid) => [host, viewer, other].includes(uid)
+      ? { uid, name: `Token ${uid}`, email: `${uid}@example.invalid` } : null
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const ledger = await getLedger();
+  const client = (uid) => testEnv.authenticatedContext(uid).firestore();
+  for (const uid of [host, viewer, other]) {
+    await ledger.ensureUser({ uid, displayName: uid, email: `${uid}@example.invalid` });
+    await ledger.submitAgeVerification({ uid, displayName: uid, dob: '1999-03-15', acceptedTermsAt: 1000, acceptedPrivacyAt: 1000 });
+    await ledger.reviewAgeVerification({ reviewerUid: host, targetUid: uid, decision: 'APPROVED' });
+    await assertSucceeds(client(uid).doc(`users/${uid}`).set({
+      uid, displayName: `Profile ${uid}`, underageLocked: false, ageVerified: false,
+      ageVerificationStatus: 'UNVERIFIED', profileVisibility: 'PUBLIC',
+      directMessagePermission: 'EVERYONE', createdAt: new Date(), updatedAt: new Date()
+    }));
+  }
+  const post = async (route, body) => {
+    const reply = await fetch(`http://127.0.0.1:${server.address().port}${route}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${host}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return { status: reply.status, body: await reply.json() };
+  };
+  const started = await post('/api/streams', { title: 'Wire test', category: 'Test' });
+  assert.equal(started.status, 201, JSON.stringify(started.body));
+  const streamId = started.body.stream.id;
+  const stream = (uid) => client(uid).doc(`streams/${streamId}`);
+  const postComment = (uid, id) => stream(uid).collection('messages').doc(id).set({
+    senderId: uid, senderName: `Profile ${uid}`, originalText: 'hello from the client', timestamp: Date.now()
+  });
+  const live = await stream(viewer).get();
+  assert.equal(live.exists, true, 'the HTTP create must have persisted the parent before returning');
+  assert.equal(live.data().hostUid, host);
+  assert.equal(live.data().status, 'LIVE');
+  await assertSucceeds(postComment(viewer, 'before_block'));
+
+  const blocked = await post(`/api/streams/${streamId}/block`, { viewerUid: viewer, blocked: true });
+  assert.equal(blocked.status, 200, JSON.stringify(blocked.body));
+  assert.equal(blocked.body.chatRowWritten, true);
+  await assert.rejects(postComment(viewer, 'while_blocked'), { code: 'permission-denied' });
+  await assertSucceeds(postComment(other, 'other_viewer'));
+  assert.equal((await stream(other).collection('messages').doc('other_viewer').get()).exists, true);
+
+  const unblocked = await post(`/api/streams/${streamId}/block`, { viewerUid: viewer, blocked: false });
+  assert.equal(unblocked.status, 200, JSON.stringify(unblocked.body));
+  assert.equal(unblocked.body.chatRowWritten, true);
+  await assertSucceeds(postComment(viewer, 'after_unblock'));
+});
