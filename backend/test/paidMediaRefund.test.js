@@ -54,6 +54,33 @@ test('eligibility: nothing paid, already refunded, over the cap, past the window
   assert.deepEqual(auto, { eligible: true, auto: true, reason: 'DELIVERY_FAILED' });
 });
 
+test('delivery failure does not make an ineligible refund automatic', () => {
+  const nowMs = 10 * DAY;
+  const base = { paidCoins: 100, paidAtMs: nowMs, nowMs, deliveryFailed: true };
+  for (const [change, reason] of [
+    [{ alreadyRefunded: true }, 'ALREADY_REFUNDED'],
+    [{ paidCoins: 0 }, 'NOTHING_TO_REFUND'],
+    [{ refundsInWindow: 1 }, 'MONTHLY_LIMIT'],
+    [{ paidAtMs: nowMs - 24 * HOUR - 1 }, 'WINDOW_CLOSED'],
+  ]) {
+    assert.deepEqual(refundEligibility({ ...base, ...change }), { eligible: false, auto: false, reason });
+  }
+});
+
+test('the configured window includes the exact last millisecond', () => {
+  const nowMs = 10 * DAY;
+  for (const windowHours of [1, 24, 720]) {
+    const atBoundary = nowMs - windowHours * HOUR;
+    const change = { paidCoins: 100, nowMs, windowHours, deliveryFailed: true };
+    assert.deepEqual(refundEligibility({ ...change, paidAtMs: atBoundary }), {
+      eligible: true, auto: true, reason: 'DELIVERY_FAILED'
+    });
+    assert.deepEqual(refundEligibility({ ...change, paidAtMs: atBoundary - 1 }), {
+      eligible: false, auto: false, reason: 'WINDOW_CLOSED'
+    });
+  }
+});
+
 test('the window and the cap come from the environment, with 24 hours and one a month as the defaults', () => {
   assert.deepEqual(paidMediaRefundPolicy({}), { windowHours: PAID_MEDIA_REFUND_WINDOW_HOURS_DEFAULT, perBuyerPerMonth: 1, monthDays: 30 });
   assert.deepEqual(
