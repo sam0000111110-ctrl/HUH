@@ -10,7 +10,7 @@ test('the factory exposes one getLedger binding and it resolves the injected sto
   const source = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   const ledger = { mode: 'fixture' };
   assert.equal(await createCallServer({ env: {}, ledger }).getLedger(), ledger);
-  assert.equal([...source.matchAll(/^    getLedger\s*(?:,|:)/gm)].length, 1);
+  assert.equal([...source.matchAll(/^ {4}getLedger\s*(?:,|:)/gm)].length, 1);
 });
 
 test('the bridge has one deleteDocument method with path validation and idempotent DELETE', async () => {
@@ -29,5 +29,5 @@ test('the bridge has one deleteDocument method with path validation and idempote
   assert.deepEqual(await bridge.deleteDocument({ path: 'users/sample' }), { configured: true, ok: true, existed: false });
   const url = 'https://firestore.googleapis.com/v1/projects/fixture/databases/(default)/documents/users/sample';
   assert.deepEqual(calls, [{ url, method: 'DELETE' }, { url, method: 'DELETE' }]);
-  assert.equal([...source.matchAll(/^  async deleteDocument\(/gm)].length, 1);
+  assert.equal([...source.matchAll(/^ {2}async deleteDocument\(/gm)].length, 1);
 });
