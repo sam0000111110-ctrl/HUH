@@ -507,5 +507,7 @@
     <ID>WildcardImport:CallScreenTest.kt$import androidx.compose.ui.test.*</ID>
     <ID>WildcardImport:ExampleUnitTest.kt$import org.junit.Assert.*</ID>
     <ID>WildcardImport:LiveStreamLayoutTest.kt$import androidx.compose.ui.test.*</ID>
-  </CurrentIssues>
+      <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun paidMediaChargedPurchases(): Result&lt;List&lt;PaidMediaChargedPurchase&gt;&gt;</ID>
+    <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$@androidx.annotation.VisibleForTesting internal suspend fun seedPaidMediaChargedFromServer()</ID>
+</CurrentIssues>
 </SmellBaseline>

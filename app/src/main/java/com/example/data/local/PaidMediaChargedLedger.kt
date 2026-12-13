@@ -43,6 +43,22 @@ object PaidMediaChargedLedger {
         entries.filterNot { it.messageId == messageId }
 
     /**
+     * Adds the debts a later answer names that this record does not already hold.
+     *
+     * Used for the server's answer, which is the only source that survives a restart when the
+     * store's own write did not land, or when the charge was made on another device. Entries the
+     * record already has keep their place and their chat: the local entry may carry a chat this
+     * one does not, and rewriting it would only lose what the prune keys on. Nothing is removed
+     * here - a debt is dropped by [remove], by [prune], or by the server saying it is settled.
+     */
+    fun merge(entries: List<Entry>, incoming: List<Entry>): List<Entry> {
+        val known = entries.mapTo(mutableSetOf()) { it.messageId }
+        val added = incoming.filter { it.messageId.isNotBlank() && known.add(it.messageId) }
+        if (added.isEmpty()) return entries
+        return (entries + added).takeLast(MAX_IDS)
+    }
+
+    /**
      * Drops an entry only when its own chat is in [loadedThreads] and the message is gone from it.
      *
      * [loadedThreads] maps a chat id to the message ids currently loaded for it. A chat that is not a

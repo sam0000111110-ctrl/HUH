@@ -169,3 +169,28 @@
 
 ### توافق تطبيق Android
 - لا تغيير مطلوب في التطبيق: `FriendActionResponseDto` يقرأ `ok` فقط ويتجاهل `duplicate` و`status`، و`CallGovernanceManager.initiateCall` يبني المكالمة من `body.call.*` مع `livekitUrl` و`token`، وكلها موجودة في استجابة التكرار. الفرق الذي يراه المستخدم: بدل رسالة «عندك مكالمة شغّالة بالفعل» على مكالمة هو نفسه بدأها، تُفتح المكالمة نفسها.
+
+## قراءة استرداد المحتوى المدفوع بعد إعادة تشغيل التطبيق (Paid-media recovery read)
+
+### نقاط النهاية والعقود الجديدة
+1. **`GET /api/paid-media/recovery`** *(جديد — قراءة فقط، لا يخصم ولا يسترد)*
+   - **الاستجابة (`200 OK`):**
+     ```json
+     {
+       "count": 1,
+       "purchases": [
+         { "chatId": "buyerUid_sellerUid", "messageId": "msg_1", "undeliveredCoins": 25, "refunded": false }
+       ]
+     }
+     ```
+   - **المعنى:** كل شراء محتوى مدفوع مسجّل للمستخدم نفسه، مأخوذ من صفوف الخصم في الدفتر التي تحمل بيانات الاسترداد (`metadata.mediaRecovery`)، ومجمّعاً لكل رسالة.
+   - **`undeliveredCoins = 0` مع `refunded = false`:** المحتوى وصل، فلا شيء مستحق.
+   - **`refunded = true`:** المال رجع بالفعل (استرداد أو إزالة إدارية)، ولا يجوز للتطبيق أن يعرض الطلب مرة أخرى.
+   - **غياب الشراء من الاستجابة:** الخادم لم يستطع قراءة حالته؛ التطبيق يُبقي ما يحتفظ به محلياً ولا يعتبر الغياب تسوية.
+   - **النطاق:** صفوف المستخدم صاحب الطلب فقط (`uid = user.uid`) في المخزنين، فلا يظهر شراء مشترٍ آخر.
+   - **الحد الأقصى:** 50 عملية شراء (الأحدث أولاً).
+   - **العلم:** `PAID_MEDIA_ENABLED=false` يغلق المسار بـ `503 FEATURE_DISABLED` مثل مسار الاسترداد.
+   - **ما لم يتغير:** `POST /api/paid-media/refund` كما هو، والخادم وحده يقرر الدفع.
+
+### توافق تطبيق Android
+- `PaidMediaRecoveryPurchaseDto` و`PaidMediaRecoveryResponseDto` و`getPaidMediaRecovery` في `BackendPlatformApi.kt`، و`paidMediaChargedPurchases()` في `AyerRepository.kt`، و`seedPaidMediaChargedFromServer()` في `AyerViewModel.kt` الذي يُستدعى عند فتح كل محادثة خاصة: يضيف ما يقول الخادم إنه مستحق، ويحذف ما يقول إنه سُوّي، ويترك ما لم يجب عنه. زر الاسترداد في الفقاعة نفسه لم يتغير.

@@ -6000,6 +6000,18 @@ export class MemoryLedgerStore {
     return this._withLock(() => mediaRecoveryCharges(this.ledger, { buyerUid, chatId, messageId }));
   }
 
+  /**
+   * The paid-media purchases this buyer was charged for, newest first.
+   *
+   * Each purchase carries the stages that took coins and whether a refund has already been paid on
+   * it. The charge row is the provenance - `metadata.mediaRecovery` is written in the same entry
+   * that moved the money - so a list built from these rows counts what the refund counts. Only
+   * `buyerUid`'s own rows are read: the uid is the filter, not a field of the answer.
+   */
+  async paidMediaChargedPurchases({ buyerUid, limit = PAID_MEDIA_RECOVERY_LIST_LIMIT } = {}) {
+    return this._withLock(() => groupPaidMediaCharges(paidMediaChargeRows(this.ledger, buyerUid), { limit }));
+  }
+
   async mediaRefundFor({ buyerUid, messageId } = {}) {
     return this._withLock(() => this._existingMediaRefundSync({ buyerUid, messageId }));
   }
@@ -12068,6 +12080,47 @@ export class PostgresLedgerStore {
     return mediaRecoveryCharges(rows.rows, { buyerUid, chatId, messageId });
   }
 
+  /**
+   * The Postgres half of `paidMediaChargedPurchases`.
+   *
+   * The purchase list is chosen first and its rows read after, so a purchase whose stages sit on
+   * both sides of a row limit is never half-answered: half its stages is half the money a refund
+   * would pay. Both halves read `uid = $1`, which is the whole of the buyer scoping.
+   */
+  async paidMediaChargedPurchases({ buyerUid, limit = PAID_MEDIA_RECOVERY_LIST_LIMIT } = {}) {
+    const bounded = Math.max(1, Math.min(PAID_MEDIA_RECOVERY_LIST_LIMIT, Number(limit) || PAID_MEDIA_RECOVERY_LIST_LIMIT));
+    const rows = await this.pool.query(
+      `WITH mine AS (
+         SELECT metadata->'mediaRecovery'->>'chatId' AS chat_id,
+                metadata->'mediaRecovery'->>'messageId' AS message_id,
+                metadata->'mediaRecovery'->>'stage' AS stage,
+                delta,
+                created_at
+           FROM ledger_entries
+          WHERE uid = $1 AND entry_type = 'GIFT_SENT' AND metadata->'mediaRecovery' IS NOT NULL
+       ), recent AS (
+         SELECT chat_id, message_id, MAX(created_at) AS last_at FROM mine GROUP BY 1, 2
+          ORDER BY last_at DESC LIMIT $2
+       )
+       SELECT m.chat_id AS "chatId", m.message_id AS "messageId", m.stage, m.delta,
+              EXISTS (
+                SELECT 1 FROM ledger_entries r
+                 WHERE r.uid = $1 AND r.reference_id = m.message_id
+                   AND r.entry_type IN ('MEDIA_REFUND','MEDIA_TAKEDOWN_REFUND')
+              ) AS refunded
+         FROM mine m JOIN recent USING (chat_id, message_id)
+        ORDER BY m.created_at DESC`,
+      [buyerUid, bounded]
+    );
+    return groupPaidMediaCharges(rows.rows.map((row) => ({
+      chatId: row.chatId,
+      messageId: row.messageId,
+      stage: Number(row.stage) || 0,
+      coins: -Number(row.delta),
+      refunded: row.refunded === true
+    })), { limit: bounded });
+  }
+
   async mediaRefundFor({ buyerUid, messageId } = {}) {
     return this._withTx((c) => this._existingMediaRefundTx(c, { buyerUid, messageId }));
   }
@@ -13218,6 +13271,69 @@ function mediaRecoveryCharges(rows, { buyerUid, chatId, messageId }) {
     if (mediaRecovery?.chatId !== chatId || mediaRecovery.messageId !== messageId) return [];
     return [{ stage: mediaRecovery.stage, coins: -Number(row.delta) }];
   });
+}
+
+/**
+ * How many purchases one recovery read may answer with.
+ *
+ * A bound, not a policy, and the same size as the app's own record of these debts
+ * (`PaidMediaChargedLedger.MAX_IDS`): a buyer owed more than fifty refunds at once is a support
+ * case, and the read is answering a screen that can only show one chat's messages at a time. The
+ * newest purchases are the ones kept, because a refund window runs from the purchase.
+ */
+const PAID_MEDIA_RECOVERY_LIST_LIMIT = 50;
+
+/**
+ * The buyer's paid-media charge rows, in the ledger's own order (newest first).
+ *
+ * A row that names no chat or no message is skipped: it cannot be checked against a delivery, and
+ * a refund keyed on nothing is not a debt anyone can claim. `refunded` is looked up once per
+ * message, because a refund entry names the message and not the stage.
+ */
+function paidMediaChargeRows(entries, buyerUid) {
+  const refunded = new Set();
+  for (const entry of entries) {
+    if (entry.uid !== buyerUid || !REFUND_ENTRY_TYPES.has(entry.entryType) || !entry.referenceId) continue;
+    refunded.add(entry.referenceId);
+  }
+  const rows = [];
+  for (const entry of entries) {
+    if (entry.uid !== buyerUid || entry.entryType !== 'GIFT_SENT') continue;
+    const { mediaRecovery } = entry.metadata || {};
+    if (!mediaRecovery?.chatId || !mediaRecovery?.messageId) continue;
+    rows.push({
+      chatId: String(mediaRecovery.chatId),
+      messageId: String(mediaRecovery.messageId),
+      stage: Number(mediaRecovery.stage) || 0,
+      coins: -Number(entry.delta),
+      refunded: refunded.has(mediaRecovery.messageId)
+    });
+  }
+  return rows;
+}
+
+/**
+ * Charge rows to one purchase per message, keeping the order they arrived in and the stages that
+ * paid for each. Both stores end here, so the memory and Postgres answers are the same shape.
+ */
+function groupPaidMediaCharges(rows, { limit = PAID_MEDIA_RECOVERY_LIST_LIMIT } = {}) {
+  const purchases = new Map();
+  for (const row of rows) {
+    const key = `${row.chatId}|${row.messageId}`;
+    const found = purchases.get(key);
+    if (found) {
+      found.charges.push({ stage: row.stage, coins: row.coins });
+      found.refunded = found.refunded || row.refunded === true;
+      continue;
+    }
+    purchases.set(key, {
+      chatId: row.chatId,
+      messageId: row.messageId,
+      charges: [{ stage: row.stage, coins: row.coins }],
+      refunded: row.refunded === true
+    });
+  }
+  return Array.from(purchases.values()).slice(0, Math.max(1, Number(limit) || PAID_MEDIA_RECOVERY_LIST_LIMIT));
 }
 
 /**
