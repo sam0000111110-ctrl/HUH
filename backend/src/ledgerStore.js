@@ -5411,6 +5411,36 @@ export class MemoryLedgerStore {
   }
 
   /**
+   * The account that has proved it holds this contact, or null.
+   *
+   * Delivery needs the one thing an invite cannot know: whether the person it is addressed to already
+   * has an account. The answer is a uid and nothing else - no name, no count, no state - so nothing
+   * about that account reaches the inviter beyond whether a notification was sent.
+   *
+   * Only a verified contact matches. An invite addressed to a number somebody typed into a profile
+   * without proving it is not an invite to that account, which is the same rule the accept route and
+   * the invitee's own list apply.
+   */
+  async findVerifiedAccountByContact({ phone = '', email = '' } = {}) {
+    return this._withLock(() => this._findVerifiedAccountByContactSync({ phone, email }));
+  }
+
+  _findVerifiedAccountByContactSync({ phone = '', email = '' } = {}) {
+    const targetPhone = normalizeInvitePhone(phone);
+    const targetEmail = normalizeInviteEmail(email);
+    if (!targetPhone && !targetEmail) return null;
+    for (const user of this.users.values()) {
+      if (!user || user.deletedAt) continue;
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      if ((targetPhone && ownPhone === targetPhone) || (targetEmail && ownEmail === targetEmail)) {
+        return { uid: user.uid };
+      }
+    }
+    return null;
+  }
+
+  /**
    * Accept an offer: this is the only place a sub-agent membership is written for a real account.
    *
    * The checks are the ones the offer cannot make for itself: that the account is the one the offer
@@ -11913,6 +11943,37 @@ export class PostgresLedgerStore {
           inviterName: r.inviter_name || ''
         }))
       };
+    });
+  }
+
+  /**
+   * The account that has proved it holds this contact, or null.
+   *
+   * The same answer the memory store gives, from one query: a uid, never a name. `regexp_replace`
+   * mirrors `normalizeInvitePhone`, so a number stored as `0020...` and the same number stored as
+   * `+20...` are the one number they are; only a verified contact matches, which is the rule the
+   * accept route and the invitee's own list apply.
+   */
+  async findVerifiedAccountByContact({ phone = '', email = '' } = {}) {
+    const targetPhone = normalizeInvitePhone(phone);
+    const targetEmail = normalizeInviteEmail(email);
+    if (!targetPhone && !targetEmail) return null;
+    const digits = targetPhone.replace(/^\+/, '');
+    return this._withTx(async (c) => {
+      const rows = await c.query(
+        `SELECT uid FROM users
+          WHERE deleted_at IS NULL
+            AND (
+              ($1 <> '' AND phone_verified = true
+                AND regexp_replace(regexp_replace(phone_number, '[^0-9]', '', 'g'), '^00', '') = $1)
+              OR ($2 <> '' AND email_verified = true AND lower(email) = $2)
+            )
+          ORDER BY created_at ASC
+          LIMIT 1`,
+        [digits, targetEmail]
+      );
+      if (rows.rowCount === 0) return null;
+      return { uid: rows.rows[0].uid };
     });
   }
 

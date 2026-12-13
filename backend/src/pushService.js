@@ -15,7 +15,8 @@ export const PUSH_TYPES = Object.freeze({
   INCOMING_CALL: 'incoming_call',
   CALL_CANCELLED: 'call_cancelled',
   CALL_ENDED: 'call_ended',
-  CHAT_MESSAGE: 'chat_message'
+  CHAT_MESSAGE: 'chat_message',
+  AGENCY_INVITE: 'agency_invite'
 });
 
 function parseBoolFlag(value, defaultValue) {
@@ -39,7 +40,11 @@ export function resolvePushConfig(env = process.env) {
     // A chat partner never needs more than a handful of notifications a minute, so the recipient has
     // a cap of its own. Without it the only ceiling was 30 a minute per sender, and an attacker with
     // several accounts could still bury one person.
-    chatPerMinutePerRecipient: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE_PER_RECIPIENT, 6)
+    chatPerMinutePerRecipient: parsePositiveInt(env.PUSH_CHAT_PER_MINUTE_PER_RECIPIENT, 6),
+    // An offer stands for fourteen days (AGENCY_INVITE_TTL_DAYS in ledgerStore.js). The delivery
+    // window is the same length, because a phone that was off for a day has not been told yet and
+    // the offer it would be told about still stands.
+    inviteTtlSeconds: parsePositiveInt(env.PUSH_INVITE_TTL_SECONDS, 14 * 24 * 60 * 60)
   };
 }
 
@@ -400,6 +405,33 @@ export class PushService {
       collapseKey: `call_${call.callId}`,
       dedupeKey: `call_end:${call.callId}`,
       dedupeWindowMs: 30_000
+    });
+  }
+
+  /**
+   * An agency offer, addressed to the account that already holds the contact it was sent to.
+   *
+   * The contact the inviter typed is somebody else's personal data and it is not in this payload:
+   * the phone that receives this belongs to the person it is about, so the payload carries who is
+   * asking and on what terms, and nothing that would name the contact back to anyone who reads the
+   * notification. `dedupeKey` is the invite id, so a retried create cannot ring the same offer twice.
+   */
+  async notifyAgencyInvite({ inviteId, recipientUid, inviterName = '', commissionPercent = null } = {}) {
+    const id = String(inviteId || '').trim();
+    const recipient = String(recipientUid || '').trim();
+    if (!id || !recipient) return this._skip('NO_INVITE');
+    const data = { invite_id: id };
+    const name = String(inviterName || '').slice(0, 80);
+    if (name) data.inviter_name = name;
+    const rate = Number(commissionPercent);
+    if (Number.isFinite(rate)) data.commission_percent = String(rate);
+    return this.sendToUser(recipient, {
+      type: PUSH_TYPES.AGENCY_INVITE,
+      data,
+      ttlSeconds: this.config.inviteTtlSeconds,
+      collapseKey: `agency_invite_${id}`,
+      dedupeKey: `agency_invite:${id}`,
+      dedupeWindowMs: 60_000
     });
   }
 

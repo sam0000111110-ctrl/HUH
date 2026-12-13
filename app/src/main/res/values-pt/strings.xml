@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">O app usa FLAG_SECURE para bloquear gravação de tela e capturas, protegendo ao máximo seus anfitriões e usuários.</string>
     <string name="agency_invite_sub_title">Convide um novo subagente para a sua rede</string>
     <string name="agency_my_invites_title">Convites de agência aguardando sua resposta</string>
-    <string name="agency_pending_invites_title">Convites pendentes (%1$d)</string>
     <string name="agency_invite_phone_label">Número de telefone do convidado</string>
     <string name="agency_invite_phone_placeholder">+351900000000</string>
     <string name="agency_invite_email_label">E-mail (em vez do telefone)</string>
@@ -483,6 +482,15 @@
     <string name="agency_invite_accept">Aceitar o convite</string>
     <string name="agency_invite_decline">Recusar</string>
     <string name="agency_invite_cancel">Retirar o convite</string>
+    <string name="notif_agency_invite_title">Convite de agência 📩</string>
+    <string name="notif_agency_invite_body">Você tem um convite para entrar em uma agência com %1$d%% de comissão. Abra a tela da agência para aceitar ou recusar.</string>
+    <string name="notif_agency_invite_push_body">%1$s convidou você para entrar na agência com %2$d%% de comissão.</string>
+    <string name="agency_invites_all_title">Convites (%1$d)</string>
+    <string name="agency_invite_state_pending">Pendente</string>
+    <string name="agency_invite_state_accepted">Aceito</string>
+    <string name="agency_invite_state_declined">Recusado</string>
+    <string name="agency_invite_state_expired">Expirado</string>
+    <string name="agency_invite_state_cancelled">Retirado</string>
     <string name="vm_subagent_invited">O convite foi enviado para %1$s</string>
     <string name="vm_invite_accepted">Convite aceito. Agora você é subagente.</string>
     <string name="vm_invite_accept_failed">Não foi possível aceitar o convite</string>

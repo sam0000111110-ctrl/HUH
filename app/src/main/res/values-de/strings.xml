@@ -473,7 +473,6 @@
     <string name="agency_privacy_body">Die App nutzt FLAG_SECURE, um Bildschirmaufnahmen und Screenshots zu blockieren und deine Hosts und Nutzer bestmöglich zu schützen.</string>
     <string name="agency_invite_sub_title">Neuen Unteragenten in dein Netzwerk einladen</string>
     <string name="agency_my_invites_title">Agentur-Einladungen, die auf deine Antwort warten</string>
-    <string name="agency_pending_invites_title">Offene Einladungen (%1$d)</string>
     <string name="agency_invite_phone_label">Telefonnummer der eingeladenen Person</string>
     <string name="agency_invite_phone_placeholder">+4915000000000</string>
     <string name="agency_invite_email_label">E-Mail (statt einer Telefonnummer)</string>
@@ -483,6 +482,15 @@
     <string name="agency_invite_accept">Einladung annehmen</string>
     <string name="agency_invite_decline">Ablehnen</string>
     <string name="agency_invite_cancel">Einladung zurückziehen</string>
+    <string name="notif_agency_invite_title">Agentur-Einladung 📩</string>
+    <string name="notif_agency_invite_body">Du hast eine Einladung, einer Agentur mit %1$d%% Provision beizutreten. Öffne den Agentur-Bildschirm zum Annehmen oder Ablehnen.</string>
+    <string name="notif_agency_invite_push_body">%1$s hat dich eingeladen, der Agentur mit %2$d%% Provision beizutreten.</string>
+    <string name="agency_invites_all_title">Einladungen (%1$d)</string>
+    <string name="agency_invite_state_pending">Ausstehend</string>
+    <string name="agency_invite_state_accepted">Angenommen</string>
+    <string name="agency_invite_state_declined">Abgelehnt</string>
+    <string name="agency_invite_state_expired">Abgelaufen</string>
+    <string name="agency_invite_state_cancelled">Zurückgezogen</string>
     <string name="vm_subagent_invited">Die Einladung ging an %1$s</string>
     <string name="vm_invite_accepted">Einladung angenommen. Du bist jetzt Unteragent.</string>
     <string name="vm_invite_accept_failed">Die Einladung konnte nicht angenommen werden</string>
