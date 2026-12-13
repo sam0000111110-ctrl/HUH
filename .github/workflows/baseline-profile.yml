@@ -79,10 +79,19 @@ jobs:
           fi
           sudo chmod 666 /dev/kvm
           ls -l /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check || {
-            echo "::error::the emulator reports no usable acceleration; a managed device cannot start."
-            exit 1
-          }
+          # The emulator package is not installed on the runner image until something asks for it,
+          # so this check runs only when the binary is already there. -accel-check prints the
+          # verdict (and the reason, when it has none) instead of leaving a stack trace to read.
+          emu="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/emulator/emulator"
+          [ -x "$emu" ] || emu=$(command -v emulator || true)
+          if [ -n "$emu" ] && [ -x "$emu" ]; then
+            "$emu" -accel-check || {
+              echo "::error::the emulator reports no usable acceleration; a managed device cannot start."
+              exit 1
+            }
+          else
+            echo "No emulator binary on the image yet; the managed device installs its own."
+          fi
       - name: google-services.json (repository secret, else placeholder)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -118,6 +127,12 @@ jobs:
           set -euo pipefail
           out=$(mktemp -d)
           cp generate.log "$out/generate.log" || true
+          # Where the profile landed, whatever path the plugin chose: if it is not the one this
+          # workflow expects, this listing is what says so.
+          { echo "--- any generated profile in the tree:"; \
+            find . -name 'baseline-prof*.txt' -not -path './.git/*' 2>/dev/null | head -20; \
+            echo "--- app/src/release:"; ls -R app/src/release 2>/dev/null | head -20; } \
+            > "$out/where-the-profile-landed.txt"
           if [ -f "$PROFILE_PATH" ]; then
             cp "$PROFILE_PATH" "$out/baseline-prof.txt"
             { echo "lines: $(wc -l < "$out/baseline-prof.txt")"; \
@@ -263,7 +278,9 @@ jobs:
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "apk: $apk"
           unzip -l "$apk" | grep 'assets/dexopt/' || echo "(no assets/dexopt entry at all)"
-          size=$(unzip -p "$apk" assets/dexopt/baseline.prof 2>/dev/null | wc -c)
+          # unzip exits non-zero when the entry is absent, which is the good case here; with
+          # `set -e` that would fail the step instead of reporting zero bytes.
+          size=$( { unzip -p "$apk" assets/dexopt/baseline.prof 2>/dev/null || true; } | wc -c)
           echo "assets/dexopt/baseline.prof bytes in this APK: $size"
           if [ "$size" -gt 1024 ]; then
             echo "::error::$apk carries a $size-byte profile even though the tree has none"
