@@ -5,6 +5,10 @@ name: CodeQL
 # line or a redirect. Nothing in this repo is built for it, so a Kotlin or Gradle
 # problem cannot break the scan; `actions` reads the workflows themselves, which is
 # where an expression interpolated into a shell line would hide.
+#
+# Deliberately NOT in the CI gate (compare the `gate` job's needs in ci.yml): a
+# CodeQL service outage or a scanner hiccup must not be able to block a merge. It
+# still runs on every push and pull request to main, and weekly.
 on:
   push:
     branches: [main]
