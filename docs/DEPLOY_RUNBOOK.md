@@ -12,7 +12,7 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 - An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:158-163`).
 - A Postgres database. It can be on the same VPS or managed.
 - A Firebase project, a LiveKit project, a Google Play service account with the `androidpublisher` scope, and either a moderation provider key or a deliberate decision to run keyword-only moderation.
-- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:18`, see step 5).
+- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:42`, see step 5).
 
 ## 1. What the server reads from the environment
 
@@ -115,7 +115,7 @@ One asymmetry worth knowing: `POST /api/auth/logout` sits after `assertAccountAc
 
 **With the flag off, nothing changes.** No mark is written on sign-out, no request is refused, and a token captured before a sign-out keeps working until it expires - up to an hour. That is the hole this section's mechanism closes, and leaving the flag off is choosing to ship it: the sign-out ends the session on the device that signed out and nowhere else.
 
-**The app calls the route as of this release.** Before it, nothing under `app/` posted to `/api/auth/logout`: the sign-out sequence cleared the push registration, the credential state, the Firebase session and the local data, and never told the backend, so with the flag on the route wrote no mark for a real user. It now posts before the credential is discarded (`AyerViewModel.logoutUser`, `app/src/main/java/com/example/ui/AyerViewModel.kt:3386`, which calls `AyerRepository.notifyServerSignOut`, `app/src/main/java/com/example/data/repository/AyerRepository.kt:1043`), best effort by design: bounded at two seconds and run alongside the push-registration removal rather than after it, so a refusal, an offline device or a timeout is logged while the sign-out finishes anyway. With the flag off the route answers `{ok: true, revocationEnabled: false}` and writes nothing, so nothing changes for a signed-in user. Builds that predate this release still do not call it: with the flag on, a token minted by one of those and captured before a sign-out is not revoked, so read the flag as protection for the builds that carry this call, not for every install.
+**The app calls the route as of this release.** Before it, nothing under `app/` posted to `/api/auth/logout`: the sign-out sequence cleared the push registration, the credential state, the Firebase session and the local data, and never told the backend, so with the flag on the route wrote no mark for a real user. It now posts before the credential is discarded (`AyerViewModel.logoutUser`, `app/src/main/java/com/example/ui/AyerViewModel.kt:3391`, which calls `AyerRepository.notifyServerSignOut`, `app/src/main/java/com/example/data/repository/AyerRepository.kt:1043`), best effort by design: bounded at two seconds and run alongside the push-registration removal rather than after it, so a refusal, an offline device or a timeout is logged while the sign-out finishes anyway. With the flag off the route answers `{ok: true, revocationEnabled: false}` and writes nothing, so nothing changes for a signed-in user. Builds that predate this release still do not call it: with the flag on, a token minted by one of those and captured before a sign-out is not revoked, so read the flag as protection for the builds that carry this call, not for every install.
 
 ## 2. The database
 
@@ -293,7 +293,7 @@ sudo systemctl restart huh-backend
 
 ### 3g. On the build machine: the address the app calls
 
-The app does not take a server address at runtime. `app/build.gradle.kts:16-22` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:109` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
+The app does not take a server address at runtime. `app/build.gradle.kts:40-46` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:133` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
 
 ```
 CALL_BACKEND_URL=https://<DOMAIN>

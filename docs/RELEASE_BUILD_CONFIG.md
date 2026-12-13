@@ -10,8 +10,8 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Item | Result | Where |
 |---|---|---|
 | Minify and resource shrinking on in release | On | `build.gradle.kts` `release { isMinifyEnabled = true; isShrinkResources = true }` |
-| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library is `debugImplementation` only. Cleartext http is allowed only when `BuildConfig.DEBUG`. HTTP logging is `NONE` in release. Crashlytics collection is off in debug only | `AppCheckInitializer.kt:28-51`, `app/build.gradle.kts:311-312`, `CallBackendApi.kt:256-259`, `app/src/debug/AndroidManifest.xml` |
-| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `app/build.gradle.kts:66-69` |
+| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library is `debugImplementation` only. Cleartext http is allowed only when `BuildConfig.DEBUG`. HTTP logging is `NONE` in release. Crashlytics collection is off in debug only | `AppCheckInitializer.kt:28-51`, `app/build.gradle.kts:335-336`, `CallBackendApi.kt:256-259`, `app/src/debug/AndroidManifest.xml` |
+| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `app/build.gradle.kts:90-93` |
 | Release refuses a missing Firebase config | A task stops the build when `app/google-services.json` is absent | `build.gradle.kts` after `googleServices {}` |
 | No cleartext traffic | `cleartextTrafficPermitted="false"` | `res/xml/network_security_config.xml` |
 | Verbose logs removed | `Log.v` and `Log.d` stripped | `proguard-rules.pro:40-46` |
@@ -20,7 +20,7 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Signing | Release signing reads local `keystore.properties`; with none, the build is unsigned. This repo never holds the keystore | `build.gradle.kts` `signingConfigs`, `scripts/build-release.sh` |
 
 ## Found and fixed in this pass
-- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from the server catalog (`GiftCatalogMapper.kt:57-61`, `GiftSoundPlayer.kt:21`, `LiveGiftAnimationOverlay.kt:354-356`) and looked up with `getIdentifier`. Resource shrinking cannot see such names and may remove `res/raw/gift_*`, which would only show up in a release build. `app/src/main/res/raw/keep.xml` now keeps all of `res/raw`. The size cost is the 12 files in that folder.
+- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from the server catalog (`GiftCatalogMapper.kt:57-61`, `GiftSoundPlayer.kt:21`, `LiveGiftAnimationOverlay.kt:348-350`) and looked up with `getIdentifier`. Resource shrinking cannot see such names and may remove `res/raw/gift_*`, which would only show up in a release build. `app/src/main/res/raw/keep.xml` now keeps all of `res/raw`. The size cost is the 12 files in that folder.
 
 ## Not verified, needs a real release build
 1. After `./scripts/build-release.sh`, list the AAB's `res/raw` entries (for example `bundletool` or unzip the base module). All 12 files (`gift_anim_*.json`, `gift_*.ogg`) must be there.

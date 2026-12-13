@@ -6,12 +6,12 @@ Status: **draft for the owner.** Read from `app/src/main/AndroidManifest.xml`, `
 
 | Fact | Value | Where |
 |---|---|---|
-| Package | `com.aistudio.ayer.live` | `app/build.gradle.kts:103` |
-| Target API | 36 | `app/build.gradle.kts:105` |
-| Compile API | 36, minor 1 | `app/build.gradle.kts:100` |
-| Minimum API | 24 (Android 7.0) | `app/build.gradle.kts:104` |
-| Version name | 1.0.0 | `app/build.gradle.kts:92-95` |
-| Version code | 1000000, derived as major × 1,000,000 + minor × 1,000 + patch | `app/build.gradle.kts:96` |
+| Package | `com.aistudio.ayer.live` | `app/build.gradle.kts:127` |
+| Target API | 36 | `app/build.gradle.kts:129` |
+| Compile API | 36, minor 1 | `app/build.gradle.kts:124` |
+| Minimum API | 24 (Android 7.0) | `app/build.gradle.kts:128` |
+| Version name | 1.0.0 | `app/build.gradle.kts:116-119` |
+| Version code | 1000000, derived as major × 1,000,000 + minor × 1,000 + patch | `app/build.gradle.kts:120` |
 
 ## Permissions and why each exists
 
@@ -50,7 +50,7 @@ The earlier version of this file described one service. There are two.
 
 ## SDKs in the release build
 
-Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:318`.
+Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:342`.
 
 ## Play Billing
 
