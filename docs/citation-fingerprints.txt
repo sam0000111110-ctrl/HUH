@@ -462,8 +462,8 @@ docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/ledgerStore.js:3520-3526|993
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:1799-1812|6fc4461d7f5f0dc1|const subAgentRateMatch = pathname.match(/^\/api\/agency\/sub-agents\/([^/]+)\/rate$/);
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:1809|b6d0d6a3989102f3|isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:3656|dec4508c8170157b|const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:296-306|4c366154328782e2|- name: Room schema (artifact, so the schema JSON can be committed)
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:409-415|c190b814ddca881a|- name: R8 mapping (artifact)
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:296-306|f4893e4a4bd6782c|- name: Room schema (artifact, so the schema JSON can be committed)
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:409-415|e15d4e8244cbf505|- name: R8 mapping (artifact)
 docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:416-418|f4a3e05335b7831b|- name: Lint findings (text)
 docs/FINDINGS_INDEX.md|94e64c6e72141873|github/workflows/ci.yml:102-108|d008e395d2516d92|- name: Docker build
 docs/FINDINGS_INDEX.md|95add1a8bcabe22e|backend/src/paidVideo.js:52|c5dcbf054bf28cfd|maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
