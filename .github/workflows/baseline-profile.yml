@@ -65,16 +65,24 @@ jobs:
         with:
           gradle-version: 9.3.1
           cache-cleanup: on-success
-      # A managed device needs hardware acceleration. If the runner has none, the emulator either
-      # refuses to start or runs so slowly that the job times out; failing here says which.
-      - name: The runner has KVM
+      # A managed device needs hardware acceleration, and having /dev/kvm is not the same as being
+      # allowed to use it: on the first run of this workflow the device node existed and the
+      # emulator still refused with "x86_64 emulation currently requires hardware acceleration!",
+      # because the runner user cannot open it. Handing everyone read/write is what the emulator
+      # needs, and -accel-check below says so in the log instead of leaving a stack trace to read.
+      - name: Hardware acceleration for the emulator
         run: |
           set -euo pipefail
           if [ ! -e /dev/kvm ]; then
             echo "::error::/dev/kvm is missing on this runner, so the managed device cannot start."
             exit 1
           fi
+          sudo chmod 666 /dev/kvm
           ls -l /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check || {
+            echo "::error::the emulator reports no usable acceleration; a managed device cannot start."
+            exit 1
+          }
       - name: google-services.json (repository secret, else placeholder)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -245,16 +253,23 @@ jobs:
           rm -rf "$(dirname "$PROFILE_PATH")"
           ls "$PROFILE_PATH" 2>/dev/null && { echo "::error::the profile is still there"; exit 1; }
           ./gradlew :app:assembleRelease --no-daemon --build-cache --configuration-cache 2>&1 | tee build.log
-      - name: The APK has no profile in it
+      # AGP writes the profile entry even when there is no profile to write, so "the entry exists"
+      # proves nothing: the first run of this workflow failed exactly that way, on a tree with no
+      # profile at all. The size is what distinguishes an empty profile from a real one, and a real
+      # profile for an app this size is tens of kilobytes. The number is printed either way.
+      - name: The APK carries no profile, only the empty one AGP always writes
         run: |
           set -euo pipefail
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "apk: $apk"
-          if unzip -l "$apk" | grep -q 'assets/dexopt/baseline.prof'; then
-            echo "::error::$apk carries a baseline profile even though the tree has none"
+          unzip -l "$apk" | grep 'assets/dexopt/' || echo "(no assets/dexopt entry at all)"
+          size=$(unzip -p "$apk" assets/dexopt/baseline.prof 2>/dev/null | wc -c)
+          echo "assets/dexopt/baseline.prof bytes in this APK: $size"
+          if [ "$size" -gt 1024 ]; then
+            echo "::error::$apk carries a $size-byte profile even though the tree has none"
             exit 1
           fi
-          echo "No assets/dexopt/baseline.prof in the APK, as expected: the app builds and ships without a profile."
+          echo "The APK built from a tree with no profile carries no profile ($size bytes), so the app still builds and ships without one."
       - name: Publish the result
         if: always()
         run: |
