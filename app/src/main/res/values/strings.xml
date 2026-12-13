@@ -491,6 +491,7 @@
     <string name="agency_invite_state_declined">مرفوضة</string>
     <string name="agency_invite_state_expired">منتهية</string>
     <string name="agency_invite_state_cancelled">مسحوبة</string>
+    <string name="agency_invite_contact_removed">أُزيلت بيانات التواصل</string>
     <string name="vm_subagent_invited">تم إرسال الدعوة إلى %1$s</string>
     <string name="vm_invite_accepted">تم قبول الدعوة وأصبحت وكيلاً فرعياً</string>
     <string name="vm_invite_accept_failed">تعذر قبول الدعوة</string>

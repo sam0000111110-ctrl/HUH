@@ -1506,7 +1506,10 @@ private fun AgencyPendingInviteRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = invite.inviteePhone.ifBlank { invite.inviteeEmail },
+                // Thirty days after the offer was answered the contact is erased, which is a normal
+                // outcome and not a missing value: the row says so rather than rendering blank.
+                text = invite.inviteePhone.ifBlank { invite.inviteeEmail }
+                    .ifBlank { stringResource(R.string.agency_invite_contact_removed) },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White

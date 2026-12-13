@@ -491,6 +491,7 @@
     <string name="agency_invite_state_declined">Отклонено</string>
     <string name="agency_invite_state_expired">Истекло</string>
     <string name="agency_invite_state_cancelled">Отозвано</string>
+    <string name="agency_invite_contact_removed">Контакт удалён</string>
     <string name="vm_subagent_invited">Приглашение отправлено на %1$s</string>
     <string name="vm_invite_accepted">Приглашение принято. Теперь вы субагент.</string>
     <string name="vm_invite_accept_failed">Не удалось принять приглашение</string>

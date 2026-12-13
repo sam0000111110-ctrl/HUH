@@ -491,6 +491,7 @@
     <string name="agency_invite_state_declined">Abgelehnt</string>
     <string name="agency_invite_state_expired">Abgelaufen</string>
     <string name="agency_invite_state_cancelled">Zurückgezogen</string>
+    <string name="agency_invite_contact_removed">Kontakt entfernt</string>
     <string name="vm_subagent_invited">Die Einladung ging an %1$s</string>
     <string name="vm_invite_accepted">Einladung angenommen. Du bist jetzt Unteragent.</string>
     <string name="vm_invite_accept_failed">Die Einladung konnte nicht angenommen werden</string>

@@ -491,6 +491,7 @@
     <string name="agency_invite_state_declined">Recusado</string>
     <string name="agency_invite_state_expired">Expirado</string>
     <string name="agency_invite_state_cancelled">Retirado</string>
+    <string name="agency_invite_contact_removed">Contato removido</string>
     <string name="vm_subagent_invited">O convite foi enviado para %1$s</string>
     <string name="vm_invite_accepted">Convite aceito. Agora você é subagente.</string>
     <string name="vm_invite_accept_failed">Não foi possível aceitar o convite</string>

@@ -491,6 +491,7 @@
     <string name="agency_invite_state_declined">अस्वीकृत</string>
     <string name="agency_invite_state_expired">समाप्त</string>
     <string name="agency_invite_state_cancelled">वापस लिया गया</string>
+    <string name="agency_invite_contact_removed">संपर्क हटाया गया</string>
     <string name="vm_subagent_invited">आमंत्रण %1$s को भेजा गया</string>
     <string name="vm_invite_accepted">आमंत्रण स्वीकार हुआ। अब आप सब-एजेंट हैं।</string>
     <string name="vm_invite_accept_failed">आमंत्रण स्वीकार नहीं हो सका</string>
