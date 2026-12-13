@@ -50,19 +50,31 @@ function stubGoogle({ deviceTokens = {} } = {}) {
       body: options.body ? JSON.parse(options.body) : null
     };
     requests.push(entry);
-    if (url.includes(FIRESTORE_HOST)) {
+    // The host, not a substring of the address: a URL that merely contains the name is not the
+    // endpoint, and a stub that accepted one would answer a request this code never makes.
+    const host = hostOf(url);
+    if (host === FIRESTORE_HOST) {
       const uid = decodeURIComponent(url).match(/users\/([^/]+)\/private_settings\/notifications/)?.[1] || '';
       const token = deviceTokens[uid];
       return jsonResponse(200, { fields: token ? { fcmToken: { stringValue: token } } : {} });
     }
-    if (url.includes(FCM_HOST)) return jsonResponse(200, { name: 'projects/huh-2026/messages/0:1' });
+    if (host === FCM_HOST) return jsonResponse(200, { name: 'projects/huh-2026/messages/0:1' });
     return jsonResponse(404, {});
   };
   return {
     fetchImpl,
     requests,
-    fcmSends: () => requests.filter((r) => r.url.includes(FCM_HOST))
+    fcmSends: () => requests.filter((r) => hostOf(r.url) === FCM_HOST)
   };
+}
+
+/** The host a request went to, or an empty string when the address is not one. */
+function hostOf(url) {
+  try {
+    return new URL(String(url)).host;
+  } catch {
+    return '';
+  }
 }
 
 function buildPush(fetchImpl) {
