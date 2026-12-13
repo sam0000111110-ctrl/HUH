@@ -1,0 +1,42 @@
+name: CodeQL
+
+# The only scanner here that follows data flow, and it is free on a public repository:
+# a coin amount or a purchase token arriving in a request and reaching a query, a log
+# line or a redirect. Nothing in this repo is built for it, so a Kotlin or Gradle
+# problem cannot break the scan; `actions` reads the workflows themselves, which is
+# where an expression interpolated into a shell line would hide.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '31 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    # A fork PR cannot write security events, so the upload fails there and the run is
+    # noise. Same-repo branches and main still scan.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
