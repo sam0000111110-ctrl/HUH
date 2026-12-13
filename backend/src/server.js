@@ -1814,11 +1814,69 @@ export function createCallServer({
       if (method === 'POST' && pathname === '/api/agency/sub-agents') {
         assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
         const body = await readJsonBody(req);
-        return sendJson(res, 201, await activeLedger.recruitSubAgent({
+        // This route used to mint a uid nobody could sign in as. It now creates an invite, which the
+        // invitee accepts from their own account. The URL is kept as an alias so an app build that
+        // still calls it cannot go back to minting; the canonical route is POST /api/agency/invites.
+        return sendJson(res, 201, await activeLedger.createSubAgentInvite({
           agentUid: user.uid,
-          subAgentName: body.subAgentName || body.name,
-          country: body.country || '',
-          subAgentUid: body.subAgentUid || null
+          inviteePhone: body.inviteePhone || '',
+          inviteeEmail: body.inviteeEmail || '',
+          commissionPercent: body.commissionPercent ?? null
+        }));
+      }
+
+      // ----------------------------------------------------------------------------------------
+      // Sub-agent invites (migration 051). An invite is an offer to a real account; the membership
+      // is written when that account accepts, and nothing here mints a uid.
+      // ----------------------------------------------------------------------------------------
+      if (method === 'GET' && pathname === '/api/agency/invites') {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        return sendJson(res, 200, await activeLedger.listSubAgentInvites({ agentUid: user.uid }));
+      }
+
+      if (method === 'GET' && pathname === '/api/agency/invites/mine') {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        return sendJson(res, 200, await activeLedger.listMySubAgentInvites({ uid: user.uid }));
+      }
+
+      if (method === 'POST' && pathname === '/api/agency/invites') {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        const body = await readJsonBody(req);
+        return sendJson(res, 201, await activeLedger.createSubAgentInvite({
+          agentUid: user.uid,
+          inviteePhone: body.inviteePhone || '',
+          inviteeEmail: body.inviteeEmail || '',
+          commissionPercent: body.commissionPercent ?? null
+        }));
+      }
+
+      const inviteAcceptMatch = pathname.match(/^\/api\/agency\/invites\/([^/]+)\/accept$/);
+      if (method === 'POST' && inviteAcceptMatch) {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        return sendJson(res, 200, await activeLedger.acceptSubAgentInvite({
+          inviteId: decodeURIComponent(inviteAcceptMatch[1]),
+          uid: user.uid
+        }));
+      }
+
+      const inviteDeclineMatch = pathname.match(/^\/api\/agency\/invites\/([^/]+)\/decline$/);
+      if (method === 'POST' && inviteDeclineMatch) {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        return sendJson(res, 200, await activeLedger.declineSubAgentInvite({
+          inviteId: decodeURIComponent(inviteDeclineMatch[1]),
+          uid: user.uid
+        }));
+      }
+
+      const inviteCancelMatch = pathname.match(/^\/api\/agency\/invites\/([^/]+)\/cancel$/);
+      if (method === 'POST' && inviteCancelMatch) {
+        assertFeatureEnabled(featureFlags.agenciesEnabled, 'AGENCIES_ENABLED', 'إدارة الوكلاء');
+        return sendJson(res, 200, await activeLedger.cancelSubAgentInvite({
+          inviteId: decodeURIComponent(inviteCancelMatch[1]),
+          actorUid: user.uid,
+          // A platform admin may withdraw an offer an agency left standing. Nothing else about the
+          // agency's book moves with it.
+          isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
         }));
       }
 

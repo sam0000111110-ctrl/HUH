@@ -115,6 +115,21 @@ async function approveAdult(ledger, uid) {
   await ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: uid, decision: 'APPROVED' });
 }
 
+/**
+ * A sub-agent that is a real account.
+ *
+ * `POST /api/agency/sub-agents` used to mint a uid nothing could sign in as, so a fixture could name
+ * a sub-agent and move on. It creates an invite now, and the membership is written when an account
+ * with a verified phone accepts it - which is what this does, in the order the product does it.
+ */
+async function realSubAgent(ledger, { agentUid, uid, phone, displayName = uid }) {
+  await ledger.ensureUser({ uid, displayName, phoneNumber: phone, phoneVerified: true });
+  await approveAdult(ledger, uid);
+  const { invite } = await ledger.createSubAgentInvite({ agentUid, inviteePhone: phone });
+  await ledger.acceptSubAgentInvite({ inviteId: invite.id, uid });
+  return uid;
+}
+
 test('WP-1 A1: Free rewards enforce server-verified activities, device cooldown, and 25-coin daily cap', async () => {
   const srv = await startWp1Server();
   try {
@@ -242,9 +257,10 @@ test('WP-1 A2 + A5 + R-4: Server gift catalog, strict entryType allowlist, and g
     await api(srv.baseUrl, 'POST', '/api/admin/users/host_x/roles', 'u:admin_1', { isHost: true, hostCommissionPercent: 60 });
     // Recruit the sub-agent, then attribute the host to it: naming the host's own uid was the
     // shortcut that let an agency adopt an existing account, and it is refused now.
-    const recruitedX = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:agent_x', { subAgentName: 'Host X sub', country: 'SA' });
-    assert.equal(recruitedX.status, 201);
-    const boundX = await api(srv.baseUrl, 'POST', '/api/agency/hosts/host_x/attribution', 'u:agent_x', { subAgentUid: recruitedX.json.membership.uid });
+    // A sub-agent is a real account that accepted an invite: the route used to mint a uid nobody
+    // could sign in as, and this fixture signs one up the way the product does.
+    const subX = await realSubAgent(srv.ledger, { agentUid: 'agent_x', uid: 'agent_x_sub', phone: '+201000000301' });
+    const boundX = await api(srv.baseUrl, 'POST', '/api/agency/hosts/host_x/attribution', 'u:agent_x', { subAgentUid: subX });
     assert.equal(boundX.status, 200);
 
     const goodGift = await api(srv.baseUrl, 'POST', '/api/wallet/gift', 'u:buyer_x', {
@@ -286,9 +302,11 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     // membership row's parent: admin_1 recruits it, and sub_host is attributed to it. Naming an
     // existing account as the sub-agent was the shortcut that is refused now.
     await api(srv.baseUrl, 'POST', '/api/admin/users/admin_1/roles', 'u:admin_2', { isAgent: true, agentCommissionPercent: 20 });
-    const recruitedOwner = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:admin_1', { subAgentName: 'Sub Owner', country: 'EG' });
-    assert.equal(recruitedOwner.status, 201);
-    const subOwner = recruitedOwner.json.membership.uid;
+    // A real account, offered a place and accepting it. The route used to mint a uid here, which is
+    // why this fixture could skip the sign-up; the accept is what writes the membership now.
+    const subOwner = await realSubAgent(srv.ledger, {
+      agentUid: 'admin_1', uid: 'admin_1_sub', phone: '+201000000302', displayName: 'Sub Owner'
+    });
     await api(srv.baseUrl, 'POST', `/api/admin/users/${subOwner}/roles`, 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
 
     // The real flow, not the shortcut: sub_host applies for a host account with the sub-agent's own
@@ -301,11 +319,6 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     assert.equal(applied.json.agentCodeOutcome, 'APPLIED');
     assert.equal(srv.ledger.agencyMemberships.get('sub_host').parentAgentUid, subOwner);
     await api(srv.baseUrl, 'POST', '/api/admin/users/sub_host/roles', 'u:admin_2', { isHost: true, hostCommissionPercent: 50 });
-
-    await srv.ledger.submitAgeVerification({
-      uid: subOwner, displayName: 'Sub Owner', email: 'a1@e.com', dob: '1990-01-01', ageYears: 36, acceptedTermsAt: 1, acceptedPrivacyAt: 1
-    });
-    await srv.ledger.reviewAgeVerification({ reviewerUid: 'admin_2', targetUid: subOwner, decision: 'APPROVED' });
 
     // Buyer buys 3000 + 600 = 3600 coins and sends gifts so admin_1 gets earnings in both hostEarnings and subAgentsEarnings
     await api(srv.baseUrl, 'POST', '/api/billing/verify-play-purchase', 'u:payer', {

@@ -18,7 +18,8 @@ import org.robolectric.annotation.Config
  * gate, which no test could turn on - so the line was never executed by anything.
  *
  * This drives it with the gate open and the server unreachable: the point is that the failure is
- * reported to the host as a notice, and nothing throws.
+ * reported to the host as a notice, and nothing throws. The action is an invite now rather than a
+ * minted account, so the call is the invite one - the gate and the notice are what is under test.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -36,7 +37,7 @@ class RecruitSubAgentNoticeTest {
         val vm = AyerViewModel(app)
         vm.repository.setAgenciesEnabledForTesting(true)
 
-        vm.recruitNewSubAgent("وكيل تجريبي", "SA")
+        vm.inviteSubAgent("+201000000123")
         shadowOf(Looper.getMainLooper()).idle()
 
         val notice = vm.uiNotice.value

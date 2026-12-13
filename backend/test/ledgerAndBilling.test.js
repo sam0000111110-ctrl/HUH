@@ -237,17 +237,22 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     });
     assert.equal(hostRole.status, 200);
 
-    // agent_1 recruits host_1 as sub-member under agency
-    // A sub-agent is recruited as a new identity, and the host is then attributed to it. Naming the
-    // host's own uid here was the shortcut that let an agency adopt an existing account, and it is
-    // refused now; the attribution route is the one that binds an existing host and checks who owns
+    // agent_1 recruits host_1 as sub-member under agency.
+    // A sub-agent is a real account that accepted an invite: the route used to mint a uid nothing
+    // could sign in as, and the fixture could therefore skip the sign-up. The host is attributed to
+    // that account afterwards, which is the route that binds an existing host and checks who owns
     // the agency.
-    const recruit = await api(srv.baseUrl, 'POST', '/api/agency/sub-agents', 'u:agent_1', {
-      subAgentName: 'الوكيلة هدى',
-      country: 'EG'
+    await srv.ledger.ensureUser({ uid: 'huda_agent', displayName: 'الوكيلة هدى', phoneNumber: '+201000000401', phoneVerified: true });
+    await srv.ledger.submitAgeVerification({
+      uid: 'huda_agent', displayName: 'الوكيلة هدى', email: 'huda_agent@example.com', dob: '1990-01-01', acceptedTermsAt: 1, acceptedPrivacyAt: 1
     });
+    await srv.ledger.reviewAgeVerification({ reviewerUid: 'admin_1', targetUid: 'huda_agent', decision: 'APPROVED' });
+    const recruit = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: '+201000000401' });
     assert.equal(recruit.status, 201);
-    const recruitedSubUid = recruit.json.membership.uid;
+    const recruitedSubUid = 'huda_agent';
+    const accepted = await api(srv.baseUrl, 'POST', `/api/agency/invites/${recruit.json.invite.id}/accept`, 'u:huda_agent');
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.json));
+    assert.equal(accepted.json.membership.uid, 'huda_agent');
     const attribution = await api(srv.baseUrl, 'POST', `/api/agency/hosts/host_1/attribution`, 'u:agent_1', {
       subAgentUid: recruitedSubUid
     });

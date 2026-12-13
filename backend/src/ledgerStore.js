@@ -787,6 +787,115 @@ function assertSamePayoutAttempt({ same }) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Agency invites: how a real account becomes a secondary agent.
+//
+// A sub-agent used to be a uid this server minted, which no auth record ever existed for. An invite
+// is the replacement: an offer addressed to one contact, carrying the rate, decided by the invitee in
+// their own account. The membership is written at accept time against the account that accepted, so
+// the account that earns is the account that signed in and agreed.
+// ---------------------------------------------------------------------------------------------
+
+/** How long an offer stands before it is refused as stale. Overridable so a test can expire one. */
+const AGENCY_INVITE_TTL_DAYS = 14;
+
+/** How many open offers one account may hold. A bound, not a product decision: it stops an agency
+ *  turning the invite endpoint into an SMS cannon against numbers it does not own. */
+const MAX_OPEN_AGENCY_INVITES = 50;
+
+function resolveAgencyInviteTtlMs(env) {
+  const raw = env && env.AGENCY_INVITE_TTL_DAYS !== undefined
+    ? env.AGENCY_INVITE_TTL_DAYS
+    : (typeof process !== 'undefined' ? process.env.AGENCY_INVITE_TTL_DAYS : undefined);
+  if (raw === undefined || raw === null || raw === '') return AGENCY_INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
+  const days = Number(raw);
+  if (!Number.isFinite(days) || days <= 0) return AGENCY_INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
+  return Math.floor(days * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * A uid this server minted for a sub-agent before the invite flow existed.
+ *
+ * `recruitSubAgent` wrote `sub_<10 hex>` when no real account was named, and nothing ever created an
+ * auth record for it, so it can never sign in. Rows carrying that prefix are attribution records and
+ * nothing else: commission still accrues to them and the split is unchanged, but nothing may treat one
+ * as an account - it cannot accept an invite, hold a payout destination, or be shown as a person.
+ *
+ * The prefix is the marker rather than a column, because the prefix is what the mint wrote; a second
+ * copy of that fact could disagree with the first, and the row whose marker says "real account" while
+ * its uid says otherwise is the one that would be paid into a hole. A Firebase uid never contains an
+ * underscore, so a uid beginning `sub_` cannot be one a person signed in with.
+ */
+export function isLegacyMintedUid(uid) {
+  return /^sub_[0-9a-z-]{1,40}$/i.test(String(uid || ''));
+}
+
+/** One phone, however it was typed: `00` is how the same number is written in much of the world. */
+function normalizeInvitePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const national = digits.startsWith('00') ? digits.slice(2) : digits;
+  return national ? `+${national}` : '';
+}
+
+function normalizeInviteEmail(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+/**
+ * The contact an invite is addressed to, or a refusal.
+ *
+ * Only what delivering the invite needs is kept, and a contact that cannot reach anybody is refused
+ * here rather than stored as a row nobody will ever see. An address is also the proof of ownership at
+ * accept time, so a shape that could match two different people is not one this will store.
+ */
+function normalizeInviteContact({ inviteePhone = '', inviteeEmail = '' } = {}) {
+  const phone = normalizeInvitePhone(inviteePhone);
+  const email = normalizeInviteEmail(inviteeEmail);
+  if (phone) {
+    const digits = phone.slice(1);
+    if (digits.length < 8 || digits.length > 15) {
+      throw new CallEngineError('INVALID_INVITE_CONTACT', 'رقم الهاتف غير صالح', 400);
+    }
+    return { phone, email: '' };
+  }
+  if (email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
+      throw new CallEngineError('INVALID_INVITE_CONTACT', 'البريد الإلكتروني غير صالح', 400);
+    }
+    return { phone: '', email };
+  }
+  throw new CallEngineError('INVALID_INVITE_CONTACT', 'رقم الهاتف أو البريد الإلكتروني مطلوب لإرسال الدعوة', 400);
+}
+
+/** The rate on an invite is a money term: a whole number of points, inside the range an agent rate
+ *  may hold at all. The ceiling for this particular agency is checked against its own subtree. */
+function normalizeInviteRate(raw) {
+  const rate = Number(raw);
+  if (!Number.isFinite(rate) || !Number.isInteger(rate) || rate < 5 || rate > 50) {
+    throw new CallEngineError('INVALID_COMMISSION_RATE', 'نسبة العمولة يجب أن تكون رقماً صحيحاً بين 5 و50', 400);
+  }
+  return rate;
+}
+
+/** What the app may see of an invite. Never carries the token, and carries the contact only because
+ *  the row was built from a contact the inviter typed. */
+function publicAgencyInvite(row) {
+  return {
+    id: row.id,
+    agencyId: row.agencyId,
+    inviterUid: row.inviterUid,
+    inviteePhone: row.inviteePhone,
+    inviteeEmail: row.inviteeEmail,
+    commissionPercent: row.commissionPercent,
+    state: row.state,
+    createdAtMs: row.createdAtMs,
+    expiresAtMs: row.expiresAtMs,
+    decidedAtMs: row.decidedAtMs ?? null,
+    acceptedUid: row.acceptedUid ?? null
+  };
+}
+
 export class MemoryLedgerStore {
   constructor({
     nowProvider = () => Date.now(),
@@ -817,6 +926,9 @@ export class MemoryLedgerStore {
     this.subscriptionGrants = new Map();
     this.agencies = new Map();
     this.agencyMemberships = new Map();
+    // Offers to become a sub-agent, keyed by invite id (migration 051). A membership row is written
+    // only when one of these is accepted, against the account that accepted it.
+    this.agencyInvites = new Map();
     this.payoutRequests = new Map();
     // Every send-coins transfer, keyed by `${uid}|${idempotencyKey}`: the key is what makes a
     // retried request return the first transfer instead of debiting the account again.
@@ -5049,7 +5161,9 @@ export class MemoryLedgerStore {
         // A host attributed to a sub-agent carries a row in the same table. The agency's list is its
         // sub-agents; a host that appeared here would be a colleague it could re-price.
         .filter((m) => m.parentAgentUid === uid && !['HOST', 'AGENT'].includes(m.role))
-        .map((m) => this._subAgentFiguresSync(m));
+        // A row this server minted is an attribution record, and the card says so: it has no account
+        // behind it, so nothing on the screen may offer to sign in, notify or pay it.
+        .map((m) => ({ ...this._subAgentFiguresSync(m), legacyMinted: isLegacyMintedUid(m.uid) }));
       const payouts = Array.from(this.payoutRequests.values())
         .filter((r) => r.uid === uid)
         .sort((a, b) => b.createdAtMs - a.createdAtMs)
@@ -5065,11 +5179,29 @@ export class MemoryLedgerStore {
         ownHosts: (({ hostsCount, monthlyRevenueCoins, agentCommissionEarned }) => ({ hostsCount, monthlyRevenueCoins, agentCommissionEarned }))(
           this._subAgentFiguresSync({ uid, commissionPercent: null })
         ),
+        // The offers still standing, so the primary's screen shows what it is waiting on without a
+        // second request. Expiry is applied here too, on the read that notices it.
+        invites: Array.from(this.agencyInvites.values())
+          .filter((i) => i.inviterUid === uid)
+          .map((i) => this._expireInviteIfStaleSync(i))
+          .sort((a, b) => b.createdAtMs - a.createdAtMs)
+          .map(publicAgencyInvite),
         payouts
       };
     });
   }
 
+  /**
+   * DEPRECATED: the mint path this defect was about.
+   *
+   * It creates a uid nothing can sign in as, so the account it attributes commission to can never set
+   * a payout destination, withdraw, be notified, or have agreed to anything. No route calls it any
+   * more: `POST /api/agency/sub-agents` creates an invite, and the invite is accepted by a real
+   * account. It is kept only because the split fixtures build their attribution through it, and the
+   * rows it writes are marked legacy so nothing downstream treats one as an account.
+   *
+   * Every new sub-agent comes from `createSubAgentInvite` + `acceptSubAgentInvite`.
+   */
   async recruitSubAgent({ agentUid, subAgentName, country = '', subAgentUid = null }) {
     return this._withLock(() => {
       const { user } = this._ensureUserSync({ uid: agentUid });
@@ -5100,6 +5232,9 @@ export class MemoryLedgerStore {
         parentAgentUid: agentUid,
         commissionPercent: user.agentCommissionPercent || 20,
         role: 'SUB_AGENT',
+        // Written down at the source, not derived later by whoever reads the row: a uid this store
+        // minted is an attribution record, never an account.
+        legacyMinted: isLegacyMintedUid(targetUid),
         hostsCount: null,
         monthlyRevenueCoins: null,
         agentCommissionEarned: null,
@@ -5109,6 +5244,325 @@ export class MemoryLedgerStore {
       user.subAgentsCount = Array.from(this.agencyMemberships.values())
         .filter((m) => m.parentAgentUid === agentUid && !['HOST', 'AGENT'].includes(m.role)).length;
       return { membership: { ...membership }, subAgentsCount: user.subAgentsCount };
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Agency invites (migration 051)
+  //
+  // The shape is the same in both stores: an offer row with a state, decided by the invitee in an
+  // account they can sign in to, and a membership written at accept time. Nothing here mints a uid.
+  // -------------------------------------------------------------------------------------------
+
+  /** The rate ceiling this primary's own subtree sets, from the same walk the admin path uses. */
+  _agentRateCeilingForPrimarySync(primaryUid) {
+    const rates = this._attributedHostRatesSync(primaryUid);
+    const maxHostRate = rates.length > 0
+      ? Math.max(...rates)
+      : this.economyConfig.hostCommissionPercent;
+    return { maxHostRate, ceiling: agentRateCeiling(maxHostRate, this.economyConfig.minPlatformPercent) };
+  }
+
+  /**
+   * An invite past its expiry is expired, not pending.
+   *
+   * The transition is written here, on the read that noticed it, because there is no scheduler and an
+   * accept path that only compared timestamps would leave a row that says PENDING for ever while
+   * refusing every attempt to use it. Expiry is a decision the row records, so the inviter's list and
+   * the invitee's list answer the same thing as the accept route.
+   */
+  _expireInviteIfStaleSync(invite) {
+    if (invite.state === 'PENDING' && invite.expiresAtMs <= this.now()) {
+      invite.state = 'EXPIRED';
+      invite.decidedAtMs = this.now();
+      this._auditSync({
+        actorUid: 'system',
+        action: 'AGENCY_INVITE_EXPIRED',
+        targetId: invite.id,
+        details: { inviterUid: invite.inviterUid, expiresAtMs: invite.expiresAtMs }
+      });
+    }
+    return invite;
+  }
+
+  _openInvitesSync(inviterUid) {
+    return Array.from(this.agencyInvites.values())
+      .map((i) => this._expireInviteIfStaleSync(i))
+      .filter((i) => i.inviterUid === inviterUid && i.state === 'PENDING');
+  }
+
+  /**
+   * Offer a real account a place under this agency. No uid is created, and no user row: the person is
+   * not a user yet, and the only thing stored about them is the contact the offer has to reach.
+   */
+  async createSubAgentInvite({ agentUid, inviteePhone = '', inviteeEmail = '', commissionPercent = null }) {
+    return this._withLock(() => {
+      const { user } = this._ensureUserSync({ uid: agentUid });
+      if (!user.isAgent && resolveAdminRoleSync(user.adminRole) === 'NONE') {
+        throw new CallEngineError('AGENT_REQUIRED', 'هذه الميزة مخصصة للوكلاء المعتمدين فقط', 403);
+      }
+      const contact = normalizeInviteContact({ inviteePhone, inviteeEmail });
+      const rate = normalizeInviteRate(
+        commissionPercent === null || commissionPercent === undefined ? user.agentCommissionPercent : commissionPercent
+      );
+      // The rate is a money term of this agency's book, so the ceiling is this agency's, checked
+      // where the offer is made rather than discovered at accept time.
+      const { maxHostRate, ceiling } = this._agentRateCeilingForPrimarySync(agentUid);
+      if (rate > ceiling) {
+        throw new CallEngineError('AGENT_RATE_EXCEEDS_HOST_CEILING',
+          `نسبة الوكيل ${rate}% تتجاوز الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%، فتُقتطع بلا إشعار.`,
+          409, { agentCommissionPercent: rate, maxHostRate, ceiling });
+      }
+      const selfPhone = normalizeInvitePhone(user.phoneNumber);
+      const selfEmail = normalizeInviteEmail(user.email);
+      if ((contact.phone && contact.phone === selfPhone) || (contact.email && contact.email === selfEmail)) {
+        throw new CallEngineError('SUB_AGENT_SELF_INVITE', 'لا يمكنك دعوة حسابك إلى وكالتك', 400);
+      }
+      const open = this._openInvitesSync(agentUid);
+      const duplicate = open.some((i) =>
+        (contact.phone && i.inviteePhone === contact.phone) || (contact.email && i.inviteeEmail === contact.email));
+      if (duplicate) {
+        throw new CallEngineError('SUB_AGENT_INVITE_DUPLICATE', 'هناك دعوة معلّقة لهذا الشخص بالفعل', 409);
+      }
+      if (open.length >= MAX_OPEN_AGENCY_INVITES) {
+        throw new CallEngineError('SUB_AGENT_INVITE_LIMIT',
+          `لا يمكن أن يكون لديك أكثر من ${MAX_OPEN_AGENCY_INVITES} دعوة معلّقة في وقت واحد`, 429,
+          { limit: MAX_OPEN_AGENCY_INVITES });
+      }
+      const agencyId = user.agencyId || `ag_${agentUid}`;
+      // The agency row the membership will point at exists before the offer does, so accepting it
+      // cannot fail on a missing agency.
+      if (!this.agencies.has(agencyId)) {
+        this.agencies.set(agencyId, {
+          id: agencyId,
+          ownerUid: agentUid,
+          name: user.agencyName || `وكالة ${user.displayName}`,
+          country: user.country || '',
+          commissionPercent: user.agentCommissionPercent || 20,
+          status: 'ACTIVE'
+        });
+      }
+      const nowMs = this.now();
+      const invite = {
+        id: `agin_${crypto.randomUUID()}`,
+        agencyId,
+        inviterUid: agentUid,
+        inviteePhone: contact.phone,
+        inviteeEmail: contact.email,
+        commissionPercent: rate,
+        state: 'PENDING',
+        createdAtMs: nowMs,
+        expiresAtMs: nowMs + resolveAgencyInviteTtlMs(this.env),
+        decidedAtMs: null,
+        acceptedUid: null
+      };
+      this.agencyInvites.set(invite.id, invite);
+      this._auditSync({
+        actorUid: agentUid,
+        action: 'SUB_AGENT_INVITED',
+        targetId: invite.id,
+        // The contact is not copied into the audit row: it is the one piece of somebody else's
+        // personal data this flow holds, and a second copy in a log is a second place to delete it.
+        details: { agencyId, commissionPercent: rate, expiresAtMs: invite.expiresAtMs }
+      });
+      return { invite: publicAgencyInvite(invite), openInvitesCount: open.length + 1 };
+    });
+  }
+
+  /** The invites this account has sent, newest first. The primary's view of their pending offers. */
+  async listSubAgentInvites({ agentUid }) {
+    return this._withLock(() => {
+      const invites = Array.from(this.agencyInvites.values())
+        .filter((i) => i.inviterUid === agentUid)
+        .map((i) => this._expireInviteIfStaleSync(i))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs)
+        .map(publicAgencyInvite);
+      return { invites, pendingCount: invites.filter((i) => i.state === 'PENDING').length };
+    });
+  }
+
+  /**
+   * The invites addressed to this account, which is what the invitee's screen lists.
+   *
+   * Matched on a contact the account has verified. An invite sent to a number the account has not
+   * proved it owns is not shown, because showing it is the same claim the accept route refuses.
+   */
+  async listMySubAgentInvites({ uid }) {
+    return this._withLock(() => {
+      const user = this.users.get(uid);
+      if (!user || user.deletedAt) return { invites: [] };
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      if (!ownPhone && !ownEmail) return { invites: [] };
+      const invites = Array.from(this.agencyInvites.values())
+        .map((i) => this._expireInviteIfStaleSync(i))
+        .filter((i) => i.state === 'PENDING')
+        .filter((i) => (ownPhone && i.inviteePhone === ownPhone) || (ownEmail && i.inviteeEmail === ownEmail))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs)
+        .map((i) => ({
+          ...publicAgencyInvite(i),
+          // Who is asking. The invitee has to be able to tell an agency they know from one they do
+          // not before they bind their earnings to it.
+          invitingAgencyName: this.agencies.get(i.agencyId)?.name || '',
+          inviterName: this.users.get(i.inviterUid)?.displayName || ''
+        }));
+      return { invites };
+    });
+  }
+
+  /**
+   * Accept an offer: this is the only place a sub-agent membership is written for a real account.
+   *
+   * The checks are the ones the offer cannot make for itself: that the account is the one the offer
+   * was addressed to, that it is not already somebody's, that it is an adult (the same gate every
+   * earning account passes), and that the rate offered is still inside this agency's ceiling.
+   */
+  async acceptSubAgentInvite({ inviteId, uid }) {
+    return this._withLock(() => {
+      const invite = this.agencyInvites.get(String(inviteId || ''));
+      if (!invite) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      this._expireInviteIfStaleSync(invite);
+      if (invite.state === 'EXPIRED') {
+        throw new CallEngineError('SUB_AGENT_INVITE_EXPIRED', 'انتهت صلاحية هذه الدعوة، اطلب دعوة جديدة', 410,
+          { expiresAtMs: invite.expiresAtMs });
+      }
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للقبول', 409,
+          { state: invite.state });
+      }
+      const user = this.users.get(uid);
+      if (!user || user.deletedAt) {
+        throw new CallEngineError('USER_NOT_FOUND', 'الحساب غير موجود', 404);
+      }
+      // A minted uid is an attribution record, not an account: it cannot be the thing that accepts.
+      // Checked before the age gate, because "this is not an account" is the true reason and an
+      // age refusal would send the reader looking at the wrong thing.
+      if (isLegacyMintedUid(uid)) {
+        throw new CallEngineError('SUB_AGENT_LEGACY_NOT_AN_ACCOUNT',
+          'هذا المعرّف سجل إسناد قديم ولا يمثل حساباً', 409);
+      }
+      // Anyone who earns passes this gate, and it is the predicate assertUserCanOperate applies -
+      // not a second standard written for sub-agents.
+      assertAdultVerified(user);
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      const addressed = (invite.inviteePhone && invite.inviteePhone === ownPhone)
+        || (invite.inviteeEmail && invite.inviteeEmail === ownEmail);
+      if (!addressed) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_ADDRESSED',
+          'هذه الدعوة ليست لحسابك، أو لم توثّق الرقم أو البريد الذي أُرسلت إليه', 403);
+      }
+      if (invite.inviterUid === uid) {
+        throw new CallEngineError('SUB_AGENT_SELF_INVITE', 'لا يمكنك دعوة حسابك إلى وكالتك', 400);
+      }
+      const existing = this.agencyMemberships.get(uid);
+      if (existing) {
+        if (existing.parentAgentUid) {
+          throw new CallEngineError('SUB_AGENT_ALREADY_PARENTED',
+            'هذا الحساب تابع لوكيل بالفعل، ولا يمكن نقله بدعوة', 409,
+            { parentAgentUid: existing.parentAgentUid });
+        }
+        throw new CallEngineError('SUB_AGENT_ALREADY_AN_AGENT',
+          'هذا الحساب وكيل بنفسه، ولا يمكن أن يصبح وكيلاً فرعياً', 409, { role: existing.role || null });
+      }
+      // The ceiling can move between the offer and the acceptance (a host rate changes, the platform
+      // floor changes). Paying the offered rate would clip it silently, so the accept is refused
+      // instead and the primary re-offers at a rate the split will actually pay.
+      const { maxHostRate, ceiling } = this._agentRateCeilingForPrimarySync(invite.inviterUid);
+      if (invite.commissionPercent > ceiling) {
+        throw new CallEngineError('SUB_AGENT_INVITE_RATE_TOO_HIGH',
+          `النسبة المعروضة ${invite.commissionPercent}% تجاوزت الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%`, 409,
+          { commissionPercent: invite.commissionPercent, maxHostRate, ceiling });
+      }
+      const membership = {
+        id: uid,
+        uid,
+        name: user.displayName || '',
+        country: user.country || '',
+        agencyId: invite.agencyId,
+        parentAgentUid: invite.inviterUid,
+        commissionPercent: invite.commissionPercent,
+        role: 'SUB_AGENT',
+        legacyMinted: false,
+        hostsCount: null,
+        monthlyRevenueCoins: null,
+        agentCommissionEarned: null,
+        status: 'نشط',
+        joinedAtMs: this.now()
+      };
+      this.agencyMemberships.set(uid, membership);
+      invite.state = 'ACCEPTED';
+      invite.decidedAtMs = this.now();
+      invite.acceptedUid = uid;
+      this._auditSync({
+        actorUid: uid,
+        action: 'SUB_AGENT_INVITE_ACCEPTED',
+        targetId: invite.id,
+        details: { inviterUid: invite.inviterUid, agencyId: invite.agencyId, commissionPercent: invite.commissionPercent }
+      });
+      const inviter = this.users.get(invite.inviterUid);
+      if (inviter) {
+        inviter.subAgentsCount = Array.from(this.agencyMemberships.values())
+          .filter((m) => m.parentAgentUid === invite.inviterUid && !['HOST', 'AGENT'].includes(m.role)).length;
+      }
+      return { invite: publicAgencyInvite(invite), membership: this._subAgentFiguresSync(membership) };
+    });
+  }
+
+  /** Refuse an offer. Only the account it was addressed to may, and only while it stands. */
+  async declineSubAgentInvite({ inviteId, uid }) {
+    return this._withLock(() => {
+      const invite = this.agencyInvites.get(String(inviteId || ''));
+      if (!invite) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      this._expireInviteIfStaleSync(invite);
+      if (invite.state === 'EXPIRED') {
+        throw new CallEngineError('SUB_AGENT_INVITE_EXPIRED', 'انتهت صلاحية هذه الدعوة', 410);
+      }
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للرفض', 409,
+          { state: invite.state });
+      }
+      const user = this.users.get(uid);
+      if (!user || user.deletedAt) {
+        throw new CallEngineError('USER_NOT_FOUND', 'الحساب غير موجود', 404);
+      }
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      const addressed = (invite.inviteePhone && invite.inviteePhone === ownPhone)
+        || (invite.inviteeEmail && invite.inviteeEmail === ownEmail);
+      if (!addressed) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_ADDRESSED', 'هذه الدعوة ليست لحسابك', 403);
+      }
+      invite.state = 'DECLINED';
+      invite.decidedAtMs = this.now();
+      this._auditSync({ actorUid: uid, action: 'SUB_AGENT_INVITE_DECLINED', targetId: invite.id, details: { inviterUid: invite.inviterUid } });
+      return { invite: publicAgencyInvite(invite) };
+    });
+  }
+
+  /** Withdraw an offer. The agency that made it, or a platform admin. */
+  async cancelSubAgentInvite({ inviteId, actorUid, isAdmin = false }) {
+    return this._withLock(() => {
+      const invite = this.agencyInvites.get(String(inviteId || ''));
+      if (!invite) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      if (!isAdmin && invite.inviterUid !== actorUid) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'سحب الدعوة متاح للوكيل الذي أرسلها أو الإدارة فقط', 403);
+      }
+      this._expireInviteIfStaleSync(invite);
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للسحب', 409,
+          { state: invite.state });
+      }
+      invite.state = 'CANCELLED';
+      invite.decidedAtMs = this.now();
+      this._auditSync({ actorUid, action: 'SUB_AGENT_INVITE_CANCELLED', targetId: invite.id, details: { inviterUid: invite.inviterUid } });
+      return { invite: publicAgencyInvite(invite) };
     });
   }
 
@@ -9283,6 +9737,115 @@ export class PostgresLedgerStore {
     return Number(holder.rows[0].agent_commission_percent);
   }
 
+  /**
+   * Every host rate below an agent, at any depth.
+   *
+   * The memory store has the same walk as `_attributedHostRatesSync`. A primary's rate applies to the
+   * hosts of the agents under it, so the ceiling it must respect is set by the whole subtree; a
+   * direct-children scan would read no hosts for a primary that works through secondaries and would
+   * let it set any rate it liked. `role` is filtered at the end, not on the way down, because a host
+   * can hang below a host and its rate clips a gift to it like any other.
+   */
+  async _attributedHostRatesTx(client, agentUid) {
+    const res = await client.query(
+      `WITH RECURSIVE below AS (
+         SELECT uid, role FROM agency_memberships WHERE parent_agent_uid = $1
+         UNION
+         SELECT m.uid, m.role FROM agency_memberships m JOIN below ON m.parent_agent_uid = below.uid
+       )
+       SELECT u.host_commission_percent FROM below
+         JOIN users u ON u.uid = below.uid
+        WHERE below.role = 'HOST'`,
+      [agentUid]
+    );
+    return res.rows.map((r) => Number(r.host_commission_percent));
+  }
+
+  /**
+   * The highest agent rate this primary can offer without the split clipping it.
+   *
+   * One rule, three callers now: the admin rate change, the invite, and the accept. A second copy of
+   * this arithmetic that disagreed by one point would be the defect it exists to prevent.
+   */
+  async _agentRateCeilingForPrimaryTx(client, primaryUid, config = null) {
+    const ceilingConfig = config || await this._getEconomyConfigTx(client);
+    const rates = await this._attributedHostRatesTx(client, primaryUid);
+    // With no hosts yet the economy default stands in, exactly as the admin path does it: a rate set
+    // before attribution cannot be the one that clips later, because attribution checks the pair.
+    const maxHostRate = rates.length > 0 ? Math.max(...rates) : ceilingConfig.hostCommissionPercent;
+    return { maxHostRate, ceiling: agentRateCeiling(maxHostRate, ceilingConfig.minPlatformPercent) };
+  }
+
+  /**
+   * Expire one stale offer BEFORE the transaction that is about to refuse it opens.
+   *
+   * The refusal throws and the transaction rolls back with it, so a state written inside that
+   * transaction is rolled back too - which leaves a row reading PENDING for ever while every attempt
+   * to use it is refused. The transition is therefore its own autocommitted statement, with its audit
+   * row. No lock is held here, so it cannot deadlock against the `FOR UPDATE` the accept takes next.
+   */
+  async _expireStaleInviteBeforeTx(inviteId) {
+    const id = String(inviteId || '');
+    if (!id) return;
+    const upd = await this.pool.query(
+      `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+        WHERE id = $1 AND state = 'PENDING' AND expires_at <= to_timestamp($2::double precision/1000)
+        RETURNING inviter_uid, expires_at`,
+      [id, this.now()]
+    );
+    if (upd.rowCount > 0) {
+      await this.pool.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system','AGENCY_INVITE_EXPIRED',$1,$2)`,
+        [id, JSON.stringify({
+          inviterUid: upd.rows[0].inviter_uid,
+          expiresAtMs: new Date(upd.rows[0].expires_at).getTime()
+        })]
+      );
+    }
+  }
+
+  _mapAgencyInviteRow(row) {
+    return {
+      id: row.id,
+      agencyId: row.agency_id,
+      inviterUid: row.inviter_uid,
+      inviteePhone: row.invitee_phone || '',
+      inviteeEmail: row.invitee_email || '',
+      commissionPercent: Number(row.commission_percent),
+      state: row.state,
+      createdAtMs: new Date(row.created_at).getTime(),
+      expiresAtMs: new Date(row.expires_at).getTime(),
+      decidedAtMs: row.decided_at ? new Date(row.decided_at).getTime() : null,
+      acceptedUid: row.accepted_uid || null
+    };
+  }
+
+  /**
+   * An invite past its expiry is expired, not pending.
+   *
+   * The transition is written on the read that noticed it, because there is no scheduler: an accept
+   * path that only compared timestamps would leave a row reading PENDING for ever while refusing
+   * every attempt to use it. `FOR UPDATE` is not needed here - the UPDATE is guarded on the state it
+   * read, so a racing accept either wins the row first or is refused by that guard.
+   */
+  async _expireInviteIfStaleTx(c, invite) {
+    if (invite.state !== 'PENDING' || invite.expiresAtMs > this.now()) return invite;
+    const upd = await c.query(
+      `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+        WHERE id = $1 AND state = 'PENDING' RETURNING decided_at`,
+      [invite.id]
+    );
+    if (upd.rowCount > 0) {
+      invite.state = 'EXPIRED';
+      invite.decidedAtMs = new Date(upd.rows[0].decided_at).getTime();
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system','AGENCY_INVITE_EXPIRED',$1,$2)`,
+        [invite.id, JSON.stringify({ inviterUid: invite.inviterUid, expiresAtMs: invite.expiresAtMs })]
+      );
+    }
+    return invite;
+  }
+
   async assignHostToSubAgent({ actorUid, hostUid, subAgentUid = null, isAdmin = false }) {
     return this._withTx(async (c) => {
       let membership = null;
@@ -10842,22 +11405,9 @@ export class PostgresLedgerStore {
         const ceilingConfig = await this._getEconomyConfigTx(c);
         if (agentCommissionPercent !== undefined) {
           // The whole subtree, not the direct children: a primary works through secondaries, and a
-          // direct-children scan would read no hosts and then let it set any rate it liked.
-          const hosts = await c.query(
-            `WITH RECURSIVE below AS (
-               SELECT uid, role FROM agency_memberships WHERE parent_agent_uid = $1
-               UNION
-               SELECT m.uid, m.role FROM agency_memberships m JOIN below ON m.parent_agent_uid = below.uid
-             )
-             SELECT u.host_commission_percent FROM below
-               JOIN users u ON u.uid = below.uid
-              WHERE below.role = 'HOST'`,
-            [targetUid]
-          );
-          const maxHostRate = hosts.rowCount > 0
-            ? Math.max(...hosts.rows.map((r) => Number(r.host_commission_percent)))
-            : ceilingConfig.hostCommissionPercent;
-          const ceiling = agentRateCeiling(maxHostRate, ceilingConfig.minPlatformPercent);
+          // direct-children scan would read no hosts and then let it set any rate it liked. One
+          // function answers it, shared with the invite paths.
+          const { maxHostRate, ceiling } = await this._agentRateCeilingForPrimaryTx(c, targetUid, ceilingConfig);
           if (Number(agentCommissionPercent) > ceiling) {
             throw new CallEngineError('AGENT_RATE_EXCEEDS_HOST_CEILING',
               `نسبة الوكيل ${agentCommissionPercent}% تتجاوز الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%، فتُقتطع بلا إشعار.`,
@@ -11068,6 +11618,9 @@ export class PostgresLedgerStore {
             hostsCount: hasHosts ? Number(f.hosts_count) : null,
             monthlyRevenueCoins: hasHosts ? Number(f.revenue || 0) : null,
             agentCommissionEarned: Number(f?.commission_entries || 0) > 0 ? Number(f.credited || 0) : null,
+            // A row this server minted is an attribution record with no account behind it, and the
+            // card says so: nothing on the screen may offer to sign in, notify or pay it.
+            legacyMinted: isLegacyMintedUid(r.uid),
             status: 'نشط'
           };
         }),
@@ -11082,11 +11635,35 @@ export class PostgresLedgerStore {
             agentCommissionEarned: Number(f?.commission_entries || 0) > 0 ? Number(f.credited || 0) : null
           };
         })(),
+        // The offers still standing, so the primary's screen shows what it is waiting on without a
+        // second request. Expiry is applied on this read too, on the rows it notices are past it.
+        invites: await (async () => {
+          const rows = await c.query(
+            `SELECT * FROM agency_invites WHERE inviter_uid = $1 ORDER BY created_at DESC`,
+            [uid]
+          );
+          const invites = [];
+          for (const row of rows.rows) {
+            invites.push(publicAgencyInvite(await this._expireInviteIfStaleTx(c, this._mapAgencyInviteRow(row))));
+          }
+          return invites;
+        })(),
         payouts: payouts.rows.map((r) => this._mapPayoutRequest(r))
       };
     });
   }
 
+  /**
+   * DEPRECATED: the mint path this defect was about.
+   *
+   * It creates a uid nothing can sign in as, so the account it attributes commission to can never set
+   * a payout destination, withdraw, be notified, or have agreed to anything. No route calls it any
+   * more: `POST /api/agency/sub-agents` creates an invite, and the invite is accepted by a real
+   * account. It is kept only because the split fixtures build their attribution through it, and the
+   * rows it writes carry the legacy marker, so nothing downstream treats one as an account.
+   *
+   * Every new sub-agent comes from `createSubAgentInvite` + `acceptSubAgentInvite`.
+   */
   async recruitSubAgent({ agentUid, subAgentName, country = '', subAgentUid = null }) {
     return this._withTx(async (c) => {
       const { user } = await this._ensureUserTx(c, { uid: agentUid });
@@ -11179,6 +11756,364 @@ export class PostgresLedgerStore {
         [actorUid, subAgentUid, JSON.stringify({ from: previous, to: rate, agencyId: m.rows[0].agency_id || null, ownerUid: m.rows[0].parent_agent_uid || null })]
       );
       return { membership: { id: subAgentUid, uid: subAgentUid, commissionPercent: rate }, previousCommissionPercent: previous };
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Agency invites (migration 051)
+  //
+  // The shape is the same in both stores: an offer row with a state, decided by the invitee in an
+  // account they can sign in to, and a membership written at accept time. Nothing here mints a uid.
+  // -------------------------------------------------------------------------------------------
+
+  /** Every open invite this account holds that is past its expiry becomes EXPIRED, in one statement. */
+  async _expireStaleInvitesTx(c, inviterUid) {
+    await c.query(
+      `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+        WHERE inviter_uid = $1 AND state = 'PENDING' AND expires_at <= to_timestamp($2::double precision/1000)`,
+      [inviterUid, this.now()]
+    );
+  }
+
+  /**
+   * Offer a real account a place under this agency. No uid is created, and no user row: the person is
+   * not a user yet, and the only thing stored about them is the contact the offer has to reach.
+   */
+  async createSubAgentInvite({ agentUid, inviteePhone = '', inviteeEmail = '', commissionPercent = null }) {
+    return this._withTx(async (c) => {
+      const { user } = await this._ensureUserTx(c, { uid: agentUid });
+      if (!user.isAgent && resolveAdminRoleSync(user.adminRole) === 'NONE') {
+        throw new CallEngineError('AGENT_REQUIRED', 'هذه الميزة مخصصة للوكلاء المعتمدين فقط', 403);
+      }
+      const contact = normalizeInviteContact({ inviteePhone, inviteeEmail });
+      const rate = normalizeInviteRate(
+        commissionPercent === null || commissionPercent === undefined ? user.agentCommissionPercent : commissionPercent
+      );
+      // The rate is a money term of this agency's book, so the ceiling is this agency's, checked where
+      // the offer is made rather than discovered at accept time.
+      const { maxHostRate, ceiling } = await this._agentRateCeilingForPrimaryTx(c, agentUid);
+      if (rate > ceiling) {
+        throw new CallEngineError('AGENT_RATE_EXCEEDS_HOST_CEILING',
+          `نسبة الوكيل ${rate}% تتجاوز الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%، فتُقتطع بلا إشعار.`,
+          409, { agentCommissionPercent: rate, maxHostRate, ceiling });
+      }
+      const selfPhone = normalizeInvitePhone(user.phoneNumber);
+      const selfEmail = normalizeInviteEmail(user.email);
+      if ((contact.phone && contact.phone === selfPhone) || (contact.email && contact.email === selfEmail)) {
+        throw new CallEngineError('SUB_AGENT_SELF_INVITE', 'لا يمكنك دعوة حسابك إلى وكالتك', 400);
+      }
+      // The stale ones are closed first, so the duplicate check below reads the state the inviter's
+      // screen will show rather than a PENDING row that is already past its date.
+      await this._expireStaleInvitesTx(c, agentUid);
+      const open = await c.query(
+        `SELECT invitee_phone, invitee_email FROM agency_invites WHERE inviter_uid = $1 AND state = 'PENDING'`,
+        [agentUid]
+      );
+      const duplicate = open.rows.some((r) =>
+        (contact.phone && r.invitee_phone === contact.phone)
+        || (contact.email && String(r.invitee_email || '').toLowerCase() === contact.email));
+      if (duplicate) {
+        throw new CallEngineError('SUB_AGENT_INVITE_DUPLICATE', 'هناك دعوة معلّقة لهذا الشخص بالفعل', 409);
+      }
+      if (open.rowCount >= MAX_OPEN_AGENCY_INVITES) {
+        throw new CallEngineError('SUB_AGENT_INVITE_LIMIT',
+          `لا يمكن أن يكون لديك أكثر من ${MAX_OPEN_AGENCY_INVITES} دعوة معلّقة في وقت واحد`, 429,
+          { limit: MAX_OPEN_AGENCY_INVITES });
+      }
+      const agencyId = user.agencyId || `ag_${agentUid.slice(0, 8)}`;
+      // The agency row the membership will point at exists before the offer does, so accepting it
+      // cannot fail on a missing agency.
+      await c.query(
+        `INSERT INTO agencies (id, owner_uid, name, country, commission_percent)
+         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
+        [agencyId, agentUid, user.agencyName || `وكالة ${user.displayName}`, user.country || '', user.agentCommissionPercent || 20]
+      );
+      const id = `agin_${crypto.randomUUID()}`;
+      const expiresAtMs = this.now() + resolveAgencyInviteTtlMs(this.env);
+      let inserted;
+      try {
+        inserted = await c.query(
+          `INSERT INTO agency_invites
+             (id, agency_id, inviter_uid, invitee_phone, invitee_email, commission_percent, state, created_at, expires_at)
+           VALUES ($1,$2,$3,$4,$5,$6,'PENDING', NOW(), to_timestamp($7::double precision/1000))
+           RETURNING *`,
+          [id, agencyId, agentUid, contact.phone, contact.email, rate, expiresAtMs]
+        );
+      } catch (err) {
+        // The partial unique index is what holds when two creates race past the duplicate read above.
+        if (err && err.code === '23505') {
+          throw new CallEngineError('SUB_AGENT_INVITE_DUPLICATE', 'هناك دعوة معلّقة لهذا الشخص بالفعل', 409);
+        }
+        throw err;
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SUB_AGENT_INVITED',$2,$3)`,
+        // The contact is not copied into the audit row: it is the one piece of somebody else's
+        // personal data this flow holds, and a second copy in a log is a second place to delete it.
+        [agentUid, id, JSON.stringify({ agencyId, commissionPercent: rate, expiresAtMs })]
+      );
+      return {
+        invite: publicAgencyInvite(this._mapAgencyInviteRow(inserted.rows[0])),
+        openInvitesCount: open.rowCount + 1
+      };
+    });
+  }
+
+  /** The invites this account has sent, newest first. The primary's view of their pending offers. */
+  async listSubAgentInvites({ agentUid }) {
+    return this._withTx(async (c) => {
+      await this._expireStaleInvitesTx(c, agentUid);
+      const rows = await c.query(
+        `SELECT * FROM agency_invites WHERE inviter_uid = $1 ORDER BY created_at DESC`,
+        [agentUid]
+      );
+      const invites = rows.rows.map((r) => publicAgencyInvite(this._mapAgencyInviteRow(r)));
+      return { invites, pendingCount: invites.filter((i) => i.state === 'PENDING').length };
+    });
+  }
+
+  /**
+   * The invites addressed to this account, which is what the invitee's screen lists.
+   *
+   * Matched on a contact the account has verified. An invite sent to a number the account has not
+   * proved it owns is not shown, because showing it is the same claim the accept route refuses.
+   */
+  async listMySubAgentInvites({ uid }) {
+    return this._withTx(async (c) => {
+      const row = await c.query(
+        `SELECT phone_number, phone_verified, email, email_verified, deleted_at FROM users WHERE uid = $1`,
+        [uid]
+      );
+      if (row.rowCount === 0 || row.rows[0].deleted_at) return { invites: [] };
+      const ownPhone = row.rows[0].phone_verified ? normalizeInvitePhone(row.rows[0].phone_number) : '';
+      const ownEmail = row.rows[0].email_verified ? normalizeInviteEmail(row.rows[0].email) : '';
+      if (!ownPhone && !ownEmail) return { invites: [] };
+      await c.query(
+        `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+          WHERE state = 'PENDING' AND expires_at <= to_timestamp($1::double precision/1000)
+            AND (($2 <> '' AND invitee_phone = $2) OR ($3 <> '' AND invitee_email = $3))`,
+        [this.now(), ownPhone, ownEmail]
+      );
+      const rows = await c.query(
+        `SELECT i.*, a.name AS agency_name, u.display_name AS inviter_name
+           FROM agency_invites i
+           LEFT JOIN agencies a ON a.id = i.agency_id
+           LEFT JOIN users u ON u.uid = i.inviter_uid
+          WHERE i.state = 'PENDING'
+            AND ((i.invitee_phone <> '' AND i.invitee_phone = $1) OR (i.invitee_email <> '' AND i.invitee_email = $2))
+          ORDER BY i.created_at DESC`,
+        [ownPhone, ownEmail]
+      );
+      return {
+        invites: rows.rows.map((r) => ({
+          ...publicAgencyInvite(this._mapAgencyInviteRow(r)),
+          // Who is asking. The invitee has to be able to tell an agency they know from one they do
+          // not before they bind their earnings to it.
+          invitingAgencyName: r.agency_name || '',
+          inviterName: r.inviter_name || ''
+        }))
+      };
+    });
+  }
+
+  /**
+   * Accept an offer: this is the only place a sub-agent membership is written for a real account.
+   *
+   * The checks are the ones the offer cannot make for itself: that the account is the one the offer
+   * was addressed to, that it is not already somebody's, that it is an adult (the same gate every
+   * earning account passes), and that the rate offered is still inside this agency's ceiling.
+   */
+  async acceptSubAgentInvite({ inviteId, uid }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
+    return this._withTx(async (c) => {
+      // FOR UPDATE: two accepts of the same invite must not both read PENDING and both write a row.
+      const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
+      if (found.rowCount === 0) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      const invite = this._mapAgencyInviteRow(found.rows[0]);
+      await this._expireInviteIfStaleTx(c, invite);
+      if (invite.state === 'EXPIRED') {
+        throw new CallEngineError('SUB_AGENT_INVITE_EXPIRED', 'انتهت صلاحية هذه الدعوة، اطلب دعوة جديدة', 410,
+          { expiresAtMs: invite.expiresAtMs });
+      }
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للقبول', 409,
+          { state: invite.state });
+      }
+      const user = this._mapUser(await requireUserRowTx(c, uid));
+      // A minted uid is an attribution record, not an account: it cannot be the thing that accepts.
+      // Checked before the age gate, because "this is not an account" is the true reason and an age
+      // refusal would send the reader looking at the wrong thing.
+      if (isLegacyMintedUid(uid)) {
+        throw new CallEngineError('SUB_AGENT_LEGACY_NOT_AN_ACCOUNT',
+          'هذا المعرّف سجل إسناد قديم ولا يمثل حساباً', 409);
+      }
+      // Anyone who earns passes this gate, and it is the predicate assertUserCanOperate applies - not a
+      // second standard written for sub-agents.
+      assertAdultVerified(user);
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      const addressed = (invite.inviteePhone && invite.inviteePhone === ownPhone)
+        || (invite.inviteeEmail && invite.inviteeEmail === ownEmail);
+      if (!addressed) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_ADDRESSED',
+          'هذه الدعوة ليست لحسابك، أو لم توثّق الرقم أو البريد الذي أُرسلت إليه', 403);
+      }
+      if (invite.inviterUid === uid) {
+        throw new CallEngineError('SUB_AGENT_SELF_INVITE', 'لا يمكنك دعوة حسابك إلى وكالتك', 400);
+      }
+      const existing = await c.query(
+        `SELECT uid, parent_agent_uid, role FROM agency_memberships WHERE uid = $1`,
+        [uid]
+      );
+      if (existing.rowCount > 0) {
+        const row = existing.rows[0];
+        if (row.parent_agent_uid) {
+          throw new CallEngineError('SUB_AGENT_ALREADY_PARENTED',
+            'هذا الحساب تابع لوكيل بالفعل، ولا يمكن نقله بدعوة', 409,
+            { parentAgentUid: row.parent_agent_uid });
+        }
+        throw new CallEngineError('SUB_AGENT_ALREADY_AN_AGENT',
+          'هذا الحساب وكيل بنفسه، ولا يمكن أن يصبح وكيلاً فرعياً', 409, { role: row.role || null });
+      }
+      // The ceiling can move between the offer and the acceptance (a host rate changes, the platform
+      // floor changes). Paying the offered rate would clip it silently, so the accept is refused
+      // instead and the primary re-offers at a rate the split will actually pay.
+      const { maxHostRate, ceiling } = await this._agentRateCeilingForPrimaryTx(c, invite.inviterUid);
+      if (invite.commissionPercent > ceiling) {
+        throw new CallEngineError('SUB_AGENT_INVITE_RATE_TOO_HIGH',
+          `النسبة المعروضة ${invite.commissionPercent}% تجاوزت الحد ${ceiling}% لمضيف بنسبة ${maxHostRate}%`, 409,
+          { commissionPercent: invite.commissionPercent, maxHostRate, ceiling });
+      }
+      const inviter = await c.query(
+        `SELECT display_name, country, agency_name, agent_commission_percent FROM users WHERE uid = $1`,
+        [invite.inviterUid]
+      );
+      const inviterRow = inviter.rows[0] || {};
+      await c.query(
+        `INSERT INTO agencies (id, owner_uid, name, country, commission_percent)
+         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
+        [invite.agencyId, invite.inviterUid, inviterRow.agency_name || `وكالة ${inviterRow.display_name || ''}`,
+          inviterRow.country || '', inviterRow.agent_commission_percent || 20]
+      );
+      const inserted = await c.query(
+        `INSERT INTO agency_memberships (uid, agency_id, role, parent_agent_uid, commission_percent)
+         VALUES ($1,$2,'SUB_AGENT',$3,$4)
+         ON CONFLICT (uid) DO NOTHING`,
+        [uid, invite.agencyId, invite.inviterUid, invite.commissionPercent]
+      );
+      if (!inserted.rowCount) {
+        throw new CallEngineError('SUB_AGENT_ALREADY_PARENTED',
+          'هذا الحساب تابع لوكيل بالفعل، ولا يمكن نقله بدعوة', 409);
+      }
+      const decided = await c.query(
+        `UPDATE agency_invites SET state = 'ACCEPTED', decided_at = NOW(), accepted_uid = $2
+          WHERE id = $1 AND state = 'PENDING' RETURNING *`,
+        [invite.id, uid]
+      );
+      if (!decided.rowCount) {
+        // Lost the race to another accept of the same invite; the membership above rolls back with it.
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للقبول', 409,
+          { state: 'DECIDED' });
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SUB_AGENT_INVITE_ACCEPTED',$2,$3)`,
+        [uid, invite.id, JSON.stringify({ inviterUid: invite.inviterUid, agencyId: invite.agencyId, commissionPercent: invite.commissionPercent })]
+      );
+      return {
+        invite: publicAgencyInvite(this._mapAgencyInviteRow(decided.rows[0])),
+        membership: {
+          id: uid,
+          uid,
+          name: user.displayName || '',
+          country: user.country || '',
+          agencyId: invite.agencyId,
+          parentAgentUid: invite.inviterUid,
+          commissionPercent: invite.commissionPercent,
+          hostsCount: null,
+          monthlyRevenueCoins: null,
+          agentCommissionEarned: null,
+          legacyMinted: false,
+          status: 'نشط'
+        }
+      };
+    });
+  }
+
+  /** Refuse an offer. Only the account it was addressed to may, and only while it stands. */
+  async declineSubAgentInvite({ inviteId, uid }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
+    return this._withTx(async (c) => {
+      const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
+      if (found.rowCount === 0) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      const invite = this._mapAgencyInviteRow(found.rows[0]);
+      await this._expireInviteIfStaleTx(c, invite);
+      if (invite.state === 'EXPIRED') {
+        throw new CallEngineError('SUB_AGENT_INVITE_EXPIRED', 'انتهت صلاحية هذه الدعوة', 410);
+      }
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للرفض', 409,
+          { state: invite.state });
+      }
+      const user = this._mapUser(await requireUserRowTx(c, uid));
+      const ownPhone = user.phoneVerified ? normalizeInvitePhone(user.phoneNumber) : '';
+      const ownEmail = user.emailVerified ? normalizeInviteEmail(user.email) : '';
+      const addressed = (invite.inviteePhone && invite.inviteePhone === ownPhone)
+        || (invite.inviteeEmail && invite.inviteeEmail === ownEmail);
+      if (!addressed) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_ADDRESSED', 'هذه الدعوة ليست لحسابك', 403);
+      }
+      const decided = await c.query(
+        `UPDATE agency_invites SET state = 'DECLINED', decided_at = NOW()
+          WHERE id = $1 AND state = 'PENDING' RETURNING *`,
+        [invite.id]
+      );
+      if (!decided.rowCount) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للرفض', 409,
+          { state: 'DECIDED' });
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SUB_AGENT_INVITE_DECLINED',$2,$3)`,
+        [uid, invite.id, JSON.stringify({ inviterUid: invite.inviterUid })]
+      );
+      return { invite: publicAgencyInvite(this._mapAgencyInviteRow(decided.rows[0])) };
+    });
+  }
+
+  /** Withdraw an offer. The agency that made it, or a platform admin. */
+  async cancelSubAgentInvite({ inviteId, actorUid, isAdmin = false }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
+    return this._withTx(async (c) => {
+      const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
+      if (found.rowCount === 0) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_FOUND', 'الدعوة غير موجودة', 404);
+      }
+      const invite = this._mapAgencyInviteRow(found.rows[0]);
+      if (!isAdmin && invite.inviterUid !== actorUid) {
+        throw new CallEngineError('NOT_AGENCY_OWNER', 'سحب الدعوة متاح للوكيل الذي أرسلها أو الإدارة فقط', 403);
+      }
+      await this._expireInviteIfStaleTx(c, invite);
+      if (invite.state !== 'PENDING') {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للسحب', 409,
+          { state: invite.state });
+      }
+      const decided = await c.query(
+        `UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
+          WHERE id = $1 AND state = 'PENDING' RETURNING *`,
+        [invite.id]
+      );
+      if (!decided.rowCount) {
+        throw new CallEngineError('SUB_AGENT_INVITE_NOT_PENDING', 'لم تعد هذه الدعوة قابلة للسحب', 409,
+          { state: 'DECIDED' });
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'SUB_AGENT_INVITE_CANCELLED',$2,$3)`,
+        [actorUid, invite.id, JSON.stringify({ inviterUid: invite.inviterUid })]
+      );
+      return { invite: publicAgencyInvite(this._mapAgencyInviteRow(decided.rows[0])) };
     });
   }
 

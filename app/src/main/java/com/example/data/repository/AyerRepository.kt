@@ -78,7 +78,8 @@ import com.example.data.remote.MissionRewardRequestDto
 import com.example.data.remote.ModerationReportDto
 import com.example.data.remote.ModerationSampleDto
 import com.example.data.remote.PayoutRequestDto
-import com.example.data.remote.RecruitSubAgentRequestDto
+import com.example.data.remote.AgencyInviteDto
+import com.example.data.remote.CreateAgencyInviteRequestDto
 import com.example.data.remote.ResolveReportRequestDto
 import com.example.data.remote.ReviewAgeRequestDto
 import com.example.data.remote.ReviewHostApplicationRequestDto
@@ -370,6 +371,14 @@ open class AyerRepository(
 
     private val _subAgents = MutableStateFlow<List<SubAgentItem>>(emptyList())
     val subAgents = _subAgents.asStateFlow()
+
+    /** The offers this account has sent, which is the primary's pending-invite list. */
+    private val _agencyInvites = MutableStateFlow<List<AgencyInviteDto>>(emptyList())
+    val agencyInvites = _agencyInvites.asStateFlow()
+
+    /** The offers addressed to this account's verified contact: the invitee's own list. */
+    private val _myAgencyInvites = MutableStateFlow<List<AgencyInviteDto>>(emptyList())
+    val myAgencyInvites = _myAgencyInvites.asStateFlow()
 
     private val _myPayouts = MutableStateFlow<List<PayoutRequestDto>>(emptyList())
     val myPayouts = _myPayouts.asStateFlow()
@@ -2053,32 +2062,139 @@ open class AyerRepository(
         }
     }
 
-    suspend fun recruitSubAgentResult(name: String, country: String): Result<AppNotification> {
-        if (!_featureFlags.value.agenciesEnabled) {
-            return Result.failure(AyerError(R.string.err_subagents_paused))
-        }
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_agency_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.recruitSubAgent(
-                bearer,
-                RecruitSubAgentRequestDto(subAgentName = name.trim(), country = country.trim())
-            )
-            if (res.isSuccessful && res.body() != null) {
-                refreshAgencyDashboard()
-                val notif = AppNotification(
-                    title = "إضافة وكيل فرعي للشبكة 👥",
-                    message = "تم تسجيل الوكيل '${name.trim()}' تحت وكالتك في السجل الرسمي.",
-                    type = NotificationType.NEW_REFERRAL,
-                    senderName = name.trim()
-                )
-                val id = notificationDao.insertNotification(notif)
-                Result.success(notif.copy(id = id))
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subagent_add_failed) }))
+    /**
+     * The gate every agency-invite call passes before it reaches the server: the feature flag, a
+     * configured backend and a signed-in account.
+     *
+     * One place rather than six, because six copies of a guard is six chances for one of them to
+     * report the wrong reason. The `when` is deliberate: detekt's ReturnCount limit is two, and a
+     * chain of early returns here would be the rule's exception rather than its point.
+     */
+    private suspend fun <T> agencyInviteCall(block: suspend (BackendPlatformApi, String) -> Result<T>): Result<T> {
+        val api = platformApi
+        val bearer = getBearerHeader()
+        return when {
+            !_featureFlags.value.agenciesEnabled -> Result.failure(AyerError(R.string.err_subagents_paused))
+            api == null -> Result.failure(AyerError(R.string.err_agency_server_unavailable))
+            bearer == null -> Result.failure(AyerError(R.string.err_login_required))
+            else -> try {
+                block(api, bearer)
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
-        } catch (t: Throwable) {
-            Result.failure(t)
+        }
+    }
+
+    /**
+     * Offer a real account a place under this agency.
+     *
+     * There is no uid here on purpose: the server creates no account and invents none. The invitee
+     * signs up, proves the contact this offer was addressed to, and accepts in their own account -
+     * which is what makes the commission land somewhere a person can actually withdraw it from.
+     */
+    suspend fun inviteSubAgent(
+        phone: String,
+        email: String = "",
+        commissionPercent: Int? = null
+    ): Result<AgencyInviteDto> = agencyInviteCall { api, bearer ->
+        val res = api.createAgencyInvite(
+            bearer,
+            CreateAgencyInviteRequestDto(
+                inviteePhone = phone.trim(),
+                inviteeEmail = email.trim(),
+                commissionPercent = commissionPercent
+            )
+        )
+        if (res.isSuccessful && res.body() != null) {
+            refreshAgencyDashboard()
+            loadAgencyInvites()
+            Result.success(res.body()!!.invite)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_subagent_add_failed) }
+                )
+            )
+        }
+    }
+
+    suspend fun loadAgencyInvites(): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.getAgencyInvites(bearer)
+        if (res.isSuccessful && res.body() != null) {
+            _agencyInvites.value = res.body()!!.invites
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }
+                )
+            )
+        }
+    }
+
+    suspend fun loadMyAgencyInvites(): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.getMyAgencyInvites(bearer)
+        if (res.isSuccessful && res.body() != null) {
+            _myAgencyInvites.value = res.body()!!.invites
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_agency_data_failed) }
+                )
+            )
+        }
+    }
+
+    /**
+     * Accept an offer addressed to this account.
+     *
+     * The server checks the contact, the age gate and this agency's rate ceiling, and writes the
+     * membership against this account. The refresh after the call is what puts the new sub-agent on
+     * the primary's list, because the row did not exist before this moment.
+     */
+    suspend fun acceptAgencyInvite(inviteId: String): Result<AgencyInviteDto> = agencyInviteCall { api, bearer ->
+        val res = api.acceptAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful && res.body() != null) {
+            loadMyAgencyInvites()
+            refreshAgencyDashboard()
+            refreshWalletFromBackend()
+            Result.success(res.body()!!.invite)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_accept_failed) }
+                )
+            )
+        }
+    }
+
+    suspend fun declineAgencyInvite(inviteId: String): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.declineAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful) {
+            loadMyAgencyInvites()
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_decline_failed) }
+                )
+            )
+        }
+    }
+
+    suspend fun cancelAgencyInvite(inviteId: String): Result<Unit> = agencyInviteCall { api, bearer ->
+        val res = api.cancelAgencyInvite(bearer, inviteId)
+        if (res.isSuccessful) {
+            loadAgencyInvites()
+            refreshAgencyDashboard()
+            Result.success(Unit)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.vm_invite_cancel_failed) }
+                )
+            )
         }
     }
 

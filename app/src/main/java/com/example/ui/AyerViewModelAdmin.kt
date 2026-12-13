@@ -233,21 +233,84 @@ internal fun AyerViewModel.saveGiftCatalogFromAdmin(gifts: List<com.example.data
     }
 }
 
-internal fun AyerViewModel.recruitNewSubAgent(name: String, country: String) {
+/**
+ * Offer a real account a place under this agency.
+ *
+ * The dialog collects the contact the invite has to reach, not a name: the person is not a user yet,
+ * and the only thing stored about them is what delivering the offer needs. The account is created by
+ * them, in their own sign-up, and the membership is written when they accept there.
+ */
+internal fun AyerViewModel.inviteSubAgent(phone: String, email: String = "") {
     if (!featureFlags.value.agenciesEnabled) {
         _uiNotice.value = msg(R.string.vm_subagents_paused)
         return
     }
     viewModelScope.launch {
-        repository.recruitSubAgentResult(name, country)
-            // No `!!`: a success that carries nothing used to crash here instead of reporting.
-            .onSuccess { notif ->
-                _activeInAppNotification.value = notif
-                _uiNotice.value = msg(R.string.vm_subagent_registered, name)
+        repository.inviteSubAgent(phone, email)
+            .onSuccess { invite ->
+                _uiNotice.value = msg(R.string.vm_subagent_invited, invite.inviteePhone.ifBlank { invite.inviteeEmail })
+                loadAgencyInvites()
             }
             .onFailure { err ->
                 _uiNotice.value = noticeFor(err, R.string.vm_sub_agent_add_failed)
             }
+    }
+}
+
+internal fun AyerViewModel.loadAgencyInvites() {
+    if (!featureFlags.value.agenciesEnabled) return
+    viewModelScope.launch {
+        repository.loadAgencyInvites()
+    }
+}
+
+internal fun AyerViewModel.loadMyAgencyInvites() {
+    if (!featureFlags.value.agenciesEnabled) return
+    viewModelScope.launch {
+        repository.loadMyAgencyInvites()
+    }
+}
+
+/** Accepting is what binds this account: the membership is written on the server at this moment. */
+internal fun AyerViewModel.acceptAgencyInvite(inviteId: String) {
+    if (!featureFlags.value.agenciesEnabled) {
+        _uiNotice.value = msg(R.string.vm_subagents_paused)
+        return
+    }
+    viewModelScope.launch {
+        repository.acceptAgencyInvite(inviteId)
+            .onSuccess {
+                _uiNotice.value = msg(R.string.vm_invite_accepted)
+                refreshAgencyDashboard()
+            }
+            .onFailure { err -> _uiNotice.value = noticeFor(err, R.string.vm_invite_accept_failed) }
+    }
+}
+
+internal fun AyerViewModel.declineAgencyInvite(inviteId: String) {
+    if (!featureFlags.value.agenciesEnabled) {
+        _uiNotice.value = msg(R.string.vm_subagents_paused)
+        return
+    }
+    viewModelScope.launch {
+        repository.declineAgencyInvite(inviteId)
+            .onSuccess { _uiNotice.value = msg(R.string.vm_invite_declined) }
+            .onFailure { err -> _uiNotice.value = noticeFor(err, R.string.vm_invite_decline_failed) }
+    }
+}
+
+internal fun AyerViewModel.cancelAgencyInvite(inviteId: String) {
+    if (!featureFlags.value.agenciesEnabled) {
+        _uiNotice.value = msg(R.string.vm_subagents_paused)
+        return
+    }
+    viewModelScope.launch {
+        repository.cancelAgencyInvite(inviteId)
+            .onSuccess {
+                _uiNotice.value = msg(R.string.vm_invite_cancelled)
+                loadAgencyInvites()
+            }
+            .onFailure { err -> _uiNotice.value = noticeFor(err, R.string.vm_invite_cancel_failed) }
     }
 }
 

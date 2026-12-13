@@ -85,12 +85,18 @@ import com.example.data.model.SubAgentItem
 import com.example.data.model.UserProfile
 import com.example.data.model.effectiveAdminRole
 import com.example.data.model.hasAnyAdminPrivilege
+import com.example.data.remote.AgencyInviteDto
 import com.example.ui.AyerViewModel
+import com.example.ui.acceptAgencyInvite
 import com.example.ui.addAgencyStreamFromAdmin
+import com.example.ui.cancelAgencyInvite
 import com.example.ui.cancelPayout
 import com.example.ui.components.NotificationBellButton
 import com.example.ui.components.NotificationItemCard
-import com.example.ui.recruitNewSubAgent
+import com.example.ui.declineAgencyInvite
+import com.example.ui.inviteSubAgent
+import com.example.ui.loadAgencyInvites
+import com.example.ui.loadMyAgencyInvites
 import com.example.ui.requestBankPayout
 import com.example.ui.text.AppCopyKeys
 import com.example.ui.text.appCopy
@@ -148,8 +154,8 @@ fun AgenciesScreen(
     val showBankPayoutModalState = remember { mutableStateOf(false) }
     var showBankPayoutModal by showBankPayoutModalState
     var referralCopied by remember { mutableStateOf(false) }
-    var newAgentName by remember { mutableStateOf("") }
-    var newAgentCountry by remember { mutableStateOf("المملكة العربية السعودية") }
+    var newInvitePhone by remember { mutableStateOf("") }
+    var newInviteEmail by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     // The modal writes the platform's economy config (PUT /api/admin/economy/config), so its slider
     // has to open on the rate that config holds. It was seeded from the signed-in user's own
@@ -177,6 +183,8 @@ fun AgenciesScreen(
 
     LaunchedEffect(Unit) {
         viewModel.refreshAgencyDashboard()
+        viewModel.loadAgencyInvites()
+        viewModel.loadMyAgencyInvites()
         // The withdrawable figure comes from the wallet summary, and availability changes with the
         // clock alone as earnings age out of the settlement hold. Refreshing only the dashboard left
         // a stale number gating the payout form: stale high is refused by the server, stale low
@@ -185,6 +193,10 @@ fun AgenciesScreen(
     }
 
     val subAgentsList by viewModel.subAgentsList.collectAsStateWithLifecycle()
+    // The offers this agency has sent, and the offers addressed to this account. The second list is
+    // the screen an invitee accepts from: nothing binds them until they press accept here.
+    val agencyInvites by viewModel.repository.agencyInvites.collectAsStateWithLifecycle()
+    val myAgencyInvites by viewModel.repository.myAgencyInvites.collectAsStateWithLifecycle()
     val myPayouts by viewModel.myPayouts.collectAsStateWithLifecycle()
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
@@ -561,7 +573,52 @@ fun AgenciesScreen(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
+        // The offers addressed to this account, above everything else: an invitee opening the screen
+        // has one question, and the answer is a decision they make in their own account.
+        if (myAgencyInvites.isNotEmpty()) {
+            item {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    Text(
+                        text = stringResource(R.string.agency_my_invites_title),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AyerCyan,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    myAgencyInvites.forEach { invite ->
+                        AgencyMyInviteCard(
+                            invite = invite,
+                            onAccept = { viewModel.acceptAgencyInvite(invite.id) },
+                            onDecline = { viewModel.declineAgencyInvite(invite.id) }
+                        )
+                    }
+                }
+            }
+        }
+
         if (selectedTab == 0) {
+            // The offers still standing, before the sub-agents they will become: a primary waiting on
+            // an answer needs to see what it is waiting on, and to be able to withdraw it.
+            val pendingInvites = agencyInvites.filter { it.state == "PENDING" }
+            if (pendingInvites.isNotEmpty()) {
+                item {
+                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.agency_pending_invites_title, pendingInvites.size),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AyerGold,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                        pendingInvites.forEach { invite ->
+                            AgencyPendingInviteRow(
+                                invite = invite,
+                                onCancel = { viewModel.cancelAgencyInvite(invite.id) }
+                            )
+                        }
+                    }
+                }
+            }
             agenciesSubAgentsTab(
                 subAgentsList,
                 onEditRate = { editingSubAgent = it },
@@ -724,35 +781,37 @@ fun AgenciesScreen(
                         color = Color.LightGray
                     )
                     Spacer(modifier = Modifier.height(14.dp))
+                    // The contact the invite has to reach, and nothing else. No name: the person is not
+                    // a user yet, and the account is theirs to create and accept from.
                     OutlinedTextField(
-                        value = newAgentName,
-                        onValueChange = { newAgentName = it },
-                        label = { Text(stringResource(R.string.agency_name_label)) },
-                        placeholder = { Text(stringResource(R.string.agency_name_placeholder)) },
-                        modifier = Modifier.fillMaxWidth().testTag("input_agent_name"),
+                        value = newInvitePhone,
+                        onValueChange = { newInvitePhone = it },
+                        label = { Text(stringResource(R.string.agency_invite_phone_label)) },
+                        placeholder = { Text(stringResource(R.string.agency_invite_phone_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("input_invite_phone"),
                         singleLine = true
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
-                        value = newAgentCountry,
-                        onValueChange = { newAgentCountry = it },
-                        label = { Text(stringResource(R.string.agency_country_label)) },
-                        placeholder = { Text(stringResource(R.string.agency_country_placeholder)) },
-                        modifier = Modifier.fillMaxWidth(),
+                        value = newInviteEmail,
+                        onValueChange = { newInviteEmail = it },
+                        label = { Text(stringResource(R.string.agency_invite_email_label)) },
+                        placeholder = { Text(stringResource(R.string.agency_invite_email_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().testTag("input_invite_email"),
                         singleLine = true
                     )
                 }
             },
             confirmButton = {
-                val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
-                    ?: stringResource(R.string.agency_err_min_unknown)
-                val errInsufficient = stringResource(R.string.agency_err_insufficient)
-                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
-                        if (newAgentName.isNotBlank()) {
-                            viewModel.recruitNewSubAgent(newAgentName, newAgentCountry)
-                            newAgentName = ""
+                        // One contact is enough; the server refuses an offer addressed to neither.
+                        if (newInvitePhone.isNotBlank() || newInviteEmail.isNotBlank()) {
+                            viewModel.inviteSubAgent(newInvitePhone, newInviteEmail)
+                            newInvitePhone = ""
+                            newInviteEmail = ""
                             showInviteDialog = false
                         }
                     },
@@ -1359,4 +1418,101 @@ internal const val AGENT_COMMISSION_CAP = 50
 internal fun agentCommissionCeiling(hostPercent: Int, minPlatformPercent: Int): Int {
     val roomForTheAgent = 100 - minPlatformPercent - hostPercent
     return roomForTheAgent.coerceIn(AGENT_COMMISSION_FLOOR, AGENT_COMMISSION_CAP)
+}
+
+/**
+ * One offer addressed to this account: the card an invitee decides from.
+ *
+ * Accepting is the moment the membership is written, on the server, against this account - which is
+ * the whole point of the invite. Nothing is bound until the button is pressed, so the card states the
+ * terms it is offering first and only then offers the decision.
+ */
+@Composable
+private fun AgencyMyInviteCard(
+    invite: AgencyInviteDto,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .testTag("my_invite_${invite.id}"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AyerSurfaceElevated),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AyerCyan.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(
+                    R.string.agency_invite_from_agency,
+                    invite.invitingAgencyName.ifBlank { invite.inviterName }
+                ),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.agency_invite_rate_line, invite.commissionPercent ?: 0),
+                fontSize = 12.sp,
+                color = AyerGold
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onAccept,
+                    colors = ButtonDefaults.buttonColors(containerColor = AyerPrimary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("accept_invite_${invite.id}")
+                ) {
+                    Text(stringResource(R.string.agency_invite_accept), fontSize = 12.sp, color = Color.White)
+                }
+                TextButton(
+                    onClick = onDecline,
+                    modifier = Modifier.testTag("decline_invite_${invite.id}")
+                ) {
+                    Text(stringResource(R.string.agency_invite_decline), fontSize = 12.sp, color = Color.Gray)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One offer this agency is waiting on. It shows the contact the offer went to, because that is the
+ * only thing that tells a primary which person has not answered, and the one action that matters:
+ * withdrawing it.
+ */
+@Composable
+private fun AgencyPendingInviteRow(
+    invite: AgencyInviteDto,
+    onCancel: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .testTag("pending_invite_${invite.id}"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = invite.inviteePhone.ifBlank { invite.inviteeEmail },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+            Text(
+                text = stringResource(R.string.agency_invite_rate_line, invite.commissionPercent ?: 0),
+                fontSize = 11.sp,
+                color = Color.LightGray
+            )
+        }
+        TextButton(onClick = onCancel, modifier = Modifier.testTag("cancel_invite_${invite.id}")) {
+            Text(stringResource(R.string.agency_invite_cancel), fontSize = 11.sp, color = AyerGold)
+        }
+    }
 }

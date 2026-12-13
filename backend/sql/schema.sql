@@ -246,6 +246,41 @@ CREATE TABLE IF NOT EXISTS agency_memberships (
     joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- A sub-agent is invited as a real account, not minted as a uid (migration 051). The membership above
+-- is written when the invitee accepts, against the account they signed up for and verified.
+CREATE TABLE IF NOT EXISTS agency_invites (
+    id TEXT PRIMARY KEY,
+    agency_id TEXT NOT NULL,
+    inviter_uid TEXT NOT NULL,
+    invitee_phone TEXT NOT NULL DEFAULT '',
+    invitee_email TEXT NOT NULL DEFAULT '',
+    commission_percent INT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'PENDING'
+      CHECK (state IN ('PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'CANCELLED')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    decided_at TIMESTAMPTZ,
+    accepted_uid TEXT,
+    CONSTRAINT agency_invites_has_a_contact CHECK (invitee_phone <> '' OR invitee_email <> ''),
+    CONSTRAINT agency_invites_rate_range CHECK (commission_percent BETWEEN 0 AND 100),
+    CONSTRAINT agency_invites_decision_consistent CHECK (
+      (state = 'PENDING' AND decided_at IS NULL AND accepted_uid IS NULL)
+      OR (state = 'ACCEPTED' AND decided_at IS NOT NULL AND accepted_uid IS NOT NULL)
+      OR (state IN ('DECLINED', 'EXPIRED', 'CANCELLED') AND decided_at IS NOT NULL AND accepted_uid IS NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS agency_invites_one_pending_per_person
+  ON agency_invites (inviter_uid, lower(invitee_phone), lower(invitee_email))
+  WHERE state = 'PENDING';
+
+CREATE INDEX IF NOT EXISTS agency_invites_pending_by_phone
+  ON agency_invites (lower(invitee_phone)) WHERE state = 'PENDING';
+CREATE INDEX IF NOT EXISTS agency_invites_pending_by_email
+  ON agency_invites (lower(invitee_email)) WHERE state = 'PENDING';
+CREATE INDEX IF NOT EXISTS agency_invites_by_inviter
+  ON agency_invites (inviter_uid, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS payout_requests (
     id TEXT PRIMARY KEY,
     -- Nullable with ON DELETE SET NULL since migration 050: the row is a financial record and is
