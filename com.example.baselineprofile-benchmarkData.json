@@ -1,0 +1,191 @@
+{
+    "context": {
+        "build": {
+            "brand": "Android",
+            "device": "emu64x",
+            "fingerprint": "Android/sdk_phone64_x86_64/emu64x:14/UE1A.230829.036.A1/11228894:userdebug/test-keys",
+            "id": "UE1A.230829.036.A1",
+            "model": "Android SDK built for x86_64",
+            "type": "userdebug",
+            "version": {
+                "codename": "REL",
+                "sdk": 34
+            }
+        },
+        "cpuCoreCount": 2,
+        "cpuLocked": false,
+        "cpuMaxFreqHz": 2000,
+        "memTotalBytes": 2595381248,
+        "sustainedPerformanceModeEnabled": false,
+        "artMainlineVersion": 342090000,
+        "osCodenameAbbreviated": "U",
+        "compilationMode": "run-from-apk",
+        "payload": {}
+    },
+    "benchmarks": [
+        {
+            "name": "startupNoCompilation",
+            "params": {},
+            "className": "com.example.baselineprofile.StartupBenchmarks",
+            "totalRunTimeNs": 85597685867,
+            "metrics": {
+                "timeToInitialDisplayMs": {
+                    "minimum": 1706.958551,
+                    "maximum": 2141.660362,
+                    "median": 1826.613517,
+                    "coefficientOfVariation": 0.06417520658454161,
+                    "runs": [
+                        2141.660362,
+                        1969.4578,
+                        1871.343558,
+                        1824.595312,
+                        1706.958551,
+                        1788.123408,
+                        1924.239154,
+                        1808.98056,
+                        1826.155371,
+                        1827.071663
+                    ]
+                }
+            },
+            "sampledMetrics": {},
+            "warmupIterations": 0,
+            "repeatIterations": 10,
+            "thermalThrottleSleepSeconds": 0,
+            "profilerOutputs": [
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 0",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter000_2026-12-13-17-07-01.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 1",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter001_2026-12-13-17-07-10.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 2",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter002_2026-12-13-17-07-18.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 3",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter003_2026-12-13-17-07-25.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 4",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter004_2026-12-13-17-07-33.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 5",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter005_2026-12-13-17-07-40.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 6",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter006_2026-12-13-17-07-48.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 7",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter007_2026-12-13-17-07-56.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 8",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter008_2026-12-13-17-08-03.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 9",
+                    "filename": "StartupBenchmarks_startupNoCompilation_iter009_2026-12-13-17-08-11.perfetto-trace"
+                }
+            ]
+        },
+        {
+            "name": "startupWithBaselineProfile",
+            "params": {},
+            "className": "com.example.baselineprofile.StartupBenchmarks",
+            "totalRunTimeNs": 70747830565,
+            "metrics": {
+                "timeToInitialDisplayMs": {
+                    "minimum": 1521.823495,
+                    "maximum": 1938.87108,
+                    "median": 1855.646662,
+                    "coefficientOfVariation": 0.06987142051926819,
+                    "runs": [
+                        1918.272961,
+                        1924.013454,
+                        1739.53337,
+                        1868.17391,
+                        1521.823495,
+                        1735.373092,
+                        1938.87108,
+                        1770.320908,
+                        1843.119414,
+                        1869.350192
+                    ]
+                }
+            },
+            "sampledMetrics": {},
+            "warmupIterations": 0,
+            "repeatIterations": 10,
+            "thermalThrottleSleepSeconds": 0,
+            "profilerOutputs": [
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 0",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter000_2026-12-13-17-08-23.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 1",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter001_2026-12-13-17-08-30.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 2",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter002_2026-12-13-17-08-37.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 3",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter003_2026-12-13-17-08-44.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 4",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter004_2026-12-13-17-08-50.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 5",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter005_2026-12-13-17-08-57.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 6",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter006_2026-12-13-17-09-04.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 7",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter007_2026-12-13-17-09-11.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 8",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter008_2026-12-13-17-09-18.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 9",
+                    "filename": "StartupBenchmarks_startupWithBaselineProfile_iter009_2026-12-13-17-09-24.perfetto-trace"
+                }
+            ]
+        }
+    ]
+}
