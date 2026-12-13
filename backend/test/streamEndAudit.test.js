@@ -21,7 +21,7 @@ const tokens = {
   admin_tok: { uid: 'admin_1', name: 'Admin', email: 'a@huh.app', isAdmin: true, adminRole: 'SUPER_ADMIN' }
 };
 
-async function startServer() {
+async function startServer({ hostIsStaff = false } = {}) {
   const closedRooms = [];
   const { server, realtimeEngine, getLedger } = createCallServer({
     env,
@@ -32,7 +32,7 @@ async function startServer() {
     return { ok: true };
   };
   const ledger = await getLedger();
-  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN' });
+  seedLedgerAdminRolesSync(ledger, { admin_1: 'SUPER_ADMIN', ...(hostIsStaff ? { host_1: 'MODERATION_ADMIN' } : {}) });
   await ledger.ensureUser({ uid: 'host_1', displayName: 'Host', email: 'h@huh.app' });
   await ledger.submitAgeVerification({
     uid: 'host_1', displayName: 'Host', email: 'h@huh.app', dob: '1999-03-15',
@@ -63,6 +63,7 @@ test('ending a stream records who ended it, once', async () => {
     assert.equal(ended.status, 200, JSON.stringify(ended.json));
     assert.equal(ended.json.stream.endedByUid, 'host_1', 'the answer says who ended it');
     assert.equal(ended.json.stream.endedByRole, 'HOST');
+    assert.equal(ended.json.stream.endReason, 'HOST_ENDED');
 
     const rows = await srv.ledger.getAuditLogs({ action: 'STREAM_ENDED' });
     assert.equal(rows.length, 1, `one stream end is one row, got ${rows.length}`);
@@ -103,6 +104,52 @@ test('an admin ending a stream through the route is recorded as the admin, not a
     // The payload every viewer of that room can read says a moderator closed it, and not which one.
     assert.equal(ended.json.stream.endedByRole, 'ADMIN');
     assert.equal(ended.json.stream.endedByUid, null, 'the admin identity stays in the audit row');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the regular end route records ADMIN_TERMINATED when staff end a stream they do not host', async () => {
+  const srv = await startServer();
+  try {
+    const started = await api(srv.baseUrl, '/api/streams', { method: 'POST', token: 'host_tok', body: { title: 'بث', category: 'تعارف وسوالف' } });
+    assert.equal(started.status, 201, JSON.stringify(started.json));
+    const streamId = started.json.stream.id;
+    const ended = await api(srv.baseUrl, `/api/streams/${streamId}/end`, { method: 'POST', token: 'admin_tok' });
+    assert.equal(ended.status, 200, JSON.stringify(ended.json));
+    assert.equal(ended.json.streamEnd.streamEnded, true);
+    assert.equal(ended.json.stream.endReason, 'ADMIN_TERMINATED');
+    assert.equal(ended.json.stream.endedByRole, 'ADMIN');
+    assert.equal(ended.json.stream.endedByUid, null);
+
+    const rows = await srv.ledger.getAuditLogs({ action: 'STREAM_ENDED' });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].targetId, streamId);
+    assert.equal(rows[0].actorUid, 'admin_1');
+    assert.equal(rows[0].details.reason, 'ADMIN_TERMINATED');
+    assert.equal(rows[0].details.endedRole, 'ADMIN');
+    assert.equal(rows[0].details.endedHostUid, 'host_1');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a host with STREAM_TERMINATE still records HOST_ENDED on their own stream', async () => {
+  const srv = await startServer({ hostIsStaff: true });
+  try {
+    const started = await api(srv.baseUrl, '/api/streams', { method: 'POST', token: 'host_tok', body: { title: 'بث', category: 'تعارف وسوالف' } });
+    assert.equal(started.status, 201, JSON.stringify(started.json));
+    const streamId = started.json.stream.id;
+    const ended = await api(srv.baseUrl, `/api/streams/${streamId}/end`, { method: 'POST', token: 'host_tok' });
+    assert.equal(ended.status, 200, JSON.stringify(ended.json));
+    assert.equal(ended.json.stream.endReason, 'HOST_ENDED');
+    assert.equal(ended.json.stream.endedByRole, 'HOST');
+
+    const rows = await srv.ledger.getAuditLogs({ action: 'STREAM_ENDED' });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actorUid, 'host_1');
+    assert.equal(rows[0].details.reason, 'HOST_ENDED');
+    assert.equal(rows[0].details.endedRole, 'HOST');
   } finally {
     await srv.close();
   }

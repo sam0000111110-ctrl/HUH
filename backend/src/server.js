@@ -1499,12 +1499,12 @@ export function createCallServer({
           phoneVerified: Boolean(verifiedPhone)
         });
         const summary = await activeLedger.getWalletSummary(user.uid, 50);
-        // The ledger is the authority on what an account may do and the token's claim is a mirror of
-        // it, so this route never copies a claim into the ledger. The one thing a login may do is
-        // adopt the role the configuration already names for this account, once, when the ledger has
-        // none: that is how a fresh deployment gets its first admin without a reviewer to appoint
-        // them. A claim the configured map does not name grants nothing, and an adopted role is never
-        // raised, lowered or replaced here.
+        // Only the configured role can be adopted, once, for an account with no ledger role.
+        // Decision (assistant, 13 December 2026, under Sam's product delegation; reversible by Sam):
+        // adoption is a setup convenience, not a deliberate grant of Firestore staff access. Leave
+        // both the Firebase claim and staff_authority stamp untouched. A stamp alone makes existing
+        // staff claims stale. Reversing this requires an explicit grant decision and writing the
+        // role claim and stamp with the same change time, as the deliberate admin role edit does.
         const configuredRole = parseConfiguredAdminRoleMap(env).get(user.uid);
         if (configuredRole && (!summary.user.isAdmin || String(summary.user.adminRole || 'NONE') === 'NONE')) {
           const adopted = await activeLedger.adoptConfiguredAdminRole({ uid: user.uid, adminRole: configuredRole });
@@ -2921,17 +2921,17 @@ export function createCallServer({
         // any host's broadcast and close an untracked room. The emergency-stop sibling reads the
         // permission, and this route now reads the same one.
         //
-        // A host may still end their own stream: that is the normal end button, it is not a
-        // termination of someone else's broadcast, and with `isAdmin` false the engine checks the host
-        // itself. A caller without the permission therefore keeps the host path and is refused for a
-        // stream they do not host - nothing here widens for them.
+        // Ownership identifies whose normal end button this is, even when the host is also staff.
         const canTerminate = hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
+        const streamId = decodeURIComponent(streamEndMatch[1]);
+        const isAdminEnd = canTerminate && realtimeEngine.streams.get(streamId)?.hostUid !== user.uid;
         const ended = await endStreamForModeration({
-          streamId: decodeURIComponent(streamEndMatch[1]),
+          streamId,
           actorUid: user.uid,
           isAdmin: canTerminate,
           allowUntracked: canTerminate,
-          reason: 'HOST_ENDED'
+          endedByRole: isAdminEnd ? 'ADMIN' : 'HOST',
+          reason: isAdminEnd ? 'ADMIN_TERMINATED' : 'HOST_ENDED'
         });
         return sendJson(res, 200, {
           ...(ended.stream ? { stream: ended.stream } : {}),
