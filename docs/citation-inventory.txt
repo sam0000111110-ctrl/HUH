@@ -260,7 +260,7 @@
 4|4|docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|- Chat-media moderation: `CHAT_MEDIA_MODERATION_ENABLED` (false). Turning it on needs a provider key or the process refu
 4|4|docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|- it must be **more than 24 hours old**. Every request is stamped `earliestReviewAtMs = now + payoutHoldMs` (``, `PAYOUT
 1|1|docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (``) |
-4|3|docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `co
+4|4|docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `co
 1|1|docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state
 1|1|docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|``), so a retry, a double timer or a second instance cannot bill the same minute
 1|1|docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|serial loop on the main thread (``). At 1,000 calls that is ~250 charges in one burst
@@ -510,6 +510,10 @@
 1|1|docs/legal/owner-facts-needed.md|a56baf6d3a76e4fd|| `[[OWNER: decide whether the Firebase sign-in record should also be erased]]` | **Decided 8 Dec 2026: erase it**, and 
 2|2|docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|3. **A moderation provider key in production, and the vendor name in the policy.** The policy leaves the vendor as `[[MO
 1|1|docs/legal/README.md|72ea0d7111deb9ab|The pages are published exactly as written, with no "coming soon" or "not enforced yet" qualifier in the public text. Pu
+1|1|docs/PAID_MEDIA_REFUNDS.md|3b0d8e9a581f874a|copy (`onRequestRefund` in ``):
+1|1|docs/PAID_MEDIA_REFUNDS.md|4bc688d3e318e79b|``). That covers a normal
+1|1|docs/PAID_MEDIA_REFUNDS.md|c839d9924b070461|(``), built from the charge rows themselves
+2|2|docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|(`` memory, `` Postgres). Each purchase carries the coins still
 2|2|docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "
 2|2|docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|| What it keeps | purchase and ledger records 5 years, call records 12 months, stream rows 12 months, moderation results
 1|1|docs/PLAY_CONSOLE_FACTS.md|2a60b6bf4e982b3a|| Minimum API | 24 (Android 7.0) | `` |
@@ -529,11 +533,11 @@
 10|10|docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|10. **Moderation.** Sampling service with budget limits; with MODERATION_PROVIDER empty it falls back to the local keywo
 3|3|docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|- **Gift animations and sounds could be stripped from a release build.** Their resource names are built at runtime from 
 1|1|docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|| Verbose logs removed | `Log.v` and `Log.d` stripped | `` |
-2|2|docs/RELEASE_BUILD_CONFIG.md|7319318f8abfadef|| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Kee
 1|1|docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml` and the app sources on ma
+2|2|docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Kee
+1|1|docs/RELEASE_BUILD_CONFIG.md|9cad73e35a5e6378|| Native and SDK keep rules | WebRTC, LiveKit and Play Billing are kept | `` |
 3|3|docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|| Debug-only paths unreachable in release | The App Check debug provider is behind `BuildConfig.DEBUG` and its library i
 1|1|docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|| Release refuses a non-https backend | Build fails without an `https://` `CALL_BACKEND_URL` | `` |
-1|1|docs/RELEASE_BUILD_CONFIG.md|f63a79528a58f305|| Native and SDK keep rules | LiveKit and Play Billing are kept by rule; the org.webrtc rules went with the Google WebRT
 1|1|docs/RELEASE_DEVICE_CHECKS.md|17e7a27bbf544af6|| 61 | Incoming call, two phones | Place a call and let it ring. From the caller side, tap call again so the invite repe
 1|1|docs/RELEASE_DEVICE_CHECKS.md|3dce507c514d0415|- Android 15 cancels all of an app's pending intents when it enters the stopped state, which is what a Force Stop puts i
 1|1|docs/RELEASE_DEVICE_CHECKS.md|47ce564edf542ebd|| 20b | Force Stop, with no action left to tap | Two phones, a live call. On the caller's phone, Settings > Apps > HUH >
