@@ -7,8 +7,9 @@
 // database-backed test skips, so these cases run there rather than being silently excused.
 //
 // What this file deliberately does NOT claim: it does not test concurrency. The last-holder guard
-// runs a plain count inside a transaction with no row lock, so two simultaneous removals can both
-// commit; that is its own head with its own argument, not a fact this file asserts either way.
+// counts and then writes inside one transaction, serialised against every other admin write by the
+// same advisory lock the role guard takes; adminGuardSerialization.test.js is where that window is
+// driven, and this file asserts nothing either way about it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
