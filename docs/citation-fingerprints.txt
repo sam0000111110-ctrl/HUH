@@ -323,7 +323,7 @@ docs/FINDINGS_INDEX.md|54b6710e4ccc3850|app/src/main/java/com/example/util/AyerN
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/callTelemetry.js:241|6c50cf6b81fdca56|hasRecord(callId) {
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/server.js:3018|c7c8cad3b5b8141b|if (!callTelemetry.hasRecord(repeatCallId)) {
 docs/FINDINGS_INDEX.md|558419a1dff54cfb|backend/src/contentRetention.js:35|b62ebc684fe4dfad|{ collectionId: 'streams', fieldPath: 'hostUid' },
-docs/FINDINGS_INDEX.md|558419a1dff54cfb|FirestoreChatService.kt:853-855|73cdec35f14fde39|// denied, not just the other person's messages.
+docs/FINDINGS_INDEX.md|558419a1dff54cfb|FirestoreChatService.kt:856-858|73cdec35f14fde39|// denied, not just the other person's messages.
 docs/FINDINGS_INDEX.md|575e15646a8c4d85|ui/screens/MatchActionDeck.kt:384-385|d90ef20c6ce0a6af|var selectedStreamId by remember { mutableStateOf(liveStreams.firstOrNull()?.id) }
 docs/FINDINGS_INDEX.md|5abd2de38f6df8d0|backend/src/chatMediaClearance.js:56-116|55113c540c23b7f2|export async function resolveChatMediaReview({
 docs/FINDINGS_INDEX.md|5abd2de38f6df8d0|backend/src/chatMediaViolation.js:50-80|96e259854f4f05fb|alreadyRemoved: Boolean(removed?.alreadyRemoved),
@@ -488,7 +488,7 @@ docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|AyerViewModelAdmin.kt:115|38aa0f7a32d89d
 docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|ui/AyerViewModelAdmin.kt:115|38aa0f7a32d89dd3|val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
 docs/FINDINGS_INDEX.md|a111c86619b939a7|ui/screens/UserProfileBadgesActivityCards.kt:869-960|132fc8a709635159|fun CreateNewHighlightDialog(
 docs/FINDINGS_INDEX.md|a111c86619b939a7|ui/screens/UserProfileScreen.kt:1405-1411|90a4ea8b70879682|// Create New Highlight Dialog
-docs/FINDINGS_INDEX.md|a1919410cb610d6f|data/remote/FirestoreChatService.kt:1232-1233|0e474be49dcf9930|internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String
+docs/FINDINGS_INDEX.md|a1919410cb610d6f|data/remote/FirestoreChatService.kt:1235-1236|0e474be49dcf9930|internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String
 docs/FINDINGS_INDEX.md|a1919410cb610d6f|ui/screens/PaidVideoBubble.kt:88|d3221ff73923d821|val playable = !isMe && isDeliveredPaidUri(message.mediaUri)
 docs/FINDINGS_INDEX.md|a1919410cb610d6f|ui/screens/PrivateChatMessageBubble.kt:283-285|4c4864dfb3d70c18|val paidImageModel: Any? = mediaModel?.takeIf {
 docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/CallLiveKitEngine.kt:457-471|f7212d8adbdacaa9|Log.i(TAG, "retry skipped: this connection has no rejoin closure")
@@ -584,7 +584,7 @@ docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/paidVideo.js:45|d3e0c7a5e58e
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:220|e044899ec5bd5f7f|const videoConfig = resolveVideoConfig(env);
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:392-396|46820fbf448ab769|recipientUid: resolvedRecipient,
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:643|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
-docs/FINDINGS_INDEX.md|b8b9333178eb60a7|data/remote/FirestoreChatService.kt:1016-1040|9569ba231933682f|"participantIds" to listOf(authUid, friendUid),
+docs/FINDINGS_INDEX.md|b8b9333178eb60a7|data/remote/FirestoreChatService.kt:1019-1043|9569ba231933682f|"participantIds" to listOf(authUid, friendUid),
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|firestore.rules:229-254|317c8a6d60390402|(!('pointsBalance' in data) || data.pointsBalance == 0) &&
 docs/FINDINGS_INDEX.md|bb51cf97fa685462|app/src/main/java/com/example/ui/components/StreamCategoryFilterBar.kt:164-172|9090c338bd7be404|// chip and the number of cards on screen cannot disagree.
 docs/FINDINGS_INDEX.md|be4243e93c99370f|app/src/main/java/com/example/util/StreamModerationSampler.kt:22-40|9d1e148cad4bc07e|* backend moderation endpoint.
@@ -740,7 +740,7 @@ docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2469|9bbba19
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2983|c1f01f35c6c864db|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
 docs/legal/evidence-notes.md|1d0e94e0848a8545|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:837-850|0011a7725ef747f0|if (fs == null || authUid == null || myUid.isBlank() || friendUid.isBlank() || authUid != myUid) {
+docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:840-853|0011a7725ef747f0|if (fs == null || authUid == null || myUid.isBlank() || friendUid.isBlank() || authUid != myUid) {
 docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/util/StorageMediaHelper.kt:70|d16222d7f8a027b6|return "private_chats/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
 docs/legal/evidence-notes.md|24968ad7f1003bac|storage.rules:48-61|2d561a8be36984a8|match /private_chats/{chatId}/{uid}/{fileName} {
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
@@ -966,19 +966,19 @@ docs/RESTART_STATE.md|0e19a820f58214ef|realtimeEngine.js:106|71de4aad94468ff5|th
 docs/RESTART_STATE.md|c0e8d64b1041dd6e|realtimeEngine.js:103|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
 docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:616|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
 docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:104-105|9bb91e6714257e33|this.activeMatches = new Map(); // matchId -> match object
-probe-client-table.md|014d9fc2c054499c|FirestoreChatService.kt:669-680|24fafdc0ab2c1abf|val payload = hashMapOf<String, Any>(
 probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:534-549|0e2603a3ed3b6c50|val reportData = hashMapOf<String, Any>(
 probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:79-100|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(
 probe-client-table.md|2a8a165907fd8142|FirestoreCallSignalingService.kt:56-79|ddedfd8a6cfe6192|fs.collection("users").document(callerId).get()
 probe-client-table.md|469bf5fd75e7c830|FirestoreChatService.kt:444-465|003b90463116cc3c|val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
-probe-client-table.md|4e16331808f9e8df|FirestoreChatService.kt:1072-1077|9676d69eed874e9c|awaitAckOrQueue(
+probe-client-table.md|4e16331808f9e8df|FirestoreChatService.kt:1075-1080|9676d69eed874e9c|awaitAckOrQueue(
 probe-client-table.md|59d40bdff10cd88e|FirestoreChatService.kt:185-198|c08a6eeadc8f363a|val verificationPayload = hashMapOf<String, Any>(
-probe-client-table.md|66bf76952f1ee7dc|FirestoreChatService.kt:710-722|8a39e810c0008d59|fs.collection("users").document(uid)
+probe-client-table.md|60af7a82eddcf749|FirestoreChatService.kt:669-683|39d5f98813b15c73|val payload = hashMapOf<String, Any>(
+probe-client-table.md|66bf76952f1ee7dc|FirestoreChatService.kt:713-725|8a39e810c0008d59|fs.collection("users").document(uid)
 probe-client-table.md|7402011577eaacfb|FirestoreChatService.kt:572-586|88841af39e61018f|val reportData = hashMapOf<String, Any>(
-probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1035-1061|f565a47912b20e0e|awaitAckOrQueue(
+probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1038-1064|f565a47912b20e0e|awaitAckOrQueue(
 probe-client-table.md|8823abd6c43099d2|FirestoreChatService.kt:202-210|492a6a5ca7ce998e|val userSafeUpdate = hashMapOf<String, Any>(
-probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1028-1035|fd5a416743089076|message.text?.let { payload["text"] = it }
+probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1031-1038|fd5a416743089076|message.text?.let { payload["text"] = it }
 probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:138-145|cdbcd79aada73e6b|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 probe-client-table.md|c9de9c53670f953f|firestore.rules:640-642|ddd323acbe9b669f|allow update: if isAuthenticated() &&
-probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:701-708|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
+probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:704-711|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
 probe-client-table.md|f7a8b59be7da442c|FirestoreCallSignalingService.kt:91-104|105a9b578d2a0d45|fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {

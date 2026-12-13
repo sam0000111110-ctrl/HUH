@@ -630,7 +630,7 @@ data class FirestoreUserDoc(
      * blank is the document saying the person cleared it, and that lands: the merge in
      * [com.example.data.repository.AyerRepository.applyRemoteUserSnapshot] keeps the row's value
      * only when this is null. A plain `String` could not tell the two apart, so a bio cleared on
-     * one device never reached another - the same defect gender beside it had.
+     * one device never reached another - the same defect gender below had.
      */
     var bio: String? = null,
     var country: String = "",

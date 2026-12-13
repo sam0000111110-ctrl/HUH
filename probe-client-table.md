@@ -20,14 +20,14 @@ client only ever updates the preview on one that exists).
 |---|---|---|
 | 1 | users create, signup payload (FirestoreChatService.kt:79-100) | ALLOW |
 | 2 | users update, displayName+bio+country+updatedAt, bio only when the caller states it (updateUserProfileFields, FirestoreChatService.kt:669-683) | ALLOW |
-| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, FirestoreChatService.kt:701-708) | ALLOW |
-| 4 | users/{uid}/private_settings/preferences set (FirestoreChatService.kt:710-722) | ALLOW |
+| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, FirestoreChatService.kt:704-711) | ALLOW |
+| 4 | users/{uid}/private_settings/preferences set (FirestoreChatService.kt:713-725) | ALLOW |
 | 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:138-145) | ALLOW |
 | 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt (FirestoreChatService.kt:202-210) | ALLOW |
 | 7 | age_verifications create, client payload (FirestoreChatService.kt:185-198) | ALLOW |
-| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1072-1077) | ALLOW |
-| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1028-1035) | ALLOW |
-| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1035-1061) | ALLOW |
+| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1075-1080) | ALLOW |
+| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1031-1038) | ALLOW |
+| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1038-1064) | ALLOW |
 | 11 | calls create, callerName = the users document displayName (FirestoreCallSignalingService.kt:56-79) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (FirestoreCallSignalingService.kt:91-104) | ALLOW |

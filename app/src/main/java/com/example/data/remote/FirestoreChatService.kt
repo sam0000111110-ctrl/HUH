@@ -671,9 +671,9 @@ class FirestoreChatService(private val context: Context) {
                 "country" to country.trim().take(80),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            // Null means this caller says nothing about the bio - the sign-in name heal is one, and
-            // it passes the document's own field - so the key is left out and a written bio
-            // survives. A blank is a withdrawal and is written as one.
+            // The same contract as gender below: null means this caller says nothing about the bio,
+            // so the key is left out and a written bio survives; a blank is a withdrawal and is
+            // written as one. The sign-in name heal passes the document's own field, not a blank.
             if (bio != null) payload["bio"] = bio.trim().take(500)
             // Null means this caller says nothing about gender - the sign-in name heal is one - so
             // the key is left out and a declared value survives. A blank is a withdrawal and is
