@@ -4,7 +4,7 @@
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2654|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/server.js:2073|837950f1c728ba04|accountGate.invalidate(user.uid);
-docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2005|5046f30d6cf2b825|// still filed, still urgent, and the caller is told it is queued.
+docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2059|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:2561-2566|5fd4691541b7fa30|}
 docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:1275|822cad9e49c2b100|suspend fun cancelPayoutRequest(
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
@@ -604,7 +604,7 @@ docs/legal/evidence-notes.md|2b281c57f7347c24|backend/src/profileAnonymize.js:48
 docs/legal/evidence-notes.md|2b281c57f7347c24|backend/src/profileAnonymize.js:52|519aecd286f709df|merge: true,
 docs/legal/evidence-notes.md|2b281c57f7347c24|backend/src/server.js:2038-2040|cbaeaba12fde4143|if (method === 'GET' && pathname === '/api/blocks') {
 docs/legal/evidence-notes.md|2b70277879a0f3ef|app/src/main/java/com/example/util/StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
-docs/legal/evidence-notes.md|2b70277879a0f3ef|backend/src/server.js:2093|9779fdc37d60452e|// points at, and the person leaves it: what names or shows a human goes, what records the
+docs/legal/evidence-notes.md|2b70277879a0f3ef|backend/src/server.js:2147|3236a154cd8abf32|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|2c3fecbacf2bb03e|app/src/main/AndroidManifest.xml:22|9271850a78dbe5bc|android:allowBackup="false"
 docs/legal/evidence-notes.md|2f7c2a3d1e9bfa7d|backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql:37-45|d1e22bd493e50c61|RETURNS TRIGGER AS $$
 docs/legal/evidence-notes.md|36ee09e35fbac22c|backend/migrations/002_wp2_wp1_economy_and_holds.sql:33|95cc1664ef03f791|CREATE TABLE IF NOT EXISTS daily_device_claims (
@@ -621,7 +621,7 @@ docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/accountDocuments.js:16
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/paidMediaRetention.js:16|e4e35c999ccdc1fe|try {
-docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/server.js:2005|5046f30d6cf2b825|// still filed, still urgent, and the caller is told it is queued.
+docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/server.js:2059|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
 docs/legal/evidence-notes.md|5972866b15422bd5|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
 docs/legal/evidence-notes.md|5972866b15422bd5|backend/src/server.js:1726|980d43ec691cccd1|sub = await activeLedger.submitAgeVerification({
 docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:716-717|edec47efb451a0c2|request.resource.data.ageYears is int &&
@@ -633,7 +633,7 @@ docs/legal/evidence-notes.md|695a8af83f54ab78|app/src/main/java/com/example/ui/s
 docs/legal/evidence-notes.md|695a8af83f54ab78|CallScreen.kt:208|94582fc2dff31adf|ScreenCapture.acquire(activity)
 docs/legal/evidence-notes.md|695a8af83f54ab78|PrivateChatScreen.kt:178|45b822eb89c7fc21|ScreenCapture.acquire(activity)
 docs/legal/evidence-notes.md|695a8af83f54ab78|WalletStoreScreen.kt:81|45b822eb89c7fc21|ScreenCapture.acquire(activity)
-docs/legal/evidence-notes.md|6a5ec9e2314a9fae|backend/src/server.js:1989|0272437c78e4cbd4|if (!referenced || referenced.exists === false) {
+docs/legal/evidence-notes.md|6a5ec9e2314a9fae|backend/src/server.js:2043|1c823c8ba063211f|if (method === 'POST' && pathname === '/api/blocks') {
 docs/legal/evidence-notes.md|6a5ec9e2314a9fae|firestore.rules:333|5d6e00a0f2776c1d|match /blocks/{blockedUid} {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/hardening.js:149|b823c0af495f9d6a|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:132|b6c3534085cf0144|export class VisionSafeSearchProvider {
@@ -683,7 +683,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformApi.kt:137|5a1cff92
 docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:647|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1282|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
-docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/server.js:1891|447bbd4ae0cc9f01|// The host's own escape hatch. Only their own request, and only while it is still waiting or
+docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/server.js:1945|d7d7e2129d90d835|if (method === 'POST' && pathname === '/api/reports') {
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:646-655|daf27bf452faa0d4|allow read: if isAuthenticated();
 docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/server.js:1556|b5a156e715d24220|if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:302|f52334d976a724e8|implementation(libs.firebase.crashlytics)
@@ -732,7 +732,7 @@ docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/contentRetention.js:34|6
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
 docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|app/build.gradle.kts:92-95|4f91f43905dc6689|val appVersionMajor = 1
 docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|app/build.gradle.kts:318|3a8fe4e87206d25c|// implementation(libs.play.services.location)
-docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|backend/src/server.js:2005-2011|b546026263bb128a|// still filed, still urgent, and the caller is told it is queued.
+docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|backend/src/server.js:2059-2065|51019972bd6e0dc2|if (method === 'DELETE' && pathname === '/api/account') {
 docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|app/build.gradle.kts:103|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|app/build.gradle.kts:96|a86c56251db3eea7|val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
 docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|app/build.gradle.kts:105|a9b14e58e46095bc|targetSdk = 36
