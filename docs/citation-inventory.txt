@@ -543,22 +543,22 @@
 2|1|docs/RESTART_STATE.md|c0e8d64b1041dd6e|| Match queue (people waiting to be paired) | `` `matchQueue` (process memory) | **No** | A queued user is no longer in 
 1|1|docs/RESTART_STATE.md|cd44f2ba47b22c55|| Live calls (id, caller, callee, status) | `backend/src/callStore.js`: memory store writes `DATA_FILE`, Postgres store 
 2|1|docs/RESTART_STATE.md|d3020b17f58e3d88|| Active matches and their rooms | `` (process memory) | **No** | The room closes and both sides drop out of the match. 
-1|0|probe-client-table.md|014d9fc2c054499c|| 2 | users update, displayName+bio+country+updatedAt (updateUserProfileFields, ) | ALLOW |
-1|0|probe-client-table.md|031cf374306e5433|| 16 | reports create, LIVE_STREAM payload () | ALLOW |
+1|1|probe-client-table.md|014d9fc2c054499c|| 2 | users update, displayName+bio+country+updatedAt (updateUserProfileFields, ) | ALLOW |
+1|1|probe-client-table.md|031cf374306e5433|| 16 | reports create, LIVE_STREAM payload () | ALLOW |
 1|1|probe-client-table.md|24de9018d77cb5bf|| 1 | users create, signup payload () | ALLOW |
-1|0|probe-client-table.md|2a8a165907fd8142|| 11 | calls create, callerName = the users document displayName () | ALLOW |
-1|0|probe-client-table.md|469bf5fd75e7c830|| 15 | streams/{id}/messages create, client payload () | ALLOW |
-1|0|probe-client-table.md|4e16331808f9e8df|| 8 | private_chats/{chatId}/messages create, text payload () | ALLOW |
-1|0|probe-client-table.md|59d40bdff10cd88e|| 7 | age_verifications create, client payload () | ALLOW |
-1|0|probe-client-table.md|66bf76952f1ee7dc|| 4 | users/{uid}/private_settings/preferences set () | ALLOW |
-1|0|probe-client-table.md|7402011577eaacfb|| 17 | reports create, USER_PROFILE payload () | ALLOW |
-1|0|probe-client-table.md|7843bf1b2c8ee6af|| 10 | private_chats/{chatId}/protected create, paid media doc () | ALLOW |
-1|0|probe-client-table.md|7ca0416ba56e7b76|| 14 | streams update, host sets blockedViewerUids (setStreamViewerBlocked, ) | **DENY**, on purpose: the block is a ser
-1|0|probe-client-table.md|8823abd6c43099d2|| 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt () | ALLOW |
-1|0|probe-client-table.md|a48cf20f88ae3afd|| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind () | ALLOW |
-1|0|probe-client-table.md|c0e93abcce84cfd8|| 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, ) | ALLOW |
-1|0|probe-client-table.md|e39218352fea4d15|| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, ) | ALLOW |
-1|0|probe-client-table.md|f7a8b59be7da442c|| 13 | calls update, status+lastActorId+seq by the callee () | ALLOW |
+1|1|probe-client-table.md|2a8a165907fd8142|| 11 | calls create, callerName = the users document displayName () | ALLOW |
+1|1|probe-client-table.md|469bf5fd75e7c830|| 15 | streams/{id}/messages create, client payload () | ALLOW |
+1|1|probe-client-table.md|4e16331808f9e8df|| 8 | private_chats/{chatId}/messages create, text payload () | ALLOW |
+1|1|probe-client-table.md|59d40bdff10cd88e|| 7 | age_verifications create, client payload () | ALLOW |
+1|1|probe-client-table.md|66bf76952f1ee7dc|| 4 | users/{uid}/private_settings/preferences set () | ALLOW |
+1|1|probe-client-table.md|7402011577eaacfb|| 17 | reports create, USER_PROFILE payload () | ALLOW |
+1|1|probe-client-table.md|7843bf1b2c8ee6af|| 10 | private_chats/{chatId}/protected create, paid media doc () | ALLOW |
+1|1|probe-client-table.md|8823abd6c43099d2|| 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt () | ALLOW |
+1|1|probe-client-table.md|a48cf20f88ae3afd|| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind () | ALLOW |
+1|1|probe-client-table.md|c0e93abcce84cfd8|| 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, ) | ALLOW |
+1|1|probe-client-table.md|c9de9c53670f953f|| 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: ) | **DENY**, on purpose: the block is a
+1|1|probe-client-table.md|e39218352fea4d15|| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, ) | ALLOW |
+1|1|probe-client-table.md|f7a8b59be7da442c|| 13 | calls update, status+lastActorId+seq by the callee () | ALLOW |
 1|1|public/assets/aistudio/AI_Studio_Prompt_Ayer_v2_5a5263c2.md|28d084ecff8ccaf9|| 6 | شارة "+18 حقيقي" تظهر لكل مستخدم لأن `ageVerified = true` افتراضياً، ولا يوجد تحقق عمر | ``، `AgeVerifiedBadge` |
 1|1|public/assets/aistudio/AI_Studio_Prompt_Ayer_v2_5a5263c2.md|7b241014526c4446|- `` يقارن مفتاح الأدمن بـ `===` (استخدم `crypto.timingSafeEqual`)، ولا حدود معدل عامة.
 2|2|public/assets/aistudio/AI_Studio_Prompt_HUH_v3__1__f0b9b509.md|1fe9c4bb799c74b6|| E1 | **عداد مشاهدين مختلق:** `AnimatedViewerCountBadge` يغيّر الرقم عشوائياً كل 2–5 ثوانٍ (`enableLiveFluctuation`). |

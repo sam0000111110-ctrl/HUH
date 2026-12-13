@@ -25,8 +25,9 @@
 //      named before it, with or without a line address of its own: a row that says
 //      `ui/screens/X.kt` and then `:1226` means X.kt's line 1226, and one that says
 //      `backend/src/ledgerStore.js:3598-3605 memory, :9038-9048 Postgres` means both are the ledger.
-//      A continuation with no path earlier on its line is counted and listed, not failed: the row
+//      A continuation with no path earlier on its line is counted and listed in report mode: the row
 //      never said which file it meant, and picking one is the guess this checker exists to refuse.
+//      Strict refuses these unhashable addresses; report mode lists them.
 //      This population used to be invisible - not counted, not checked, not printed - so a row could
 //      carry twenty continuations pointing at blank lines while every full citation in it was green.
 //      What a continuation is not checked for, and cannot be: which file it lands in, and whether it
@@ -113,7 +114,7 @@
 //
 // And one rule that needs a recorded state, `docs/citation-fingerprints.txt`:
 //
-//  10. Every citation carries a fingerprint: a hash of the cited lines plus one line of context each
+//  10. Every resolved live citation, including a continuation, carries a fingerprint: a hash of the cited lines plus one line of context each
 //      side. At HEAD the window is re-hashed. When it differs, the checker searches the file for the
 //      fingerprint it recorded - one hit is printed as the line the citation would move to, more than
 //      one is printed as ambiguous, none means the cited lines were rewritten. All three fail. The
@@ -760,7 +761,7 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
   // which then exited 0 on a document it had not fixed. `unfixable` carries the reason so the fix
   // pass can say why it refused instead of quietly skipping.
   const unlocatable = (message, why, extra = {}) => {
-    if (!bare) fingerprintSkipped += 1;
+    fingerprintSkipped += 1;
     fail(message);
     failures.push({ doc, index, column, cited, rawPath, bare, start, end, message, unfixable: why, ...extra });
   };
@@ -849,9 +850,9 @@ function checkCitation({ doc, index, column, docLines, cited, rawPath, start, en
       }
     }
   }
-  // Rule 10. Collected on every run, checked only under --check-fingerprints, so the write mode can
-  // seed from a tree whose citations the check would also pass.
-  if (!bare) {
+  // Record every live address that resolves, including continuations, under the inherited path.
+  // The write mode gathers fingerprints without treating old values as its verdict.
+  {
     const span = end > start ? `${start}-${end}` : `${start}`;
     const address = `${rawPath}:${span}`;
     // Keyed by the row as well as the address. Without the row, two rows in one doc that swap their
@@ -998,6 +999,7 @@ for (const doc of docFiles) {
           bareUnresolved += 1;
           unresolvedBare.push(`${at} ${cited}: the row names no file before it, so there is nothing to continue`);
           bareReport.push(`${at} ${cited}: UNRESOLVED - no path earlier on this line`);
+          if (GATE) problems.push(`${at} cites ${cited}: no preceding file on this line, so the address cannot be fingerprinted; name the file explicitly`);
           continue;
         }
         rawPath = before[before.length - 1].path;
@@ -2003,7 +2005,7 @@ if (problems.length > 0) {
   console.error(
     `\n${problems.length} problems: of ${checked} citations that name a file, ${fullFailures} do not point where the doc says they do; ` +
     `of ${bareContinuations} bare continuations, ${bareContinuations - bareUnresolved} resolved to a file, ${bareFailures} of those are wrong and ` +
-    `${bareUnresolved} name no path earlier on their line so nothing was checked; ${bareSymbolReported} more carry none of the row's identifiers ` +
+    `${bareUnresolved} name no path earlier on their line so there was nothing to fingerprint; ${bareSymbolReported} more carry none of the row's identifiers ` +
     `on the cited line and are reported, not failed, because the row-scoped symbol rule cannot speak to a continuation.` +
     (SYMBOLS
       ? ` Symbol-first rule: ${symbolChecked} of ${checked} citations name a symbol next to the address; ${symbolWrong.length} would change, ` +
@@ -2028,7 +2030,7 @@ console.log(
   `Every failure is a failure: the row rule has nothing excusing it. ` +
   `${uncheckedSymbol} citations name no identifier the cited file contains, so the symbol rule cannot check them and does not claim to. ` +
   `${bareContinuations} bare continuations (\`:NNN\` with no file of its own) were resolved against the path their row names: ` +
-  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so not checked; ` +
+  `${bareContinuations - bareUnresolved} checked and ${bareFailures} wrong, ${bareUnresolved} naming no path earlier on their line, so ${GATE ? 'strict rejects them' : 'not checked in report mode'}; ` +
   `${bareSymbolReported} of the checked ones carry none of the row's identifiers on the cited line, which the row-scoped symbol rule cannot speak to, so they are reported and not failed. ` +
   `Markdown outside docs/: ${outsideCitations} citations in ${outsideDocs.length} files are checked by the same rules now, and ${outsideFrozen.length} more are frozen records, counted below. ${unparsedCitations} citations in docs/ point at extensions this rule does not parse (.toml, .gradle, .txt, .properties).` +
   (!SYMBOLS
