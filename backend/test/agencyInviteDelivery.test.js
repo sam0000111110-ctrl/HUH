@@ -410,6 +410,9 @@ test('Postgres finds a verified contact the same way, and nothing else', { skip:
   const nobody = await store.findVerifiedAccountByContact({ phone: '+201999999999' });
   assert.equal(nobody, null);
 
+  // The wallet row is written by `ensureUser` and holds the foreign key into users, so it goes first:
+  // this is the test's own cleanup, and nothing in the product code deletes a users row.
+  await pgPoolRef.query(`DELETE FROM wallet_accounts WHERE uid = ANY($1::text[])`, [[verified, unverified, byEmail, gone]]);
   await pgPoolRef.query(`DELETE FROM users WHERE uid = ANY($1::text[])`, [[verified, unverified, byEmail, gone]]);
 });
 

@@ -218,6 +218,10 @@ test('Postgres erases a decided invite contact and leaves the row', { skip: skip
   assert.ok(afterDelete.rows[0].decided_at, 'recording when, because a decided row has to say');
 
   await pgPool.query(`DELETE FROM agency_invites WHERE id = ANY($1::text[])`, [[decided, `agin_old_${tag}`, standing, invited]]);
+  // The wallet row is written by `ensureUser` and holds the foreign key into users, so it goes first.
+  // This is the test's own cleanup: nothing in the product code deletes a users row - account deletion
+  // sets deleted_at - and the failure that sent this here was this line, not the deletion path.
+  await pgPool.query(`DELETE FROM wallet_accounts WHERE uid = $1`, [deletedUid]);
   await pgPool.query(`DELETE FROM users WHERE uid = $1`, [deletedUid]);
 });
 
