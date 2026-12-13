@@ -93,11 +93,6 @@
       "count": 3
     }
   },
-  "test/adminGuardSerialization.test.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "test/adminPermissionsGrants.test.js": {
     "no-unused-vars": {
       "count": 1
