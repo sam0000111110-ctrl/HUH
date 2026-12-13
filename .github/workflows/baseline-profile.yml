@@ -17,6 +17,13 @@ name: Baseline profile
 
 on:
   workflow_dispatch:
+  push:
+    # The trigger that works before this file is on main. workflow_dispatch only resolves a
+    # workflow that exists on the default branch, so on a branch it answers 404 and cannot start
+    # anything; a push to a branch named below can, because the file exists there. It is a real
+    # trigger, not a scaffold: pushing to baseline-profile/trigger is how a run is started from a
+    # pull request, and the branch is throwaway.
+    branches: ['baseline-profile/trigger']
   schedule:
     # Monthly, on the 1st at 03:20 UTC. A profile only needs regenerating when the launch path
     # changes, which is not a daily event; this is a floor, not a routine.
