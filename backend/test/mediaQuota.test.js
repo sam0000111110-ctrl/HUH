@@ -559,3 +559,24 @@ test('the delivered-paid ceiling is filed even when another prefix fails to list
     'a reviewer can see it'
   );
 });
+
+test('a delivered-paid report failure is surfaced without dropping the rest of the quota pass', async () => {
+  const { fetchImpl, calls } = fakeBucket({ objects: [
+    obj('delivered_paid/a_b/1.jpg', 10, '2026-12-01T00:00:00Z'),
+    obj('delivered_paid/a_b/2.jpg', 10, '2026-12-02T00:00:00Z'),
+    obj('private_chats/a_b/b/1.jpg', 10, '2026-12-01T00:00:00Z')
+  ] });
+  const flagUids = [];
+  const ledger = { async flagMediaQuota({ uid }) {
+    flagUids.push(uid);
+    if (uid === DELIVERED_PAID_SCOPE) throw new Error('report store unavailable');
+    return { flagged: true };
+  } };
+  const summary = await runMediaQuotaSweep({ adminBridge: bridge, ledger, fetchImpl, deliveredPaidMaxObjects: 1 });
+  assert.equal(summary.deliveredPaid.over, true);
+  assert.equal(summary.deliveredPaid.flagged, false);
+  assert.deepEqual(summary.errors, [{ uid: DELIVERED_PAID_SCOPE, error: 'report store unavailable' }]);
+  assert.equal(summary.accounts, 1, 'the account tally still completes');
+  assert.deepEqual(flagUids, [DELIVERED_PAID_SCOPE]);
+  assert.deepEqual(calls.del, []);
+});

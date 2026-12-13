@@ -4983,6 +4983,10 @@ export function createCallServer({
     server,
     callEngine,
     realtimeEngine,
+    // Use the same bridge and observability for the CLI jobs and the HTTP handlers.
+    adminBridge,
+    logger,
+    metrics,
     // Exposed so a test can read the audit row a route writes instead of trusting the spread that
     // builds it.
     getLedger,
@@ -5025,7 +5029,6 @@ export function createCallServer({
       });
     },
     pushService: push,
-    getLedger,
     getCallStore: getCallStoreAndHydrate,
     callPrewarm,
     ringRetry,
@@ -5060,7 +5063,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...env,
     DATA_FILE: env.DATABASE_URL ? '' : (env.DATA_FILE || './data/calls-store.json')
   };
-  const { server, callEngine, getLedger, getCallStore, persistCallMutation, runSweeperTick, runContentPurgeNow, runRetentionPurgeNow } = createCallServer({ env: envWithDefaultStore });
+  const {
+    server, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
+    runSweeperTick, runContentPurgeNow, runRetentionPurgeNow
+  } = createCallServer({ env: envWithDefaultStore });
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
@@ -5209,14 +5215,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         // and the account is detached from it, or the row is parked. Either way it is not a number to
         // leave in a log line nobody reads, so it gets its own error line and a metric.
         if (Number(summary?.parked || 0) > 0) {
-          metrics.inc('huh_retention_accounts_parked_total', Number(summary.parked));
+          metrics.inc('huh_retention_accounts_parked_total', {}, Number(summary.parked));
           logger.error('retention_accounts_parked', {
             parked: Number(summary.parked),
             accounts: summary.parkedAccounts || []
           });
         }
         if (Number(summary?.anonymisedPayouts || 0) > 0) {
-          metrics.inc('huh_retention_payouts_detached_total', Number(summary.anonymisedPayouts));
+          metrics.inc('huh_retention_payouts_detached_total', {}, Number(summary.anonymisedPayouts));
         }
       } catch (err) {
         console.warn(`[ayer-calls-backend] retention purge failed: ${err?.message || 'UNKNOWN'}`);

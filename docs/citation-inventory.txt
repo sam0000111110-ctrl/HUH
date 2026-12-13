@@ -298,6 +298,7 @@
 4|4|docs/FINDINGS_INDEX.md|283da30fcf462ad1|| H236 | MEDIUM | the badge admin list threw away the verification flag: `listBadgeUsers` has returned `phoneVerified` a
 3|3|docs/FINDINGS_INDEX.md|2b1e665be438d9df|| H44 | MEDIUM | when the role allows no section at all, selectedSection falls back to AUDIT_LOGS, the LaunchedEffect on
 5|3|docs/FINDINGS_INDEX.md|2c704389fab8b850|| H159 | MEDIUM | the country-filter surcharge has three definitions, and they agree only because all three are 2: `` ch
+3|3|docs/FINDINGS_INDEX.md|3000701fdac3ad21|| H145 | HIGH | the ledger's own conservation verifier was called only from tests: `reconcileLedgerSnapshot` checks ever
 3|3|docs/FINDINGS_INDEX.md|3217635a251ffa76|| H164 | LOW | a refund request waiting for a reviewer reached the buyer as a bare sentence: the ledger returns `status`
 2|1|docs/FINDINGS_INDEX.md|3278df0a822c2889|| H72 | LOW | LOW. : getAllTransactions() has no limit and the table is never pruned except clearAll(), so a long-lived 
 9|7|docs/FINDINGS_INDEX.md|33753d7db46145c7|| H131 | LOW | the five highlight tags are Arabic literals that are also the values stored with a highlight, so the chip
@@ -367,7 +368,6 @@
 3|2|docs/FINDINGS_INDEX.md|95ff49d0aa9f4744|| H85 | MEDIUM | coin amounts render as "+${amountCoins} 💎". Everywhere else in the app coins are 🪙 ("1🪙 سريع", gift 
 2|2|docs/FINDINGS_INDEX.md|96bf59ca3c616d6a|| H51 | MEDIUM | sendFriendRequest sends a name and country the sender typed, defaulting to "unknown user" and "world", 
 1|1|docs/FINDINGS_INDEX.md|984dffabce9c8370|| H83 | MEDIUM | selectedReason defaults to reportReasons[0], and child safety is deliberately first because the backend
-3|2|docs/FINDINGS_INDEX.md|998a3517cf5ae2a4|| H145 | HIGH | the ledger's own conservation verifier was called only from tests: `reconcileLedgerSnapshot` checks ever
 1|1|docs/FINDINGS_INDEX.md|9cb02e14867a3d33|| H55 | MEDIUM | every activity row is built with `viewsCount = 0, likesCount = 0`, and the row renders the views count 
 5|5|docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|| H210 | HIGH | the age-verification rule read `underageLocked` with a default of `false`, so a user document without th
 2|1|docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|| H62 | LOW | LOW, money display. The payout confirmation notice hardcoded `amountCoins / 250.0` (same defect as H29), a

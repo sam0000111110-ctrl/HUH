@@ -13,7 +13,7 @@ docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:2063|8519f40b727
 docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2636-2666|ad7491d8e6b59984|}
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2043-2087|9e482f6365c6be0b|if (method === 'POST' && pathname === '/api/blocks') {
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
-docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5181|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
+docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5187|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1030|58950e629d9dcb1d|} catch (t: Throwable) {
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:2694-2696|cbb21b649868ac11|) {
@@ -32,7 +32,7 @@ docs/account-deletion.md|dbaced5daacf34fa|AyerViewModel.kt:2282|c0cc7007382391f0
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:17-24|5dd4eaeadfcf56b4|async function disableAndRevoke(adminBridge, uid) {
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/account-deletion.md|df5ecec4c90722b5|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(() 
-docs/account-deletion.md|df5ecec4c90722b5|firebaseAdminBridge.js:703|0760c0f755a555ea|async disableAndRevokeUser({ uid, disabled = true, revokeTokens = true }) {
+docs/account-deletion.md|df5ecec4c90722b5|firebaseAdminBridge.js:680|0760c0f755a555ea|async disableAndRevokeUser({ uid, disabled = true, revokeTokens = true }) {
 docs/account-deletion.md|ea1519525146515c|backend/src/server.js:2087|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() => 
 docs/account-deletion.md|ebe441800520142b|backend/src/server.js:2095|9dc85af62c03d072|const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).ca
 docs/account-deletion.md|f136516e66d6c6cf|AccountDeletionAuth.kt:51-55|3845d83ae71ec93f|fun classify(serverReportsRecordGone: Boolean, refusal: Refusal): Step = when {
@@ -116,7 +116,7 @@ docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:16-22|95c6a042738f0
 docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|backend/src/hardening.js:149-150|ecf2c78002bade71|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:4286|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
-docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5052|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
+docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5055|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepository.kt:1043|5d849776bca09574|open suspend fun notifyServerSignOut(): Result<Unit> {
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3386|39440175155e9a1b|fun logoutUser(credentialManager: CredentialManager? = null) {
@@ -135,9 +135,9 @@ docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|realtimeEngine.js:36-38|1fb2ea8706bf69
 docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|realtimeEngine.js:39|b7b6dd9409d746f9|*
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|hardening.js:47-78|f473273f61d76446|this.now = now;
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|server.js:423|ee0f3a65e5fe393e|// The cap is per account and lives in this process: at most one attempt a minute, so an outage cost
-docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|server.js:5073|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|server.js:5079|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|this.reconnectWindows = {
-docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|server.js:5044|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
+docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|server.js:5047|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:83-84|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:2420|e52f3904c174f369|const mine = await friendProfileIdentity(user.uid);
 docs/FINDINGS_INDEX.md|003ac7093faafa99|ui/MainScreen.kt:338-345|384c44e2d21c2f29|},
@@ -199,6 +199,9 @@ docs/FINDINGS_INDEX.md|2c704389fab8b850|backend/src/realtimeEngine.js:18|5e2c35d
 docs/FINDINGS_INDEX.md|2c704389fab8b850|pricingCatalog.js:16|f84d154f8ff40d45|export const MATCH_FILTER_SURCHARGE = MATCH_FILTER_SURCHARGE_COINS;
 docs/FINDINGS_INDEX.md|2c704389fab8b850|realtimeEngine.js:18|5e2c35d7d4d23786|* shown price and a charged price drift apart, and this one had three definitions.
 docs/FINDINGS_INDEX.md|2c704389fab8b850|realtimeEngine.js:25|35db00b5904d0d16|let cost = base;
+docs/FINDINGS_INDEX.md|3000701fdac3ad21|backend/src/reconcileLedger.js:1-183|fc36da9823b16e22|/**
+docs/FINDINGS_INDEX.md|3000701fdac3ad21|backend/src/server.js:5119-5120|bffe8cba091b8e2e|const playReconcileIntervalMs = Math.max(60_000, Number(env.PLAY_RECONCILE_INTERVAL_MS || 6 * 60 * 6
+docs/FINDINGS_INDEX.md|3000701fdac3ad21|backend/src/server.js:5127-5132|a33cd114ea0416cd|if (!summary.ok || summary.failed > 0) metrics.inc('play_reconcile_failed_total');
 docs/FINDINGS_INDEX.md|3217635a251ffa76|app/src/main/java/com/example/data/repository/AyerRepository.kt:1876-1896|07720931025eb853|)
 docs/FINDINGS_INDEX.md|3217635a251ffa76|backend/src/ledgerStore.js:5158-5179|4eb3958600777b32|});
 docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4469|6a1901f37b0f1ea1|msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
@@ -378,8 +381,6 @@ docs/FINDINGS_INDEX.md|95ff49d0aa9f4744|NotificationComponents.kt:253|aa6c67bd63
 docs/FINDINGS_INDEX.md|96bf59ca3c616d6a|ui/screens/FriendsScreen.kt:307-312|0ded9bdb9e02b18f|}
 docs/FINDINGS_INDEX.md|96bf59ca3c616d6a|ui/screens/FriendsScreen.kt:310-313|a9636c5a3801c04b|@Composable
 docs/FINDINGS_INDEX.md|984dffabce9c8370|app/src/main/java/com/example/ui/components/LiveStreamReportDialog.kt:87|71d4da4a0b8a1efc|listOf(
-docs/FINDINGS_INDEX.md|998a3517cf5ae2a4|backend/src/reconcileLedger.js:1-183|fc36da9823b16e22|/**
-docs/FINDINGS_INDEX.md|998a3517cf5ae2a4|backend/src/server.js:5160|3231b5bf3dda19f8|metrics.inc('ledger_reconciliation_drift_total');
 docs/FINDINGS_INDEX.md|9cb02e14867a3d33|ui/screens/UserProfileBadgesActivityCards.kt:557-560|da9ef027825cd56f|RecentActivityItem(
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|backend/src/server.js:549|f76bfdf1af98563c|await withLedger((l) => l.markUnderageLockPending?.({ uid: safeUid, atMs: Date.now() }));
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|FirestoreChatService.kt:196-198|68d0ba2e4af30e27|fs.collection("age_verifications").document(uid)
@@ -557,7 +558,7 @@ docs/legal/data-safety-answer-sheet.md|a537ddc70bad2e83|app/src/main/res/xml/net
 docs/legal/data-safety-answer-sheet.md|b4be6b7be60f4287|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/accountAuthDeletion.js:45-47|88c5ed3e01088c80|const fallback = await disableAndRevoke(adminBridge, id);
-docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/firebaseAdminBridge.js:729|b272947b92594971|return this.customTransport('accounts:delete', payload);
+docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/firebaseAdminBridge.js:706|b272947b92594971|return this.customTransport('accounts:delete', payload);
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(() 
 docs/legal/data-safety-answer-sheet.md|cc3a9d07adac1d0f|backend/src/server.js:1809-1828|af3023cc8e42f957|isAdmin: effectiveUser.adminRole === 'SUPER_ADMIN'
 docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|app/build.gradle.kts:318|3a8fe4e87206d25c|// implementation(libs.play.services.location)
@@ -647,7 +648,7 @@ docs/legal/evidence-notes.md|7399d5af880ac4ce|firestore.rules:309-311|a48493ea7e
 docs/legal/evidence-notes.md|7399d5af880ac4ce|storage.rules:21-24|8ef3e38cc9029d6c|function isChatParticipant(chatId) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js:33-57|5f6ddc7d47d441e5|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js:45-47|88c5ed3e01088c80|const fallback = await disableAndRevoke(adminBridge, id);
-docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:721|2c623365c7ce50ef|async deleteUser({ uid } = {}) {
+docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:698|2c623365c7ce50ef|async deleteUser({ uid } = {}) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(() 
 docs/legal/evidence-notes.md|7544b87d4d9134d9|backend/src/ledgerStore.js:11764|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:176|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {

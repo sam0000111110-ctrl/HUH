@@ -292,7 +292,6 @@ async function fetchFirebaseCerts(
     if (cachedCerts) {
       // The keys in hand verified every token before the outage and are still the keys Google
       // published; serving them for the length of an outage is what keeps the API up.
-      // eslint-disable-next-line no-console
       console.error(
         `firebase_certs_stale: serving the cached signing keys because the refresh failed (${err?.code || err?.message || 'error'}). Refusing a refresh for ${Math.round(failureBackoffMs / 1000)}s.`
       );
@@ -487,7 +486,6 @@ export async function authenticateRequest(req, env = process.env, customVerifier
   // rather than failing every admin request with a 403 that looks like a permissions bug.
   if (configuredRoleMap.size === 0 && env.NODE_ENV === 'production' && !authMiddlewareAdminMapWarned) {
     authMiddlewareAdminMapWarned = true;
-    // eslint-disable-next-line no-console
     console.error(
       'admin_role_map_empty: ADMIN_UIDS and ADMIN_ROLE_MAP are both empty in production. With roles resolved fail-closed, no account holds an admin role and every admin route will refuse. Set ADMIN_ROLE_MAP to recover.'
     );

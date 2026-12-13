@@ -1026,6 +1026,12 @@ jobs:
         working-directory: backend
         run: npm run lint
 
+  # PR-only by design: a push has no base to diff, so this shows as "skipped" on main.
+  # The one failing condition is a high-or-worse advisory in a dependency change.
+  # The OpenSSF Scorecard warnings it prints for a dozen dev-only transitive packages
+  # (acorn-jsx, debug, deep-is, ...) are below threshold, do not fail the job, and never
+  # reach the runtime image: backend/Dockerfile runs npm ci --omit=dev, so they are not
+  # in the shipped dependencies. Do not chase them here.
   dependency-review:
     name: dependency review
     if: github.event_name == 'pull_request'
