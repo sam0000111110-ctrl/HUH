@@ -370,8 +370,8 @@ docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/server.js:3199|66f969f3e8554
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/ledgerStore.js:3520-3526|9939cf9ef2b14494|: 0;
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:1782-1794|7733f7fd6d669b93|}
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/server.js:3656|dec4508c8170157b|const isEditingCommission = body.hostCommissionPercent !== undefined || body.agentCommissionPercent 
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:333-339|50f1fc917a403302|if [ -n "$(git status --porcelain -- app/schemas)" ]; then
-docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:451-453|f4a3e05335b7831b|- name: Lint findings (text)
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:290-296|50f1fc917a403302|if [ -n "$(git status --porcelain -- app/schemas)" ]; then
+docs/FINDINGS_INDEX.md|94e64c6e72141873|ci.yml:408-410|f4a3e05335b7831b|- name: Lint findings (text)
 docs/FINDINGS_INDEX.md|94e64c6e72141873|github/workflows/ci.yml:102-108|d008e395d2516d92|- name: Docker build
 docs/FINDINGS_INDEX.md|95add1a8bcabe22e|backend/src/paidVideo.js:52|c5dcbf054bf28cfd|maxBytes: posInt(env.PAID_VIDEO_MAX_BYTES, 25 * 1024 * 1024),
 docs/FINDINGS_INDEX.md|95add1a8bcabe22e|storage.rules:66|e670c44c70419b3e|match /paid_media/{chatId}/{uid}/{fileName} {
