@@ -1,0 +1,39 @@
+# detekt config for the HUH Android app.
+#
+# This file is applied on top of detekt's default config (buildUponDefaultConfig = true),
+# so it holds only the differences. Everything not named here keeps the detekt default.
+#
+# The defaults were measured against this tree before any of this was written: 3,660 findings
+# over app/src with detekt 1.23.8's own CLI, of which 2,153 were MagicNumber, 619 MaxLineLength
+# and 144 TooGenericExceptionCaught. None of those three tells us anything about a real defect
+# in this codebase, and together they buried the rules that do. They are off below. What is left
+# is 518 findings, recorded in baseline.xml so that a new one fails the build.
+
+style:
+  # Numbers like 1000, 60, 24 appear all over timers, coin amounts and timeouts. A named
+  # constant per call site would add noise without preventing a single bug.
+  MagicNumber:
+    active: false
+  # Line length is formatting, and this repo has no formatter. The long lines are mostly
+  # Compose call chains and test fixtures.
+  MaxLineLength:
+    active: false
+
+exceptions:
+  # Catching Exception is deliberate here: the call, streaming and payment paths report any
+  # failure instead of letting one crash the app. SwallowedException stays on, which is the
+  # rule that actually catches a bug (catching and discarding the cause).
+  TooGenericExceptionCaught:
+    active: false
+
+naming:
+  # Compose functions are PascalCase by convention, so the rule would fire on every
+  # @Composable in the app. Ordinary functions keep the default pattern.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+complexity:
+  # Compose screens legitimately run longer than 60 lines once their state handling and
+  # layout are in one place. 80 still catches the outliers the rule was written for.
+  LongMethod:
+    threshold: 80
