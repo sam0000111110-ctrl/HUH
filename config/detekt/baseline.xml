@@ -404,7 +404,7 @@
     <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun submitStreamModerationReport(report: LiveStreamReport): Result&lt;Boolean&gt;</ID>
     <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun submitUserProfileReport(report: UserProfileReport): Result&lt;Boolean&gt;</ID>
     <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun updatePrivacySettings( uid: String, profileVisibility: String, directMessagePermission: String, showOnlineStatus: Boolean, hideLocationInMatch: Boolean ): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun updateUserProfileFields( uid: String, displayName: String, bio: String, country: String, gender: String? = null ): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun updateUserProfileFields( uid: String, displayName: String, bio: String? = null, country: String, gender: String? = null ): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:FirestoreChatService.kt$FirestoreChatService$suspend fun updateUserProfileFieldsPartial( uid: String, displayName: String? = null, bio: String? = null, country: String? = null, gender: String? = null ): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:LiveConnectionState.kt$LiveConnectionRules$fun classifyDisconnect(message: String?, serverEndedReason: String? = null): LiveDisconnectReason</ID>
     <ID>ReturnCount:MainScreen.kt$@Composable fun MainScreen(viewModel: AyerViewModel)</ID>

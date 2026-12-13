@@ -624,7 +624,15 @@ data class FirestoreUserDoc(
     var displayName: String = "",
     var email: String = "",
     var photoUrl: String? = null,
-    var bio: String = "",
+    /**
+     * Null when the document does not carry the field, which is how a document written before the
+     * field existed reads and how a caller that says nothing about the bio leaves it. An explicit
+     * blank is the document saying the person cleared it, and that lands: the merge in
+     * [com.example.data.repository.AyerRepository.applyRemoteUserSnapshot] keeps the row's value
+     * only when this is null. A plain `String` could not tell the two apart, so a bio cleared on
+     * one device never reached another - the same defect gender below had.
+     */
+    var bio: String? = null,
     var country: String = "",
     var countryCode: String = "",
     /**

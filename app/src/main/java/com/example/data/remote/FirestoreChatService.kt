@@ -657,7 +657,7 @@ class FirestoreChatService(private val context: Context) {
     suspend fun updateUserProfileFields(
         uid: String,
         displayName: String,
-        bio: String,
+        bio: String? = null,
         country: String, gender: String? = null
     ): Result<Unit> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
@@ -668,10 +668,13 @@ class FirestoreChatService(private val context: Context) {
         return try {
             val payload = hashMapOf<String, Any>(
                 "displayName" to displayName.trim().ifBlank { "مستخدم HUH" }.take(80),
-                "bio" to bio.trim().take(500),
                 "country" to country.trim().take(80),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            // The same contract as gender below: null means this caller says nothing about the bio,
+            // so the key is left out and a written bio survives; a blank is a withdrawal and is
+            // written as one. The sign-in name heal passes the document's own field, not a blank.
+            if (bio != null) payload["bio"] = bio.trim().take(500)
             // Null means this caller says nothing about gender - the sign-in name heal is one - so
             // the key is left out and a declared value survives. A blank is a withdrawal and is
             // written as one; writing "" for every unrelated profile save is what cleared the
