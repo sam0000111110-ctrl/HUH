@@ -454,6 +454,14 @@ jobs:
       # prove the check refuses one.
       - name: Merge-conflict markers
         run: node scripts/check-conflict-markers.mjs
+      # A `uses:` on a tag is a reference that moves: the action a run executes is whatever the tag
+      # points at that minute, so a pin reviewed in a diff can become different code with no diff
+      # here. #1034 pinned every reference that existed then, and the next workflow that landed
+      # carried `@v7` and `@v6` again, which is why this is a check and not a one-time edit. It
+      # reads every workflow and every composite action in this repository and fails on a reference
+      # that is not a 40-character commit, naming the file, the line and the ref.
+      - name: Actions are pinned to commits
+        run: node scripts/check-action-pins.mjs
       # Every `path:line` in docs/ is a claim that the evidence sits where the row says it does, and
       # it decays the moment a file moves. This resolves each one against this tree - every markdown
       # file under docs/, recursively - and fails when the file does not resolve, the line or the
