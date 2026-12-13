@@ -174,54 +174,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Run rules tests on the emulator
+      - name: Run all rules tests and the client payload probe on one emulator
         run: |
           npm i --no-save @firebase/rules-unit-testing firebase
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.test.js"
-      # Two files get their own steps rather than joining the line above, for the reason the storage
-      # and rules3 steps below have theirs: node --test runs test files concurrently, and these seed
-      # documents that firestore.test.js's clearFirestore() deletes mid-test. ageVerificationRule passed
-      # beside it locally once and failed in CI - the concurrency was the difference, not the rules.
-      # ageVerificationRule.test.js is the payload the app really writes at signup, checked against
-      # the age-verification rule; dmRuleBypass.test.js is the modified-client shape, not the app's.
-      - name: Run the signup-payload rules test
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test ageVerificationRule.test.js"
-      - name: Run the DM bypass rules tests
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test dmRuleBypass.test.js"
-      # storage.test.js gets its own step. It now seeds Firestore documents too, because the upload
-      # rules read the friendship row, and a suite running beside it clears Firestore between its own
-      # tests - which deleted those rows mid-run and made a real upload look unauthorised. Same
-      # reason rules3.test.js has its own step.
-      - name: Run the storage rules tests
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test storage.test.js"
-      # rules3.test.js gets its own step: node --test runs test files concurrently, and this file
-      # creates documents that another file's clearFirestore() deletes mid-test. Same reason the
-      # reader's scripts below have their own step.
-      - name: Run the message-allowlist rules tests
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules3.test.js"
-      # The reader's two scripts, behind a wrapper that turns a SURPRISE into a failure. Its own
-      # step, not another file in the line above: it seeds and clears the emulator itself, so it must
-      # not run beside a suite that is using the same instance.
-      - name: Run the reader's rules checks
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.surprises.test.js"
-      # The second reader's report-23 probe, kept as tests: the admin half and the owner write of the
-      # activity feed, and the open listener a ban, a suspension or a deletion has to reach. Its own
-      # step for the same reason as the others: it clears Firestore between its own tests.
-      - name: Run the report-23 rules probe
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "node --test rules.report23.test.js"
-      # The client's own payload shapes, one row per write the app really makes, each with the verdict
-      # it has to get. This is the failure no rules test can see: the rule is right and the payload the
-      # app sends is refused, so the write dies silently in the app while every other check stays green.
-      # probe-client-table.md is the same table with the source line for every row.
-      - name: Run the client payload probe
-        run: |
-          npx -y firebase-tools@13 emulators:exec --only firestore --project demo-no-project "node probe-client.js"
+          # Each suite keeps its own Node process and runs in order; a failing process stops the job.
+          npx -y firebase-tools@13 emulators:exec --only firestore,storage --project demo-no-project "bash scripts/run-rules-tests.sh"
       # Every query the app runs, checked against the index file, with no emulator. The emulator builds
       # indexes on demand, so a missing composite index passes every test in this job and answers
       # FAILED_PRECONDITION in production; the private chat thread shipped that way once. query-indexes.js
