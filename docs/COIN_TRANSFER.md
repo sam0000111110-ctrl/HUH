@@ -82,7 +82,7 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   agent saw is the number he is paid on, and a later rate change does not reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
   `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2500-2501`) called with the authenticated
-  uid (`backend/src/server.js:1902`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
+  uid (`backend/src/server.js:1960`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
   Nothing in the body can claim the switch.
 - **One transaction, and a resend cannot move the coins twice.** `POST /api/coin-transfer`
   (`backend/src/server.js:1928`) takes an `idempotency-key` header; the Postgres path holds the
