@@ -658,8 +658,13 @@ data class AgencySubAgentDto(
     val hostsCount: Int? = null,
     val monthlyRevenueCoins: Int? = null,
     val agentCommissionEarned: Int? = null,
-    // The commission rate captured for this membership when the sub-agent was recruited.
+    /** The commission rate captured for this membership when the sub-agent accepted the invite. */
     val commissionPercent: Int? = null,
+    /**
+     * True when this row is a uid the server minted before invites existed. Such a row has no account
+     * behind it: it cannot sign in, set a payout destination or be notified, so no screen may offer to.
+     */
+    val legacyMinted: Boolean = false,
     /** Null when the server did not send a state. The default used to be the word "نشط" (active). */
     val status: String? = null
 )
@@ -675,17 +680,61 @@ data class AgencyDashboardResponseDto(
 
 @Keep
 @JsonClass(generateAdapter = true)
-data class RecruitSubAgentRequestDto(
-    val subAgentName: String,
-    val country: String = "",
-    val subAgentUid: String? = null
+data class CreateAgencyInviteRequestDto(
+    // Only what delivering the invite needs. The invitee signs up in their own account and accepts
+    // there; the primary never names a uid, and the server never invents one.
+    val inviteePhone: String = "",
+    val inviteeEmail: String = "",
+    // Null means "the rate I hold", which is what the server offers when the field is absent.
+    val commissionPercent: Int? = null
 )
 
 @Keep
 @JsonClass(generateAdapter = true)
-data class RecruitSubAgentResponseDto(
-    val membership: AgencySubAgentDto,
-    val subAgentsCount: Int = 0
+data class AgencyInviteDto(
+    val id: String = "",
+    val agencyId: String = "",
+    val inviterUid: String = "",
+    val inviteePhone: String = "",
+    val inviteeEmail: String = "",
+    val commissionPercent: Int? = null,
+    /** PENDING, ACCEPTED, DECLINED, EXPIRED or CANCELLED. Never blank from this server. */
+    val state: String = "",
+    val createdAtMs: Long? = null,
+    val expiresAtMs: Long? = null,
+    val decidedAtMs: Long? = null,
+    /** The account that accepted, when one has. Null until then. */
+    val acceptedUid: String? = null,
+    /** Only on the invitee's own list: who is asking, so they can tell an agency they know. */
+    val invitingAgencyName: String = "",
+    val inviterName: String = ""
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgencyInviteListDto(
+    val invites: List<AgencyInviteDto> = emptyList(),
+    val pendingCount: Int = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class CreateAgencyInviteResponseDto(
+    val invite: AgencyInviteDto,
+    val openInvitesCount: Int = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgencyInviteEnvelopeDto(
+    val invite: AgencyInviteDto
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AcceptAgencyInviteResponseDto(
+    val invite: AgencyInviteDto,
+    val membership: AgencySubAgentDto
 )
 
 @Keep
@@ -1286,11 +1335,40 @@ suspend fun setSubAgentCommission(
         @Header("Authorization") bearerToken: String
     ): Response<AgencyDashboardResponseDto>
 
-    @POST("api/agency/sub-agents")
-    suspend fun recruitSubAgent(
+    @POST("api/agency/invites")
+    suspend fun createAgencyInvite(
         @Header("Authorization") bearerToken: String,
-        @Body body: RecruitSubAgentRequestDto
-    ): Response<RecruitSubAgentResponseDto>
+        @Body body: CreateAgencyInviteRequestDto
+    ): Response<CreateAgencyInviteResponseDto>
+
+    @GET("api/agency/invites")
+    suspend fun getAgencyInvites(
+        @Header("Authorization") bearerToken: String
+    ): Response<AgencyInviteListDto>
+
+    /** The offers addressed to this account's verified contact, which is the invitee's own list. */
+    @GET("api/agency/invites/mine")
+    suspend fun getMyAgencyInvites(
+        @Header("Authorization") bearerToken: String
+    ): Response<AgencyInviteListDto>
+
+    @POST("api/agency/invites/{id}/accept")
+    suspend fun acceptAgencyInvite(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: String
+    ): Response<AcceptAgencyInviteResponseDto>
+
+    @POST("api/agency/invites/{id}/decline")
+    suspend fun declineAgencyInvite(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: String
+    ): Response<AgencyInviteEnvelopeDto>
+
+    @POST("api/agency/invites/{id}/cancel")
+    suspend fun cancelAgencyInvite(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: String
+    ): Response<AgencyInviteEnvelopeDto>
 
     @POST("api/payouts/request")
     suspend fun createPayoutRequest(

@@ -210,7 +210,16 @@ function createStatefulPgHarness() {
       q.includes('CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx') ||      q.includes('ALTER TABLE iap_transactions ADD COLUMN IF NOT EXISTS amount_source') ||
       q.includes('ADD COLUMN IF NOT EXISTS revenue_micros') ||
       q.includes('ALTER TABLE payout_requests ADD COLUMN IF NOT EXISTS cancelled_at') ||
-      q.includes('CREATE TABLE IF NOT EXISTS payout_destinations')
+      q.includes('CREATE TABLE IF NOT EXISTS payout_destinations') ||
+      // Migration 051. The harness ignores DDL - a real PostgreSQL is what proves the statement
+      // parses - so the invite table and its indexes are listed here the way every other migration's
+      // are. The invite queries themselves are exercised against PostgreSQL by
+      // agencyInviteRealAccount.test.js, not by this shim.
+      q.includes('CREATE TABLE IF NOT EXISTS agency_invites') ||
+      q.includes('CREATE UNIQUE INDEX IF NOT EXISTS agency_invites_one_pending_per_person') ||
+      q.includes('CREATE INDEX IF NOT EXISTS agency_invites_pending_by_phone') ||
+      q.includes('CREATE INDEX IF NOT EXISTS agency_invites_pending_by_email') ||
+      q.includes('CREATE INDEX IF NOT EXISTS agency_invites_by_inviter')
     ) {
       if (q.includes('CREATE TRIGGER trg_ledger_entries_immutable')) {
         state.triggers.add('trg_ledger_entries_immutable');
