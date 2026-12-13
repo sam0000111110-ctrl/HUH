@@ -188,6 +188,7 @@ export async function runMediaQuotaSweep({
   }
 
   const items = [];
+  const errors = [];
   let listFailure = null;
   // The delivered-paid prefix is listed first so its ceiling is computed even when another prefix
   // fails: the ceiling is the one number this pass must report every run, and a listing that dies
@@ -245,7 +246,7 @@ export async function runMediaQuotaSweep({
     listFailed: listFailure ? listFailure.prefix : null
   };
   if (listFailure) {
-    return { ...empty, reason: 'LIST_FAILED', status: listFailure.status, deliveredPaid: deliveredPaidSummary };
+    return { ...empty, reason: 'LIST_FAILED', status: listFailure.status, deliveredPaid: deliveredPaidSummary, errors };
   }
 
   const accounts = tallyByAccount(items);
@@ -260,7 +261,6 @@ export async function runMediaQuotaSweep({
   let skippedOrphanObject = 0;
   let skippedUnreadable = 0;
   const flaggedUids = [];
-  const errors = [];
 
   for (const entry of accounts.values()) {
     const plan = planAccountDeletions(entry, { maxObjects, maxBytes });

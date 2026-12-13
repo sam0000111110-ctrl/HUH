@@ -1,0 +1,279 @@
+{
+  "src/authMiddleware.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/callEngine.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/chatMediaClearance.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/chatMediaViolation.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/contentPurge.js": {
+    "no-useless-assignment": {
+      "count": 3
+    }
+  },
+  "src/ledgerStore.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 10
+    }
+  },
+  "src/moderationService.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/paidMediaRefundRevoke.js": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/paidMediaRetention.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/paidMediaTakedown.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/paidVideo.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pushService.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/retentionPurge.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/routes/adminPermissions.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/routes/appCopy.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/routes/wallet.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/server.js": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "no-useless-assignment": {
+      "count": 3
+    }
+  },
+  "test/adminGuardSerialization.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/adminPermissionsGrants.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/authCertsResilience.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/callBilling.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/callEngine.test.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "test/callReconnectBilling.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/callReconnectFreeWindow.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/childSafetyCases.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/contentRetention.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/failOpenDecisions.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/firestoreIndexes.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/friendRequestIdentity.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/genderFieldFlag.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/identityScrub.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/ledgerAndBilling.test.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "test/oneAcceptedCall.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/paidMediaDelivery.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/paidMediaDeliveryFailure.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/paidMediaPrefetchedBytes.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/paidMediaRefundReservation.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/paidMediaStagedReveal.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/paymentsAdversarial.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/payoutCancel.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/payoutListAndRevealPostgres.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/payoutRejectAfterClawback.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/pricingCatalog.test.js": {
+    "no-loss-of-precision": {
+      "count": 1
+    }
+  },
+  "test/probes/paidMediaCapTopUp.probe.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/realtimeEngine.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/restartState.test.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "test/retentionPayoutDetach.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/schemaDriftValues.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/streamEndDedupePostgres.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/underageBirthdateCorrection.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/wp1MoneySafetyAndProperty.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/wp3PostgresParityAndMigrations.test.js": {
+    "no-unused-vars": {
+      "count": 10
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "test/wp4IdentityRbacModeration.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  }
+}
