@@ -159,8 +159,9 @@ docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:4192|c432133e
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:4288|027b2d45f6d42bc2|if (reqItem.status === 'PAID' || reqItem.status === 'REJECTED') {
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:57|36b40d7f34ee7335|export const PAYOUT_HOLD_HOURS = 24;
 docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
+docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/sql/schema.sql:370-383|b719e06b809812b3|CREATE TABLE IF NOT EXISTS moderation_reports (
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/sql/schema.sql:606|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
-docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:11360|b7c2f5b9e90ed4d0|await this.pool.query(
+docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:11385|6d2a2d7bfa3aafe7|const res = await this.pool.query(
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:244|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
 docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|server.js:4741|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
