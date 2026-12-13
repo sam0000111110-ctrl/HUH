@@ -9776,6 +9776,34 @@ export class PostgresLedgerStore {
     return { maxHostRate, ceiling: agentRateCeiling(maxHostRate, ceilingConfig.minPlatformPercent) };
   }
 
+  /**
+   * Expire one stale offer BEFORE the transaction that is about to refuse it opens.
+   *
+   * The refusal throws and the transaction rolls back with it, so a state written inside that
+   * transaction is rolled back too - which leaves a row reading PENDING for ever while every attempt
+   * to use it is refused. The transition is therefore its own autocommitted statement, with its audit
+   * row. No lock is held here, so it cannot deadlock against the `FOR UPDATE` the accept takes next.
+   */
+  async _expireStaleInviteBeforeTx(inviteId) {
+    const id = String(inviteId || '');
+    if (!id) return;
+    const upd = await this.pool.query(
+      `UPDATE agency_invites SET state = 'EXPIRED', decided_at = NOW()
+        WHERE id = $1 AND state = 'PENDING' AND expires_at <= to_timestamp($2::double precision/1000)
+        RETURNING inviter_uid, expires_at`,
+      [id, this.now()]
+    );
+    if (upd.rowCount > 0) {
+      await this.pool.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ('system','AGENCY_INVITE_EXPIRED',$1,$2)`,
+        [id, JSON.stringify({
+          inviterUid: upd.rows[0].inviter_uid,
+          expiresAtMs: new Date(upd.rows[0].expires_at).getTime()
+        })]
+      );
+    }
+  }
+
   _mapAgencyInviteRow(row) {
     return {
       id: row.id,
@@ -11896,6 +11924,7 @@ export class PostgresLedgerStore {
    * earning account passes), and that the rate offered is still inside this agency's ceiling.
    */
   async acceptSubAgentInvite({ inviteId, uid }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
     return this._withTx(async (c) => {
       // FOR UPDATE: two accepts of the same invite must not both read PENDING and both write a row.
       const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
@@ -12014,6 +12043,7 @@ export class PostgresLedgerStore {
 
   /** Refuse an offer. Only the account it was addressed to may, and only while it stands. */
   async declineSubAgentInvite({ inviteId, uid }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
     return this._withTx(async (c) => {
       const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
       if (found.rowCount === 0) {
@@ -12055,6 +12085,7 @@ export class PostgresLedgerStore {
 
   /** Withdraw an offer. The agency that made it, or a platform admin. */
   async cancelSubAgentInvite({ inviteId, actorUid, isAdmin = false }) {
+    await this._expireStaleInviteBeforeTx(inviteId);
     return this._withTx(async (c) => {
       const found = await c.query(`SELECT * FROM agency_invites WHERE id = $1 FOR UPDATE`, [String(inviteId || '')]);
       if (found.rowCount === 0) {

@@ -553,7 +553,10 @@ test('Postgres: a real accepted account is paid by the same split', { skip: pgSk
     uid: fan, packageId: 'pkg_big', productId: 'ayer_coins_100', coinsCredited: 5000, priceUsd: 20,
     purchaseToken: `pt_pg_inv_${Date.now().toString(36)}`
   });
-  await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_rocket', idempotencyKey: `pg_inv_${Date.now().toString(36)}` });
+  // `gift_car` (300 coins) rather than the rocket: giftCatalogReplaceGuard.test.js counts the gifts
+  // that point at `gift_rocket` across the whole database, so a second rocket here would break a
+  // test that has nothing to do with this one. 20% of 300 is 60, split 6 and 54.
+  await store.sendGiftAtomic({ senderUid: fan, recipientUid: host, giftId: 'gift_car', idempotencyKey: `pg_inv_${Date.now().toString(36)}` });
 
   const rows = await store.pool.query(
     `SELECT uid, delta FROM ledger_entries WHERE entry_type = 'AGENT_COMMISSION' AND uid = ANY($1::text[])`,
@@ -563,8 +566,8 @@ test('Postgres: a real accepted account is paid by the same split', { skip: pgSk
   const primaryRows = rows.rows.filter((r) => r.uid === primary);
   assert.equal(agent.length, 1, 'one commission row to the agent');
   assert.equal(primaryRows.length, 1, 'and one to the primary');
-  assert.equal(Number(agent[0].delta) + Number(primaryRows[0].delta), 120);
-  assert.equal(Number(primaryRows[0].delta), 12);
-  assert.equal(Number(agent[0].delta), 108);
+  assert.equal(Number(agent[0].delta) + Number(primaryRows[0].delta), 60, '20% of the 300-coin gift');
+  assert.equal(Number(primaryRows[0].delta), 6, "the primary's 10% cut");
+  assert.equal(Number(agent[0].delta), 54, 'the agent keeps the remainder');
   await store.close?.();
 });
