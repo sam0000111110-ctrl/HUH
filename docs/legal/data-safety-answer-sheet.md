@@ -89,7 +89,7 @@ Every feature below ships off, and the answers above assume they stay off for th
 
 | Feature | Default | What changes in this form |
 |---|---|---|
-| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number (`backend/src/server.js:1809-1828`) |
+| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name, bank name and IBAN/account number (`backend/src/server.js:1884`, the `PAYOUTS_ENABLED` gate; `:1909-1917`, the fields it stores) |
 | Paid media (`PAID_MEDIA_ENABLED`) | off | Photos and Videos rows become Required for sellers, and Videos for buyers |
 | Paid video (`PAID_VIDEO_ENABLED`) | off | as above |
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |

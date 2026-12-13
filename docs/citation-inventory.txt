@@ -274,7 +274,6 @@
 1|1|docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|- The "Run a single instance" warning at `` becomes: with `STATE_STORE=redis` the
 1|1|docs/FINDINGS_INDEX.md|003ac7093faafa99|| H50 | MEDIUM | submitting the top-bar search only switches to the Live tab and clears the query; the query is never pa
 6|3|docs/FINDINGS_INDEX.md|038644d749fadbb9|| H146 | MEDIUM | a gender filter the buyer paid for is skipped when the partner never declared a gender: `calculateMatc
-7|5|docs/FINDINGS_INDEX.md|03b9f234c6d0be57|| H161 | MEDIUM | `` `agency_err_min` hardcodes a 500-coin withdrawal floor while `minPayoutCoins` is published, so the 
 1|1|docs/FINDINGS_INDEX.md|03c36632f6f89b63|| H35 | MEDIUM | the drag handler advances `lastRequestedStage = stage` before the charge is known to have succeeded. If
 2|2|docs/FINDINGS_INDEX.md|03ccfbec25a2841d|| H228 | HIGH | the screen half of H226: a viewer whose credential expired sat on "Connecting to host..." for ever becau
 7|7|docs/FINDINGS_INDEX.md|0477757c16db5789|| H150 | LOW | an operator action is recorded in the audit log with words the operator did not write: when the reason bo
@@ -345,12 +344,13 @@
 9|9|docs/FINDINGS_INDEX.md|760906476b011648|| H138 | MEDIUM | the settlement hold that gates every payout was an env setting resolved once at startup, and the `payo
 4|3|docs/FINDINGS_INDEX.md|769b1a93235aeb58|| H86 | MEDIUM | `val streamShareUrl = "https://ayer.app/live/${stream.id}"` - the share target is assembled on the clie
 2|2|docs/FINDINGS_INDEX.md|78221885df20fc98|| H30 | MEDIUM | the admin "add agency stream" dialog builds a LiveStreamRoom entirely on the client - id "agency_admin_
+6|4|docs/FINDINGS_INDEX.md|78b7aede7e26a56d|| H161 | MEDIUM | `` `agency_err_min` hardcodes a 500-coin withdrawal floor while `minPayoutCoins` is published, so the 
 1|1|docs/FINDINGS_INDEX.md|78e3316832dec798|| H183 | LOW | the index guard read only single-quoted literals and decided a pair was a subcollection read by looking a
 1|1|docs/FINDINGS_INDEX.md|798a8e992c8fab25|| H97 | LOW | the delta popup is shown, then `delay(1200)` then hidden, inside LaunchedEffect(baseCount). A second count
 2|2|docs/FINDINGS_INDEX.md|7bfc9b7b7415197b|| H54 | MEDIUM | five of the six report reasons are sent to the server as the localized display label ("سلوك غير لائق", 
 2|2|docs/FINDINGS_INDEX.md|7c97c18c1e141cfb|| H93 | LOW | AgeVerifiedBadge() takes no parameters and always renders the green "verified adult" chip. Correctness dep
 5|4|docs/FINDINGS_INDEX.md|7ee37938e1752f30|| H238 | LOW | a streamless `CHAT_TEXT` sample skips the interval pacing: the pacing is keyed on `sampleStream.id` (``),
-8|8|docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|| H231 | LOW | a cancelled token fetch is swallowed and answered as a signed-out one: `firebaseIdToken()` catches `Throw
+8|7|docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|| H231 | LOW | a cancelled token fetch is swallowed and answered as a signed-out one: `firebaseIdToken()` catches `Throw
 6|6|docs/FINDINGS_INDEX.md|87015e2dea57dc3b|| H240 | LOW | the three replace-concurrency tests forced their interleaving with a 200 ms sleep rather than a lock wait
 1|1|docs/FINDINGS_INDEX.md|8893a46cb5b231de|| H127 | LOW | the offline write queue's payload was a plain TEXT column, so report text and chat ids sat readable in th
 1|1|docs/FINDINGS_INDEX.md|89faa8e9cf5b1829|| H74 | LOW | LOW, user-visible. `WebRTCManager.kt` lines 530-545: when native WebRTC did not initialise, switchCamera t
@@ -412,7 +412,7 @@
 1|1|docs/FINDINGS_INDEX.md|e14d11e65c36973f|| H102 | HIGH | resolveWebClientId() looks the Google client id up by name - `context.resources.getIdentifier("default_w
 5|4|docs/FINDINGS_INDEX.md|e2ac68312668dd58|| H47 | MEDIUM | `req.ibanMasked.ifBlank { req.ibanOrAccount }` - when the server has not produced a mask, the admin scr
 1|1|docs/FINDINGS_INDEX.md|e32c57786afec5a2|| H121 | HIGH | a push is addressed to one account, but the payload never named it: `sendToUser` sent `{ ...data, type }
-10|9|docs/FINDINGS_INDEX.md|e547e5419db992a0|| H214 | LOW | the gift debit is one guarded UPDATE (`points_balance >= $1 AND free_coins_remaining >= $3`), and the cod
+10|8|docs/FINDINGS_INDEX.md|e547e5419db992a0|| H214 | LOW | the gift debit is one guarded UPDATE (`points_balance >= $1 AND free_coins_remaining >= $3`), and the cod
 2|1|docs/FINDINGS_INDEX.md|e58def26b9fab473|| H33 | MEDIUM | the per-stage price the buyer sees is computed on the device, `Math.round(price * s / 4f)` differences,
 2|2|docs/FINDINGS_INDEX.md|e90a375c1884e1cf|| H67 | MEDIUM | `resolveCatalog(serverGifts, bundled)` returns the bundled list whenever the server list is empty or ev
 2|1|docs/FINDINGS_INDEX.md|ec2598e75f7424e2|| H141 | LOW | the sheet's null-link path has no automated regression guard. H86's fix is real and verified by reading t
@@ -433,6 +433,7 @@
 1|1|docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|The answers above are written for an app that allows users to share images and video in private chat, and the store list
 3|3|docs/legal/data-safety-answer-sheet.md|003677a9060030d1|| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like t
 1|1|docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|| Account creation | Google sign-in through Firebase Authentication | no other method exists: `` (`signInWithCredential`
+2|2|docs/legal/data-safety-answer-sheet.md|1e5917ec75ce60e7|| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name,
 1|1|docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording f
 1|1|docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database (
 1|1|docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|- **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile fiel
@@ -441,7 +442,6 @@
 1|1|docs/legal/data-safety-answer-sheet.md|a537ddc70bad2e83|| Is all of the user data collected by your app encrypted in transit? | **Yes** | HTTPS only; cleartext is refused app-w
 1|1|docs/legal/data-safety-answer-sheet.md|b4be6b7be60f4287|2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather 
 4|4|docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes
-1|1|docs/legal/data-safety-answer-sheet.md|cc3a9d07adac1d0f|| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name,
 2|2|docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|Precise or approximate location (no location permission in `` and no geolocation code; the SDK is still commented out at
 1|1|docs/legal/evidence-notes.md|00417f5b0e83aa63|| Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `` (`RETENTION_D
 14|14|docs/legal/evidence-notes.md|09cc123931307f15|| No card details; the bank account number a withdrawal needs is held encrypted and masked, and shown in full only to fi
