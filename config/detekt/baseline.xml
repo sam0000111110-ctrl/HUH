@@ -72,18 +72,6 @@
     <ID>EmptyFunctionBlock:AppCopyTextTest.kt$AppCopyTextTest.FakeCache${}</ID>
     <ID>EmptyFunctionBlock:PhaseBToGIntegrationTest.kt$PhaseBToGIntegrationTest.&lt;no name provided&gt;${}</ID>
     <ID>FunctionOnlyReturningConstant:AyerRepository.kt$AyerRepository$suspend fun claimDailyMilestoneReward(): Boolean</ID>
-    <ID>ImplicitDefaultLocale:AgenciesScreen.kt$String.format("%.2f", payout.usdEquivalentCents / 100.0)</ID>
-    <ID>ImplicitDefaultLocale:AnimatedViewerCounter.kt$String.format("%,d", count)</ID>
-    <ID>ImplicitDefaultLocale:AnimatedViewerCounter.kt$String.format("%,d", displayedValue)</ID>
-    <ID>ImplicitDefaultLocale:AnimatedViewerCounter.kt$String.format("%.1fk", count / 1000.0)</ID>
-    <ID>ImplicitDefaultLocale:AnimatedViewerCounter.kt$String.format("%02d:%02d", minutes, seconds)</ID>
-    <ID>ImplicitDefaultLocale:AnimatedViewerCounter.kt$String.format("%02d:%02d:%02d", hours, minutes, seconds)</ID>
-    <ID>ImplicitDefaultLocale:AyerViewModel.kt$AyerViewModel$String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)</ID>
-    <ID>ImplicitDefaultLocale:CallAdminDashboardScreen.kt$String.format("%02d:%02d", dur / 60, dur % 60)</ID>
-    <ID>ImplicitDefaultLocale:CallScreen.kt$String.format("%02d:%02d", minutes, seconds)</ID>
-    <ID>ImplicitDefaultLocale:MinimalCallOverlay.kt$String.format("%02d:%02d", minutes, seconds)</ID>
-    <ID>ImplicitDefaultLocale:PrivateChatScreen.kt$String.format("%02d:%02d", dur / 60, dur % 60)</ID>
-    <ID>ImplicitDefaultLocale:UserProfileStatsCards.kt$String.format("%.1f", (userProfile.totalMatchesCount * 0.8 + 18.5))</ID>
     <ID>InstanceOfCheckForException:AyerRepository.kt$AyerRepository$t is kotlinx.coroutines.CancellationException</ID>
     <ID>LargeClass:AyerRepository.kt$AyerRepository</ID>
     <ID>LargeClass:AyerViewModel.kt$AyerViewModel : AndroidViewModel</ID>
@@ -492,7 +480,6 @@
     <ID>UnusedPrivateProperty:AyerViewModel.kt$AyerViewModel$val isVideoInitial = invite.callType == CallType.VIDEO</ID>
     <ID>UnusedPrivateProperty:CallScreenTest.kt$CallScreenTest$val initialFront = viewModel.activeCallSession.value?.isFrontCamera ?: true</ID>
     <ID>UnusedPrivateProperty:DailyMissionsCard.kt$val claimedCount = missions.count { it.isClaimed }</ID>
-    <ID>UnusedPrivateProperty:LiveGiftAnimationOverlay.kt$val auraRotation by infiniteTransition.animateFloat( initialValue = 0f, targetValue = 360f, animationSpec = infiniteRepeatable( animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Restart ), label = "aura_rotation" )</ID>
     <ID>UnusedPrivateProperty:UserProfileScreen.kt$val coverPickerLauncher = rememberLauncherForActivityResult( contract = ActivityResultContracts.PickVisualMedia() ) { uri: Uri? -&gt; if (uri != null) { customCoverUri = uri.toString() showCoverPickerBottomSheet = false Toast.makeText(context, context.getString(R.string.up_cover_updated), Toast.LENGTH_SHORT).show() } }</ID>
     <ID>UseCheckOrError:AyerRepository.kt$AyerRepository$throw IllegalStateException("empty catalogue")</ID>
     <ID>UseCheckOrError:AyerRepository.kt$AyerRepository$throw IllegalStateException("empty permissions")</ID>

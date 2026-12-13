@@ -107,6 +107,7 @@ import com.example.ui.theme.HuhTheme
 import com.example.ui.updateAgentCommissionFromAdmin
 import com.example.ui.loadAdminQueues
 import com.example.util.SecurityUtils
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1176,7 +1177,11 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto, 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.agency_payout_amount, payout.amountCoins, String.format("%.2f", payout.usdEquivalentCents / 100.0)),
+                    // A USD figure, formatted the way the app formats every other USD figure
+                    // (CoinsUsd, WalletStoreScreen, AdminPlatformQueuesTab): Locale.US, so the
+                    // decimal point does not become a comma, or an Arabic separator, next to a
+                    // dollar amount.
+                    text = stringResource(R.string.agency_payout_amount, payout.amountCoins, String.format(Locale.US, "%.2f", payout.usdEquivalentCents / 100.0)),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = AyerGold

@@ -110,6 +110,7 @@ import com.example.ui.theme.AyerPrimary
 import com.example.ui.theme.HuhTheme
 import com.example.util.MediaImageHelper
 import com.example.util.VoiceAudioHelper
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -845,7 +846,9 @@ private fun PrivateChatCallLogCard(
         else -> stringResource(R.string.pchat_call_log_incomplete)
     }
     val dur = message.callLogDurationSeconds
-    val durFormatted = String.format("%02d:%02d", dur / 60, dur % 60)
+    // ASCII digits and colon: this is the chat log of a call the call screen timed, so it reads the
+    // same way in both places.
+    val durFormatted = String.format(Locale.US, "%02d:%02d", dur / 60, dur % 60)
 
     Row(
         modifier = Modifier

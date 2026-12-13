@@ -1264,10 +1264,15 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             val success = repository.claimDailyMilestoneReward()
-            if (success) {
-                _uiNotice.value = msg(R.string.vm_daily_missions_reward)
+            _uiNotice.value = if (success) {
+                msg(R.string.vm_daily_missions_reward)
             } else {
-                _uiNotice.value = msg(R.string.vm_daily_missions_min_points)
+                // claimDailyMilestoneReward answers false for one reason and one only: server-side
+                // milestone minting is off (WP-1 A1), so nothing was counted and nothing was
+                // credited. The "you need 100 points" notice this used to show told the user they
+                // were short of a threshold the app never checked, while the card above the button
+                // said the rewards are paused. Unavailable is the honest answer.
+                msg(R.string.vm_missions_paused)
             }
         }
     }
@@ -4048,7 +4053,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val callLabel = if (isVideo) msg(R.string.vm_call_label_video) else msg(R.string.vm_call_label_voice)
         val statusSummary = when (status) {
-            CallLifecycleState.ENDED.name -> "$callLabel (${String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)})"
+            // ASCII digits and colon: this string is stored as a message and read on the other
+            // person's device, so it cannot depend on this device's locale.
+            CallLifecycleState.ENDED.name -> "$callLabel (${String.format(Locale.US, "%02d:%02d", durationSeconds / 60, durationSeconds % 60)})"
             CallLifecycleState.REJECTED.name -> msg(R.string.vm_call_log_label_declined, callLabel)
             CallLifecycleState.MISSED.name, CallLifecycleState.CANCELLED.name -> msg(R.string.vm_call_log_label_missed, callLabel)
             CallLifecycleState.BLOCKED_BUDGET.name -> msg(R.string.vm_call_log_label_budget_blocked, callLabel)

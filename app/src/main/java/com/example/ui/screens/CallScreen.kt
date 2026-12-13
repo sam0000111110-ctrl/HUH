@@ -99,6 +99,7 @@ import com.example.ui.theme.AyerSurfaceElevated
 import com.example.ui.theme.HuhTheme
 import com.example.util.openAppSettings
 import io.livekit.android.renderer.TextureViewRenderer
+import java.util.Locale
 
 private const val TAG = "CallScreen"
 
@@ -649,7 +650,10 @@ fun CallScreen(
                         val badgeText = when (callState) {
                             CallLifecycleState.DIALING, CallLifecycleState.RINGING_OUTGOING -> stringResource(R.string.call_badge_ringing)
                             CallLifecycleState.RECONNECTING -> stringResource(R.string.call_badge_timer_paused)
-                            else -> String.format("%02d:%02d", minutes, seconds)
+                            // A call timer is a clock readout, not a quantity in the reader's
+                            // language: ASCII digits and colon, like the live duration badge
+                            // (BroadcastBadgeWidget) and the admin call table (AdminLiveHostsScreen).
+                            else -> String.format(Locale.US, "%02d:%02d", minutes, seconds)
                         }
                         Text(
                             text = badgeText,
